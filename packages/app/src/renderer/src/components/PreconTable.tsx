@@ -6,6 +6,7 @@ import {
   loadPreconOracle,
   loadPrecons,
   preconCommanders,
+  preconEntries,
   preconIssues,
   preconSupport,
   savedPrecon,
@@ -14,7 +15,8 @@ import {
 import { session } from "../session";
 import type { SavedDeck } from "../storage";
 import { CommanderThumbs } from "./CommanderThumbs";
-import { LegalityMark, MODES, MODE_SHORT, SupportMark, thumbClass } from "./DeckBrowser";
+import { copyEnginePrompt } from "../engine-prompt";
+import { LegalityMark, MODES, MODE_SHORT, PromptButton, SupportMark, thumbClass } from "./DeckBrowser";
 import { ManaText } from "./ManaText";
 
 /**
@@ -90,6 +92,11 @@ export function PreconTable(props: {
     }
   };
 
+  const copyPrompt = async (p: Precon) => {
+    const oracle = await loadPreconOracle();
+    await copyEnginePrompt(p.name, preconCommanders(p), preconEntries(p, oracle));
+  };
+
   if (!precons) return <p className="hint deck-empty">Chargement des préconstruits…</p>;
 
   return (
@@ -115,6 +122,9 @@ export function PreconTable(props: {
                   title="Part des cartes que le moteur gère entièrement en mode automatique (détail au survol de chaque valeur)"
                 >
                   Auto
+                </th>
+                <th className="deck-prompt-col" title="Copie un texte à coller à Claude : les cartes du deck que le moteur ne gère pas encore">
+                  Moteur
                 </th>
                 {MODES.map((m) => (
                   <th
@@ -161,6 +171,9 @@ export function PreconTable(props: {
                           …
                         </span>
                       )}
+                    </td>
+                    <td className="deck-prompt-col">
+                      <PromptButton onClick={() => void copyPrompt(p)} />
                     </td>
                     {MODES.map((m) => (
                       <td key={m} className={`deck-mode-col ${m === props.currentMode ? "current" : ""}`}>

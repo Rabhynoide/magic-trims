@@ -1751,6 +1751,19 @@ textarea:focus {
   font-size: 12px;
   color: var(--text-dim);
 }
+.deck-table .deck-prompt-col {
+  text-align: center;
+  white-space: nowrap;
+  width: 1%;
+}
+.deck-table th.deck-prompt-col {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.prompt-btn {
+  padding: 0 4px;
+  line-height: 1;
+}
 .support-mark {
   display: inline-block;
   min-width: 44px;
