@@ -29,7 +29,7 @@ const RULES: [Family, RegExp][] = [
   [F("arrive-avec-marqueurs", 74, "Arrive avec des marqueurs"), /enters with .*counters?/],
   [F("copier-sort", 85, "Copier un sort ou une capacité"), /copy (target|that|it|this|the|each|those)\b[^.]*spell|copies? of (that|this|target|each)\b[^.]*spell|new targets for the cop|copy that ability|copy target (activated|triggered)|copy it\b/],
   [F("copies", 66, "Jetons copies / devenir une copie"), /copy of|copies of|becomes? a copy/],
-  [F("modif-cout", 53, "Réduction / augmentation de coût"), /costs? (\{[^}]+\}|\w+) (less|more)|without paying (its|their) mana cost/],
+  [F("modif-cout", 53, "Réduction / augmentation de coût"), /costs? (\{[^}]+\}|\w+) (less|more)|^(?!.*exiled this way).*without paying (its|their) mana cost/],
   [F("enqueter", 90, "Action : enquêter"), /\binvestigates?\b/],
   [F("surveillance", 93, "Action : surveiller"), /\bsurveil\b/],
   [F("actions-motscles", undefined, "Actions de mot-clé (amass, connive, explore, monstrosity, goad, tenter par l'Anneau…)"), /\b(populate|amass|support \d|connives?|monstrosity|adapt \d|bolster|manifest|explores?|fateseal|learn|discovers?|incubate|forage|endure|collect evidence|suspect|cloak|time travel|goad|level up|roll a d|flip a coin|vote|tempts? you|the ring|clash|planeswalk|villainous choice|seek|conjure|exert|transform)\b/],

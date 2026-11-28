@@ -242,6 +242,8 @@ export interface CardInstance {
     foretell?: string;
     /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */
     alone?: boolean;
+    /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
+    lasting?: boolean;
   };
   /** Lancé depuis l'exil après avoir été présagé (« If this spell was foretold »). */
   foretold?: boolean;

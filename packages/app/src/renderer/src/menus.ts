@@ -277,6 +277,7 @@ function costLabel(cost: ActivationCost): string {
     cost.sacrifice ? `sacrifier ${(cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}` : "",
     cost.exileFromGraveyard ? `exiler ${cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
+    cost.discardX ? "défausser X cartes" : "",
     cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : "défausser une carte") : "",
   ].filter(Boolean);
   return parts.join(", ") || "gratuit";
@@ -348,6 +349,18 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         const chosen = await ui.chooseTargets(name, id, specs);
         if (!chosen) return;
         discard = chosen.map((t) => t.id);
+      }
+      // Gix : « Discard X cards » : on choisit combien, puis lesquelles.
+      if (ability.cost.discardX) {
+        const hand = view.players[view.viewerId]?.zones.hand.length ?? 0;
+        const n = await ui.askNumber(`Combien de cartes défausser (X, de 0 à ${hand}) ?`, 1);
+        if (n === null || n === undefined || n < 0 || n > hand) return;
+        if (n > 0) {
+          const specs = Array.from({ length: n }, (_, i) => ({ label: `carte de ta main à défausser (${i + 1}/${n})`, hand: true, choice: true }));
+          const chosen = await ui.chooseTargets(name, id, specs);
+          if (!chosen) return;
+          discard = chosen.map((t) => t.id);
+        } else discard = [];
       }
       let crew: string[] | undefined;
       if (ability.cost.crew !== undefined) {
