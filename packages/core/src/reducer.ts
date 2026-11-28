@@ -86,6 +86,8 @@ import {
   sharesCreatureType,
   legendRuleApplies,
   enterAsCopyOf,
+  crewCost,
+  crewPower,
 } from "./statics.js";
 import { canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
@@ -2268,7 +2270,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
     const toughness = token.toughness === "X" ? String(x) : token.toughness;
     const kind = token.subtypes.join(" ") || "Créature";
     const name = token.name ?? kind;
-    const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}:${token.artifact ? "a" : ""}${token.legendary ? ":l" : ""}`;
+    const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.legendary ? ":l" : ""}`;
     g.cardData[id] ??= {
       id,
       oracleId: id,
@@ -2276,7 +2278,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       manaCost: "",
       manaValue: 0,
       typeLine: `${token.legendary ? "Legendary " : ""}Token ${token.artifact ? "Artifact " : ""}Creature — ${kind}`,
-      oracleText: token.keywords.join(", "),
+      oracleText: [token.keywords.join(", "), ...(token.abilities ?? [])].filter(Boolean).join("\n"),
       colors: token.colors,
       colorIdentity: token.colors,
       keywords: token.keywords,
@@ -4688,8 +4690,9 @@ function activateAbility(
       }
       if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
     }
-    const power = crew.reduce((n, c) => n + Math.max(0, creatureStats(g, c).power), 0);
-    if (power < cost.crew) throw new ActionError(`Équipage ${cost.crew} : il faut engager des créatures de force totale ${cost.crew} ou plus (ici ${power}).`);
+    const power = crew.reduce((n, c) => n + crewPower(g, c, creatureStats(g, c).power), 0);
+    const needed = crewCost(g, card, cost.crew);
+    if (power < needed) throw new ActionError(`Équipage ${needed} : il faut engager des créatures de force totale ${needed} ou plus (ici ${power}).`);
   }
   const specs = ability.effects.targets;
   if (targets.length !== specs.length && !(targets.length >= requiredTargets(specs) && targets.length < specs.length)) {

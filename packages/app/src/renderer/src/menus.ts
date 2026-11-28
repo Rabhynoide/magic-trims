@@ -17,6 +17,8 @@ import {
   mostCommonCreatureType,
   stateFromView,
   sagaChapters,
+  crewCost,
+  crewPower,
   graveyardLabel,
   landsFromGraveyard,
   permanentLabel,
@@ -239,8 +241,12 @@ export function libraryMenu(view: GameView, ownerId: PlayerId): MenuItem[] {
  * Équipage : demande les créatures à engager, une par une, jusqu'à une force
  * totale d'au moins `needed`. `null` si le joueur annule.
  */
-async function chooseCrew(view: GameView, sourceName: string, sourceId: string, needed: number): Promise<string[] | null> {
+async function chooseCrew(view: GameView, sourceName: string, sourceId: string, printed: number): Promise<string[] | null> {
   const chosen: string[] = [];
+  // Kotori (« Vehicles you control have crew 2 ») : le coût d'équipage peut être plus bas que celui imprimé.
+  const state = stateFromView(view);
+  const vehicle = state.cards[sourceId];
+  const needed = vehicle ? crewCost(state, vehicle, printed) : printed;
   let power = 0;
   const all = Object.values(view.players).flatMap((p) => p.zones.battlefield);
   while (power < needed) {
@@ -251,7 +257,8 @@ async function chooseCrew(view: GameView, sourceName: string, sourceId: string, 
     if (chosen.includes(id)) continue;
     const card = all.find((c) => c.instanceId === id);
     chosen.push(id);
-    power += card ? Math.max(0, creaturePT(view, card)?.power ?? 0) : 0;
+    const instance = state.cards[id];
+    power += card ? (instance ? crewPower(state, instance, creaturePT(view, card)?.power ?? 0) : Math.max(0, creaturePT(view, card)?.power ?? 0)) : 0;
   }
   return chosen;
 }

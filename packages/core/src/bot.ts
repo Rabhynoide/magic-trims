@@ -14,7 +14,7 @@ import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf } from "./modes.js";
 import { applyAction, handSizeDiscards } from "./reducer.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { hasNoMaxHandSize } from "./statics.js";
+import { crewCost, crewPower, hasNoMaxHandSize } from "./statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
 /** La prochaine action du bot, ou `null` s'il n'a rien à faire pour l'instant. */
@@ -145,14 +145,14 @@ function crewAction(g: GameState, botId: PlayerId): GameAction | null {
     if (vehicle.crewed || vehicle.tapped || isCreature(g, vehicle) || (vehicle.summoningSick && !hasKeyword(g, vehicle, "Haste"))) continue;
     const index = abilitiesOf(g.cardData[vehicle.cardId], vehicle.faceIndex).activated.findIndex((a) => a.cost.crew !== undefined);
     if (index < 0) continue;
-    const needed = abilitiesOf(g.cardData[vehicle.cardId], vehicle.faceIndex).activated[index]!.cost.crew!;
+    const needed = crewCost(g, vehicle, abilitiesOf(g.cardData[vehicle.cardId], vehicle.faceIndex).activated[index]!.cost.crew!);
     const crew: CardInstanceId[] = [];
     let power = 0;
-    for (const c of [...idle].sort((a, b) => creatureStats(g, b).power - creatureStats(g, a).power)) {
+    for (const c of [...idle].sort((a, b) => crewPower(g, b, creatureStats(g, b).power) - crewPower(g, a, creatureStats(g, a).power))) {
       if (power >= needed) break;
-      if (creatureStats(g, c).power <= 0) continue;
+      if (crewPower(g, c, creatureStats(g, c).power) <= 0) continue;
       crew.push(c.instanceId);
-      power += creatureStats(g, c).power;
+      power += crewPower(g, c, creatureStats(g, c).power);
     }
     if (power < needed) continue;
     const action: GameAction = { type: "activateAbility", cardId: vehicle.instanceId, index, crew };

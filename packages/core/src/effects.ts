@@ -519,6 +519,8 @@ export interface TokenSpec {
   subtypes: string[];
   /** Mots-clés du jeton (« with flying »). */
   keywords: string[];
+  /** Capacités entre guillemets (« with "This token crews Vehicles as though its power were 2 greater." »). */
+  abilities?: string[];
   artifact: boolean;
   /** Jeton nommé (« create Ragavan, a legendary 2/1 red Monkey creature token »). */
   name?: string;
@@ -1300,8 +1302,10 @@ export function parseToken(text: string): TokenSpec | null {
     else if (/^[A-Z]/.test(w)) subtypes.push(w);
     else return null;
   }
-  const keywords = m[5] ? m[5].split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
-  return { power: m[1]!.toUpperCase(), toughness: m[2]!.toUpperCase(), colors, subtypes, keywords, artifact: !!m[4] };
+  const quoted = [...(m[5] ?? "").matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
+  const plain = (m[5] ?? "").replace(/(?:,? and |, )?"[^"]+"/g, "").trim();
+  const keywords = plain ? plain.split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
+  return { power: m[1]!.toUpperCase(), toughness: m[2]!.toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: !!m[4] };
 }
 
 /** Ce qu'une copie a de différent (« except it's not legendary and it's a 2/2 black Zombie… »). */
