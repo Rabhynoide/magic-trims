@@ -236,5 +236,384 @@
    "Foretell",
    "Scry"
   ]
+ },
+ {
+  "id": "01c00d7b-7fac-4f8c-a1ea-de2cf4d06627",
+  "oracleId": "30d0d75f-e94c-460b-b957-9f1d655c0f65",
+  "name": "Dwynen, Gilt-Leaf Daen",
+  "manaCost": "{2}{G}{G}",
+  "manaValue": 4,
+  "typeLine": "Legendary Creature — Elf Warrior",
+  "oracleText": "Reach (This creature can block creatures with flying.)\nOther Elf creatures you control get +1/+1.\nWhenever Dwynen attacks, you gain 1 life for each attacking Elf you control.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [
+   "Reach"
+  ],
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "id": "6ac36353-6bf7-46b1-85cb-87d389138d32",
+  "oracleId": "7f4aa98d-3572-4637-9b0d-3c12f63a96ec",
+  "name": "Numa, Joraga Chieftain",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "typeLine": "Legendary Creature — Elf Warrior",
+  "oracleText": "At the beginning of combat on your turn, you may pay {X}{X}. When you do, distribute X +1/+1 counters among any number of target Elves.\nPartner (You can have two commanders if both have partner.)",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [
+   "Partner"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "id": "306e67b5-7d00-412a-894d-c9412cb9e4f2",
+  "oracleId": "496ecb73-f508-4ac7-b101-23e03404580f",
+  "name": "Skemfar Shadowsage",
+  "manaCost": "{3}{B}",
+  "manaValue": 4,
+  "typeLine": "Creature — Elf Cleric",
+  "oracleText": "When this creature enters, choose one —\n• Each opponent loses X life, where X is the greatest number of creatures you control that have a creature type in common.\n• You gain X life, where X is the greatest number of creatures you control that have a creature type in common.",
+  "colors": [
+   "B"
+  ],
+  "colorIdentity": [
+   "B"
+  ],
+  "keywords": [],
+  "power": "2",
+  "toughness": "5"
+ },
+ {
+  "id": "fccfa714-7fa0-4846-88c9-570f13683aa4",
+  "oracleId": "9b40faad-1b96-4461-89d8-9a207b58e832",
+  "name": "Voice of Many",
+  "manaCost": "{2}{G}{G}",
+  "manaValue": 4,
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "When this creature enters, draw a card for each opponent who controls fewer creatures than you.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [],
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "id": "326b5fad-bb8d-4019-84a8-1a319a14962e",
+  "oracleId": "ec6d52f9-1c8f-48da-951c-be8d7813c7be",
+  "name": "Harvest Season",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "id": "006ff5a3-355b-4a7d-b402-bb3c8d32a585",
+  "oracleId": "6e2c2423-d854-4478-99e6-64f29851f026",
+  "name": "Elvish Archdruid",
+  "manaCost": "{1}{G}{G}",
+  "manaValue": 3,
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "Other Elf creatures you control get +1/+1.\n{T}: Add {G} for each Elf you control.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "id": "4c92e444-2a33-4e67-a8be-8cf5d564e589",
+  "oracleId": "ee35de1c-aef1-4bd4-85fd-fe77bc927790",
+  "name": "Marwyn, the Nurturer",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "typeLine": "Legendary Creature — Elf Druid",
+  "oracleText": "Whenever another Elf you control enters, put a +1/+1 counter on Marwyn.\n{T}: Add an amount of {G} equal to Marwyn's power.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [],
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "id": "5670ae47-befb-4aaf-a77a-d7dbd4d8dc08",
+  "oracleId": "8badfd34-9b63-4ada-8012-b8cddaf5b492",
+  "name": "Wirewood Channeler",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Add X mana of any one color, where X is the number of Elves on the battlefield.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "id": "470601b0-9598-487f-bb14-4bfec7ca6d61",
+  "oracleId": "b0bd6135-4257-4f71-bdfe-71fb3f7a36a5",
+  "name": "Return Upon the Tide",
+  "manaCost": "{4}{B}",
+  "manaValue": 5,
+  "typeLine": "Sorcery",
+  "oracleText": "Return target creature card from your graveyard to the battlefield. If it's an Elf, create two 1/1 green Elf Warrior creature tokens.\nForetell {3}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "colors": [
+   "B"
+  ],
+  "colorIdentity": [
+   "B"
+  ],
+  "keywords": [
+   "Foretell"
+  ],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "id": "b870c742-e799-4276-bb3d-f2c288ce0db8",
+  "oracleId": "31324235-8a2b-4ce4-b0d4-6d947489b930",
+  "name": "Prowess of the Fair",
+  "manaCost": "{1}{B}",
+  "manaValue": 2,
+  "typeLine": "Kindred Enchantment — Elf",
+  "oracleText": "Whenever another nontoken Elf is put into your graveyard from the battlefield, you may create a 1/1 green Elf Warrior creature token.",
+  "colors": [
+   "B"
+  ],
+  "colorIdentity": [
+   "B"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "id": "4b68bc46-5591-44dd-becc-eca154066925",
+  "oracleId": "5146ba3f-2c5f-4a86-95d7-a34ce1e842b0",
+  "name": "Abomination of Llanowar",
+  "manaCost": "{1}{B}{G}",
+  "manaValue": 3,
+  "typeLine": "Legendary Creature — Elf Horror",
+  "oracleText": "Vigilance; menace (This creature can't be blocked except by two or more creatures.)\nAbomination of Llanowar's power and toughness are each equal to the number of Elves you control plus the number of Elf cards in your graveyard.",
+  "colors": [
+   "B",
+   "G"
+  ],
+  "colorIdentity": [
+   "B",
+   "G"
+  ],
+  "keywords": [
+   "Vigilance",
+   "Menace"
+  ],
+  "power": "*",
+  "toughness": "*"
+ },
+ {
+  "id": "71c4346a-a330-49ca-909e-08fd8aec7b3f",
+  "oracleId": "f7139c70-dfcc-41ae-9d0d-b6e8c07a063d",
+  "name": "Jagged-Scar Archers",
+  "manaCost": "{1}{G}{G}",
+  "manaValue": 3,
+  "typeLine": "Creature — Elf Archer",
+  "oracleText": "Jagged-Scar Archers's power and toughness are each equal to the number of Elves you control.\n{T}: This creature deals damage equal to its power to target creature with flying.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [],
+  "power": "*",
+  "toughness": "*"
+ },
+ {
+  "id": "70fd0439-294b-454c-b2af-e814b85f4590",
+  "oracleId": "09070db6-01f6-4a8a-b167-a7825e6959f4",
+  "name": "Wolverine Riders",
+  "manaCost": "{4}{G}{G}",
+  "manaValue": 6,
+  "typeLine": "Creature — Elf Warrior",
+  "oracleText": "At the beginning of each upkeep, create a 1/1 green Elf Warrior creature token.\nWhenever another Elf you control enters, you gain life equal to its toughness.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "id": "7d5bbb02-a04e-4add-ae9a-67819cffdb3a",
+  "oracleId": "4741d842-12e6-4a8c-96b1-9e68c7074874",
+  "name": "Elderfang Venom",
+  "manaCost": "{2}{B}{G}",
+  "manaValue": 4,
+  "typeLine": "Enchantment",
+  "oracleText": "Attacking Elves you control have deathtouch.\nWhenever an Elf you control dies, each opponent loses 1 life and you gain 1 life.",
+  "colors": [
+   "B",
+   "G"
+  ],
+  "colorIdentity": [
+   "B",
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "id": "f353281a-0e56-448f-b41a-beb3949c5f11",
+  "oracleId": "66093486-c9c3-42c5-97d1-ec0fe54f65b0",
+  "name": "Twinblade Assassins",
+  "manaCost": "{3}{B}{G}",
+  "manaValue": 5,
+  "typeLine": "Creature — Elf Assassin",
+  "oracleText": "At the beginning of your end step, if a creature died this turn, draw a card.",
+  "colors": [
+   "B",
+   "G"
+  ],
+  "colorIdentity": [
+   "B",
+   "G"
+  ],
+  "keywords": [],
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "id": "00652c09-c50c-40da-8f0f-86b5cc3f6c26",
+  "oracleId": "3b90dd70-798e-4dc4-99e7-b36d6823af2b",
+  "name": "Eyeblight Massacre",
+  "manaCost": "{2}{B}{B}",
+  "manaValue": 4,
+  "typeLine": "Sorcery",
+  "oracleText": "Non-Elf creatures get -2/-2 until end of turn.",
+  "colors": [
+   "B"
+  ],
+  "colorIdentity": [
+   "B"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "id": "7bdb9bfe-5e56-429d-af23-7548532e2406",
+  "oracleId": "6895d7a2-264b-4731-9294-c02e1e220384",
+  "name": "Miara, Thorn of the Glade",
+  "manaCost": "{1}{B}",
+  "manaValue": 2,
+  "typeLine": "Legendary Creature — Elf Scout",
+  "oracleText": "Whenever Miara or another Elf you control dies, you may pay {1} and 1 life. If you do, draw a card.\nPartner (You can have two commanders if both have partner.)",
+  "colors": [
+   "B"
+  ],
+  "colorIdentity": [
+   "B"
+  ],
+  "keywords": [
+   "Partner"
+  ],
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "id": "c2e6e8a1-2e69-43de-964d-72f722439d4a",
+  "oracleId": "ca4c0945-7035-47dc-aba8-fbda351d9b7b",
+  "name": "Cultivator of Blades",
+  "manaCost": "{3}{G}{G}",
+  "manaValue": 5,
+  "typeLine": "Creature — Elf Artificer",
+  "oracleText": "Fabricate 2 (When this creature enters, put two +1/+1 counters on it or create two 1/1 colorless Servo artifact creature tokens.)\nWhenever this creature attacks, you may have other attacking creatures get +X/+X until end of turn, where X is this creature's power.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [
+   "Fabricate"
+  ],
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "id": "08b9a296-3b76-4f8f-9d71-7c9af92bb3b4",
+  "oracleId": "3f3b2c10-21f8-4e13-be83-4ef3fa36e123",
+  "name": "Elvish Mystic",
+  "manaCost": "{G}",
+  "manaValue": 1,
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Add {G}.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [],
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "id": "6a0b230b-d391-4998-a3f7-7b158a0ec2cd",
+  "oracleId": "68954295-54e3-4303-a6bc-fc4547a4e3a3",
+  "name": "Llanowar Elves",
+  "manaCost": "{G}",
+  "manaValue": 1,
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Add {G}.",
+  "colors": [
+   "G"
+  ],
+  "colorIdentity": [
+   "G"
+  ],
+  "keywords": [],
+  "power": "1",
+  "toughness": "1"
  }
 ]

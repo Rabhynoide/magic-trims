@@ -135,8 +135,8 @@ describe("Seigneurs et bonus statiques filtrés", () => {
       count: { kind: "graveyard", types: ["creature"] },
     });
     expect(parseStaticLine("You have hexproof.")).toMatchObject({ kind: "anthem", player: ["hexproof"] });
-    // Pas de bonus deviné : un groupe inconnu reste non géré.
-    expect(parseStaticLine("Attacking creatures you control get +1/+0.")).toBeNull();
+    // Les créatures attaquantes sont lues (Elderfang Venom) ; un groupe inconnu reste non géré.
+    expect(parseStaticLine("Attacking creatures you control get +1/+0.")).toMatchObject({ kind: "anthem", filters: [{ attacking: true }], power: 1 });
     expect(parseStaticLine("Each creature you control gets +1/+1.")).toBeNull();
   });
 

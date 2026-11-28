@@ -187,6 +187,8 @@ export interface PermFilter {
   token?: boolean;
   nontoken?: boolean;
   commander?: boolean;
+  /** « Attacking Elves you control » : seulement les créatures qui attaquent. */
+  attacking?: boolean;
   /** Ce type de créature (ou de permanent : « Equipment »). */
   subtype?: string;
   /** Le type choisi en arrivant par la source. */
@@ -205,7 +207,9 @@ export type CountSpec =
   /** « cards in your hand » */
   | { kind: "hand" }
   /** « (creature) cards in your graveyard » */
-  | { kind: "graveyard"; types: string[]; whose: "you" | "all" }
+  | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string }
+  /** « the number of Elves you control plus the number of Elf cards in your graveyard » (Abomination of Llanowar) */
+  | { kind: "sum"; parts: CountSpec[] }
   /** « the greatest power among creatures you control », « the total power of creatures you control » */
   | { kind: "power"; filter: PermFilter; total: boolean }
   /** « the total mana value of noncreature artifacts you control » (Metalwork Colossus) */
@@ -260,6 +264,7 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
     else if (lw === "nontoken") filter.nontoken = true;
     else if (lw === "token") filter.token = true;
     else if (lw === "commander") filter.commander = true;
+    else if (lw === "attacking") filter.attacking = true;
     else if (COLOR_WORDS[lw]) (filter.colors ??= []).push(COLOR_WORDS[lw]!);
     else if (PERMANENT_TYPES.includes(lw)) filter.types.push(lw);
     else if (lw.startsWith("non") && PERMANENT_TYPES.includes(lw.slice(3))) (filter.notTypes ??= []).push(lw.slice(3));
@@ -309,6 +314,15 @@ export function parseCount(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
   if (/^cards? in your hand$/i.test(t)) return { kind: "hand" };
+  // « the number of Elves you control plus the number of Elf cards in your graveyard ».
+  const plus = /^(.+?) plus (?:the number of )?(.+)$/i.exec(t);
+  if (plus) {
+    const parts = [parseCount(plus[1]!), parseCount(plus[2]!)];
+    return parts.every((p): p is CountSpec => !!p) ? { kind: "sum", parts } : null;
+  }
+  if ((m = /^([A-Z][a-z]+) cards? in (your|all) graveyards?$/.exec(t)) && !/^(Creature|Artifact|Enchantment|Land|Instant|Sorcery|Planeswalker)$/.test(m[1]!)) {
+    return { kind: "graveyard", types: [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all", subtype: m[1]! };
+  }
   if ((m = /^((?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?cards? in (your|all) graveyards?$/i.exec(t))) {
     return { kind: "graveyard", types: m[1] ? [m[1].trim().toLowerCase()] : [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all" };
   }
@@ -692,6 +706,7 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
   if (filter.token && !card.isToken) return false;
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;
+  if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
   if (filter.subtype && !hasCreatureType(g, card, filter.subtype)) return false;
   if (filter.chosenType && (!source.chosenType || !hasCreatureType(g, card, source.chosenType))) return false;
   if (filter.colors && !filter.colors.some((c) => (g.cardData[card.cardId]?.colors ?? []).includes(c))) return false;
@@ -714,8 +729,11 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       const players = spec.whose === "you" ? [me] : g.turnOrder.map((id) => g.players[id]!);
       return players
         .flatMap((p) => p.zones.graveyard)
-        .filter((id) => spec.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
+        .filter((id) => spec.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))
+        .filter((id) => !spec.subtype || hasCreatureType(g, g.cards[id]!, spec.subtype)).length;
     }
+    case "sum":
+      return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
     case "permanents":
       return permanentsMatching(g, spec.filter, source).length;
     case "colors":
@@ -1002,6 +1020,15 @@ export function hasCreatureType(g: GameState, card: CardInstance, subtype: strin
   const data = g.cardData[card.cardId];
   const face = data?.faces?.[card.faceIndex];
   return typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", subtype);
+}
+
+/** Skemfar Shadowsage : le plus grand nombre de créatures du joueur qui ont un type de créature en commun. */
+export function greatestCommonTypeCount(g: GameState, playerId: PlayerId): number {
+  const creatures = (g.players[playerId]?.zones.battlefield ?? []).map((id) => g.cards[id]!).filter((c) => !c.faceDown && /\bCreature\b/.test(cardTypeLine(g, c)));
+  const types = new Set(creatures.flatMap((c) => (cardTypeLine(g, c).split("—")[1] ?? "").split(/\s+/).filter(Boolean)));
+  let best = 0;
+  for (const t of types) best = Math.max(best, creatures.filter((c) => hasCreatureType(g, c, t)).length);
+  return best;
 }
 
 /** Le type le plus fréquent parmi les créatures d'un joueur (le choix par défaut). */

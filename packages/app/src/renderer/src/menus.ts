@@ -398,7 +398,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         ...(color ? { color } : {}),
       });
     };
-    if (ability.effects.effects.some((e) => e.type === "manaAny")) {
+    if (ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"))) {
       for (const color of COLOR_CHOICES) {
         items.push({ label: `Activer (${cost}) : ajouter ${formatMana([color])}`, disabled: card.tapped && ability.cost.tap, onClick: () => void activate(color) });
       }

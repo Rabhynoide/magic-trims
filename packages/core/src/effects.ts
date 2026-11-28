@@ -7,7 +7,7 @@
  * vie, créer des jetons, contrer un sort. Ce qu'il ne reconnaît pas reste à
  * appliquer à la main, et le journal le rappelle.
  */
-import { COMBAT_KEYWORDS, creatureStats, crewedTypeLine, hasKeyword, protectedFrom } from "./combat.js";
+import { COMBAT_KEYWORDS, creatureStats, crewedTypeLine, hasKeyword, protectedFrom, type CombatKeyword } from "./combat.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { parsePermanentAbilities, parseWard } from "./triggers.js";
 import { areTeammates } from "./modes.js";
@@ -137,6 +137,11 @@ export interface PermanentFilter {
   /** « with toughness 4 or greater » (Valorous Stance). */
   minToughness?: number;
   maxToughness?: number;
+  /** « creature with flying » (Jagged-Scar Archers) : a ce mot-clé (en minuscules). */
+  withKeyword?: string;
+  /** « nontoken Elf » : seulement les cartes ; `token` : seulement les jetons. */
+  nontoken?: boolean;
+  token?: boolean;
 }
 
 /** Condition entre les deux permanents échangés, vérifiée à la résolution. */
@@ -176,7 +181,12 @@ export type Amount =
  * ou de la source de la capacité (`"self"`), ou la plus grande parmi des permanents.
  */
 export type Quantity =
-  | { stat: "power" | "toughness"; of: number | "self" }
+  /** `of` : une cible (son numéro), la source (`"self"`) ou la créature de l'événement déclencheur (`"event"` : « its toughness »). */
+  | { stat: "power" | "toughness"; of: number | "self" | "event" }
+  /** Skemfar Shadowsage : « the greatest number of creatures you control that have a creature type in common ». */
+  | { commonType: true }
+  /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
+  | { opponentsFewerCreatures: true }
   | { greatest: "power" | "toughness"; filter: PermanentFilter }
   /** Greater Good : « the sacrificed creature's power » (la créature sacrifiée pour le coût). */
   | { sacrificed: "power" | "toughness" }
@@ -195,6 +205,8 @@ export type Effect = EffectBase & {
   ifMainPhase?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
+  /** Return Upon the Tide : « If it's an Elf, … » : la cible (par son numéro) a ce sous-type. */
+  ifTargetIs?: { target: number; subtype: string };
 };
 
 type EffectBase =
@@ -292,6 +304,8 @@ type EffectBase =
   | { type: "counterSelf"; kind: string; count: number }
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
   | { type: "manaAny"; count: number | "greatestPower" }
+  /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
+  | { type: "manaPer"; mana: string; amount: Amount }
   /** « Return ~ from your graveyard to your hand. » */
   | { type: "returnSelf" }
   /** « ~ gets +1/+1 until end of turn. » */
@@ -301,6 +315,8 @@ type EffectBase =
   | { type: "goad"; targets: number[]; countersFromPower?: boolean }
   /** Myriade : une copie engagée et attaquante pour chaque autre adversaire, exilée à la fin du combat. */
   | { type: "myriad" }
+  /** Fabricate N : N marqueurs +1/+1 sur la source (la capacité a été acceptée) ou N jetons Servo (refusée). */
+  | { type: "fabricate"; count: number }
   /** Encore : un jeton copie par adversaire, avec la célérité, sacrifié à la fin du tour. */
   | { type: "encore" }
   /** Cascade : exiler jusqu'à une carte non-terrain de plus petite valeur de mana, lançable gratuitement. */
@@ -434,7 +450,7 @@ type EffectBase =
    * `count` : « up to two » ; `split` : Cultivate (la première carte sur le champ de bataille engagée, les autres en main).
    * `legendary` : carte légendaire ; `mv` : valeur de mana bornée (« with mana value less than ~'s power », « 3 or less »).
    */
-  | { type: "search"; types: string[]; to: "hand" | "battlefield"; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount } }
+  | { type: "search"; types: string[]; to: "hand" | "battlefield"; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount } }
   | { type: "shuffle"; who?: Who }
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who }
@@ -632,17 +648,30 @@ const HARMLESS = [/^rebound\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cascade(?:
  * « creature », « nonland permanent an opponent controls », « artifact or
  * enchantment », « attacking creature »… ; `null` si le texte n'est pas compris.
  */
+const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf" };
+/** « Elves » → « Elf », « Zombies » → « Zombie », « Sphinxes » → « Sphinx ». */
+function singularSubtypeName(word: string): string {
+  if (IRREGULAR_SUBTYPES[word]) return IRREGULAR_SUBTYPES[word]!;
+  if (/(x|ch|sh)es$/.test(word)) return word.slice(0, -2);
+  return /s$/.test(word) && !/ss$/.test(word) ? word.slice(0, -1) : word;
+}
+
 function parsePermanentFilter(text: string): PermanentFilter | null {
-  // « Elves you control » : le pluriel irrégulier d'Elfe.
-  text = text.replace(/\bElves\b/, "Elf");
-  // Un type de créature (« Elemental you control », « Plant creatures you control », « Elementals you control »).
-  const sub = /^([A-Z][a-z]+?)s?( creatures?)?( you control| an opponent controls| you don't control)?$/.exec(text.trim());
-  if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)$/.test(sub[1]!)) {
-    const base = parsePermanentFilter(`creature${sub[3] ?? ""}`);
-    return base ? { ...base, subtype: sub[1]! } : null;
+  // Un type de créature (« Elemental you control », « Plant creatures you control », « Elves you control », « attacking Elf you control », « nontoken Elf »).
+  const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)([A-Z][a-z]+)( creatures?)?( you control| an opponent controls| you don't control)?$/.exec(text.trim());
+  if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)s?$/.test(sub[2]!)) {
+    const base = parsePermanentFilter(`creature${sub[4] ?? ""}`);
+    if (!base) return null;
+    const out: PermanentFilter = { ...base, subtype: singularSubtypeName(sub[2]!) };
+    for (const w of sub[1]!.trim().split(/\s+/).filter(Boolean)) {
+      if (w === "nontoken") out.nontoken = true;
+      else if (w === "token") out.token = true;
+      else out.state = w as PermanentFilter["state"];
+    }
+    return out;
   }
   // « non-Elf creature », « non-Elf creatures you control » : un sous-type exclu.
-  const nonSub = /^non-?([A-Z][a-z]+) (creatures?)( you control| an opponent controls| you don't control)?$/.exec(text.trim());
+  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?)( you control| an opponent controls| you don't control)?$/.exec(text.trim());
   if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
     const base = parsePermanentFilter(`creature${nonSub[3] ?? ""}`);
     return base ? { ...base, notSubtype: nonSub[1]! } : null;
@@ -686,6 +715,12 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
     if (mv[2] === "greater") filter.minManaValue = parseInt(mv[1]!, 10);
     else filter.maxManaValue = parseInt(mv[1]!, 10);
     t = t.slice(0, mv.index);
+  }
+  // « creature with flying ».
+  const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|hexproof|indestructible)$/.exec(t);
+  if (withKw) {
+    filter.withKeyword = withKw[1]!;
+    t = t.slice(0, withKw.index);
   }
   // « creature with toughness 4 or greater ».
   const tough = / with toughness (\d+) or (greater|less)$/.exec(t);
@@ -771,6 +806,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)" }[f.state];
+  if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";
   if (f.controller === "notYou") label += " d'un adversaire";
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
@@ -981,6 +1017,15 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
       return [{ type: m[1] === "~" ? "pumpSelf" : "pumpEvent", power: m[2] ? parseInt(m[2], 10) : 0, toughness: m[3] ? parseInt(m[3], 10) : 0, keywords }];
     }
   }
+  // Cultivator of Blades : « Have other attacking creatures get +X/+X until end of turn, where X is ~'s power. »
+  if (/^have other attacking creatures get \+X\/\+X until end of turn, where X is ~'s power$/i.test(s)) {
+    return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking" }, keywords: [], power: "X", toughness: "X", others: true, xFrom: { q: { stat: "power", of: "self" } } }];
+  }
+  // Eyeblight Massacre : « Non-Elf creatures get -2/-2 until end of turn. » (toutes les créatures du type, quel que soit leur contrôleur).
+  if ((m = /^(Creatures|Non-[A-Z][a-z]+ creatures) get ([+-]\d+)\/([+-]\d+) until end of turn$/.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!.toLowerCase() === "creatures" ? "creature" : m[1]!);
+    if (filter) return [{ type: "grantAll", filter, keywords: [], power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) }];
+  }
   // « Creatures you control gain lifelink until end of turn », « Permanents you control gain hexproof and indestructible… »,
   // « Legendary creatures you control get +1/+0 and gain indestructible… ».
   if ((m = /^(other )?(.+?) you control (?:get ([+-]\d+)\/([+-]\d+)(?: and gain (.+?))?|gain (.+?)) until (end of turn|your next turn)$/i.exec(s)) && !/\btarget\b/i.test(m[2]!)) {
@@ -1069,8 +1114,11 @@ function quantityOf(text: string, lastTarget: number): Amount | null {
   if ((m = /^(its|that creature's|~'s|her|his) (power|toughness)$/i.exec(t))) {
     const stat = m[2]!.toLowerCase() as "power" | "toughness";
     if (/^(~'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
+    // Sans cible : la créature de l'événement (Wolverine Riders : « gain life equal to its toughness »).
+    if (/^its$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
+  if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
   if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };
   if ((m = /^the greatest (power|toughness) among (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[2]!.replace(/ on the battlefield$/i, ""));
@@ -1101,6 +1149,33 @@ function parseVariableSentence(s: string, target: (spec: TargetSpec) => number, 
     const who: Who =
       w === "you" ? "you" : w === "its controller" ? { controllerOf: lastTarget() } : w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w)) };
     return [{ type: "life", who, amount: amt }];
+  }
+  // Mana variable : « Add {G} for each Elf you control » (Elvish Archdruid), « Add an amount of {G} equal to ~'s power » (Marwyn),
+  // « Add X mana of any one color, where X is the number of Elves on the battlefield » (Wirewood Channeler).
+  if ((m = /^add \{([WUBRGC])\} for each (.+)$/i.exec(s))) {
+    const q = countOf(m[2]!);
+    return q ? [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: q }] : null;
+  }
+  if ((m = /^add an amount of \{([WUBRGC])\} equal to (.+)$/i.exec(s))) {
+    const q = quantityOf(m[2]!, -1);
+    return q ? [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: q }] : null;
+  }
+  if ((m = /^add X mana of any one color, where X is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[1]!, -1);
+    return q ? [{ type: "manaPer", mana: "any", amount: q }] : null;
+  }
+  // « Each opponent loses X life, where X is the greatest number of creatures you control that have a creature type in common. »
+  if ((m = /^(you|each opponent|each player|target player|target opponent) (gains?|loses?) X life, where X is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[3]!, lastTarget());
+    const amt = q && (/lose/i.test(m[2]!) ? negate(q) : q);
+    if (!amt) return null;
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w)) };
+    return [{ type: "life", who, amount: amt }];
+  }
+  // Voice of Many : « Draw a card for each opponent who controls fewer creatures than you. »
+  if (/^draw a card for each opponent who controls fewer creatures than you$/i.test(s)) {
+    return [{ type: "draw", who: "you", count: { q: { opponentsFewerCreatures: true } } }];
   }
   // Pioche : « Draw cards equal to the greatest toughness among creatures you control. »
   if ((m = /^(?:(you|target player) )?draws? cards equal to (.+)$/i.exec(s))) {
@@ -1147,7 +1222,9 @@ function parseVariableSentence(s: string, target: (spec: TargetSpec) => number, 
   // Blessures : « ~ deals damage equal to its power to target creature », « ~ deals 2 damage to each opponent for each … »
   if ((m = /^~ deals damage equal to (.+?) to (.+)$/i.exec(s)) || (m = /^~ deals damage to (.+?) equal to (.+)$/i.exec(s))) {
     const [qText, who] = /^~ deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
-    const q = quantityOf(qText, lastTarget());
+    // « This creature deals damage equal to its power » : « its » est la source.
+    const selfStat = /^~ deals damage equal to/i.test(s) ? /^its (power|toughness)$/i.exec(qText) : null;
+    const q = selfStat ? ({ q: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", of: "self" } } as Amount) : quantityOf(qText, lastTarget());
     if (!q) return null;
     if (/^each opponent$/i.test(who)) return [{ type: "damageEach", who: "opponents", amount: q }];
     if (/^that creature$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "eventCard", amount: q }];
@@ -1352,7 +1429,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   const followUps: RegExp[] = [];
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
+  let pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null = null;
   const flushIf = () => {
+    if (pendingTargetIs) for (const e of result.effects.slice(pendingTargetIs.from)) e.ifTargetIs = pendingTargetIs.cond;
+    pendingTargetIs = null;
     if (pendingIf) for (const e of result.effects.slice(pendingIf.from)) e.ifControls = pendingIf.cond;
     if (pendingMainPhase !== null) for (const e of result.effects.slice(pendingMainPhase)) e.ifMainPhase = true;
     pendingIf = null;
@@ -1389,6 +1469,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         pumpX = { amount: q, power: /x/i.test(m[2]!), toughness: /x/i.test(m[3]!) };
         s = `${m[1]!}+${/x/i.test(m[2]!) ? 0 : m[2]!}/+${/x/i.test(m[3]!) ? 0 : m[3]!}${m[4]!}`;
       }
+    }
+    // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
+    if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
+      pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() } };
+      s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // W'Kabi : « if you control an artifact with mana value 4 or greater, create … ».
     if ((m = /^if you control an? (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[1]!)) {
@@ -1495,6 +1580,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         ...(n > 1 ? { count: n } : {}),
       });
       continue;
+    }
+    // Harvest Season : « Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped ».
+    if ((m = /^search your library for up to X basic land cards, where X is (.+?),? put those cards onto the battlefield( tapped)?$/i.exec(s))) {
+      const q = quantityOf(m[1]!, -1);
+      if (q && typeof q === "object") {
+        result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", reveal: true, countAmount: q, ...(m[2] ? { tapped: true } : {}) });
+        continue;
+      }
     }
     if ((m = /^search your library for up to (two|three) basic land cards, reveal those cards, put one onto the battlefield tapped and the others? into your hand$/i.exec(s))) {
       result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", tapped: true, reveal: true, count: amount(m[1]!) as number, split: true });
@@ -2164,6 +2257,7 @@ export interface PermanentFacts {
   /** Changelin : a tous les types de créature (« target Elemental », « for each Elemental you control »). */
   changeling?: boolean;
   manaValue?: number;
+  isToken?: boolean;
 }
 
 export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter, casterId: PlayerId): boolean {
@@ -2185,6 +2279,9 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
   if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
   if (filter.legendary && !/\bLegendary\b/.test(facts.typeLine)) return false;
+  if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
+  if (filter.nontoken && facts.isToken) return false;
+  if (filter.token && facts.isToken === false) return false;
   return true;
 }
 
@@ -2195,6 +2292,7 @@ export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
 /** Le permanent correspond-il au filtre, du point de vue du lanceur ? */
 export function matchesPermanent(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
+  if (filter.withKeyword && !hasKeyword(g, card, (filter.withKeyword.charAt(0).toUpperCase() + filter.withKeyword.slice(1)) as CombatKeyword)) return false;
   const stats = filter.maxTotalPT !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
   return permanentMatches(
     {
@@ -2203,6 +2301,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
       changeling: !card.faceDown && isChangeling(g, card),
       colors: card.faceDown ? [] : (g.cardData[card.cardId]?.colors ?? []),
       manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0),
+      isToken: card.isToken,
       controllerId: card.controllerId,
       tapped: card.tapped,
       attacking: !!g.combat?.attackers[card.instanceId],
@@ -2453,7 +2552,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   for (const raw of joinModes(oracleText).split("\n")) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
-    const parts = line.split(/,\s*/).map((p) => p.trim().toLowerCase());
+    const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
     const isProtection = (p: string) => /^protection from (white|blue|black|red|green)(?:,? and from (white|blue|black|red|green))*$/.test(p);
     if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p))) {
       known++;
