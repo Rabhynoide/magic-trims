@@ -1,0 +1,62 @@
+# Magic Trims : guide pour les fils de travail
+
+Jeu Windows de Magic: The Gathering Commander entre amis (2 à 5 joueurs, usage privé). TypeScript, workspaces npm. **Langue : français** (interface, journal de partie, messages de commit et de PR, commentaires).
+
+## Paquets (`packages/`)
+
+| Paquet | Rôle |
+|---|---|
+| `core` | Moteur de règles, types, protocole, import/validation des decks. Pas de dépendance à React ni à Node. **C'est là que se fait presque tout le travail moteur.** |
+| `host` | Serveur WebSocket Node (un joueur héberge), UPnP, persistance. |
+| `app` | Appli Electron + React (`renderer/src`), mises à jour auto (`main/updater.ts`). |
+| `central` | Serveur central facultatif (Cloudflare Workers + Durable Objects, partage de decks). Voir `docs/serveur-central.md`. |
+
+Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core` : `npx vitest run test/<fichier>.test.ts`, `npx tsc --noEmit -p .`. La CI (`.github/workflows/build.yml`) lance typecheck + tests, puis publie une release `0.1.<run>` à chaque fusion sur `main`.
+
+## Le moteur : le texte Oracle est lu par motifs
+
+**Aucune carte n'est codée à la main** : le moteur lit le texte Oracle avec des expressions régulières et produit des structures typées. Une carte est « gérée » si toutes ses lignes sont reconnues. Ne jamais tester le nom d'une carte dans le moteur.
+
+Fichiers clés de `packages/core/src/` :
+
+- `text.ts` : outils de lecture (`selfToTilde` remplace le nom de la carte par `~`, `oracleLines`, `joinModes`, `NUMBER_WORDS`).
+- `effects.ts` (le gros morceau) : types `Effect` / `SpellEffects` / `Amount` / `Quantity` / `Who` / `TargetSpec` / `PermanentFilter`, et `parseSpellEffects(oracleText, cardName)` qui découpe le texte en phrases puis les essaie dans l'ordre. Les phrases sont lues par `parseSpellEffects` lui-même, puis `parseTriggerSentence` et `parseVariableSentence` (quantités « égal à », « pour chaque », X). Phrase non reconnue → `result.unknown`. Aussi `cardSupport` / `faceSupport` / `permanentLineStatus` (niveau de support d'une carte : `full | partial | manual`), `permanentMatches`, `isLegalTarget`, `abilityReport`.
+- `triggers.ts` : capacités déclenchées. `TriggerEvent` (événements émis par le moteur), `TriggerCondition` (`parseTriggerCondition`), `parsePermanentAbilities(oracleText, name, typeLine)` qui range les lignes en déclencheurs, activées et statiques. Le corps d'un déclencheur passe par `parseTriggerBody` puis `parseSpellEffects`. `conditionMatches` décide si un événement active un déclencheur.
+- `activated.ts` : capacités activées (`parseActivationCost`, `parseActivatedLine`), coûts (engager, mana, sacrifice, défausse, loyauté, équiper).
+- `statics.ts` : effets statiques (`StaticAbility`, `parseStaticLine`), seigneurs, réductions de coût, restrictions, `grantedTo`, `selfStats`, `modifyDamage`, `matchesFilter`.
+- `mana.ts` : réserve de mana, `parseManaCost`, `payFromPool`, capacités de mana.
+- `combat.ts`, `turn.ts`, `modes.ts` (modes de jeu et conditions de défaite), `setup.ts` (`createGame`), `actions.ts` (`GameAction`), `view.ts` (vue filtrée par joueur), `bot.ts`, `protocol.ts` / `client.ts` (réseau).
+- `reducer.ts` (~5 700 lignes) : `applyAction` et **toute l'exécution des effets**. `applySpellEffects` fait un `switch (effect.type)`, un `case` par type d'effet. Les sorts (`resolveTop`) et les capacités déclenchées / activées passent tous par là.
+- `deck/` : `parse.ts` / `archidekt.ts` / `scryfall.ts` / `resolve.ts` (import), `validate.ts` (légalité : banlist Duel pour Duel, Commander sinon), `support.ts` (`deckSupport`, `cardsSupport`, `deckSupportPercent`), `prompt.ts` (Prompt moteur, voir plus bas).
+
+## Ajouter un motif ou un effet, de bout en bout
+
+1. **Type** : ajouter une variante à `EffectBase` dans `effects.ts` (`{ type: "monEffet"; ... }`), avec un commentaire en français citant une carte d'exemple.
+2. **Lecture** : ajouter l'expression régulière dans `parseSpellEffects` (ou `parseTriggerSentence` / `parseVariableSentence` s'il s'agit d'un déclencheur ou d'une quantité), **avant** les motifs plus généraux qui pourraient la voler. Si la phrase est un déclencheur, une capacité activée ou un statique, vérifier aussi `triggers.ts`, `activated.ts` ou `statics.ts` (nouvelle condition, nouveau coût, nouvelle `StaticAbility`).
+3. **Exécution** : ajouter le `case "monEffet"` dans `applySpellEffects` (`reducer.ts`). Journaliser en français avec `log(g, null, "...")`. Si l'effet demande un choix (« peut », cible à la résolution), suivre un `case` voisin qui fait pareil (`discardChoose`, `chooseDrawn`…).
+4. **Support** : `cardSupport` s'appuie sur `unknown` : une phrase reconnue sort de la liste toute seule, rien à faire. Vérifier avec `cardSupport(carte)` que le niveau passe à `full`.
+5. **Test** : un fichier dans `packages/core/test/` (voir plus bas), avec le texte Oracle **exact** de la carte. Lancer le fichier, puis `npm run typecheck`.
+6. Ne pas oublier `cardsSupport` / pastilles « non géré » : elles se recalculent seules, mais un test dans `support.test.ts` ou le test du deck vérifie le pourcentage.
+
+## Tests (`packages/core/test/`, vitest)
+
+- `helpers.ts` : `fakeCard(name, extra)`, `fakeDeck`, **`newTestGame(n, seed, stops)`** (mains gardées, sans arrêts de priorité), **`openingTestGame`** (au moment des mains de départ, personne n'a gardé), **`keepAllHands`**, **`endTurn(g, actorId)`** (passe le tour **et** défausse jusqu'à la taille de main : toujours l'utiliser pour passer un tour, à cause de la défausse au nettoyage).
+- Motif récurrent : `act(g, actorId, action)` appelle `applyAction` et lève si refusé ; `refuse(...)` attend un refus ; `real(nom)` lit une carte dans un JSON Oracle ; `put(...)` pose une carte de la main sur le champ de bataille. Copier l'en-tête d'un test voisin (ex. `wakanda-vibranium.test.ts`).
+- Oracle exact des decks de test : `packages/core/test/*-oracle.json` (Ashling, Jodah, Wakanda, Sheoldred, Zedruu), copies dans `/mnt/project-files/decks/` (dont Elven Empire). Préconstruits : `packages/app/src/renderer/src/data/precon-oracle.json` (régénéré par `npm run precons:oracle`).
+- Les tests de deck (`jodah*.test.ts`, `wakanda-*.test.ts`, `zedruu.test.ts`…) comparent le niveau de support des cartes du deck (`cardSupport(...).level`) : ne pas faire régresser une carte déjà « full ».
+
+## Prompt moteur et suivi des effets manquants
+
+- `deck/prompt.ts` génère le « Prompt moteur » d'un deck (bouton dans `DeckBrowser`, `app/.../engine-prompt.ts`) : cartes non gérées, regroupées par famille d'effet avec leur texte Oracle. **Un prompt moteur collé par le user = feu vert pour travailler ce deck.**
+- Classement : `classifyGap(phrase)` applique `RULES` (la première règle qui correspond gagne), puis `TRIGGERS`, `KEYWORDS`. Chaque `Family` a un `slug` et le numéro de l'issue `effet`. Pour une nouvelle famille : ajouter la règle **au bon rang**, ajouter un cas dans `engine-prompt.test.ts`.
+- Backlog = issues GitHub. Labels : `enhancement` / `bug`, `effet` (identifiant `effet:<slug>`, table dans `/mnt/project-files/inventaire/effets-ids.csv`), `proposal` (idée à étudier : **ne pas implémenter sans demande du user**), `area: engine|client|server`.
+- **Refs / Closes** : une PR partielle dit « Refs #N ». « Closes #N » seulement quand plus aucune carte des préconstruits n'est concernée par l'issue `effet`.
+
+## Conventions et pièges
+
+- **Vérifier qu'une PR n'est pas déjà fusionnée avant d'y pousser** : le user fusionne vite. Si elle l'est, repartir de `main` et ouvrir une nouvelle PR.
+- Ne jamais changer la hauteur des lignes du tableau des decks (`DeckBrowser`) : exigence du user.
+- Le moteur bloque les actions hors timing (avec contournement possible). Jamais de passage de priorité automatique selon la main d'un joueur (ne pas révéler l'absence d'éphémère).
+- Interface, journal, libellés : français. Les textes Oracle et les noms de cartes restent ceux de Scryfall (langue des cartes au choix côté client).
+- Pas de carte codée en dur, pas de test sauté ou désactivé pour passer au vert.
+- Un fil par lot de travail (économie de tokens) : ne pas relire tout le moteur ; partir des fichiers ci-dessus et de `grep` sur le nom de l'effet.
