@@ -113,7 +113,7 @@ export function hasKeyword(g: GameState, card: CardInstance, keyword: CombatKeyw
     const clean = line.replace(/\([^)]*\)/g, "").trim();
     // Une ligne de mots-clés n'est pas une phrase (Odric cite « trample » dans une phrase).
     if (clean.includes(".")) return false;
-    return clean.split(/,\s*/).some((part) => part.toLowerCase() === keyword.toLowerCase());
+    return clean.split(/[,;]\s*/).some((part) => part.toLowerCase() === keyword.toLowerCase());
   });
 }
 

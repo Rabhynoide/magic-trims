@@ -6,7 +6,8 @@
  * artifact »… du texte Oracle moderne. Retire aussi le texte de rappel.
  */
 export function selfToTilde(oracleText: string, cardName: string): string {
-  const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!].filter(Boolean);
+  // « Rhys the Exiled » s'écrit « Rhys » dans son texte.
+  const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(cardName.includes(",") ? [] : [cardName.split(" the ")[0]!])].filter(Boolean);
   let text = oracleText.replace(/\([^)]*\)/g, "");
   for (const n of names) text = text.split(n).join("~");
   return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle)\b/gi, "~");

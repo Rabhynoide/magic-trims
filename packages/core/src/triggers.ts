@@ -313,7 +313,7 @@ export interface TriggeredAbility {
   /** Condition vérifiée au déclenchement et à la résolution (« if an opponent controls more lands than you », Land Tax). */
   /** `noMonarch` : « if there is no monarch » ; `defenderMonarch` : « if that player is the monarch » (le joueur attaqué). */
   /** `controlsCommander` : « if you control your commander » (Lieutenant). */
-  onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander";
+  onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied";
 }
 
 export interface PermanentAbilities {
@@ -395,7 +395,20 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const controls = (m[1] ?? "").trim().toLowerCase();
     return { on: "dies", self: false, others: true, whose: controls === "you control" ? "you" : controls ? "opponent" : "any", batched: true };
   }
-  if ((m = /^(~ or another|another|a) ((?:(?:nontoken|legendary) )*)(creature|[A-Z][a-z]+)( you control| an opponent controls)? dies$/.exec(t))) {
+  // Prowess of the Fair : « another nontoken Elf is put into your graveyard from the battlefield » (mourir, côté propriétaire).
+  if ((m = /^(another|an?) ((?:(?:nontoken|legendary) )*)(creature|[A-Z][a-z]+) is put into your graveyard from the battlefield$/.exec(t))) {
+    const adj = (m[2] ?? "").trim().split(/\s+/);
+    return {
+      on: "dies",
+      self: false,
+      others: m[1] === "another",
+      whose: "you",
+      ...(m[3] !== "creature" ? { subtype: m[3]! } : {}),
+      ...(adj.includes("legendary") ? { legendary: true } : {}),
+      ...(adj.includes("nontoken") ? { nontoken: true } : {}),
+    };
+  }
+  if ((m = /^(~ or another|another|an?) ((?:(?:nontoken|legendary) )*)(creature|[A-Z][a-z]+)( you control| an opponent controls)? dies$/.exec(t))) {
     const controls = (m[4] ?? "").trim().toLowerCase();
     const who: Whose = controls === "you control" ? "you" : controls ? "opponent" : "any";
     const adj = (m[2] ?? "").trim().split(/\s+/);
@@ -561,6 +574,9 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // « You may pay 2 life. If you do, … », « its controller may pay 1 life. If they do, they draw a card. »
   const life = /^(?:you|its controller) may pay (\d+) life\. If (?:you|they) do, (?:they )?(.+)$/i.exec(text);
   if (life) return { effects: parseSpellEffects(cap(life[2]!), "~"), optional: true, payLife: parseInt(life[1]!, 10) };
+  // Miara : « you may pay {1} and 1 life. If you do, draw a card. »
+  const payBoth = /^you may pay ((?:\{[^}]+\})+) and (\d+) life\. If you do, (.+)$/i.exec(text);
+  if (payBoth) return { effects: parseSpellEffects(cap(payBoth[3]!), "~"), optional: true, payMana: payBoth[1]!, payLife: parseInt(payBoth[2]!, 10) };
   // Well of Lost Dreams : X au plus égal à la quantité de l'événement.
   const payX = /^you may pay \{X\}, where X is less than or equal to the amount of life you (?:gained|lost)\. If you do, (.+)$/i.exec(text);
   if (payX) return { effects: parseSpellEffects(cap(payX[1]!), "~"), optional: true, payMana: "{X}" };
@@ -804,6 +820,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = "controlsCommander";
         body = lieutenant[1]!;
       }
+      // Twinblade Assassins : « if a creature died this turn ».
+      const creatureDied = /^if a creature died this turn, (.+)$/i.exec(body);
+      if (creatureDied) {
+        onlyIf = "creatureDied";
+        body = creatureDied[1]!;
+      }
       const defenderMonarch = /^if that player is the monarch, (.+)$/i.exec(body);
       if (defenderMonarch && condition?.on === "combat" && condition.defender) {
         onlyIf = "defenderMonarch";
@@ -855,7 +877,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     const activated = parseActivatedLine(tilde, planeswalker);
     if (activated) {
       // Les capacités de mana « {T}: Add … » sans autre coût passent par « engager pour du mana ».
-      if (activated.mana && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice) {
+      if (activated.mana && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.effects.effects.some((e) => e.type === "manaPer")) {
         continue;
       }
       result.activated.push({ ...activated, text: line });
@@ -1098,6 +1120,7 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
     return !player.zones.battlefield.some((id) => clash(id, "battlefield")) && !player.zones.graveyard.some((id) => clash(id, "graveyard"));
   }
   if (onlyIf === "noMonarch") return !g.monarch;
+  if (onlyIf === "creatureDied") return g.creatureDiedTurn === g.turn.number;
   if (onlyIf === "controlsCommander") return controlsOwnCommander(g, controllerId);
   // M'Baku : le joueur attaqué par la créature de l'événement est le monarque.
   if (onlyIf === "defenderMonarch") return Boolean(eventCardId && g.monarch && g.combat?.attackers[eventCardId] === g.monarch);

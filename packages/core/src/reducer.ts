@@ -81,6 +81,7 @@ import {
   selfCostReduction,
   mostCommonCreatureType,
   hasCreatureType,
+  greatestCommonTypeCount,
   typeLineHasCreatureType,
   sharesCreatureType,
   legendRuleApplies,
@@ -1396,7 +1397,10 @@ export function moveCardTo(
       }
     }
     if (card.isToken) {
-      if (dies) emit(g, dies);
+      if (dies) {
+        g.creatureDiedTurn = g.turn.number;
+        emit(g, dies);
+      }
       delete g.cards[card.instanceId];
       return card;
     }
@@ -1456,7 +1460,10 @@ export function moveCardTo(
     id = renameInstance(g, id);
   }
   insertAt(zoneList(g, card), id, to, position);
-  if (dies) emit(g, dies);
+  if (dies) {
+    g.creatureDiedTurn = g.turn.number;
+    emit(g, dies);
+  }
   if (to === "battlefield" && from !== "battlefield") {
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
@@ -2160,7 +2167,16 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if ("counters" in q) return self?.counters[q.counters] ?? 0;
         if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
         if ("sacrificed" in q) return Math.max(0, ability?.sacrificedStats?.[q.sacrificed] ?? 0);
+        if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
+        if ("opponentsFewerCreatures" in q) {
+          const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
+          return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
+        }
         if (q.of === "self") return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
+        if (q.of === "event") {
+          const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+          return e && e.zone === "battlefield" && isCreature(g, e) ? Math.max(0, creatureStats(g, e)[q.stat]) : 0;
+        }
         return Math.max(0, statsAtStart[q.of]?.[q.stat] ?? 0);
       },
     });
@@ -2258,6 +2274,10 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
   let lastExiled: { id: CardInstanceId; zone: Zone } | undefined;
   for (const effect of effects) {
     if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
+    if (effect.ifTargetIs) {
+      const back = card(effect.ifTargetIs.target);
+      if (!back || !hasCreatureType(g, back, effect.ifTargetIs.subtype)) continue;
+    }
     if (effect.ifControls && controlledMatching(effect.ifControls.filter).length < effect.ifControls.atLeast) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
@@ -3265,6 +3285,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           effect.count === "greatestPower"
             ? Math.max(0, ...caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map((id) => creatureStats(g, g.cards[id]!).power))
             : effect.count;
+        caster.manaPool[color] += count;
+        log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
+        break;
+      }
+      case "manaPer": {
+        const color = effect.mana === "any" ? (ability?.color ?? "B") : (effect.mana as ManaType);
+        const count = Math.max(0, amountOf(effect.amount));
         caster.manaPool[color] += count;
         log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
         break;
@@ -4431,7 +4458,7 @@ function activateAbility(
   targets.forEach((t, i) => {
     if (!isLegalTarget(g, specs[i]!, t, actor.id, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
   });
-  const anyColor = ability.effects.effects.some((e) => e.type === "manaAny");
+  const anyColor = ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"));
   if (anyColor && (!color || !isManaType(color) || color === "C")) throw new ActionError("Choisis la couleur du mana.");
 
   // Paiement : mana d'abord (sans engager la source si elle s'engage pour le coût), puis le reste.
