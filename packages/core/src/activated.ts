@@ -30,6 +30,13 @@ export interface ActivationCost {
   sacrificeCount?: number;
   /** « Discard a card » : des cartes de sa main à défausser, choisies à l'activation (Trading Post). */
   discardCards?: number;
+  /** « Discard an Elf card » (Lys Alana Scarblade) : seules les cartes de la main de ce type de créature conviennent. */
+  discardSubtype?: string;
+  /**
+   * « Tap four untapped creatures you control » (Nullmage Shepherd, Voice of the Woods) : engager d'autres permanents
+   * dégagés du filtre, choisis à l'activation (le mal d'invocation n'empêche pas de les engager).
+   */
+  tapOthers?: { count: number; filter: PermanentFilter };
   /** « Discard X cards » (Gix) : autant de cartes de sa main que l'on veut ; X = leur nombre. */
   discardX?: boolean;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
@@ -100,6 +107,18 @@ export function parseActivationCost(text: string): ActivationCost | null {
     }
     else if (/^discard x cards$/i.test(part)) cost.discardX = true;
     else if ((m = /^discard (a|one|two|three) cards?$/i.exec(part))) cost.discardCards = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
+    // Lys Alana Scarblade : « Discard an Elf card ».
+    else if ((m = /^discard an? ([A-Za-z]+) card$/i.exec(part)) && /^[A-Z]/.test(part.replace(/^discard an? /i, ""))) {
+      cost.discardCards = 1;
+      cost.discardSubtype = m[1]!;
+    }
+    // « Tap five untapped Elves you control », « Tap an untapped creature you control ».
+    else if ((m = /^tap (an?|two|three|four|five|six|seven|eight|nine|ten|\d+) untapped (.+?) you control$/i.exec(part))) {
+      const words: Record<string, number> = { a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+      const filter = parsePermanentFilterText(`${m[2]!} you control`);
+      if (!filter) return null;
+      cost.tapOthers = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: { ...filter, controller: "you", state: "untapped" } };
+    }
     else if ((m = /^sacrifice (?:a|an|another) (.+)$/i.exec(part))) {
       const filter = parsePermanentFilterText(m[1]!);
       if (!filter) return null;

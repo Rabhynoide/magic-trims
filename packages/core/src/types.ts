@@ -190,6 +190,8 @@ export interface CardInstance {
   summoningSick?: boolean;
   /** Blessures reçues ce tour (retirées au nettoyage). */
   damage?: number;
+  /** Bouclier de régénération jusqu'à la fin du tour (Rhys the Exiled). */
+  regenerationShield?: boolean;
   /** Blessée par une source avec contact mortel ce tour. */
   deathtouched?: boolean;
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */

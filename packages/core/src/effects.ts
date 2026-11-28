@@ -125,6 +125,8 @@ export interface PermanentFilter {
   subtype?: string;
   /** L'un de ces sous-types (« Equip Shaman, Warlock, or Wizard »). */
   anySubtype?: string[];
+  /** « non-Elf creature » : pas de ce sous-type (Ruthless Winnower). */
+  notSubtype?: string;
   /** « legendary creature » : seulement les permanents légendaires. */
   legendary?: boolean;
   /** « nonblack » : aucune de ces couleurs. */
@@ -354,6 +356,13 @@ type EffectBase =
   | { type: "attachEvent" }
   /** « Sacrifice a creature » (au choix du contrôleur, à la résolution). */
   | { type: "sacrifice"; filter: PermanentFilter; another?: boolean; orElse?: Effect[] }
+  /**
+   * Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné (`who` : « each player », « that player »)
+   * sacrifie `count` permanents du filtre, choisis par lui-même.
+   */
+  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter }
+  /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
+  | { type: "regenerate" }
   /** « tap ~ ». */
   | { type: "tapSelf" }
   /** « Tap target creature » (Dispatch). */
@@ -528,6 +537,8 @@ export interface DigPick {
   tapped?: boolean;
   /** « with an indestructible counter on it » */
   counter?: string;
+  /** Sylvan Messenger : « Put all Elf cards revealed this way into your hand » (pas de choix, toutes les cartes du type). */
+  all?: boolean;
 }
 
 const CARD_TYPE_WORD = "(?:legendary |nonland |basic |noncreature )?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle|nonland)";
@@ -564,16 +575,31 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * (« You may reveal an artifact card from among them and put it into your hand »), puis « Put the rest … ».
  */
 function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number } | null {
+  const WORD = "(?:legendary |nonland |basic |noncreature )?[a-z-]+";
+  const LIST = `(${WORD}(?:(?:,| or|, or) ${WORD})*)`;
+  // Sylvan Messenger : « Put all Elf cards revealed this way into your hand and the rest on the bottom of your library in any order. »
+  const all = new RegExp(`^put all ${LIST} cards revealed this way into your hand and the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\\.?$`, "i").exec(next[0] ?? "");
+  if (all) return { picks: [{ types: cardTypeList(all[1]!), to: "hand", all: true }], rest: /graveyard/i.test(all[2]!) ? "graveyard" : "bottom", used: 1 };
   const picks: DigPick[] = [];
   let i = 0;
   for (; i < next.length; i++) {
     const s = next[i]!.replace(/\.$/, "");
-    const m = new RegExp(
-      `^you may (?:reveal|put) an? ${CARD_TYPE_LIST} card from among them (?:and put it )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
-      "i",
-    ).exec(s);
-    if (!m) break;
-    picks.push({ types: cardTypeList(m[1]!), to: /hand/i.test(m[2]!) ? "hand" : "battlefield", ...(m[3] ? { tapped: true } : {}), ...(m[4] ? { counter: m[4].toLowerCase() } : {}) });
+    // « You may put up to one land card from among them onto the battlefield tapped and up to one Elf card from among them into your hand » (Bounty of Skemfar)
+    const clauses = s.split(/ and (?=up to one )/i);
+    const found: DigPick[] = [];
+    for (const [c, clause] of clauses.entries()) {
+      const m = new RegExp(
+        `^${c === 0 ? "you may (?:reveal|put) " : ""}(?:an?|up to one) ${LIST} card from among them (?:and put it )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
+        "i",
+      ).exec(clause);
+      if (!m) {
+        found.length = 0;
+        break;
+      }
+      found.push({ types: cardTypeList(m[1]!), to: /hand/i.test(m[2]!) ? "hand" : "battlefield", ...(m[3] ? { tapped: true } : {}), ...(m[4] ? { counter: m[4].toLowerCase() } : {}) });
+    }
+    if (found.length === 0) break;
+    picks.push(...found);
   }
   const rest = /^put the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\.?$/i.exec(next[i] ?? "");
   if (picks.length === 0 || !rest) return null;
@@ -598,11 +624,19 @@ const HARMLESS = [/^rebound\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cascade(?:
  * enchantment », « attacking creature »… ; `null` si le texte n'est pas compris.
  */
 function parsePermanentFilter(text: string): PermanentFilter | null {
+  // « Elves you control » : le pluriel irrégulier d'Elfe.
+  text = text.replace(/\bElves\b/, "Elf");
   // Un type de créature (« Elemental you control », « Plant creatures you control », « Elementals you control »).
   const sub = /^([A-Z][a-z]+?)s?( creatures?)?( you control| an opponent controls| you don't control)?$/.exec(text.trim());
   if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)$/.test(sub[1]!)) {
     const base = parsePermanentFilter(`creature${sub[3] ?? ""}`);
     return base ? { ...base, subtype: sub[1]! } : null;
+  }
+  // « non-Elf creature », « non-Elf creatures you control » : un sous-type exclu.
+  const nonSub = /^non-?([A-Z][a-z]+) (creatures?)( you control| an opponent controls| you don't control)?$/.exec(text.trim());
+  if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
+    const base = parsePermanentFilter(`creature${nonSub[3] ?? ""}`);
+    return base ? { ...base, notSubtype: nonSub[1]! } : null;
   }
   let t = text.trim().toLowerCase();
   const filter: PermanentFilter = { types: [], notTypes: [] };
@@ -724,6 +758,7 @@ export function permanentLabel(f: PermanentFilter): string {
   let label = f.subtype ? (f.types.includes("creature") ? `créature ${f.subtype}` : f.subtype) : f.types.length > 0 ? f.types.map((t) => labels[t]).join(" ou ") : "permanent";
   if (f.anySubtype?.length) label += ` ${f.anySubtype.join(", ").replace(/, ([^,]+)$/, " ou $1")}`;
   if (f.legendary) label += " légendaire";
+  if (f.notSubtype) label += ` non-${f.notSubtype}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)" }[f.state];
@@ -960,6 +995,13 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = /^add (one|two|three) mana of any (?:one )?color$/i.exec(s))) {
     return [{ type: "manaAny", count: amount(m[1]!) as number }];
   }
+  // Tergrid's Shadow, Ruthless Winnower.
+  if ((m = new RegExp(`^(each player|that player) sacrifices ${NUM} (.+?)(?: of their choice)?$`, "i").exec(s))) {
+    const filter = parsePermanentFilter(m[3]!.replace(/^creatures$/i, "creature"));
+    const count = amount(m[2]!);
+    if (filter && typeof count === "number") return [{ type: "sacrificeMany", who: /^each/i.test(m[1]!) ? "all" : "event", count, filter: { ...filter, controller: "you" } }];
+  }
+  if (/^regenerate ~$/i.test(s)) return [{ type: "regenerate" }];
   if ((m = /^sacrifice (?:a|an) (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) return [{ type: "sacrifice", filter: { ...filter, controller: "you" } }];
@@ -2098,6 +2140,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   const subtypeOk = (s: string) => new RegExp(`\\b${s}\\b`).test(facts.typeLine.split("—")[1] ?? "") || (!!facts.changeling && isCreatureSubtype(s) && /\b(Creature|Kindred|Tribal)\b/.test(facts.typeLine));
   if (filter.subtype && !subtypeOk(filter.subtype)) return false;
   if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
+  if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
   if (filter.legendary && !/\bLegendary\b/.test(facts.typeLine)) return false;
   return true;
 }

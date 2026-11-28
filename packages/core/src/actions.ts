@@ -118,6 +118,8 @@ export type GameAction =
       discard?: CardInstanceId[];
       /** Équipage : les créatures engagées pour piloter le Véhicule. */
       crew?: CardInstanceId[];
+      /** Les permanents engagés pour le coût (« Tap four untapped creatures you control »). */
+      tap?: CardInstanceId[];
       /** La couleur pour « Add one mana of any color ». */
       color?: ManaType;
     }

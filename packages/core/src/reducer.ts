@@ -937,8 +937,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);
   },
 
-  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard }) {
-    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard);
+  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap }) {
+    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap);
   },
 
   decideOptional(g, actor, { cardId, accept, choice, x }) {
@@ -2063,6 +2063,21 @@ function useShield(g: GameState, card: CardInstance): boolean {
   return true;
 }
 
+/** Régénération : à la place de la destruction, la créature s'engage, perd ses blessures et quitte le combat. */
+function useRegeneration(g: GameState, card: CardInstance): boolean {
+  if (!card.regenerationShield) return false;
+  delete card.regenerationShield;
+  delete card.damage;
+  delete card.deathtouched;
+  card.tapped = true;
+  if (g.combat) {
+    delete g.combat.attackers[card.instanceId];
+    delete g.combat.blockers[card.instanceId];
+  }
+  log(g, null, `${cardName(g, card)} se régénère.`);
+  return true;
+}
+
 function changeLife(g: GameState, playerId: PlayerId, delta: number): void {
   if (delta === 0) return;
   if (lifeLocked(g, playerId)) {
@@ -2194,6 +2209,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       return false;
     }
     if (useShield(g, c)) return false;
+    if (useRegeneration(g, c)) return false;
     const name = cardName(g, c);
     moveCardTo(g, c.instanceId, "graveyard", "top");
     log(g, null, `${name} est détruit(e).`);
@@ -3077,6 +3093,25 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${sourceName} : ${exiled.length > 0 ? `${exiled.join(", ")} exilée(s)` : "aucune carte exilée"} ; ${caster.name} peut lancer gratuitement les sorts parmi elles pendant cette étape.`);
         break;
       }
+      case "regenerate": {
+        const src = self && self.zone === "battlefield" ? self : undefined;
+        if (!src) break;
+        src.regenerationShield = true;
+        log(g, null, `${cardName(g, src)} recevra un bouclier de régénération jusqu'à la fin du tour.`);
+        break;
+      }
+      case "sacrificeMany": {
+        for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer)) {
+          for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
+            const c = g.cards[id];
+            if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
+            const name = cardName(g, c);
+            sacrificePermanent(g, c);
+            log(g, null, `${p.name} sacrifie ${name}.`);
+          }
+        }
+        break;
+      }
       case "defenderSacrifices": {
         for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
           const c = g.cards[id];
@@ -3462,6 +3497,17 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
 }
 
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
+const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
+
+/** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
+function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined): { player: PlayerState; seat: number }[] {
+  if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [{ player: eventPlayer, seat: 0 }] : [];
+  if (who === "you") return [{ player: caster, seat: 0 }];
+  const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
+  const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];
+  return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && (who !== "opponents" || player.id !== caster.id));
+}
+
 const digPickKey = (index: number, k: number) => -(1000 + index * 10 + k);
 
 const TYPE_FR: Record<string, string> = {
@@ -3687,6 +3733,23 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       return true;
     }
     // Annihilateur : le joueur défenseur choisit ses permanents à sacrifier.
+    // Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné choisit ses sacrifices, dans l'ordre du tour.
+    if (effect.type === "sacrificeMany") {
+      const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer)) {
+        const key = sacrificeKey(index, seat);
+        if (card.choices?.[key]) continue;
+        const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
+        if (options.length <= effect.count) {
+          card.choices = { ...(card.choices ?? {}), [key]: options };
+          continue;
+        }
+        card.cardChoice = { index: key, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "permanent")} (${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")}) à sacrifier`, playerId: p.id };
+        log(g, null, `${p.name} choisit quoi sacrifier pour ${cardName(g, card)}.`);
+        return true;
+      }
+      continue;
+    }
     if (effect.type === "defenderSacrifices") {
       const attacker = card.ability?.eventCardId;
       const defenderId = attacker ? g.combat?.attackers[attacker] : undefined;
@@ -3746,8 +3809,8 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         if (card.choices?.[key]) continue;
         const taken = effect.picks.slice(0, k).flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []);
         const options = looked.filter((id) => !taken.includes(id) && typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types));
-        if (options.length === 0) {
-          card.choices = { ...(card.choices ?? {}), [key]: [] };
+        if (options.length === 0 || pick.all) {
+          card.choices = { ...(card.choices ?? {}), [key]: pick.all ? options : [] };
           continue;
         }
         card.cardChoice = { index: key, options, min: 0, max: 1, label: digPickLabel(pick, effect.rest) };
@@ -4322,6 +4385,7 @@ function activateAbility(
   crewIds: CardInstanceId[] = [],
   moreSacrificeIds: CardInstanceId[] = [],
   discardIds: CardInstanceId[] = [],
+  tapIds: CardInstanceId[] = [],
 ): void {
   if (!g.settings.enforceRules) throw new ActionError("L'hôte n'applique pas les règles : gère cette capacité à la main.");
   const card = getCard(g, cardId);
@@ -4401,6 +4465,10 @@ function activateAbility(
     if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main à défausser.`);
     toDiscard = ids.map((id) => getCard(g, id));
     if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
+    // Lys Alana Scarblade : « Discard an Elf card ».
+    if (cost.discardSubtype && toDiscard.some((c) => !typeLineHasCreatureType(g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.oracleText ?? "", cost.discardSubtype!))) {
+      throw new ActionError(`Il faut défausser une carte ${cost.discardSubtype}.`);
+    }
   }
   // Gix : « Discard X cards » : X est le nombre de cartes défaussées.
   if (cost.discardX) {
@@ -4408,6 +4476,20 @@ function activateAbility(
     if (ids.length !== discardIds.length) throw new ActionError("Choisis des cartes différentes à défausser.");
     toDiscard = ids.map((id) => getCard(g, id));
     if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
+  }
+  // Nullmage Shepherd, Voice of the Woods : des permanents dégagés qu'on contrôle, engagés pour le coût.
+  let tapped: CardInstance[] = [];
+  if (cost.tapOthers) {
+    const { count, filter } = cost.tapOthers;
+    const label = permanentLabel(filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "");
+    const ids = [...new Set(tapIds)];
+    if (ids.length !== tapIds.length || ids.length !== count) throw new ActionError(`Choisis ${count} ${label} dégagé(e)s différents à engager.`);
+    tapped = ids.map((id) => getCard(g, id));
+    for (const c of tapped) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Il faut engager des ${label} dégagé(e)s que tu contrôles.`);
+      if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+      if (cost.tap && c.instanceId === card.instanceId) throw new ActionError(`${name} s'engage déjà pour ce coût : choisis d'autres permanents.`);
+    }
   }
   // Équipage : d'autres créatures dégagées qu'on contrôle, de force totale au moins N (le mal d'invocation n'empêche pas de piloter).
   let crew: CardInstance[] = [];
@@ -4444,6 +4526,7 @@ function activateAbility(
   const paid = manaCost ? payMana(g, actor, manaCost, 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell) : null;
   if (cost.tap) card.tapped = true;
   for (const c of crew) c.tapped = true;
+  for (const c of tapped) c.tapped = true;
   if (cost.life > 0) payLife(g, actor, cost.life);
   if (cost.loyalty !== undefined) setCounter(card, "loyauté", (card.counters["loyauté"] ?? 0) + cost.loyalty);
   if (ability.oncePerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
@@ -4453,6 +4536,7 @@ function activateAbility(
     cost.life > 0 ? `${cost.life} PV` : "",
     cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
+    tapped.length > 0 ? `en engageant ${tapped.map((c) => cardName(g, c)).join(", ")}` : "",
   ].filter(Boolean);
   const sourceName = g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? name;
   const stackAbility = {
@@ -5304,6 +5388,7 @@ function destroyLethal(g: GameState): void {
     const card = g.cards[id];
     if (!card || card.zone !== "battlefield" || !isCreature(g, card)) continue;
     if (!hasLethalDamage(g, card)) continue;
+    if (useRegeneration(g, card)) continue;
     const name = cardName(g, card);
     moveCardTo(g, id, "graveyard", "top");
     log(g, null, `${name} meurt.`);
@@ -5503,6 +5588,7 @@ function enterStep(g: GameState, step: TurnStep): void {
       for (const card of Object.values(g.cards)) {
         delete card.damage;
         delete card.deathtouched;
+        delete card.regenerationShield;
         delete card.ptBoost;
         delete card.crewed;
         delete card.grants;
