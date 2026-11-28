@@ -17,6 +17,7 @@ import {
   stateFromView,
   sagaChapters,
   graveyardLabel,
+  landsFromGraveyard,
   permanentLabel,
   type ActivationCost,
   type CardData,
@@ -165,6 +166,10 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
         item.separator ? item : { ...item, label: permission.foretell ? `Lancer ${cardName(view, card)} présagé ${permission.foretell}` : `${item.label} (${permission.reason}${how ? `, ${how}` : ""})` },
       );
       if (play.length > 0) items.push(play[0]!, { separator: true, label: "" });
+    } else if (zone === "graveyard" && instance && instance.ownerId === me && view.settings.enforceRules && /\bLand\b/.test(cardData(view, card)?.typeLine ?? "") && landsFromGraveyard(state, me)) {
+      // Conduit of Worlds : jouer un terrain depuis son cimetière.
+      const play = playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière)` }));
+      if (play.length > 0) items.push(...play, { separator: true, label: "" });
     }
   }
 
@@ -266,9 +271,9 @@ function costLabel(cost: ActivationCost): string {
     cost.tap ? "engager" : "",
     cost.life > 0 ? `${cost.life} PV` : "",
     cost.sacrificeSelf ? "la sacrifier" : "",
-    cost.exileSelf ? "l'exiler" : "",
+    cost.exileSelf ? (cost.fromGraveyard ? "l'exiler du cimetière" : "l'exiler") : "",
     cost.discardSelf ? "la défausser" : "",
-    cost.sacrifice ? `sacrifier un(e) ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}` : "",
+    cost.sacrifice ? `sacrifier ${(cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}` : "",
     cost.exileFromGraveyard ? `exiler ${cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
   ].filter(Boolean);
@@ -312,10 +317,17 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       : `Activer (${cost}) : ${short.length > 60 ? `${short.slice(0, 57)}…` : short}`;
     const activate = async (color?: ManaType) => {
       let sacrifice: string | undefined;
+      const sacrifices: string[] = [];
       if (ability.cost.sacrifice) {
         const chosen = await chooseSacrifice(name, id, ability.cost.sacrifice);
         if (!chosen) return;
         sacrifice = chosen;
+        // Metalwork Colossus : « Sacrifice two artifacts », un par un.
+        while (sacrifices.length + 1 < (ability.cost.sacrificeCount ?? 1)) {
+          const more = await chooseSacrifice(name, id, ability.cost.sacrifice);
+          if (!more) return;
+          if (more !== sacrifice && !sacrifices.includes(more)) sacrifices.push(more);
+        }
       }
       // Kethis : les cartes du cimetière à exiler, une par une.
       let exile: string[] | undefined;
@@ -344,6 +356,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         index,
         ...(targets ? { targets } : {}),
         ...(sacrifice ? { sacrifice } : {}),
+        ...(sacrifices.length > 0 ? { sacrifices } : {}),
         ...(exile ? { exile } : {}),
         ...(crew ? { crew } : {}),
         ...(color ? { color } : {}),
