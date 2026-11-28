@@ -1,6 +1,7 @@
 import type { CardView, GameView } from "@magic-trims/core";
 import { cardData, cardImage, cardName, creaturePT, supportHint, supportOf } from "../cards";
 import { ui } from "../ui-store";
+import { useStackTargets } from "./StackTargets";
 
 export const DRAG_TYPE = "application/x-magic-card";
 
@@ -26,9 +27,11 @@ export function Card(props: {
   const name = cardName(view, card);
   const counters = Object.entries(card.counters);
   const id = card.instanceId;
+  const stackTargets = useStackTargets();
+  const stackTargeted = Boolean(id && stackTargets.cards.has(id));
   return (
     <div
-      className={`card card-${props.size ?? "small"} ${card.tapped ? "tapped" : ""} ${props.onSelect ? "selectable" : ""} ${props.selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""}`}
+      className={`card card-${props.size ?? "small"} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${props.onSelect ? "selectable" : ""} ${props.selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""}`}
       draggable={Boolean(props.draggable && id)}
       onDragStart={(e) => {
         if (!id) return;
@@ -58,6 +61,7 @@ export function Card(props: {
       }}
       onMouseDown={() => ui.cancelZoom()}
       data-card-name={name}
+      data-instance-id={id ?? undefined}
     >
       {img ? (
         <img src={img} alt={name} draggable={false} loading="lazy" />
@@ -145,9 +149,12 @@ function Attachment(props: { view: GameView; card: CardView; host: CardView } & 
   const { view, card, host } = props;
   const id = card.instanceId;
   const name = cardName(view, card);
+  const stackTargets = useStackTargets();
+  const stackTargeted = Boolean(id && stackTargets.cards.has(id));
   return (
     <span
-      className={`card-attachment ${props.onSelect ? "selectable" : ""} ${props.selected ? "selected" : ""}`}
+      data-instance-id={id ?? undefined}
+      className={`card-attachment ${stackTargeted ? "stack-targeted" : ""} ${props.onSelect ? "selectable" : ""} ${props.selected ? "selected" : ""}`}
       title={name}
       draggable={Boolean(id)}
       onDragStart={(e) => {

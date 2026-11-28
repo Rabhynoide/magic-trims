@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { StackTargetsProvider, useStackTargets } from "../components/StackTargets";
 import {
   GAME_MODES,
   MANA_LABELS,
@@ -874,6 +875,7 @@ export function Table() {
   const trigger = useTriggerTargets(view);
 
   return (
+    <StackTargetsProvider view={view}>
     <div className={`table ${targeting ? "targeting" : ""}`}>
       <div className="table-main">
         <TargetingBanner />
@@ -929,6 +931,7 @@ export function Table() {
       <CardZoom view={view} />
       <Overlays />
     </div>
+    </StackTargetsProvider>
   );
 }
 
@@ -952,6 +955,7 @@ function PlayerArea(props: {
   const eliminated = view.outcome.eliminated[playerId];
   const size = props.compact ? "tiny" : "small";
   const { targeting } = useUi();
+  const stackTargets = useStackTargets();
   const playerTarget = targeting?.specs[targeting.chosen.length]?.player && !p.hasConceded;
 
   // Une Aura ou un Équipement s'affiche sur la carte hôte, même si celle-ci est
@@ -986,7 +990,7 @@ function PlayerArea(props: {
     <section
       className={`player-area ${props.compact ? "compact" : "mine"} ${active ? "active" : ""} ${eliminated ? "eliminated" : ""}`}
     >
-      <header className="player-header">
+      <header className={`player-header ${stackTargets.players.has(playerId) ? "stack-targeted" : ""}`} data-player-id={playerId}>
         <strong className="player-name">{p.name}</strong>
         {playerTarget && (
           <button className="primary small" onClick={() => ui.pickTarget({ kind: "player", id: playerId })}>
@@ -1693,6 +1697,7 @@ function CenterStack(props: { view: GameView }) {
   const { view } = props;
   const { targeting } = useUi();
   const stackDrop = useDrop({ zone: "stack", playerId: view.viewerId }, view);
+  const stackTargets = useStackTargets();
   if (view.stack.length === 0) return null;
   const offset = stackOffset(view.stack.length);
   const top = view.stack.at(-1)!;
@@ -1717,6 +1722,8 @@ function CenterStack(props: { view: GameView }) {
               key={c.instanceId ?? i}
               className={`center-stack-item ${c.controllerId === view.viewerId ? "from-me" : "from-other"}`}
               style={{ left: i * offset, top: i * offset, zIndex: i + 1 }}
+              onMouseEnter={() => c.instanceId && stackTargets.setHovered(c.instanceId)}
+              onMouseLeave={() => stackTargets.setHovered(null)}
             >
               <Card
                 view={view}
