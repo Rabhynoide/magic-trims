@@ -295,6 +295,8 @@ export interface TriggeredAbility {
   effects: SpellEffects;
   /** « if ~ is untapped » : la capacité ne se déclenche que si la source est dégagée. */
   ifUntapped: boolean;
+  /** Mana Vault : « if this artifact is tapped ». */
+  ifTapped?: boolean;
   /** « You may … » : le contrôleur choisit à la résolution. */
   optional: boolean;
   /** « You may pay {1}. If you do, … » : le mana à payer pour accepter. */
@@ -783,6 +785,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = body.replace(/\s*This ability triggers only once each turn\.?$/i, "");
       }
       let ifUntapped = false;
+      let ifTapped = false;
       let onlyIf: TriggeredAbility["onlyIf"];
       const moreLands = /^if an opponent controls more lands than you, (.+)$/i.exec(body);
       if (moreLands) {
@@ -822,6 +825,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifUntapped = true;
         body = untapped[1]!;
       }
+      const tappedSelf = /^if ~ is tapped, (.+)$/i.exec(body);
+      if (tappedSelf) {
+        ifTapped = true;
+        body = tappedSelf[1]!.replace(/^it deals\b/i, "~ deals");
+      }
       // « Whenever ~ attacks, put a +1/+1 counter on it » : « it » est la source elle-même.
       if (/^~ /.test(m[2]!)) body = body.replace(/^put (an? [^ ]+ counter) on it\b/i, "put $1 on ~");
       const parsed = parseTriggerBody(body);
@@ -834,6 +842,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         condition: each,
         effects: parsed.effects,
         ifUntapped,
+        ...(ifTapped ? { ifTapped } : {}),
         optional: parsed.optional,
         ...(parsed.payMana ? { payMana: parsed.payMana } : {}),
         ...(parsed.payLife ? { payLife: parsed.payLife } : {}),

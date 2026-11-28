@@ -1782,6 +1782,7 @@ function flushTriggers(g: GameState): boolean {
         if (spell && !(trigger.condition.on === "cast" && trigger.condition.self)) return;
         if (!conditionMatches(g, trigger.condition, event, card)) return;
         if (trigger.ifUntapped && card.tapped) return;
+        if (trigger.ifTapped && !card.tapped) return;
         if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined)) return;
         // « One or more … » et « only once each turn » : une seule fois pour cette action (et ce tour).
         // « One or more creatures you control deal combat damage » : une seule fois, avec toutes les créatures.

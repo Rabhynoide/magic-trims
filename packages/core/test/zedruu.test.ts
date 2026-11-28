@@ -741,4 +741,35 @@ describe("Deck Zedruu : The Eternal Wanderer", () => {
     expect(g.players.p2!.zones.battlefield).toContain(a);
     expect(g.players.p1!.zones.battlefield).toContain(c);
   });
+  const manaVault = () =>
+    fakeCard("Mana Vault", {
+      typeLine: "Artifact",
+      manaCost: "{1}",
+      oracleText:
+        "This artifact doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.\nAt the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.\n{T}: Add {C}{C}{C}.",
+    });
+
+  it("Mana Vault : 1 blessure à la pioche si elle est engagée", () => {
+    expect(cardSupport(manaVault()).level).toBe("full");
+    for (const tapped of [true, false]) {
+      let g = toMain(newTestGame(2));
+      let id: string;
+      [g, id] = put(g, "p1", manaVault());
+      g = structuredClone(g);
+      g.cards[id]!.tapped = tapped;
+      const life = g.players.p1!.life;
+      g = endTurn(g, "p1");
+      g = act(g, "p2", { type: "nextStep", to: "main1" });
+      g = resolveAll(g);
+      g = endTurn(g, "p2");
+      g = resolveAll(g);
+      // Entretien : on refuse de payer {4} pour dégager.
+      const upkeep = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+      if (upkeep) g = act(g, "p1", { type: "decideOptional", cardId: upkeep.instanceId, accept: false });
+      g = resolveAll(g);
+      g = act(g, "p1", { type: "nextStep", to: "main1" });
+      g = resolveAll(g);
+      expect(g.players.p1!.life, String(tapped)).toBe(tapped ? life - 1 : life);
+    }
+  });
 });
