@@ -30,6 +30,8 @@ export interface ActivationCost {
   sacrificeCount?: number;
   /** « Discard a card » : des cartes de sa main à défausser, choisies à l'activation (Trading Post). */
   discardCards?: number;
+  /** « Discard X cards » (Gix) : autant de cartes de sa main que l'on veut ; X = leur nombre. */
+  discardX?: boolean;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
   loyalty?: number;
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
@@ -96,6 +98,7 @@ export function parseActivationCost(text: string): ActivationCost | null {
       const filter: GraveyardFilter = { types: m[3] ? [m[3].trim().toLowerCase()] : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
     }
+    else if (/^discard x cards$/i.test(part)) cost.discardX = true;
     else if ((m = /^discard (a|one|two|three) cards?$/i.exec(part))) cost.discardCards = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
     else if ((m = /^sacrifice (?:a|an|another) (.+)$/i.exec(part))) {
       const filter = parsePermanentFilterText(m[1]!);

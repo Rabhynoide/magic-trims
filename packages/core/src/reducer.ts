@@ -496,7 +496,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Conduit of Worlds : tous ses terrains du cimetière.
     const fromGraveyard =
       card.zone === "graveyard" && card.ownerId === actor.id && ((exilePermissionHolds(g, card) && card.castPermission?.lands === true) || (g.settings.enforceRules && landsFromGraveyard(g, actor.id)));
-    if (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard)) throw new ActionError("Joue un terrain de ta main.");
+    // Gix : un terrain exilé de la bibliothèque d'un adversaire, que l'on peut jouer.
+    const fromExile = card.zone === "exile" && (card.castPermission?.caster ?? card.ownerId) === actor.id && card.castPermission?.lands === true && exilePermissionHolds(g, card);
+    if (!fromExile && (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard))) throw new ActionError("Joue un terrain de ta main.");
     const faceIndex = face ?? 0;
     if (!/\bLand\b/.test(faceTypeLine(g, card, faceIndex))) throw new ActionError(`${cardName(g, card)} n'est pas un terrain.`);
     assertSorceryTiming(g, actor, "jouer un terrain");
@@ -513,7 +515,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (!offer.possible) throw new ActionError(offer.life ? `Pas assez de points de vie pour payer ${offer.life} PV.` : `Tu n'as pas de carte ${offer.reveal} à révéler.`);
     }
     card.faceIndex = faceIndex;
-    const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false });
+    const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile ? { controllerId: actor.id } : {}) });
     actor.landsPlayed += 1;
     log(g, actor.id, `${actor.name} joue ${cardName(g, played)}.`);
     emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId });
@@ -2130,6 +2132,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
     sourceId: ability ? ability.sourceId : source.instanceId,
   };
   let dealt = 0;
+  // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
+  let exiledThisWay: CardInstanceId[] = [];
   const given = () =>
     Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.ownerId === caster.id && opponentsOf(g, caster.id).some((p) => p.id === c.controllerId)).length;
   let lost = 0;
@@ -3032,6 +3036,30 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         }
         break;
       }
+      case "exileTop": {
+        exiledThisWay = [];
+        for (const p of whoOf(effect.who)) {
+          const n = amountOf(effect.count);
+          for (let i = 0; i < n && p.zones.library.length > 0; i++) {
+            const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
+            addRevealed(c, g.turnOrder);
+            exiledThisWay.push(c.instanceId);
+          }
+          log(g, null, `${sourceName} : ${plural(exiledThisWay.length, "carte")} du dessus de la bibliothèque de ${p.name} exilée(s).`);
+        }
+        break;
+      }
+      case "playExiledFree": {
+        for (const id of exiledThisWay) {
+          const c = g.cards[id];
+          if (!c || c.zone !== "exile") continue;
+          const isLand = /\bLand\b/.test(faceTypeLine(g, c, 0));
+          if (isLand && !effect.lands) continue;
+          c.castPermission = { free: true, turn: g.turn.number, lasting: true, reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}) };
+        }
+        log(g, null, `${caster.name} peut jouer ${effect.lands ? "les terrains et lancer les sorts" : "lancer les sorts"} parmi les cartes exilées ainsi, sans payer leur coût (tant qu'elles restent exilées).`);
+        break;
+      }
       case "exileTopEachCastFree": {
         const exiled: string[] = [];
         for (const pid of g.turnOrder) {
@@ -3877,6 +3905,7 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   const p = card.castPermission;
   if (!p || (card.zone !== "exile" && card.zone !== "graveyard")) return false;
   if (p.foretell) return g.turn.number > p.turn;
+  if (p.lasting) return card.zone === "exile";
   if (p.turn !== g.turn.number) return false;
   if (p.step && g.turn.step !== p.step) return false;
   if (p.whileOnStack && !g.stack.includes(p.whileOnStack)) return false;
@@ -4372,6 +4401,13 @@ function activateAbility(
     toDiscard = ids.map((id) => getCard(g, id));
     if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
   }
+  // Gix : « Discard X cards » : X est le nombre de cartes défaussées.
+  if (cost.discardX) {
+    const ids = [...new Set(discardIds)];
+    if (ids.length !== discardIds.length) throw new ActionError("Choisis des cartes différentes à défausser.");
+    toDiscard = ids.map((id) => getCard(g, id));
+    if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
+  }
   // Équipage : d'autres créatures dégagées qu'on contrôle, de force totale au moins N (le mal d'invocation n'empêche pas de piloter).
   let crew: CardInstance[] = [];
   if (cost.crew !== undefined) {
@@ -4471,6 +4507,7 @@ function activateAbility(
   instance.faceIndex = card.faceIndex;
   instance.revealedTo = [...g.turnOrder];
   instance.ability = stackAbility;
+  if (cost.discardX) instance.xValue = toDiscard.length;
   instance.targets = targets.map((t) => ({ ...t }));
   g.stack.push(instance.instanceId);
   emitTargeted(g, instance);
