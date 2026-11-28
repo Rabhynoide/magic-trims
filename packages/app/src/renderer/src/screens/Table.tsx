@@ -1722,7 +1722,40 @@ function CenterStack(props: { view: GameView }) {
           {topLabel}
           {topController && <span className="center-stack-who"> · {topController}</span>}
         </div>
+        <StackEffect view={view} item={top} />
       </div>
+    </div>
+  );
+}
+
+/** Effet de l'objet du dessus de la pile (le prochain à se résoudre) : texte, valeur de X et cibles. */
+function StackEffect(props: { view: GameView; item: CardView }) {
+  const { view, item } = props;
+  if (item.hidden) return null;
+  const v = item as VisibleCardView;
+  let text = "";
+  if (v.ability) text = v.ability.text;
+  else {
+    const data = cardData(view, v);
+    if (data) text = cardText(data, v.faceIndex).oracleText;
+  }
+  const targetName = (t: { kind: "card" | "player"; id: string }): string => {
+    if (t.kind === "player") return view.players[t.id]?.name ?? "joueur";
+    const c = findCard(view, t.id);
+    return c ? cardName(view, c) : "carte";
+  };
+  const targets = (v.targets ?? []).map(targetName);
+  const modes = v.modes?.chosen;
+  if (!text && targets.length === 0 && v.xValue === undefined) return null;
+  return (
+    <div className="center-stack-effect" aria-label="Effet en cours de résolution">
+      <div className="center-stack-effect-title">
+        {v.ability ? (v.ability.activated ? "Capacité activée" : "Capacité déclenchée") : "Sort"} · prochain à se résoudre
+      </div>
+      {text && <div className="center-stack-effect-text">{text}</div>}
+      {v.xValue !== undefined && <div className="center-stack-effect-line">X = {v.xValue}</div>}
+      {targets.length > 0 && <div className="center-stack-effect-line">Cible{targets.length > 1 ? "s" : ""} : {targets.join(", ")}</div>}
+      {modes && modes.length > 0 && <div className="center-stack-effect-line">Mode{modes.length > 1 ? "s" : ""} choisi{modes.length > 1 ? "s" : ""} : {modes.map((m) => m + 1).join(", ")}</div>}
     </div>
   );
 }
