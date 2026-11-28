@@ -107,6 +107,7 @@ export function DeckBrowser(props: Props) {
     imported: props.decks.length,
     community: community?.decks.length ?? 0,
   };
+  const [autoSort, setAutoSort] = useState<SortDir>(null);
   const current = CATEGORIES.find((c) => c.id === category)!;
   const rows: { deck: DeckLike; subtitle?: string; actions?: ReactNode; onSelect?: () => void }[] =
     category === "imported"
@@ -122,6 +123,13 @@ export function DeckBrowser(props: Props) {
             ...(community.actions ? { actions: community.actions(d) } : {}),
           }))
         : [];
+  const percents = useMemo(() => {
+    const m = new Map<string, number | null>();
+    for (const r of rows) m.set(r.deck.id, deckSupportPercent(deckSupport(r.deck.deck)));
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.decks, community?.decks, category]);
+  const sortedRows = sortByPercent(rows, (r) => percents.get(r.deck.id) ?? null, autoSort);
   const hasActions = category === "imported" ? Boolean(props.actions) : Boolean(community?.actions);
   const communityMessage =
     category !== "community"
@@ -164,6 +172,8 @@ export function DeckBrowser(props: Props) {
           {...(props.currentMode ? { currentMode: props.currentMode } : {})}
           actionLabel={props.preconLabel ?? "Ajouter à mes decks"}
           onAdded={(deck) => props.onPrecon?.(deck)}
+          autoSort={autoSort}
+          onAutoSort={setAutoSort}
         />
       ) : communityMessage ? (
         <p className="hint deck-empty">{communityMessage}</p>
@@ -177,12 +187,7 @@ export function DeckBrowser(props: Props) {
                 <th>Nom</th>
                 <th className="deck-colors-col">Couleurs</th>
                 <th>Format</th>
-                <th
-                  className="deck-auto-col"
-                  title="Part des cartes que le moteur gère entièrement en mode automatique (détail au survol de chaque valeur)"
-                >
-                  Auto
-                </th>
+                <AutoHeader sort={autoSort} onSort={setAutoSort} />
                 <th className="deck-prompt-col" title="Copie un texte à coller à Claude : les cartes du deck que le moteur ne gère pas encore">
                   Moteur
                 </th>
@@ -199,7 +204,7 @@ export function DeckBrowser(props: Props) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {sortedRows.map((r) => (
                 <DeckRow
                   key={r.deck.id}
                   deck={r.deck}
@@ -285,6 +290,41 @@ export function PromptButton(props: { onClick: () => void; disabled?: boolean })
     >
       📋
     </button>
+  );
+}
+
+/** Tri de la colonne « Auto » : décroissant, croissant, puis ordre d'origine. */
+export type SortDir = "desc" | "asc" | null;
+
+function nextSort(d: SortDir): SortDir {
+  return d === null ? "desc" : d === "desc" ? "asc" : null;
+}
+
+/** Tri stable par pourcentage ; les decks sans pourcentage (inconnu, analyse en cours) restent en bas. */
+export function sortByPercent<T>(items: T[], percent: (item: T) => number | null, dir: SortDir): T[] {
+  if (!dir) return items;
+  const sign = dir === "desc" ? -1 : 1;
+  return items
+    .map((item, i) => ({ item, i, p: percent(item) }))
+    .sort((a, b) => {
+      if (a.p === null || b.p === null) return a.p === b.p ? a.i - b.i : a.p === null ? 1 : -1;
+      return (a.p - b.p) * sign || a.i - b.i;
+    })
+    .map((x) => x.item);
+}
+
+/** En-tête « Auto » cliquable, avec indicateur de tri (largeur fixe : la mise en page ne bouge pas). */
+export function AutoHeader(props: { sort: SortDir; onSort: (d: SortDir) => void }) {
+  const { sort } = props;
+  return (
+    <th
+      className="deck-auto-col sortable"
+      aria-sort={sort === "desc" ? "descending" : sort === "asc" ? "ascending" : "none"}
+      title="Part des cartes que le moteur gère entièrement en mode automatique (détail au survol de chaque valeur). Clic : trier par ce pourcentage"
+      onClick={() => props.onSort(nextSort(sort))}
+    >
+      Auto<span className="sort-arrow">{sort === "desc" ? "▼" : sort === "asc" ? "▲" : "↕"}</span>
+    </th>
   );
 }
 
