@@ -8,7 +8,7 @@
 import { areTeammates } from "./modes.js";
 import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
-import { creatureStats, protectedFrom } from "./combat.js";
+import { creatureStats, isCreature, protectedFrom } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 
 export type StaticAbility =
@@ -76,7 +76,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; keywords: string[]; power: number; toughness: number; perCount?: CountSpec }
+  | { kind: "attached"; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -85,6 +85,8 @@ export type StaticAbility =
    */
   | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; condition?: { count: CountSpec; min: number } }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
+  /** « Improvise » : les artefacts engagés paient {1} chacun en lançant ce sort. */
+  | { kind: "improvise" }
   | { kind: "grantCrew"; filter: PermFilter; crew: number }
   /** Jeton Pilote : « This token crews Vehicles as though its power were 2 greater ». */
   | { kind: "crewBonus"; amount: number }
@@ -202,6 +204,8 @@ export interface PermFilter {
   chosenType?: boolean;
   /** L'une de ces couleurs. */
   colors?: string[];
+  /** « creature and/or Vehicle » (Born to Drive) : ce sous-type convient aussi, sans le type exigé. */
+  orSubtype?: string;
   /** À qui sont les permanents (par rapport au contrôleur de la source). */
   whose: "you" | "opponents" | "all";
 }
@@ -213,6 +217,8 @@ export type CountSpec =
   | { kind: "colors"; filter: PermFilter }
   /** « cards in your hand » */
   | { kind: "hand" }
+  /** Unlicensed Hearse : « the number of cards exiled with it » (exilées par la source). */
+  | { kind: "exiledWith" }
   /** « (creature) cards in your graveyard » */
   | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string }
   /** « the number of Elves you control plus the number of Elf cards in your graveyard » (Abomination of Llanowar) */
@@ -321,6 +327,12 @@ export function parseCount(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
   if (/^cards? in your hand$/i.test(t)) return { kind: "hand" };
+  if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
+  // Born to Drive : « for each creature and/or Vehicle you control ».
+  if ((m = /^([a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
+    const f = parsePermanentSubject(`${m[1]!} you control`);
+    return f ? { kind: "permanents", filter: { ...f, orSubtype: m[2]! } } : null;
+  }
   // « the number of Elves you control plus the number of Elf cards in your graveyard ».
   const plus = /^(.+?) plus (?:the number of )?(.+)$/i.exec(t);
   if (plus) {
@@ -479,6 +491,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   const l = line.replace(/^metalcraft — /i, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
+  if (/^improvise$/i.test(l)) return { kind: "improvise" };
   if (/^no more than one creature can attack ~ each combat$/i.test(l)) return { kind: "attackLimitSelf" };
   if ((m = /^(\w+) permanent spells you cast from your hand gain evoke ((?:\{[^}]+\})+) as you cast them$/i.exec(l))) {
     return { kind: "grantEvoke", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]! };
@@ -667,6 +680,11 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^enchanted (?:permanent|creature) is a vehicle artifact with crew (\d+) and it loses all other card types$/i.exec(l))) {
     return { kind: "becomes", typeLine: "Artifact — Vehicle", power: "", toughness: "", keywords: [], vehicleCrew: parseInt(m[1]!, 10) };
   }
+  // Born to Drive : « As long as enchanted permanent is a creature, it gets +1/+1 for each creature and/or Vehicle you control. »
+  if ((m = /^as long as enchanted permanent is a creature, it gets ([+-]\d+)\/([+-]\d+) for each (.+)$/i.exec(l))) {
+    const count = parseCount(m[3]!);
+    if (count) return { kind: "attached", keywords: [], power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), perCount: count, ifCreature: true };
+  }
   if ((m = /^enchanted creature (?:loses all abilities and )?is an? (?:(white|blue|black|red|green) and (white|blue|black|red|green) )?(\w+) (artifact )?creature with base power and toughness (\d+)\/(\d+)(?: named (.+?))?(?: and has (\w+))?(, and it loses all other abilities, card types, and creature types)?$/i.exec(l))) {
     if (!/loses all abilities/i.test(l) && !m[9]) return null;
     const subtype = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
@@ -744,7 +762,7 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
   }
   const typeLine = cardTypeLine(g, card);
   const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
-  if (!filter.types.every(has)) return false;
+  if (!filter.types.every(has) && !(filter.orSubtype && hasCreatureType(g, card, filter.orSubtype))) return false;
   if (filter.notTypes?.some(has)) return false;
   if (filter.legendary && !has("legendary")) return false;
   if (filter.nonlegendary && has("legendary")) return false;
@@ -777,6 +795,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         .filter((id) => spec.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))
         .filter((id) => !spec.subtype || hasCreatureType(g, g.cards[id]!, spec.subtype)).length;
     }
+    case "exiledWith":
+      return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
     case "sum":
       return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
     case "permanents":
@@ -806,7 +826,7 @@ export function grantedTo(g: GameState, card: CardInstance): { keywords: string[
   for (const other of battlefield(g)) {
     for (const s of staticsOf(g, other)) {
       const applies =
-        (s.kind === "attached" && card.instanceId === other.attachedTo) ||
+        (s.kind === "attached" && card.instanceId === other.attachedTo && (!s.ifCreature || isCreature(g, card))) ||
         (s.kind === "anthem" && s.filters.some((f) => matchesFilter(g, card, f, other)) && (!s.condition || countValue(g, s.condition.count, other) >= s.condition.min));
       if (!applies || (s.kind !== "attached" && s.kind !== "anthem")) continue;
       out.keywords.push(...s.keywords);

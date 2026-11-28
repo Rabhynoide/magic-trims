@@ -539,7 +539,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, alternative, chapter, evoke, evokeExile, chosenType, modes }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, alternative, chapter, evoke, evokeExile, chosenType, modes, improvise }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -649,7 +649,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const lifeX = effects?.payLifeX ? xValue : 0;
     if (effects?.payLifeX && x === undefined) throw new ActionError(`Choisis X, les PV à payer pour lancer ${name}.`);
     if (lifeX > actor.life) throw new ActionError(`Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
-    const payment = payMana(g, actor, paidCost, effects?.payLifeX ? 0 : xValue, tax - reduction, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText });
+    // Improvise : chaque artefact engagé paie {1} du coût générique.
+    const improvised = improviseCards(g, actor, card, faceData?.oracleText ?? data.oracleText, improvise ?? [], paidCost, xValue);
+    for (const c of improvised) c.tapped = true;
+    if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
+    const payment = payMana(g, actor, paidCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText });
     if (lifeX > 0) payLife(g, actor, lifeX);
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
@@ -5536,6 +5540,26 @@ function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: C
     faces: undefined,
   } as CardData;
   return id;
+}
+
+/**
+ * Improvise : les artefacts engagés pour payer le sort. Ils doivent être à son lanceur, dégagés, et
+ * ne pas dépasser le mana générique du coût.
+ */
+function improviseCards(g: GameState, actor: PlayerState, spell: CardInstance, oracleText: string, ids: CardInstanceId[], cost: string, x: number): CardInstance[] {
+  if (ids.length === 0) return [];
+  const name = cardName(g, spell);
+  if (!/^Improvise\b/m.test(oracleText)) throw new ActionError(`${name} n'a pas Improvise.`);
+  const unique = [...new Set(ids)];
+  const cards = unique.map((id) => getCard(g, id));
+  for (const c of cards) {
+    if (c.zone !== "battlefield" || c.controllerId !== actor.id) throw new ActionError("Improvise : il faut engager des artefacts que tu contrôles.");
+    if (!/\bArtifact\b/.test(currentTypeLine(g, c))) throw new ActionError(`${cardName(g, c)} n'est pas un artefact.`);
+    if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+  }
+  const generic = [...cost.matchAll(/\{(\d+)\}/g)].reduce((n, m) => n + parseInt(m[1]!, 10), 0) + x * (cost.match(/\{X\}/g)?.length ?? 0);
+  if (cards.length > generic) throw new ActionError(`Improvise : seulement ${generic} mana générique à payer.`);
+  return cards;
 }
 
 /**

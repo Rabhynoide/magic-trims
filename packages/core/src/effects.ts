@@ -666,7 +666,7 @@ const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red:
 const CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
 
 /** Phrases sans effet de jeu à appliquer (rappels, précisions). */
-const HARMLESS = [/^rebound\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
+const HARMLESS = [/^rebound\.?$/i, /^improvise\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
 
 
 /**
@@ -2251,8 +2251,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2] });
     } else if ((m = /^create (?:a|an|one) (tapped )?(.+? tokens?) for each (.+)$/i.exec(s)) && parseToken(m[2]!) && parsePermanentFilter(m[3]!)) {
       result.effects.push({ type: "token", count: { perPermanent: parsePermanentFilter(m[3]!)! }, token: parseToken(m[2]!)!, tapped: !!m[1] });
-    } else if ((m = /^(?:~|it) deals damage to (.+?) equal to the number of (.+)$/i.exec(s)) && damageTarget(m[1]!) && parsePermanentFilter(m[2]!)) {
-      result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: { perPermanent: parsePermanentFilter(m[2]!)! } });
+    } else if ((m = /^(?:~|it) deals damage to (.+?) equal to (?:(twice|three times) )?the number of (.+)$/i.exec(s)) && damageTarget(m[1]!) && parsePermanentFilter(m[3]!)) {
+      // Surgehacker Mech : « it deals damage equal to twice the number of Vehicles you control to target creature … ».
+      result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: { perPermanent: parsePermanentFilter(m[3]!)!, ...(m[2] ? { times: /twice/i.test(m[2]) ? 2 : 3 } : {}) } });
+    } else if ((m = /^(?:~|it) deals damage equal to (twice|three times) the number of (.+?) to (target .+)$/i.exec(s)) && damageTarget(m[3]!) && parsePermanentFilter(m[2]!)) {
+      result.effects.push({ type: "damage", target: target(damageTarget(m[3]!)!), amount: { perPermanent: parsePermanentFilter(m[2]!)!, times: /twice/i.test(m[1]!) ? 2 : 3 } });
+    } else if ((m = /^(?:~|it) deals damage equal to the number of (.+?) to (target .+)$/i.exec(s)) && damageTarget(m[2]!) && parsePermanentFilter(m[1]!)) {
+      result.effects.push({ type: "damage", target: target(damageTarget(m[2]!)!), amount: { perPermanent: parsePermanentFilter(m[1]!)! } });
     } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on each of up to ${NUM} target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!) && typeof amount(m[3]!) === "number") {
       // Katsumasa : « put a +1/+1 counter on each of up to three target noncreature artifacts » : autant de cibles facultatives.
       const filter = parsePermanentFilter(m[4]!)!;
@@ -2585,7 +2590,7 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {

@@ -530,6 +530,21 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (value === null) return;
             chapter = Math.max(1, Math.min(chapters, Math.floor(Number(value) || 1)));
           }
+          // Improvise : les artefacts engagés pour payer le coût générique.
+          const improvise: string[] = [];
+          if (view.settings.enforceRules && /^Improvise\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+            const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bArtifact\b/.test((cardData(view, c)?.typeLine ?? ""))).length ?? 0;
+            if (mine > 0) {
+              const value = await ui.ask(`Improvise : combien d'artefacts engager (0 à ${mine}) ?`, "0", "number");
+              if (value === null) return;
+              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              while (improvise.length < n) {
+                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `artefact à engager (${improvise.length + 1}/${n})`, permanent: { types: ["artifact"], notTypes: [], controller: "you", state: "untapped" }, choice: true }]);
+                if (!chosen) return;
+                if (!improvise.includes(chosen[0]!.id)) improvise.push(chosen[0]!.id);
+              }
+            }
+          }
           // Une aura : ce qu'elle va enchanter.
           const aura = view.settings.enforceRules && !effects ? auraTarget(f.typeLine, faceData?.oracleText ?? data.oracleText) : null;
           if (aura?.permanent || aura?.player) {
@@ -550,6 +565,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(evokeExile ? { evokeExile } : {}),
             ...(chosenType ? { chosenType } : {}),
             ...(modes ? { modes } : {}),
+            ...(improvise.length > 0 ? { improvise } : {}),
           });
       };
       const items: MenuItem[] = [{ label: `Lancer ${f.name}${f.manaCost ? ` ${f.manaCost}` : ""}`, onClick: cast(false) }];
