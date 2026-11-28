@@ -547,7 +547,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission)) {
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
-      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands) {
+      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.lasting) {
         const when = expired.step && expired.turn === g.turn.number && g.turn.step !== expired.step ? ` : elle ne valait que pendant l'étape « ${expired.step} »` : expired.turn !== g.turn.number ? " : elle ne valait que pour le tour où elle a été donnée" : "";
         throw new ActionError(`L'autorisation de lancer ${cardName(g, card)} (${expired.reason}) n'est plus valable${when}.`);
       }
