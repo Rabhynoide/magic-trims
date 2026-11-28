@@ -5,7 +5,7 @@ import { applyAction } from "../src/reducer.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import type { ManaType } from "../src/mana.js";
 import type { CardData, GameState } from "../src/types.js";
-import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { fakeCard, newTestGame } from "./helpers.js";
 import deck from "./elven-oracle.json" with { type: "json" };
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
@@ -67,12 +67,16 @@ function declare(g: GameState, attackers: string[], defender = "p2"): GameState 
 const life = (g: GameState, p: string) => g.players[p]!.life;
 const hand = (g: GameState, p: string) => g.players[p]!.zones.hand.length;
 const bf = (g: GameState, p: string) => g.players[p]!.zones.battlefield;
-void endTurn; void hasKeyword; void creatureStats; void toMain; void bear; void elf; void declare; void life; void hand; void bf; void resolveAll; void mana; void put; void inHand; void cardSupport; void describe; void expect; void it;
+void hasKeyword; void creatureStats; void toMain; void bear; void elf; void declare; void life; void hand; void bf; void resolveAll; void mana; void put; void inHand; void cardSupport; void describe; void expect; void it;
 
 describe("Elven Empire : lecture", () => {
-  it("état de la lecture (informatif)", () => {
-    const rows = (deck as OracleCard[]).map((c) => `${c.name}: ${JSON.stringify(cardSupport(real(c.name)).unknown)}`);
-    if (process.env.ELVEN_REPORT) console.log(rows.filter((r) => !r.endsWith("[]")).join("\n"));
+  it("les cartes de ce lot sont gérées en entier", () => {
+    const names = [
+      "Dwynen, Gilt-Leaf Daen", "Skemfar Shadowsage", "Voice of Many", "Harvest Season", "Elvish Archdruid", "Marwyn, the Nurturer", "Wirewood Channeler",
+      "Return Upon the Tide", "Prowess of the Fair", "Abomination of Llanowar", "Jagged-Scar Archers", "Wolverine Riders", "Elderfang Venom",
+      "Twinblade Assassins", "Eyeblight Massacre", "Miara, Thorn of the Glade", "Cultivator of Blades",
+    ];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
   });
 });
 
