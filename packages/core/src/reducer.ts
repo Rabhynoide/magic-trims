@@ -1017,6 +1017,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (chosen.length < pending.min || chosen.length > pending.max || chosen.some((id) => !pending.options.includes(id))) {
       throw new ActionError(pending.min === pending.max ? `Choisis ${plural(pending.max, "carte")} parmi celles proposées.` : `Choisis au plus ${plural(pending.max, "carte")} parmi celles proposées.`);
     }
+    // Myriad Landscape : « two basic land cards that share a land type ».
+    if (pending.sameLandType && chosen.length > 1) {
+      const types = (id: CardInstanceId) => ["Plains", "Island", "Swamp", "Mountain", "Forest"].filter((t) => new RegExp(`\\b${t}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine.split("—")[1] ?? ""));
+      if (!types(chosen[0]!).some((t) => chosen.every((id) => types(id).includes(t)))) throw new ActionError("Les terrains choisis doivent partager un type de terrain.");
+    }
     if (pending.perPlayer && new Set(chosen.map((id) => g.cards[id]!.controllerId)).size !== chosen.length) {
       throw new ActionError("Choisis une seule créature par joueur.");
     }
@@ -1422,6 +1427,7 @@ export function moveCardTo(
   if (from === "battlefield" && to !== "battlefield") delete card.goadedBy;
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
+    delete card.exiledWith;
     delete card.rebound;
   }
   // Cascade : la carte non lancée va au-dessous de la bibliothèque quand le sort quitte la pile.
@@ -2175,6 +2181,16 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if ("counters" in q) return self?.counters[q.counters] ?? 0;
         if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
         if ("sacrificed" in q) return Math.max(0, ability?.sacrificedStats?.[q.sacrificed] ?? 0);
+        if ("chosenTypeOf" in q) {
+          const who = player(q.chosenTypeOf);
+          const type = source.chosenType;
+          if (!who || !type) return 0;
+          return who.zones.battlefield.filter((id) => {
+            const c = g.cards[id]!;
+            const data = g.cardData[c.cardId];
+            return isCreature(g, c) && typeLineHasCreatureType(currentTypeLine(g, c), data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "", type);
+          }).length;
+        }
         if (q.of === "self") return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
         return Math.max(0, statsAtStart[q.of]?.[q.stat] ?? 0);
       },
@@ -2348,8 +2364,22 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = id ? g.cards[id] : undefined;
         if (c && c.zone === (ability?.eventZone ?? "graveyard")) {
           moveCardTo(g, c.instanceId, "exile", "top");
+          if (ability) c.exiledWith = ability.sourceId;
           log(g, null, `${cardName(g, c)} est exilé(e).`);
         }
+        break;
+      }
+      case "castExiledWith": {
+        const src = ability?.sourceId;
+        const granted: string[] = [];
+        for (const c of Object.values(g.cards)) {
+          if (c.zone !== "exile" || !src || c.exiledWith !== src) continue;
+          const line = g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
+          if (!typeLineMatches(line, effect.types)) continue;
+          c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id };
+          granted.push(cardName(g, c));
+        }
+        log(g, null, `${caster.name} peut lancer ce tour ${granted.length > 0 ? granted.join(", ") : "aucune carte"} depuis l'exil (${sourceName}).`);
         break;
       }
       case "shuffleEventCard": {
@@ -3045,6 +3075,19 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${taken.length} et met le reste ${where}.`);
         break;
       }
+      case "returnChoose": {
+        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
+        for (const id of chosen) {
+          const name = cardName(g, g.cards[id]!);
+          moveCardTo(g, id, "hand", "top");
+          log(g, null, `${caster.name} reprend ${name} de son cimetière.`);
+        }
+        if (chosen.length === 0 && effect.orDraw) {
+          drawCards(g, caster, 1);
+          log(g, null, `${caster.name} n'a rien à reprendre : il pioche une carte.`);
+        }
+        break;
+      }
       case "takeMilled": {
         const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
         for (const id of chosen) {
@@ -3476,6 +3519,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
 function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boolean {
   const first = effects.effects[0];
   if (first?.type !== "scry" || card.scry?.done) return false;
+  if (first.ifForetold && !card.foretold) return false;
   const player = g.players[card.controllerId]!;
   // Cavalier of Gales : « shuffle it into its owner's library, then scry 2 ».
   if (first.shuffleEventFirst && !card.scry) {
@@ -3821,6 +3865,23 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.choices = { ...(card.choices ?? {}), [index]: effect.picks.flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []) };
       continue;
     }
+    // Roots of Wisdom : une carte du cimetière (ou des cartes qui vont être meulées) d'un des types demandés.
+    if (effect.type === "returnChoose") {
+      const before = effects[index - 1];
+      const n = before?.type === "mill" && before.who === "you" && typeof before.count === "number" ? before.count : 0;
+      const options = [...controller.zones.graveyard, ...controller.zones.library.slice(0, n)].filter((id) => {
+        const data = g.cardData[g.cards[id]!.cardId];
+        const line = data?.typeLine ?? "";
+        return effect.kinds.some((k) => (k.type ? typeLineMatches(line, [k.type]) : typeLineHasCreatureType(line, data?.oracleText ?? "", k.subtype!)));
+      });
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      for (const id of options) addRevealed(g.cards[id]!, g.turnOrder);
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis la carte (${effect.kinds.map((k) => (k.type ? typeFr(k.type) : k.subtype)).join(" ou ")}) à reprendre en main` };
+      return true;
+    }
     // T'Chaka : les cartes qui vont être meulées par l'effet précédent ; une du bon type peut revenir en main.
     if (effect.type === "takeMilled") {
       const mill = effects[index - 1];
@@ -3914,7 +3975,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
     }
-    card.cardChoice = { index, options, min, max: effect.type === "search" ? Math.min(effect.count ?? 1, options.length) : 1, label, ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
+    card.cardChoice = { index, options, min, max: effect.type === "search" ? Math.min(effect.count ?? 1, options.length) : 1, label, ...(effect.type === "search" && effect.sameLandType ? { sameLandType: true } : {}), ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
     log(g, null, `${chooser.name} choisit une carte pour ${cardName(g, card)}.`);
     return true;
   }

@@ -343,3 +343,204 @@ describe("Elven Empire : coûts « engager N créatures » et défausse d'un Elf
     else expect(zoneOf(good.state, discardElf)).toBe("graveyard");
   });
 });
+
+const basic = (name: string, type: string) => fakeCard(name, { typeLine: `Basic Land — ${type}`, manaCost: "", manaValue: 0, oracleText: `({T}: Add {${type === "Forest" ? "G" : type === "Swamp" ? "B" : "C"}}.)` });
+
+describe("Elven Empire : tuteurs", () => {
+  it("Springbloom Druid et Myriad Landscape sont gérés en entier", () => {
+    for (const name of ["Springbloom Druid", "Myriad Landscape"]) expect(cardSupport(real(name)), name).toMatchObject({ level: "full" });
+  });
+
+  it("Springbloom Druid : sacrifie un terrain pour chercher deux terrains de base engagés, puis mélange", () => {
+    let g = toMain(newTestGame(2));
+    let forest: string;
+    [g, forest] = put(g, "p1", land("Forêt"), 0);
+    const [forest1, swamp, forest2] = stackLibrary(g, "p1", [basic("Forêt A", "Forest"), basic("Marais", "Swamp"), basic("Forêt B", "Forest"), creature("Ours")]);
+    let druid: string;
+    [g, druid] = inHand(g, "p1", real("Springbloom Druid"), 0);
+    g = mana(g, "p1", "CCG");
+    g = act(g, "p1", { type: "castSpell", cardId: druid });
+    g = resolveAll(g);
+    const trigger = g.stack.at(-1)!;
+    expect(g.cards[trigger]!.ability?.awaitingDecision).toBe(true);
+    expect(refuse(g, "p1", { type: "decideOptional", cardId: trigger, accept: true })).toMatch(/sacrifier/);
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger, accept: true, choice: forest });
+    g = resolveAll(g);
+    const choice = choosing(g)!;
+    expect(choice.cardChoice).toMatchObject({ options: expect.arrayContaining([forest1!, swamp!, forest2!]), min: 0, max: 2 });
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [forest1!, swamp!] }));
+    for (const id of [forest1!, swamp!]) {
+      expect(zoneOf(g, id)).toBe("battlefield");
+      expect(g.cards[id]!.tapped).toBe(true);
+    }
+    expect(zoneOf(g, forest)).toBe("graveyard");
+    expect(g.players.p1!.zones.library.map((id) => nameOf(g, id))).toContain("Forêt B");
+  });
+
+  it("Springbloom Druid : sans sacrifice, rien n'est cherché", () => {
+    let g = toMain(newTestGame(2));
+    const [forest1] = stackLibrary(g, "p1", [basic("Forêt A", "Forest")]);
+    let druid: string;
+    [g, druid] = inHand(g, "p1", real("Springbloom Druid"), 0);
+    g = mana(g, "p1", "CCG");
+    g = act(g, "p1", { type: "castSpell", cardId: druid });
+    g = resolveAll(g);
+    g = resolveAll(act(g, "p1", { type: "decideOptional", cardId: g.stack.at(-1)!, accept: false }));
+    expect(choosing(g)).toBeUndefined();
+    expect(zoneOf(g, forest1!)).toBe("library");
+  });
+
+  it("Myriad Landscape : engage, se sacrifie, et cherche deux terrains de base qui partagent un type", () => {
+    let g = toMain(newTestGame(2));
+    let landscape: string;
+    [g, landscape] = put(g, "p1", real("Myriad Landscape"));
+    g.cards[landscape]!.tapped = false; // il arrive engagé
+    const [forest1, swamp, forest2] = stackLibrary(g, "p1", [basic("Forêt A", "Forest"), basic("Marais", "Swamp"), basic("Forêt B", "Forest")]);
+    const index = abilityIndex(g, landscape, /Search your library/);
+    g = mana(g, "p1", "CC");
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: landscape, index }));
+    expect(zoneOf(g, landscape)).toBe("graveyard");
+    const choice = choosing(g)!;
+    expect(choice.cardChoice).toMatchObject({ min: 0, max: 2, sameLandType: true });
+    expect(refuse(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [forest1!, swamp!] })).toMatch(/partager/);
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [forest1!, forest2!] }));
+    for (const id of [forest1!, forest2!]) {
+      expect(zoneOf(g, id)).toBe("battlefield");
+      expect(g.cards[id]!.tapped).toBe(true);
+    }
+    expect(g.players.p1!.zones.library.map((id) => nameOf(g, id))).toContain("Marais");
+  });
+});
+
+describe("Elven Empire : retour du cimetière (Roots of Wisdom)", () => {
+  it("est gérée en entier", () => {
+    expect(cardSupport(real("Roots of Wisdom"))).toMatchObject({ level: "full" });
+  });
+
+  function cast(top: CardData[], graveyard: CardData[] = []): { g: GameState; ids: string[]; yard: string[] } {
+    let g = toMain(newTestGame(2));
+    const ids = stackLibrary(g, "p1", top);
+    const yard: string[] = [];
+    for (const c of graveyard) {
+      const id = g.players.p1!.zones.library.splice(5, 1)[0]!;
+      setData(g, id, c);
+      g.cards[id]!.zone = "graveyard";
+      g.players.p1!.zones.graveyard.push(id);
+      yard.push(id);
+    }
+    let spell: string;
+    [g, spell] = inHand(g, "p1", real("Roots of Wisdom"), 0);
+    g = mana(g, "p1", "CCG");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell }));
+    return { g, ids, yard };
+  }
+
+  it("meule trois cartes puis reprend un terrain ou un Elfe parmi elles et le cimetière", () => {
+    const { g: g0, ids, yard } = cast([creature("Ours"), land("Forêt"), elf("Elfe")], [elf("Ancien Elfe")]);
+    let g = g0;
+    const choice = choosing(g)!;
+    expect(choice.cardChoice).toMatchObject({ options: expect.arrayContaining([ids[1]!, ids[2]!, yard[0]!]), min: 1, max: 1 });
+    expect(choice.cardChoice!.options).toHaveLength(3);
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [ids[2]!] }));
+    expect(zoneOf(g, ids[2]!)).toBe("hand");
+    expect(zoneOf(g, ids[0]!)).toBe("graveyard");
+    expect(zoneOf(g, ids[1]!)).toBe("graveyard");
+  });
+
+  it("sans terrain ni Elfe, pioche une carte à la place", () => {
+    const { g: g0 } = cast([creature("A"), creature("B"), creature("C")]);
+    expect(choosing(g0)).toBeUndefined();
+    let g = resolveAll(g0);
+    // 7 cartes de départ, Roots lancée (−1), une carte piochée.
+    expect(g.players.p1!.zones.hand).toHaveLength(7);
+    expect(g.players.p1!.zones.graveyard.length).toBe(4);
+  });
+});
+
+describe("Elven Empire : choix de type (Pact of the Serpent)", () => {
+  it("est gérée en entier", () => {
+    expect(cardSupport(real("Pact of the Serpent"))).toMatchObject({ level: "full" });
+  });
+
+  it("le joueur ciblé pioche et perd autant que de créatures du type choisi qu'il contrôle", () => {
+    let g = toMain(newTestGame(2));
+    for (const e of [elf("Elfe 1"), elf("Elfe 2"), elf("Elfe 3"), creature("Ours")]) [g] = put(g, "p2", e, 0);
+    let pact: string;
+    [g, pact] = inHand(g, "p1", real("Pact of the Serpent"), 0);
+    g = mana(g, "p1", "CCBB");
+    const hand = g.players.p2!.zones.hand.length;
+    const life = g.players.p2!.life;
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: pact, chosenType: "Elf", targets: [{ kind: "player", id: "p2" }] }));
+    expect(g.players.p2!.zones.hand).toHaveLength(hand + 3);
+    expect(g.players.p2!.life).toBe(life - 3);
+  });
+});
+
+describe("Elven Empire : présage (Poison the Cup)", () => {
+  it("est gérée en entier", () => {
+    expect(cardSupport(real("Poison the Cup"))).toMatchObject({ level: "full" });
+  });
+
+  it("lancé normalement : détruit la créature, sans regard", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string;
+    [g, bear] = put(g, "p2", creature("Ours"), 0);
+    let cup: string;
+    [g, cup] = inHand(g, "p1", real("Poison the Cup"), 0);
+    g = mana(g, "p1", "CCBB");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: cup, targets: [{ kind: "card", id: bear }] }));
+    expect(zoneOf(g, bear)).toBe("graveyard");
+    expect(g.stack.some((id) => g.cards[id]!.scry)).toBe(false);
+  });
+
+  it("présagé : détruit la créature et permet de regarder 2 cartes (scry 2)", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string;
+    [g, bear] = put(g, "p2", creature("Ours"), 0);
+    let cup: string;
+    [g, cup] = inHand(g, "p1", real("Poison the Cup"), 0);
+    g = act(mana(g, "p1", "CC"), "p1", { type: "foretell", cardId: cup });
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    g = toMain(g);
+    g = act(mana(g, "p1", "CB"), "p1", { type: "castSpell", cardId: cup, targets: [{ kind: "card", id: bear }] });
+    for (let i = 0; i < 4 && !g.stack.some((id) => g.cards[id]!.scry); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    const scrying = g.stack.map((id) => g.cards[id]!).find((c) => c.scry);
+    expect(scrying?.scry).toMatchObject({ count: 2 });
+    const top = g.players.p1!.zones.library.slice(0, 2);
+    g = resolveAll(act(g, "p1", { type: "scry", cardId: scrying!.instanceId, top: [top[1]!], bottom: [top[0]!] }), 10);
+    expect(zoneOf(g, bear)).toBe("graveyard");
+    expect(g.players.p1!.zones.library[0]).toBe(top[1]);
+  });
+});
+
+describe("Elven Empire : exil et jeu depuis l'exil (Serpent's Soul-Jar)", () => {
+  it("est gérée en entier", () => {
+    expect(cardSupport(real("Serpent's Soul-Jar"))).toMatchObject({ level: "full" });
+  });
+
+  it("exile les Elfes qui meurent, puis permet de les lancer ce tour pour 2 PV", () => {
+    let g = toMain(newTestGame(2));
+    let jar: string;
+    [g, jar] = put(g, "p1", real("Serpent's Soul-Jar"));
+    let doomed: string, bear: string;
+    [g, doomed] = put(g, "p1", elf("Elfe condamné"), 0);
+    [g, bear] = put(g, "p1", creature("Ours condamné"), 0);
+    g.cards[doomed]!.damage = 5;
+    g.cards[bear]!.damage = 5;
+    g = resolveAll(act(g, "p1", { type: "adjustMana", mana: "C", delta: 1 }));
+    // L'Elfe est exilé avec la Jarre ; l'Ours (pas un Elfe) va au cimetière.
+    expect(zoneOf(g, doomed)).toBe("exile");
+    expect(g.cards[doomed]!.exiledWith).toBe(jar);
+    expect(zoneOf(g, bear)).toBe("graveyard");
+    // Sans la capacité, l'Elfe exilé ne se lance pas.
+    g = mana(g, "p1", "G");
+    expect(refuse(g, "p1", { type: "castSpell", cardId: doomed })).toBeTruthy();
+    const index = abilityIndex(g, jar, /cast a creature spell/);
+    const life = g.players.p1!.life;
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: jar, index }));
+    expect(g.players.p1!.life).toBe(life - 2);
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: doomed }));
+    expect(zoneOf(g, doomed)).toBe("battlefield");
+  });
+});
