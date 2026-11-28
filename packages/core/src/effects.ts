@@ -79,7 +79,7 @@ export interface GraveyardFilter {
 
 /** « carte de créature (valeur de mana 3 ou moins) de ton cimetière ». */
 export function graveyardLabel(f: GraveyardFilter): string {
-  const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel" };
+  const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel", vehicle: "Véhicule" };
   const type = f.subtype ? ` ${f.subtype}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : "";
   return `carte${f.legendary ? " légendaire" : ""}${type}${mv} ${f.whose === "you" ? "de ton cimetière" : "d'un cimetière"}`;
@@ -92,7 +92,7 @@ function parseGraveyardTarget(text: string): GraveyardFilter | null {
     return { types: [], subtype: sub[2]!, whose: sub[3]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}) };
   }
   // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
-  const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent";
+  const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent|vehicle";
   const m = new RegExp(`^(another )?target (legendary )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less)? (?:from|in) (your|a) graveyard$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
@@ -222,7 +222,8 @@ type EffectBase =
   | { type: "shuffleEventCard" }
   /** Cavalier of Gales : mettre N cartes de sa main sur le dessus de sa bibliothèque. */
   /** « discard three cards » : les cartes de sa main sont choisies à la résolution. */
-  | { type: "discardChoose"; count: number; drawFirst?: Amount }
+  /** `unlessType` : « discard two cards unless you discard an artifact card » (Tezzeret) : une seule carte de ce type suffit. */
+  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   | { type: "handToTop"; count: number; drawFirst?: number }
@@ -257,6 +258,8 @@ type EffectBase =
   | { type: "returnCards"; count: number | "X"; chosenType?: boolean; allIfForetold?: boolean; sacrificeAtEnd?: boolean }
   /** Horde of Notions : la carte ciblée du cimetière se joue gratuitement ce tour-ci. */
   | { type: "playFromGraveyard"; target: number }
+  /** Emry : « Choose target artifact card in your graveyard. You may cast that card this turn. » (en payant, aux timings normaux). */
+  | { type: "castFromGraveyardTurn"; target: number }
   /** Conduit of Worlds : lancer la carte ciblée de son cimetière si aucun sort n'a été lancé ce tour ; plus aucun sort ensuite. */
   | { type: "castFromGraveyardAlone"; target: number }
   /**
@@ -276,7 +279,10 @@ type EffectBase =
   | { type: "randomSacrificeLoop"; player: number }
   /** `returnAtEnd` : revient sous le contrôle de son propriétaire au début de sa prochaine étape de fin. */
   /** `untilMonarch` : Palace Jailer, l'exil dure jusqu'à ce qu'un adversaire du lanceur devienne le monarque. */
-  | { type: "exile"; target: number; returnAtEnd?: boolean; untilMonarch?: boolean }
+  /** `untilLeaves` : « until ~ leaves the battlefield » (Mysterious Limousine) : la carte revient quand la source part. */
+  | { type: "exile"; target: number; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
+  /** « return each other card exiled with ~ to the battlefield under its owner's control », seulement si l'exil précédent a eu lieu. */
+  | { type: "returnExiledWith" }
   /** « you become the monarch », « target opponent becomes the monarch » (règle 724). */
   | { type: "monarch"; who: "you" | { target: number } }
   /** The Eternal Wanderer −4 : chaque joueur garde la créature choisie et sacrifie les autres. */
@@ -296,12 +302,15 @@ type EffectBase =
   | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount }
   | { type: "damageEach"; who: "opponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }
+  /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
+  | { type: "manifest"; who: Who }
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
   | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; forOpponents?: boolean; attacking?: boolean; exileEndOfCombat?: boolean }
   | { type: "counter"; target: number }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
   | { type: "counterTriggering" }
-  | { type: "mana"; mana: string[] }
+  /** `persist` : le mana reste jusqu'à la fin du tour (Colossal Plow). */
+  | { type: "mana"; mana: string[]; persist?: boolean }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
   | { type: "counterSelf"; kind: string; count: number }
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
@@ -338,7 +347,7 @@ type EffectBase =
   /** Gix : exiler les N cartes du dessus de la bibliothèque d'un joueur ; les phrases suivantes parlent de « cartes exilées ainsi ». */
   | { type: "exileTop"; who: Who; count: Amount }
   /** Gix : « You may play lands and cast spells from among cards exiled this way without paying their mana costs » (sans limite de durée). */
-  | { type: "playExiledFree"; lands: boolean }
+  | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean }
   /** Annihilateur : le joueur que la créature attaque sacrifie des permanents de son choix. */
   | { type: "defenderSacrifices"; count: number }
   /**
@@ -358,7 +367,8 @@ type EffectBase =
    * Risen Reef : la carte du dessus, sur le champ de bataille engagée si c'est un terrain (au choix), sinon en main ;
    * `permanent` (N'Yami-Class Mother Ship) : n'importe quelle carte de permanent, sur le champ de bataille dégagée.
    */
-  | { type: "topLandOrHand"; permanent?: boolean }
+  /** `stays` : sinon la carte reste sur la bibliothèque (Raiders' Karve), au lieu d'aller en main (Risen Reef). */
+  | { type: "topLandOrHand"; permanent?: boolean; stays?: boolean }
   /** Cream of the Crop : regarder les X cartes du dessus (X : force de la créature arrivée), en garder une dessus, le reste dessous. */
   | { type: "lookTopKeepOne" }
   /** Selvala : le contrôleur de la créature arrivée pioche si sa force est la plus grande. */
@@ -893,6 +903,9 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   if (/^(?:you )?draw an additional card$/i.test(s)) return [{ type: "draw", who: "you", count: 1 }];
   if (/^discard your hand$/i.test(s)) return [{ type: "discardHand", who: "you" }];
+  if ((m = new RegExp(`^(?:then )?discard ${NUM} cards unless you discard an? (artifact|creature|land|enchantment|instant|sorcery) card$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    return [{ type: "discardChoose", count: amount(m[1]!) as number, unlessType: m[2]!.toLowerCase() }];
+  }
   if ((m = new RegExp(`^discard ${NUM} cards?$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
   if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
@@ -901,6 +914,9 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = new RegExp(`^exile the top ${NUM} cards? of (target opponent|target player)'s library$`, "i").exec(s))) {
     return [{ type: "exileTop", who: { target: target(playerTarget(m[2]!)) }, count: amount(m[1]!) }];
   }
+  // Cosima (Omenkeel) : le joueur exile « that many » cartes ; le contrôleur peut jouer les terrains parmi elles tant qu'elles restent exilées.
+  if (/^that player exiles that many cards from the top of their library$/i.test(s)) return [{ type: "exileTop", who: "event", count: "event" }];
+  if (/^you may play lands from among those cards for as long as they remain exiled$/i.test(s)) return [{ type: "playExiledFree", lands: true, landsOnly: true }];
   if ((m = /^you may (play lands and cast spells|cast spells) from among (?:the )?cards exiled this way without paying their mana costs?$/i.exec(s))) {
     return [{ type: "playExiledFree", lands: /lands/i.test(m[1]!) }];
   }
@@ -1004,6 +1020,11 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   if ((m = new RegExp(`^its controller draws ${NUM} cards?$`, "i").exec(s)) && lastTarget() >= 0) {
     return [{ type: "draw", who: { controllerOf: lastTarget() }, count: amount(m[1]!) }];
+  }
+  // Reality Shift : manifester le dessus de sa bibliothèque.
+  if ((m = /^(its controller|you) manifests? the top card of (?:their|your) library$/i.exec(s))) {
+    if (/^its controller$/i.test(m[1]!)) return lastTarget() >= 0 ? [{ type: "manifest", who: { controllerOf: lastTarget() } }] : null;
+    return [{ type: "manifest", who: "you" }];
   }
   if (/^return ~ from your graveyard to your hand$/i.test(s)) return [{ type: "returnSelf" }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
@@ -1129,6 +1150,11 @@ function quantityOf(text: string, lastTarget: number): Amount | null {
     return filter ? { q: { greatest: m[1]!.toLowerCase() as "power" | "toughness", filter } } : null;
   }
   if ((m = /^the number of (\+1\/\+1|-1\/-1|\w+) counters on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(m[1]!) } };
+  // Surgehacker Mech : « twice the number of Vehicles you control ».
+  if ((m = /^twice the number of (.+)$/i.exec(t))) {
+    const q = countOf(m[1]!);
+    return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
+  }
   if ((m = /^the number of (.+)$/i.exec(t))) return countOf(m[1]!);
   return null;
 }
@@ -1384,7 +1410,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|one or more|any number)(?: that hasn't been chosen)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.))\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|one or more|one or both|any number)(?: that hasn't been chosen)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.))\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
@@ -1400,7 +1426,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (parsed.unknown.length > 0 || parsed.effects.length === 0) result.unknown.push(bullet);
       list.push({ label: bullet, effects: parsed.effects, ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
-    const max = kind === "one or more" || kind === "any number" ? list.length : min;
+    const max = kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
     result.modes = { min, max, list, ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
     return result;
   }
@@ -1567,7 +1593,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // Fetchlands, Farseek, Rampant Growth, Cultivate, Land Tax : terrains par type ou sous-type.
-    const LAND_WORDS = "(?:basic land|land|plains|island|swamp|mountain|forest)";
+    const LAND_WORDS = "(?:basic land|land|(?:basic )?(?:plains|island|swamp|mountain|forest))";
     if (
       (m = new RegExp(
         `^search your library for (an?|up to (?:one|two|three)) ((?:${LAND_WORDS})(?:(?:,| or|, or) ${LAND_WORDS})*) cards?( that share a land type)?,? (?:and )?(reveal (?:it|them|those cards), )?(?:then )?put (?:it|that card|them|those cards) (into your hand|onto the battlefield( tapped)?)$`,
@@ -1575,8 +1601,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       ).exec(s))
     ) {
       const words = m[2]!.toLowerCase().split(/,? or |, /).map((w) => w.trim()).filter(Boolean);
-      const basic = words.every((w) => w === "basic land");
-      const types = basic ? ["land"] : words.map((w) => w.replace(/^basic /, ""));
+      const basic = words.every((w) => w.startsWith("basic "));
+      const types = words.every((w) => w === "basic land") ? ["land"] : words.map((w) => w.replace(/^basic /, ""));
       const n = /^up to/i.test(m[1]!) ? (amount(m[1]!.split(" ").at(-1)!) as number) : 1;
       result.effects.push({
         type: "search",
@@ -1878,22 +1904,41 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "life", who, amount: lose === "X" ? "-X" : -(lose as number) });
     } else if ((m = /^add ((?:\{[WUBRGC]\})+)$/i.exec(s))) {
       result.effects.push({ type: "mana", mana: [...m[1]!.toUpperCase().matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1]!) });
+    } else if ((m = /^add ((?:\{[WUBRGC]\})+) and you gain (\d+) life$/i.exec(s))) {
+      // Colossal Plow : « add {W}{W}{W} and you gain 3 life ».
+      result.effects.push({ type: "mana", mana: [...m[1]!.toUpperCase().matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1]!) });
+      result.effects.push({ type: "life", who: "you", amount: parseInt(m[2]!, 10) });
+    } else if (/^until end of turn, you don't lose this mana as steps and phases end$/i.test(s)) {
+      const last = [...result.effects].reverse().find((e) => e.type === "mana");
+      if (!last || last.type !== "mana") result.unknown.push(sentence);
+      else last.persist = true;
     } else if ((m = new RegExp(`^(?:you )?draw ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "draw", who: "you", count: amount(m[1]!) });
     } else if ((m = new RegExp(`^target player draws ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "draw", who: { target: target({ label: "joueur", player: true }) }, count: amount(m[1]!) });
-    } else if ((m = /^(destroy|exile) (up to one )?target (.+)$/i.exec(s))) {
+    } else if (/^exile up to two target cards from a single graveyard$/i.test(s)) {
+      // Unlicensed Hearse : deux cartes au plus, gardées « avec » la source (elles servent à sa force et son endurance).
+      for (let i = 0; i < 2; i++) {
+        const t = target({ label: "carte d'un cimetière", graveyard: { types: [], whose: "any" }, upTo: true });
+        result.effects.push({ type: "exile", target: t, withSource: true });
+      }
+    } else if ((m = /^(destroy|exile) (up to one )?(other )?target (.+)$/i.exec(s))) {
       // Palace Jailer : « exile target creature an opponent controls until an opponent becomes the monarch ».
-      const untilMonarch = /^exile/i.test(m[1]!) && / until an opponent becomes the monarch$/i.test(m[3]!);
+      const untilMonarch = /^exile/i.test(m[1]!) && / until an opponent becomes the monarch$/i.test(m[4]!);
+      // Mysterious Limousine : « exile up to one other target creature until ~ leaves the battlefield ».
+      const untilLeaves = /^exile/i.test(m[1]!) && / until ~ leaves the battlefield$/i.test(m[4]!);
       // The Spear of Bashenga : « destroy target tapped nonland permanent that player controls » (le joueur attaqué).
-      const eventPlayer = / that player controls$/i.test(m[3]!);
-      const filter = parsePermanentFilter(m[3]!.replace(/ until an opponent becomes the monarch$/i, "").replace(/ that player controls$/i, ""));
+      const eventPlayer = / that player controls$/i.test(m[4]!);
+      const filter = parsePermanentFilter(m[4]!.replace(/ until an opponent becomes the monarch$/i, "").replace(/ until ~ leaves the battlefield$/i, "").replace(/ that player controls$/i, ""));
       if (!filter) {
         result.unknown.push(sentence);
         continue;
       }
-      const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}), ...(eventPlayer ? { eventPlayer: true } : {}) });
-      result.effects.push(m[1]!.toLowerCase() === "destroy" ? { type: "destroy", target: t } : { type: "exile", target: t, ...(untilMonarch ? { untilMonarch: true } : {}) });
+      const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}), ...(m[3] ? { another: true } : {}), ...(eventPlayer ? { eventPlayer: true } : {}) });
+      result.effects.push(m[1]!.toLowerCase() === "destroy" ? { type: "destroy", target: t } : { type: "exile", target: t, ...(untilMonarch ? { untilMonarch: true } : {}), ...(untilLeaves ? { untilLeaves: true } : {}) });
+    } else if (/^if a creature is put into exile this way, return each other card exiled with ~ to the battlefield under its owner's control$/i.test(s)) {
+      // Mysterious Limousine : les autres cartes exilées par cette source reviennent si une créature vient d'être exilée.
+      result.effects.push({ type: "returnExiledWith" });
     } else if (
       (m = /^(up to one |another )?target (.+?) (?:gets ([+-]\d+)\/([+-]\d+)(?: and gains (.+?))?|gains (.+?)) until (end of turn|your next turn)$/i.exec(s)) &&
       keywordList(m[5] ?? m[6] ?? "").every((k) => KEYWORD_HELP[k]) &&
@@ -1969,6 +2014,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const filter = parseGraveyardTarget(m[1]!)!;
       result.effects.push({ type: "castFromGraveyardAlone", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
       followUps.push(/^if you haven't cast a spell this turn, you may cast that card$/i, /^if you do, you can't cast additional spells this turn$/i);
+    } else if (
+      (m = /^choose (target .+ card in your graveyard)$/i.exec(s)) &&
+      parseGraveyardTarget(m[1]!) &&
+      /^you may cast that card this turn\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      const filter = parseGraveyardTarget(m[1]!)!;
+      result.effects.push({ type: "castFromGraveyardTurn", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+      followUps.push(/^you may cast that card this turn$/i);
     } else if ((m = /^you may play (target \w+ card from your graveyard) without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
       const filter = parseGraveyardTarget(m[1]!)!;
       result.effects.push({ type: "playFromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
@@ -2165,6 +2218,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "token", count: { perPermanent: parsePermanentFilter(m[3]!)! }, token: parseToken(m[2]!)!, tapped: !!m[1] });
     } else if ((m = /^(?:~|it) deals damage to (.+?) equal to the number of (.+)$/i.exec(s)) && damageTarget(m[1]!) && parsePermanentFilter(m[2]!)) {
       result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: { perPermanent: parsePermanentFilter(m[2]!)! } });
+    } else if ((m = /^put an? (\+1\/\+1|-1\/-1) counter on each of up to (two|three|four) target (.+)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+      // Katsumasa : « put a +1/+1 counter on each of up to three target noncreature artifacts » : une cible facultative par marqueur.
+      const filter = parsePermanentFilter(m[3]!.replace(/s$/, ""))!;
+      for (let i = 0; i < (NUMBER_WORDS[m[2]!.toLowerCase()] ?? 0); i++) {
+        result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true }), kind: m[1]!, count: 1 });
+      }
     } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on (target|each) (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!)) {
       const filter = parsePermanentFilter(m[4]!)!;
       const count = amount(m[1]!) as number;
