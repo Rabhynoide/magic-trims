@@ -1947,3 +1947,32 @@ textarea:focus {
 .update-check-error {
   color: #e57373;
 }
+
+/* Cibles des sorts et capacités de la pile, montrées sur le plateau. */
+.card.stack-targeted,
+.card-attachment.stack-targeted,
+.player-header.stack-targeted {
+  outline: 3px solid #ff5a4a;
+  outline-offset: -3px;
+  box-shadow: 0 0 12px 3px rgba(255, 90, 74, 0.75);
+  animation: stack-target-pulse 1.2s ease-in-out infinite;
+}
+@keyframes stack-target-pulse {
+  50% {
+    box-shadow: 0 0 18px 6px rgba(255, 90, 74, 0.4);
+  }
+}
+.stack-arrows {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 900;
+}
+.stack-arrows line {
+  stroke: #ff5a4a;
+  stroke-width: 3;
+  stroke-dasharray: 8 5;
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8));
+}
