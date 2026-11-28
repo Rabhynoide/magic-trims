@@ -125,6 +125,8 @@ export interface PermanentFilter {
   subtype?: string;
   /** L'un de ces sous-types (« Equip Shaman, Warlock, or Wizard »). */
   anySubtype?: string[];
+  /** « non-Elf creature » : pas de ce sous-type (Ruthless Winnower). */
+  notSubtype?: string;
   /** « legendary creature » : seulement les permanents légendaires. */
   legendary?: boolean;
   /** « nonblack » : aucune de ces couleurs. */
@@ -179,7 +181,9 @@ export type Quantity =
   /** Greater Good : « the sacrificed creature's power » (la créature sacrifiée pour le coût). */
   | { sacrificed: "power" | "toughness" }
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
-  | { counters: string };
+  | { counters: string }
+  /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
+  | { chosenTypeOf: number };
 
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 export type Who = "you" | "opponents" | "all" | "event" | { target: number } | { controllerOf: number };
@@ -200,6 +204,8 @@ type EffectBase =
   | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean }
   /** « you may exile it » : la carte de l'événement (morte) quitte le cimetière pour l'exil. */
   | { type: "exileEventCard" }
+  /** Serpent's Soul-Jar : jusqu'à la fin du tour, lancer un sort de ce type parmi les cartes exilées avec la source. */
+  | { type: "castExiledWith"; types: string[] }
   /** Cavalier of Gales : « shuffle it into its owner's library ». */
   | { type: "shuffleEventCard" }
   /** Cavalier of Gales : mettre N cartes de sa main sur le dessus de sa bibliothèque. */
@@ -323,6 +329,11 @@ type EffectBase =
    * bataille (avec un marqueur éventuel), le reste dessous ou au cimetière.
    */
   | { type: "digPicks"; count: number; reveal: boolean; picks: DigPick[]; rest: "bottom" | "graveyard" }
+  /**
+   * Roots of Wisdom : rendre en main une carte de son cimetière (cartes meulées juste avant comprises) d'un des
+   * types ou sous-types donnés ; `orDraw` : « If you can't, draw a card. »
+   */
+  | { type: "returnChoose"; kinds: { type?: string; subtype?: string }[]; orDraw?: boolean }
   /** T'Chaka : après une meule, une carte du type demandé parmi les cartes meulées peut aller en main. */
   | { type: "takeMilled"; types: string[] }
   /**
@@ -354,6 +365,13 @@ type EffectBase =
   | { type: "attachEvent" }
   /** « Sacrifice a creature » (au choix du contrôleur, à la résolution). */
   | { type: "sacrifice"; filter: PermanentFilter; another?: boolean; orElse?: Effect[] }
+  /**
+   * Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné (`who` : « each player », « that player »)
+   * sacrifie `count` permanents du filtre, choisis par lui-même.
+   */
+  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter }
+  /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
+  | { type: "regenerate" }
   /** « tap ~ ». */
   | { type: "tapSelf" }
   /** « Tap target creature » (Dispatch). */
@@ -416,7 +434,7 @@ type EffectBase =
    * `count` : « up to two » ; `split` : Cultivate (la première carte sur le champ de bataille engagée, les autres en main).
    * `legendary` : carte légendaire ; `mv` : valeur de mana bornée (« with mana value less than ~'s power », « 3 or less »).
    */
-  | { type: "search"; types: string[]; to: "hand" | "battlefield"; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; split?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount } }
+  | { type: "search"; types: string[]; to: "hand" | "battlefield"; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount } }
   | { type: "shuffle"; who?: Who }
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who }
@@ -462,7 +480,7 @@ type EffectBase =
   | { type: "shieldCounter" }
   /** « Scry 2 » : le contrôleur range les cartes du dessus avant le reste de la résolution (seulement en premier effet). */
   /** `shuffleEventFirst` : Cavalier of Gales, la carte morte est d'abord mélangée dans la bibliothèque. */
-  | { type: "scry"; count: number; shuffleEventFirst?: boolean };
+  | { type: "scry"; count: number; shuffleEventFirst?: boolean; ifForetold?: boolean };
 
 export interface TokenSpec {
   power: string;
@@ -528,6 +546,8 @@ export interface DigPick {
   tapped?: boolean;
   /** « with an indestructible counter on it » */
   counter?: string;
+  /** Sylvan Messenger : « Put all Elf cards revealed this way into your hand » (pas de choix, toutes les cartes du type). */
+  all?: boolean;
 }
 
 const CARD_TYPE_WORD = "(?:legendary |nonland |basic |noncreature )?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle|nonland)";
@@ -564,16 +584,31 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * (« You may reveal an artifact card from among them and put it into your hand »), puis « Put the rest … ».
  */
 function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number } | null {
+  const WORD = "(?:legendary |nonland |basic |noncreature )?[a-z-]+";
+  const LIST = `(${WORD}(?:(?:,| or|, or) ${WORD})*)`;
+  // Sylvan Messenger : « Put all Elf cards revealed this way into your hand and the rest on the bottom of your library in any order. »
+  const all = new RegExp(`^put all ${LIST} cards revealed this way into your hand and the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\\.?$`, "i").exec(next[0] ?? "");
+  if (all) return { picks: [{ types: cardTypeList(all[1]!), to: "hand", all: true }], rest: /graveyard/i.test(all[2]!) ? "graveyard" : "bottom", used: 1 };
   const picks: DigPick[] = [];
   let i = 0;
   for (; i < next.length; i++) {
     const s = next[i]!.replace(/\.$/, "");
-    const m = new RegExp(
-      `^you may (?:reveal|put) an? ${CARD_TYPE_LIST} card from among them (?:and put it )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
-      "i",
-    ).exec(s);
-    if (!m) break;
-    picks.push({ types: cardTypeList(m[1]!), to: /hand/i.test(m[2]!) ? "hand" : "battlefield", ...(m[3] ? { tapped: true } : {}), ...(m[4] ? { counter: m[4].toLowerCase() } : {}) });
+    // « You may put up to one land card from among them onto the battlefield tapped and up to one Elf card from among them into your hand » (Bounty of Skemfar)
+    const clauses = s.split(/ and (?=up to one )/i);
+    const found: DigPick[] = [];
+    for (const [c, clause] of clauses.entries()) {
+      const m = new RegExp(
+        `^${c === 0 ? "you may (?:reveal|put) " : ""}(?:an?|up to one) ${LIST} card from among them (?:and put it )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
+        "i",
+      ).exec(clause);
+      if (!m) {
+        found.length = 0;
+        break;
+      }
+      found.push({ types: cardTypeList(m[1]!), to: /hand/i.test(m[2]!) ? "hand" : "battlefield", ...(m[3] ? { tapped: true } : {}), ...(m[4] ? { counter: m[4].toLowerCase() } : {}) });
+    }
+    if (found.length === 0) break;
+    picks.push(...found);
   }
   const rest = /^put the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\.?$/i.exec(next[i] ?? "");
   if (picks.length === 0 || !rest) return null;
@@ -598,11 +633,19 @@ const HARMLESS = [/^rebound\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cascade(?:
  * enchantment », « attacking creature »… ; `null` si le texte n'est pas compris.
  */
 function parsePermanentFilter(text: string): PermanentFilter | null {
+  // « Elves you control » : le pluriel irrégulier d'Elfe.
+  text = text.replace(/\bElves\b/, "Elf");
   // Un type de créature (« Elemental you control », « Plant creatures you control », « Elementals you control »).
   const sub = /^([A-Z][a-z]+?)s?( creatures?)?( you control| an opponent controls| you don't control)?$/.exec(text.trim());
   if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)$/.test(sub[1]!)) {
     const base = parsePermanentFilter(`creature${sub[3] ?? ""}`);
     return base ? { ...base, subtype: sub[1]! } : null;
+  }
+  // « non-Elf creature », « non-Elf creatures you control » : un sous-type exclu.
+  const nonSub = /^non-?([A-Z][a-z]+) (creatures?)( you control| an opponent controls| you don't control)?$/.exec(text.trim());
+  if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
+    const base = parsePermanentFilter(`creature${nonSub[3] ?? ""}`);
+    return base ? { ...base, notSubtype: nonSub[1]! } : null;
   }
   let t = text.trim().toLowerCase();
   const filter: PermanentFilter = { types: [], notTypes: [] };
@@ -724,6 +767,7 @@ export function permanentLabel(f: PermanentFilter): string {
   let label = f.subtype ? (f.types.includes("creature") ? `créature ${f.subtype}` : f.subtype) : f.types.length > 0 ? f.types.map((t) => labels[t]).join(" ou ") : "permanent";
   if (f.anySubtype?.length) label += ` ${f.anySubtype.join(", ").replace(/, ([^,]+)$/, " ou $1")}`;
   if (f.legendary) label += " légendaire";
+  if (f.notSubtype) label += ` non-${f.notSubtype}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)" }[f.state];
@@ -765,6 +809,8 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = new RegExp(`^that player draws ${NUM} (?:additional )?cards?$`, "i").exec(s))) {
     return [{ type: "draw", who: "event", count: amount(m[1]!) }];
   }
+  // Serpent's Soul-Jar : « Whenever an Elf you control dies, exile it. »
+  if (/^exile it$/i.test(s)) return [{ type: "exileEventCard" }];
   // Coveted Jewel : « that player draws three cards and gains control of ~ ».
   if ((m = new RegExp(`^that player draws ${NUM} cards? and gains control of ~$`, "i").exec(s))) {
     return [
@@ -960,6 +1006,13 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = /^add (one|two|three) mana of any (?:one )?color$/i.exec(s))) {
     return [{ type: "manaAny", count: amount(m[1]!) as number }];
   }
+  // Tergrid's Shadow, Ruthless Winnower.
+  if ((m = new RegExp(`^(each player|that player) sacrifices ${NUM} (.+?)(?: of their choice)?$`, "i").exec(s))) {
+    const filter = parsePermanentFilter(m[3]!.replace(/^creatures$/i, "creature"));
+    const count = amount(m[2]!);
+    if (filter && typeof count === "number") return [{ type: "sacrificeMany", who: /^each/i.test(m[1]!) ? "all" : "event", count, filter: { ...filter, controller: "you" } }];
+  }
+  if (/^regenerate ~$/i.test(s)) return [{ type: "regenerate" }];
   if ((m = /^sacrifice (?:a|an) (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) return [{ type: "sacrifice", filter: { ...filter, controller: "you" } }];
@@ -1387,6 +1440,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (!options.alternative) continue;
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
+    // Springbloom Druid : « You may sacrifice a land. If you do, search … » (le « may » est porté par la capacité).
+    if ((m = /^if you do, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "sacrifice") {
+      s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+    }
     if ((m = /^until end of turn, whenever a player taps an? (Plains|Island|Swamp|Mountain|Forest) for mana, that player adds an additional \{([WUBRG])\}$/i.exec(s))) {
       result.effects.push({ type: "manaBonus", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]!.toUpperCase() });
       continue;
@@ -1419,7 +1476,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     const LAND_WORDS = "(?:basic land|land|plains|island|swamp|mountain|forest)";
     if (
       (m = new RegExp(
-        `^search your library for (an?|up to (?:one|two|three)) ((?:${LAND_WORDS})(?:(?:,| or|, or) ${LAND_WORDS})*) cards?,? (?:and )?(reveal (?:it|them|those cards), )?(?:then )?put (?:it|that card|them|those cards) (into your hand|onto the battlefield( tapped)?)$`,
+        `^search your library for (an?|up to (?:one|two|three)) ((?:${LAND_WORDS})(?:(?:,| or|, or) ${LAND_WORDS})*) cards?( that share a land type)?,? (?:and )?(reveal (?:it|them|those cards), )?(?:then )?put (?:it|that card|them|those cards) (into your hand|onto the battlefield( tapped)?)$`,
         "i",
       ).exec(s))
     ) {
@@ -1430,9 +1487,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({
         type: "search",
         types,
-        to: /hand/i.test(m[4]!) ? "hand" : "battlefield",
-        reveal: !!m[3],
-        ...(m[5] ? { tapped: true } : {}),
+        to: /hand/i.test(m[5]!) ? "hand" : "battlefield",
+        reveal: !!m[4],
+        ...(m[6] ? { tapped: true } : {}),
+        ...(m[3] ? { sameLandType: true } : {}),
         ...(basic ? { basic: true } : {}),
         ...(n > 1 ? { count: n } : {}),
       });
@@ -1507,6 +1565,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.sacrifice = { ...sacrificed, controller: "you" };
       continue;
     }
+    // Poison the Cup : « If this spell was foretold, scry 2 » (placé en tête : le regard se fait avant les autres effets, sans conséquence ici).
+    if ((m = new RegExp(`^if (?:this spell|~) was foretold, scry ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+      result.effects.unshift({ type: "scry", count: amount(m[1]!) as number, ifForetold: true });
+      continue;
+    }
     if ((m = new RegExp(`^scry ${NUM}$`, "i").exec(s))) {
       // Le regard n'est géré qu'avant les autres effets (la résolution attend le choix du joueur).
       const n = amount(m[1]!);
@@ -1536,6 +1599,23 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         prev.orElse = parts.flatMap((p) => p.effects);
         continue;
       }
+    }
+    // Serpent's Soul-Jar : « Until end of turn, you may cast a creature spell from among cards exiled with this artifact. »
+    if ((m = /^until end of turn, you may cast an? ([a-z]+) spells? from among cards exiled with ~$/i.exec(s))) {
+      result.effects.push({ type: "castExiledWith", types: [m[1]!.toLowerCase()] });
+      continue;
+    }
+    // Roots of Wisdom : « return a land card or Elf card from your graveyard to your hand » (au choix, sans cible).
+    if ((m = /^return an? (.+?) card from your graveyard to your hand$/i.exec(s))) {
+      const kinds = m[1]!.split(/ card or (?:an? )?/i).map((w) => (CARD_TYPES.includes(w.toLowerCase()) ? { type: w.toLowerCase() } : { subtype: w.charAt(0).toUpperCase() + w.slice(1) }));
+      if (kinds.every((k) => k.type || /^[A-Za-z]+$/.test(k.subtype!))) {
+        result.effects.push({ type: "returnChoose", kinds });
+        continue;
+      }
+    }
+    if (/^if you can't, draw a card$/i.test(s) && prev?.type === "returnChoose") {
+      prev.orDraw = true;
+      continue;
     }
     // Coveted Jewel : « … gains control of ~. Untap it. »
     if (/^untap (?:it|~)$/i.test(s) && prev?.type === "gainControl" && prev.permanent === "self") {
@@ -1812,6 +1892,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         (result.effects.at(-1) as Extract<Effect, { type: "returnCards" }>).allIfForetold = true;
         followUps.push(/^if (?:this spell|~) was foretold, return all creature cards of that type from your graveyard to the battlefield instead$/i);
       }
+    } else if (/^target player draws X cards and loses X life, where X is the number of creatures they control of the chosen type$/i.test(s)) {
+      // Pact of the Serpent : le type est choisi en lançant le sort.
+      const t = target({ label: "joueur", player: true });
+      const x = { q: { chosenTypeOf: t } } as const;
+      result.effects.push({ type: "draw", who: { target: t }, count: x }, { type: "life", who: { target: t }, amount: { ...x, negative: true } });
     } else if (/^cast (?:this spell|~) only during combat on an opponent's turn$/i.test(s)) {
       result.castOnly = "opponentCombat";
     } else if (/^return X target creature cards from your graveyard to the battlefield$/i.test(s)) {
@@ -2098,6 +2183,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   const subtypeOk = (s: string) => new RegExp(`\\b${s}\\b`).test(facts.typeLine.split("—")[1] ?? "") || (!!facts.changeling && isCreatureSubtype(s) && /\b(Creature|Kindred|Tribal)\b/.test(facts.typeLine));
   if (filter.subtype && !subtypeOk(filter.subtype)) return false;
   if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
+  if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
   if (filter.legendary && !/\bLegendary\b/.test(facts.typeLine)) return false;
   return true;
 }

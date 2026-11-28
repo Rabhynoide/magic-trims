@@ -395,7 +395,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const controls = (m[1] ?? "").trim().toLowerCase();
     return { on: "dies", self: false, others: true, whose: controls === "you control" ? "you" : controls ? "opponent" : "any", batched: true };
   }
-  if ((m = /^(~ or another|another|a) ((?:(?:nontoken|legendary) )*)(creature|[A-Z][a-z]+)( you control| an opponent controls)? dies$/.exec(t))) {
+  if ((m = /^(~ or another|another|an?) ((?:(?:nontoken|legendary) )*)(creature|[A-Z][a-z]+)( you control| an opponent controls)? dies$/.exec(t))) {
     const controls = (m[4] ?? "").trim().toLowerCase();
     const who: Whose = controls === "you control" ? "you" : controls ? "opponent" : "any";
     const adj = (m[2] ?? "").trim().split(/\s+/);
@@ -855,7 +855,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     const activated = parseActivatedLine(tilde, planeswalker);
     if (activated) {
       // Les capacités de mana « {T}: Add … » sans autre coût passent par « engager pour du mana ».
-      if (activated.mana && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice) {
+      if (activated.mana && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers) {
         continue;
       }
       result.activated.push({ ...activated, text: line });

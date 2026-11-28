@@ -937,8 +937,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);
   },
 
-  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard }) {
-    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard);
+  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap }) {
+    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap);
   },
 
   decideOptional(g, actor, { cardId, accept, choice, x }) {
@@ -1016,6 +1016,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const chosen = [...new Set(cardIds)];
     if (chosen.length < pending.min || chosen.length > pending.max || chosen.some((id) => !pending.options.includes(id))) {
       throw new ActionError(pending.min === pending.max ? `Choisis ${plural(pending.max, "carte")} parmi celles proposées.` : `Choisis au plus ${plural(pending.max, "carte")} parmi celles proposées.`);
+    }
+    // Myriad Landscape : « two basic land cards that share a land type ».
+    if (pending.sameLandType && chosen.length > 1) {
+      const types = (id: CardInstanceId) => ["Plains", "Island", "Swamp", "Mountain", "Forest"].filter((t) => new RegExp(`\\b${t}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine.split("—")[1] ?? ""));
+      if (!types(chosen[0]!).some((t) => chosen.every((id) => types(id).includes(t)))) throw new ActionError("Les terrains choisis doivent partager un type de terrain.");
     }
     if (pending.perPlayer && new Set(chosen.map((id) => g.cards[id]!.controllerId)).size !== chosen.length) {
       throw new ActionError("Choisis une seule créature par joueur.");
@@ -1422,6 +1427,7 @@ export function moveCardTo(
   if (from === "battlefield" && to !== "battlefield") delete card.goadedBy;
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
+    delete card.exiledWith;
     delete card.rebound;
   }
   // Cascade : la carte non lancée va au-dessous de la bibliothèque quand le sort quitte la pile.
@@ -2063,6 +2069,21 @@ function useShield(g: GameState, card: CardInstance): boolean {
   return true;
 }
 
+/** Régénération : à la place de la destruction, la créature s'engage, perd ses blessures et quitte le combat. */
+function useRegeneration(g: GameState, card: CardInstance): boolean {
+  if (!card.regenerationShield) return false;
+  delete card.regenerationShield;
+  delete card.damage;
+  delete card.deathtouched;
+  card.tapped = true;
+  if (g.combat) {
+    delete g.combat.attackers[card.instanceId];
+    delete g.combat.blockers[card.instanceId];
+  }
+  log(g, null, `${cardName(g, card)} se régénère.`);
+  return true;
+}
+
 function changeLife(g: GameState, playerId: PlayerId, delta: number): void {
   if (delta === 0) return;
   if (lifeLocked(g, playerId)) {
@@ -2160,6 +2181,16 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if ("counters" in q) return self?.counters[q.counters] ?? 0;
         if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
         if ("sacrificed" in q) return Math.max(0, ability?.sacrificedStats?.[q.sacrificed] ?? 0);
+        if ("chosenTypeOf" in q) {
+          const who = player(q.chosenTypeOf);
+          const type = source.chosenType;
+          if (!who || !type) return 0;
+          return who.zones.battlefield.filter((id) => {
+            const c = g.cards[id]!;
+            const data = g.cardData[c.cardId];
+            return isCreature(g, c) && typeLineHasCreatureType(currentTypeLine(g, c), data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "", type);
+          }).length;
+        }
         if (q.of === "self") return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
         return Math.max(0, statsAtStart[q.of]?.[q.stat] ?? 0);
       },
@@ -2194,6 +2225,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       return false;
     }
     if (useShield(g, c)) return false;
+    if (useRegeneration(g, c)) return false;
     const name = cardName(g, c);
     moveCardTo(g, c.instanceId, "graveyard", "top");
     log(g, null, `${name} est détruit(e).`);
@@ -2332,8 +2364,22 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = id ? g.cards[id] : undefined;
         if (c && c.zone === (ability?.eventZone ?? "graveyard")) {
           moveCardTo(g, c.instanceId, "exile", "top");
+          if (ability) c.exiledWith = ability.sourceId;
           log(g, null, `${cardName(g, c)} est exilé(e).`);
         }
+        break;
+      }
+      case "castExiledWith": {
+        const src = ability?.sourceId;
+        const granted: string[] = [];
+        for (const c of Object.values(g.cards)) {
+          if (c.zone !== "exile" || !src || c.exiledWith !== src) continue;
+          const line = g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
+          if (!typeLineMatches(line, effect.types)) continue;
+          c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id };
+          granted.push(cardName(g, c));
+        }
+        log(g, null, `${caster.name} peut lancer ce tour ${granted.length > 0 ? granted.join(", ") : "aucune carte"} depuis l'exil (${sourceName}).`);
         break;
       }
       case "shuffleEventCard": {
@@ -3029,6 +3075,19 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${taken.length} et met le reste ${where}.`);
         break;
       }
+      case "returnChoose": {
+        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
+        for (const id of chosen) {
+          const name = cardName(g, g.cards[id]!);
+          moveCardTo(g, id, "hand", "top");
+          log(g, null, `${caster.name} reprend ${name} de son cimetière.`);
+        }
+        if (chosen.length === 0 && effect.orDraw) {
+          drawCards(g, caster, 1);
+          log(g, null, `${caster.name} n'a rien à reprendre : il pioche une carte.`);
+        }
+        break;
+      }
       case "takeMilled": {
         const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
         for (const id of chosen) {
@@ -3075,6 +3134,25 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           }
         }
         log(g, null, `${sourceName} : ${exiled.length > 0 ? `${exiled.join(", ")} exilée(s)` : "aucune carte exilée"} ; ${caster.name} peut lancer gratuitement les sorts parmi elles pendant cette étape.`);
+        break;
+      }
+      case "regenerate": {
+        const src = self && self.zone === "battlefield" ? self : undefined;
+        if (!src) break;
+        src.regenerationShield = true;
+        log(g, null, `${cardName(g, src)} recevra un bouclier de régénération jusqu'à la fin du tour.`);
+        break;
+      }
+      case "sacrificeMany": {
+        for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer)) {
+          for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
+            const c = g.cards[id];
+            if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
+            const name = cardName(g, c);
+            sacrificePermanent(g, c);
+            log(g, null, `${p.name} sacrifie ${name}.`);
+          }
+        }
         break;
       }
       case "defenderSacrifices": {
@@ -3441,6 +3519,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
 function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boolean {
   const first = effects.effects[0];
   if (first?.type !== "scry" || card.scry?.done) return false;
+  if (first.ifForetold && !card.foretold) return false;
   const player = g.players[card.controllerId]!;
   // Cavalier of Gales : « shuffle it into its owner's library, then scry 2 ».
   if (first.shuffleEventFirst && !card.scry) {
@@ -3462,6 +3541,17 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
 }
 
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
+const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
+
+/** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
+function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined): { player: PlayerState; seat: number }[] {
+  if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [{ player: eventPlayer, seat: 0 }] : [];
+  if (who === "you") return [{ player: caster, seat: 0 }];
+  const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
+  const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];
+  return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && (who !== "opponents" || player.id !== caster.id));
+}
+
 const digPickKey = (index: number, k: number) => -(1000 + index * 10 + k);
 
 const TYPE_FR: Record<string, string> = {
@@ -3687,6 +3777,23 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       return true;
     }
     // Annihilateur : le joueur défenseur choisit ses permanents à sacrifier.
+    // Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné choisit ses sacrifices, dans l'ordre du tour.
+    if (effect.type === "sacrificeMany") {
+      const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer)) {
+        const key = sacrificeKey(index, seat);
+        if (card.choices?.[key]) continue;
+        const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
+        if (options.length <= effect.count) {
+          card.choices = { ...(card.choices ?? {}), [key]: options };
+          continue;
+        }
+        card.cardChoice = { index: key, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "permanent")} (${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")}) à sacrifier`, playerId: p.id };
+        log(g, null, `${p.name} choisit quoi sacrifier pour ${cardName(g, card)}.`);
+        return true;
+      }
+      continue;
+    }
     if (effect.type === "defenderSacrifices") {
       const attacker = card.ability?.eventCardId;
       const defenderId = attacker ? g.combat?.attackers[attacker] : undefined;
@@ -3746,8 +3853,8 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         if (card.choices?.[key]) continue;
         const taken = effect.picks.slice(0, k).flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []);
         const options = looked.filter((id) => !taken.includes(id) && typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types));
-        if (options.length === 0) {
-          card.choices = { ...(card.choices ?? {}), [key]: [] };
+        if (options.length === 0 || pick.all) {
+          card.choices = { ...(card.choices ?? {}), [key]: pick.all ? options : [] };
           continue;
         }
         card.cardChoice = { index: key, options, min: 0, max: 1, label: digPickLabel(pick, effect.rest) };
@@ -3757,6 +3864,23 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (asked) return true;
       card.choices = { ...(card.choices ?? {}), [index]: effect.picks.flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []) };
       continue;
+    }
+    // Roots of Wisdom : une carte du cimetière (ou des cartes qui vont être meulées) d'un des types demandés.
+    if (effect.type === "returnChoose") {
+      const before = effects[index - 1];
+      const n = before?.type === "mill" && before.who === "you" && typeof before.count === "number" ? before.count : 0;
+      const options = [...controller.zones.graveyard, ...controller.zones.library.slice(0, n)].filter((id) => {
+        const data = g.cardData[g.cards[id]!.cardId];
+        const line = data?.typeLine ?? "";
+        return effect.kinds.some((k) => (k.type ? typeLineMatches(line, [k.type]) : typeLineHasCreatureType(line, data?.oracleText ?? "", k.subtype!)));
+      });
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      for (const id of options) addRevealed(g.cards[id]!, g.turnOrder);
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis la carte (${effect.kinds.map((k) => (k.type ? typeFr(k.type) : k.subtype)).join(" ou ")}) à reprendre en main` };
+      return true;
     }
     // T'Chaka : les cartes qui vont être meulées par l'effet précédent ; une du bon type peut revenir en main.
     if (effect.type === "takeMilled") {
@@ -3851,7 +3975,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
     }
-    card.cardChoice = { index, options, min, max: effect.type === "search" ? Math.min(effect.count ?? 1, options.length) : 1, label, ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
+    card.cardChoice = { index, options, min, max: effect.type === "search" ? Math.min(effect.count ?? 1, options.length) : 1, label, ...(effect.type === "search" && effect.sameLandType ? { sameLandType: true } : {}), ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
     log(g, null, `${chooser.name} choisit une carte pour ${cardName(g, card)}.`);
     return true;
   }
@@ -4322,6 +4446,7 @@ function activateAbility(
   crewIds: CardInstanceId[] = [],
   moreSacrificeIds: CardInstanceId[] = [],
   discardIds: CardInstanceId[] = [],
+  tapIds: CardInstanceId[] = [],
 ): void {
   if (!g.settings.enforceRules) throw new ActionError("L'hôte n'applique pas les règles : gère cette capacité à la main.");
   const card = getCard(g, cardId);
@@ -4401,6 +4526,10 @@ function activateAbility(
     if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main à défausser.`);
     toDiscard = ids.map((id) => getCard(g, id));
     if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
+    // Lys Alana Scarblade : « Discard an Elf card ».
+    if (cost.discardSubtype && toDiscard.some((c) => !typeLineHasCreatureType(g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.oracleText ?? "", cost.discardSubtype!))) {
+      throw new ActionError(`Il faut défausser une carte ${cost.discardSubtype}.`);
+    }
   }
   // Gix : « Discard X cards » : X est le nombre de cartes défaussées.
   if (cost.discardX) {
@@ -4408,6 +4537,20 @@ function activateAbility(
     if (ids.length !== discardIds.length) throw new ActionError("Choisis des cartes différentes à défausser.");
     toDiscard = ids.map((id) => getCard(g, id));
     if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
+  }
+  // Nullmage Shepherd, Voice of the Woods : des permanents dégagés qu'on contrôle, engagés pour le coût.
+  let tapped: CardInstance[] = [];
+  if (cost.tapOthers) {
+    const { count, filter } = cost.tapOthers;
+    const label = permanentLabel(filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "");
+    const ids = [...new Set(tapIds)];
+    if (ids.length !== tapIds.length || ids.length !== count) throw new ActionError(`Choisis ${count} ${label} dégagé(e)s différents à engager.`);
+    tapped = ids.map((id) => getCard(g, id));
+    for (const c of tapped) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Il faut engager des ${label} dégagé(e)s que tu contrôles.`);
+      if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+      if (cost.tap && c.instanceId === card.instanceId) throw new ActionError(`${name} s'engage déjà pour ce coût : choisis d'autres permanents.`);
+    }
   }
   // Équipage : d'autres créatures dégagées qu'on contrôle, de force totale au moins N (le mal d'invocation n'empêche pas de piloter).
   let crew: CardInstance[] = [];
@@ -4444,6 +4587,7 @@ function activateAbility(
   const paid = manaCost ? payMana(g, actor, manaCost, 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell) : null;
   if (cost.tap) card.tapped = true;
   for (const c of crew) c.tapped = true;
+  for (const c of tapped) c.tapped = true;
   if (cost.life > 0) payLife(g, actor, cost.life);
   if (cost.loyalty !== undefined) setCounter(card, "loyauté", (card.counters["loyauté"] ?? 0) + cost.loyalty);
   if (ability.oncePerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
@@ -4453,6 +4597,7 @@ function activateAbility(
     cost.life > 0 ? `${cost.life} PV` : "",
     cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
+    tapped.length > 0 ? `en engageant ${tapped.map((c) => cardName(g, c)).join(", ")}` : "",
   ].filter(Boolean);
   const sourceName = g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? name;
   const stackAbility = {
@@ -5304,6 +5449,7 @@ function destroyLethal(g: GameState): void {
     const card = g.cards[id];
     if (!card || card.zone !== "battlefield" || !isCreature(g, card)) continue;
     if (!hasLethalDamage(g, card)) continue;
+    if (useRegeneration(g, card)) continue;
     const name = cardName(g, card);
     moveCardTo(g, id, "graveyard", "top");
     log(g, null, `${name} meurt.`);
@@ -5503,6 +5649,7 @@ function enterStep(g: GameState, step: TurnStep): void {
       for (const card of Object.values(g.cards)) {
         delete card.damage;
         delete card.deathtouched;
+        delete card.regenerationShield;
         delete card.ptBoost;
         delete card.crewed;
         delete card.grants;
