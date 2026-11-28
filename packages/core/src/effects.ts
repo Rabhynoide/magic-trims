@@ -421,6 +421,8 @@ type EffectBase =
    * and the rest on the bottom of your library in a random order. » (`not` : « a nonland card »).
    */
   | { type: "revealUntil"; types: string[]; not?: boolean; to: "hand" | "battlefield" }
+  /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
+  | { type: "attachAllEquipment"; target: number }
   /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
   | { type: "classLevel"; level: number }
   | { type: "becomeCopy"; target: number; except?: CopyExcept }
@@ -1774,6 +1776,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Kappa Cannoneer : « put a +1/+1 counter on ~. It can't be blocked this turn. » (sans cible : la source).
     if (/^it can't be blocked this turn$/i.test(s) && result.targets.length === 0 && prev) {
       result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] });
+      continue;
+    }
+    // Armed and Armored : « Choose a Dwarf you control. » puis « Attach any number of Equipment you control to it. »
+    if ((m = /^choose an? ([A-Za-z]+) you control$/i.exec(s)) && parsePermanentFilter(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} you control`)) {
+      const filter = parsePermanentFilter(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} you control`)!;
+      target({ label: permanentLabel(filter), permanent: filter, choice: true, upTo: true });
+      continue;
+    }
+    if (/^attach any number of equipment you control to it$/i.test(s) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.choice) {
+      result.effects.push({ type: "attachAllEquipment", target: result.targets.length - 1 });
       continue;
     }
     // Artificer Class : « Reveal cards from the top of your library until you reveal an artifact card. »

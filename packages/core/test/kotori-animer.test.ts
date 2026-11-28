@@ -96,6 +96,19 @@ describe("Kotori : devenir créature (#69)", () => {
     expect(isCreature(g, g.cards[ship]!)).toBe(true);
   });
 
+  it("Armed and Armored : un Nain choisi reçoit les Équipements", () => {
+    let g = toMain(newTestGame(2));
+    let dwarf: string, gear: string, spell: string;
+    [g, dwarf] = place(g, fakeCard("Forgeur", { typeLine: "Creature — Dwarf", power: "1", toughness: "1", oracleText: "" }), "battlefield");
+    [g, gear] = place(g, fakeCard("Hache", { typeLine: "Artifact — Equipment", oracleText: "Equipped creature gets +2/+0.\nEquip {2}" }), "battlefield");
+    [g, spell] = place(g, real("Armed and Armored"), "hand");
+    expect(cardSupport(real("Armed and Armored")).unknown).toEqual([]);
+    g = act(g, "p1", { type: "adjustMana", mana: "W", delta: 2 });
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: dwarf }] }));
+    expect(g.cards[gear]!.attachedTo).toBe(dwarf);
+    expect(creatureStats(g, g.cards[dwarf]!)).toEqual({ power: 3, toughness: 1 });
+  });
+
   it("Tezzeret −2 : l'artefact reste une créature 4/4 pour toujours", () => {
     let g = toMain(newTestGame(2));
     let tez: string, rock: string;

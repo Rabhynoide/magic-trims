@@ -594,10 +594,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     const chosen = targets ?? [];
     if (effects && effects.targets.length > 0) {
-      if (chosen.length !== effects.targets.length) {
+      // « up to one target » (ou « Choose a Dwarf » sans Nain) : les dernières cibles facultatives peuvent manquer.
+      if (chosen.length !== effects.targets.length && !(chosen.length >= requiredTargets(effects.targets) && chosen.length < effects.targets.length)) {
         throw new ActionError(`Choisis ${effects.targets.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
       }
       effects.targets.forEach((spec, i) => {
+        if (chosen[i] === undefined) return;
         if (!isLegalTarget(g, spec, chosen[i]!, actor.id, card.instanceId)) {
           throw new ActionError(`Cible invalide : il faut ${spec.label === "n'importe quelle cible" ? "une créature, un planeswalker ou un joueur" : `un(e) ${spec.label}`}.`);
         }
@@ -3577,6 +3579,14 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
         self.attachedTo = c.instanceId;
         log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
+        break;
+      }
+      case "attachAllEquipment": {
+        const c = card(effect.target);
+        if (!c || c.zone !== "battlefield") break;
+        const equipment = allMatching({ types: [], notTypes: [], controller: "you", subtype: "Equipment" }).filter((e) => e.instanceId !== c.instanceId);
+        for (const e of equipment) e.attachedTo = c.instanceId;
+        if (equipment.length > 0) log(g, null, `${equipment.map((e) => cardName(g, e)).join(", ")} ${equipment.length > 1 ? "sont attachés" : "est attaché"} à ${cardName(g, c)}.`);
         break;
       }
       case "gainControl": {
