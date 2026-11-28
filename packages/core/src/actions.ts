@@ -114,6 +114,8 @@ export type GameAction =
       sacrifices?: CardInstanceId[];
       /** Les cartes de son cimetière exilées pour le coût (Kethis). */
       exile?: CardInstanceId[];
+      /** Les cartes de sa main défaussées pour le coût (« Discard a card »). */
+      discard?: CardInstanceId[];
       /** Équipage : les créatures engagées pour piloter le Véhicule. */
       crew?: CardInstanceId[];
       /** La couleur pour « Add one mana of any color ». */

@@ -251,6 +251,12 @@ export interface CardInstance {
   phasedOutIndirectly?: boolean;
   /** Provoquée par ces joueurs (jusqu'à leur prochain tour) : doit attaquer, et un autre joueur si possible. */
   goadedBy?: PlayerId[];
+  /** Kimoyo Beads : les modes déjà choisis par cette capacité (« choose one that hasn't been chosen »). */
+  modesChosen?: number[];
+  /** Fight for the Throne : si cette créature meurt ce tour (numéro `turn`), ce joueur devient le monarque. */
+  monarchOnDeath?: { playerId: PlayerId; turn: number; ifCommander: boolean };
+  /** Monstruosité : la créature est devenue monstrueuse (une seule fois). */
+  monstrous?: boolean;
   /** Cavalier of Gales : la pioche qui précède le choix des cartes à remettre est faite. */
   drewFirst?: boolean;
   /** Rebond : exilée en se résolvant, lançable gratuitement à l'entretien suivant de ce joueur. */
@@ -294,6 +300,8 @@ export interface StackAbility {
   eventCardId?: CardInstanceId;
   /** Données de la carte de l'événement (Ashling copie l'Élémental sacrifié). */
   eventDataId?: string;
+  /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
+  sacrificedStats?: { power: number; toughness: number };
   eventFaceIndex?: number;
   eventZone?: Zone;
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */

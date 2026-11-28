@@ -10,6 +10,7 @@ import {
   modesMax,
   parseSpellEffects,
   stackTrigger,
+  expandTargetSpecs,
   flattenModes,
   creatureStats,
   crewedTypeLine,
@@ -361,7 +362,7 @@ function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, sourceI
     if (!spec.choice && has("Hexproof") && !sameSide(view, card.controllerId, view.viewerId)) return false;
     return permanentMatches(
       {
-        ...(instance && spec.permanent.maxTotalPT !== undefined ? creatureStats(g, instance) : {}),
+        ...(instance && (spec.permanent.maxTotalPT !== undefined || spec.permanent.minToughness !== undefined || spec.permanent.maxToughness !== undefined) ? creatureStats(g, instance) : {}),
         typeLine,
         changeling: !card.hidden && !card.faceDown && /^Changeling\b/m.test(data?.faces?.[(card as VisibleCardView).faceIndex]?.oracleText ?? data?.oracleText ?? ""),
         colors: card.hidden || card.faceDown ? [] : (data?.colors ?? []),
@@ -507,7 +508,8 @@ function useTriggerTargets(view: GameView): { waitingName: string | null; reopen
     const ability = waiting.ability!;
     const triggerEffects = stackTrigger(view.cardData[waiting.cardId], ability)?.effects;
     // Modes ciblés (Titan of Industry) : les cibles des modes choisis s'ajoutent.
-    const specs = triggerEffects ? flattenModes(triggerEffects, waiting.modes?.chosen).targets : [];
+    const opponents = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length;
+    const specs = triggerEffects ? expandTargetSpecs(flattenModes(triggerEffects, waiting.modes?.chosen).targets, opponents) : [];
     if (specs.length === 0) return;
     asking.current = waiting.instanceId;
     const id = waiting.instanceId;

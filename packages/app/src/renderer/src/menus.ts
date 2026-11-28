@@ -1,5 +1,6 @@
 import type { CardView, GameView, PlayerId, Target, VisibleCardView, Zone } from "@magic-trims/core";
 import {
+  expandTargetSpecs,
   abilitiesOf,
   formatMana,
   hasX,
@@ -276,6 +277,7 @@ function costLabel(cost: ActivationCost): string {
     cost.sacrifice ? `sacrifier ${(cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}` : "",
     cost.exileFromGraveyard ? `exiler ${cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
+    cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : "défausser une carte") : "",
   ].filter(Boolean);
   return parts.join(", ") || "gratuit";
 }
@@ -338,6 +340,15 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         if (!chosen) return;
         exile = chosen.map((t) => t.id);
       }
+      // Trading Post : les cartes de la main à défausser, une par une.
+      let discard: string[] | undefined;
+      if (ability.cost.discardCards) {
+        const n = ability.cost.discardCards;
+        const specs = Array.from({ length: n }, (_, i) => ({ label: `carte de ta main à défausser (${i + 1}/${n})`, hand: true, choice: true }));
+        const chosen = await ui.chooseTargets(name, id, specs);
+        if (!chosen) return;
+        discard = chosen.map((t) => t.id);
+      }
       let crew: string[] | undefined;
       if (ability.cost.crew !== undefined) {
         const chosen = await chooseCrew(view, name, id, ability.cost.crew);
@@ -346,7 +357,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       }
       let targets;
       if (ability.effects.targets.length > 0) {
-        const chosen = await ui.chooseTargets(name, id, ability.effects.targets);
+        const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(ability.effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length));
         if (!chosen) return;
         targets = chosen;
       }
@@ -359,6 +370,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         ...(sacrifices.length > 0 ? { sacrifices } : {}),
         ...(exile ? { exile } : {}),
         ...(crew ? { crew } : {}),
+        ...(discard ? { discard } : {}),
         ...(color ? { color } : {}),
       });
     };
@@ -466,7 +478,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
           }
           let targets: Target[] | undefined;
           if (effects && effects.targets.length > 0) {
-            const chosen = await ui.chooseTargets(cardName(view, card), id, effects.targets);
+            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length));
             if (!chosen) return;
             targets = chosen;
           }

@@ -134,6 +134,14 @@ export type StaticAbility =
   | { kind: "doubleDamage"; self: boolean }
   /** « Prevent all damage that would be dealt to you. » ; `counter` : Nine Lives (un marqueur à la place). */
   | { kind: "preventToYou"; counter?: string }
+  /** Fleecemane Lion : « As long as ~ is monstrous, it has hexproof and indestructible. » */
+  | { kind: "monstrousKeywords"; keywords: string[] }
+  /** Heart-Shaped Herb : « If a source an opponent controls would deal damage to you, prevent 1 of that damage. » */
+  | { kind: "preventSome"; amount: number }
+  /** Panther Habit : « If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it. » */
+  | { kind: "damageToCounters" }
+  /** Divine Visitation : les jetons de créature que vous créez sont remplacés par ce jeton (texte de la forme « 4/4 white Angel creature tokens with flying and vigilance »). */
+  | { kind: "tokenReplace"; token: string }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
   /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
@@ -501,6 +509,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^if a source would deal damage to ~, it deals double that damage to ~ instead$/i.test(l)) return { kind: "doubleDamage", self: true };
   if (/^prevent all damage that would be dealt to you$/i.test(l)) return { kind: "preventToYou" };
   if ((m = /^if a source would deal damage to you, prevent that damage and put an? (\w+) counter on ~$/i.exec(l))) return { kind: "preventToYou", counter: m[1]!.toLowerCase() };
+  if ((m = /^as long as ~ is monstrous, it has ((?:[a-z]+)(?:(?:,| and|, and) [a-z]+)*)$/i.exec(l))) return { kind: "monstrousKeywords", keywords: keywordList(m[1]!).map((k) => k.toLowerCase()) };
+  if ((m = /^if a source an opponent controls would deal damage to you, prevent (\d+) of that damage$/i.exec(l))) return { kind: "preventSome", amount: parseInt(m[1]!, 10) };
+  if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
+  if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if ((m = /^if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus (\d+) to that permanent or player instead$/i.exec(l))) {
     return { kind: "spellDamageBonus", amount: parseInt(m[1]!, 10) };
@@ -618,7 +630,8 @@ export function parseStaticLine(line: string): StaticAbility | null {
     };
   }
   if ((m = /^(?:equipped|enchanted) creature (.+)$/i.exec(l))) {
-    const g = grant(m[1]!);
+    // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
+    const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
     return g ? { kind: "attached", ...g } : null;
   }
   return parseAnthem(l);
@@ -726,6 +739,7 @@ export function grantedTo(g: GameState, card: CardInstance): { keywords: string[
   if (card.zone !== "battlefield") return out;
   // Marqueurs de mot-clé (« with an indestructible counter on it ») : la créature a ce mot-clé.
   for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && KEYWORD_COUNTERS.has(kind)) out.keywords.push(kind);
+  if (card.monstrous) for (const s of staticsOf(g, card)) if (s.kind === "monstrousKeywords") out.keywords.push(...s.keywords);
   for (const other of battlefield(g)) {
     for (const s of staticsOf(g, other)) {
       const applies =
@@ -1067,8 +1081,20 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
       for (const s of staticsOf(g, c)) if (s.kind === "doubleDamage" && !s.self) n *= 2;
     }
+    // Heart-Shaped Herb : prévient une partie des blessures des sources adverses (après le double).
+    if (source.controllerId !== target.player) {
+      for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
+        for (const s of staticsOf(g, c)) if (s.kind === "preventSome") n = Math.max(0, n - s.amount);
+      }
+    }
   }
   if (target.card) {
+    // Panther Habit : la créature équipée reçoit des marqueurs à la place des blessures.
+    const habit = battlefield(g).find((c) => c.attachedTo === target.card!.instanceId && staticsOf(g, c).some((s) => s.kind === "damageToCounters"));
+    if (habit && /\bCreature\b/.test(typeLineOf(g, target.card))) {
+      target.card.counters["+1/+1"] = (target.card.counters["+1/+1"] ?? 0) + n;
+      return 0;
+    }
     for (const s of staticsOf(g, target.card)) if (s.kind === "doubleDamage" && s.self) n *= 2;
   }
   return n;
