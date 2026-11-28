@@ -79,3 +79,25 @@ describe("Swift Reconfiguration : un Véhicule Crew 5", () => {
     expect(creatureStats(g, g.cards[bear]!)).toEqual({ power: 2, toughness: 2 });
   });
 });
+
+describe("Tezzeret : la première capacité d'un artefact coûte {2} de moins", () => {
+  it("la première activation de chaque tour est gratuite ici, la seconde non", () => {
+    let g = toMain(newTestGame(2));
+    let b1: string, b2: string;
+    [g] = place(g, real("Tezzeret, Betrayer of Flesh"), "battlefield");
+    [g, b1] = place(g, real("Reckoner Bankbuster"), "battlefield");
+    [g, b2] = place(g, real("Reckoner Bankbuster"), "battlefield");
+    for (const id of [b1, b2]) g.cards[id]!.counters["charge"] = 3;
+    const index = abilityIndex(g, b1, "Remove a charge counter");
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: b1, index }));
+    expect(g.cards[b1]!.counters["charge"]).toBe(2);
+    expect(fails(g, "p1", { type: "activateAbility", cardId: b2, index })).toMatch(/mana/i);
+    g = act(g, "p1", { type: "adjustMana", mana: "C", delta: 2 });
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: b2, index }));
+    expect(g.cards[b2]!.counters["charge"]).toBe(2);
+  });
+
+  it("est lue par le moteur", () => {
+    expect(cardSupport(real("Tezzeret, Betrayer of Flesh")).unknown.join("\n")).not.toMatch(/first activated ability/);
+  });
+});

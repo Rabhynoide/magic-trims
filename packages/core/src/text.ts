@@ -11,7 +11,7 @@ export function selfToTilde(oracleText: string, cardName: string): string {
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : [])].filter(Boolean);
   let text = oracleText.replace(/\([^)]*\)/g, "");
   for (const n of names) text = text.split(n).join("~");
-  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle)\b/gi, "~");
+  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Class)\b/gi, "~");
 }
 
 /** Les lignes du texte, sans texte de rappel ni lignes vides. */
@@ -25,6 +25,30 @@ export function oracleLines(oracleText: string): string[] {
     .split("\n")
     .map((raw) => raw.replace(/\([^)]*\)/g, "").trim())
     .filter(Boolean);
+}
+
+/** Une carte de Classe : ses lignes « {1}{U}: Level 2 » séparent les niveaux. */
+export function isClassText(oracleText: string): boolean {
+  return /^(?:\{[^}]+\})+: Level \d+$/m.test(oracleText.replace(/\([^)]*\)/g, ""));
+}
+
+/**
+ * Le texte d'une Classe à ce niveau : les capacités des niveaux atteints, et la ligne qui monte au niveau suivant
+ * (les niveaux plus hauts sont cachés tant qu'on ne les a pas gagnés).
+ */
+export function classLevelText(oracleText: string, level: number): string {
+  const out: string[] = [];
+  let current = 1;
+  for (const line of oracleLines(oracleText)) {
+    const m = /^(?:\{[^}]+\})+: Level (\d+)$/.exec(line);
+    if (m) {
+      current = parseInt(m[1]!, 10);
+      if (current === level + 1) out.push(line);
+      continue;
+    }
+    if (current <= level) out.push(line);
+  }
+  return out.join("\n");
 }
 
 export const NUMBER_WORDS: Record<string, number> = {

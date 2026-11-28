@@ -85,6 +85,8 @@ export type StaticAbility =
    */
   | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; condition?: { count: CountSpec; min: number } }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
+  /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
+  | { kind: "abilityCostReduction"; type: string; amount: number }
   /** « Improvise » : les artefacts engagés paient {1} chacun en lançant ce sort. */
   | { kind: "improvise" }
   | { kind: "grantCrew"; filter: PermFilter; crew: number }
@@ -492,6 +494,9 @@ export function parseStaticLine(line: string): StaticAbility | null {
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
+  if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
+    return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
+  }
   if (/^no more than one creature can attack ~ each combat$/i.test(l)) return { kind: "attackLimitSelf" };
   if ((m = /^(\w+) permanent spells you cast from your hand gain evoke ((?:\{[^}]+\})+) as you cast them$/i.exec(l))) {
     return { kind: "grantEvoke", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]! };
@@ -864,6 +869,22 @@ export function crewCost(g: GameState, card: CardInstance, printed: number): num
     }
   }
   return best;
+}
+
+/** Tezzeret : de combien baisse le mana de la capacité de ce permanent (la première de son type que son contrôleur active ce tour). */
+export function abilityCostReduction(g: GameState, playerId: PlayerId, typeLine: string): number {
+  const player = g.players[playerId];
+  if (!player) return 0;
+  const done = player.activatedTypes?.turn === g.turn.number ? player.activatedTypes.types : [];
+  let total = 0;
+  for (const id of player.zones.battlefield) {
+    for (const s of staticsOf(g, g.cards[id]!)) {
+      if (s.kind !== "abilityCostReduction") continue;
+      if (!new RegExp(`\\b${s.type}\\b`, "i").test(typeLine) || done.includes(s.type)) continue;
+      total += s.amount;
+    }
+  }
+  return total;
 }
 
 /** Ce qu'une créature ajoute à sa force quand elle pilote (jeton Pilote : « as though its power were 2 greater »). */

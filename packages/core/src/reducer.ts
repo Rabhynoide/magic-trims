@@ -1,4 +1,5 @@
 import type { ActionEnvelope, GameAction } from "./actions.js";
+import { classLevelText, isClassText } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -88,6 +89,7 @@ import {
   enterAsCopyOf,
   crewCost,
   crewPower,
+  abilityCostReduction,
 } from "./statics.js";
 import { canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
@@ -1343,6 +1345,8 @@ export function moveCardTo(
       emit(g, { type: "lore", cardId: card.instanceId, from: start - 1, to: start });
     }
     delete card.chapter;
+    // Une Classe arrive au niveau 1 : seules les capacités de ce niveau comptent.
+    if (!card.faceDown && g.settings.enforceRules && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown && g.settings.enforceRules) {
       for (const { counter, count } of entersWithCounters(data, card.faceIndex)) {
@@ -2507,6 +2511,30 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         for (const x of rest) moveCardTo(g, x, "library", "bottom");
         break;
       }
+      case "revealUntil": {
+        const revealed: CardInstanceId[] = [];
+        let hit: CardInstanceId | undefined;
+        for (const libId of [...caster.zones.library]) {
+          revealed.push(libId);
+          addRevealed(g.cards[libId]!, g.turnOrder);
+          const d = g.cardData[g.cards[libId]!.cardId];
+          const f = d?.faces?.[0] ?? d;
+          const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : false;
+          if (effect.not ? !has : has) {
+            hit = libId;
+            break;
+          }
+        }
+        const kind = effect.types[0]!;
+        if (hit) {
+          const taken = moveCardTo(g, hit, effect.to, "top", { controllerId: caster.id });
+          log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${effect.not ? `une carte non-${kind}` : `une carte de type ${kind}`} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : "arrive sur le champ de bataille"}.`);
+        } else log(g, null, `${caster.name} révèle toute sa bibliothèque sans trouver de carte voulue.`);
+        const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
+        g.rngState = shuffleInPlace(rest, g.rngState);
+        for (const x of rest) moveCardTo(g, x, "library", "bottom");
+        break;
+      }
       case "returnCards": {
         const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
         const names: string[] = [];
@@ -3338,6 +3366,14 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [], first });
         }
         break;
+      case "classLevel": {
+        // Une Classe monte d'un niveau (le niveau suivant seulement), puis ses capacités de ce niveau se déclenchent.
+        if (!self || self.zone !== "battlefield" || effect.level !== (self.counters["niveau"] ?? 1) + 1) break;
+        setClassLevel(g, self, effect.level);
+        log(g, null, `${cardName(g, self)} monte au niveau ${effect.level}.`);
+        emit(g, { type: "classLevel", cardId: self.instanceId, level: effect.level });
+        break;
+      }
       case "becomeCopy": {
         // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
         const src = card(effect.target);
@@ -4735,10 +4771,19 @@ function activateAbility(
   const sourceData = g.cardData[card.cardId];
   const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true };
   // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
-  const manaCost = cost.reduction
+  // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
+  const abilityReduction = g.settings.enforceRules && !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
+  const reducedMana = cost.reduction
     ? reduceGenericCost(cost.mana, cost.reduction.amount * actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per, actor.id)).length)
     : cost.mana;
+  const manaCost = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
   const paid = manaCost ? payMana(g, actor, manaCost, 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell) : null;
+  {
+    // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).
+    const seen = actor.activatedTypes?.turn === g.turn.number ? actor.activatedTypes.types : [];
+    const types = ["artifact", "creature", "land", "enchantment", "planeswalker"].filter((t) => new RegExp(`\\b${t}\\b`, "i").test(asSpell.typeLine));
+    actor.activatedTypes = { turn: g.turn.number, types: [...new Set([...seen, ...types])] };
+  }
   if (cost.tap) card.tapped = true;
   for (const c of crew) c.tapped = true;
   for (const c of tapped) c.tapped = true;
@@ -5540,6 +5585,18 @@ function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: C
     faces: undefined,
   } as CardData;
   return id;
+}
+
+/** Une Classe prend les données de son niveau : le texte des niveaux atteints (elle redevient elle-même hors du champ de bataille). */
+function setClassLevel(g: GameState, card: CardInstance, level: number): void {
+  const baseId = card.copyBaseId ?? card.cardId;
+  const base = g.cardData[baseId];
+  if (!base) return;
+  const id = `${baseId}#niveau:${level}`;
+  g.cardData[id] ??= { ...base, id, oracleText: classLevelText(base.oracleText, level) };
+  card.copyBaseId ??= card.cardId;
+  card.cardId = id;
+  card.counters["niveau"] = level;
 }
 
 /**

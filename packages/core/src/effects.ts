@@ -416,6 +416,13 @@ type EffectBase =
    * « This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn » (Mirage Mirror) ;
    * `except` : « except it's 4/3, it's a Vehicle artifact in addition to its other types, and it has flying » (Mindlink Mech).
    */
+  /**
+   * Artificer Class : « reveal cards from the top of your library until you reveal an artifact card. Put that card into your hand
+   * and the rest on the bottom of your library in a random order. » (`not` : « a nonland card »).
+   */
+  | { type: "revealUntil"; types: string[]; not?: boolean; to: "hand" | "battlefield" }
+  /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
+  | { type: "classLevel"; level: number }
   | { type: "becomeCopy"; target: number; except?: CopyExcept }
   | { type: "animate"; target?: number; filter?: PermanentFilter; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
@@ -1762,6 +1769,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (/^if you can't, draw a card$/i.test(s) && prev?.type === "returnChoose") {
       prev.orDraw = true;
+      continue;
+    }
+    // Kappa Cannoneer : « put a +1/+1 counter on ~. It can't be blocked this turn. » (sans cible : la source).
+    if (/^it can't be blocked this turn$/i.test(s) && result.targets.length === 0 && prev) {
+      result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] });
+      continue;
+    }
+    // Artificer Class : « Reveal cards from the top of your library until you reveal an artifact card. »
+    if ((m = /^reveal cards from the top of your library until you reveal an? (non)?(artifact|creature|land|enchantment|planeswalker|instant|sorcery) card$/i.exec(s))) {
+      result.effects.push({ type: "revealUntil", types: [m[2]!.toLowerCase()], ...(m[1] ? { not: true } : {}), to: "hand" });
+      continue;
+    }
+    if ((m = /^put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in a random order$/i.exec(s)) && prev?.type === "revealUntil") {
+      prev.to = /hand/i.test(m[1]!) ? "hand" : "battlefield";
       continue;
     }
     // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »

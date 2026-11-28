@@ -47,6 +47,8 @@ export type TriggerEvent =
   /** Un permanent engagé se dégage. */
   | { type: "untapped"; cardId: CardInstanceId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
+  /** Une Classe monte au niveau `level` (« When this Class becomes level 2 »). */
+  | { type: "classLevel"; cardId: CardInstanceId; level: number }
   | { type: "crewed"; cardId: CardInstanceId; crewIds: CardInstanceId[]; first: boolean }
   /** Un permanent subit des blessures (Body of Knowledge). */
   | { type: "damaged"; cardId: CardInstanceId; amount: number }
@@ -134,6 +136,7 @@ export type TriggerCondition =
   | { on: "untapped" }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
   | { on: "crewed"; first?: boolean }
+  | { on: "classLevel"; level: number }
   /**
    * « Whenever a creature deals combat damage to one of your opponents », « Whenever ~ deals combat damage to a player ».
    * `attached` : « equipped creature », « enchanted creature » (Robe of the Archmagi, Keen Sense) ;
@@ -454,6 +457,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
+  if ((m = /^~ becomes level (\d+)$/i.exec(t))) return { on: "classLevel", level: parseInt(m[1]!, 10) };
   if ((m = /^~ becomes crewed( for the first time each turn)?$/i.exec(t))) return { on: "crewed", ...(m[1] ? { first: true } : {}) };
   if (/^a creature attacks you(?: or a planeswalker you control)?$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you" };
   if ((m = /^a creature with (flying|trample|menace|haste|first strike|deathtouch) attacks you(?: or a planeswalker you control)?$/i.exec(t))) {
@@ -1064,6 +1068,8 @@ export function conditionMatches(
       return c.on === "exploits" && event.cardId === source.instanceId;
     case "untapped":
       return c.on === "untapped" && event.cardId === source.instanceId;
+    case "classLevel":
+      return c.on === "classLevel" && event.cardId === source.instanceId && event.level === c.level;
     case "crewed":
       return c.on === "crewed" && event.cardId === source.instanceId && (!c.first || event.first);
     case "damaged":

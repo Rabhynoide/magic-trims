@@ -174,6 +174,21 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       equip: false,
     };
   }
+  // Classe : « {1}{U}: Level 2 » (à la vitesse d'un rituel).
+  const level = /^((?:\{[^}]+\})+): Level (\d+)$/i.exec(line);
+  if (level) {
+    return {
+      text: line,
+      costText: level[1]!,
+      cost: { mana: level[1]!, tap: false, life: 0, sacrificeSelf: false },
+      effects: { targets: [], effects: [{ type: "classLevel", level: parseInt(level[2]!, 10) }], unknown: [] },
+      zone: "battlefield",
+      sorcery: true,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+    };
+  }
   // « Crew 3 » : le Véhicule devient une créature-artefact jusqu'à la fin du tour.
   const crew = /^Crew (\d+)$/i.exec(line);
   if (crew) {
