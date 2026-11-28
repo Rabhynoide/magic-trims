@@ -1,0 +1,345 @@
+[
+ {
+  "name": "Shimmer Myr",
+  "typeLine": "Artifact Creature — Myr",
+  "oracleText": "Flash\nYou may cast artifact spells as though they had flash.",
+  "manaCost": "{3}",
+  "manaValue": 3.0,
+  "colors": [],
+  "keywords": [
+   "Flash"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Raff Capashen, Ship's Mage",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "Flash\nFlying\nYou may cast historic spells as though they had flash. (Artifacts, legendaries, and Sagas are historic.)",
+  "manaCost": "{2}{W}{U}",
+  "manaValue": 4.0,
+  "colors": [
+   "U",
+   "W"
+  ],
+  "keywords": [
+   "Flying",
+   "Flash"
+  ],
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Inventors' Fair",
+  "typeLine": "Legendary Land",
+  "oracleText": "At the beginning of your upkeep, if you control three or more artifacts, you gain 1 life.\n{T}: Add {C}.\n{4}, {T}, Sacrifice Inventors' Fair: Search your library for an artifact card, reveal it, put it into your hand, then shuffle. Activate only if you control three or more artifacts.",
+  "manaCost": "",
+  "manaValue": 0.0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Spire of Industry",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}, Pay 1 life: Add one mana of any color. Activate only if you control an artifact.",
+  "manaCost": "",
+  "manaValue": 0.0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Sram, Senior Edificer",
+  "typeLine": "Legendary Creature — Dwarf Advisor",
+  "oracleText": "Whenever you cast an Aura, Equipment, or Vehicle spell, draw a card.",
+  "manaCost": "{1}{W}",
+  "manaValue": 2.0,
+  "colors": [
+   "W"
+  ],
+  "keywords": [],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Padeem, Consul of Innovation",
+  "typeLine": "Legendary Creature — Vedalken Artificer",
+  "oracleText": "Artifacts you control have hexproof. (They can't be the targets of spells or abilities your opponents control.)\nAt the beginning of your upkeep, if you control the artifact with the greatest mana value or tied for the greatest mana value, draw a card.",
+  "manaCost": "{3}{U}",
+  "manaValue": 4.0,
+  "colors": [
+   "U"
+  ],
+  "keywords": [],
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Tezzeret, Betrayer of Flesh",
+  "typeLine": "Legendary Planeswalker — Tezzeret",
+  "oracleText": "The first activated ability of an artifact you activate each turn costs {2} less to activate.\n+1: Draw two cards. Then discard two cards unless you discard an artifact card.\n−2: Target artifact becomes an artifact creature. If it isn't a Vehicle, it has base power and toughness 4/4.\n−6: You get an emblem with \"Whenever an artifact you control becomes tapped, draw a card.\"",
+  "manaCost": "{2}{U}{U}",
+  "manaValue": 4.0,
+  "colors": [
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Smuggler's Copter",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "Flying\nWhenever this Vehicle attacks or blocks, you may draw a card. If you do, discard a card.\nCrew 1 (Tap any number of creatures you control with total power 1 or more: This Vehicle becomes an artifact creature until end of turn.)",
+  "manaCost": "{2}",
+  "manaValue": 2.0,
+  "colors": [],
+  "keywords": [
+   "Flying",
+   "Crew"
+  ],
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Drumbellower",
+  "typeLine": "Creature — Spirit",
+  "oracleText": "Flying\nUntap all creatures you control during each other player's untap step.",
+  "manaCost": "{2}{W}",
+  "manaValue": 3.0,
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Flying"
+  ],
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Unwinding Clock",
+  "typeLine": "Artifact",
+  "oracleText": "Untap all artifacts you control during each other player's untap step.",
+  "manaCost": "{4}",
+  "manaValue": 4.0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Crush Contraband",
+  "typeLine": "Instant",
+  "oracleText": "Choose one or both —\n• Exile target artifact.\n• Exile target enchantment.",
+  "manaCost": "{3}{W}",
+  "manaValue": 4.0,
+  "colors": [
+   "W"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Mysterious Limousine",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "Whenever this Vehicle enters or attacks, exile up to one other target creature until this Vehicle leaves the battlefield. If a creature is put into exile this way, return each other card exiled with this Vehicle to the battlefield under its owner's control.\nCrew 2",
+  "manaCost": "{3}{W}{W}",
+  "manaValue": 5.0,
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Crew"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Cosima, God of the Voyage // The Omenkeel",
+  "typeLine": "Legendary Creature — God // Legendary Artifact — Vehicle",
+  "oracleText": "At the beginning of your upkeep, you may exile Cosima. If you do, it gains \"Whenever a land you control enters, if Cosima is exiled, you may put a voyage counter on it. If you don't, return Cosima to the battlefield with X +1/+1 counters on it and draw X cards, where X is the number of voyage counters on it.\"\n//\nWhenever a Vehicle you control deals combat damage to a player, that player exiles that many cards from the top of their library. You may play lands from among those cards for as long as they remain exiled.\nCrew 1",
+  "manaCost": "",
+  "manaValue": 3.0,
+  "colors": [],
+  "keywords": [
+   "Crew"
+  ]
+ },
+ {
+  "name": "Emry, Lurker of the Loch",
+  "typeLine": "Legendary Creature — Merfolk Wizard",
+  "oracleText": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nWhen Emry enters, mill four cards.\n{T}: Choose target artifact card in your graveyard. You may cast that card this turn. (You still pay its costs. Timing rules still apply.)",
+  "manaCost": "{2}{U}",
+  "manaValue": 3.0,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Affinity",
+   "Mill"
+  ],
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Unlicensed Hearse",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "{T}: Exile up to two target cards from a single graveyard.\nUnlicensed Hearse's power and toughness are each equal to the number of cards exiled with it.\nCrew 2",
+  "manaCost": "{2}",
+  "manaValue": 2.0,
+  "colors": [],
+  "keywords": [
+   "Crew"
+  ],
+  "power": "*",
+  "toughness": "*"
+ },
+ {
+  "name": "Imperial Recovery Unit",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "Whenever this Vehicle attacks, return target creature or Vehicle card with mana value 2 or less from your graveyard to your hand.\nCrew 2 (Tap any number of creatures you control with total power 2 or more: This Vehicle becomes an artifact creature until end of turn.)",
+  "manaCost": "{2}{W}",
+  "manaValue": 3.0,
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Crew"
+  ],
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Skysovereign, Consul Flagship",
+  "typeLine": "Legendary Artifact — Vehicle",
+  "oracleText": "Flying\nWhenever Skysovereign enters or attacks, it deals 3 damage to target creature or planeswalker an opponent controls.\nCrew 3 (Tap any number of creatures you control with total power 3 or more: This Vehicle becomes an artifact creature until end of turn.)",
+  "manaCost": "{5}",
+  "manaValue": 5.0,
+  "colors": [],
+  "keywords": [
+   "Flying",
+   "Crew"
+  ],
+  "power": "6",
+  "toughness": "5"
+ },
+ {
+  "name": "Surgehacker Mech",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "Menace\nWhen this Vehicle enters, it deals damage equal to twice the number of Vehicles you control to target creature or planeswalker an opponent controls.\nCrew 4",
+  "manaCost": "{4}",
+  "manaValue": 4.0,
+  "colors": [],
+  "keywords": [
+   "Crew",
+   "Menace"
+  ],
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Aerial Surveyor",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "Flying\nWhenever this Vehicle attacks, if defending player controls more lands than you, search your library for a basic Plains card, put it onto the battlefield tapped, then shuffle.\nCrew 2",
+  "manaCost": "{2}{W}",
+  "manaValue": 3.0,
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Flying",
+   "Crew"
+  ],
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Raiders' Karve",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "Whenever this Vehicle attacks, look at the top card of your library. If it's a land card, you may put it onto the battlefield tapped.\nCrew 3 (Tap any number of creatures you control with total power 3 or more: This Vehicle becomes an artifact creature until end of turn.)",
+  "manaCost": "{3}",
+  "manaValue": 3.0,
+  "colors": [],
+  "keywords": [
+   "Crew"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Colossal Plow",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "Whenever this Vehicle attacks, add {W}{W}{W} and you gain 3 life. Until end of turn, you don't lose this mana as steps and phases end.\nCrew 6 (Tap any number of creatures you control with total power 6 or more: This Vehicle becomes an artifact creature until end of turn.)",
+  "manaCost": "{2}",
+  "manaValue": 2.0,
+  "colors": [],
+  "keywords": [
+   "Crew"
+  ],
+  "power": "6",
+  "toughness": "3"
+ },
+ {
+  "name": "Kappa Cannoneer",
+  "typeLine": "Artifact Creature — Turtle Warrior",
+  "oracleText": "Improvise (Your artifacts can help cast this spell. Each artifact you tap after you're done activating mana abilities pays for {1}.)\nWard {4}\nWhenever this creature or another artifact you control enters, put a +1/+1 counter on this creature. It can't be blocked this turn.",
+  "manaCost": "{5}{U}",
+  "manaValue": 6.0,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Improvise",
+   "Ward"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Mirrodin Besieged",
+  "typeLine": "Enchantment",
+  "oracleText": "As this enchantment enters, choose Mirran or Phyrexian.\n• Mirran — Whenever you cast an artifact spell, create a 1/1 colorless Myr artifact creature token.\n• Phyrexian — At the beginning of your end step, draw a card, then discard a card. Then if there are fifteen or more artifact cards in your graveyard, target opponent loses the game.",
+  "manaCost": "{2}{U}",
+  "manaValue": 3.0,
+  "colors": [
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Reality Shift",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature. Its controller manifests the top card of their library. (That player puts the top card of their library onto the battlefield face down as a 2/2 creature. If it's a creature card, it can be turned face up any time for its mana cost.)",
+  "manaCost": "{1}{U}",
+  "manaValue": 2.0,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Manifest"
+  ]
+ },
+ {
+  "name": "Katsumasa, the Animator",
+  "typeLine": "Legendary Creature — Moonfolk Artificer",
+  "oracleText": "Flying\n{2}{U}: Until end of turn, target noncreature artifact you control becomes an artifact creature and gains flying. If it's not a Vehicle, it has base power and toughness 1/1 until end of turn.\nAt the beginning of your upkeep, put a +1/+1 counter on each of up to three target noncreature artifacts.",
+  "manaCost": "{2}{U}{U}",
+  "manaValue": 4.0,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Flying"
+  ],
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Kotori, Pilot Prodigy",
+  "typeLine": "Legendary Creature — Moonfolk Pilot",
+  "oracleText": "Vehicles you control have crew 2.\nAt the beginning of combat on your turn, target artifact creature you control gains lifelink and vigilance until end of turn.",
+  "manaCost": "{1}{W}{U}",
+  "manaValue": 3.0,
+  "colors": [
+   "U",
+   "W"
+  ],
+  "keywords": [],
+  "power": "2",
+  "toughness": "4"
+ }
+]
