@@ -177,7 +177,8 @@ export type StaticAbility =
    * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
    * `yours` : « another creature you control » ; `keepOthers` : « except it has ~'s other abilities ».
    */
-  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean }
+  /** `opponents` : une créature d'un adversaire (Imposter Mech) ; `vehicleCrew` : « except it's a Vehicle artifact with crew 3 and it loses all other card types ». */
+  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number }
   | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string; /** Swift Reconfiguration : un Véhicule (ses capacités et ses caractéristiques restent) avec cet équipage. */ vehicleCrew?: number };
 
 /** Quels permanents un effet statique touche ou compte (« other legendary creatures you control »). */
@@ -559,8 +560,14 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
   if ((m = /^the "legend rule" doesn't apply to (permanents|tokens) you control$/i.exec(l))) return { kind: "noLegendRule", tokensOnly: m[1]!.toLowerCase() === "tokens" };
-  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control)(, except it has (?:~|[A-Z][\w-]*)'s other abilities)?$/i.exec(l))) {
-    return { kind: "enterAsCopy", yours: !/battlefield/i.test(m[1]!), keepOthers: !!m[2] };
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control|a creature an opponent controls)(, except it has (?:~|[A-Z][\w-]*)'s other abilities|, except it's a vehicle artifact with crew (\d+) and it loses all other card types)?$/i.exec(l))) {
+    return {
+      kind: "enterAsCopy",
+      yours: /you control/i.test(m[1]!),
+      keepOthers: !!m[2] && !m[3],
+      ...(/opponent/i.test(m[1]!) ? { opponents: true } : {}),
+      ...(m[3] ? { vehicleCrew: parseInt(m[3], 10) } : {}),
+    };
   }
   if (/^skip your draw step$/i.test(l)) return { kind: "skipDraw" };
   if (/^creatures you control can't attack$/i.test(l)) return { kind: "creaturesCantAttack" };

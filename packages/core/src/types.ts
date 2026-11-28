@@ -198,6 +198,10 @@ export interface CardInstance {
   hasLoyalty?: boolean;
   /** Véhicule piloté (« Crew N ») : une créature-artefact jusqu'à la fin du tour. */
   crewed?: boolean;
+  /** Les créatures qui l'ont piloté ce tour (Mindlink Mech : « target nonlegendary creature that crewed it this turn »). */
+  crewedBy?: CardInstanceId[];
+  /** Devenu une copie « until end of turn » (Mirage Mirror) : les données à retrouver au nettoyage. */
+  tempCopyRevert?: string;
   /**
    * Devenu créature-artefact par un effet (« becomes an artifact creature », Katsumasa, Tezzeret) : jusqu'à la fin
    * du tour, ou pour toujours si `forever`. `power` / `toughness` : sa force et son endurance de base (« 4/4 »).

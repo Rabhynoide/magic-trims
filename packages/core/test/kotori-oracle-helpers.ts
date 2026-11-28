@@ -46,7 +46,11 @@ export function place(g: GameState, card: CardData, to: "battlefield" | "hand", 
 }
 
 export function resolveAll(g: GameState): GameState {
-  for (let i = 0; i < 50 && g.priority && g.stack.length > 0; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+  for (let i = 0; i < 50 && g.priority && g.stack.length > 0; i++) {
+    // Une décision en attente (choix de carte, cibles) : on s'arrête, le test la prend.
+    if (g.stack.some((id) => g.cards[id]!.cardChoice || g.cards[id]!.ability?.needsTargets || g.cards[id]!.ability?.awaitingDecision)) break;
+    g = act(g, g.priority.playerId, { type: "passPriority" });
+  }
   return g;
 }
 

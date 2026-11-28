@@ -1378,6 +1378,8 @@ export function moveCardTo(
     delete card.deathtouched;
     delete card.ptBoost;
     delete card.crewed;
+    delete card.crewedBy;
+    delete card.tempCopyRevert;
     delete card.animated;
     delete card.grants;
     delete card.grantsUntil;
@@ -3322,12 +3324,29 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         break;
       }
       case "crewed":
-        if (self?.zone === "battlefield" && !self.crewed) {
-          self.crewed = true;
-          log(g, null, `${cardName(g, self)} devient une créature-artefact jusqu'à la fin du tour.`);
-          emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [] });
+        if (self?.zone === "battlefield") {
+          const first = !self.crewedBy;
+          if (!self.crewed) {
+            self.crewed = true;
+            log(g, null, `${cardName(g, self)} devient une créature-artefact jusqu'à la fin du tour.`);
+          }
+          self.crewedBy = [...new Set([...(self.crewedBy ?? []), ...(ability?.crewIds ?? [])])];
+          emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [], first });
         }
         break;
+      case "becomeCopy": {
+        // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
+        const src = card(effect.target);
+        if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield" || src.faceDown) break;
+        const copyId = copyDataWith(g, src.cardId, src.faceIndex, effect.except ?? {});
+        const before = cardName(g, self);
+        self.tempCopyRevert ??= self.cardId;
+        self.copyBaseId ??= self.cardId;
+        self.cardId = copyId;
+        self.faceIndex = 0;
+        log(g, null, `${before} devient une copie de ${cardName(g, src)} jusqu'à la fin du tour.`);
+        break;
+      }
       case "animate": {
         const cards = effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!);
         for (const c of cards) {
@@ -4255,7 +4274,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
         const options = Object.values(g.cards)
-          .filter((c) => c.zone === "battlefield" && !c.faceDown && isCreature(g, c) && (!asCopy.yours || c.controllerId === card.controllerId))
+          .filter((c) => c.zone === "battlefield" && !c.faceDown && isCreature(g, c) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
           .map((c) => c.instanceId);
         if (options.length > 0) {
           card.cardChoice = { index: COPY_CHOICE, options, min: 0, max: 1, label: `Choisis la créature que ${name} copie en arrivant (ou aucune)` };
@@ -4265,7 +4284,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       } else if (chosen[0]) {
         const copied = g.cards[chosen[0]];
         if (copied && copied.zone === "battlefield" && !copied.faceDown) {
-          copyDataId = enterCopyData(g, card.cardId, copied.originalCardId ?? copied.cardId, copied.faceIndex, asCopy.keepOthers);
+          copyDataId = enterCopyData(g, card.cardId, copied.originalCardId ?? copied.cardId, copied.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
         }
       }
@@ -5509,7 +5528,8 @@ function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: C
     name: face?.name ?? base.name,
     manaCost: face?.manaCost ?? base.manaCost,
     typeLine,
-    oracleText: face?.oracleText ?? base.oracleText,
+    oracleText: [face?.oracleText ?? base.oracleText, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))].filter(Boolean).join("\n"),
+    keywords: [...new Set([...base.keywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,
     colors: [...new Set([...base.colors, ...(except.colors ?? [])])],
@@ -5522,11 +5542,11 @@ function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: C
  * Les données d'une créature arrivée en copie d'une autre (Clone) ; avec
  * `keepOthers`, elle garde aussi ses autres capacités (Sakashima).
  */
-function enterCopyData(g: GameState, selfDataId: string, copiedId: string, copiedFace: number, keepOthers: boolean): string {
+function enterCopyData(g: GameState, selfDataId: string, copiedId: string, copiedFace: number, keepOthers: boolean, vehicleCrew?: number): string {
   const copied = g.cardData[copiedId]!;
   const face = copied.faces?.[copiedFace];
-  if (!keepOthers && !face) return copiedId;
-  const id = `${copiedId}#copie:${copiedFace}${keepOthers ? `+${selfDataId}` : ""}`;
+  if (!keepOthers && !face && !vehicleCrew) return copiedId;
+  const id = `${copiedId}#copie:${copiedFace}${keepOthers ? `+${selfDataId}` : ""}${vehicleCrew ? `+vehicule${vehicleCrew}` : ""}`;
   if (g.cardData[id]) return id;
   const self = g.cardData[selfDataId]!;
   const name = face?.name ?? copied.name;
@@ -5542,8 +5562,9 @@ function enterCopyData(g: GameState, selfDataId: string, copiedId: string, copie
     id,
     name,
     manaCost: face?.manaCost ?? copied.manaCost,
-    typeLine: face?.typeLine ?? copied.typeLine,
-    oracleText: [face?.oracleText ?? copied.oracleText, ...others].filter(Boolean).join("\n"),
+    // Imposter Mech : « except it's a Vehicle artifact with crew 3 and it loses all other card types ».
+    typeLine: vehicleCrew ? "Artifact — Vehicle" : (face?.typeLine ?? copied.typeLine),
+    oracleText: [face?.oracleText ?? copied.oracleText, ...others, ...(vehicleCrew ? [`Crew ${vehicleCrew}`] : [])].filter(Boolean).join("\n"),
     power: face?.power ?? copied.power,
     toughness: face?.toughness ?? copied.toughness,
     colors: copied.colors,
@@ -5786,6 +5807,12 @@ function enterStep(g: GameState, step: TurnStep): void {
         delete card.regenerationShield;
         delete card.ptBoost;
         delete card.crewed;
+        delete card.crewedBy;
+        if (card.tempCopyRevert) {
+          card.cardId = card.tempCopyRevert;
+          delete card.tempCopyRevert;
+          if (card.copyBaseId === card.cardId) delete card.copyBaseId;
+        }
         if (card.animated && !card.animated.forever) delete card.animated;
         delete card.grants;
         delete card.grantedTriggers;

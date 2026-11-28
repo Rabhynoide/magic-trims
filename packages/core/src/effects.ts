@@ -40,6 +40,8 @@ export interface TargetSpec {
   graveyard?: GraveyardFilter;
   /** « target player other than ~'s owner » (Crown of Doom). */
   notOwner?: boolean;
+  /** « target creature that crewed it this turn » (Mindlink Mech) : parmi celles qui ont piloté la source ce tour. */
+  crewedIt?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « another target » : pas le permanent source de la capacité. */
@@ -410,6 +412,11 @@ type EffectBase =
    * `power` / `toughness` : force et endurance de base ; `unlessVehicle` : seulement s'il n'est pas un Véhicule.
    * `forever` : sans « until end of turn » (Tezzeret −2).
    */
+  /**
+   * « This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn » (Mirage Mirror) ;
+   * `except` : « except it's 4/3, it's a Vehicle artifact in addition to its other types, and it has flying » (Mindlink Mech).
+   */
+  | { type: "becomeCopy"; target: number; except?: CopyExcept }
   | { type: "animate"; target?: number; filter?: PermanentFilter; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
@@ -1322,6 +1329,8 @@ export interface CopyExcept {
   /** Sous-types en plus (« Zombie »). */
   subtypes?: string[];
   haste?: boolean;
+  /** « it has flying » : mots-clés en plus (minuscules). */
+  keywords?: string[];
 }
 
 /** Lit « except … » d'une copie ; `null` si une partie n'est pas comprise. */
@@ -1329,13 +1338,18 @@ const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", black: "B",
 
 export function parseCopyExcept(text: string): CopyExcept | null {
   const out: CopyExcept = {};
-  for (const raw of text.split(/,? and (?=it(?:'s| has| gains) )/i)) {
+  for (const raw of text.split(/,? and (?=it(?:'s| has| gains) )|, (?=it's )/i)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
     if (/^it's not legendary$/i.test(part)) {
       out.nonLegendary = true;
     } else if (/^it (?:has|gains) haste$/i.test(part)) {
       out.haste = true;
+    } else if ((m = /^it's (\d+)\/(\d+)$/i.exec(part))) {
+      out.power = m[1]!;
+      out.toughness = m[2]!;
+    } else if ((m = /^it (?:has|gains) ((?:flying|vigilance|lifelink|trample|reach|menace|deathtouch|first strike|double strike|indestructible|hexproof)(?:(?:, | and |, and )(?:flying|vigilance|lifelink|trample|reach|menace|deathtouch|first strike|double strike|indestructible|hexproof))*)$/i.exec(part))) {
+      out.keywords = [...(out.keywords ?? []), ...m[1]!.toLowerCase().split(/, and |, | and /)];
     } else if ((m = /^it's an? (?:(\d+)\/(\d+) )?((?:(?:white|blue|black|red|green)(?:,? and |, | ))*)((?:[A-Za-z]+ )*?[A-Za-z]+) in addition to its other (?:colors and types|types)$/i.exec(part))) {
       if (m[1]) {
         out.power = m[1];
@@ -1749,6 +1763,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^if you can't, draw a card$/i.test(s) && prev?.type === "returnChoose") {
       prev.orDraw = true;
       continue;
+    }
+    // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
+    // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».
+    if ((m = /^(?:until end of turn, )?~ becomes a copy of target (.+?)( that crewed it this turn)?(?: until end of turn)?(?:, except (.+))?$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!);
+      const except = m[3] ? parseCopyExcept(m[3]) : undefined;
+      if (filter && except !== null) {
+        const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { crewedIt: true } : {}) });
+        result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}) });
+        continue;
+      }
     }
     // Katsumasa, Tezzeret : « If it's not a Vehicle, it has base power and toughness 1/1 [until end of turn]. »
     if ((m = /^if it(?:'s not| isn't) a vehicle, it has base power and toughness (\d+)\/(\d+)(?: until end of turn)?$/i.exec(s)) && prev?.type === "animate") {
@@ -2420,6 +2445,11 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
   }
   if (card.zone === "battlefield") {
     if (!spec.permanent || !matchesPermanent(g, card, spec.permanent, casterId)) return false;
+    if (spec.crewedIt) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      if (!perm?.crewedBy?.includes(card.instanceId)) return false;
+    }
     if (spec.eventPlayer && card.controllerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     if (hasKeyword(g, card, "Shroud")) return false;
     if (hasKeyword(g, card, "Hexproof") && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
