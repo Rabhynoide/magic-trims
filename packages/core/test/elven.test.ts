@@ -214,3 +214,156 @@ describe("Capacités de mana spéciales", () => {
     expect(g.players.p1!.manaPool.U).toBe(2);
   });
 });
+
+describe("Jetons, bonus et déclencheurs", () => {
+  it("Return Upon the Tide : deux jetons Elfe seulement si la créature revenue est un Elfe", () => {
+    for (const [card, tokens] of [[elf("Elfe mort"), 2], [bear("Ours mort"), 0]] as const) {
+      let g = toMain(newTestGame(2));
+      let dead: string, spell: string;
+      [g, dead] = inHand(g, "p1", card, 1);
+      g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard" });
+      [g, spell] = inHand(g, "p1", real("Return Upon the Tide"));
+      g = mana(g, "p1", "CCCCB");
+      g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: dead }] } as GameAction));
+      expect(g.cards[dead]!.zone).toBe("battlefield");
+      expect(bf(g, "p1").filter((id) => g.cards[id]!.isToken)).toHaveLength(tokens);
+    }
+  });
+
+  it("Prowess of the Fair : un jeton quand un autre Elfe non-jeton va au cimetière", () => {
+    let g = newTestGame(2);
+    let victim: string, token: string;
+    [g] = put(g, "p1", real("Prowess of the Fair"));
+    [g, victim] = put(g, "p1", elf("Elfe"), 1);
+    g = act(g, "p1", { type: "moveCard", cardId: victim, to: "graveyard" });
+    g = resolveAll(g);
+    const pending = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    if (pending) g = resolveAll(act(g, "p1", { type: "decideOptional", cardId: pending.instanceId, accept: true }));
+    expect(bf(g, "p1").filter((id) => g.cards[id]!.isToken)).toHaveLength(1);
+    // Le jeton qui meurt ne redéclenche pas.
+    token = bf(g, "p1").find((id) => g.cards[id]!.isToken)!;
+    g = resolveAll(act(g, "p1", { type: "moveCard", cardId: token, to: "graveyard" }));
+    expect(g.stack.filter((id) => g.cards[id]!.ability)).toHaveLength(0);
+  });
+
+  it("Elderfang Venom : les Elfes attaquants ont la déviation ; un Elfe qui meurt draine 1", () => {
+    let g = newTestGame(2);
+    let a: string, idle: string;
+    [g] = put(g, "p1", real("Elderfang Venom"));
+    [g, a] = put(g, "p1", elf("Elfe attaquant"), 1);
+    [g, idle] = put(g, "p1", elf("Elfe au repos"), 2);
+    g = declare(g, [a]);
+    expect(hasKeyword(g, g.cards[a]!, "Deathtouch")).toBe(true);
+    expect(hasKeyword(g, g.cards[idle]!, "Deathtouch")).toBe(false);
+    const l1 = life(g, "p1"), l2 = life(g, "p2");
+    g = resolveAll(act(g, "p1", { type: "moveCard", cardId: idle, to: "graveyard" }));
+    expect(life(g, "p1")).toBe(l1 + 1);
+    expect(life(g, "p2")).toBe(l2 - 1);
+  });
+
+  it("Eyeblight Massacre : -2/-2 aux créatures qui ne sont pas des Elfes, de tous les joueurs", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, theirs: string, spell: string, theirElf: string;
+    [g, mine] = put(g, "p1", bear("Ours à moi", { toughness: "3" }), 1);
+    [g, theirs] = put(g, "p2", bear("Ours adverse"));
+    [g, theirElf] = put(g, "p2", elf("Elfe adverse", { toughness: "2" }), 1);
+    [g, spell] = inHand(g, "p1", real("Eyeblight Massacre"));
+    g = mana(g, "p1", "CCBB");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell }));
+    expect(creatureStats(g, g.cards[mine]!)).toMatchObject({ power: 0, toughness: 1 });
+    expect(g.cards[theirs]!.zone).toBe("graveyard");
+    expect(g.cards[theirElf]!.zone).toBe("battlefield");
+  });
+
+  it("Twinblade Assassins : pioche en fin de tour seulement si une créature est morte ce tour-là", () => {
+    for (const died of [true, false]) {
+      let g = newTestGame(2);
+      let victim: string;
+      [g] = put(g, "p1", real("Twinblade Assassins"));
+      [g, victim] = put(g, "p2", bear("Ours"));
+      if (died) g = act(g, "p2", { type: "moveCard", cardId: victim, to: "graveyard" });
+      const before = hand(g, "p1");
+      g = act(g, "p1", { type: "nextStep", to: "end" });
+      g = resolveAll(g);
+      expect(hand(g, "p1")).toBe(before + (died ? 1 : 0));
+    }
+  });
+
+  it("Miara : paie {1} et 1 PV quand un Elfe meurt pour piocher", () => {
+    let g = newTestGame(2);
+    let victim: string, miara: string;
+    [g, miara] = put(g, "p1", real("Miara, Thorn of the Glade"));
+    [g, victim] = put(g, "p1", elf("Elfe"), 1);
+    g = mana(g, "p1", "C");
+    const before = hand(g, "p1"), l = life(g, "p1");
+    g = resolveAll(act(g, "p1", { type: "moveCard", cardId: victim, to: "graveyard" }));
+    const pending = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision)!;
+    g = resolveAll(act(g, "p1", { type: "decideOptional", cardId: pending.instanceId, accept: true }));
+    expect(hand(g, "p1")).toBe(before + 1);
+    expect(life(g, "p1")).toBe(l - 1);
+    expect(g.players.p1!.manaPool.C).toBe(0);
+    void miara;
+  });
+});
+
+describe("Cultivator of Blades", () => {
+  const enter = (accept: boolean) => {
+    let g = newTestGame(2);
+    let c: string;
+    [g, c] = put(g, "p1", real("Cultivator of Blades"));
+    const pending = g.stack.map((id) => g.cards[id]!).find((x) => x.ability?.awaitingDecision) ?? (g = resolveAll(g), g.stack.map((id) => g.cards[id]!).find((x) => x.ability?.awaitingDecision))!;
+    g = resolveAll(act(g, "p1", { type: "decideOptional", cardId: pending!.instanceId, accept }));
+    return { g, c };
+  };
+  it("Fabricate 2 : deux marqueurs si on accepte", () => {
+    const { g, c } = enter(true);
+    expect(g.cards[c]!.counters["+1/+1"]).toBe(2);
+    expect(creatureStats(g, g.cards[c]!)).toMatchObject({ power: 3, toughness: 3 });
+  });
+  it("Fabricate 2 : deux jetons Servo si on refuse", () => {
+    const { g, c } = enter(false);
+    expect(g.cards[c]!.counters["+1/+1"] ?? 0).toBe(0);
+    const servos = bf(g, "p1").filter((id) => g.cards[id]!.isToken);
+    expect(servos).toHaveLength(2);
+    expect(g.cardData[g.cards[servos[0]!]!.cardId]!.typeLine).toContain("Artifact Creature");
+  });
+  it("à l'attaque : les autres attaquants gagnent +X/+X, X = sa force", () => {
+    let { g, c } = enter(true);
+    let a: string, idle: string;
+    delete g.cards[c]!.summoningSick;
+    [g, a] = put(g, "p1", bear("Ours"), 1);
+    [g, idle] = put(g, "p1", bear("Ours au repos"), 2);
+    g = declare(g, [c, a]);
+    const trigger = g.stack.map((id) => g.cards[id]!).find((x) => x.ability?.sourceId === c)!;
+    g = resolveAll(g);
+    const pending = g.stack.map((id) => g.cards[id]!).find((x) => x.ability?.awaitingDecision);
+    if (pending) g = resolveAll(act(g, "p1", { type: "decideOptional", cardId: pending.instanceId, accept: true }));
+    void trigger;
+    expect(creatureStats(g, g.cards[a]!)).toMatchObject({ power: 5, toughness: 5 });
+    expect(creatureStats(g, g.cards[idle]!)).toMatchObject({ power: 2, toughness: 2 });
+    expect(creatureStats(g, g.cards[c]!)).toMatchObject({ power: 3, toughness: 3 });
+  });
+});
+
+describe("Harvest Season", () => {
+  it("cherche jusqu'à X terrains de base, X = créatures engagées", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string, a: string, b: string;
+    [g, a] = put(g, "p1", elf("Elfe A"), 1);
+    [g, b] = put(g, "p1", elf("Elfe B"), 2);
+    [g] = put(g, "p1", elf("Elfe dégagé"), 3);
+    g = act(g, "p1", { type: "setTapped", cardIds: [a, b], tapped: true } as GameAction);
+    g = structuredClone(g);
+    for (const id of g.players.p1!.zones.library.slice(0, 5)) setData(g, id, fakeCard("Forêt", { typeLine: "Basic Land — Forest", manaCost: "", manaValue: 0 }));
+    [g, spell] = inHand(g, "p1", real("Harvest Season"));
+    g = mana(g, "p1", "CCG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    g = resolveAll(g);
+    const choice = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
+    expect(choice.cardChoice!.max).toBe(2);
+    const lands = bf(g, "p1").length;
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: choice.cardChoice!.options.slice(0, 2) }));
+    expect(bf(g, "p1").length).toBe(lands + 2);
+    expect(bf(g, "p1").slice(-2).every((id) => g.cards[id]!.tapped)).toBe(true);
+  });
+});

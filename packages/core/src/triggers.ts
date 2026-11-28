@@ -718,6 +718,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       continue;
     }
+    // Fabricate N : accepter = N marqueurs +1/+1, refuser = N jetons Servo.
+    const fabricate = /^Fabricate (\d+)$/i.exec(line);
+    if (fabricate) {
+      result.triggers.push({
+        text: `Fabricate ${fabricate[1]} (accepter : ${fabricate[1]} marqueurs +1/+1 ; refuser : ${fabricate[1]} jetons Servo)`,
+        condition: { on: "enters", self: true, another: false, creature: false, whose: "you" },
+        effects: { targets: [], effects: [{ type: "fabricate", count: parseInt(fabricate[1]!, 10) }], unknown: [] },
+        ifUntapped: false,
+        optional: true,
+      });
+      continue;
+    }
     // Myriade : une copie qui attaque chacun des autres adversaires.
     if (/^Myriad$/i.test(line)) {
       result.triggers.push({

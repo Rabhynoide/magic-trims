@@ -1947,7 +1947,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
     log(g, null, `${g.players[card.controllerId]!.name} choisit s'il applique la capacité de ${ability.sourceName}.`);
     return;
   }
-  if (ability.accepted === false) {
+  if (ability.accepted === false && !trigger?.effects.effects.some((e) => e.type === "fabricate")) {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
@@ -3245,6 +3245,18 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
         });
         break;
+      case "fabricate": {
+        if (ability?.accepted) {
+          if (self?.zone === "battlefield") {
+            self.counters["+1/+1"] = (self.counters["+1/+1"] ?? 0) + effect.count;
+            log(g, null, `${cardName(g, self)} reçoit ${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+          }
+        } else {
+          const servo = parseToken("1/1 colorless Servo artifact creature tokens");
+          if (servo) makeTokens(servo, [caster], effect.count, false);
+        }
+        break;
+      }
       case "tokenForController": {
         const owner = legal[effect.target] ? controllers[effect.target] : undefined;
         if (owner && !g.players[owner]!.hasConceded) makeTokens(effect.token, [g.players[owner]!], 1, false);
@@ -3861,7 +3873,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       ]
         .filter(Boolean)
         .join(", ");
-      const n = effect.count ?? 1;
+      const n = effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1);
       label = `Choisis ${n > 1 ? `jusqu'à ${n} cartes` : "une carte"}${what ? ` (${what})` : ""} de ta bibliothèque${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
       for (const id of options) addRevealed(g.cards[id]!, [chooser.id]);
     } else {
@@ -3878,7 +3890,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
     }
-    card.cardChoice = { index, options, min, max: effect.type === "search" ? Math.min(effect.count ?? 1, options.length) : 1, label, ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
+    card.cardChoice = { index, options, min, max: effect.type === "search" ? Math.min(effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1), options.length) : 1, label, ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
     log(g, null, `${chooser.name} choisit une carte pour ${cardName(g, card)}.`);
     return true;
   }

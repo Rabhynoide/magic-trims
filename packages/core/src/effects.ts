@@ -311,6 +311,8 @@ type EffectBase =
   | { type: "goad"; targets: number[]; countersFromPower?: boolean }
   /** Myriade : une copie engagée et attaquante pour chaque autre adversaire, exilée à la fin du combat. */
   | { type: "myriad" }
+  /** Fabricate N : N marqueurs +1/+1 sur la source (la capacité a été acceptée) ou N jetons Servo (refusée). */
+  | { type: "fabricate"; count: number }
   /** Encore : un jeton copie par adversaire, avec la célérité, sacrifié à la fin du tour. */
   | { type: "encore" }
   /** Cascade : exiler jusqu'à une carte non-terrain de plus petite valeur de mana, lançable gratuitement. */
@@ -432,7 +434,7 @@ type EffectBase =
    * `count` : « up to two » ; `split` : Cultivate (la première carte sur le champ de bataille engagée, les autres en main).
    * `legendary` : carte légendaire ; `mv` : valeur de mana bornée (« with mana value less than ~'s power », « 3 or less »).
    */
-  | { type: "search"; types: string[]; to: "hand" | "battlefield"; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; split?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount } }
+  | { type: "search"; types: string[]; to: "hand" | "battlefield"; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount } }
   | { type: "shuffle"; who?: Who }
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who }
@@ -978,6 +980,10 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     if (keywords.length > 0 && keywords.every((k) => KEYWORD_HELP[k])) {
       return [{ type: m[1] === "~" ? "pumpSelf" : "pumpEvent", power: m[2] ? parseInt(m[2], 10) : 0, toughness: m[3] ? parseInt(m[3], 10) : 0, keywords }];
     }
+  }
+  // Cultivator of Blades : « Have other attacking creatures get +X/+X until end of turn, where X is ~'s power. »
+  if (/^have other attacking creatures get \+X\/\+X until end of turn, where X is ~'s power$/i.test(s)) {
+    return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking" }, keywords: [], power: "X", toughness: "X", others: true, xFrom: { q: { stat: "power", of: "self" } } }];
   }
   // Eyeblight Massacre : « Non-Elf creatures get -2/-2 until end of turn. » (toutes les créatures du type, quel que soit leur contrôleur).
   if ((m = /^(Creatures|Non-[A-Z][a-z]+ creatures) get ([+-]\d+)\/([+-]\d+) until end of turn$/.exec(s))) {
@@ -1526,6 +1532,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         ...(n > 1 ? { count: n } : {}),
       });
       continue;
+    }
+    // Harvest Season : « Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped ».
+    if ((m = /^search your library for up to X basic land cards, where X is (.+?),? put those cards onto the battlefield( tapped)?$/i.exec(s))) {
+      const q = quantityOf(m[1]!, -1);
+      if (q && typeof q === "object") {
+        result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", reveal: true, countAmount: q, ...(m[2] ? { tapped: true } : {}) });
+        continue;
+      }
     }
     if ((m = /^search your library for up to (two|three) basic land cards, reveal those cards, put one onto the battlefield tapped and the others? into your hand$/i.exec(s))) {
       result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", tapped: true, reveal: true, count: amount(m[1]!) as number, split: true });
