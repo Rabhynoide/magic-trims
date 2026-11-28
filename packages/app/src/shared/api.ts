@@ -49,6 +49,8 @@ export type UpdateStatus =
   | { state: "checking" }
   /** À jour (ou vérification impossible, sans gêner le joueur). */
   | { state: "none" }
+  /** Vérification demandée par le joueur qui a échoué (pas d'Internet, GitHub injoignable…). */
+  | { state: "checkFailed"; message: string }
   | { state: "available"; version: string }
   | { state: "downloading"; version: string; percent: number }
   /** Téléchargée : s'installe au clic (ou tout de suite si le joueur l'a demandé). */

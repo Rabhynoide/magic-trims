@@ -1903,3 +1903,10 @@ textarea:focus {
   position: relative;
   z-index: 1;
 }
+
+.update-check-result {
+  font-size: 12px;
+}
+.update-check-error {
+  color: #e57373;
+}

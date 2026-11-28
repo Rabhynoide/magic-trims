@@ -23,6 +23,8 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
     : { state: "unsupported", reason: "Appli lancée depuis le code (npm run app) : mise à jour par git pull." };
   /** Le joueur a demandé l'installation : on installe dès la fin du téléchargement. */
   let installWanted = false;
+  /** Vérification lancée par le bouton : un échec ou « à jour » doit se voir. */
+  let manualCheck = false;
 
   const set = (next: UpdateStatus) => {
     status = next;
@@ -36,7 +38,7 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
   };
 
   ipcMain.handle("updates:status", () => status);
-  ipcMain.handle("updates:check", () => check());
+  ipcMain.handle("updates:check", () => check(true));
   ipcMain.handle("updates:install", async () => {
     if (status.state === "ready") return install();
     if ((status.state !== "available" && status.state !== "error") || !status.version) return;
@@ -56,7 +58,9 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.on("checking-for-update", () => {
-    if (status.state === "idle" || status.state === "none" || status.state === "error") set({ state: "checking" });
+    if (status.state === "idle" || status.state === "none" || status.state === "error" || status.state === "checkFailed") {
+      set({ state: "checking" });
+    }
   });
   autoUpdater.on("update-available", (info) => set({ state: "available", version: info.version }));
   autoUpdater.on("update-not-available", () => set({ state: "none" }));
@@ -74,17 +78,28 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
     if (installWanted || status.state === "downloading") {
       installWanted = false;
       set({ state: "error", message: errorText(err), ...("version" in status ? { version: status.version } : {}) });
-    } else if (status.state === "checking") set({ state: "none" });
+    } else if (status.state === "checking") failCheck(err);
     console.warn("Mise à jour :", errorText(err));
   });
 
-  async function check(): Promise<void> {
+  /** Échec de vérification : visible seulement si le joueur l'a demandée. */
+  function failCheck(err: unknown): void {
+    set(manualCheck ? { state: "checkFailed", message: errorText(err) } : { state: "none" });
+  }
+
+  async function check(manual = false): Promise<void> {
     // Pas de nouvelle vérification pendant un téléchargement ou une fois prêt.
     if (status.state === "downloading" || status.state === "ready" || status.state === "unsupported") return;
+    manualCheck = manual;
+    // Mise à jour déjà trouvée : on la remontre (bandeau) au lieu de la chercher à nouveau.
+    if (manual && status.state === "available") {
+      set({ ...status });
+      return;
+    }
     try {
       await autoUpdater.checkForUpdates();
     } catch (err) {
-      if (status.state === "checking") set({ state: "none" });
+      if (status.state === "checking") failCheck(err);
       console.warn("Mise à jour :", errorText(err));
     }
   }

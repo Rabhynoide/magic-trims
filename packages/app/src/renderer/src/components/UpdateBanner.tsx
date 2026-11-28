@@ -4,6 +4,9 @@ import { useSession } from "../session";
 
 const RELEASES_URL = "https://github.com/Rabhynoide/magic-trims/releases/latest";
 
+/** Envoyé par le bouton de vérification de l'accueil. */
+export const RECHECK_EVENT = "magic:update-recheck";
+
 /**
  * Bandeau affiché quand une nouvelle version de l'appli est publiée, avec un
  * bouton qui la télécharge, l'installe et relance l'appli. Caché pendant une
@@ -20,9 +23,13 @@ export function UpdateBanner() {
     let alive = true;
     void updates.status().then((st) => alive && setStatus(st));
     const off = updates.onStatus(setStatus);
+    // Le bouton « Vérifier les mises à jour » ré-affiche le bandeau écarté par « Plus tard ».
+    const reopen = () => setDismissed(null);
+    window.addEventListener(RECHECK_EVENT, reopen);
     return () => {
       alive = false;
       off();
+      window.removeEventListener(RECHECK_EVENT, reopen);
     };
   }, []);
 
