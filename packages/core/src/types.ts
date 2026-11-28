@@ -198,6 +198,11 @@ export interface CardInstance {
   hasLoyalty?: boolean;
   /** Véhicule piloté (« Crew N ») : une créature-artefact jusqu'à la fin du tour. */
   crewed?: boolean;
+  /**
+   * Devenu créature-artefact par un effet (« becomes an artifact creature », Katsumasa, Tezzeret) : jusqu'à la fin
+   * du tour, ou pour toujours si `forever`. `power` / `toughness` : sa force et son endurance de base (« 4/4 »).
+   */
+  animated?: { power?: number; toughness?: number; forever?: boolean };
   /** Bonus de force et d'endurance jusqu'à la fin du tour (+3/+3 d'une Croissance gigantesque…). */
   ptBoost?: { power: number; toughness: number };
   /** Contrôle pris « until end of turn » (Dihada −11, Threaten) : le joueur qui le récupère au nettoyage. */
@@ -308,6 +313,8 @@ export interface StackAbility {
   eventDataId?: string;
   /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
   sacrificedStats?: { power: number; toughness: number };
+  /** Créatures engagées pour piloter ce Véhicule (« Crew N »). */
+  crewIds?: CardInstanceId[];
   eventFaceIndex?: number;
   eventZone?: Zone;
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */

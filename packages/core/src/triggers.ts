@@ -46,6 +46,8 @@ export type TriggerEvent =
   | { type: "targeted"; cardId: CardInstanceId; playerId: PlayerId; spellId: CardInstanceId }
   /** Un permanent engagé se dégage. */
   | { type: "untapped"; cardId: CardInstanceId }
+  /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
+  | { type: "crewed"; cardId: CardInstanceId; crewIds: CardInstanceId[] }
   /** Un permanent subit des blessures (Body of Knowledge). */
   | { type: "damaged"; cardId: CardInstanceId; amount: number }
   /** Une créature inflige des blessures de combat à un joueur. */
@@ -129,6 +131,8 @@ export type TriggerCondition =
   | { on: "exploits" }
   /** « Whenever ~ becomes untapped ». */
   | { on: "untapped" }
+  /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
+  | { on: "crewed" }
   /**
    * « Whenever a creature deals combat damage to one of your opponents », « Whenever ~ deals combat damage to a player ».
    * `attached` : « equipped creature », « enchanted creature » (Robe of the Archmagi, Keen Sense) ;
@@ -449,6 +453,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
+  if (/^~ becomes crewed$/i.test(t)) return { on: "crewed" };
   if (/^a creature attacks you(?: or a planeswalker you control)?$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you" };
   if ((m = /^a creature with (flying|trample|menace|haste|first strike|deathtouch) attacks you(?: or a planeswalker you control)?$/i.exec(t))) {
     return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you", keyword: m[1]!.toLowerCase() };
@@ -1056,6 +1061,8 @@ export function conditionMatches(
       return c.on === "exploits" && event.cardId === source.instanceId;
     case "untapped":
       return c.on === "untapped" && event.cardId === source.instanceId;
+    case "crewed":
+      return c.on === "crewed" && event.cardId === source.instanceId;
     case "damaged":
       return c.on === "damaged" && event.cardId === source.instanceId;
     case "combatDamage":

@@ -1376,6 +1376,7 @@ export function moveCardTo(
     delete card.deathtouched;
     delete card.ptBoost;
     delete card.crewed;
+    delete card.animated;
     delete card.grants;
     delete card.grantsUntil;
     delete card.grantedTriggers;
@@ -3321,8 +3322,22 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (self?.zone === "battlefield" && !self.crewed) {
           self.crewed = true;
           log(g, null, `${cardName(g, self)} devient une créature-artefact jusqu'à la fin du tour.`);
+          emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [] });
         }
         break;
+      case "animate": {
+        const cards = effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!);
+        for (const c of cards) {
+          if (!c || c.zone !== "battlefield" || c.faceDown) continue;
+          const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
+          const base = effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
+          c.animated = { ...c.animated, ...base, ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
+          grantKeywords(c, effect.keywords);
+          const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
+          log(g, null, `${cardName(g, c)} devient une créature-artefact${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+        }
+        break;
+      }
       case "untapSelf":
         if (self?.zone === "battlefield" && self.tapped) {
           untap(g, self);
@@ -4720,6 +4735,7 @@ function activateAbility(
     // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
     ...(sacrificed && isCreature(g, sacrificed) ? { sacrificedStats: creatureStats(g, sacrificed) } : {}),
+    ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),
   };
   if (sacrificed) {
     const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));
@@ -5761,6 +5777,7 @@ function enterStep(g: GameState, step: TurnStep): void {
         delete card.regenerationShield;
         delete card.ptBoost;
         delete card.crewed;
+        if (card.animated && !card.animated.forever) delete card.animated;
         delete card.grants;
         delete card.grantedTriggers;
       }
