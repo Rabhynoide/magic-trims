@@ -290,6 +290,8 @@ type EffectBase =
   | { type: "bounce"; target: number }
   /** « Return each nonland permanent you don't control to its owner's hand » (Cyclonic Rift surchargé). */
   | { type: "bounceAll"; filter: PermanentFilter }
+  /** Golgari Rot Farm (karoo) : « return a land you control to its owner's hand » (choix obligatoire, la source comprise). */
+  | { type: "bounceOwnChoose"; filter: PermanentFilter }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount }
   | { type: "damageEach"; who: "opponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
@@ -365,6 +367,8 @@ type EffectBase =
   | { type: "counterTarget"; target: number; kind: string; count: number }
   /** « Put a +1/+1 counter on each Plant creature you control. » */
   | { type: "counterAll"; filter: PermanentFilter; kind: string; count: number }
+  /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */
+  | { type: "distributeCounters"; filter: PermanentFilter; kind: string }
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
   /** `untilNextTurn` : « until your next turn » (Dihada) au lieu de la fin du tour. */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
@@ -1462,12 +1466,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = `${m[1]!} gets ${m[3]!} and gains ${m[2]!} until end of turn${m[4] ?? ""}`;
     }
     // Bast : « target attacking creature gets +X/+X until end of turn, where X is the number of creatures you control ».
+    // Lys Alana Scarblade : « target creature gets -X/-X until end of turn, where X is the number of Elves you control ».
     let pumpX: { amount: Amount; power: boolean; toughness: boolean } | null = null;
-    if ((m = /^((?:another |up to one )?target .+? gets )\+(X|\d+)\/\+(X|\d+)(.* until end of turn), where X is (.+)$/i.exec(s)) && (/x/i.test(m[2]!) || /x/i.test(m[3]!))) {
-      const q = quantityOf(m[5]!, result.targets.length - 1);
-      if (q !== null && typeof q !== "number") {
-        pumpX = { amount: q, power: /x/i.test(m[2]!), toughness: /x/i.test(m[3]!) };
-        s = `${m[1]!}+${/x/i.test(m[2]!) ? 0 : m[2]!}/+${/x/i.test(m[3]!) ? 0 : m[3]!}${m[4]!}`;
+    if ((m = /^((?:another |up to one )?target .+? gets )([+-])(X|\d+)\/([+-])(X|\d+)(.* until end of turn), where X is (.+)$/i.exec(s)) && (/x/i.test(m[3]!) || /x/i.test(m[5]!))) {
+      const pX = /x/i.test(m[3]!);
+      const tX = /x/i.test(m[5]!);
+      const signs = [pX ? m[2]! : null, tX ? m[4]! : null].filter((v): v is string => v !== null);
+      const q = signs.every((v) => v === signs[0]) ? quantityOf(m[7]!, result.targets.length - 1) : null;
+      const signed = q !== null && typeof q !== "number" ? (signs[0] === "-" ? negate(q) : q) : null;
+      if (signed !== null) {
+        pumpX = { amount: signed, power: pX, toughness: tX };
+        s = `${m[1]!}${m[2]!}${pX ? 0 : m[3]!}/${m[4]!}${tX ? 0 : m[5]!}${m[6]!}`;
       }
     }
     // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
@@ -2105,6 +2114,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "bounceAll", filter });
+    } else if ((m = /^return an? (.+?) you control to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      result.effects.push({ type: "bounceOwnChoose", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
     } else if ((m = /^return target (.+?) to its owner's hand$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
       if (!filter) {

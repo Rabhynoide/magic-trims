@@ -994,7 +994,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         let xValue = 0;
         if (/\{X\}/i.test(trigger.payMana)) {
           xValue = x ?? 0;
-          const max = ability.eventAmount ?? 0;
+          const max = ability.eventAmount ?? 100;
           if (!Number.isInteger(xValue) || xValue < 0 || xValue > max) throw new ActionError(`X doit être entre 0 et ${max}.`);
           card.xValue = xValue;
         }
@@ -3095,6 +3095,14 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${taken.length} et met le reste ${where}.`);
         break;
       }
+      case "bounceOwnChoose": {
+        const c = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
+        if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) break;
+        const name = cardName(g, c);
+        moveCardTo(g, c.instanceId, "hand", "top");
+        log(g, null, `${caster.name} renvoie ${name} dans sa main.`);
+        break;
+      }
       case "returnChoose": {
         const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
         for (const id of chosen) {
@@ -3161,6 +3169,24 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (!src) break;
         src.regenerationShield = true;
         log(g, null, `${cardName(g, src)} recevra un bouclier de régénération jusqu'à la fin du tour.`);
+        break;
+      }
+      case "distributeCounters": {
+        // Numa : X marqueurs répartis équitablement entre les Elfes choisis (le reste, aux premiers choisis).
+        const n = source.xValue ?? 0;
+        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "battlefield");
+        if (n <= 0 || chosen.length === 0) break;
+        const share = Math.floor(n / chosen.length);
+        const rest = n % chosen.length;
+        const parts: string[] = [];
+        chosen.forEach((id, i) => {
+          const c = g.cards[id]!;
+          const k = share + (i < rest ? 1 : 0);
+          if (k <= 0) return;
+          c.counters[effect.kind] = (c.counters[effect.kind] ?? 0) + k;
+          parts.push(`${cardName(g, c)} (${k})`);
+        });
+        if (parts.length > 0) log(g, null, `${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} répartis : ${parts.join(", ")}.`);
         break;
       }
       case "sacrificeMany": {
@@ -3813,6 +3839,27 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options: lands, min: 1, max: 1, label: "Choisis le terrain à mettre sur le champ de bataille (le reste va au cimetière)" };
+      return true;
+    }
+    // Golgari Rot Farm : le terrain à renvoyer en main, choisi parmi ses terrains.
+    if (effect.type === "bounceOwnChoose") {
+      const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis ${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")} à renvoyer dans ta main` };
+      return true;
+    }
+    // Numa : les Elfes (ou autres cibles) qui se partagent les X marqueurs.
+    if (effect.type === "distributeCounters") {
+      const n = card.xValue ?? 0;
+      const options = g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      if (n <= 0 || options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: Math.min(n, options.length), label: `Choisis les cibles qui se partagent ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} (répartis équitablement)` };
       return true;
     }
     // Annihilateur : le joueur défenseur choisit ses permanents à sacrifier.
