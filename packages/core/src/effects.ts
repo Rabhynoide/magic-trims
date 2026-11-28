@@ -203,6 +203,8 @@ export type Who = "you" | "opponents" | "all" | "event" | { target: number } | {
 /** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
 export type Effect = EffectBase & {
   ifControls?: { filter: PermanentFilter; atLeast: number };
+  /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
+  ifSelfNoCounters?: string;
   /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */
   ifMainPhase?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
@@ -1454,12 +1456,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   const followUps: RegExp[] = [];
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
+  let pendingNoCounters: { from: number; kind: string } | null = null;
   let pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null = null;
   const flushIf = () => {
     if (pendingTargetIs) for (const e of result.effects.slice(pendingTargetIs.from)) e.ifTargetIs = pendingTargetIs.cond;
     pendingTargetIs = null;
     if (pendingIf) for (const e of result.effects.slice(pendingIf.from)) e.ifControls = pendingIf.cond;
     if (pendingMainPhase !== null) for (const e of result.effects.slice(pendingMainPhase)) e.ifMainPhase = true;
+    if (pendingNoCounters) for (const e of result.effects.slice(pendingNoCounters.from)) e.ifSelfNoCounters = pendingNoCounters.kind;
+    pendingNoCounters = null;
     pendingIf = null;
     pendingMainPhase = null;
   };
@@ -1503,6 +1508,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
     if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
       pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() } };
+      s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    }
+    // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
+    if ((m = /^if there are no (\w+) counters on ~, (.+)$/i.exec(s))) {
+      pendingNoCounters = { from: result.effects.length, kind: counterKind(m[1]!) };
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // W'Kabi : « if you control an artifact with mana value 4 or greater, create … ».
@@ -2207,6 +2217,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter }) });
     } else if (/^put a shield counter on a creature you control$/i.test(s)) {
       result.effects.push({ type: "shieldCounter" });
+    } else if ((m = /^(?:you )?create (?:a|an|one) (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens? and (?:a|an) (.+? tokens?(?: with .+)?)$/i.exec(s)) && parseToken(m[3]!)) {
+      // Reckoner Bankbuster : « create a Treasure token and a 1/1 colorless Pilot creature token with "…" ».
+      const name = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase();
+      result.effects.push({ type: "namedToken", name, count: 1, tapped: !!m[1] }, { type: "token", count: 1, token: parseToken(m[3]!)!, tapped: false });
     } else if ((m = new RegExp(`^(?:you )?create ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(s))) {
       const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2] });

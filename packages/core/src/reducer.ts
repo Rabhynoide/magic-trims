@@ -2314,6 +2314,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       if (!back || !hasCreatureType(g, back, effect.ifTargetIs.subtype)) continue;
     }
     if (effect.ifControls && controlledMatching(effect.ifControls.filter).length < effect.ifControls.atLeast) continue;
+    if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     switch (effect.type) {
@@ -4694,6 +4695,9 @@ function activateAbility(
     const needed = crewCost(g, card, cost.crew);
     if (power < needed) throw new ActionError(`Équipage ${needed} : il faut engager des créatures de force totale ${needed} ou plus (ici ${power}).`);
   }
+  if (cost.removeCounter && (card.counters[cost.removeCounter.kind] ?? 0) < cost.removeCounter.count) {
+    throw new ActionError(`${name} n'a pas assez de marqueurs ${cost.removeCounter.kind}.`);
+  }
   const specs = ability.effects.targets;
   if (targets.length !== specs.length && !(targets.length >= requiredTargets(specs) && targets.length < specs.length)) {
     throw new ActionError(`Choisis ${specs.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
@@ -4717,6 +4721,7 @@ function activateAbility(
   for (const c of tapped) c.tapped = true;
   if (cost.life > 0) payLife(g, actor, cost.life);
   if (cost.loyalty !== undefined) setCounter(card, "loyauté", (card.counters["loyauté"] ?? 0) + cost.loyalty);
+  if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - cost.removeCounter.count);
   if (ability.oncePerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   const costParts = [
     paid && paid.spent.length > 0 ? formatMana(paid.spent) : "",
@@ -5382,10 +5387,11 @@ function applyTransformations(g: GameState): void {
           id: targetId,
           name: b.name ?? base.faces?.[card.faceIndex]?.name ?? base.name,
           typeLine: b.typeLine,
-          oracleText: b.keywords.join(", "),
-          keywords: b.keywords,
-          power: b.power,
-          toughness: b.toughness,
+          // Swift Reconfiguration : un Véhicule qui garde ses capacités, sa force et son endurance.
+          oracleText: b.vehicleCrew ? [base.faces?.[card.faceIndex]?.oracleText ?? base.oracleText, `Crew ${b.vehicleCrew}`].join("\n") : b.keywords.join(", "),
+          keywords: b.vehicleCrew ? base.keywords : b.keywords,
+          power: b.vehicleCrew ? (base.faces?.[card.faceIndex]?.power ?? base.power) : b.power,
+          toughness: b.vehicleCrew ? (base.faces?.[card.faceIndex]?.toughness ?? base.toughness) : b.toughness,
           colors: b.colors ?? base.colors,
           faces: undefined,
         } as CardData;
