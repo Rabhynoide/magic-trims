@@ -1,5 +1,6 @@
 import type { CardView, GameView, PlayerId, Target, VisibleCardView, Zone } from "@magic-trims/core";
 import {
+  expandTargetSpecs,
   abilitiesOf,
   formatMana,
   hasX,
@@ -356,7 +357,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       }
       let targets;
       if (ability.effects.targets.length > 0) {
-        const chosen = await ui.chooseTargets(name, id, ability.effects.targets);
+        const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(ability.effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length));
         if (!chosen) return;
         targets = chosen;
       }
@@ -477,7 +478,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
           }
           let targets: Target[] | undefined;
           if (effects && effects.targets.length > 0) {
-            const chosen = await ui.chooseTargets(cardName(view, card), id, effects.targets);
+            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length));
             if (!chosen) return;
             targets = chosen;
           }

@@ -44,8 +44,21 @@ export interface TargetSpec {
   upTo?: boolean;
   /** « another target » : pas le permanent source de la capacité. */
   another?: boolean;
+  /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
+  perOpponent?: boolean;
   /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga). */
   eventPlayer?: boolean;
+}
+
+/** Une cible « pour chaque adversaire » devient autant de cibles facultatives que d'adversaires (voir `perOpponent`). */
+export function expandTargetSpecs(specs: TargetSpec[], opponents: number): TargetSpec[] {
+  return specs.flatMap((s) => (s.perOpponent ? Array.from({ length: Math.max(1, opponents) }, () => s) : [s]));
+}
+
+/** La spécification de la cible n° `i` : la dernière « pour chaque adversaire » vaut pour toutes les suivantes. */
+export function specAt(specs: TargetSpec[], i: number): TargetSpec | undefined {
+  const last = specs[specs.length - 1];
+  return specs[i] ?? (last?.perOpponent ? last : undefined);
 }
 
 export interface GraveyardFilter {
@@ -426,7 +439,7 @@ type EffectBase =
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
   | { type: "monarchIfDies"; target: number; ifCommander: boolean }
   /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
-  | { type: "exileOnePerOpponent"; filter: PermanentFilter; draw: boolean }
+  | { type: "exileTargets"; first: number; draw: boolean }
   /** Kimoyo Beads : « Exile ~, then return it to the battlefield under its owner's control. » */
   | { type: "blinkSelf" }
   /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */
@@ -1850,7 +1863,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "monarchIfDies", target: (result.effects.at(-1) as Extract<Effect, { type: "fight" }>).b, ifCommander: !!m[1] });
     } else if ((m = /^for each opponent, exile up to one target (.+?) that player controls( with mana value \d+ or (?:greater|less))?$/i.exec(s)) && parsePermanentFilter(m[1]! + (m[2] ?? ""))) {
       const draw = /^for each permanent exiled this way, its controller draws a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
-      result.effects.push({ type: "exileOnePerOpponent", filter: { ...parsePermanentFilter(m[1]! + (m[2] ?? ""))!, controller: "notYou" }, draw });
+      const filter: PermanentFilter = { ...parsePermanentFilter(m[1]! + (m[2] ?? ""))!, controller: "notYou" };
+      result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), draw });
       if (draw) followUps.push(/^for each permanent exiled this way, its controller draws a card$/i);
     } else if (/^exile ~$/i.test(s) && /^return it to the battlefield under its owner's control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
       // Kimoyo Beads : la source s'exile puis revient (un nouvel objet).

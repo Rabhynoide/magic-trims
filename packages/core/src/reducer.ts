@@ -24,7 +24,9 @@ import {
   KEYWORD_HELP,
   cardSupport,
   isLegalTarget,
+  expandTargetSpecs,
   parseToken,
+  specAt,
   matchesPermanent,
   resolveAmount,
   type Amount,
@@ -916,9 +918,15 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
     const effects = abilityEffects(g, card);
-    if (!effects || targets.length > effects.targets.length || targets.length < requiredTargets(effects.targets)) throw new ActionError("Nombre de cibles invalide.");
+    const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length).length : 0;
+    if (!effects || targets.length > maxTargets || targets.length < requiredTargets(effects.targets)) throw new ActionError("Nombre de cibles invalide.");
+    // « Pour chaque adversaire » : une cible au plus par adversaire.
+    if (effects.targets.some((s) => s.perOpponent)) {
+      const owners = targets.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId);
+      if (new Set(owners).size !== owners.length) throw new ActionError("Une seule cible par adversaire.");
+    }
     targets.forEach((t, i) => {
-      const spec = effects.targets[i]!;
+      const spec = specAt(effects.targets, i)!;
       if (!isLegalTarget(g, spec, t, actor.id, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);
     });
     card.targets = targets.map((t) => ({ ...t }));
@@ -1933,7 +1941,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
-  const legal = targets.map((t, i) => isLegalTarget(g, effects.targets[i]!, t, card.controllerId, card.instanceId));
+  const legal = targets.map((t, i) => isLegalTarget(g, specAt(effects.targets, i)!, t, card.controllerId, card.instanceId));
   if (targets.length > 0 && legal.every((ok) => !ok)) {
     log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);
   } else {
@@ -1971,6 +1979,7 @@ function assignAbilityTargets(g: GameState, instance: CardInstance, specs: Targe
     instance.targets = [];
     return true;
   }
+  specs = expandTargetSpecs(specs, opponentsOf(g, instance.controllerId).length);
   const choices = specs.map((spec) => legalTargets(g, spec, instance.controllerId, instance.instanceId));
   const required = requiredTargets(specs);
   if (choices.slice(0, required).some((c) => c.length === 0)) {
@@ -3112,14 +3121,15 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (c && c.zone === "battlefield") c.monarchOnDeath = { playerId: caster.id, turn: g.turn.number, ifCommander: effect.ifCommander };
         break;
       }
-      case "exileOnePerOpponent": {
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).filter((c): c is CardInstance => !!c && c.zone === "battlefield");
-        for (const c of chosen) {
+      case "exileTargets": {
+        for (let i = effect.first; i < targets.length; i++) {
+          const c = legal[i] ? card(i) : undefined;
+          if (!c || c.zone !== "battlefield") continue;
           const name = cardName(g, c);
-          const ownerOfControl = c.controllerId;
+          const controllerId = c.controllerId;
           moveCardTo(g, c.instanceId, "exile", "top");
           log(g, null, `${name} est exilé(e).`);
-          if (effect.draw) drawCards(g, g.players[ownerOfControl]!, 1);
+          if (effect.draw) drawCards(g, g.players[controllerId]!, 1);
         }
         break;
       }
@@ -3455,17 +3465,6 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
   const controller = g.players[card.controllerId]!;
   for (const [index, effect] of effects.entries()) {
     if (card.choices?.[index]) continue;
-    // King Solomon's Frogs : jusqu'à un permanent par adversaire (choisi à la résolution, sans protection contre le ciblage).
-    if (effect.type === "exileOnePerOpponent") {
-      const spec = { label: permanentLabel(effect.filter), permanent: effect.filter, upTo: true };
-      const options = opponentsOf(g, controller.id).flatMap((p) => p.zones.battlefield.filter((id) => isLegalTarget(g, spec, { kind: "card", id }, controller.id, card.ability?.sourceId)));
-      if (options.length === 0) {
-        card.choices = { ...(card.choices ?? {}), [index]: [] };
-        continue;
-      }
-      card.cardChoice = { index, options, min: 0, max: opponentsOf(g, controller.id).length, label: `Choisis jusqu'à un permanent (${permanentLabel(effect.filter)}) par adversaire à exiler`, perPlayer: true };
-      return true;
-    }
     // The Eternal Wanderer −4 : une créature par joueur, choisie par le contrôleur de la capacité.
     if (effect.type === "keepOnePerPlayer") {
       const options = g.turnOrder
@@ -3944,7 +3943,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       return;
     }
     const targets = card.targets!;
-    const legal = targets.map((t, i) => isLegalTarget(g, effects.targets[i]!, t, card.controllerId, card.instanceId));
+    const legal = targets.map((t, i) => isLegalTarget(g, specAt(effects.targets, i)!, t, card.controllerId, card.instanceId));
     // Toutes ses cibles sont devenues invalides : le sort ne fait rien (règle 608.2b).
     if (targets.length > 0 && legal.every((ok) => !ok)) {
       moveCardTo(g, id, "graveyard", "top");

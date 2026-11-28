@@ -297,12 +297,34 @@ describe("Monstruosité, perles, clones, exil et combat", () => {
     g = mana(g, "p1", "CCCW");
     const hand = g.players.p2!.zones.hand.length;
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: frogs }));
-    const choice = choosing(g)!;
-    expect(choice.cardChoice!.options).toEqual([big]);
-    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [big] }));
+    // Une cible facultative par adversaire, choisie quand la capacité part sur la pile.
+    const trig = g.stack.map((id) => g.cards[id]!).find((x) => x.ability?.needsTargets)!;
+    expect(refuse(g, "p1", { type: "chooseTargets", cardId: trig.instanceId, targets: [{ kind: "card", id: small }] })).toMatch(/cible/i);
+    const twoOnSame = [{ kind: "card" as const, id: big }, { kind: "card" as const, id: big }];
+    expect(refuse(g, "p1", { type: "chooseTargets", cardId: trig.instanceId, targets: twoOnSame })).toBeTruthy();
+    g = resolveAll(act(g, "p1", { type: "chooseTargets", cardId: trig.instanceId, targets: [{ kind: "card", id: big }] }));
     expect(g.cards[big]!.zone).toBe("exile");
     expect(g.cards[small]!.zone).toBe("battlefield");
     expect(g.players.p2!.zones.hand.length).toBe(hand + 1);
+  });
+
+  it("King Solomon's Frogs : une cible chez chaque adversaire, chacun pioche", () => {
+    let g = toMain(newTestGame(3));
+    const big = (n: string) => fakeCard(n, { typeLine: "Creature — Bear", manaValue: 4, power: "4", toughness: "4" });
+    let a: string, b: string, frogs: string;
+    [g, a] = put(g, "p2", big("A"));
+    [g, b] = put(g, "p3", big("B"));
+    [g, frogs] = inHand(g, "p1", real("King Solomon's Frogs"));
+    g = mana(g, "p1", "CCCW");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: frogs }));
+    const trig = g.stack.map((id) => g.cards[id]!).find((x) => x.ability?.needsTargets)!;
+    const h2 = g.players.p2!.zones.hand.length;
+    const h3 = g.players.p3!.zones.hand.length;
+    g = resolveAll(act(g, "p1", { type: "chooseTargets", cardId: trig.instanceId, targets: [{ kind: "card", id: a }, { kind: "card", id: b }] }));
+    expect(g.cards[a]!.zone).toBe("exile");
+    expect(g.cards[b]!.zone).toBe("exile");
+    expect(g.players.p2!.zones.hand.length).toBe(h2 + 1);
+    expect(g.players.p3!.zones.hand.length).toBe(h3 + 1);
   });
 
   it("Fight for the Throne : marqueur, combat, et monarque si la créature adverse meurt (avec ton commandant)", () => {
