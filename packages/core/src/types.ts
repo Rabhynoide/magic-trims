@@ -240,6 +240,8 @@ export interface CardInstance {
     caster?: PlayerId;
     /** Présage : à lancer pour ce coût à un tour ultérieur à `turn` (sans limite de durée). */
     foretell?: string;
+    /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */
+    alone?: boolean;
   };
   /** Lancé depuis l'exil après avoir été présagé (« If this spell was foretold »). */
   foretold?: boolean;
@@ -352,6 +354,8 @@ export interface PlayerState {
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
   /** Sorts lancés ce tour (Moderation…). */
   spellsCast?: { turn: number; count: number };
+  /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */
+  noMoreSpellsTurn?: number;
   /** Sorts lancés ce tour, dans l'ordre (« your first noncreature spell each turn », Esper Sentinel). */
   castHistory?: { turn: number; spells: CastRecord[] };
   /** Noms des sorts lancés pendant la partie (Approach of the Second Sun). */

@@ -110,6 +110,8 @@ export type GameAction =
       targets?: Target[];
       /** Le permanent sacrifié pour le coût (« Sacrifice a creature »). */
       sacrifice?: CardInstanceId;
+      /** Les autres permanents sacrifiés quand le coût en demande plusieurs (« Sacrifice two artifacts »). */
+      sacrifices?: CardInstanceId[];
       /** Les cartes de son cimetière exilées pour le coût (Kethis). */
       exile?: CardInstanceId[];
       /** Équipage : les créatures engagées pour piloter le Véhicule. */

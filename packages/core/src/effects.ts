@@ -60,12 +60,14 @@ export interface GraveyardFilter {
   subtype?: string;
   /** « legendary card » (Kethis). */
   legendary?: boolean;
+  /** « permanent card » / « nonland permanent card » : seulement pour le libellé (les types sont déjà développés). */
+  permanent?: "any" | "nonland";
 }
 
 /** « carte de créature (valeur de mana 3 ou moins) de ton cimetière ». */
 export function graveyardLabel(f: GraveyardFilter): string {
   const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel" };
-  const type = f.subtype ? ` ${f.subtype}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
+  const type = f.subtype ? ` ${f.subtype}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : "";
   return `carte${f.legendary ? " légendaire" : ""}${type}${mv} ${f.whose === "you" ? "de ton cimetière" : "d'un cimetière"}`;
 }
@@ -73,18 +75,29 @@ export function graveyardLabel(f: GraveyardFilter): string {
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
 function parseGraveyardTarget(text: string): GraveyardFilter | null {
   const sub = /^(another )?target ([A-Z][a-z]+) card from (your|a) graveyard$/.exec(text.trim());
-  if (sub && !/^(Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery)$/.test(sub[2]!)) {
+  if (sub && !/^(Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Permanent)$/.test(sub[2]!)) {
     return { types: [], subtype: sub[2]!, whose: sub[3]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}) };
   }
-  const m = /^(another )?target ((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?: or (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))* )?card(?: with mana value (\d+) or less)? from (your|a) graveyard$/i.exec(text.trim());
+  // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
+  const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent";
+  const m = new RegExp(`^(another )?target (legendary )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less)? (?:from|in) (your|a) graveyard$`, "i").exec(text.trim());
   if (!m) return null;
+  let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
+  const permanent = types.includes("permanent");
+  if (permanent) types = [...new Set(types.flatMap((t) => (t === "permanent" ? PERMANENT_TYPES : [t])))];
+  if (m[3]) types = types.filter((t) => t !== "land");
+  if (m[3] && types.length === 0) return null;
   return {
-    types: (m[2] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean),
-    ...(m[3] ? { maxManaValue: parseInt(m[3], 10) } : {}),
-    whose: m[4]!.toLowerCase() === "your" ? "you" : "any",
+    types,
+    ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
+    whose: m[6]!.toLowerCase() === "your" ? "you" : "any",
     ...(m[1] ? { another: true } : {}),
-  };
+    ...(m[2] ? { legendary: true } : {}),
+    ...(permanent ? { permanent: m[3] ? "nonland" : "any" } : {}),
+  } as GraveyardFilter;
 }
+
+const PERMANENT_TYPES = ["artifact", "creature", "enchantment", "land", "planeswalker", "battle"];
 
 export interface PermanentFilter {
   /** Au moins un de ces types (vide : n'importe quel permanent). */
@@ -199,6 +212,8 @@ type EffectBase =
   | { type: "returnCards"; count: number | "X"; chosenType?: boolean; allIfForetold?: boolean; sacrificeAtEnd?: boolean }
   /** Horde of Notions : la carte ciblée du cimetière se joue gratuitement ce tour-ci. */
   | { type: "playFromGraveyard"; target: number }
+  /** Conduit of Worlds : lancer la carte ciblée de son cimetière si aucun sort n'a été lancé ce tour ; plus aucun sort ensuite. */
+  | { type: "castFromGraveyardAlone"; target: number }
   /**
    * Kethis : « Until end of turn, each legendary card in your graveyard gains "You may play this card from your graveyard." »
    * Les cartes du filtre présentes au cimetière à la résolution peuvent être jouées (`lands`) ou lancées depuis le cimetière ce tour-ci.
@@ -349,7 +364,8 @@ type EffectBase =
   /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */
   | { type: "manaBonus"; subtype: string; mana: string }
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
-  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" }
+  /** `finality` : avec un marqueur de finalité (s'il devait aller au cimetière, il est exilé à la place). */
+  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop"; finality?: boolean }
   /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */
   /**
    * `types` : au moins un de ces types ou sous-types (« Forest or Island ») ; `basic` : terrain de base ;
@@ -611,11 +627,12 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
       { type: "gainControl", permanent: "self", player: "event" },
     ];
   }
-  if ((m = /^(?:return|put) (.+? from (?:your|a) graveyard) (?:to|onto|on top of) (the battlefield|your hand|your library)(?: under your control)?$/i.exec(s))) {
+  // Shuri's Fabricator : « … to the battlefield with a finality counter on it ».
+  if ((m = /^(?:return|put) (.+? from (?:your|a) graveyard) (?:to|onto|on top of) (the battlefield|your hand|your library)(?: under your control)?( with a finality counter on it)?$/i.exec(s))) {
     const filter = parseGraveyardTarget(m[1]!);
-    if (filter) {
-      const to = /hand/i.test(m[2]!) ? "hand" : /library/i.test(m[2]!) ? "libraryTop" : "battlefield";
-      return [{ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to }];
+    const to = /hand/i.test(m[2]!) ? "hand" : /library/i.test(m[2]!) ? "libraryTop" : "battlefield";
+    if (filter && (!m[3] || to === "battlefield")) {
+      return [{ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to, ...(m[3] ? { finality: true } : {}) }];
     }
   }
   if ((m = /^(?:you )?draw that many cards$/i.exec(s))) return [{ type: "draw", who: "you", count: "event" }];
@@ -1548,6 +1565,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).haste = true;
     } else if (/^sacrifice it at the beginning of the next end step$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {
       (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).sacrificeAtEnd = true;
+    } else if (
+      (m = /^choose (target .+ card in your graveyard)$/i.exec(s)) &&
+      parseGraveyardTarget(m[1]!) &&
+      /^if you haven't cast a spell this turn, you may cast that card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+      /^if you do, you can't cast additional spells this turn\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+    ) {
+      // Conduit of Worlds : la carte se lance (en payant son coût) si aucun sort n'a été lancé ce tour, et ce sera le seul.
+      const filter = parseGraveyardTarget(m[1]!)!;
+      result.effects.push({ type: "castFromGraveyardAlone", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+      followUps.push(/^if you haven't cast a spell this turn, you may cast that card$/i, /^if you do, you can't cast additional spells this turn$/i);
     } else if ((m = /^you may play (target \w+ card from your graveyard) without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
       const filter = parseGraveyardTarget(m[1]!)!;
       result.effects.push({ type: "playFromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
