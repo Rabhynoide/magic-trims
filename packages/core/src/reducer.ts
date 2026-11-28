@@ -45,6 +45,8 @@ import {
   type TokenSpec,
   graveyardLabel,
   type CopyExcept,
+  type DigPick,
+  typeLineMatches,
 } from "./effects.js";
 import { abilitiesOf, colorsOfCost, manaValueOfCost, triggerConditionHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import {
@@ -2925,6 +2927,42 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (effect.treasurePerRest) createNamedTokens(g, caster, "Treasure", rest.length, false);
         break;
       }
+      case "digPicks": {
+        const looked = caster.zones.library.slice(0, effect.count);
+        const taken: string[] = [];
+        for (const [k, pick] of effect.picks.entries()) {
+          for (const id of (source.choices?.[digPickKey(effects.indexOf(effect), k)] ?? []).filter((id) => looked.includes(id) && !taken.includes(id))) {
+            taken.push(id);
+            const name = cardName(g, g.cards[id]!);
+            if (pick.to === "hand") {
+              moveCardTo(g, id, "hand", "top");
+              log(g, null, `${caster.name} met ${name} dans sa main.`);
+            } else {
+              const c = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, tapped: !!pick.tapped });
+              if (pick.counter) c.counters[pick.counter] = (c.counters[pick.counter] ?? 0) + 1;
+              log(g, null, `${caster.name} met ${name} sur le champ de bataille${pick.tapped ? " engagé(e)" : ""}${pick.counter ? ` avec un marqueur ${pick.counter}` : ""}.`);
+            }
+          }
+        }
+        const rest = looked.filter((id) => !taken.includes(id));
+        if (effect.rest === "bottom") {
+          g.rngState = shuffleInPlace(rest, g.rngState);
+          for (const id of rest) moveCardTo(g, id, "library", "bottom");
+        } else {
+          for (const id of rest) moveCardTo(g, id, "graveyard", "top");
+        }
+        const where = effect.rest === "bottom" ? "au-dessous de sa bibliothèque" : "au cimetière";
+        log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${taken.length} et met le reste ${where}.`);
+        break;
+      }
+      case "takeMilled": {
+        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
+        for (const id of chosen) {
+          moveCardTo(g, id, "hand", "top");
+          log(g, null, `${caster.name} reprend ${cardName(g, g.cards[id]!)} parmi les cartes meulées.`);
+        }
+        break;
+      }
       case "exileTopEachCastFree": {
         const exiled: string[] = [];
         for (const pid of g.turnOrder) {
@@ -2957,8 +2995,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (!top) break;
         const name = cardName(g, g.cards[top]!);
         if ((source.choices?.[effects.indexOf(effect)] ?? []).includes(top)) {
-          moveCardTo(g, top, "battlefield", "top", { controllerId: caster.id, tapped: true });
-          log(g, null, `${caster.name} met ${name} sur le champ de bataille engagé.`);
+          moveCardTo(g, top, "battlefield", "top", { controllerId: caster.id, tapped: !effect.permanent });
+          log(g, null, `${caster.name} met ${name} sur le champ de bataille${effect.permanent ? "" : " engagé"}.`);
         } else {
           moveCardTo(g, top, "hand", "top");
           log(g, null, `${caster.name} met la carte du dessus de sa bibliothèque dans sa main.`);
@@ -3267,6 +3305,31 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
   return true;
 }
 
+/** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
+const digPickKey = (index: number, k: number) => -(1000 + index * 10 + k);
+
+const TYPE_FR: Record<string, string> = {
+  artifact: "artefact",
+  creature: "créature",
+  enchantment: "enchantement",
+  land: "terrain",
+  instant: "éphémère",
+  sorcery: "rituel",
+  planeswalker: "planeswalker",
+  permanent: "permanent",
+  battle: "bataille",
+  legendary: "légendaire",
+  basic: "de base",
+  nonland: "non-terrain",
+  noncreature: "non-créature",
+};
+const typeFr = (t: string) => t.split(" ").map((w) => TYPE_FR[w] ?? w).join(" ");
+
+function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
+  const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${pick.counter}` : ""}`;
+  return `Tu peux choisir une carte (${pick.types.map(typeFr).join(" ou ")}) à mettre ${where} (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
+}
+
 /**
  * Un effet qui demande de choisir des cartes (recherche dans la bibliothèque,
  * carte d'une main révélée) : la résolution attend le choix du contrôleur.
@@ -3461,12 +3524,20 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     if (effect.type === "topLandOrHand") {
       const top = controller.zones.library[0];
       const data = top ? g.cardData[g.cards[top]!.cardId] : undefined;
-      if (!top || !/\bLand\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) {
+      if (!top || !typeLineMatches(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", [effect.permanent ? "permanent" : "land"])) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
       addRevealed(g.cards[top]!, [controller.id]);
-      card.cardChoice = { index, options: [top], min: 0, max: 1, label: `Choisis ${data?.name ?? "le terrain"} pour le mettre sur le champ de bataille engagé (sinon il va dans ta main)` };
+      card.cardChoice = {
+        index,
+        options: [top],
+        min: 0,
+        max: 1,
+        label: effect.permanent
+          ? `Choisis ${data?.name ?? "la carte"} pour la mettre sur le champ de bataille (sinon elle va dans ta main)`
+          : `Choisis ${data?.name ?? "le terrain"} pour le mettre sur le champ de bataille engagé (sinon il va dans ta main)`,
+      };
       return true;
     }
     // Stock Up, Dihada −3 : les cartes à prendre parmi celles du dessus.
@@ -3483,6 +3554,42 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const what = effect.legendary ? "carte(s) légendaire(s)" : plural(max, "carte");
       const rest = effect.rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière";
       card.cardChoice = { index, options, min, max, label: effect.take === "any" ? `Choisis les ${what} à mettre dans ta main (le reste va ${rest})` : `Choisis ${what} à mettre dans ta main (le reste va ${rest})` };
+      return true;
+    }
+    // Ingenious Smith, Wakanda Forever! : chaque prise est un choix facultatif d'une carte parmi celles du dessus.
+    if (effect.type === "digPicks") {
+      const looked = controller.zones.library.slice(0, effect.count);
+      for (const id of looked) addRevealed(g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
+      let asked = false;
+      for (const [k, pick] of effect.picks.entries()) {
+        const key = digPickKey(index, k);
+        if (card.choices?.[key]) continue;
+        const taken = effect.picks.slice(0, k).flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []);
+        const options = looked.filter((id) => !taken.includes(id) && typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types));
+        if (options.length === 0) {
+          card.choices = { ...(card.choices ?? {}), [key]: [] };
+          continue;
+        }
+        card.cardChoice = { index: key, options, min: 0, max: 1, label: digPickLabel(pick, effect.rest) };
+        asked = true;
+        break;
+      }
+      if (asked) return true;
+      card.choices = { ...(card.choices ?? {}), [index]: effect.picks.flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []) };
+      continue;
+    }
+    // T'Chaka : les cartes qui vont être meulées par l'effet précédent ; une du bon type peut revenir en main.
+    if (effect.type === "takeMilled") {
+      const mill = effects[index - 1];
+      const n = mill?.type === "mill" && mill.who === "you" && typeof mill.count === "number" ? mill.count : 0;
+      const milled = controller.zones.library.slice(0, n);
+      for (const id of milled) addRevealed(g.cards[id]!, g.turnOrder);
+      const options = milled.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées à remettre dans ta main` };
       return true;
     }
     // Cream of the Crop : une des X cartes du dessus reste dessus.

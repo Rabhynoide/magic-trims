@@ -289,8 +289,19 @@ type EffectBase =
   | { type: "exileTopEachCastFree" }
   /** Annihilateur : le joueur que la créature attaque sacrifie des permanents de son choix. */
   | { type: "defenderSacrifices"; count: number }
-  /** Risen Reef : la carte du dessus, sur le champ de bataille engagée si c'est un terrain (au choix), sinon en main. */
-  | { type: "topLandOrHand" }
+  /**
+   * Ingenious Smith, Wakanda Forever! : regarder (ou révéler) les N cartes du dessus, puis pour chaque
+   * prise (facultative, une carte au plus) en mettre une du type demandé en main ou sur le champ de
+   * bataille (avec un marqueur éventuel), le reste dessous ou au cimetière.
+   */
+  | { type: "digPicks"; count: number; reveal: boolean; picks: DigPick[]; rest: "bottom" | "graveyard" }
+  /** T'Chaka : après une meule, une carte du type demandé parmi les cartes meulées peut aller en main. */
+  | { type: "takeMilled"; types: string[] }
+  /**
+   * Risen Reef : la carte du dessus, sur le champ de bataille engagée si c'est un terrain (au choix), sinon en main ;
+   * `permanent` (N'Yami-Class Mother Ship) : n'importe quelle carte de permanent, sur le champ de bataille dégagée.
+   */
+  | { type: "topLandOrHand"; permanent?: boolean }
   /** Cream of the Crop : regarder les X cartes du dessus (X : force de la créature arrivée), en garder une dessus, le reste dessous. */
   | { type: "lookTopKeepOne" }
   /** Selvala : le contrôleur de la créature arrivée pioche si sa force est la plus grande. */
@@ -467,6 +478,65 @@ const NUMBERS: Record<string, number> = {
   ten: 10,
 };
 const NUM = "(a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\\d+)";
+
+/** Une prise parmi les cartes regardées : les types acceptés (« legendary creature », « permanent »…), et où elle va. */
+export interface DigPick {
+  types: string[];
+  to: "hand" | "battlefield";
+  tapped?: boolean;
+  /** « with an indestructible counter on it » */
+  counter?: string;
+}
+
+const CARD_TYPE_WORD = "(?:legendary |nonland |basic |noncreature )?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle|nonland)";
+/** « artifact », « creature or land », « artifact, creature, or land » */
+const CARD_TYPE_LIST = `(${CARD_TYPE_WORD}(?:(?:,| or|, or) ${CARD_TYPE_WORD})*)`;
+const cardTypeList = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/,? or |, /)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+/** La ligne de type correspond-elle à l'un des types (« permanent », « nonland », « legendary creature ») ? */
+export function typeLineMatches(typeLine: string, types: string[]): boolean {
+  const line = typeLine.toLowerCase();
+  return (
+    types.length === 0 ||
+    types.some((t) =>
+      t.split(" ").every((w) =>
+        w === "permanent"
+          ? !/\b(?:instant|sorcery)\b/.test(line)
+          : w.startsWith("non")
+            ? !new RegExp(`\\b${w.slice(3)}\\b`).test(line)
+            : new RegExp(`\\b${w}\\b`).test(line),
+      ),
+    )
+  );
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Les phrases qui suivent « look at the top N cards of your library » : des prises facultatives
+ * (« You may reveal an artifact card from among them and put it into your hand »), puis « Put the rest … ».
+ */
+function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number } | null {
+  const picks: DigPick[] = [];
+  let i = 0;
+  for (; i < next.length; i++) {
+    const s = next[i]!.replace(/\.$/, "");
+    const m = new RegExp(
+      `^you may (?:reveal|put) an? ${CARD_TYPE_LIST} card from among them (?:and put it )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
+      "i",
+    ).exec(s);
+    if (!m) break;
+    picks.push({ types: cardTypeList(m[1]!), to: /hand/i.test(m[2]!) ? "hand" : "battlefield", ...(m[3] ? { tapped: true } : {}), ...(m[4] ? { counter: m[4].toLowerCase() } : {}) });
+  }
+  const rest = /^put the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\.?$/i.exec(next[i] ?? "");
+  if (picks.length === 0 || !rest) return null;
+  return { picks, rest: /graveyard/i.test(rest[1]!) ? "graveyard" : "bottom", used: i + 1 };
+}
 
 function amount(word: string): Amount {
   const w = word.toLowerCase();
@@ -677,6 +747,8 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
+  // « Mill three cards. » : c'est vous qui meulez.
+  if ((m = new RegExp(`^mill ${NUM} cards?$`, "i").exec(s))) return [{ type: "mill", who: "you", count: amount(m[1]!) }];
   if ((m = new RegExp(`^(target player|each opponent|you) mills? ${NUM} cards?$`, "i").exec(s))) {
     const w = m[1]!.toLowerCase();
     const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : { target: target({ label: "joueur", player: true }) };
@@ -1171,6 +1243,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     let m: RegExpExecArray | null;
     let dig: RegExpExecArray | null;
+    let picked: ReturnType<typeof parseDigPicks>;
     // Métal (« Metalcraft — If you control three or more artifacts, … ») : la condition est lue juste après.
     s = s.replace(/^metalcraft — (?=if you control )/i, "");
     // Shuri : « Then if you control six or more artifacts, … » ; « draw a card if you control three or more artifacts ».
@@ -1650,6 +1723,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "graveyardToBottom", who: { target: target({ label: "joueur", player: true, ...(m[1] ? { upTo: true } : {}) }) } });
     } else if ((m = /^its controller creates (.+)$/i.exec(s)) && parseToken(m[1]!.replace(/^an? /i, "")) && result.targets.length > 0) {
       result.effects.push({ type: "tokenForController", target: result.targets.length - 1, token: parseToken(m[1]!.replace(/^an? /i, ""))! });
+    } else if (
+      (m = new RegExp(`^(look at|reveal) the top ${NUM} cards of your library$`, "i").exec(s)) &&
+      typeof amount(m[2]!) === "number" &&
+      (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))
+    ) {
+      // Ingenious Smith, Wakanda Forever! : des prises facultatives d'un type donné, le reste dessous ou au cimetière.
+      result.effects.push({ type: "digPicks", count: amount(m[2]!) as number, reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest });
+      for (const used of sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 1 + picked.used)) {
+        followUps.push(new RegExp(`^${escapeRe(used.replace(/\.$/, ""))}$`, "i"));
+      }
+    } else if (
+      (m = new RegExp(`^you may put an? ${CARD_TYPE_LIST} card from among the milled cards into your hand$`, "i").exec(s)) &&
+      result.effects.at(-1)?.type === "mill"
+    ) {
+      // T'Chaka : « mill three cards, then you may put an artifact or land card from among the milled cards into your hand ».
+      result.effects.push({ type: "takeMilled", types: cardTypeList(m[1]!) });
     } else if (
       (m = new RegExp(`^(look at|reveal) the top ${NUM} cards of your library$`, "i").exec(s)) &&
       (dig = new RegExp(`^put (${NUM}|any number) of (them|legendary cards from among them) into your hand and the rest (on the bottom of your library in (?:any|a random) order|into your graveyard)\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))

@@ -718,9 +718,14 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
 }
 
 /** Ce que les autres permanents donnent à cette créature : mots-clés (minuscules) et bonus. */
+/** Les marqueurs qui donnent leur mot-clé (règle 122.1b). */
+const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance"]);
+
 export function grantedTo(g: GameState, card: CardInstance): { keywords: string[]; power: number; toughness: number } {
   const out = { keywords: [...(card.grants ?? []), ...(card.grantsUntil ?? []).flatMap((x) => x.keywords)], power: 0, toughness: 0 };
   if (card.zone !== "battlefield") return out;
+  // Marqueurs de mot-clé (« with an indestructible counter on it ») : la créature a ce mot-clé.
+  for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && KEYWORD_COUNTERS.has(kind)) out.keywords.push(kind);
   for (const other of battlefield(g)) {
     for (const s of staticsOf(g, other)) {
       const applies =

@@ -83,8 +83,8 @@ describe("Wakanda : conditions liées au commandant", () => {
     for (const name of ["Loyal Guardian", "W'Kabi, Shield of the Nation", "Hatut Zeraze Strike Force"]) {
       expect(cardSupport(real(name)).level, name).toBe("full");
     }
-    // Ancestral Communion : la copie est gérée ; le retour depuis le cimetière reste à faire (famille cimetière).
-    expect(cardSupport(real("Ancestral Communion")).unknown).toEqual(["Return target permanent card from your graveyard to your hand."]);
+    // Ancestral Communion : la copie (ce lot) et le retour depuis le cimetière (famille cimetière).
+    expect(cardSupport(real("Ancestral Communion")).level).toBe("full");
   });
 
   it("Loyal Guardian (Lieutenant) : un marqueur sur chaque créature au début du combat, seulement avec le commandant", () => {
