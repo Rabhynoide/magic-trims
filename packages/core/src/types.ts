@@ -262,6 +262,8 @@ export interface CardInstance {
   exiledWith?: CardInstanceId;
   /** Palace Jailer : exilée jusqu'à ce qu'un adversaire de ce joueur devienne le monarque. */
   exiledUntilMonarch?: PlayerId;
+  /** Cosima exilée en voyage : nombre de marqueurs voyage. */
+  voyage?: number;
   /** Exilée « jusqu'à ce que la source quitte le champ de bataille » (Mysterious Limousine) : l'identifiant de la source. */
   exiledUntilLeaves?: CardInstanceId;
   /** Hors phase avec le permanent auquel elle est attachée (règle 702.26g) : revient avec lui, pas seule. */

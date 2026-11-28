@@ -205,6 +205,8 @@ export type Who = "you" | "opponents" | "all" | "event" | { target: number } | {
 /** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
 export type Effect = EffectBase & {
   ifControls?: { filter: PermanentFilter; atLeast: number };
+  /** « if there are fifteen or more artifact cards in your graveyard » (Mirrodin Besieged). */
+  ifGraveyard?: { types: string[]; atLeast: number };
   /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
   ifSelfNoCounters?: string;
   /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */
@@ -310,6 +312,12 @@ type EffectBase =
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
   | { type: "manifest"; who: Who }
+  /** Cosima : s'exiler pour voyager (`voyage` à 0). */
+  | { type: "voyageStart" }
+  /** Cosima, terrain arrivé pendant le voyage : accepter = un marqueur voyage ; refuser = retour avec X marqueurs +1/+1 et X cartes. */
+  | { type: "voyage" }
+  /** Tezzeret : « You get an emblem with "…" » (une carte « Emblem » en zone de commandement, ses capacités se lisent comme celles d'un permanent). */
+  | { type: "emblem"; text: string }
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
   | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; forOpponents?: boolean; attacking?: boolean; exileEndOfCombat?: boolean }
   | { type: "counter"; target: number }
@@ -471,6 +479,8 @@ type EffectBase =
   /** « If you have 40 or more life, you win the game. » */
   | { type: "winIf"; life?: number; handExactly?: number }
   | { type: "loseGame" }
+  /** « target opponent loses the game » (Mirrodin Besieged). */
+  | { type: "targetLoses"; target: number }
   /** « You lose life equal to that permanent's mana value. » (valeur de mana de la cible n° `target`) */
   | { type: "loseLifeManaValue"; target: number }
   /** Peer into the Abyss : piocher la moitié de sa bibliothèque et perdre la moitié de ses PV (arrondi au supérieur). */
@@ -1047,6 +1057,12 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     return [{ type: "winIf", handExactly: n }];
   }
   if (/^you lose the game$/i.test(s)) return [{ type: "loseGame" }];
+  const lose = /^(?:then )?if there are (\w+) or more (artifact|creature|land|instant|sorcery|enchantment) cards in your graveyard, target (opponent|player) loses the game$/i.exec(s);
+  const loseN = lose ? (lose[1]!.toLowerCase() === "fifteen" ? 15 : NUMBER_WORDS[lose[1]!.toLowerCase()]) : undefined;
+  if (lose && loseN) {
+    const t = target(playerTarget(`target ${lose[3]!.toLowerCase()}`));
+    return [{ type: "targetLoses", target: t, ifGraveyard: { types: [lose[2]!.toLowerCase()], atLeast: loseN } }];
+  }
   if ((m = new RegExp(`^each opponent creates ${NUM} (tapped )?(.+)$`, "i").exec(s))) {
     const token = parseToken(m[3]!);
     if (token) return [{ type: "token", count: amount(m[1]!), token, tapped: !!m[2], forOpponents: true }];
@@ -1058,6 +1074,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = new RegExp(`^its controller draws ${NUM} cards?$`, "i").exec(s)) && lastTarget() >= 0) {
     return [{ type: "draw", who: { controllerOf: lastTarget() }, count: amount(m[1]!) }];
   }
+  if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.` }];
   // Reality Shift : manifester le dessus de sa bibliothèque.
   if ((m = /^(its controller|you) manifests? the top card of (?:their|your) library$/i.exec(s))) {
     if (/^its controller$/i.test(m[1]!)) return lastTarget() >= 0 ? [{ type: "manifest", who: { controllerOf: lastTarget() } }] : null;
