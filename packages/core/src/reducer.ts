@@ -1,4 +1,5 @@
 import type { ActionEnvelope, GameAction } from "./actions.js";
+import { classLevelText, isClassText } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -88,6 +89,9 @@ import {
   sharesCreatureType,
   legendRuleApplies,
   enterAsCopyOf,
+  crewCost,
+  crewPower,
+  abilityCostReduction,
 } from "./statics.js";
 import { canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
@@ -539,7 +543,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, alternative, chapter, evoke, evokeExile, chosenType, modes }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, alternative, chapter, evoke, evokeExile, chosenType, modes, improvise }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -598,10 +602,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     const chosen = targets ?? [];
     if (effects && effects.targets.length > 0) {
-      if (chosen.length !== effects.targets.length) {
+      // « up to one target » (ou « Choose a Dwarf » sans Nain) : les dernières cibles facultatives peuvent manquer.
+      if (chosen.length !== effects.targets.length && !(chosen.length >= requiredTargets(effects.targets) && chosen.length < effects.targets.length)) {
         throw new ActionError(`Choisis ${effects.targets.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
       }
       effects.targets.forEach((spec, i) => {
+        if (chosen[i] === undefined) return;
         if (!isLegalTarget(g, spec, chosen[i]!, actor.id, card.instanceId)) {
           throw new ActionError(`Cible invalide : il faut ${spec.label === "n'importe quelle cible" ? "une créature, un planeswalker ou un joueur" : `un(e) ${spec.label}`}.`);
         }
@@ -655,7 +661,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const lifeX = effects?.payLifeX ? xValue : 0;
     if (effects?.payLifeX && x === undefined) throw new ActionError(`Choisis X, les PV à payer pour lancer ${name}.`);
     if (lifeX > actor.life) throw new ActionError(`Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
-    const payment = payMana(g, actor, paidCost, effects?.payLifeX ? 0 : xValue, tax - reduction, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText });
+    // Improvise : chaque artefact engagé paie {1} du coût générique.
+    const improvised = improviseCards(g, actor, card, faceData?.oracleText ?? data.oracleText, improvise ?? [], paidCost, xValue);
+    for (const c of improvised) c.tapped = true;
+    if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
+    const payment = payMana(g, actor, paidCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText });
     if (lifeX > 0) payLife(g, actor, lifeX);
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
@@ -1352,6 +1362,8 @@ export function moveCardTo(
       emit(g, { type: "lore", cardId: card.instanceId, from: start - 1, to: start });
     }
     delete card.chapter;
+    // Une Classe arrive au niveau 1 : seules les capacités de ce niveau comptent.
+    if (!card.faceDown && g.settings.enforceRules && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown && g.settings.enforceRules) {
       for (const { counter, count } of entersWithCounters(data, card.faceIndex)) {
@@ -1397,6 +1409,9 @@ export function moveCardTo(
     delete card.deathtouched;
     delete card.ptBoost;
     delete card.crewed;
+    delete card.crewedBy;
+    delete card.tempCopyRevert;
+    delete card.animated;
     delete card.grants;
     delete card.grantsUntil;
     delete card.grantedTriggers;
@@ -2288,7 +2303,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
     const toughness = token.toughness === "X" ? String(x) : token.toughness;
     const kind = token.subtypes.join(" ") || "Créature";
     const name = token.name ?? kind;
-    const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}:${token.artifact ? "a" : ""}${token.legendary ? ":l" : ""}`;
+    const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.legendary ? ":l" : ""}`;
     g.cardData[id] ??= {
       id,
       oracleId: id,
@@ -2296,7 +2311,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       manaCost: "",
       manaValue: 0,
       typeLine: `${token.legendary ? "Legendary " : ""}Token ${token.artifact ? "Artifact " : ""}Creature — ${kind}`,
-      oracleText: token.keywords.join(", "),
+      oracleText: [token.keywords.join(", "), ...(token.abilities ?? [])].filter(Boolean).join("\n"),
       colors: token.colors,
       colorIdentity: token.colors,
       keywords: token.keywords,
@@ -2333,6 +2348,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       if (!back || !hasCreatureType(g, back, effect.ifTargetIs.subtype)) continue;
     }
     if (effect.ifControls && controlledMatching(effect.ifControls.filter).length < effect.ifControls.atLeast) continue;
+    if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     switch (effect.type) {
@@ -2514,6 +2530,30 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const entered = moveCardTo(g, hit, "battlefield", "top", { controllerId: caster.id });
           log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} et met ${cardName(g, entered)} sur le champ de bataille.`);
         } else log(g, null, `${caster.name} révèle toute sa bibliothèque sans trouver de créature du même type.`);
+        const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
+        g.rngState = shuffleInPlace(rest, g.rngState);
+        for (const x of rest) moveCardTo(g, x, "library", "bottom");
+        break;
+      }
+      case "revealUntil": {
+        const revealed: CardInstanceId[] = [];
+        let hit: CardInstanceId | undefined;
+        for (const libId of [...caster.zones.library]) {
+          revealed.push(libId);
+          addRevealed(g.cards[libId]!, g.turnOrder);
+          const d = g.cardData[g.cards[libId]!.cardId];
+          const f = d?.faces?.[0] ?? d;
+          const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : false;
+          if (effect.not ? !has : has) {
+            hit = libId;
+            break;
+          }
+        }
+        const kind = effect.types[0]!;
+        if (hit) {
+          const taken = moveCardTo(g, hit, effect.to, "top", { controllerId: caster.id });
+          log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${effect.not ? `une carte non-${kind}` : `une carte de type ${kind}`} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : "arrive sur le champ de bataille"}.`);
+        } else log(g, null, `${caster.name} révèle toute sa bibliothèque sans trouver de carte voulue.`);
         const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
         g.rngState = shuffleInPlace(rest, g.rngState);
         for (const x of rest) moveCardTo(g, x, "library", "bottom");
@@ -3380,11 +3420,50 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         break;
       }
       case "crewed":
-        if (self?.zone === "battlefield" && !self.crewed) {
-          self.crewed = true;
-          log(g, null, `${cardName(g, self)} devient une créature-artefact jusqu'à la fin du tour.`);
+        if (self?.zone === "battlefield") {
+          const first = !self.crewedBy;
+          if (!self.crewed) {
+            self.crewed = true;
+            log(g, null, `${cardName(g, self)} devient une créature-artefact jusqu'à la fin du tour.`);
+          }
+          self.crewedBy = [...new Set([...(self.crewedBy ?? []), ...(ability?.crewIds ?? [])])];
+          emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [], first });
         }
         break;
+      case "classLevel": {
+        // Une Classe monte d'un niveau (le niveau suivant seulement), puis ses capacités de ce niveau se déclenchent.
+        if (!self || self.zone !== "battlefield" || effect.level !== (self.counters["niveau"] ?? 1) + 1) break;
+        setClassLevel(g, self, effect.level);
+        log(g, null, `${cardName(g, self)} monte au niveau ${effect.level}.`);
+        emit(g, { type: "classLevel", cardId: self.instanceId, level: effect.level });
+        break;
+      }
+      case "becomeCopy": {
+        // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
+        const src = card(effect.target);
+        if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield" || src.faceDown) break;
+        const copyId = copyDataWith(g, src.cardId, src.faceIndex, effect.except ?? {});
+        const before = cardName(g, self);
+        self.tempCopyRevert ??= self.cardId;
+        self.copyBaseId ??= self.cardId;
+        self.cardId = copyId;
+        self.faceIndex = 0;
+        log(g, null, `${before} devient une copie de ${cardName(g, src)} jusqu'à la fin du tour.`);
+        break;
+      }
+      case "animate": {
+        const cards = effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!);
+        for (const c of cards) {
+          if (!c || c.zone !== "battlefield" || c.faceDown) continue;
+          const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
+          const base = effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
+          c.animated = { ...c.animated, ...base, ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
+          grantKeywords(c, effect.keywords);
+          const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
+          log(g, null, `${cardName(g, c)} devient une créature-artefact${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+        }
+        break;
+      }
       case "untapSelf":
         if (self?.zone === "battlefield" && self.tapped) {
           untap(g, self);
@@ -3567,6 +3646,14 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
         self.attachedTo = c.instanceId;
         log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
+        break;
+      }
+      case "attachAllEquipment": {
+        const c = card(effect.target);
+        if (!c || c.zone !== "battlefield") break;
+        const equipment = allMatching({ types: [], notTypes: [], controller: "you", subtype: "Equipment" }).filter((e) => e.instanceId !== c.instanceId);
+        for (const e of equipment) e.attachedTo = c.instanceId;
+        if (equipment.length > 0) log(g, null, `${equipment.map((e) => cardName(g, e)).join(", ")} ${equipment.length > 1 ? "sont attachés" : "est attaché"} à ${cardName(g, c)}.`);
         break;
       }
       case "gainControl": {
@@ -4309,7 +4396,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
         const options = Object.values(g.cards)
-          .filter((c) => c.zone === "battlefield" && !c.faceDown && isCreature(g, c) && (!asCopy.yours || c.controllerId === card.controllerId))
+          .filter((c) => c.zone === "battlefield" && !c.faceDown && isCreature(g, c) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
           .map((c) => c.instanceId);
         if (options.length > 0) {
           card.cardChoice = { index: COPY_CHOICE, options, min: 0, max: 1, label: `Choisis la créature que ${name} copie en arrivant (ou aucune)` };
@@ -4319,7 +4406,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       } else if (chosen[0]) {
         const copied = g.cards[chosen[0]];
         if (copied && copied.zone === "battlefield" && !copied.faceDown) {
-          copyDataId = enterCopyData(g, card.cardId, copied.originalCardId ?? copied.cardId, copied.faceIndex, asCopy.keepOthers);
+          copyDataId = enterCopyData(g, card.cardId, copied.originalCardId ?? copied.cardId, copied.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
         }
       }
@@ -4750,8 +4837,12 @@ function activateAbility(
       }
       if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
     }
-    const power = crew.reduce((n, c) => n + Math.max(0, creatureStats(g, c).power), 0);
-    if (power < cost.crew) throw new ActionError(`Équipage ${cost.crew} : il faut engager des créatures de force totale ${cost.crew} ou plus (ici ${power}).`);
+    const power = crew.reduce((n, c) => n + crewPower(g, c, creatureStats(g, c).power), 0);
+    const needed = crewCost(g, card, cost.crew);
+    if (power < needed) throw new ActionError(`Équipage ${needed} : il faut engager des créatures de force totale ${needed} ou plus (ici ${power}).`);
+  }
+  if (cost.removeCounter && (card.counters[cost.removeCounter.kind] ?? 0) < cost.removeCounter.count) {
+    throw new ActionError(`${name} n'a pas assez de marqueurs ${cost.removeCounter.kind}.`);
   }
   const specs = ability.effects.targets;
   if (targets.length !== specs.length && !(targets.length >= requiredTargets(specs) && targets.length < specs.length)) {
@@ -4767,15 +4858,25 @@ function activateAbility(
   const sourceData = g.cardData[card.cardId];
   const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true };
   // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
-  const manaCost = cost.reduction
+  // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
+  const abilityReduction = g.settings.enforceRules && !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
+  const reducedMana = cost.reduction
     ? reduceGenericCost(cost.mana, cost.reduction.amount * actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per, actor.id)).length)
     : cost.mana;
+  const manaCost = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
   const paid = manaCost ? payMana(g, actor, manaCost, 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell) : null;
+  {
+    // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).
+    const seen = actor.activatedTypes?.turn === g.turn.number ? actor.activatedTypes.types : [];
+    const types = ["artifact", "creature", "land", "enchantment", "planeswalker"].filter((t) => new RegExp(`\\b${t}\\b`, "i").test(asSpell.typeLine));
+    actor.activatedTypes = { turn: g.turn.number, types: [...new Set([...seen, ...types])] };
+  }
   if (cost.tap) card.tapped = true;
   for (const c of crew) c.tapped = true;
   for (const c of tapped) c.tapped = true;
   if (cost.life > 0) payLife(g, actor, cost.life);
   if (cost.loyalty !== undefined) setCounter(card, "loyauté", (card.counters["loyauté"] ?? 0) + cost.loyalty);
+  if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - cost.removeCounter.count);
   if (ability.oncePerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   const costParts = [
     paid && paid.spent.length > 0 ? formatMana(paid.spent) : "",
@@ -4797,6 +4898,7 @@ function activateAbility(
     // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
     ...(sacrificed && isCreature(g, sacrificed) ? { sacrificedStats: creatureStats(g, sacrificed) } : {}),
+    ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),
   };
   if (sacrificed) {
     const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));
@@ -5440,10 +5542,11 @@ function applyTransformations(g: GameState): void {
           id: targetId,
           name: b.name ?? base.faces?.[card.faceIndex]?.name ?? base.name,
           typeLine: b.typeLine,
-          oracleText: b.keywords.join(", "),
-          keywords: b.keywords,
-          power: b.power,
-          toughness: b.toughness,
+          // Swift Reconfiguration : un Véhicule qui garde ses capacités, sa force et son endurance.
+          oracleText: b.vehicleCrew ? [base.faces?.[card.faceIndex]?.oracleText ?? base.oracleText, `Crew ${b.vehicleCrew}`].join("\n") : b.keywords.join(", "),
+          keywords: b.vehicleCrew ? base.keywords : b.keywords,
+          power: b.vehicleCrew ? (base.faces?.[card.faceIndex]?.power ?? base.power) : b.power,
+          toughness: b.vehicleCrew ? (base.faces?.[card.faceIndex]?.toughness ?? base.toughness) : b.toughness,
           colors: b.colors ?? base.colors,
           faces: undefined,
         } as CardData;
@@ -5561,7 +5664,8 @@ function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: C
     name: face?.name ?? base.name,
     manaCost: face?.manaCost ?? base.manaCost,
     typeLine,
-    oracleText: face?.oracleText ?? base.oracleText,
+    oracleText: [face?.oracleText ?? base.oracleText, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))].filter(Boolean).join("\n"),
+    keywords: [...new Set([...base.keywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,
     colors: [...new Set([...base.colors, ...(except.colors ?? [])])],
@@ -5570,15 +5674,47 @@ function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: C
   return id;
 }
 
+/** Une Classe prend les données de son niveau : le texte des niveaux atteints (elle redevient elle-même hors du champ de bataille). */
+function setClassLevel(g: GameState, card: CardInstance, level: number): void {
+  const baseId = card.copyBaseId ?? card.cardId;
+  const base = g.cardData[baseId];
+  if (!base) return;
+  const id = `${baseId}#niveau:${level}`;
+  g.cardData[id] ??= { ...base, id, oracleText: classLevelText(base.oracleText, level) };
+  card.copyBaseId ??= card.cardId;
+  card.cardId = id;
+  card.counters["niveau"] = level;
+}
+
+/**
+ * Improvise : les artefacts engagés pour payer le sort. Ils doivent être à son lanceur, dégagés, et
+ * ne pas dépasser le mana générique du coût.
+ */
+function improviseCards(g: GameState, actor: PlayerState, spell: CardInstance, oracleText: string, ids: CardInstanceId[], cost: string, x: number): CardInstance[] {
+  if (ids.length === 0) return [];
+  const name = cardName(g, spell);
+  if (!/^Improvise\b/m.test(oracleText)) throw new ActionError(`${name} n'a pas Improvise.`);
+  const unique = [...new Set(ids)];
+  const cards = unique.map((id) => getCard(g, id));
+  for (const c of cards) {
+    if (c.zone !== "battlefield" || c.controllerId !== actor.id) throw new ActionError("Improvise : il faut engager des artefacts que tu contrôles.");
+    if (!/\bArtifact\b/.test(currentTypeLine(g, c))) throw new ActionError(`${cardName(g, c)} n'est pas un artefact.`);
+    if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+  }
+  const generic = [...cost.matchAll(/\{(\d+)\}/g)].reduce((n, m) => n + parseInt(m[1]!, 10), 0) + x * (cost.match(/\{X\}/g)?.length ?? 0);
+  if (cards.length > generic) throw new ActionError(`Improvise : seulement ${generic} mana générique à payer.`);
+  return cards;
+}
+
 /**
  * Les données d'une créature arrivée en copie d'une autre (Clone) ; avec
  * `keepOthers`, elle garde aussi ses autres capacités (Sakashima).
  */
-function enterCopyData(g: GameState, selfDataId: string, copiedId: string, copiedFace: number, keepOthers: boolean): string {
+function enterCopyData(g: GameState, selfDataId: string, copiedId: string, copiedFace: number, keepOthers: boolean, vehicleCrew?: number): string {
   const copied = g.cardData[copiedId]!;
   const face = copied.faces?.[copiedFace];
-  if (!keepOthers && !face) return copiedId;
-  const id = `${copiedId}#copie:${copiedFace}${keepOthers ? `+${selfDataId}` : ""}`;
+  if (!keepOthers && !face && !vehicleCrew) return copiedId;
+  const id = `${copiedId}#copie:${copiedFace}${keepOthers ? `+${selfDataId}` : ""}${vehicleCrew ? `+vehicule${vehicleCrew}` : ""}`;
   if (g.cardData[id]) return id;
   const self = g.cardData[selfDataId]!;
   const name = face?.name ?? copied.name;
@@ -5594,8 +5730,9 @@ function enterCopyData(g: GameState, selfDataId: string, copiedId: string, copie
     id,
     name,
     manaCost: face?.manaCost ?? copied.manaCost,
-    typeLine: face?.typeLine ?? copied.typeLine,
-    oracleText: [face?.oracleText ?? copied.oracleText, ...others].filter(Boolean).join("\n"),
+    // Imposter Mech : « except it's a Vehicle artifact with crew 3 and it loses all other card types ».
+    typeLine: vehicleCrew ? "Artifact — Vehicle" : (face?.typeLine ?? copied.typeLine),
+    oracleText: [face?.oracleText ?? copied.oracleText, ...others, ...(vehicleCrew ? [`Crew ${vehicleCrew}`] : [])].filter(Boolean).join("\n"),
     power: face?.power ?? copied.power,
     toughness: face?.toughness ?? copied.toughness,
     colors: copied.colors,
@@ -5844,6 +5981,13 @@ function enterStep(g: GameState, step: TurnStep): void {
         delete card.regenerationShield;
         delete card.ptBoost;
         delete card.crewed;
+        delete card.crewedBy;
+        if (card.tempCopyRevert) {
+          card.cardId = card.tempCopyRevert;
+          delete card.tempCopyRevert;
+          if (card.copyBaseId === card.cardId) delete card.copyBaseId;
+        }
+        if (card.animated && !card.animated.forever) delete card.animated;
         delete card.grants;
         delete card.grantedTriggers;
       }

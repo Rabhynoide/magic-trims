@@ -46,6 +46,10 @@ export type TriggerEvent =
   | { type: "targeted"; cardId: CardInstanceId; playerId: PlayerId; spellId: CardInstanceId }
   /** Un permanent engagé se dégage. */
   | { type: "untapped"; cardId: CardInstanceId }
+  /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
+  /** Une Classe monte au niveau `level` (« When this Class becomes level 2 »). */
+  | { type: "classLevel"; cardId: CardInstanceId; level: number }
+  | { type: "crewed"; cardId: CardInstanceId; crewIds: CardInstanceId[]; first: boolean }
   /** Un permanent subit des blessures (Body of Knowledge). */
   | { type: "damaged"; cardId: CardInstanceId; amount: number }
   /** Une créature inflige des blessures de combat à un joueur. */
@@ -118,7 +122,8 @@ export type TriggerCondition =
    * with two or more creatures » (`defender`, `min`).
    */
   /** `commander` : « Whenever you attack with your commander » (W'Kabi) : un de vos commandants fait partie des attaquants. */
-  | { on: "attack"; whose: Whose; defender?: "you"; min?: number; commander?: boolean }
+  /** Prodigy's Prototype : `vehicles` — « Whenever one or more Vehicles you control attack » (au moins un Véhicule parmi les attaquants). */
+  | { on: "attack"; whose: Whose; defender?: "you"; min?: number; commander?: boolean; vehicles?: boolean }
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */
@@ -129,6 +134,9 @@ export type TriggerCondition =
   | { on: "exploits" }
   /** « Whenever ~ becomes untapped ». */
   | { on: "untapped" }
+  /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
+  | { on: "crewed"; first?: boolean }
+  | { on: "classLevel"; level: number }
   /**
    * « Whenever a creature deals combat damage to one of your opponents », « Whenever ~ deals combat damage to a player ».
    * `attached` : « equipped creature », « enchanted creature » (Robe of the Archmagi, Keen Sense) ;
@@ -449,12 +457,15 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
+  if ((m = /^~ becomes level (\d+)$/i.exec(t))) return { on: "classLevel", level: parseInt(m[1]!, 10) };
+  if ((m = /^~ becomes crewed( for the first time each turn)?$/i.exec(t))) return { on: "crewed", ...(m[1] ? { first: true } : {}) };
   if (/^a creature attacks you(?: or a planeswalker you control)?$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you" };
   if ((m = /^a creature with (flying|trample|menace|haste|first strike|deathtouch) attacks you(?: or a planeswalker you control)?$/i.exec(t))) {
     return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you", keyword: m[1]!.toLowerCase() };
   }
   if (/^equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true };
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
+  if (/^one or more vehicles you control attack$/i.test(t)) return { on: "attack", whose: "you", vehicles: true };
   if (/^you attack with your commander$/i.test(t)) return { on: "attack", whose: "you", commander: true };
   if ((m = /^(an opponent|a player) attacks you with (two|three|four|five) or more creatures$/i.exec(t))) {
     return { on: "attack", whose: whose(m[1]!)!, defender: "you", min: NUMBER_WORDS[m[2]!.toLowerCase()]! };
@@ -1064,6 +1075,7 @@ export function conditionMatches(
     case "attackDeclared": {
       if (c.on !== "attack" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (c.commander && !Object.keys(event.attackers).some((id) => g.cards[id]?.isCommander && g.cards[id]!.ownerId === source.controllerId)) return false;
+      if (c.vehicles && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && /\bVehicle\b/.test((g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))) return false;
       const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
@@ -1079,6 +1091,10 @@ export function conditionMatches(
       return c.on === "exploits" && event.cardId === source.instanceId;
     case "untapped":
       return c.on === "untapped" && event.cardId === source.instanceId;
+    case "classLevel":
+      return c.on === "classLevel" && event.cardId === source.instanceId && event.level === c.level;
+    case "crewed":
+      return c.on === "crewed" && event.cardId === source.instanceId && (!c.first || event.first);
     case "damaged":
       return c.on === "damaged" && event.cardId === source.instanceId;
     case "combatDamage":

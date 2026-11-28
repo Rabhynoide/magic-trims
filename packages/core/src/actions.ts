@@ -94,6 +94,8 @@ export type GameAction =
       evokeExile?: CardInstanceId;
       /** « As ~ enters, choose a creature type » : le type choisi (Herald's Horn, Morophon). */
       chosenType?: string;
+      /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
+      improvise?: CardInstanceId[];
       /** Sort modal dont des modes ont des cibles : les modes choisis (les cibles suivent dans `targets`). */
       modes?: number[];
     }

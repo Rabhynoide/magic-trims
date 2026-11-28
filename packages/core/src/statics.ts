@@ -8,7 +8,7 @@
 import { areTeammates } from "./modes.js";
 import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
-import { creatureStats, protectedFrom } from "./combat.js";
+import { creatureStats, isCreature, protectedFrom } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 
 export type StaticAbility =
@@ -57,6 +57,8 @@ export type StaticAbility =
       legendary?: boolean;
       subtypes?: string[];
       colorless?: boolean;
+      /** « The first artifact spell you cast each turn costs {1} less » (Artificer Class) : seulement tant que le joueur n'a lancé aucun sort de ce genre ce tour. */
+      firstEachTurn?: boolean;
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
@@ -74,14 +76,22 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; keywords: string[]; power: number; toughness: number; perCount?: CountSpec }
+  | { kind: "attached"; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
    * permanents qui correspondent à l'un des `filters` ; `player` : mots-clés donnés au contrôleur
    * (Shalai : « You, planeswalkers you control, and other creatures you control have hexproof. »).
    */
-  | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[] }
+  | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; condition?: { count: CountSpec; min: number } }
+  /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
+  /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
+  | { kind: "abilityCostReduction"; type: string; amount: number }
+  /** « Improvise » : les artefacts engagés paient {1} chacun en lançant ce sort. */
+  | { kind: "improvise" }
+  | { kind: "grantCrew"; filter: PermFilter; crew: number }
+  /** Jeton Pilote : « This token crews Vehicles as though its power were 2 greater ». */
+  | { kind: "crewBonus"; amount: number }
   /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
   | { kind: "ptEquals"; count: CountSpec }
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
@@ -175,8 +185,9 @@ export type StaticAbility =
    * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
    * `yours` : « another creature you control » ; `keepOthers` : « except it has ~'s other abilities ».
    */
-  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean }
-  | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string };
+  /** `opponents` : une créature d'un adversaire (Imposter Mech) ; `vehicleCrew` : « except it's a Vehicle artifact with crew 3 and it loses all other card types ». */
+  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number }
+  | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string; /** Swift Reconfiguration : un Véhicule (ses capacités et ses caractéristiques restent) avec cet équipage. */ vehicleCrew?: number };
 
 /** Quels permanents un effet statique touche ou compte (« other legendary creatures you control »). */
 export interface PermFilter {
@@ -199,6 +210,8 @@ export interface PermFilter {
   chosenType?: boolean;
   /** L'une de ces couleurs. */
   colors?: string[];
+  /** « creature and/or Vehicle » (Born to Drive) : ce sous-type convient aussi, sans le type exigé. */
+  orSubtype?: string;
   /** À qui sont les permanents (par rapport au contrôleur de la source). */
   whose: "you" | "opponents" | "all";
 }
@@ -320,7 +333,12 @@ export function parseCount(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
   if (/^cards? in your hand$/i.test(t)) return { kind: "hand" };
-  if (/^cards? exiled with (?:it|~)$/i.test(t)) return { kind: "exiledWith" };
+  if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
+  // Born to Drive : « for each creature and/or Vehicle you control ».
+  if ((m = /^([a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
+    const f = parsePermanentSubject(`${m[1]!} you control`);
+    return f ? { kind: "permanents", filter: { ...f, orSubtype: m[2]! } } : null;
+  }
   // « the number of Elves you control plus the number of Elf cards in your graveyard ».
   const plus = /^(.+?) plus (?:the number of )?(.+)$/i.exec(t);
   if (plus) {
@@ -398,7 +416,23 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
  * Seigneurs : « Legendary creatures you control get +X/+X… », « Horses you control have haste »,
  * « You, planeswalkers you control, and other creatures you control have hexproof ».
  */
-function parseAnthem(l: string): StaticAbility | null {
+function parseAnthem(line: string): StaticAbility | null {
+  // Métal : « Artifacts you control have shroud as long as you control three or more artifacts ».
+  const cond = /^(.+?) as long as you control (\w+) or more (.+)$/i.exec(line);
+  let condition: { count: CountSpec; min: number } | undefined;
+  let l = line;
+  if (cond) {
+    const min = NUMBER_WORDS[cond[2]!.toLowerCase()] ?? parseInt(cond[2]!, 10);
+    const f = parsePermanentSubject(`${cond[3]!} you control`);
+    if (!Number.isFinite(min) || !f) return null;
+    condition = { count: { kind: "permanents", filter: f }, min };
+    l = cond[1]!;
+  }
+  const out = parseAnthemBase(l);
+  return out && condition && out.kind === "anthem" ? { ...out, condition } : condition ? null : out;
+}
+
+function parseAnthemBase(l: string): StaticAbility | null {
   const m = /^(.+? (?:you control|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type)?|you) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
   if (!m) return null;
   const parts = m[1]!.split(/,\s*and\s+|,\s*|\s+and\s+/).filter(Boolean);
@@ -460,19 +494,23 @@ function parseSpellClass(text: string): SpellClass | null {
 
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
 export function parseStaticLine(line: string): StaticAbility | null {
-  const l = line.replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
+  const l = line.replace(/^metalcraft — /i, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
+  if (/^improvise$/i.test(l)) return { kind: "improvise" };
+  if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
+    return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
+  }
   if (/^no more than one creature can attack ~ each combat$/i.test(l)) return { kind: "attackLimitSelf" };
   if ((m = /^(\w+) permanent spells you cast from your hand gain evoke ((?:\{[^}]+\})+) as you cast them$/i.exec(l))) {
     return { kind: "grantEvoke", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]! };
   }
   if (/^players have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSizeAll" };
   if (/^~ enters tapped$/i.test(l)) return { kind: "entersTapped" };
-  if ((m = /^~ enters with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+1\/\+1|-1\/-1) counters? on it$/i.exec(l))) {
+  if ((m = /^~ enters with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+1\/\+1|-1\/-1|charge|time|fade|level|shield|stun|oil|ice|quest) counters? on it$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[1]!.toLowerCase();
-    return { kind: "entersWithCounters", counter: m[2]!, count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
+    return { kind: "entersWithCounters", counter: m[2]!.toLowerCase(), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
   }
   if ((m = /^untap all (.+?) during each other player's untap step$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
@@ -552,8 +590,14 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
   if ((m = /^the "legend rule" doesn't apply to (permanents|tokens) you control$/i.exec(l))) return { kind: "noLegendRule", tokensOnly: m[1]!.toLowerCase() === "tokens" };
-  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control)(, except it has (?:~|[A-Z][\w-]*)'s other abilities)?$/i.exec(l))) {
-    return { kind: "enterAsCopy", yours: !/battlefield/i.test(m[1]!), keepOthers: !!m[2] };
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control|a creature an opponent controls)(, except it has (?:~|[A-Z][\w-]*)'s other abilities|, except it's a vehicle artifact with crew (\d+) and it loses all other card types)?$/i.exec(l))) {
+    return {
+      kind: "enterAsCopy",
+      yours: /you control/i.test(m[1]!),
+      keepOthers: !!m[2] && !m[3],
+      ...(/opponent/i.test(m[1]!) ? { opponents: true } : {}),
+      ...(m[3] ? { vehicleCrew: parseInt(m[3], 10) } : {}),
+    };
   }
   if (/^skip your draw step$/i.test(l)) return { kind: "skipDraw" };
   if (/^creatures you control can't attack$/i.test(l)) return { kind: "creaturesCantAttack" };
@@ -637,12 +681,26 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const x = parseXValue(m[1]!);
     return x ? { kind: "selfCost", amount: 1, x } : null;
   }
+  if ((m = /^the first (.+?) spell you cast each turn costs \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    const filter = parseSpellClass(m[1]!.trim());
+    if (!filter) return null;
+    return { kind: "costReduction", amount: parseInt(m[2]!, 10) * (m[3]!.toLowerCase() === "more" ? -1 : 1), ...filter, firstEachTurn: true };
+  }
   if ((m = /^(.*?)spells (you cast |your opponents cast )?cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const filter = parseSpellClass(m[1]!.trim());
     if (!filter) return null;
     const who = m[2]?.trim().toLowerCase();
     const amount = parseInt(m[3]!, 10) * (m[4]!.toLowerCase() === "more" ? -1 : 1);
     return { kind: "costReduction", amount, ...filter, ...(who === undefined ? { everyone: true } : who === "your opponents cast" ? { everyone: true, opponents: true } : {}) };
+  }
+  // Swift Reconfiguration : « Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types. »
+  if ((m = /^enchanted (?:permanent|creature) is a vehicle artifact with crew (\d+) and it loses all other card types$/i.exec(l))) {
+    return { kind: "becomes", typeLine: "Artifact — Vehicle", power: "", toughness: "", keywords: [], vehicleCrew: parseInt(m[1]!, 10) };
+  }
+  // Born to Drive : « As long as enchanted permanent is a creature, it gets +1/+1 for each creature and/or Vehicle you control. »
+  if ((m = /^as long as enchanted permanent is a creature, it gets ([+-]\d+)\/([+-]\d+) for each (.+)$/i.exec(l))) {
+    const count = parseCount(m[3]!);
+    if (count) return { kind: "attached", keywords: [], power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), perCount: count, ifCreature: true };
   }
   if ((m = /^enchanted creature (?:loses all abilities and )?is an? (?:(white|blue|black|red|green) and (white|blue|black|red|green) )?(\w+) (artifact )?creature with base power and toughness (\d+)\/(\d+)(?: named (.+?))?(?: and has (\w+))?(, and it loses all other abilities, card types, and creature types)?$/i.exec(l))) {
     if (!/loses all abilities/i.test(l) && !m[9]) return null;
@@ -663,6 +721,13 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
     return g ? { kind: "attached", ...g } : null;
   }
+  // Kotori : « Vehicles you control have crew 2. »
+  if ((m = /^(.+? you control) have crew (\d+)$/i.exec(l))) {
+    const filter = parsePermanentSubject(m[1]!);
+    if (filter) return { kind: "grantCrew", filter, crew: parseInt(m[2]!, 10) };
+  }
+  // Jeton Pilote : « This token crews Vehicles as though its power were 2 greater. »
+  if ((m = /^(?:~|this token) crews vehicles as though its power were (\d+) greater$/i.exec(l))) return { kind: "crewBonus", amount: parseInt(m[1]!, 10) };
   return parseAnthem(l);
 }
 
@@ -714,7 +779,7 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
   }
   const typeLine = cardTypeLine(g, card);
   const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
-  if (!filter.types.every(has)) return false;
+  if (!filter.types.every(has) && !(filter.orSubtype && hasCreatureType(g, card, filter.orSubtype))) return false;
   if (filter.notTypes?.some(has)) return false;
   if (filter.legendary && !has("legendary")) return false;
   if (filter.nonlegendary && has("legendary")) return false;
@@ -778,8 +843,8 @@ export function grantedTo(g: GameState, card: CardInstance): { keywords: string[
   for (const other of battlefield(g)) {
     for (const s of staticsOf(g, other)) {
       const applies =
-        (s.kind === "attached" && card.instanceId === other.attachedTo) ||
-        (s.kind === "anthem" && s.filters.some((f) => matchesFilter(g, card, f, other)));
+        (s.kind === "attached" && card.instanceId === other.attachedTo && (!s.ifCreature || isCreature(g, card))) ||
+        (s.kind === "anthem" && s.filters.some((f) => matchesFilter(g, card, f, other)) && (!s.condition || countValue(g, s.condition.count, other) >= s.condition.min));
       if (!applies || (s.kind !== "attached" && s.kind !== "anthem")) continue;
       out.keywords.push(...s.keywords);
       const times = s.perCount ? countValue(g, s.perCount, other) : 1;
@@ -802,6 +867,42 @@ export function selfStats(g: GameState, card: CardInstance): { base?: number; po
     }
   }
   return out;
+}
+
+/**
+ * Le coût d'équipage d'un Véhicule : le plus bas entre son « Crew N » imprimé et ceux que lui donnent
+ * les autres permanents (Kotori : « Vehicles you control have crew 2 »).
+ */
+export function crewCost(g: GameState, card: CardInstance, printed: number): number {
+  let best = printed;
+  for (const other of battlefield(g)) {
+    for (const s of staticsOf(g, other)) {
+      if (s.kind === "grantCrew" && matchesFilter(g, card, s.filter, other)) best = Math.min(best, s.crew);
+    }
+  }
+  return best;
+}
+
+/** Tezzeret : de combien baisse le mana de la capacité de ce permanent (la première de son type que son contrôleur active ce tour). */
+export function abilityCostReduction(g: GameState, playerId: PlayerId, typeLine: string): number {
+  const player = g.players[playerId];
+  if (!player) return 0;
+  const done = player.activatedTypes?.turn === g.turn.number ? player.activatedTypes.types : [];
+  let total = 0;
+  for (const id of player.zones.battlefield) {
+    for (const s of staticsOf(g, g.cards[id]!)) {
+      if (s.kind !== "abilityCostReduction") continue;
+      if (!new RegExp(`\\b${s.type}\\b`, "i").test(typeLine) || done.includes(s.type)) continue;
+      total += s.amount;
+    }
+  }
+  return total;
+}
+
+/** Ce qu'une créature ajoute à sa force quand elle pilote (jeton Pilote : « as though its power were 2 greater »). */
+export function crewPower(g: GameState, card: CardInstance, power: number): number {
+  const bonus = staticsOf(g, card).reduce((n, s) => (s.kind === "crewBonus" ? n + s.amount : n), 0);
+  return Math.max(0, power) + bonus;
 }
 
 /** Mots-clés que les permanents du joueur lui donnent (Shalai : défense talismanique). */
@@ -994,6 +1095,14 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
       for (const s of staticsOf(g, source)) {
         if (s.kind !== "costReduction") continue;
         if (pid !== playerId && !s.everyone) continue;
+        if (s.firstEachTurn) {
+          const history = g.players[playerId]?.castHistory;
+          const already = (history?.turn === g.turn.number ? history.spells : []).some((r) => {
+            const t = r.typeLine.toLowerCase();
+            return (s.types.length === 0 || s.types.some((x) => new RegExp(`\\b${x}\\b`).test(t))) && !s.notTypes.some((x) => new RegExp(`\\b${x}\\b`).test(t));
+          });
+          if (already) continue;
+        }
         if (s.opponents && (pid === playerId || areTeammates(g, pid, playerId))) continue;
         if (s.colors.length > 0 && !s.colors.some((c) => spell.colors.includes(c))) continue;
         if (s.colorless && spell.colors.length > 0) continue;

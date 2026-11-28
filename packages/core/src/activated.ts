@@ -42,6 +42,8 @@ export interface ActivationCost {
   discardX?: boolean;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
   loyalty?: number;
+  /** « Remove a charge counter from this Vehicle » (Reckoner Bankbuster) : retirer des marqueurs de la source. */
+  removeCounter?: { kind: string; count: number };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
   /** « This ability costs {1} less to activate for each legendary creature you control » (Otawara). */
@@ -108,6 +110,9 @@ export function parseActivationCost(text: string): ActivationCost | null {
       const filter: GraveyardFilter = { types: m[3] ? [m[3].trim().toLowerCase()] : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
     }
+    else if ((m = /^remove (a|an|one|two|three|four|\d+) ([\w+/-]+) counters? from ~$/i.exec(part))) {
+      cost.removeCounter = { kind: m[2]!.toLowerCase(), count: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
+    }
     else if (/^discard x cards$/i.test(part)) cost.discardX = true;
     else if ((m = /^discard (a|one|two|three) cards?$/i.exec(part))) cost.discardCards = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
     // Lys Alana Scarblade : « Discard an Elf card ».
@@ -166,6 +171,21 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       cost: { mana: encore[1]!, tap: false, life: 0, sacrificeSelf: false, exileSelf: true },
       effects: { targets: [], effects: [{ type: "encore" }], unknown: [] },
       zone: "graveyard",
+      sorcery: true,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+    };
+  }
+  // Classe : « {1}{U}: Level 2 » (à la vitesse d'un rituel).
+  const level = /^((?:\{[^}]+\})+): Level (\d+)$/i.exec(line);
+  if (level) {
+    return {
+      text: line,
+      costText: level[1]!,
+      cost: { mana: level[1]!, tap: false, life: 0, sacrificeSelf: false },
+      effects: { targets: [], effects: [{ type: "classLevel", level: parseInt(level[2]!, 10) }], unknown: [] },
+      zone: "battlefield",
       sorcery: true,
       oncePerTurn: false,
       mana: false,

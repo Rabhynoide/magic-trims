@@ -40,6 +40,8 @@ export interface TargetSpec {
   graveyard?: GraveyardFilter;
   /** « target player other than ~'s owner » (Crown of Doom). */
   notOwner?: boolean;
+  /** « target creature that crewed it this turn » (Mindlink Mech) : parmi celles qui ont piloté la source ce tour. */
+  crewedIt?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « another target » : pas le permanent source de la capacité. */
@@ -117,6 +119,8 @@ export interface PermanentFilter {
   types: string[];
   /** Aucun de ces types. */
   notTypes: string[];
+  /** Tous ces types en plus (« artifact creature » : types [artifact], alsoTypes [creature]). */
+  alsoTypes?: string[];
   controller?: "you" | "notYou";
   state?: "attacking" | "blocking" | "tapped" | "untapped";
   /** « with total power and toughness 5 or less » (Cut Down). */
@@ -201,6 +205,8 @@ export type Who = "you" | "opponents" | "all" | "event" | { target: number } | {
 /** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
 export type Effect = EffectBase & {
   ifControls?: { filter: PermanentFilter; atLeast: number };
+  /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
+  ifSelfNoCounters?: string;
   /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */
   ifMainPhase?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
@@ -409,6 +415,28 @@ type EffectBase =
   | { type: "untapSelf" }
   /** Équipage (« Crew N ») : le Véhicule devient une créature-artefact jusqu'à la fin du tour. */
   | { type: "crewed" }
+  /**
+   * « Target noncreature artifact you control becomes an artifact creature » (Katsumasa, Tezzeret, Mech Hangar) ;
+   * sans `target`, tous les permanents du `filter` (« Vehicles you control become artifact creatures »,
+   * Armed and Armored ; « each noncreature artifact you control becomes a 4/4 artifact creature », Cyberdrive Awakener).
+   * `power` / `toughness` : force et endurance de base ; `unlessVehicle` : seulement s'il n'est pas un Véhicule.
+   * `forever` : sans « until end of turn » (Tezzeret −2).
+   */
+  /**
+   * « This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn » (Mirage Mirror) ;
+   * `except` : « except it's 4/3, it's a Vehicle artifact in addition to its other types, and it has flying » (Mindlink Mech).
+   */
+  /**
+   * Artificer Class : « reveal cards from the top of your library until you reveal an artifact card. Put that card into your hand
+   * and the rest on the bottom of your library in a random order. » (`not` : « a nonland card »).
+   */
+  | { type: "revealUntil"; types: string[]; not?: boolean; to: "hand" | "battlefield" }
+  /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
+  | { type: "attachAllEquipment"; target: number }
+  /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
+  | { type: "classLevel"; level: number }
+  | { type: "becomeCopy"; target: number; except?: CopyExcept }
+  | { type: "animate"; target?: number; filter?: PermanentFilter; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
@@ -519,6 +547,8 @@ export interface TokenSpec {
   subtypes: string[];
   /** Mots-clés du jeton (« with flying »). */
   keywords: string[];
+  /** Capacités entre guillemets (« with "This token crews Vehicles as though its power were 2 greater." »). */
+  abilities?: string[];
   artifact: boolean;
   /** Jeton nommé (« create Ragavan, a legendary 2/1 red Monkey creature token »). */
   name?: string;
@@ -655,7 +685,7 @@ const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red:
 const CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
 
 /** Phrases sans effet de jeu à appliquer (rappels, précisions). */
-const HARMLESS = [/^rebound\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
+const HARMLESS = [/^rebound\.?$/i, /^improvise\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
 
 
 /**
@@ -777,6 +807,12 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
     if (parts.length > 2) return null;
     if (parts.length === 2) {
       const [mod, base] = parts as [string, string];
+      // « artifact creature » : les deux types à la fois.
+      if (CARD_TYPES.includes(mod) && CARD_TYPES.includes(base) && words.length === 1) {
+        filter.types.push(mod);
+        (filter.alsoTypes ??= []).push(base);
+        continue;
+      }
       if (!mod.startsWith("non") || ![...CARD_TYPES, "legendary"].includes(mod.slice(3))) return null;
       filter.notTypes.push(mod.slice(3));
       w = base;
@@ -814,6 +850,7 @@ export function permanentLabel(f: PermanentFilter): string {
     vehicle: "Véhicule",
   };
   let label = f.subtype ? (f.types.includes("creature") ? `créature ${f.subtype}` : f.subtype) : f.types.length > 0 ? f.types.map((t) => labels[t]).join(" ou ") : "permanent";
+  if (f.alsoTypes?.length) label += ` ${f.alsoTypes.map((t) => labels[t]).join(" ")}`;
   if (f.anySubtype?.length) label += ` ${f.anySubtype.join(", ").replace(/, ([^,]+)$/, " ou $1")}`;
   if (f.legendary) label += " légendaire";
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
@@ -1309,8 +1346,10 @@ export function parseToken(text: string): TokenSpec | null {
     else if (/^[A-Z]/.test(w)) subtypes.push(w);
     else return null;
   }
-  const keywords = m[5] ? m[5].split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
-  return { power: m[1]!.toUpperCase(), toughness: m[2]!.toUpperCase(), colors, subtypes, keywords, artifact: !!m[4] };
+  const quoted = [...(m[5] ?? "").matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
+  const plain = (m[5] ?? "").replace(/(?:,? and |, )?"[^"]+"/g, "").trim();
+  const keywords = plain ? plain.split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
+  return { power: m[1]!.toUpperCase(), toughness: m[2]!.toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: !!m[4] };
 }
 
 /** Ce qu'une copie a de différent (« except it's not legendary and it's a 2/2 black Zombie… »). */
@@ -1325,6 +1364,8 @@ export interface CopyExcept {
   /** Sous-types en plus (« Zombie »). */
   subtypes?: string[];
   haste?: boolean;
+  /** « it has flying » : mots-clés en plus (minuscules). */
+  keywords?: string[];
 }
 
 /** Lit « except … » d'une copie ; `null` si une partie n'est pas comprise. */
@@ -1332,13 +1373,18 @@ const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", black: "B",
 
 export function parseCopyExcept(text: string): CopyExcept | null {
   const out: CopyExcept = {};
-  for (const raw of text.split(/,? and (?=it(?:'s| has| gains) )/i)) {
+  for (const raw of text.split(/,? and (?=it(?:'s| has| gains) )|, (?=it's )/i)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
     if (/^it's not legendary$/i.test(part)) {
       out.nonLegendary = true;
     } else if (/^it (?:has|gains) haste$/i.test(part)) {
       out.haste = true;
+    } else if ((m = /^it's (\d+)\/(\d+)$/i.exec(part))) {
+      out.power = m[1]!;
+      out.toughness = m[2]!;
+    } else if ((m = /^it (?:has|gains) ((?:flying|vigilance|lifelink|trample|reach|menace|deathtouch|first strike|double strike|indestructible|hexproof)(?:(?:, | and |, and )(?:flying|vigilance|lifelink|trample|reach|menace|deathtouch|first strike|double strike|indestructible|hexproof))*)$/i.exec(part))) {
+      out.keywords = [...(out.keywords ?? []), ...m[1]!.toLowerCase().split(/, and |, | and /)];
     } else if ((m = /^it's an? (?:(\d+)\/(\d+) )?((?:(?:white|blue|black|red|green)(?:,? and |, | ))*)((?:[A-Za-z]+ )*?[A-Za-z]+) in addition to its other (?:colors and types|types)$/i.exec(part))) {
       if (m[1]) {
         out.power = m[1];
@@ -1459,12 +1505,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   const followUps: RegExp[] = [];
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
+  let pendingNoCounters: { from: number; kind: string } | null = null;
   let pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null = null;
   const flushIf = () => {
     if (pendingTargetIs) for (const e of result.effects.slice(pendingTargetIs.from)) e.ifTargetIs = pendingTargetIs.cond;
     pendingTargetIs = null;
     if (pendingIf) for (const e of result.effects.slice(pendingIf.from)) e.ifControls = pendingIf.cond;
     if (pendingMainPhase !== null) for (const e of result.effects.slice(pendingMainPhase)) e.ifMainPhase = true;
+    if (pendingNoCounters) for (const e of result.effects.slice(pendingNoCounters.from)) e.ifSelfNoCounters = pendingNoCounters.kind;
+    pendingNoCounters = null;
     pendingIf = null;
     pendingMainPhase = null;
   };
@@ -1508,6 +1557,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
     if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
       pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() } };
+      s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    }
+    // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
+    if ((m = /^if there are no (\w+) counters on ~, (.+)$/i.exec(s))) {
+      pendingNoCounters = { from: result.effects.length, kind: counterKind(m[1]!) };
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // W'Kabi : « if you control an artifact with mana value 4 or greater, create … ».
@@ -1744,6 +1798,69 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^if you can't, draw a card$/i.test(s) && prev?.type === "returnChoose") {
       prev.orDraw = true;
       continue;
+    }
+    // Kappa Cannoneer : « put a +1/+1 counter on ~. It can't be blocked this turn. » (sans cible : la source).
+    if (/^it can't be blocked this turn$/i.test(s) && result.targets.length === 0 && prev) {
+      result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] });
+      continue;
+    }
+    // Armed and Armored : « Choose a Dwarf you control. » puis « Attach any number of Equipment you control to it. »
+    if ((m = /^choose an? ([A-Za-z]+) you control$/i.exec(s)) && parsePermanentFilter(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} you control`)) {
+      const filter = parsePermanentFilter(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} you control`)!;
+      target({ label: permanentLabel(filter), permanent: filter, choice: true, upTo: true });
+      continue;
+    }
+    if (/^attach any number of equipment you control to it$/i.test(s) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.choice) {
+      result.effects.push({ type: "attachAllEquipment", target: result.targets.length - 1 });
+      continue;
+    }
+    // Artificer Class : « Reveal cards from the top of your library until you reveal an artifact card. »
+    if ((m = /^reveal cards from the top of your library until you reveal an? (non)?(artifact|creature|land|enchantment|planeswalker|instant|sorcery) card$/i.exec(s))) {
+      result.effects.push({ type: "revealUntil", types: [m[2]!.toLowerCase()], ...(m[1] ? { not: true } : {}), to: "hand" });
+      continue;
+    }
+    if ((m = /^put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in a random order$/i.exec(s)) && prev?.type === "revealUntil") {
+      prev.to = /hand/i.test(m[1]!) ? "hand" : "battlefield";
+      continue;
+    }
+    // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
+    // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».
+    if ((m = /^(?:until end of turn, )?~ becomes a copy of target (.+?)( that crewed it this turn)?(?: until end of turn)?(?:, except (.+))?$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!);
+      const except = m[3] ? parseCopyExcept(m[3]) : undefined;
+      if (filter && except !== null) {
+        const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { crewedIt: true } : {}) });
+        result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}) });
+        continue;
+      }
+    }
+    // Katsumasa, Tezzeret : « If it's not a Vehicle, it has base power and toughness 1/1 [until end of turn]. »
+    if ((m = /^if it(?:'s not| isn't) a vehicle, it has base power and toughness (\d+)\/(\d+)(?: until end of turn)?$/i.exec(s)) && prev?.type === "animate") {
+      prev.power = parseInt(m[1]!, 10);
+      prev.toughness = parseInt(m[2]!, 10);
+      prev.unlessVehicle = true;
+      continue;
+    }
+    // « Target Vehicle becomes an artifact creature until end of turn » (Mech Hangar, Peacewalker Colossus, Mobilizer Mech),
+    // « Until end of turn, target noncreature artifact you control becomes an artifact creature and gains flying » (Katsumasa).
+    if (
+      (m = /^(?:until end of turn, )?((?:up to one other |up to one |another )?)target (.+?) becomes an? (artifact creature|creature)( until end of turn)?(?: and gains (.+?))?(?: until end of turn)?$/i.exec(s)) &&
+      keywordList(m[5] ?? "").every((k) => KEYWORD_HELP[k])
+    ) {
+      const filter = parsePermanentFilter(m[2]!);
+      if (filter) {
+        const t = target({ label: permanentLabel(filter), permanent: filter, ...(/up to/i.test(m[1]!) ? { upTo: true } : {}), ...(/another|other/i.test(m[1]!) ? { another: true } : {}) });
+        result.effects.push({ type: "animate", target: t, keywords: m[5] ? keywordList(m[5]) : [], ...(/until end of turn/i.test(s) ? {} : { forever: true }) });
+        continue;
+      }
+    }
+    // « Vehicles you control become artifact creatures until end of turn », « each noncreature artifact you control becomes a 4/4 artifact creature until end of turn ».
+    if ((m = /^(?:each |all )?(.+?) becomes? (?:an? (\d+)\/(\d+) )?artifact creatures? until end of turn$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!);
+      if (filter && filter.controller === "you") {
+        result.effects.push({ type: "animate", filter, keywords: [], ...(m[2] ? { power: parseInt(m[2], 10), toughness: parseInt(m[3]!, 10) } : {}) });
+        continue;
+      }
     }
     // Coveted Jewel : « … gains control of ~. Untap it. »
     if (/^untap (?:it|~)$/i.test(s) && prev?.type === "gainControl" && prev.permanent === "self") {
@@ -2211,18 +2328,27 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter }) });
     } else if (/^put a shield counter on a creature you control$/i.test(s)) {
       result.effects.push({ type: "shieldCounter" });
+    } else if ((m = /^(?:you )?create (?:a|an|one) (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens? and (?:a|an) (.+? tokens?(?: with .+)?)$/i.exec(s)) && parseToken(m[3]!)) {
+      // Reckoner Bankbuster : « create a Treasure token and a 1/1 colorless Pilot creature token with "…" ».
+      const name = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase();
+      result.effects.push({ type: "namedToken", name, count: 1, tapped: !!m[1] }, { type: "token", count: 1, token: parseToken(m[3]!)!, tapped: false });
     } else if ((m = new RegExp(`^(?:you )?create ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(s))) {
       const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2] });
     } else if ((m = /^create (?:a|an|one) (tapped )?(.+? tokens?) for each (.+)$/i.exec(s)) && parseToken(m[2]!) && parsePermanentFilter(m[3]!)) {
       result.effects.push({ type: "token", count: { perPermanent: parsePermanentFilter(m[3]!)! }, token: parseToken(m[2]!)!, tapped: !!m[1] });
-    } else if ((m = /^(?:~|it) deals damage to (.+?) equal to the number of (.+)$/i.exec(s)) && damageTarget(m[1]!) && parsePermanentFilter(m[2]!)) {
-      result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: { perPermanent: parsePermanentFilter(m[2]!)! } });
-    } else if ((m = /^put an? (\+1\/\+1|-1\/-1) counter on each of up to (two|three|four) target (.+)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
-      // Katsumasa : « put a +1/+1 counter on each of up to three target noncreature artifacts » : une cible facultative par marqueur.
-      const filter = parsePermanentFilter(m[3]!.replace(/s$/, ""))!;
-      for (let i = 0; i < (NUMBER_WORDS[m[2]!.toLowerCase()] ?? 0); i++) {
-        result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true }), kind: m[1]!, count: 1 });
+    } else if ((m = /^(?:~|it) deals damage to (.+?) equal to (?:(twice|three times) )?the number of (.+)$/i.exec(s)) && damageTarget(m[1]!) && parsePermanentFilter(m[3]!)) {
+      // Surgehacker Mech : « it deals damage equal to twice the number of Vehicles you control to target creature … ».
+      result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: { perPermanent: parsePermanentFilter(m[3]!)!, ...(m[2] ? { times: /twice/i.test(m[2]) ? 2 : 3 } : {}) } });
+    } else if ((m = /^(?:~|it) deals damage equal to (twice|three times) the number of (.+?) to (target .+)$/i.exec(s)) && damageTarget(m[3]!) && parsePermanentFilter(m[2]!)) {
+      result.effects.push({ type: "damage", target: target(damageTarget(m[3]!)!), amount: { perPermanent: parsePermanentFilter(m[2]!)!, times: /twice/i.test(m[1]!) ? 2 : 3 } });
+    } else if ((m = /^(?:~|it) deals damage equal to the number of (.+?) to (target .+)$/i.exec(s)) && damageTarget(m[2]!) && parsePermanentFilter(m[1]!)) {
+      result.effects.push({ type: "damage", target: target(damageTarget(m[2]!)!), amount: { perPermanent: parsePermanentFilter(m[1]!)! } });
+    } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on each of up to ${NUM} target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!) && typeof amount(m[3]!) === "number") {
+      // Katsumasa : « put a +1/+1 counter on each of up to three target noncreature artifacts » : autant de cibles facultatives.
+      const filter = parsePermanentFilter(m[4]!)!;
+      for (let i = 0; i < (amount(m[3]!) as number); i++) {
+        result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true }), kind: m[2]!, count: amount(m[1]!) as number });
       }
     } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on (target|each) (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!)) {
       const filter = parsePermanentFilter(m[4]!)!;
@@ -2332,6 +2458,7 @@ export interface PermanentFacts {
 
 export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (!hasTypes(facts.typeLine, filter.types, filter.notTypes)) return false;
+  if (filter.alsoTypes?.some((t) => !hasTypes(facts.typeLine, [t], []))) return false;
   if (filter.controller === "you" && facts.controllerId !== casterId) return false;
   if (filter.controller === "notYou" && facts.controllerId === casterId) return false;
   if (filter.state === "tapped" && !facts.tapped) return false;
@@ -2409,6 +2536,11 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
   }
   if (card.zone === "battlefield") {
     if (!spec.permanent || !matchesPermanent(g, card, spec.permanent, casterId)) return false;
+    if (spec.crewedIt) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      if (!perm?.crewedBy?.includes(card.instanceId)) return false;
+    }
     if (spec.eventPlayer && card.controllerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     if (hasKeyword(g, card, "Shroud")) return false;
     if (hasKeyword(g, card, "Hexproof") && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
@@ -2544,7 +2676,7 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {

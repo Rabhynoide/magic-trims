@@ -84,15 +84,15 @@ function faceOf(g: GameState, card: CardInstance) {
 }
 
 export function isCreature(g: GameState, card: CardInstance): boolean {
-  return !card.faceDown ? !!card.crewed || /\bCreature\b/.test(faceOf(g, card).typeLine) : true;
+  return !card.faceDown ? !!card.crewed || !!card.animated || /\bCreature\b/.test(faceOf(g, card).typeLine) : true;
 }
 
 /**
  * La ligne de type d'un permanent, avec « Creature » quand c'est un Véhicule
  * piloté (« Artifact — Vehicle » → « Artifact Creature — Vehicle »).
  */
-export function crewedTypeLine(typeLine: string, card: Pick<CardInstance, "crewed">): string {
-  if (!card.crewed || /\bCreature\b/.test(typeLine)) return typeLine;
+export function crewedTypeLine(typeLine: string, card: Pick<CardInstance, "crewed" | "animated">): string {
+  if (!(card.crewed || card.animated) || /\bCreature\b/.test(typeLine)) return typeLine;
   const dash = typeLine.indexOf("—");
   return dash < 0 ? `${typeLine.trimEnd()} Creature` : `${typeLine.slice(0, dash).trimEnd()} Creature ${typeLine.slice(dash)}`;
 }
@@ -132,8 +132,8 @@ export function creatureStats(g: GameState, card: CardInstance): { power: number
   // « Sa force et son endurance sont égales au nombre de … » ; Faeburrow Elder, Sisay : +1/+1 pour chaque …
   const self = selfStats(g, card);
   return {
-    power: (self.base ?? toNumber(face.power)) + plus - minus + (card.ptBoost?.power ?? 0) + granted.power + self.power,
-    toughness: (self.base ?? toNumber(face.toughness)) + plus - minus + (card.ptBoost?.toughness ?? 0) + granted.toughness + self.toughness,
+    power: (self.base ?? card.animated?.power ?? toNumber(face.power)) + plus - minus + (card.ptBoost?.power ?? 0) + granted.power + self.power,
+    toughness: (self.base ?? card.animated?.toughness ?? toNumber(face.toughness)) + plus - minus + (card.ptBoost?.toughness ?? 0) + granted.toughness + self.toughness,
   };
 }
 

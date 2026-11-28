@@ -198,6 +198,15 @@ export interface CardInstance {
   hasLoyalty?: boolean;
   /** Véhicule piloté (« Crew N ») : une créature-artefact jusqu'à la fin du tour. */
   crewed?: boolean;
+  /** Les créatures qui l'ont piloté ce tour (Mindlink Mech : « target nonlegendary creature that crewed it this turn »). */
+  crewedBy?: CardInstanceId[];
+  /** Devenu une copie « until end of turn » (Mirage Mirror) : les données à retrouver au nettoyage. */
+  tempCopyRevert?: string;
+  /**
+   * Devenu créature-artefact par un effet (« becomes an artifact creature », Katsumasa, Tezzeret) : jusqu'à la fin
+   * du tour, ou pour toujours si `forever`. `power` / `toughness` : sa force et son endurance de base (« 4/4 »).
+   */
+  animated?: { power?: number; toughness?: number; forever?: boolean };
   /** Bonus de force et d'endurance jusqu'à la fin du tour (+3/+3 d'une Croissance gigantesque…). */
   ptBoost?: { power: number; toughness: number };
   /** Contrôle pris « until end of turn » (Dihada −11, Threaten) : le joueur qui le récupère au nettoyage. */
@@ -310,6 +319,8 @@ export interface StackAbility {
   eventDataId?: string;
   /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
   sacrificedStats?: { power: number; toughness: number };
+  /** Créatures engagées pour piloter ce Véhicule (« Crew N »). */
+  crewIds?: CardInstanceId[];
   eventFaceIndex?: number;
   eventZone?: Zone;
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */
@@ -374,6 +385,8 @@ export interface PlayerState {
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
   /** Sorts lancés ce tour (Moderation…). */
   spellsCast?: { turn: number; count: number };
+  /** Types des permanents dont ce joueur a activé une capacité ce tour (« the first activated ability of an artifact you activate each turn », Tezzeret). */
+  activatedTypes?: { turn: number; types: string[] };
   /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */
   noMoreSpellsTurn?: number;
   /** Sorts lancés ce tour, dans l'ordre (« your first noncreature spell each turn », Esper Sentinel). */
