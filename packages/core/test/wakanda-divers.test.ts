@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import type { GameAction } from "../src/actions.js";
+import { cardSupport } from "../src/effects.js";
+import { applyAction } from "../src/reducer.js";
+import { creatureStats, hasKeyword } from "../src/combat.js";
+import type { ManaType } from "../src/mana.js";
+import type { CardData, GameState } from "../src/types.js";
+import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import deck from "./wakanda-oracle.json" with { type: "json" };
+
+function act(g: GameState, actorId: string, action: GameAction): GameState {
+  const r = applyAction(g, { actorId, action });
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+}
+function refuse(g: GameState, actorId: string, action: GameAction): string {
+  const r = applyAction(g, { actorId, action });
+  if (r.ok) throw new Error("L'action aurait dû être refusée.");
+  return r.error;
+}
+
+type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; manaValue?: number; power?: string; toughness?: string; colors?: string[]; keywords?: string[] };
+function real(name: string): CardData {
+  const c = (deck as OracleCard[]).find((d) => d.name === name);
+  if (!c) throw new Error(`Carte absente : ${name}`);
+  return fakeCard(c.name, {
+    typeLine: c.typeLine,
+    oracleText: c.oracleText ?? "",
+    manaCost: c.manaCost ?? "",
+    manaValue: c.manaValue ?? 0,
+    colors: c.colors ?? [],
+    keywords: c.keywords ?? [],
+    ...(c.power ? { power: c.power, toughness: c.toughness } : {}),
+  });
+}
+function setData(g: GameState, id: string, card: CardData): void {
+  g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+}
+function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+  g = structuredClone(g);
+  const id = g.players[playerId]!.zones.hand[n]!;
+  setData(g, id, card);
+  return [g, id];
+}
+function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+  let id: string;
+  [g, id] = inHand(g, playerId, card, n);
+  g = act(g, playerId, { type: "moveCard", cardId: id, to: "battlefield", force: true });
+  delete g.cards[id]!.summoningSick;
+  return [g, id];
+}
+function mana(g: GameState, playerId: string, pool: string): GameState {
+  for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
+  return g;
+}
+const waiting = (g: GameState) => g.stack.some((id) => g.cards[id]!.ability?.awaitingDecision || g.cards[id]!.ability?.needsTargets || g.cards[id]!.cardChoice);
+function resolveAll(g: GameState, max = 100): GameState {
+  for (let i = 0; i < max && g.priority && g.stack.length > 0 && !waiting(g); i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+  return g;
+}
+const choosing = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
+const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
+const bear = (name: string, p = "2", t = "2") => fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, power: p, toughness: t });
+
+describe("Wakanda : cartes restantes (lecture)", () => {
+  it("ces cartes sont gérées en entier", () => {
+    for (const n of ["Valorous Stance", "Martial Coup", "Overwhelming Stampede", "Scourglass", "Trading Post", "Greater Good", "Hammer of Nazahn", "Vibranium Strike Gauntlets"]) {
+      expect(cardSupport(real(n)), n).toMatchObject({ level: "full" });
+    }
+  });
+});
+
+describe("Destruction filtrée et quantités", () => {
+  it("Valorous Stance : détruit seulement une créature d'endurance 4 ou plus", () => {
+    let g = toMain(newTestGame(2));
+    let big: string, small: string, spell: string;
+    [g, big] = put(g, "p2", bear("Gros", "4", "4"));
+    [g, small] = put(g, "p2", bear("Petit"));
+    [g, spell] = inHand(g, "p1", real("Valorous Stance"));
+    g = mana(g, "p1", "CW");
+    expect(() => act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: small }], modes: [1] } as GameAction)).toThrow();
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: big }], modes: [1] } as GameAction));
+    expect(g.cards[big]!.zone).toBe("graveyard");
+    expect(g.cards[small]!.zone).toBe("battlefield");
+  });
+
+  it("Martial Coup : X = 5 détruit les autres créatures mais pas les jetons ; X = 2 ne détruit rien", () => {
+    for (const [x, survives] of [[5, false], [2, true]] as const) {
+      let g = toMain(newTestGame(2));
+      let other: string, spell: string;
+      [g, other] = put(g, "p2", bear("Ours"));
+      [g, spell] = inHand(g, "p1", real("Martial Coup"));
+      g = mana(g, "p1", "WWWWWWWWWWW".slice(0, x + 2));
+      g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, x } as GameAction));
+      expect(g.cards[other]!.zone === "battlefield").toBe(survives);
+      const soldiers = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken);
+      expect(soldiers).toHaveLength(x);
+    }
+  });
+
+  it("Overwhelming Stampede : +X/+X et piétinement, X = la plus grande force", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, spell: string;
+    [g, a] = put(g, "p1", bear("Petit", "1", "1"));
+    [g, b] = put(g, "p1", bear("Gros", "5", "5"));
+    [g, spell] = inHand(g, "p1", real("Overwhelming Stampede"));
+    g = mana(g, "p1", "CCCGG");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell }));
+    expect(creatureStats(g, g.cards[a]!)).toMatchObject({ power: 6, toughness: 6 });
+    expect(creatureStats(g, g.cards[b]!)).toMatchObject({ power: 10, toughness: 10 });
+    expect(hasKeyword(g, g.cards[a]!, "Trample")).toBe(true);
+  });
+
+  it("Greater Good : pioche autant que la force de la créature sacrifiée, puis défausse trois cartes", () => {
+    let g = toMain(newTestGame(2));
+    let gg: string, victim: string;
+    [g, gg] = put(g, "p1", real("Greater Good"));
+    [g, victim] = put(g, "p1", bear("Colosse", "4", "4"));
+    const hand0 = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "activateAbility", cardId: gg, index: 0, sacrifice: victim });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.length).toBe(hand0 + 4);
+    const choice = choosing(g)!;
+    const three = choice.cardChoice!.options.slice(0, 3);
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: three }));
+    expect(g.players.p1!.zones.hand.length).toBe(hand0 + 1);
+    expect(three.every((id) => g.cards[id]!.zone === "graveyard")).toBe(true);
+  });
+});
+
+describe("Capacités activées : défausse et entretien", () => {
+  it("Trading Post : défausse une carte choisie pour gagner 4 PV", () => {
+    let g = toMain(newTestGame(2));
+    let post: string;
+    [g, post] = put(g, "p1", real("Trading Post"));
+    g = mana(g, "p1", "C");
+    const card = g.players.p1!.zones.hand[0]!;
+    const life = g.players.p1!.life;
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: post, index: 0 })).toBeTruthy();
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: post, index: 0, discard: [card] }));
+    expect(g.cards[card]!.zone).toBe("graveyard");
+    expect(g.players.p1!.life).toBe(life + 4);
+  });
+
+  it("Scourglass : seulement pendant ton entretien ; détruit tout sauf artefacts et terrains", () => {
+    const setup = (g: GameState) => {
+      let glass: string, c1: string, art: string;
+      [g, glass] = put(g, "p1", real("Scourglass"));
+      [g, c1] = put(g, "p2", bear("Ours"));
+      [g, art] = put(g, "p2", fakeCard("Rouage", { typeLine: "Artifact", manaValue: 2 }));
+      return { g, glass, c1, art };
+    };
+    const main = setup(toMain(newTestGame(2)));
+    expect(refuse(main.g, "p1", { type: "activateAbility", cardId: main.glass, index: 0 })).toMatch(/entretien/);
+    let s = setup(newTestGame(2));
+    // Tour suivant de p1 : l'entretien.
+    let g = endTurn(endTurn(s.g, "p1"), "p2");
+    expect(g.turn.step).toBe("upkeep");
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: s.glass, index: 0 }));
+    expect(g.cards[s.c1]!.zone).toBe("graveyard");
+    expect(g.cards[s.art]!.zone).toBe("battlefield");
+  });
+});
+
+describe("Équipements qui s'attachent en arrivant", () => {
+  it("Vibranium Strike Gauntlets : s'attache à la créature ciblée et donne +3/+0, piétinement", () => {
+    let g = toMain(newTestGame(2));
+    let c: string, eq: string;
+    [g, c] = put(g, "p1", bear("Ours"));
+    [g, eq] = inHand(g, "p1", real("Vibranium Strike Gauntlets"));
+    g = mana(g, "p1", "CCCU");
+    g = act(g, "p1", { type: "castSpell", cardId: eq });
+    g = act(g, "p1", { type: "passPriority" });
+    g = g.stack.length > 0 && g.cards[g.stack[g.stack.length - 1]!]!.ability?.needsTargets ? act(g, "p1", { type: "chooseTargets", cardId: g.stack[g.stack.length - 1]!, targets: [{ kind: "card", id: c }] }) : g;
+    g = resolveAll(g);
+    expect(g.cards[eq]!.attachedTo).toBe(c);
+    expect(creatureStats(g, g.cards[c]!).power).toBe(5);
+    expect(hasKeyword(g, g.cards[c]!, "Trample")).toBe(true);
+  });
+});

@@ -294,6 +294,8 @@ export interface StackAbility {
   eventCardId?: CardInstanceId;
   /** Données de la carte de l'événement (Ashling copie l'Élémental sacrifié). */
   eventDataId?: string;
+  /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
+  sacrificedStats?: { power: number; toughness: number };
   eventFaceIndex?: number;
   eventZone?: Zone;
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */

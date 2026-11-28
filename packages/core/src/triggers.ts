@@ -94,6 +94,8 @@ export type TriggerCondition =
       types?: string[];
       /** Nakia : « Whenever your commander enters » (un commandant dont vous êtes le propriétaire). */
       commander?: boolean;
+      /** Hammer of Nazahn : « another Equipment you control enters ». */
+      equipment?: boolean;
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   | { on: "dies"; self: boolean; others: boolean; whose: Whose; batched?: boolean; subtype?: string; legendary?: boolean; nontoken?: boolean }
@@ -351,6 +353,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const types = [...adj.filter((a) => a === "artifact" || a === "enchantment"), ...(["artifact", "enchantment", "planeswalker"].includes(kind) ? [kind] : [])];
     const token = adj.includes("token") || !!m[4];
     if (token && adj.includes("nontoken")) return null;
+    if (kind === "Equipment") {
+      return { on: "enters", self: false, another: !/^an?$/.test(m[1]!), creature: false, equipment: true, ...(m[1] === "~ or another" ? { orSelf: true } : {}), whose: controls === "you control" ? "you" : controls ? "opponent" : "any" };
+    }
     return {
       on: "enters",
       self: false,
@@ -648,7 +653,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   if (cached) return cached;
   const result: PermanentAbilities = { triggers: [], activated: [], statics: [], unknown: [] };
   const planeswalker = /\bPlaneswalker\b/.test(typeLine);
-  for (const raw of joinModes(oracleText).split("\n")) {
+  // Vibranium Strike Gauntlets : « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » :
+  // la capacité donnée est lue comme une capacité de l'équipement sur « equipped creature ».
+  const rawLines = joinModes(oracleText).split("\n").flatMap((raw) => {
+    const given = /^(Equipped creature .+?)(?: and|,) "((?:When|Whenever|At) (?:this creature|~) .+?)\.?"\.?$/.exec(raw.trim());
+    return given ? [`${given[1]!}.`, `${given[2]!.replace(/ (?:this creature|~)/, " equipped creature")}.`] : [raw];
+  });
+  for (const raw of rawLines) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     let tilde = selfToTilde(line, cardName).trim();
@@ -903,6 +914,12 @@ export function conditionMatches(
       if (c.commander) {
         const entered = g.cards[event.cardId];
         return Boolean(entered?.isCommander && entered.zone === "battlefield" && entered.ownerId === source.controllerId);
+      }
+      if (c.equipment) {
+        const entered = g.cards[event.cardId];
+        if (!entered || entered.zone !== "battlefield" || !/\bEquipment\b/.test((g.cardData[entered.cardId]?.faces?.[entered.faceIndex]?.typeLine ?? g.cardData[entered.cardId]?.typeLine ?? ""))) return false;
+        if (entered.instanceId === source.instanceId) return !!c.orSelf;
+        return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
       }
       if (c.orSelf && event.cardId === source.instanceId) return true;
       if (c.another && event.cardId === source.instanceId) return false;

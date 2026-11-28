@@ -119,6 +119,9 @@ export interface PermanentFilter {
   /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
   minManaValue?: number;
   maxManaValue?: number;
+  /** « with toughness 4 or greater » (Valorous Stance). */
+  minToughness?: number;
+  maxToughness?: number;
 }
 
 /** Condition entre les deux permanents échangés, vérifiée à la résolution. */
@@ -160,6 +163,8 @@ export type Amount =
 export type Quantity =
   | { stat: "power" | "toughness"; of: number | "self" }
   | { greatest: "power" | "toughness"; filter: PermanentFilter }
+  /** Greater Good : « the sacrificed creature's power » (la créature sacrifiée pour le coût). */
+  | { sacrificed: "power" | "toughness" }
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
   | { counters: string };
 
@@ -171,18 +176,22 @@ export type Effect = EffectBase & {
   ifControls?: { filter: PermanentFilter; atLeast: number };
   /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */
   ifMainPhase?: boolean;
+  /** « If X is 5 or more, … » (Martial Coup). */
+  ifXAtLeast?: number;
 };
 
 type EffectBase =
   | { type: "draw"; who: Who; count: Amount }
   | { type: "destroy"; target: number }
   /** `countersOnSelf` : Bane of Progress, un marqueur +1/+1 sur la source par permanent détruit. */
-  | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean }
+  | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean }
   /** « you may exile it » : la carte de l'événement (morte) quitte le cimetière pour l'exil. */
   | { type: "exileEventCard" }
   /** Cavalier of Gales : « shuffle it into its owner's library ». */
   | { type: "shuffleEventCard" }
   /** Cavalier of Gales : mettre N cartes de sa main sur le dessus de sa bibliothèque. */
+  /** « discard three cards » : les cartes de sa main sont choisies à la résolution. */
+  | { type: "discardChoose"; count: number; drawFirst?: Amount }
   | { type: "handToTop"; count: number; drawFirst?: number }
   /** Sylvan Library : choisir des cartes de la main piochées ce tour (après avoir pioché `drawFirst` cartes). */
   | { type: "chooseDrawn"; count: number; drawFirst?: number }
@@ -317,9 +326,11 @@ type EffectBase =
   /** « Creatures you control gain lifelink until end of turn. » */
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
-  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean }
+  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount }
   /** Équiper : attache la source à la cible. */
   | { type: "attach"; target: number }
+  /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
+  | { type: "attachEventTo"; target: number }
   /** Hero's Blade : « attach ~ to it » (la créature de l'événement). */
   | { type: "attachEvent" }
   /** « Sacrifice a creature » (au choix du contrôleur, à la résolution). */
@@ -564,6 +575,12 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
   }
   let t = text.trim().toLowerCase();
   const filter: PermanentFilter = { types: [], notTypes: [] };
+  // Scourglass : « permanents except for artifacts and lands ».
+  const except = /^permanents except for ((?:artifact|creature|enchantment|land|planeswalker|battle)s)(?:,? and ((?:artifact|creature|enchantment|land|planeswalker|battle)s))?$/.exec(t);
+  if (except) {
+    filter.notTypes = [except[1]!.replace(/s$/, ""), ...(except[2] ? [except[2].replace(/s$/, "")] : [])];
+    return filter;
+  }
   const total = / with total power and toughness (\d+) or less$/.exec(t);
   if (total) {
     filter.maxTotalPT = parseInt(total[1]!, 10);
@@ -595,6 +612,13 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
     if (mv[2] === "greater") filter.minManaValue = parseInt(mv[1]!, 10);
     else filter.maxManaValue = parseInt(mv[1]!, 10);
     t = t.slice(0, mv.index);
+  }
+  // « creature with toughness 4 or greater ».
+  const tough = / with toughness (\d+) or (greater|less)$/.exec(t);
+  if (tough) {
+    if (tough[2] === "greater") filter.minToughness = parseInt(tough[1]!, 10);
+    else filter.maxToughness = parseInt(tough[1]!, 10);
+    t = t.slice(0, tough.index);
   }
   // « nonartifact, nonblack creature » : des adjectifs, pas une liste de choix.
   const adjectives = /^((?:non[a-z]+, )+non[a-z]+) (creature|permanent|artifact|enchantment|land)$/.exec(t);
@@ -677,6 +701,8 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
   if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
+  if (f.minToughness !== undefined) label += ` d'endurance ${f.minToughness} ou plus`;
+  if (f.maxToughness !== undefined) label += ` d'endurance ${f.maxToughness} ou moins`;
   return label;
 }
 
@@ -724,6 +750,13 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     }
   }
   if ((m = /^(?:you )?draw that many cards$/i.exec(s))) return [{ type: "draw", who: "you", count: "event" }];
+  if ((m = /^(?:you may )?attach (~|it|that equipment) to target (creature .+)$/i.exec(s)) && lastTarget() < 0) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) {
+      const t = target({ label: permanentLabel(filter), permanent: filter });
+      return [m[1]!.toLowerCase() === "that equipment" ? { type: "attachEventTo", target: t } : { type: "attach", target: t }];
+    }
+  }
   if (/^attach ~ to (?:it|that creature)$/i.test(s) && lastTarget() < 0) return [{ type: "attachEvent" }];
   // Dispatch : « Tap target creature. … exile that creature. » (la cible déjà choisie).
   if ((m = /^tap target (.+)$/i.exec(s))) {
@@ -743,6 +776,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   if (/^(?:you )?draw an additional card$/i.test(s)) return [{ type: "draw", who: "you", count: 1 }];
   if (/^discard your hand$/i.test(s)) return [{ type: "discardHand", who: "you" }];
+  if ((m = new RegExp(`^discard ${NUM} cards?$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
@@ -946,6 +980,7 @@ function quantityOf(text: string, lastTarget: number): Amount | null {
     if (/^(~'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
+  if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };
   if ((m = /^the greatest (power|toughness) among (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[2]!.replace(/ on the battlefield$/i, ""));
     return filter ? { q: { greatest: m[1]!.toLowerCase() as "power" | "toughness", filter } } : null;
@@ -1577,6 +1612,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.payLifeX = true;
       continue;
     }
+    // Martial Coup : « If X is 5 or more, destroy all other creatures. » (les jetons créés par le sort survivent)
+    if ((m = /^if X is (\d+) or more, destroy all other (creatures)$/i.exec(s))) {
+      result.effects.push({ type: "destroyAll", filter: parsePermanentFilter(m[2]!)!, exceptCreated: true, ifXAtLeast: parseInt(m[1]!, 10) });
+      continue;
+    }
+    // Overwhelming Stampede : « Until end of turn, creatures you control gain trample and get +X/+X, where X is the greatest power among creatures you control. »
+    if ((m = /^until end of turn, (creatures you control) gain ([a-z ]+?) and get \+X\/\+X, where X is (.+)$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!);
+      const q = quantityOf(m[3]!, -1);
+      if (filter && q) {
+        result.effects.push({ type: "grantAll", filter, keywords: keywordList(m[2]!), power: "X", toughness: "X", xFrom: q });
+        continue;
+      }
+    }
     // « All creatures get -X/-X until end of turn. »
     if ((m = /^all (.+?) get ([+-](?:\d+|X))\/([+-](?:\d+|X)) until end of turn$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
@@ -1896,6 +1945,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   flushIf();
   if (wheel) result.unknown.push("puts the cards in their hand on the bottom of their library");
+  // « Draw …, then discard three cards » : la pioche se fait avant le choix des cartes à défausser.
+  for (let i = result.effects.length - 1; i > 0; i--) {
+    const e = result.effects[i]!;
+    const prev = result.effects[i - 1]!;
+    if (e.type === "discardChoose" && prev.type === "draw" && prev.who === "you" && !prev.ifControls) {
+      e.drawFirst = prev.count;
+      result.effects.splice(i - 1, 1);
+    }
+  }
   return result;
 }
 
@@ -1964,6 +2022,8 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.state === "blocking" && !facts.blocking) return false;
   if (filter.maxTotalPT !== undefined && (facts.power ?? 0) + (facts.toughness ?? 0) > filter.maxTotalPT) return false;
   if (filter.notColors?.some((c) => facts.colors?.includes(c))) return false;
+  if (filter.minToughness !== undefined && (facts.toughness ?? 0) < filter.minToughness) return false;
+  if (filter.maxToughness !== undefined && (facts.toughness ?? 0) > filter.maxToughness) return false;
   if (filter.minManaValue !== undefined && (facts.manaValue ?? 0) < filter.minManaValue) return false;
   if (filter.maxManaValue !== undefined && (facts.manaValue ?? 0) > filter.maxManaValue) return false;
   const subtypeOk = (s: string) => new RegExp(`\\b${s}\\b`).test(facts.typeLine.split("—")[1] ?? "") || (!!facts.changeling && isCreatureSubtype(s) && /\b(Creature|Kindred|Tribal)\b/.test(facts.typeLine));
@@ -1980,7 +2040,7 @@ export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
 /** Le permanent correspond-il au filtre, du point de vue du lanceur ? */
 export function matchesPermanent(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
-  const stats = filter.maxTotalPT !== undefined ? creatureStats(g, card) : undefined;
+  const stats = filter.maxTotalPT !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
   return permanentMatches(
     {
       ...(stats ?? {}),

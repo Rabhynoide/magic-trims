@@ -28,6 +28,8 @@ export interface ActivationCost {
   sacrifice?: PermanentFilter;
   /** Combien de permanents du filtre `sacrifice` (« Sacrifice two artifacts », Metalwork Colossus) ; 1 si absent. */
   sacrificeCount?: number;
+  /** « Discard a card » : des cartes de sa main à défausser, choisies à l'activation (Trading Post). */
+  discardCards?: number;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
   loyalty?: number;
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
@@ -61,6 +63,8 @@ export interface ActivatedAbility {
   beforeAttackers?: boolean;
   /** « Activate only if you control your commander. » (T'Chaka) */
   ifCommander?: boolean;
+  /** « Activate only during your upkeep. » (Scourglass) */
+  onlyUpkeep?: boolean;
 }
 
 /** Lit un coût (« {2}, {T}, Sacrifice ~ », « Pay 1 life », « −2 ») ; `null` s'il n'est pas compris. */
@@ -92,6 +96,7 @@ export function parseActivationCost(text: string): ActivationCost | null {
       const filter: GraveyardFilter = { types: m[3] ? [m[3].trim().toLowerCase()] : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
     }
+    else if ((m = /^discard (a|one|two|three) cards?$/i.exec(part))) cost.discardCards = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
     else if ((m = /^sacrifice (?:a|an|another) (.+)$/i.exec(part))) {
       const filter = parsePermanentFilterText(m[1]!);
       if (!filter) return null;
@@ -212,6 +217,12 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     beforeAttackers = true;
     body = body.replace(/\s*Activate only during your turn, before attackers are declared\.?$/i, "");
   }
+  let onlyUpkeep = false;
+  if (/\s*Activate only during your upkeep\.?$/i.test(body)) {
+    ownTurn = true;
+    onlyUpkeep = true;
+    body = body.replace(/\s*Activate only during your upkeep\.?$/i, "");
+  }
   let ifCommander = false;
   if (/\s*Activate only if you control your commander\.?$/i.test(body)) {
     ifCommander = true;
@@ -230,7 +241,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny") && effects.targets.length === 0;
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}) };
 }
 
 /**

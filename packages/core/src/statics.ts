@@ -618,7 +618,8 @@ export function parseStaticLine(line: string): StaticAbility | null {
     };
   }
   if ((m = /^(?:equipped|enchanted) creature (.+)$/i.exec(l))) {
-    const g = grant(m[1]!);
+    // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
+    const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
     return g ? { kind: "attached", ...g } : null;
   }
   return parseAnthem(l);
