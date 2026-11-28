@@ -544,3 +544,90 @@ describe("Elven Empire : exil et jeu depuis l'exil (Serpent's Soul-Jar)", () => 
     expect(zoneOf(g, doomed)).toBe("battlefield");
   });
 });
+
+describe("Elven Empire : Lys Alana Scarblade et Numa", () => {
+  it("Lys Alana Scarblade et Numa sont gérés en entier", () => {
+    for (const name of ["Lys Alana Scarblade", "Numa, Joraga Chieftain", "Rhys the Exiled"]) expect(cardSupport(real(name)), name).toMatchObject({ level: "full" });
+  });
+
+  it("Lys Alana Scarblade : la cible gagne -X/-X, X étant le nombre d'Elfes que tu contrôles", () => {
+    let g = toMain(newTestGame(2));
+    let lys: string;
+    [g, lys] = put(g, "p1", real("Lys Alana Scarblade"));
+    let victim: string;
+    [g, victim] = put(g, "p2", creature("Ours", { power: "5", toughness: "5" }), 0);
+    [g] = put(g, "p1", elf("Elfe A"), 0);
+    [g] = put(g, "p1", elf("Elfe B"), 0);
+    let discardElf: string;
+    [g, discardElf] = inHand(g, "p1", elf("Elfe en main"), 0);
+    const index = abilityIndex(g, lys, /Discard an Elf card/);
+    g = act(g, "p1", { type: "activateAbility", cardId: lys, index, targets: [{ kind: "card", id: victim }], discard: [discardElf] });
+    g = resolveAll(g);
+    // Lys Alana et deux Elfes : X = 3.
+    expect(g.cards[victim]!.ptBoost).toEqual({ power: -3, toughness: -3 });
+  });
+
+  it("Numa : au début du combat, payer {X}{X} répartit X marqueurs +1/+1 entre les Elfes choisis", () => {
+    let g = toMain(newTestGame(2));
+    let numa: string;
+    [g, numa] = put(g, "p1", real("Numa, Joraga Chieftain"));
+    let elfA: string;
+    let elfB: string;
+    [g, elfA] = put(g, "p1", elf("Elfe A"), 0);
+    [g, elfB] = put(g, "p1", elf("Elfe B"), 0);
+    let bear: string;
+    [g, bear] = put(g, "p1", creature("Ours"), 0);
+    g = resolveAll(act(g, "p1", { type: "nextStep", to: "beginCombat" }));
+    g = mana(g, "p1", "GGGGGG");
+    const trigger = g.stack.at(-1)!;
+    expect(g.cards[trigger]!.ability?.awaitingDecision).toBe(true);
+    expect(refuse(g, "p1", { type: "decideOptional", cardId: trigger, accept: true, x: 4 })).toMatch(/mana/);
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger, accept: true, x: 3 });
+    expect(g.players.p1!.manaPool.G).toBe(0);
+    // Trois Elfes (Numa compris) : on en choisit deux pour partager 3 marqueurs (2 + 1).
+    expect(choosing(g)?.cardChoice?.options).toEqual(expect.arrayContaining([numa, elfA, elfB]));
+    expect(choosing(g)?.cardChoice?.options).not.toContain(bear);
+    g = act(g, "p1", { type: "chooseCards", cardId: choosing(g)!.instanceId, cardIds: [elfA, elfB] });
+    g = resolveAll(g);
+    expect(g.cards[elfA]!.counters["+1/+1"]).toBe(2);
+    expect(g.cards[elfB]!.counters["+1/+1"]).toBe(1);
+    expect(g.cards[bear]!.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("Numa : refuser de payer ne change rien", () => {
+    let g = toMain(newTestGame(2));
+    let elfA: string;
+    [g] = put(g, "p1", real("Numa, Joraga Chieftain"));
+    [g, elfA] = put(g, "p1", elf("Elfe A"), 0);
+    g = resolveAll(act(g, "p1", { type: "nextStep", to: "beginCombat" }));
+    g = resolveAll(act(g, "p1", { type: "decideOptional", cardId: g.stack.at(-1)!, accept: false }));
+    expect(g.cards[elfA]!.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  const rotFarm = () => fakeCard("Golgari Rot Farm", { typeLine: "Land", oracleText: "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {B}{G}." });
+
+  it("Golgari Rot Farm (karoo) : est gérée en entier et renvoie un terrain en main en arrivant", () => {
+    expect(cardSupport(rotFarm())).toMatchObject({ level: "full" });
+    let g = toMain(newTestGame(2));
+    let forest: string;
+    [g, forest] = put(g, "p1", land("Forêt"), 0);
+    let farm: string;
+    [g, farm] = inHand(g, "p1", rotFarm(), 0);
+    g = act(g, "p1", { type: "playLand", cardId: farm });
+    g = resolveAll(g);
+    // Deux terrains : on choisit lequel retourne en main (ici la Forêt).
+    g = act(g, "p1", { type: "chooseCards", cardId: choosing(g)!.instanceId, cardIds: [forest] });
+    g = resolveAll(g);
+    expect(zoneOf(g, forest)).toBe("hand");
+    expect(zoneOf(g, farm)).toBe("battlefield");
+    expect(g.cards[farm]!.tapped).toBe(true);
+  });
+
+  it("Golgari Rot Farm : seule sur le champ de bataille, elle se renvoie elle-même", () => {
+    let g = toMain(newTestGame(2));
+    let farm: string;
+    [g, farm] = inHand(g, "p1", rotFarm(), 0);
+    g = resolveAll(act(g, "p1", { type: "playLand", cardId: farm }));
+    expect(zoneOf(g, farm)).toBe("hand");
+  });
+});

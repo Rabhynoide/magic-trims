@@ -10,7 +10,7 @@
  * gérer à la main (et la carte porte sa pastille).
  */
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
-import { KEYWORD_HELP, parseSpellEffects, selfToTilde, type Effect, type SpellEffects } from "./effects.js";
+import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, NUMBER_WORDS } from "./text.js";
 import { hasCreatureType, isCreatureSubtype, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
@@ -577,6 +577,14 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Miara : « you may pay {1} and 1 life. If you do, draw a card. »
   const payBoth = /^you may pay ((?:\{[^}]+\})+) and (\d+) life\. If you do, (.+)$/i.exec(text);
   if (payBoth) return { effects: parseSpellEffects(cap(payBoth[3]!), "~"), optional: true, payMana: payBoth[1]!, payLife: parseInt(payBoth[2]!, 10) };
+  // Numa : « you may pay {X}{X}. When you do, distribute X +1/+1 counters among any number of target Elves. »
+  const distribute = /^you may pay ((?:\{X\})+)\. When you do, distribute X (\+1\/\+1|-1\/-1|\w+) counters among any number of target (.+)$/i.exec(text);
+  if (distribute) {
+    const filter = parsePermanentFilterText(distribute[3]!.replace(/\.$/, ""));
+    if (filter) {
+      return { effects: { targets: [], effects: [{ type: "distributeCounters", filter, kind: distribute[2]!.toLowerCase() }], unknown: [] }, optional: true, payMana: distribute[1]! };
+    }
+  }
   // Well of Lost Dreams : X au plus égal à la quantité de l'événement.
   const payX = /^you may pay \{X\}, where X is less than or equal to the amount of life you (?:gained|lost)\. If you do, (.+)$/i.exec(text);
   if (payX) return { effects: parseSpellEffects(cap(payX[1]!), "~"), optional: true, payMana: "{X}" };
