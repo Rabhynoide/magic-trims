@@ -103,7 +103,8 @@ export type TriggerCondition =
   | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
-  | ({ on: "cast"; whose: Whose; self?: boolean } & CastFilter)
+  /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
+  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean } & CastFilter)
   /**
    * « Whenever ~ attacks », « … blocks », « … attacks or blocks ». `defender` : le joueur attaqué
    * (« attacks you », « attacks one of your opponents », « attacks the monarch ») ; `attached` : « equipped creature attacks » ;
@@ -114,7 +115,8 @@ export type TriggerCondition =
    * Une fois par déclaration des attaquants : « Whenever you attack » ; « Whenever an opponent attacks you
    * with two or more creatures » (`defender`, `min`).
    */
-  | { on: "attack"; whose: Whose; defender?: "you"; min?: number }
+  /** `commander` : « Whenever you attack with your commander » (W'Kabi) : un de vos commandants fait partie des attaquants. */
+  | { on: "attack"; whose: Whose; defender?: "you"; min?: number; commander?: boolean }
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */
@@ -306,7 +308,8 @@ export interface TriggeredAbility {
   oncePerTurn?: boolean;
   /** Condition vérifiée au déclenchement et à la résolution (« if an opponent controls more lands than you », Land Tax). */
   /** `noMonarch` : « if there is no monarch » ; `defenderMonarch` : « if that player is the monarch » (le joueur attaqué). */
-  onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch";
+  /** `controlsCommander` : « if you control your commander » (Lieutenant). */
+  onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander";
 }
 
 export interface PermanentAbilities {
@@ -407,6 +410,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|an opponent|a player) loses? life$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)! };
   if ((m = /^(you|an opponent|a player) plays? a land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)! };
   if (/^you cast ~$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true };
+  // Ancestral Communion : « When you cast this spell while you control your commander ».
+  if (/^you cast ~ while you control your commander$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, whileCommander: true };
   if ((m = /^(you|an opponent|a player) casts? (.+)$/i.exec(t))) {
     const filter = parseCastFilter(m[2]!);
     if (filter) return { on: "cast", whose: whose(m[1]!)!, ...filter };
@@ -430,6 +435,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if (/^equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true };
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
+  if (/^you attack with your commander$/i.test(t)) return { on: "attack", whose: "you", commander: true };
   if ((m = /^(an opponent|a player) attacks you with (two|three|four|five) or more creatures$/i.exec(t))) {
     return { on: "attack", whose: whose(m[1]!)!, defender: "you", min: NUMBER_WORDS[m[2]!.toLowerCase()]! };
   }
@@ -621,7 +627,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "digPicks" || e.type === "takeMilled")) return { effects: parsed, optional: false };
   }
-  if (/\bmay\b/i.test(text)) return null;
+  // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
+  if (/\bmay\b/i.test(text.replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 
@@ -777,6 +784,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = "noMonarch";
         body = noMonarch[1]!;
       }
+      // Lieutenant : « if you control your commander ».
+      const lieutenant = /^if you control your commander, (.+)$/i.exec(body);
+      if (lieutenant) {
+        onlyIf = "controlsCommander";
+        body = lieutenant[1]!;
+      }
       const defenderMonarch = /^if that player is the monarch, (.+)$/i.exec(body);
       if (defenderMonarch && condition?.on === "combat" && condition.defender) {
         onlyIf = "defenderMonarch";
@@ -924,6 +937,7 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cast": {
       if (c.on !== "cast" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
+      if (c.whileCommander && !controlsOwnCommander(g, source.controllerId)) return false;
       if (c.self) return event.cardId === source.instanceId;
       const spell: CastRecord = event.spell ?? { cardId: event.cardId, typeLine: event.typeLine, colors: [], manaValue: 0, fromHand: true, hasX: false };
       if (!castFilterMatches(c, spell)) return false;
@@ -958,6 +972,7 @@ export function conditionMatches(
       return c.anyCreature ? true : event.cardId === source.instanceId;
     case "attackDeclared": {
       if (c.on !== "attack" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
+      if (c.commander && !Object.keys(event.attackers).some((id) => g.cards[id]?.isCommander && g.cards[id]!.ownerId === source.controllerId)) return false;
       const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
@@ -1013,6 +1028,11 @@ export function conditionMatches(
   }
 }
 
+/** Le joueur contrôle-t-il un de ses commandants (« if you control your commander ») ? */
+export function controlsOwnCommander(g: GameState, playerId: PlayerId): boolean {
+  return Boolean(g.players[playerId]?.zones.battlefield.some((id) => g.cards[id]?.isCommander && g.cards[id]!.ownerId === playerId));
+}
+
 /** Type actuel d'un permanent (face visible). */
 function typeLineOf(g: GameState, card: CardInstance): string {
   const data = g.cardData[card.cardId];
@@ -1052,6 +1072,7 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
     return !player.zones.battlefield.some((id) => clash(id, "battlefield")) && !player.zones.graveyard.some((id) => clash(id, "graveyard"));
   }
   if (onlyIf === "noMonarch") return !g.monarch;
+  if (onlyIf === "controlsCommander") return controlsOwnCommander(g, controllerId);
   // M'Baku : le joueur attaqué par la créature de l'événement est le monarque.
   if (onlyIf === "defenderMonarch") return Boolean(eventCardId && g.monarch && g.combat?.attackers[eventCardId] === g.monarch);
   if (onlyIf === "opponentMoreLands") {

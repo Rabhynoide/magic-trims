@@ -79,8 +79,8 @@ describe("Dessus de la bibliothèque (Wakanda) : lecture", () => {
     for (const name of ["Ingenious Smith", "Wakanda Forever!", "N'Yami-Class Mother Ship"]) expect(cardSupport(real(name)), name).toMatchObject({ level: "full" });
   });
 
-  it("T'Chaka : seule sa capacité depuis le cimetière reste (famille cimetière)", () => {
-    expect(cardSupport(real("T'Chaka, Venerable King")).unknown).toEqual([expect.stringMatching(/^\{3\}, Exile this card from your graveyard/)]);
+  it("T'Chaka est géré en entier (sa capacité depuis le cimetière vient de la famille cimetière)", () => {
+    expect(cardSupport(real("T'Chaka, Venerable King"))).toMatchObject({ level: "full" });
   });
 
   it("la forme habituelle « You may reveal a creature or land card from among them » est lue", () => {

@@ -240,6 +240,8 @@ export interface CardInstance {
     caster?: PlayerId;
     /** Présage : à lancer pour ce coût à un tour ultérieur à `turn` (sans limite de durée). */
     foretell?: string;
+    /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */
+    alone?: boolean;
   };
   /** Lancé depuis l'exil après avoir été présagé (« If this spell was foretold »). */
   foretold?: boolean;
@@ -266,6 +268,10 @@ export interface CardInstance {
   targets?: Target[];
   /** Valeur de X choisie au lancement. */
   xValue?: number;
+  /** Copie d'un sort sur la pile (Hatut Zeraze, Ancestral Communion) : elle n'a pas été lancée et disparaît hors de la pile. */
+  spellCopy?: boolean;
+  /** Copie dont le contrôleur peut encore changer les cibles (« You may choose new targets for the copy »). */
+  newTargets?: boolean;
   /**
    * Capacité déclenchée sur la pile (et non une carte) : elle montre l'image
    * de sa source et disparaît quand elle se résout ou quitte la pile.
@@ -352,6 +358,8 @@ export interface PlayerState {
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
   /** Sorts lancés ce tour (Moderation…). */
   spellsCast?: { turn: number; count: number };
+  /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */
+  noMoreSpellsTurn?: number;
   /** Sorts lancés ce tour, dans l'ordre (« your first noncreature spell each turn », Esper Sentinel). */
   castHistory?: { turn: number; spells: CastRecord[] };
   /** Noms des sorts lancés pendant la partie (Approach of the Second Sun). */

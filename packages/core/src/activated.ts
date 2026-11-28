@@ -20,10 +20,14 @@ export interface ActivationCost {
   discardSelf?: boolean;
   /** Exiler la carte, de son cimetière (encore) ou du champ de bataille (Plaza of Heroes). */
   exileSelf?: boolean;
+  /** « Exile this card from your graveyard » (T'Chaka) : la capacité s'active depuis le cimetière. */
+  fromGraveyard?: boolean;
   /** Des cartes de son cimetière à exiler (Kethis : « Exile two legendary cards from your graveyard »), choisies à l'activation. */
   exileFromGraveyard?: { count: number; filter: GraveyardFilter };
   /** Un autre permanent à sacrifier (« Sacrifice a creature »), choisi à l'activation. */
   sacrifice?: PermanentFilter;
+  /** Combien de permanents du filtre `sacrifice` (« Sacrifice two artifacts », Metalwork Colossus) ; 1 si absent. */
+  sacrificeCount?: number;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
   loyalty?: number;
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
@@ -53,6 +57,10 @@ export interface ActivatedAbility {
   ownTurn?: boolean;
   /** « You can't activate this ability during combat. » */
   notInCombat?: boolean;
+  /** « Activate only during your turn, before attackers are declared. » (Loyal Retainers) */
+  beforeAttackers?: boolean;
+  /** « Activate only if you control your commander. » (T'Chaka) */
+  ifCommander?: boolean;
 }
 
 /** Lit un coût (« {2}, {T}, Sacrifice ~ », « Pay 1 life », « −2 ») ; `null` s'il n'est pas compris. */
@@ -73,6 +81,10 @@ export function parseActivationCost(text: string): ActivationCost | null {
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
     // Plaza of Heroes : « {3}, {T}, Exile this land: … ».
     else if (/^exile ~$/i.test(part)) cost.exileSelf = true;
+    else if (/^exile ~ from your graveyard$/i.test(part)) {
+      cost.exileSelf = true;
+      cost.fromGraveyard = true;
+    }
     else if (/^discard (?:this card|~)$/i.test(part)) cost.discardSelf = true;
     else if ((m = /^exile (a|an|one|two|three|four|five|\d+) (legendary )?((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery) )?cards? from your graveyard$/i.exec(part))) {
       const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
@@ -84,6 +96,12 @@ export function parseActivationCost(text: string): ActivationCost | null {
       const filter = parsePermanentFilterText(m[1]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
+    } else if ((m = /^sacrifice (two|three|four|five) (.+)s$/i.exec(part))) {
+      // Metalwork Colossus : « Sacrifice two artifacts ».
+      const filter = parsePermanentFilterText(m[2]!);
+      if (!filter) return null;
+      cost.sacrifice = { ...filter, controller: "you" };
+      cost.sacrificeCount = { two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!;
     } else return null;
   }
   return cost;
@@ -188,6 +206,17 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     body = body.slice(0, reduction.index);
   }
   let ownTurn = false;
+  let beforeAttackers = false;
+  if (/\s*Activate only during your turn, before attackers are declared\.?$/i.test(body)) {
+    ownTurn = true;
+    beforeAttackers = true;
+    body = body.replace(/\s*Activate only during your turn, before attackers are declared\.?$/i, "");
+  }
+  let ifCommander = false;
+  if (/\s*Activate only if you control your commander\.?$/i.test(body)) {
+    ifCommander = true;
+    body = body.replace(/\s*Activate only if you control your commander\.?$/i, "");
+  }
   if (/\s*Activate only during your turn\.?$/i.test(body)) {
     ownTurn = true;
     body = body.replace(/\s*Activate only during your turn\.?$/i, "");
@@ -199,9 +228,9 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   }
   const effects = parseSpellEffects(body, "~");
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf ? "hand" : effects.effects.some((e) => e.type === "returnSelf") ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny") && effects.targets.length === 0;
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}) };
 }
 
 /**

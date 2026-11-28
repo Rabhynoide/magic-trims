@@ -525,6 +525,35 @@ function useTriggerTargets(view: GameView): { waitingName: string | null; reopen
 }
 
 /**
+ * Une de mes copies de sort (« You may choose new targets for the copy ») attend :
+ * garder les mêmes cibles, ou en choisir de nouvelles.
+ */
+function CopyTargetsBanner(props: { view: GameView }) {
+  const { view } = props;
+  const copy = view.stack.find((c): c is VisibleCardView => !c.hidden && Boolean(c.newTargets) && c.controllerId === view.viewerId);
+  if (!copy) return null;
+  const data = view.cardData[copy.cardId];
+  const face = data?.faces?.[copy.faceIndex];
+  const name = face?.name ?? data?.name ?? "?";
+  const id = copy.instanceId;
+  const keep = () => void act({ type: "chooseTargets", cardId: id, targets: copy.targets ?? [] });
+  const change = async () => {
+    const specs = data ? parseSpellEffects(face?.oracleText ?? data.oracleText, name).targets.slice(0, copy.targets?.length ?? 0) : [];
+    const chosen = await ui.chooseTargets(`Copie de ${name}`, id, specs);
+    if (chosen) void act({ type: "chooseTargets", cardId: id, targets: chosen });
+  };
+  return (
+    <div className="targeting-banner" role="status">
+      <span>
+        Copie de <strong>{name}</strong> : tu peux lui choisir de nouvelles cibles.
+      </span>
+      <button onClick={keep}>Garder les cibles</button>
+      <button onClick={() => void change()}>Changer les cibles</button>
+    </div>
+  );
+}
+
+/**
  * Une de mes capacités facultatives (« you may ») attend ma réponse : Oui ou
  * Non (avec le choix de la créature à sacrifier pour l'exploitation).
  */
@@ -836,6 +865,7 @@ export function Table() {
       <div className="table-main">
         <TargetingBanner />
         {!targeting && <DecisionBanner view={view} />}
+        {!targeting && <CopyTargetsBanner view={view} />}
         <ScryPanel view={view} />
         <CardChoicePanel view={view} />
         <GraveyardTargetPicker view={view} />

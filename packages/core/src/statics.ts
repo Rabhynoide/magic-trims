@@ -126,6 +126,8 @@ export type StaticAbility =
   /** « You can't cast creature spells. » */
   | { kind: "cantCast"; types: string[] }
   | { kind: "cantPlayLands" }
+  /** Conduit of Worlds : « You may play lands from your graveyard. » */
+  | { kind: "landsFromGraveyard" }
   /** « You can't cast more than one spell each turn. » */
   | { kind: "oneSpellPerTurn" }
   /** « If a source would deal damage to you, it deals double that damage to you instead. » (`self` : à ce permanent) */
@@ -482,6 +484,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
     return { kind: "entersTapped", unlessLife: parseInt(m[1]!, 10) };
   }
   if (/^you can't play lands$/i.test(l)) return { kind: "cantPlayLands" };
+  if (/^you may play lands from your graveyard$/i.test(l)) return { kind: "landsFromGraveyard" };
   if (/^you can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn" };
   if ((m = /^you can't cast (creature|noncreature|artifact|enchantment|instant|sorcery) spells$/i.exec(l))) return { kind: "cantCast", types: [m[1]!.toLowerCase()] };
   if (
@@ -884,6 +887,11 @@ export function landPlaysAllowed(g: GameState, playerId: PlayerId): number {
 /** Un permanent empêche-t-il ce joueur de jouer des terrains (Aggressive Mining) ? */
 export function cantPlayLands(g: GameState, playerId: PlayerId): boolean {
   return controls(g, playerId, "cantPlayLands");
+}
+
+/** Le joueur peut-il jouer des terrains depuis son cimetière (Conduit of Worlds) ? */
+export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "landsFromGraveyard");
 }
 
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */

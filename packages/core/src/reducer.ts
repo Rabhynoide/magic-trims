@@ -53,6 +53,7 @@ import {
   attackTaxPerCreature,
   cantGainLife,
   cantPlayLands,
+  landsFromGraveyard,
   castRestriction,
   costReduction,
   doesntUntap,
@@ -489,7 +490,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   playLand(g, actor, { cardId, face, chosenType, untap }) {
     const card = getCard(g, cardId);
     // Kethis : un terrain qu'on peut jouer depuis son cimetière ce tour-ci.
-    const fromGraveyard = card.zone === "graveyard" && card.ownerId === actor.id && exilePermissionHolds(g, card) && card.castPermission?.lands === true;
+    // Conduit of Worlds : tous ses terrains du cimetière.
+    const fromGraveyard =
+      card.zone === "graveyard" && card.ownerId === actor.id && ((exilePermissionHolds(g, card) && card.castPermission?.lands === true) || (g.settings.enforceRules && landsFromGraveyard(g, actor.id)));
     if (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard)) throw new ActionError("Joue un terrain de ta main.");
     const faceIndex = face ?? 0;
     if (!/\bLand\b/.test(faceTypeLine(g, card, faceIndex))) throw new ActionError(`${cardName(g, card)} n'est pas un terrain.`);
@@ -559,6 +562,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (g.settings.enforceRules) {
       const restriction = castRestriction(g, actor.id, typeLine, castThisTurn);
       if (restriction) throw new ActionError(restriction);
+      if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
+      if (permission?.alone && castThisTurn > 0) throw new ActionError("Tu as déjà lancé un sort ce tour : impossible de lancer cette carte depuis ton cimetière.");
     }
     // Cibles des effets que le moteur sait appliquer.
     const parsedEffects = g.settings.enforceRules ? spellEffectsOf(g, card, faceIndex, alternative ?? false) : null;
@@ -649,6 +654,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       moveCardTo(g, exiled.instanceId, "exile", "top");
       log(g, actor.id, `${actor.name} exile ${exiledName} de sa main pour l'évocation.`);
     }
+    // Conduit of Worlds : plus aucun autre sort ce tour.
+    if (permission?.alone) actor.noMoreSpellsTurn = g.turn.number;
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
     actor.castNames = [...(actor.castNames ?? []), faceData?.name ?? data.name];
     const fromHand = card.zone === "hand";
@@ -903,6 +910,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
 
   chooseTargets(g, actor, { cardId, targets }) {
     const card = getCard(g, cardId);
+    if (card.newTargets && !card.ability) return chooseCopyTargets(g, actor, card, targets);
     const ability = card.ability;
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
@@ -918,8 +926,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);
   },
 
-  activateAbility(g, actor, { cardId, index, targets, sacrifice, color, exile, crew }) {
-    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew);
+  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew }) {
+    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices);
   },
 
   decideOptional(g, actor, { cardId, accept, choice, x }) {
@@ -1059,6 +1067,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (deciding) {
       throw new ActionError(`${g.players[deciding.controllerId]!.name} doit d'abord décider pour la capacité de ${deciding.ability!.sourceName}.`);
     }
+    const copying = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets);
+    if (copying) throw new ActionError(`${g.players[copying.controllerId]!.name} doit d'abord choisir les cibles de la copie de ${cardName(g, copying)}.`);
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
     if (waiting) {
       throw new ActionError(
@@ -1225,6 +1235,9 @@ function insertAt(list: CardInstanceId[], id: CardInstanceId, zone: Zone, positi
  *
  * Retourne la carte déplacée (son identifiant peut avoir changé).
  */
+/** Le marqueur de finalité (Shuri's Fabricator). */
+export const FINALITY = "finalité";
+
 export function moveCardTo(
   g: GameState,
   cardId: CardInstanceId,
@@ -1234,6 +1247,11 @@ export function moveCardTo(
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
+  // Marqueur de finalité : un permanent qui irait au cimetière est exilé à la place (remplacement, il ne « meurt » pas).
+  if (from === "battlefield" && to === "graveyard" && (card.counters[FINALITY] ?? 0) > 0) {
+    to = "exile";
+    log(g, null, `${cardName(g, card)} est exilé à la place (marqueur de finalité).`);
+  }
   // Ses valeurs copiables au moment où il part (une copie reste une copie : Ratadrabik).
   const lastDataId = card.originalCardId ?? card.cardId;
   // Une créature transformée par une aura retrouve sa vraie carte en quittant le champ de bataille.
@@ -1253,6 +1271,15 @@ export function moveCardTo(
   if (card.ability) {
     delete g.cards[card.instanceId];
     return card;
+  }
+  // Une copie de sort qui quitte la pile sans arriver sur le champ de bataille cesse d'exister (règle 707.10a).
+  if (card.spellCopy && from === "stack") {
+    delete card.spellCopy;
+    delete card.newTargets;
+    if (to !== "battlefield") {
+      delete g.cards[card.instanceId];
+      return card;
+    }
   }
   // « Meurt » : une créature va du champ de bataille au cimetière (règle 700.4).
   const dies =
@@ -1905,6 +1932,22 @@ function resolveAbility(g: GameState, card: CardInstance): void {
   if (g.cards[card.instanceId]) moveCardTo(g, card.instanceId, "graveyard", "top");
 }
 
+/** « You may choose new targets for the copy » : le contrôleur garde ou change les cibles de la copie. */
+function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardInstance, targets: Target[]): void {
+  if (card.zone !== "stack") throw new ActionError("Cette copie n'est plus sur la pile.");
+  if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la copie choisit ses cibles.");
+  const effects = spellEffectsOf(g, card);
+  const specs = effects?.targets ?? [];
+  if (targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
+  targets.forEach((t, i) => {
+    if (!isLegalTarget(g, specs[i]!, t, actor.id, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
+  });
+  card.targets = targets.map((t) => ({ ...t }));
+  delete card.newTargets;
+  emitTargeted(g, card);
+  log(g, actor.id, `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la copie de ${cardName(g, card)}.`);
+}
+
 /**
  * Les cibles d'une capacité déclenchée : choisies d'office quand il n'y a qu'un choix possible,
  * sinon le contrôleur les choisit (`needsTargets`). `false` (et la capacité retirée) s'il n'y en a aucune.
@@ -2369,6 +2412,18 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${caster.name} peut jouer ${cardName(g, c)} depuis son cimetière sans payer son coût ce tour-ci.`);
         break;
       }
+      case "castFromGraveyardAlone": {
+        const c = card(effect.target);
+        if (!c || c.zone !== "graveyard") break;
+        const cast = caster.spellsCast?.turn === g.turn.number ? caster.spellsCast.count : 0;
+        if (cast > 0) {
+          log(g, null, `${caster.name} a déjà lancé un sort ce tour : ${cardName(g, c)} reste au cimetière.`);
+          break;
+        }
+        c.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, reason: sourceName, alone: true };
+        log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière maintenant ; ce sera son seul sort du tour.`);
+        break;
+      }
       case "graveyardPlayable": {
         // Seules les cartes déjà au cimetière à la résolution sont concernées (règle 611.2c).
         const spec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
@@ -2602,8 +2657,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           moveCardTo(g, c.instanceId, "hand", "top");
           log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
         } else {
-          moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
-          log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}.`);
+          const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
+          if (effect.finality) setCounter(entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
+          log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}${effect.finality ? " avec un marqueur de finalité" : ""}.`);
         }
         break;
       }
@@ -2672,6 +2728,16 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         caster.zones.battlefield.push(instance.instanceId);
         emitEnters(g, instance);
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
+        break;
+      }
+      case "copySpell": {
+        // « When you cast this spell, copy it » : des copies du sort source, au-dessus de lui sur la pile (règle 707.10).
+        const spell = ability ? g.cards[ability.sourceId] : undefined;
+        if (!spell || spell.zone !== "stack" || spell.ability) break;
+        const n = effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : 1;
+        for (let i = 0; i < n; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
+        if (n > 0) log(g, null, `${caster.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
+        else log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
         break;
       }
       case "damageCreaturesOf": {
@@ -3681,6 +3747,28 @@ function finishSpell(g: GameState, card: CardInstance): void {
   moveCardTo(g, card.instanceId, "graveyard", "top");
 }
 
+/**
+ * Met une copie du sort sur la pile (règle 707.10) : mêmes cibles, X et modes ; elle n'est pas lancée.
+ * Une copie de sort de permanent devient un jeton en se résolvant ; une copie d'éphémère ou de rituel
+ * cesse d'exister en quittant la pile. `newTargets` : son contrôleur peut lui choisir de nouvelles cibles.
+ */
+function copySpellOnStack(g: GameState, spell: CardInstance, controllerId: PlayerId, newTargets?: boolean): CardInstance {
+  const copy = newInstance(g, spell.cardId, controllerId, "stack");
+  copy.faceIndex = spell.faceIndex;
+  copy.isToken = true;
+  copy.spellCopy = true;
+  if (spell.targets) copy.targets = spell.targets.map((t) => ({ ...t }));
+  if (spell.xValue !== undefined) copy.xValue = spell.xValue;
+  if (spell.modes) copy.modes = structuredClone(spell.modes);
+  if (spell.castWithCommander) copy.castWithCommander = true;
+  if (spell.chapter !== undefined) copy.chapter = spell.chapter;
+  g.stack.push(copy.instanceId);
+  const specs = spell.targets && spell.targets.length > 0 ? spellEffectsOf(g, copy)?.targets : undefined;
+  if (newTargets && specs && specs.length > 0) copy.newTargets = true;
+  else emitTargeted(g, copy);
+  return copy;
+}
+
 /** Index du choix « enter as a copy » dans `choices` d'un sort de permanent. */
 const COPY_CHOICE = -1;
 
@@ -4045,6 +4133,7 @@ function activateAbility(
   color: ManaType | undefined,
   exileIds: CardInstanceId[] = [],
   crewIds: CardInstanceId[] = [],
+  moreSacrificeIds: CardInstanceId[] = [],
 ): void {
   if (!g.settings.enforceRules) throw new ActionError("L'hôte n'applique pas les règles : gère cette capacité à la main.");
   const card = getCard(g, cardId);
@@ -4059,6 +4148,10 @@ function activateAbility(
   // Moment : vitesse de rituel, ou dès qu'on a la priorité (les capacités de mana, à tout moment).
   if (ability.ownTurn && !isActivePlayer(g, actor.id)) throw new ActionError("Cette capacité ne s'active que pendant ton tour.");
   if (ability.notInCombat && COMBAT_STEPS.includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active pas pendant le combat.");
+  if (ability.beforeAttackers && !["untap", "upkeep", "draw", "main1", "beginCombat"].includes(g.turn.step)) {
+    throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant la déclaration des attaquants.");
+  }
+  if (ability.ifCommander && !controlsCommander(g, actor.id)) throw new ActionError("Il faut contrôler ton commandant pour activer cette capacité.");
   if (!ability.mana) {
     if (ability.sorcery) assertSorceryTiming(g, actor, "activer cette capacité");
     else if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
@@ -4083,12 +4176,21 @@ function activateAbility(
   }
   if (cost.life > 0 && actor.life < cost.life) throw new ActionError(`Tu n'as pas assez de points de vie.`);
   let sacrificed: CardInstance | undefined;
+  let alsoSacrificed: CardInstance[] = [];
   if (cost.sacrifice) {
-    if (!sacrificeId) throw new ActionError(`Choisis un(e) ${permanentLabel(cost.sacrifice)} à sacrifier.`);
-    sacrificed = getCard(g, sacrificeId);
-    if (sacrificed.controllerId !== actor.id || !matchesPermanent(g, sacrificed, cost.sacrifice, actor.id)) {
-      throw new ActionError(`Il faut sacrifier un(e) ${permanentLabel(cost.sacrifice)} que tu contrôles.`);
+    const count = cost.sacrificeCount ?? 1;
+    const label = permanentLabel(cost.sacrifice);
+    if (!sacrificeId) throw new ActionError(count > 1 ? `Choisis ${count} permanents (${label}) à sacrifier.` : `Choisis un(e) ${label} à sacrifier.`);
+    // Metalwork Colossus : plusieurs permanents, tous différents.
+    const ids = [...new Set([sacrificeId, ...moreSacrificeIds])];
+    if (ids.length !== count || moreSacrificeIds.length !== count - 1) throw new ActionError(`Choisis ${count} permanents différents (${label}) à sacrifier.`);
+    const chosen = ids.map((id) => getCard(g, id));
+    for (const c of chosen) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
+        throw new ActionError(`Il faut sacrifier ${count > 1 ? `${count} permanents (${label})` : `un(e) ${label}`} que tu contrôles.`);
+      }
     }
+    [sacrificed, ...alsoSacrificed] = chosen;
   }
   // Kethis : les cartes du cimetière à exiler, toutes différentes et autres que la source.
   let toExile: CardInstance[] = [];
@@ -4161,9 +4263,9 @@ function activateAbility(
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
   };
   if (sacrificed) {
-    const sacName = cardName(g, sacrificed);
-    sacrificePermanent(g, sacrificed);
-    costParts.push(`en sacrifiant ${sacName}`);
+    const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));
+    for (const c of [sacrificed, ...alsoSacrificed]) sacrificePermanent(g, c);
+    costParts.push(`en sacrifiant ${sacNames.join(" et ")}`);
   }
   const how = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   if (ability.mana) {

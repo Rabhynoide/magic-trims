@@ -60,12 +60,14 @@ export interface GraveyardFilter {
   subtype?: string;
   /** « legendary card » (Kethis). */
   legendary?: boolean;
+  /** « permanent card » / « nonland permanent card » : seulement pour le libellé (les types sont déjà développés). */
+  permanent?: "any" | "nonland";
 }
 
 /** « carte de créature (valeur de mana 3 ou moins) de ton cimetière ». */
 export function graveyardLabel(f: GraveyardFilter): string {
   const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel" };
-  const type = f.subtype ? ` ${f.subtype}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
+  const type = f.subtype ? ` ${f.subtype}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : "";
   return `carte${f.legendary ? " légendaire" : ""}${type}${mv} ${f.whose === "you" ? "de ton cimetière" : "d'un cimetière"}`;
 }
@@ -73,18 +75,29 @@ export function graveyardLabel(f: GraveyardFilter): string {
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
 function parseGraveyardTarget(text: string): GraveyardFilter | null {
   const sub = /^(another )?target ([A-Z][a-z]+) card from (your|a) graveyard$/.exec(text.trim());
-  if (sub && !/^(Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery)$/.test(sub[2]!)) {
+  if (sub && !/^(Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Permanent)$/.test(sub[2]!)) {
     return { types: [], subtype: sub[2]!, whose: sub[3]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}) };
   }
-  const m = /^(another )?target ((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?: or (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))* )?card(?: with mana value (\d+) or less)? from (your|a) graveyard$/i.exec(text.trim());
+  // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
+  const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent";
+  const m = new RegExp(`^(another )?target (legendary )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less)? (?:from|in) (your|a) graveyard$`, "i").exec(text.trim());
   if (!m) return null;
+  let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
+  const permanent = types.includes("permanent");
+  if (permanent) types = [...new Set(types.flatMap((t) => (t === "permanent" ? PERMANENT_TYPES : [t])))];
+  if (m[3]) types = types.filter((t) => t !== "land");
+  if (m[3] && types.length === 0) return null;
   return {
-    types: (m[2] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean),
-    ...(m[3] ? { maxManaValue: parseInt(m[3], 10) } : {}),
-    whose: m[4]!.toLowerCase() === "your" ? "you" : "any",
+    types,
+    ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
+    whose: m[6]!.toLowerCase() === "your" ? "you" : "any",
     ...(m[1] ? { another: true } : {}),
-  };
+    ...(m[2] ? { legendary: true } : {}),
+    ...(permanent ? { permanent: m[3] ? "nonland" : "any" } : {}),
+  } as GraveyardFilter;
 }
+
+const PERMANENT_TYPES = ["artifact", "creature", "enchantment", "land", "planeswalker", "battle"];
 
 export interface PermanentFilter {
   /** Au moins un de ces types (vide : n'importe quel permanent). */
@@ -103,6 +116,9 @@ export interface PermanentFilter {
   legendary?: boolean;
   /** « nonblack » : aucune de ces couleurs. */
   notColors?: string[];
+  /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
+  minManaValue?: number;
+  maxManaValue?: number;
 }
 
 /** Condition entre les deux permanents échangés, vérifiée à la résolution. */
@@ -199,6 +215,8 @@ type EffectBase =
   | { type: "returnCards"; count: number | "X"; chosenType?: boolean; allIfForetold?: boolean; sacrificeAtEnd?: boolean }
   /** Horde of Notions : la carte ciblée du cimetière se joue gratuitement ce tour-ci. */
   | { type: "playFromGraveyard"; target: number }
+  /** Conduit of Worlds : lancer la carte ciblée de son cimetière si aucun sort n'a été lancé ce tour ; plus aucun sort ensuite. */
+  | { type: "castFromGraveyardAlone"; target: number }
   /**
    * Kethis : « Until end of turn, each legendary card in your graveyard gains "You may play this card from your graveyard." »
    * Les cartes du filtre présentes au cimetière à la résolution peuvent être jouées (`lands`) ou lancées depuis le cimetière ce tour-ci.
@@ -360,7 +378,8 @@ type EffectBase =
   /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */
   | { type: "manaBonus"; subtype: string; mana: string }
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
-  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" }
+  /** `finality` : avec un marqueur de finalité (s'il devait aller au cimetière, il est exilé à la place). */
+  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop"; finality?: boolean }
   /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */
   /**
    * `types` : au moins un de ces types ou sous-types (« Forest or Island ») ; `basic` : terrain de base ;
@@ -389,6 +408,12 @@ type EffectBase =
   | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who }
   /** « Create a token that's a copy of target Elemental you control. » */
   | { type: "copyTarget"; target: number }
+  /**
+   * « copy it » / « copy this spell » dans une capacité « When you cast this spell » : copies du sort source sur la pile.
+   * `perCommanderCast` : une copie par lancement de votre commandant depuis la zone de commandement (Hatut Zeraze) ;
+   * `newTargets` : « You may choose new targets for the copy ».
+   */
+  | { type: "copySpell"; perCommanderCast?: boolean; newTargets?: boolean }
   /** « ~ deals 2 damage to each creature target player controls. » */
   | { type: "damageCreaturesOf"; target: number; amount: Amount }
   /** « Put a shield counter on a creature you control. » (choisie à la résolution) */
@@ -564,6 +589,13 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
       filter.controller = controller;
     }
   }
+  // « artifact you control with mana value 4 or greater ».
+  const mv = / with mana value (\d+) or (greater|less)$/.exec(t);
+  if (mv) {
+    if (mv[2] === "greater") filter.minManaValue = parseInt(mv[1]!, 10);
+    else filter.maxManaValue = parseInt(mv[1]!, 10);
+    t = t.slice(0, mv.index);
+  }
   // « nonartifact, nonblack creature » : des adjectifs, pas une liste de choix.
   const adjectives = /^((?:non[a-z]+, )+non[a-z]+) (creature|permanent|artifact|enchantment|land)$/.exec(t);
   if (adjectives) {
@@ -643,6 +675,8 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.controller === "you") label += " que tu contrôles";
   if (f.controller === "notYou") label += " d'un adversaire";
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
+  if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
+  if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
   return label;
 }
 
@@ -681,11 +715,12 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
       { type: "gainControl", permanent: "self", player: "event" },
     ];
   }
-  if ((m = /^(?:return|put) (.+? from (?:your|a) graveyard) (?:to|onto|on top of) (the battlefield|your hand|your library)(?: under your control)?$/i.exec(s))) {
+  // Shuri's Fabricator : « … to the battlefield with a finality counter on it ».
+  if ((m = /^(?:return|put) (.+? from (?:your|a) graveyard) (?:to|onto|on top of) (the battlefield|your hand|your library)(?: under your control)?( with a finality counter on it)?$/i.exec(s))) {
     const filter = parseGraveyardTarget(m[1]!);
-    if (filter) {
-      const to = /hand/i.test(m[2]!) ? "hand" : /library/i.test(m[2]!) ? "libraryTop" : "battlefield";
-      return [{ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to }];
+    const to = /hand/i.test(m[2]!) ? "hand" : /library/i.test(m[2]!) ? "libraryTop" : "battlefield";
+    if (filter && (!m[3] || to === "battlefield")) {
+      return [{ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to, ...(m[3] ? { finality: true } : {}) }];
     }
   }
   if ((m = /^(?:you )?draw that many cards$/i.exec(s))) return [{ type: "draw", who: "you", count: "event" }];
@@ -1166,7 +1201,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   const target = (spec: TargetSpec) => result.targets.push(spec) - 1;
   // Texte de rappel entre parenthèses, nom de la carte remplacé par « ~ ».
   // Nom complet, faces d'une carte double, et nom court d'un légendaire (« Vito » pour « Vito, Thorn of the Dusk Rose »).
-  const text = selfToTilde(oracleText, cardName);
+  // « When you cast this spell, … » (Ancestral Communion) : une capacité déclenchée du sort, lue par triggers.ts.
+  const isCastTrigger = (line: string) =>
+    /^When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self);
+  const text = selfToTilde(oracleText, cardName)
+    .split("\n")
+    .filter((line) => !isCastTrigger(line))
+    .join("\n");
   const sentences = text
     .split("\n")
     .flatMap((line) => line.split(/(?<=\.)\s+/))
@@ -1219,6 +1260,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (q !== null && typeof q !== "number") {
         pumpX = { amount: q, power: /x/i.test(m[2]!), toughness: /x/i.test(m[3]!) };
         s = `${m[1]!}+${/x/i.test(m[2]!) ? 0 : m[2]!}/+${/x/i.test(m[3]!) ? 0 : m[3]!}${m[4]!}`;
+      }
+    }
+    // W'Kabi : « if you control an artifact with mana value 4 or greater, create … ».
+    if ((m = /^if you control an? (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[1]!)) {
+      const base = parsePermanentFilter(m[1]!);
+      const filter = base && !base.controller ? { ...base, controller: "you" as const } : null;
+      if (filter) {
+        pendingIf = { from: result.effects.length, cond: { filter, atLeast: 1 } };
+        s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
       }
     }
     // « If you control eight or more lands, draw a card. »
@@ -1415,6 +1465,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Coveted Jewel : « … gains control of ~. Untap it. »
     if (/^untap (?:it|~)$/i.test(s) && prev?.type === "gainControl" && prev.permanent === "self") {
       result.effects.push({ type: "untapSelf" });
+      continue;
+    }
+    // « When you cast this spell, copy it [for each time you've cast your commander from the command zone this game]. »
+    if ((m = /^copy (?:it|~|this spell)( for each time you've cast your commander from the command zone this game)?$/i.exec(s))) {
+      result.effects.push({ type: "copySpell", ...(m[1] ? { perCommanderCast: true } : {}) });
+      continue;
+    }
+    if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copySpell") {
+      prev.newTargets = true;
       continue;
     }
     // Ashling : « create a token that's a copy of it. The token gains haste until end of turn.
@@ -1621,6 +1680,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).haste = true;
     } else if (/^sacrifice it at the beginning of the next end step$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {
       (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).sacrificeAtEnd = true;
+    } else if (
+      (m = /^choose (target .+ card in your graveyard)$/i.exec(s)) &&
+      parseGraveyardTarget(m[1]!) &&
+      /^if you haven't cast a spell this turn, you may cast that card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+      /^if you do, you can't cast additional spells this turn\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+    ) {
+      // Conduit of Worlds : la carte se lance (en payant son coût) si aucun sort n'a été lancé ce tour, et ce sera le seul.
+      const filter = parseGraveyardTarget(m[1]!)!;
+      result.effects.push({ type: "castFromGraveyardAlone", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+      followUps.push(/^if you haven't cast a spell this turn, you may cast that card$/i, /^if you do, you can't cast additional spells this turn$/i);
     } else if ((m = /^you may play (target \w+ card from your graveyard) without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
       const filter = parseGraveyardTarget(m[1]!)!;
       result.effects.push({ type: "playFromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
@@ -1882,6 +1951,7 @@ export interface PermanentFacts {
   toughness?: number;
   /** Changelin : a tous les types de créature (« target Elemental », « for each Elemental you control »). */
   changeling?: boolean;
+  manaValue?: number;
 }
 
 export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter, casterId: PlayerId): boolean {
@@ -1894,6 +1964,8 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.state === "blocking" && !facts.blocking) return false;
   if (filter.maxTotalPT !== undefined && (facts.power ?? 0) + (facts.toughness ?? 0) > filter.maxTotalPT) return false;
   if (filter.notColors?.some((c) => facts.colors?.includes(c))) return false;
+  if (filter.minManaValue !== undefined && (facts.manaValue ?? 0) < filter.minManaValue) return false;
+  if (filter.maxManaValue !== undefined && (facts.manaValue ?? 0) > filter.maxManaValue) return false;
   const subtypeOk = (s: string) => new RegExp(`\\b${s}\\b`).test(facts.typeLine.split("—")[1] ?? "") || (!!facts.changeling && isCreatureSubtype(s) && /\b(Creature|Kindred|Tribal)\b/.test(facts.typeLine));
   if (filter.subtype && !subtypeOk(filter.subtype)) return false;
   if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
@@ -1915,6 +1987,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
       typeLine: card.faceDown ? "Creature" : crewedTypeLine(faceData(g, card).typeLine, card),
       changeling: !card.faceDown && isChangeling(g, card),
       colors: card.faceDown ? [] : (g.cardData[card.cardId]?.colors ?? []),
+      manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0),
       controllerId: card.controllerId,
       tapped: card.tapped,
       attacking: !!g.combat?.attackers[card.instanceId],
