@@ -29,6 +29,7 @@ export * from "./deck/scryfall.js";
 export * from "./deck/resolve.js";
 export * from "./deck/validate.js";
 export * from "./deck/support.js";
+export * from "./deck/prompt.js";
 export * from "./protocol.js";
 export * from "./client.js";
 export * from "./central.js";

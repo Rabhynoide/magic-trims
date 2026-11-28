@@ -56,16 +56,20 @@ const supports = new Map<string, DeckSupport>();
 export function preconSupport(p: Precon, oracle: PreconOracle): DeckSupport {
   let s = supports.get(p.id);
   if (s) return s;
+  s = cardsSupport(preconEntries(p, oracle), levels);
+  supports.set(p.id, s);
+  return s;
+}
+
+/** Cartes du préconstruit (texte Oracle embarqué ; une carte absente compte comme « à la main »). */
+export function preconEntries(p: Precon, oracle: PreconOracle): { card: SupportCardData; quantity: number }[] {
   const parsed = parseDeckList(preconText(p));
-  const entries = [...parsed.commanders, ...parsed.mainboard].map((e) => {
+  return [...parsed.commanders, ...parsed.mainboard].map((e) => {
     const card = oracle.cards[e.name];
     if (card) return { card: supportCard(e.name, card), quantity: e.quantity };
     levels.set(e.name, "manual");
     return { card: { name: e.name, typeLine: "", oracleText: "" }, quantity: e.quantity };
   });
-  s = cardsSupport(entries, levels);
-  supports.set(p.id, s);
-  return s;
 }
 
 /** Liste texte du deck, lue par l'import habituel (Scryfall). */

@@ -17,6 +17,7 @@ import { CommanderThumbs } from "./CommanderThumbs";
 import { ManaText } from "./ManaText";
 import { PreconTable } from "./PreconTable";
 import { loadPrecons } from "../precons";
+import { copyEnginePrompt, deckEntries } from "../engine-prompt";
 
 /**
  * Liste des decks en tableau : nom, couleurs, format et légalité pour chaque
@@ -182,6 +183,9 @@ export function DeckBrowser(props: Props) {
                 >
                   Auto
                 </th>
+                <th className="deck-prompt-col" title="Copie un texte à coller à Claude : les cartes du deck que le moteur ne gère pas encore">
+                  Moteur
+                </th>
                 {MODES.map((m) => (
                   <th
                     key={m}
@@ -252,6 +256,9 @@ function DeckRow(props: {
       <td className="deck-auto-col">
         <SupportMark support={support} />
       </td>
+      <td className="deck-prompt-col" onClick={(e) => e.stopPropagation()}>
+        <PromptButton onClick={() => void copyEnginePrompt(deck.name, commanders, deckEntries(deck.deck))} />
+      </td>
       {MODES.map((m) => (
         <td key={m} className={`deck-mode-col ${m === props.currentMode ? "current" : ""}`}>
           <LegalityMark issues={legality[m] ?? []} mode={m} />
@@ -263,6 +270,21 @@ function DeckRow(props: {
         </td>
       )}
     </tr>
+  );
+}
+
+/** Bouton « Prompt moteur » d'une ligne (une icône : la hauteur des lignes ne change pas). */
+export function PromptButton(props: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      className="link prompt-btn"
+      disabled={props.disabled}
+      onClick={props.onClick}
+      title="Prompt moteur : copie les cartes de ce deck que le moteur ne gère pas (texte Oracle, effets manquants, issues), à coller à Claude"
+      aria-label="Copier le prompt moteur"
+    >
+      📋
+    </button>
   );
 }
 
