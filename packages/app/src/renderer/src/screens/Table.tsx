@@ -1813,7 +1813,7 @@ function ZoneViewer(props: { view: GameView; target: ZoneTarget; onClose: () => 
   return (
     <Modal title={`${ZONE_TITLES[target.zone] ?? target.zone} de ${player.name}`} onClose={props.onClose} wide>
       {shown.length === 0 && <p className="hint">Aucune carte.</p>}
-      <p className="hint">Clic droit sur une carte pour la déplacer.</p>
+      <p className="hint">Clic droit sur une carte pour la déplacer (ou la lancer, quand un effet le permet).</p>
       <div className="zone-grid">
         {shown.map((c, i) => (
           <Card key={c.instanceId ?? i} view={view} card={c} size="medium" onMenu={(e) => openCardMenu(e, view, c)} />
