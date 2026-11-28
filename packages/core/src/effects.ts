@@ -103,6 +103,9 @@ export interface PermanentFilter {
   legendary?: boolean;
   /** « nonblack » : aucune de ces couleurs. */
   notColors?: string[];
+  /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
+  minManaValue?: number;
+  maxManaValue?: number;
 }
 
 /** Condition entre les deux permanents échangés, vérifiée à la résolution. */
@@ -378,6 +381,12 @@ type EffectBase =
   | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who }
   /** « Create a token that's a copy of target Elemental you control. » */
   | { type: "copyTarget"; target: number }
+  /**
+   * « copy it » / « copy this spell » dans une capacité « When you cast this spell » : copies du sort source sur la pile.
+   * `perCommanderCast` : une copie par lancement de votre commandant depuis la zone de commandement (Hatut Zeraze) ;
+   * `newTargets` : « You may choose new targets for the copy ».
+   */
+  | { type: "copySpell"; perCommanderCast?: boolean; newTargets?: boolean }
   /** « ~ deals 2 damage to each creature target player controls. » */
   | { type: "damageCreaturesOf"; target: number; amount: Amount }
   /** « Put a shield counter on a creature you control. » (choisie à la résolution) */
@@ -494,6 +503,13 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
       filter.controller = controller;
     }
   }
+  // « artifact you control with mana value 4 or greater ».
+  const mv = / with mana value (\d+) or (greater|less)$/.exec(t);
+  if (mv) {
+    if (mv[2] === "greater") filter.minManaValue = parseInt(mv[1]!, 10);
+    else filter.maxManaValue = parseInt(mv[1]!, 10);
+    t = t.slice(0, mv.index);
+  }
   // « nonartifact, nonblack creature » : des adjectifs, pas une liste de choix.
   const adjectives = /^((?:non[a-z]+, )+non[a-z]+) (creature|permanent|artifact|enchantment|land)$/.exec(t);
   if (adjectives) {
@@ -573,6 +589,8 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.controller === "you") label += " que tu contrôles";
   if (f.controller === "notYou") label += " d'un adversaire";
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
+  if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
+  if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
   return label;
 }
 
@@ -1094,7 +1112,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   const target = (spec: TargetSpec) => result.targets.push(spec) - 1;
   // Texte de rappel entre parenthèses, nom de la carte remplacé par « ~ ».
   // Nom complet, faces d'une carte double, et nom court d'un légendaire (« Vito » pour « Vito, Thorn of the Dusk Rose »).
-  const text = selfToTilde(oracleText, cardName);
+  // « When you cast this spell, … » (Ancestral Communion) : une capacité déclenchée du sort, lue par triggers.ts.
+  const isCastTrigger = (line: string) =>
+    /^When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self);
+  const text = selfToTilde(oracleText, cardName)
+    .split("\n")
+    .filter((line) => !isCastTrigger(line))
+    .join("\n");
   const sentences = text
     .split("\n")
     .flatMap((line) => line.split(/(?<=\.)\s+/))
@@ -1146,6 +1170,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (q !== null && typeof q !== "number") {
         pumpX = { amount: q, power: /x/i.test(m[2]!), toughness: /x/i.test(m[3]!) };
         s = `${m[1]!}+${/x/i.test(m[2]!) ? 0 : m[2]!}/+${/x/i.test(m[3]!) ? 0 : m[3]!}${m[4]!}`;
+      }
+    }
+    // W'Kabi : « if you control an artifact with mana value 4 or greater, create … ».
+    if ((m = /^if you control an? (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[1]!)) {
+      const base = parsePermanentFilter(m[1]!);
+      const filter = base && !base.controller ? { ...base, controller: "you" as const } : null;
+      if (filter) {
+        pendingIf = { from: result.effects.length, cond: { filter, atLeast: 1 } };
+        s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
       }
     }
     // « If you control eight or more lands, draw a card. »
@@ -1342,6 +1375,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Coveted Jewel : « … gains control of ~. Untap it. »
     if (/^untap (?:it|~)$/i.test(s) && prev?.type === "gainControl" && prev.permanent === "self") {
       result.effects.push({ type: "untapSelf" });
+      continue;
+    }
+    // « When you cast this spell, copy it [for each time you've cast your commander from the command zone this game]. »
+    if ((m = /^copy (?:it|~|this spell)( for each time you've cast your commander from the command zone this game)?$/i.exec(s))) {
+      result.effects.push({ type: "copySpell", ...(m[1] ? { perCommanderCast: true } : {}) });
+      continue;
+    }
+    if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copySpell") {
+      prev.newTargets = true;
       continue;
     }
     // Ashling : « create a token that's a copy of it. The token gains haste until end of turn.
@@ -1793,6 +1835,7 @@ export interface PermanentFacts {
   toughness?: number;
   /** Changelin : a tous les types de créature (« target Elemental », « for each Elemental you control »). */
   changeling?: boolean;
+  manaValue?: number;
 }
 
 export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter, casterId: PlayerId): boolean {
@@ -1805,6 +1848,8 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.state === "blocking" && !facts.blocking) return false;
   if (filter.maxTotalPT !== undefined && (facts.power ?? 0) + (facts.toughness ?? 0) > filter.maxTotalPT) return false;
   if (filter.notColors?.some((c) => facts.colors?.includes(c))) return false;
+  if (filter.minManaValue !== undefined && (facts.manaValue ?? 0) < filter.minManaValue) return false;
+  if (filter.maxManaValue !== undefined && (facts.manaValue ?? 0) > filter.maxManaValue) return false;
   const subtypeOk = (s: string) => new RegExp(`\\b${s}\\b`).test(facts.typeLine.split("—")[1] ?? "") || (!!facts.changeling && isCreatureSubtype(s) && /\b(Creature|Kindred|Tribal)\b/.test(facts.typeLine));
   if (filter.subtype && !subtypeOk(filter.subtype)) return false;
   if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
@@ -1826,6 +1871,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
       typeLine: card.faceDown ? "Creature" : crewedTypeLine(faceData(g, card).typeLine, card),
       changeling: !card.faceDown && isChangeling(g, card),
       colors: card.faceDown ? [] : (g.cardData[card.cardId]?.colors ?? []),
+      manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0),
       controllerId: card.controllerId,
       tapped: card.tapped,
       attacking: !!g.combat?.attackers[card.instanceId],

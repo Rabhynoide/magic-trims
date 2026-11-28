@@ -901,6 +901,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
 
   chooseTargets(g, actor, { cardId, targets }) {
     const card = getCard(g, cardId);
+    if (card.newTargets && !card.ability) return chooseCopyTargets(g, actor, card, targets);
     const ability = card.ability;
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
@@ -1057,6 +1058,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (deciding) {
       throw new ActionError(`${g.players[deciding.controllerId]!.name} doit d'abord décider pour la capacité de ${deciding.ability!.sourceName}.`);
     }
+    const copying = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets);
+    if (copying) throw new ActionError(`${g.players[copying.controllerId]!.name} doit d'abord choisir les cibles de la copie de ${cardName(g, copying)}.`);
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
     if (waiting) {
       throw new ActionError(
@@ -1251,6 +1254,15 @@ export function moveCardTo(
   if (card.ability) {
     delete g.cards[card.instanceId];
     return card;
+  }
+  // Une copie de sort qui quitte la pile sans arriver sur le champ de bataille cesse d'exister (règle 707.10a).
+  if (card.spellCopy && from === "stack") {
+    delete card.spellCopy;
+    delete card.newTargets;
+    if (to !== "battlefield") {
+      delete g.cards[card.instanceId];
+      return card;
+    }
   }
   // « Meurt » : une créature va du champ de bataille au cimetière (règle 700.4).
   const dies =
@@ -1901,6 +1913,22 @@ function resolveAbility(g: GameState, card: CardInstance): void {
     if (effects.unknown.length > 0) log(g, null, `À appliquer à la main pour ${ability.sourceName} : « ${effects.unknown.join(" ")} »`);
   }
   if (g.cards[card.instanceId]) moveCardTo(g, card.instanceId, "graveyard", "top");
+}
+
+/** « You may choose new targets for the copy » : le contrôleur garde ou change les cibles de la copie. */
+function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardInstance, targets: Target[]): void {
+  if (card.zone !== "stack") throw new ActionError("Cette copie n'est plus sur la pile.");
+  if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la copie choisit ses cibles.");
+  const effects = spellEffectsOf(g, card);
+  const specs = effects?.targets ?? [];
+  if (targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
+  targets.forEach((t, i) => {
+    if (!isLegalTarget(g, specs[i]!, t, actor.id, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
+  });
+  card.targets = targets.map((t) => ({ ...t }));
+  delete card.newTargets;
+  emitTargeted(g, card);
+  log(g, actor.id, `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la copie de ${cardName(g, card)}.`);
 }
 
 /**
@@ -2670,6 +2698,16 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         caster.zones.battlefield.push(instance.instanceId);
         emitEnters(g, instance);
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
+        break;
+      }
+      case "copySpell": {
+        // « When you cast this spell, copy it » : des copies du sort source, au-dessus de lui sur la pile (règle 707.10).
+        const spell = ability ? g.cards[ability.sourceId] : undefined;
+        if (!spell || spell.zone !== "stack" || spell.ability) break;
+        const n = effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : 1;
+        for (let i = 0; i < n; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
+        if (n > 0) log(g, null, `${caster.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
+        else log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
         break;
       }
       case "damageCreaturesOf": {
@@ -3572,6 +3610,28 @@ function finishSpell(g: GameState, card: CardInstance): void {
     return;
   }
   moveCardTo(g, card.instanceId, "graveyard", "top");
+}
+
+/**
+ * Met une copie du sort sur la pile (règle 707.10) : mêmes cibles, X et modes ; elle n'est pas lancée.
+ * Une copie de sort de permanent devient un jeton en se résolvant ; une copie d'éphémère ou de rituel
+ * cesse d'exister en quittant la pile. `newTargets` : son contrôleur peut lui choisir de nouvelles cibles.
+ */
+function copySpellOnStack(g: GameState, spell: CardInstance, controllerId: PlayerId, newTargets?: boolean): CardInstance {
+  const copy = newInstance(g, spell.cardId, controllerId, "stack");
+  copy.faceIndex = spell.faceIndex;
+  copy.isToken = true;
+  copy.spellCopy = true;
+  if (spell.targets) copy.targets = spell.targets.map((t) => ({ ...t }));
+  if (spell.xValue !== undefined) copy.xValue = spell.xValue;
+  if (spell.modes) copy.modes = structuredClone(spell.modes);
+  if (spell.castWithCommander) copy.castWithCommander = true;
+  if (spell.chapter !== undefined) copy.chapter = spell.chapter;
+  g.stack.push(copy.instanceId);
+  const specs = spell.targets && spell.targets.length > 0 ? spellEffectsOf(g, copy)?.targets : undefined;
+  if (newTargets && specs && specs.length > 0) copy.newTargets = true;
+  else emitTargeted(g, copy);
+  return copy;
 }
 
 /** Index du choix « enter as a copy » dans `choices` d'un sort de permanent. */

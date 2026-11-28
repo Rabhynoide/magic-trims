@@ -266,6 +266,10 @@ export interface CardInstance {
   targets?: Target[];
   /** Valeur de X choisie au lancement. */
   xValue?: number;
+  /** Copie d'un sort sur la pile (Hatut Zeraze, Ancestral Communion) : elle n'a pas été lancée et disparaît hors de la pile. */
+  spellCopy?: boolean;
+  /** Copie dont le contrôleur peut encore changer les cibles (« You may choose new targets for the copy »). */
+  newTargets?: boolean;
   /**
    * Capacité déclenchée sur la pile (et non une carte) : elle montre l'image
    * de sa source et disparaît quand elle se résout ou quitte la pile.

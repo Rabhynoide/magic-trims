@@ -44,6 +44,10 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
     if (targets.every((t) => t)) return { type: "chooseTargets", cardId: waiting.instanceId, targets: targets as Target[] };
   }
 
+  // Ses copies de sorts dont il peut changer les cibles : il garde les mêmes.
+  const copy = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets && c.controllerId === botId);
+  if (copy) return { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] };
+
   // Ses capacités facultatives : oui, sauf s'il faut sacrifier (ou payer sans le pouvoir).
   const deciding = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision && (c.ability.decider ?? c.controllerId) === botId);
   if (deciding) {
