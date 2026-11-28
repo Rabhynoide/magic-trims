@@ -1237,6 +1237,30 @@ textarea:focus {
   max-width: 260px;
   text-align: center;
 }
+.center-stack-effect {
+  max-width: 320px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent, var(--border));
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.center-stack-effect-title {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+.center-stack-effect-text {
+  white-space: pre-line;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.center-stack-effect-line {
+  font-weight: 600;
+}
 .center-stack-who {
   font-weight: 400;
   color: var(--text-dim);
