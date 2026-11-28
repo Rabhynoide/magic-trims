@@ -69,6 +69,18 @@ export function cardText(data: CardData, faceIndex = 0): { name: string; typeLin
   };
 }
 
+/**
+ * Ligne d'Oracle en français quand la traduction a autant de lignes que
+ * l'anglais ; sinon (ou si la ligne est introuvable) l'anglais, que lit le moteur.
+ */
+export function translateOracleLine(data: CardData, faceIndex: number, text: string): string {
+  const lines = (t: string | undefined) => (t ?? "").split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()).filter(Boolean);
+  const english = lines(data.faces?.[faceIndex]?.oracleText ?? data.oracleText);
+  const french = lines(data.localized?.faces?.[faceIndex]?.oracleText ?? data.localized?.oracleText);
+  const i = english.indexOf(text.trim());
+  return i >= 0 && french.length === english.length ? french[i]! : text;
+}
+
 export function isLand(view: GameView, card: CardView): boolean {
   const data = cardData(view, card);
   const type = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
