@@ -558,6 +558,10 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   if (/^look at the top card of your library\. If it's a land card, you may put it onto the battlefield tapped\. If you don't put the card onto the battlefield, put it into your hand\.?$/i.test(text)) {
     return fixed({ type: "topLandOrHand" });
   }
+  // N'Yami-Class Mother Ship : une carte de permanent du dessus peut aller sur le champ de bataille (sinon en main).
+  if (/^look at the top card of your library\. If it's a permanent card, you may put it onto the battlefield\. If you don't put it onto the battlefield, put it into your hand\.?$/i.test(text)) {
+    return fixed({ type: "topLandOrHand", permanent: true });
+  }
   if (/^you may look at the top X cards of your library, where X is that creature's power\. If you do, put one of those cards on top of your library and the rest on the bottom of your library in any order\.?$/i.test(text)) {
     return fixed({ type: "lookTopKeepOne" }, true);
   }
@@ -612,6 +616,11 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   }
   const may = /^you may (.+)$/i.exec(text);
   if (may) return { effects: parseSpellEffects(cap(may[1]!), "~"), optional: true };
+  // Ingenious Smith, T'Chaka : le « may » est porté par l'effet lui-même (prise facultative parmi les cartes du dessus).
+  if (/^(?:look at|reveal|mill) /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "digPicks" || e.type === "takeMilled")) return { effects: parsed, optional: false };
+  }
   if (/\bmay\b/i.test(text)) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }

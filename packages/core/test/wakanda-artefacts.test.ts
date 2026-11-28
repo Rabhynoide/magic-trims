@@ -117,6 +117,11 @@ describe("Wakanda : coûts des artefacts", () => {
     let g = toMain(newTestGame(2));
     let smith: string, a: string, b: string;
     [g, smith] = put(g, "p1", real("Ingenious Smith"), 0);
+    // Son déclencheur d'arrivée (les quatre cartes du dessus) : on ne prend rien.
+    for (let i = 0; i < 10 && g.stack.length > 0; i++) {
+      const look = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
+      g = look ? act(g, "p1", { type: "chooseCards", cardId: look.instanceId, cardIds: [] }) : act(g, g.priority!.playerId, { type: "passPriority" });
+    }
     [g, a] = inHand(g, "p1", trinket("Bibelot", 0), 0);
     [g, b] = inHand(g, "p1", trinket("Gadget", 0), 1);
     g = act(g, "p1", { type: "castSpell", cardId: a });
