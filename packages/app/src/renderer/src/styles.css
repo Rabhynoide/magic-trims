@@ -1751,6 +1751,19 @@ textarea:focus {
   font-size: 12px;
   color: var(--text-dim);
 }
+.deck-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.deck-table th.sortable:hover {
+  color: var(--text);
+}
+.deck-table .sort-arrow {
+  display: inline-block;
+  width: 14px;
+  margin-left: 2px;
+  font-size: 10px;
+}
 .deck-table .deck-prompt-col {
   text-align: center;
   white-space: nowrap;

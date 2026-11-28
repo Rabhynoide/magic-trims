@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { GAME_MODES, type CardData, type DeckSupport, type GameModeType } from "@magic-trims/core";
+import { deckSupportPercent, GAME_MODES, type CardData, type DeckSupport, type GameModeType } from "@magic-trims/core";
 import { commanderCards } from "../commander-cards";
 import {
   addPrecon,
@@ -16,7 +16,7 @@ import { session } from "../session";
 import type { SavedDeck } from "../storage";
 import { CommanderThumbs } from "./CommanderThumbs";
 import { copyEnginePrompt } from "../engine-prompt";
-import { LegalityMark, MODES, MODE_SHORT, PromptButton, SupportMark, thumbClass } from "./DeckBrowser";
+import { AutoHeader, LegalityMark, MODES, MODE_SHORT, PromptButton, SupportMark, sortByPercent, thumbClass, type SortDir } from "./DeckBrowser";
 import { ManaText } from "./ManaText";
 
 /**
@@ -29,6 +29,9 @@ export function PreconTable(props: {
   /** Intitulé du bouton de chaque ligne. */
   actionLabel: string;
   onAdded: (deck: SavedDeck) => void;
+  /** Tri de la colonne « Auto » (état gardé par DeckBrowser). */
+  autoSort: SortDir;
+  onAutoSort: (d: SortDir) => void;
 }) {
   const [precons, setPrecons] = useState<Precon[] | null>(null);
   /** Colonne « Auto », remplie au fur et à mesure (analyse des 186 decks ≈ 1 s en tout). */
@@ -67,7 +70,7 @@ export function PreconTable(props: {
     };
   }, []);
 
-  const shown = useMemo(() => {
+  const filtered = useMemo(() => {
     if (!precons) return [];
     const words = normalize(query).split(/\s+/).filter(Boolean);
     if (words.length === 0) return precons;
@@ -76,6 +79,14 @@ export function PreconTable(props: {
       return words.every((w) => haystack.includes(w));
     });
   }, [precons, query]);
+  const shown = sortByPercent(
+    filtered,
+    (p) => {
+      const s = supports.get(p.id);
+      return s ? deckSupportPercent(s) : null;
+    },
+    props.autoSort,
+  );
 
   const add = async (p: Precon) => {
     if (busy) return;
@@ -117,12 +128,7 @@ export function PreconTable(props: {
               <tr>
                 <th>Nom</th>
                 <th className="deck-colors-col">Couleurs</th>
-                <th
-                  className="deck-auto-col"
-                  title="Part des cartes que le moteur gère entièrement en mode automatique (détail au survol de chaque valeur)"
-                >
-                  Auto
-                </th>
+                <AutoHeader sort={props.autoSort} onSort={props.onAutoSort} />
                 <th className="deck-prompt-col" title="Copie un texte à coller à Claude : les cartes du deck que le moteur ne gère pas encore">
                   Moteur
                 </th>
