@@ -113,13 +113,17 @@ describe("Dessus de la bibliothèque (Wakanda) : en partie", () => {
     expect(lib.slice(-3).map((id) => nameOf(g, id)).sort()).toEqual(["Forêt", "Ours", "Rouage"]);
   });
 
-  it("Ingenious Smith : sans artefact parmi les quatre, aucun choix et tout part dessous", () => {
+  it("Ingenious Smith : sans artefact parmi les quatre, les cartes regardées sont montrées au joueur seul, puis tout part dessous", () => {
     let g = toMain(newTestGame(2));
-    stackLibrary(g, "p1", [creature("A"), creature("B"), land("C"), creature("D"), creature("E")]);
+    const top = stackLibrary(g, "p1", [creature("A"), creature("B"), land("C"), creature("D"), creature("E")]);
     let smith: string;
     [g, smith] = inHand(g, "p1", real("Ingenious Smith"));
     g = mana(g, "p1", "WC");
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: smith }));
+    const view = choosing(g)!;
+    expect(view.cardChoice).toMatchObject({ options: [], min: 0, max: 0, shown: top.slice(0, 4) });
+    expect(g.cards[top[0]!]!.revealedTo).toEqual(["p1"]);
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: view.instanceId, cardIds: [] }));
     expect(choosing(g)).toBeUndefined();
     expect(nameOf(g, g.players.p1!.zones.library[0]!)).toBe("E");
   });
@@ -210,8 +214,10 @@ describe("Dessus de la bibliothèque (Wakanda) : en partie", () => {
     });
 
     it("un éphémère va directement en main", () => {
-      const { g, top } = attack(instant("Croissance"));
-      expect(choosing(g)).toBeUndefined();
+      let { g, top } = attack(instant("Croissance"));
+      // La carte regardée est montrée, sans choix possible.
+      expect(choosing(g)!.cardChoice).toMatchObject({ options: [], max: 0, shown: [top] });
+      g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choosing(g)!.instanceId, cardIds: [] }));
       expect(g.cards[top]!.zone).toBe("hand");
     });
   });

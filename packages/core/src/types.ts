@@ -212,7 +212,7 @@ export interface CardInstance {
   grantedTriggers?: string[];
   /** Choix de cartes en attente à la résolution (recherche, main révélée) : effet n° `index`. */
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
-  cardChoice?: { index: number; options: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean };
+  cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */

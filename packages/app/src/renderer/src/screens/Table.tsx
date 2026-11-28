@@ -401,6 +401,8 @@ function CardPicker(props: {
   title: string;
   hint: string;
   options: VisibleCardView[];
+  /** Cartes regardées mais non choisissables (affichées grisées à côté des options). */
+  shown?: VisibleCardView[];
   min: number;
   max: number;
   onConfirm: (ids: string[]) => void;
@@ -420,10 +422,17 @@ function CardPicker(props: {
         {options.map((c) => (
           <Card key={c.instanceId} view={view} card={c} size="medium" selected={picked.includes(c.instanceId)} onSelect={() => toggle(c.instanceId)} />
         ))}
+        {(props.shown ?? [])
+          .filter((c) => !options.some((o) => o.instanceId === c.instanceId))
+          .map((c) => (
+            <div key={c.instanceId} style={{ opacity: 0.5 }}>
+              <Card view={view} card={c} size="medium" />
+            </div>
+          ))}
       </div>
       <div className="row">
         <button className="primary" disabled={!ok} onClick={() => props.onConfirm(picked)}>
-          {picked.length === 0 && min === 0 ? "Ne rien prendre" : "Valider"}
+          {max === 0 ? "Continuer" : picked.length === 0 && min === 0 ? "Ne rien prendre" : "Valider"}
         </button>
         {props.onCancel && <button onClick={props.onCancel}>Annuler</button>}
       </div>
@@ -450,12 +459,14 @@ function CardChoicePanel(props: { view: GameView }) {
   }
   const cards = visibleCards(view);
   const options = choice.options.map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
+  const shown = (choice.shown ?? []).map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
   return (
     <CardPicker
       view={view}
       title={name}
       hint={`${choice.label}.`}
       options={options}
+      shown={shown}
       min={choice.min}
       max={choice.max}
       onConfirm={(ids) => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: ids })}
