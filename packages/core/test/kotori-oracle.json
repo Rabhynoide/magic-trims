@@ -658,5 +658,34 @@
   "keywords": [
    "Improvise"
   ]
+ },
+ {
+  "name": "Inventors' Fair",
+  "typeLine": "Legendary Land",
+  "oracleText": "At the beginning of your upkeep, if you control three or more artifacts, you gain 1 life.\n{T}: Add {C}.\n{4}, {T}, Sacrifice Inventors' Fair: Search your library for an artifact card, reveal it, put it into your hand, then shuffle. Activate only if you control three or more artifacts.",
+  "manaCost": "",
+  "manaValue": 0.0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Unwinding Clock",
+  "typeLine": "Artifact",
+  "oracleText": "Untap all artifacts you control during each other player's untap step.",
+  "manaCost": "{4}",
+  "manaValue": 4.0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Mirrodin Besieged",
+  "typeLine": "Enchantment",
+  "oracleText": "As this enchantment enters, choose Mirran or Phyrexian.\n• Mirran — Whenever you cast an artifact spell, create a 1/1 colorless Myr artifact creature token.\n• Phyrexian — At the beginning of your end step, draw a card, then discard a card. Then if there are fifteen or more artifact cards in your graveyard, target opponent loses the game.",
+  "manaCost": "{2}{U}",
+  "manaValue": 3.0,
+  "colors": [
+   "U"
+  ],
+  "keywords": []
  }
 ]

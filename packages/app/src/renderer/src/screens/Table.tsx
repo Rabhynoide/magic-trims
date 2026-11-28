@@ -12,6 +12,7 @@ import {
   parseSpellEffects,
   stackTrigger,
   expandTargetSpecs,
+  exilePermissionHolds,
   flattenModes,
   creatureStats,
   crewedTypeLine,
@@ -857,6 +858,37 @@ function usePrioritySound(view: GameView) {
   }, [holder]);
 }
 
+/**
+ * Conduit des mondes : « vous pouvez lancer cette carte ». Après la résolution, la carte reste au
+ * cimetière avec une permission ; ce bandeau propose de la lancer d'un clic (mêmes choix que le menu).
+ */
+function CastPermissionBanner(props: { view: GameView }) {
+  const { view } = props;
+  const state = stateFromView(view);
+  const me = view.viewerId;
+  const offers = (view.players[me]?.zones.graveyard ?? []).filter((c): c is VisibleCardView => {
+    if (c.hidden || !c.instanceId) return false;
+    const inst = state.cards[c.instanceId];
+    return !!inst?.castPermission?.alone && (inst.castPermission.caster ?? inst.ownerId) === me && exilePermissionHolds(state, inst);
+  });
+  if (offers.length === 0 || !hasPriority(view, me)) return null;
+  return (
+    <>
+      {offers.map((c) => {
+        const item = playItems(view, c).find((i) => !i.separator);
+        return (
+          <div key={c.instanceId} className="targeting-banner" role="status">
+            <span>
+              Tu peux lancer <strong>{cardName(view, c)}</strong> depuis ton cimetière ({state.cards[c.instanceId!]!.castPermission!.reason}) : ce sera ton seul sort du tour.
+            </span>
+            {item?.onClick && <button onClick={() => void item.onClick!()}>Lancer {cardName(view, c)}</button>}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 export function Table() {
   const s = useSession();
   const view = s.view!;
@@ -881,6 +913,7 @@ export function Table() {
         <TargetingBanner />
         {!targeting && <DecisionBanner view={view} />}
         {!targeting && <CopyTargetsBanner view={view} />}
+        {!targeting && <CastPermissionBanner view={view} />}
         <ScryPanel view={view} />
         <CardChoicePanel view={view} />
         <GraveyardTargetPicker view={view} />
@@ -1813,7 +1846,7 @@ function ZoneViewer(props: { view: GameView; target: ZoneTarget; onClose: () => 
   return (
     <Modal title={`${ZONE_TITLES[target.zone] ?? target.zone} de ${player.name}`} onClose={props.onClose} wide>
       {shown.length === 0 && <p className="hint">Aucune carte.</p>}
-      <p className="hint">Clic droit sur une carte pour la déplacer.</p>
+      <p className="hint">Clic droit sur une carte pour la déplacer (ou la lancer, quand un effet le permet).</p>
       <div className="zone-grid">
         {shown.map((c, i) => (
           <Card key={c.instanceId ?? i} view={view} card={c} size="medium" onMenu={(e) => openCardMenu(e, view, c)} />

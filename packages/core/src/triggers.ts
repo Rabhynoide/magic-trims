@@ -229,7 +229,7 @@ function parseCastFilter(text: string): CastFilter | null {
   const words = (desc[1] ?? "").trim();
   if (!words) return f;
   // « instant or sorcery », « Aura or Equipment », « Spirit or Arcane » : une seule sorte de mot de chaque côté.
-  const alts = words.split(/ or /);
+  const alts = words.replace(/, or /g, " or ").replace(/, /g, " or ").split(/ or /);
   if (alts.length > 1) {
     if (alts.some((a) => /\s/.test(a))) return null;
     const low = alts.map((a) => a.toLowerCase());
@@ -321,7 +321,7 @@ export interface TriggeredAbility {
   /** Condition vérifiée au déclenchement et à la résolution (« if an opponent controls more lands than you », Land Tax). */
   /** `noMonarch` : « if there is no monarch » ; `defenderMonarch` : « if that player is the monarch » (le joueur attaqué). */
   /** `controlsCommander` : « if you control your commander » (Lieutenant). */
-  onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied";
+  onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
 export interface PermanentAbilities {
@@ -482,6 +482,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
   }
+  // Cosima (Omenkeel) : « a Vehicle you control deals combat damage to a player ».
+  if ((m = /^a Vehicle you control deals combat damage to (a player|an opponent|one of your opponents)$/.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "you", player: m[1] === "a player" ? "any" : "opponent", types: ["vehicle"] };
+  }
   // « ~ », « equipped creature », « a nontoken creature you control », « an artifact creature you control », « a creature token you control »…
   if ((m = /^(~|equipped creature|enchanted creature|an? ((?:(?:nontoken|token|legendary|artifact) )*)creature( token)?( you control| an opponent controls)?) deals (combat )?damage to (a player|an opponent|one of your opponents|you)$/.exec(t))) {
     const who = m[1]!;
@@ -606,6 +610,10 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   if (/^look at the top card of your library\. If it's a land card, you may put it onto the battlefield tapped\. If you don't put the card onto the battlefield, put it into your hand\.?$/i.test(text)) {
     return fixed({ type: "topLandOrHand" });
   }
+  // Raiders' Karve : sinon le terrain reste sur la bibliothèque.
+  if (/^look at the top card of your library\. If it's a land card, you may put it onto the battlefield tapped\.?$/i.test(text)) {
+    return fixed({ type: "topLandOrHand", stays: true });
+  }
   // N'Yami-Class Mother Ship : une carte de permanent du dessus peut aller sur le champ de bataille (sinon en main).
   if (/^look at the top card of your library\. If it's a permanent card, you may put it onto the battlefield\. If you don't put it onto the battlefield, put it into your hand\.?$/i.test(text)) {
     return fixed({ type: "topLandOrHand", permanent: true });
@@ -662,6 +670,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const keywords = [share[1]!.toLowerCase(), ...keywordList(share[2]!)];
     if (keywords.every((k) => KEYWORD_HELP[k])) return fixed({ type: "shareKeywords", keywords });
   }
+  // Smuggler's Copter : « you may draw a card. If you do, discard a card. » (filtrer : piocher puis défausser, au choix).
+  if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
   const may = /^you may (.+)$/i.exec(text);
   if (may) return { effects: parseSpellEffects(cap(may[1]!), "~"), optional: true };
   // Ingenious Smith, T'Chaka : le « may » est porté par l'effet lui-même (prise facultative parmi les cartes du dessus).
@@ -670,7 +680,7 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "digPicks" || e.type === "takeMilled")) return { effects: parsed, optional: false };
   }
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
-  if (/\bmay\b/i.test(text.replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, ""))) return null;
+  if (/\bmay\b/i.test(text.replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 
@@ -813,9 +823,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       result.statics.push(stateRule);
       continue;
     }
-    const m = /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
+    // Sram : la liste « an Aura, Equipment, or Vehicle spell » contient des virgules : la condition va jusqu'à « spell, ».
+    const m = /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
-    const both = m && /^~ enters or attacks$/i.test(m[2]!) ? parseTriggerBody(m[3]!) : null;
+    const both = m && /^~ enters or attacks$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
       for (const condition of [{ on: "enters", self: true, another: false, creature: false, whose: "you" }, { on: "combat", attacks: true, blocks: false }] as TriggerCondition[]) {
         result.triggers.push({ text: line, condition, effects: both.effects, ifUntapped: false, optional: both.optional });
@@ -857,6 +868,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = "creatureDied";
         body = creatureDied[1]!;
       }
+      // Padeem : « if you control the artifact with the greatest mana value or tied for the greatest mana value ».
+      const greatest = /^if you control the artifact with the greatest mana value or tied for the greatest mana value, (.+)$/i.exec(body);
+      if (greatest) {
+        onlyIf = "greatestArtifact";
+        body = greatest[1]!;
+      }
+      // Aerial Surveyor : « if defending player controls more lands than you ».
+      const defenderLands = /^if defending player controls more lands than you, (.+)$/i.exec(body);
+      if (defenderLands && condition?.on === "combat") {
+        onlyIf = "defenderMoreLands";
+        body = defenderLands[1]!;
+      }
       const defenderMonarch = /^if that player is the monarch, (.+)$/i.exec(body);
       if (defenderMonarch && condition?.on === "combat" && condition.defender) {
         onlyIf = "defenderMonarch";
@@ -884,7 +907,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = tappedSelf[1]!.replace(/^it deals\b/i, "~ deals");
       }
       // « Whenever ~ attacks, put a +1/+1 counter on it » : « it » est la source elle-même.
-      if (/^~ /.test(m[2]!)) body = body.replace(/^put (an? [^ ]+ counter) on it\b/i, "put $1 on ~");
+      if (/^~ /.test(m[2]!)) body = body.replace(/^put (an? [^ ]+ counter) on it\b/i, "put $1 on ~").replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals").replace(/\bIt can't be blocked this turn/, "~ can't be blocked this turn");
       const parsed = parseTriggerBody(body);
       if (!condition || !parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
         result.unknown.push(line);
@@ -1160,6 +1183,17 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
   if (onlyIf === "controlsCommander") return controlsOwnCommander(g, controllerId);
   // M'Baku : le joueur attaqué par la créature de l'événement est le monarque.
   if (onlyIf === "defenderMonarch") return Boolean(eventCardId && g.monarch && g.combat?.attackers[eventCardId] === g.monarch);
+  if (onlyIf === "greatestArtifact") {
+    const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
+    const artifacts = g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => g.cards[id]!).filter((c) => !c.faceDown && /\bArtifact\b/.test(typeLineOf(g, c)));
+    const best = Math.max(0, ...artifacts.map(mv));
+    return artifacts.some((c) => c.controllerId === controllerId && mv(c) === best);
+  }
+  if (onlyIf === "defenderMoreLands") {
+    const defender = eventCardId ? g.combat?.attackers[eventCardId] : undefined;
+    const lands = (id: PlayerId) => g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(g.cardData[g.cards[c]!.cardId]?.typeLine ?? "")).length;
+    return Boolean(defender && g.players[defender] && lands(defender) > lands(controllerId));
+  }
   if (onlyIf === "opponentMoreLands") {
     const lands = (id: PlayerId) =>
       g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(g.cardData[g.cards[c]!.cardId]?.typeLine ?? "")).length;

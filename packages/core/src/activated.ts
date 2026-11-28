@@ -7,6 +7,7 @@
  * reconnaît à la résolution ; le reste est rappelé dans le journal. Une
  * capacité de mana (« Add … ») se résout tout de suite, sans la pile.
  */
+import { NUMBER_WORDS } from "./text.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
 
 export interface ActivationCost {
@@ -76,6 +77,8 @@ export interface ActivatedAbility {
   ifCommander?: boolean;
   /** « Activate only during your upkeep. » (Scourglass) */
   onlyUpkeep?: boolean;
+  /** « Activate only if you control three or more artifacts. » (Inventors' Fair, Spire of Industry) */
+  ifControls?: { filter: PermanentFilter; atLeast: number };
 }
 
 /** Lit un coût (« {2}, {T}, Sacrifice ~ », « Pay 1 life », « −2 ») ; `null` s'il n'est pas compris. */
@@ -265,6 +268,16 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     onlyUpkeep = true;
     body = body.replace(/\s*Activate only during your upkeep\.?$/i, "");
   }
+  let ifControls: ActivatedAbility["ifControls"];
+  const ctl = /\s*Activate only if you control (?:(\w+) or more |an? )([^.]+?)\.?$/i.exec(body);
+  if (ctl && !/your commander/i.test(ctl[2]!)) {
+    const filter = parsePermanentFilterText(`${ctl[2]!} you control`);
+    const n = ctl[1] ? NUMBER_WORDS[ctl[1].toLowerCase()] ?? parseInt(ctl[1], 10) : 1;
+    if (filter && Number.isInteger(n)) {
+      ifControls = { filter, atLeast: n };
+      body = body.slice(0, ctl.index);
+    }
+  }
   let ifCommander = false;
   if (/\s*Activate only if you control your commander\.?$/i.test(body)) {
     ifCommander = true;
@@ -283,7 +296,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer") && effects.targets.length === 0;
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
 }
 
 /**

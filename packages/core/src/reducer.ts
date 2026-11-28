@@ -58,9 +58,11 @@ import {
   cantGainLife,
   cantPlayLands,
   landsFromGraveyard,
+  flashAllowed,
   castRestriction,
   costReduction,
   doesntUntap,
+  untapDuringOthers,
   entersTapped,
   entersTappedStatic,
   entersWithCounters,
@@ -549,6 +551,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
     const permission = (card.zone === "exile" || card.zone === "graveyard") && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission)) {
+      // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
+      const expired = card.castPermission;
+      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.lasting) {
+        const when = expired.step && expired.turn === g.turn.number && g.turn.step !== expired.step ? ` : elle ne valait que pendant l'étape « ${expired.step} »` : expired.turn !== g.turn.number ? " : elle ne valait que pour le tour où elle a été donnée" : "";
+        throw new ActionError(`L'autorisation de lancer ${cardName(g, card)} (${expired.reason}) n'est plus valable${when}.`);
+      }
       throw new ActionError("Lance un sort de ta main ou ton commandant depuis la zone de commandement.");
     }
     if ((permission?.free || permission?.foretell) && (evoke || alternative)) throw new ActionError("Ce sort se lance sans payer son coût : pas d'évocation ni de coût alternatif.");
@@ -558,7 +566,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (face !== undefined && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
     const typeLine = faceData?.typeLine ?? data.typeLine;
     if (/\bLand\b/.test(typeLine)) throw new ActionError("Un terrain se joue, il ne se lance pas.");
-    const fast = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash");
+    const fast = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (g.settings.enforceRules && flashAllowed(g, actor.id, typeLine));
     if (fast || permission?.ignoreTiming) {
       if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
         throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
@@ -1028,6 +1036,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (chosen.length < pending.min || chosen.length > pending.max || chosen.some((id) => !pending.options.includes(id))) {
       throw new ActionError(pending.min === pending.max ? `Choisis ${plural(pending.max, "carte")} parmi celles proposées.` : `Choisis au plus ${plural(pending.max, "carte")} parmi celles proposées.`);
     }
+    if (pending.lessIfType && chosen.length < pending.max) {
+      const only = chosen.length === 1 && new RegExp(`\\b${pending.lessIfType}\\b`, "i").test(g.cardData[g.cards[chosen[0]!]!.cardId]?.typeLine ?? "");
+      if (!only) throw new ActionError(`Défausse ${plural(pending.max, "carte")}, ou une seule carte de type ${pending.lessIfType}.`);
+    }
     // Myriad Landscape : « two basic land cards that share a land type ».
     if (pending.sameLandType && chosen.length > 1) {
       const types = (id: CardInstanceId) => ["Plains", "Island", "Swamp", "Mountain", "Forest"].filter((t) => new RegExp(`\\b${t}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine.split("—")[1] ?? ""));
@@ -1298,7 +1310,10 @@ export function moveCardTo(
   }
   const wasPublic = isVisibleToAll(card);
   removeFromZone(g, card);
-  if (from === "exile") delete card.exiledUntilMonarch;
+  if (from === "exile") {
+    delete card.exiledUntilMonarch;
+    delete card.exiledUntilLeaves;
+  }
   // Une capacité qui quitte la pile (résolue, contrée, retirée) disparaît.
   if (card.ability) {
     delete g.cards[card.instanceId];
@@ -1367,6 +1382,12 @@ export function moveCardTo(
       setMonarch(g, card.monarchOnDeath.playerId);
     }
     delete card.monarchOnDeath;
+    // Mysterious Limousine : les cartes exilées « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
+    for (const other of Object.values(g.cards)) {
+      if (other.zone !== "exile" || other.exiledUntilLeaves !== card.instanceId) continue;
+      const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
+      log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
+    }
     if (!card.faceDown) {
       const auras = Object.values(g.cards)
         .filter((o) => o.attachedTo === card.instanceId && o.zone === "battlefield" && !o.faceDown)
@@ -2319,6 +2340,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
   };
   // Ephemerate : « Exile target creature you control, then return it… » (la carte exilée par ce sort).
   let lastExiled: { id: CardInstanceId; zone: Zone } | undefined;
+  let exiledWithSource = false;
   for (const effect of effects) {
     if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
     if (effect.ifTargetIs) {
@@ -2571,6 +2593,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${caster.name} peut jouer ${effect.count === 1 ? "un terrain supplémentaire" : `${effect.count} terrains supplémentaires`} ce tour-ci.`);
         break;
       }
+      case "castFromGraveyardTurn": {
+        const c = legal[effect.target] ? card(effect.target) : undefined;
+        if (!c || c.zone !== "graveyard") break;
+        c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, caster: caster.id };
+        log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière ce tour-ci.`);
+        break;
+      }
       case "playFromGraveyard": {
         const c = card(effect.target);
         if (!c || c.zone !== "graveyard") break;
@@ -2615,11 +2644,41 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           moved.exiledUntilMonarch = caster.id;
           log(g, null, `${name} reviendra quand un adversaire de ${caster.name} deviendra le monarque.`);
         }
+        if (effect.type === "exile" && effect.withSource && ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+        if (effect.type === "exile" && effect.untilLeaves && moved.zone === "exile") {
+          exiledWithSource = true;
+          const holder = ability ? g.cards[ability.sourceId] : undefined;
+          if (!moved.isToken && holder?.zone === "battlefield") {
+            moved.exiledUntilLeaves = holder.instanceId;
+            log(g, null, `${name} reviendra quand ${cardName(g, holder)} quittera le champ de bataille.`);
+          }
+        }
         if (effect.type === "exile" && effect.returnAtEnd && !moved.isToken) {
           (g.delayedReturns ??= []).push({ cardId: moved.instanceId, playerId: moved.ownerId });
           log(g, null, `${name} reviendra au début de la prochaine étape de fin de ${g.players[moved.ownerId]!.name}.`);
         }
         log(g, null, effect.type === "exile" ? `${name} est exilé(e).` : `${name} retourne dans la main de son propriétaire.`);
+        break;
+      }
+      case "manifest": {
+        for (const p of whoOf(effect.who)) {
+          const top = p.zones.library[0];
+          if (!top) continue;
+          const moved = moveCardTo(g, top, "battlefield", "top", { controllerId: p.id, faceDown: true });
+          moved.revealedTo = [p.id];
+          log(g, null, `${p.name} manifeste la carte du dessus de sa bibliothèque (créature 2/2 face cachée).`);
+        }
+        break;
+      }
+      case "returnExiledWith": {
+        // Mysterious Limousine : les autres cartes exilées par la source reviennent si une créature vient d'être exilée.
+        if (!exiledWithSource || !ability) break;
+        const newest = lastExiled?.id;
+        for (const other of Object.values(g.cards)) {
+          if (other.zone !== "exile" || other.exiledUntilLeaves !== ability.sourceId || other.instanceId === newest) continue;
+          const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
+          log(g, null, `${cardName(g, back)} revient sur le champ de bataille sous le contrôle de son propriétaire.`);
+        }
         break;
       }
       case "bounceAll":
@@ -3183,9 +3242,10 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           if (!c || c.zone !== "exile") continue;
           const isLand = /\bLand\b/.test(faceTypeLine(g, c, 0));
           if (isLand && !effect.lands) continue;
-          c.castPermission = { free: true, turn: g.turn.number, lasting: true, reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}) };
+          if (effect.landsOnly && !isLand) continue;
+          c.castPermission = { free: !effect.landsOnly, turn: g.turn.number, lasting: true, reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}) };
         }
-        log(g, null, `${caster.name} peut jouer ${effect.lands ? "les terrains et lancer les sorts" : "lancer les sorts"} parmi les cartes exilées ainsi, sans payer leur coût (tant qu'elles restent exilées).`);
+        log(g, null, `${caster.name} peut jouer ${effect.landsOnly ? "les terrains" : effect.lands ? "les terrains et lancer les sorts" : "lancer les sorts"} parmi les cartes exilées ainsi${effect.landsOnly ? "" : ", sans payer leur coût"} (tant qu'elles restent exilées).`);
         break;
       }
       case "exileTopEachCastFree": {
@@ -3259,6 +3319,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if ((source.choices?.[effects.indexOf(effect)] ?? []).includes(top)) {
           moveCardTo(g, top, "battlefield", "top", { controllerId: caster.id, tapped: !effect.permanent });
           log(g, null, `${caster.name} met ${name} sur le champ de bataille${effect.permanent ? "" : " engagé"}.`);
+        } else if (effect.stays) {
+          log(g, null, `${caster.name} laisse la carte du dessus sur sa bibliothèque.`);
         } else {
           moveCardTo(g, top, "hand", "top");
           log(g, null, `${caster.name} met la carte du dessus de sa bibliothèque dans sa main.`);
@@ -3472,7 +3534,12 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       }
       case "mana":
         for (const m of effect.mana) caster.manaPool[m as ManaType] += 1;
-        log(g, null, `${caster.name} ajoute ${formatMana(effect.mana as ManaType[])}.`);
+        if (effect.persist) {
+          const keep = caster.manaPersist?.turn === g.turn.number ? caster.manaPersist.mana : emptyPool();
+          for (const m of effect.mana) keep[m as ManaType] += 1;
+          caster.manaPersist = { turn: g.turn.number, mana: keep };
+        }
+        log(g, null, `${caster.name} ajoute ${formatMana(effect.mana as ManaType[])}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
         break;
       case "manaAny": {
         const color = ability?.color ?? "B";
@@ -3789,9 +3856,14 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.drewFirst = true;
       }
       const options = [...controller.zones.hand];
-      if (options.length <= effect.count) {
+      const typed = effect.unlessType ? options.filter((id) => new RegExp(`\\b${effect.unlessType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")) : [];
+      if (options.length <= effect.count && typed.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
+      }
+      if (typed.length > 0) {
+        card.cardChoice = { index, options, min: 1, max: Math.min(effect.count, options.length), label: `Choisis ${plural(effect.count, "carte")} de ta main à défausser (une seule suffit si c'est une carte ${effect.unlessType === "artifact" ? "d'artefact" : effect.unlessType})`, lessIfType: effect.unlessType! };
+        return true;
       }
       card.cardChoice = { index, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "carte")} de ta main à défausser` };
       return true;
@@ -3998,7 +4070,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       addRevealed(g.cards[top]!, [controller.id]);
       if (!typeLineMatches(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", [effect.permanent ? "permanent" : "land"])) {
         if (card.choices?.[index]) continue;
-        card.cardChoice = { index, options: [], min: 0, max: 0, shown: [top], label: `${data?.name ?? "La carte du dessus"} ne peut pas être mise sur le champ de bataille : elle va dans ta main` };
+        card.cardChoice = { index, options: [], min: 0, max: 0, shown: [top], label: `${data?.name ?? "La carte du dessus"} ne peut pas être mise sur le champ de bataille : ${effect.stays ? "elle reste sur ta bibliothèque" : "elle va dans ta main"}` };
         return true;
       }
       card.cardChoice = {
@@ -4008,7 +4080,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         max: 1,
         label: effect.permanent
           ? `Choisis ${data?.name ?? "la carte"} pour la mettre sur le champ de bataille (sinon elle va dans ta main)`
-          : `Choisis ${data?.name ?? "le terrain"} pour le mettre sur le champ de bataille engagé (sinon il va dans ta main)`,
+          : `Choisis ${data?.name ?? "le terrain"} pour le mettre sur le champ de bataille engagé (sinon il ${effect.stays ? "reste sur ta bibliothèque" : "va dans ta main"})`,
       };
       return true;
     }
@@ -4662,6 +4734,11 @@ function activateAbility(
   }
   if (ability.onlyUpkeep && g.turn.step !== "upkeep") throw new ActionError("Cette capacité ne s'active que pendant ton entretien.");
   if (ability.ifCommander && !controlsCommander(g, actor.id)) throw new ActionError("Il faut contrôler ton commandant pour activer cette capacité.");
+  if (ability.ifControls) {
+    const need = ability.ifControls;
+    const have = actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...need.filter, controller: "you" }, actor.id)).length;
+    if (have < need.atLeast) throw new ActionError(`Il faut contrôler ${need.atLeast} ${permanentLabel({ ...need.filter, controller: undefined })} ou plus pour activer cette capacité.`);
+  }
   if (!ability.mana) {
     if (ability.sorcery) assertSorceryTiming(g, actor, "activer cette capacité");
     else if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
@@ -5847,7 +5924,13 @@ function enterStep(g: GameState, step: TurnStep): void {
   }
   // Le mana inutilisé disparaît entre deux étapes (règle 500.4).
   for (const p of Object.values(g.players)) {
-    p.manaPool = emptyPool();
+    // Colossal Plow : le mana « gardé » survit aux changements d'étape jusqu'à la fin du tour.
+    const kept = emptyPool();
+    if (p.manaPersist?.turn === g.turn.number) {
+      for (const k of Object.keys(kept) as ManaType[]) kept[k] = Math.min(p.manaPool[k], p.manaPersist.mana[k]);
+      p.manaPersist = { turn: g.turn.number, mana: { ...kept } };
+    } else delete p.manaPersist;
+    p.manaPool = kept;
     delete p.restrictedMana;
   }
   switch (step) {
@@ -5936,6 +6019,19 @@ function enterStep(g: GameState, step: TurnStep): void {
         }
       }
       if (players.length > 0) log(g, null, `${names(players)} ${players.length > 1 ? "dégagent leurs" : "dégage ses"} permanents.`);
+      // Drumbellower, Unwinding Clock : les autres joueurs dégagent aussi ces permanents.
+      if (g.settings.enforceRules) {
+        for (const id of g.turnOrder) {
+          const other = g.players[id]!;
+          if (other.hasConceded || players.some((p) => p.id === id)) continue;
+          const list = untapDuringOthers(g, id);
+          for (const c of list) {
+            if (doesntUntap(g, c)) continue;
+            untap(g, c);
+          }
+          if (list.length > 0) log(g, null, `${other.name} dégage ${list.map((c) => cardName(g, c)).join(", ")} pendant l'étape de dégagement de ${names(players)}.`);
+        }
+      }
       break;
     case "draw":
       if (skipsFirstDraw(g)) {

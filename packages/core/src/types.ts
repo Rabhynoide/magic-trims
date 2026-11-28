@@ -221,7 +221,7 @@ export interface CardInstance {
   grantedTriggers?: string[];
   /** Choix de cartes en attente à la résolution (recherche, main révélée) : effet n° `index`. */
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
-  cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean };
+  cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */
@@ -262,6 +262,8 @@ export interface CardInstance {
   exiledWith?: CardInstanceId;
   /** Palace Jailer : exilée jusqu'à ce qu'un adversaire de ce joueur devienne le monarque. */
   exiledUntilMonarch?: PlayerId;
+  /** Exilée « jusqu'à ce que la source quitte le champ de bataille » (Mysterious Limousine) : l'identifiant de la source. */
+  exiledUntilLeaves?: CardInstanceId;
   /** Hors phase avec le permanent auquel elle est attachée (règle 702.26g) : revient avec lui, pas seule. */
   phasedOutIndirectly?: boolean;
   /** Provoquée par ces joueurs (jusqu'à leur prochain tour) : doit attaquer, et un autre joueur si possible. */
@@ -403,6 +405,8 @@ export interface PlayerState {
   extraLands?: { turn: number; count: number };
   /** Réserve de mana ; elle se vide à la fin de chaque étape (règle 500.4). */
   manaPool: ManaPool;
+  /** Mana gardé jusqu'à la fin du tour malgré les changements d'étape (Colossal Plow) : plafond par couleur. */
+  manaPersist?: { turn: number; mana: ManaPool };
   /** Mana qui ne sert qu'à certains sorts (Primal Beyond : les Élémentaux ; Vibranium : les artefacts) ; vidé avec la réserve. */
   restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean }[];
   /** Arrêts pour répondre pendant le tour des autres (toutes les étapes clés par défaut). */

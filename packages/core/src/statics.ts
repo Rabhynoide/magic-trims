@@ -131,6 +131,8 @@ export type StaticAbility =
    * `attached` : « Enchanted creature doesn't untap during its controller's untap step » (Claustrophobia).
    */
   | { kind: "doesntUntap"; entersTapped?: boolean; attached?: boolean }
+  /** « Untap all creatures you control during each other player's untap step » (Drumbellower, Unwinding Clock). */
+  | { kind: "untapEachOtherTurn"; filter: PermFilter }
   /** « Creatures can't attack you unless their controller pays {2} for each creature… » (X : nombre d'enchantements). */
   | { kind: "attackTax"; amount: number | "enchantments" }
   /** « You can't cast creature spells. » */
@@ -138,6 +140,8 @@ export type StaticAbility =
   | { kind: "cantPlayLands" }
   /** Conduit of Worlds : « You may play lands from your graveyard. » */
   | { kind: "landsFromGraveyard" }
+  /** « You may cast artifact spells as though they had flash » (Shimmer Myr) ; `historic` : artefacts, légendaires, sagas (Raff Capashen). */
+  | { kind: "flashFor"; types: string[]; historic?: boolean }
   /** « You can't cast more than one spell each turn. » */
   | { kind: "oneSpellPerTurn" }
   /** « If a source would deal damage to you, it deals double that damage to you instead. » (`self` : à ce permanent) */
@@ -219,14 +223,14 @@ export type CountSpec =
   | { kind: "colors"; filter: PermFilter }
   /** « cards in your hand » */
   | { kind: "hand" }
-  /** Unlicensed Hearse : « the number of cards exiled with it » (exilées par la source). */
-  | { kind: "exiledWith" }
   /** « (creature) cards in your graveyard » */
   | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string }
   /** « the number of Elves you control plus the number of Elf cards in your graveyard » (Abomination of Llanowar) */
   | { kind: "sum"; parts: CountSpec[] }
   /** « the greatest power among creatures you control », « the total power of creatures you control » */
   | { kind: "power"; filter: PermFilter; total: boolean }
+  /** « cards exiled with it » (Unlicensed Hearse) */
+  | { kind: "exiledWith" }
   /** « the total mana value of noncreature artifacts you control » (Metalwork Colossus) */
   | { kind: "manaValue"; filter: PermFilter };
 
@@ -508,6 +512,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: m[2]!.toLowerCase(), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
   }
+  if ((m = /^untap all (.+?) during each other player's untap step$/i.exec(l))) {
+    const filter = parsePermanentSubject(m[1]!);
+    if (filter && filter.whose === "you") return { kind: "untapEachOtherTurn", filter };
+  }
   if ((m = /^~ (enters tapped and )?doesn't untap during your untap step$/i.exec(l))) return { kind: "doesntUntap", ...(m[1] ? { entersTapped: true } : {}) };
   if (/^(?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker) doesn't untap during its controller's untap step$/i.test(l)) {
     return { kind: "doesntUntap", attached: true };
@@ -548,6 +556,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   if (/^you can't play lands$/i.test(l)) return { kind: "cantPlayLands" };
   if (/^you may play lands from your graveyard$/i.test(l)) return { kind: "landsFromGraveyard" };
+  if ((m = /^you may cast (historic|artifact|creature|enchantment|noncreature|sorcery|planeswalker|legendary) spells as though they had flash$/i.exec(l))) {
+    const w = m[1]!.toLowerCase();
+    return w === "historic" ? { kind: "flashFor", types: [], historic: true } : { kind: "flashFor", types: [w] };
+  }
   if (/^you can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn" };
   if ((m = /^you can't cast (creature|noncreature|artifact|enchantment|instant|sorcery) spells$/i.exec(l))) return { kind: "cantCast", types: [m[1]!.toLowerCase()] };
   if (
@@ -942,6 +954,22 @@ export function entersTapped(data: CardData | undefined, faceIndex: number): boo
 }
 
 /** « doesn't untap during your untap step » : le permanent lui-même, ou une aura / un équipement attaché à lui. */
+/** Les permanents que ce joueur dégage pendant l'étape de dégagement des autres (Drumbellower). */
+export function untapDuringOthers(g: GameState, playerId: PlayerId): CardInstance[] {
+  const out = new Set<CardInstance>();
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    const src = g.cards[id]!;
+    for (const st of staticsOf(g, src)) {
+      if (st.kind !== "untapEachOtherTurn") continue;
+      for (const cid of g.players[playerId]!.zones.battlefield) {
+        const c = g.cards[cid]!;
+        if (c.tapped && matchesFilter(g, c, st.filter, src)) out.add(c);
+      }
+    }
+  }
+  return [...out];
+}
+
 export function doesntUntap(g: GameState, card: CardInstance): boolean {
   if (staticsOf(g, card).some((s) => s.kind === "doesntUntap" && !s.attached)) return true;
   return battlefield(g).some((other) => other.attachedTo === card.instanceId && staticsOf(g, other).some((s) => s.kind === "doesntUntap" && s.attached));
@@ -1028,6 +1056,19 @@ export function cantPlayLands(g: GameState, playerId: PlayerId): boolean {
 }
 
 /** Le joueur peut-il jouer des terrains depuis son cimetière (Conduit of Worlds) ? */
+/** Un sort de ce type peut-il se lancer comme s'il avait le flash (Shimmer Myr, Raff Capashen) ? */
+export function flashAllowed(g: GameState, playerId: PlayerId, typeLine: string): boolean {
+  const type = typeLine.toLowerCase();
+  const historic = /\b(artifact|legendary)\b|\bsaga\b/.test(type);
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    for (const s of staticsOf(g, g.cards[id]!)) {
+      if (s.kind !== "flashFor") continue;
+      if (s.historic ? historic : s.types.every((t) => (t.startsWith("non") ? !type.includes(t.slice(3)) : new RegExp(`\\b${t}\\b`).test(type)))) return true;
+    }
+  }
+  return false;
+}
+
 export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {
   return controls(g, playerId, "landsFromGraveyard");
 }
