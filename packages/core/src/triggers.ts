@@ -812,7 +812,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = "uniqueName";
         body = unique[1]!;
       }
-      const wasCast = /^if it was cast, (.+)$/i.exec(body);
+      const wasCast = /^if (?:it was cast|you cast it), (.+)$/i.exec(body);
       if (wasCast && condition?.on === "enters") {
         condition.ifCast = true;
         body = wasCast[1]!;

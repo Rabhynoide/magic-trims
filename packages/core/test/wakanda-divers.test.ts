@@ -3,6 +3,7 @@ import type { GameAction } from "../src/actions.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
+import { modifyDamage } from "../src/statics.js";
 import type { ManaType } from "../src/mana.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
@@ -53,20 +54,20 @@ function mana(g: GameState, playerId: string, pool: string): GameState {
   for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
   return g;
 }
-const waiting = (g: GameState) => g.stack.some((id) => g.cards[id]!.ability?.awaitingDecision || g.cards[id]!.ability?.needsTargets || g.cards[id]!.cardChoice);
+const waiting = (g: GameState) => g.stack.some((id) => (g.cards[id]!.modes && !g.cards[id]!.modes!.chosen) || g.cards[id]!.ability?.awaitingDecision || g.cards[id]!.ability?.needsTargets || g.cards[id]!.cardChoice);
 function resolveAll(g: GameState, max = 100): GameState {
   for (let i = 0; i < max && g.priority && g.stack.length > 0 && !waiting(g); i++) g = act(g, g.priority.playerId, { type: "passPriority" });
   return g;
 }
+const pendingModes = (g: GameState) => g.stack.some((id) => g.cards[id]!.modes && !g.cards[id]!.modes!.chosen);
 const choosing = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const bear = (name: string, p = "2", t = "2") => fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, power: p, toughness: t });
 
-describe("Wakanda : cartes restantes (lecture)", () => {
-  it("ces cartes sont gérées en entier", () => {
-    for (const n of ["Valorous Stance", "Martial Coup", "Overwhelming Stampede", "Scourglass", "Trading Post", "Greater Good", "Hammer of Nazahn", "Vibranium Strike Gauntlets"]) {
-      expect(cardSupport(real(n)), n).toMatchObject({ level: "full" });
-    }
+describe("Wakanda : lecture", () => {
+  it("les 78 cartes du deck sont gérées en entier", () => {
+    const partial = (deck as OracleCard[]).map((c) => c.name).filter((n) => cardSupport(real(n)).level !== "full");
+    expect(partial).toEqual([]);
   });
 });
 
@@ -176,5 +177,160 @@ describe("Équipements qui s'attachent en arrivant", () => {
     expect(g.cards[eq]!.attachedTo).toBe(c);
     expect(creatureStats(g, g.cards[c]!).power).toBe(5);
     expect(hasKeyword(g, g.cards[c]!, "Trample")).toBe(true);
+  });
+});
+
+const OPP = { controllerId: "p2", spell: false, combat: false } as const;
+const monarchOf = (g: GameState) => (g as unknown as { monarch?: string }).monarch;
+
+describe("Prévention et remplacement", () => {
+  it("Heart-Shaped Herb : prévient 1 blessure des sources adverses seulement", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Heart-Shaped Herb"));
+    expect(modifyDamage(g, OPP, { player: "p1" }, 3)).toBe(2);
+    expect(modifyDamage(g, OPP, { player: "p1" }, 1)).toBe(0);
+    expect(modifyDamage(g, { ...OPP, controllerId: "p1" }, { player: "p1" }, 3)).toBe(3);
+  });
+
+  it("Heart-Shaped Herb : sacrifier une créature la fait revenir avec trois marqueurs et rend monarque", () => {
+    let g = toMain(newTestGame(2));
+    let herb: string, c: string;
+    [g, herb] = put(g, "p1", real("Heart-Shaped Herb"));
+    [g, c] = put(g, "p1", bear("Ours"));
+    g = mana(g, "p1", "CC");
+    g = act(g, "p1", { type: "activateAbility", cardId: herb, index: 0 });
+    g = resolveAll(g);
+    const choice = choosing(g)!;
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [c] }));
+    expect(g.cards[herb]!.zone).toBe("graveyard");
+    const back = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).find((x) => x.cardId === g.cards[c]!.cardId)!;
+    expect(back.counters["+1/+1"]).toBe(3);
+    expect(monarchOf(g)).toBe("p1");
+  });
+
+  it("Panther Habit : la créature équipée reçoit des marqueurs au lieu de blessures", () => {
+    let g = toMain(newTestGame(2));
+    let habit: string, c: string;
+    [g, c] = put(g, "p1", bear("Ours"));
+    [g, habit] = put(g, "p1", real("Panther Habit"));
+    g.cards[habit]!.attachedTo = c;
+    expect(modifyDamage(g, OPP, { card: g.cards[c]! }, 3)).toBe(0);
+    expect(g.cards[c]!.counters["+1/+1"]).toBe(3);
+  });
+
+  it("Divine Visitation : les jetons de créature deviennent des Anges 4/4 volants et vigilants", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g] = put(g, "p1", real("Divine Visitation"));
+    [g, spell] = inHand(g, "p1", real("Martial Coup"));
+    g = mana(g, "p1", "WWWW");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, x: 2 } as GameAction));
+    const tokens = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.isToken);
+    expect(tokens).toHaveLength(2);
+    for (const t of tokens) {
+      expect(creatureStats(g, t)).toMatchObject({ power: 4, toughness: 4 });
+      expect(hasKeyword(g, t, "Flying")).toBe(true);
+      expect(hasKeyword(g, t, "Vigilance")).toBe(true);
+    }
+  });
+});
+
+describe("Monstruosité, perles, clones, exil et combat", () => {
+  it("Fleecemane Lion : monstrueux une seule fois, +1 marqueur, défense talismanique et indestructible", () => {
+    let g = toMain(newTestGame(2));
+    let lion: string;
+    [g, lion] = put(g, "p1", real("Fleecemane Lion"));
+    expect(hasKeyword(g, g.cards[lion]!, "Indestructible")).toBe(false);
+    g = mana(g, "p1", "CCCGWCCCGW");
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: lion, index: 0 }));
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: lion, index: 0 }));
+    expect(g.cards[lion]!.counters["+1/+1"]).toBe(1);
+    expect(hasKeyword(g, g.cards[lion]!, "Indestructible")).toBe(true);
+    expect(hasKeyword(g, g.cards[lion]!, "Hexproof")).toBe(true);
+  });
+
+  it("Helm of the Host : au début du combat, un jeton copie non légendaire de la créature équipée, avec la célérité", () => {
+    let g = toMain(newTestGame(2));
+    let helm: string, c: string;
+    [g, c] = put(g, "p1", fakeCard("Roi", { typeLine: "Legendary Creature — Human", manaValue: 3, power: "3", toughness: "3" }));
+    [g, helm] = put(g, "p1", real("Helm of the Host"));
+    g.cards[helm]!.attachedTo = c;
+    g = resolveAll(act(g, "p1", { type: "nextStep", to: "beginCombat" }));
+    const copies = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).filter((x) => x.isToken);
+    expect(copies).toHaveLength(1);
+    expect(g.cardData[copies[0]!.cardId]!.typeLine).not.toMatch(/Legendary/);
+    expect(hasKeyword(g, copies[0]!, "Haste")).toBe(true);
+  });
+
+  it("Kimoyo Beads : un mode différent chaque tour, Prime Bead remet les modes à zéro", () => {
+    let g = toMain(newTestGame(2));
+    let beads: string;
+    [g, beads] = put(g, "p1", real("Kimoyo Beads"));
+    const endStep = (state: GameState, mode: number): GameState => {
+      state = resolveAll(act(state, "p1", { type: "nextStep", to: "end" }));
+      const c = state.stack.map((id) => state.cards[id]!).find((x) => x.modes && !x.modes.chosen)!;
+      expect(c).toBeTruthy();
+      return resolveAll(act(state, "p1", { type: "chooseModes", cardId: c.instanceId, modes: [mode] }));
+    };
+    const hand = g.players.p1!.zones.hand.length;
+    g = endStep(g, 0);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
+    expect(g.cards[beads]!.modesChosen).toEqual([0]);
+    // Le même mode est refusé au tour suivant.
+    g = endTurn(endTurn(g, "p1"), "p2");
+    g = resolveAll(act(g, "p1", { type: "nextStep", to: "end" }));
+    const c2 = g.stack.map((id) => g.cards[id]!).find((x) => x.modes && !x.modes.chosen)!;
+    expect(refuse(g, "p1", { type: "chooseModes", cardId: c2.instanceId, modes: [0] })).toMatch(/déjà/);
+    const life = g.players.p1!.life;
+    g = resolveAll(act(g, "p1", { type: "chooseModes", cardId: c2.instanceId, modes: [2] }));
+    expect(g.players.p1!.life).toBe(life + 3);
+    expect(g.cards[beads]!.zone).toBe("battlefield");
+    expect(g.cards[beads]!.modesChosen).toBeUndefined();
+  });
+
+  it("King Solomon's Frogs : exile jusqu'à un permanent par adversaire de valeur de mana 3 ou plus, son contrôleur pioche", () => {
+    let g = toMain(newTestGame(3));
+    let big: string, small: string, frogs: string;
+    [g, big] = put(g, "p2", fakeCard("Gros", { typeLine: "Creature — Bear", manaValue: 4, power: "4", toughness: "4" }));
+    [g, small] = put(g, "p3", bear("Petit"));
+    [g, frogs] = inHand(g, "p1", real("King Solomon's Frogs"));
+    g = mana(g, "p1", "CCCW");
+    const hand = g.players.p2!.zones.hand.length;
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: frogs }));
+    const choice = choosing(g)!;
+    expect(choice.cardChoice!.options).toEqual([big]);
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [big] }));
+    expect(g.cards[big]!.zone).toBe("exile");
+    expect(g.cards[small]!.zone).toBe("battlefield");
+    expect(g.players.p2!.zones.hand.length).toBe(hand + 1);
+  });
+
+  it("Fight for the Throne : marqueur, combat, et monarque si la créature adverse meurt (avec ton commandant)", () => {
+    for (const withCommander of [true, false]) {
+      let g = toMain(newTestGame(2));
+      let mine: string, theirs: string, spell: string;
+      [g, mine] = put(g, "p1", bear("Ours", "2", "2"));
+      [g, theirs] = put(g, "p2", bear("Cible", "2", "3"));
+      if (withCommander) g.cards[mine]!.isCommander = true;
+      [g, spell] = inHand(g, "p1", real("Fight for the Throne"));
+      g = mana(g, "p1", "CG");
+      g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] }));
+      expect(g.cards[mine]!.counters["+1/+1"]).toBe(1);
+      expect(g.cards[theirs]!.zone).toBe("graveyard");
+      expect(monarchOf(g)).toBe(withCommander ? "p1" : undefined);
+    }
+  });
+
+  it("Hammer of Nazahn : s'attache à une créature quand un équipement arrive", () => {
+    let g = toMain(newTestGame(2));
+    let c: string, hammer: string;
+    [g, c] = put(g, "p1", bear("Ours"));
+    [g, hammer] = inHand(g, "p1", real("Hammer of Nazahn"));
+    g = mana(g, "p1", "CCCC");
+    g = act(g, "p1", { type: "castSpell", cardId: hammer });
+    g = resolveAll(g);
+    g = resolveAll(act(g, "p1", { type: "decideOptional", cardId: g.stack[g.stack.length - 1]!, accept: true }));
+    expect(g.cards[hammer]!.zone).toBe("battlefield");
+    expect(g.cards[hammer]!.attachedTo).toBe(c);
   });
 });

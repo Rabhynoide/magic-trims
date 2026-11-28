@@ -24,6 +24,7 @@ import {
   KEYWORD_HELP,
   cardSupport,
   isLegalTarget,
+  parseToken,
   matchesPermanent,
   resolveAmount,
   type Amount,
@@ -1024,6 +1025,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (!spec) throw new ActionError("Ce sort n'a pas de modes.");
     // Akroma's Will : « if you control a commander as you cast this spell » (noté en lançant le sort).
     const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander);
+    if (spec.exclusive && card.ability) {
+      const source = g.cards[card.ability.sourceId];
+      if (source?.modesChosen && chosen.some((i) => source.modesChosen!.includes(i))) throw new ActionError("Ce mode a déjà été choisi.");
+      if (source?.zone === "battlefield") source.modesChosen = [...(source.modesChosen ?? []), ...chosen];
+    }
     card.modes.chosen = chosen;
     log(g, actor.id, `${actor.name} choisit : ${chosen.map((i) => `« ${spec.list[i]!.label} »`).join(", ")}.`);
     // Capacité déclenchée aux modes ciblés (Titan of Industry) : les modes sont choisis en la mettant sur la pile, puis ses cibles.
@@ -1328,6 +1334,11 @@ export function moveCardTo(
     delete card.xValue;
   }
   if (from === "battlefield" && to !== "battlefield") {
+    // Fight for the Throne : la créature meurt ce tour-là, le joueur devient le monarque (s'il contrôle son commandant).
+    if (to === "graveyard" && card.monarchOnDeath?.turn === g.turn.number && (!card.monarchOnDeath.ifCommander || controlsCommander(g, card.monarchOnDeath.playerId))) {
+      setMonarch(g, card.monarchOnDeath.playerId);
+    }
+    delete card.monarchOnDeath;
     if (!card.faceDown) {
       const auras = Object.values(g.cards)
         .filter((o) => o.attachedTo === card.instanceId && o.zone === "battlefield" && !o.faceDown)
@@ -1353,6 +1364,8 @@ export function moveCardTo(
     delete card.grantsUntil;
     delete card.grantedTriggers;
     delete card.usedAbilities;
+    delete card.monstrous;
+    delete card.modesChosen;
     delete card.controlReturnsTo;
     if (g.combat) {
       delete g.combat.attackers[card.instanceId];
@@ -2179,7 +2192,15 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       .filter((c) => matchesPermanent(g, c, filter, caster.id));
 
   const created = new Set<CardInstanceId>();
-  const makeTokens = (token: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean } = {}) => {
+    // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
+    if (owners.length > 1) {
+      for (const o of owners) makeTokens(original, [o], n, tapped, combat);
+      return;
+    }
+    let token = original;
+    const replacement = owners[0] ? tokenReplacement(g, owners[0].id) : undefined;
+    if (replacement && n > 0) token = replacement;
     const power = token.power === "X" ? String(x) : token.power;
     const toughness = token.toughness === "X" ? String(x) : token.toughness;
     const kind = token.subtypes.join(" ") || "Créature";
@@ -2310,6 +2331,21 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         moveCardTo(g, c.instanceId, "library", "top");
         shuffleLibrary(g, owner);
         log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
+        break;
+      }
+      case "sacrificeReturn": {
+        const chosen = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
+        if (!chosen || chosen.zone !== "battlefield" || chosen.controllerId !== caster.id) break;
+        const name = cardName(g, chosen);
+        const { cardId, ownerId, isToken } = chosen;
+        sacrificePermanent(g, chosen);
+        log(g, null, `${caster.name} sacrifie ${name}.`);
+        const back = !isToken && g.cards[chosen.instanceId]?.zone === "graveyard" ? moveCardTo(g, chosen.instanceId, "battlefield", "top", { controllerId: ownerId }) : undefined;
+        if (back && back.cardId === cardId) {
+          back.counters["+1/+1"] = (back.counters["+1/+1"] ?? 0) + effect.counters;
+          log(g, null, `${name} revient avec ${plural(effect.counters, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+        }
+        if (effect.monarch && (back || isToken)) setMonarch(g, caster.id);
         break;
       }
       case "discardChoose": {
@@ -2727,6 +2763,20 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)}.`);
         break;
       }
+      case "copyEquipped": {
+        const equipped = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
+        if (!equipped || equipped.zone !== "battlefield" || equipped.faceDown) break;
+        const data = effect.nonLegendary ? copyDataWith(g, equipped.cardId, equipped.faceIndex, { nonLegendary: true }) : equipped.cardId;
+        const instance = newInstance(g, data, caster.id, "battlefield");
+        instance.faceIndex = data === equipped.cardId ? equipped.faceIndex : 0;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        if (effect.haste) instance.grants = ["haste"];
+        caster.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, equipped)}.`);
+        break;
+      }
       case "copyTarget": {
         // Ashling's Command : un jeton copie d'un permanent ciblé.
         const c = card(effect.target);
@@ -3040,6 +3090,54 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const list = effect.type === "counterTarget" ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter);
         for (const c of list) c.counters[effect.kind] = (c.counters[effect.kind] ?? 0) + effect.count;
         if (list.length > 0) log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "reçoivent" : "reçoit"} ${plural(effect.count, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+        break;
+      }
+      case "fight": {
+        const a = legal[effect.a] ? card(effect.a) : undefined;
+        const b = legal[effect.b] ? card(effect.b) : undefined;
+        if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
+        const fromCreature = (c: CardInstance): DamageSource => ({ controllerId: c.controllerId, spell: false, combat: false, colors: g.cardData[c.cardId]?.colors ?? [], sourceId: c.instanceId });
+        const pa = Math.max(0, creatureStats(g, a).power);
+        const pb = Math.max(0, creatureStats(g, b).power);
+        log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
+        for (const [from, to, power] of [[a, b, pa], [b, a, pb]] as const) {
+          const done = dealDamage(g, cardName(g, from), { kind: "card", id: to.instanceId }, power, fromCreature(from));
+          if (done > 0 && hasKeyword(g, from, "Deathtouch")) to.deathtouched = true;
+          if (done > 0 && hasKeyword(g, from, "Lifelink")) changeLife(g, from.controllerId, done);
+        }
+        break;
+      }
+      case "monarchIfDies": {
+        const c = legal[effect.target] ? card(effect.target) : undefined;
+        if (c && c.zone === "battlefield") c.monarchOnDeath = { playerId: caster.id, turn: g.turn.number, ifCommander: effect.ifCommander };
+        break;
+      }
+      case "exileOnePerOpponent": {
+        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).filter((c): c is CardInstance => !!c && c.zone === "battlefield");
+        for (const c of chosen) {
+          const name = cardName(g, c);
+          const ownerOfControl = c.controllerId;
+          moveCardTo(g, c.instanceId, "exile", "top");
+          log(g, null, `${name} est exilé(e).`);
+          if (effect.draw) drawCards(g, g.players[ownerOfControl]!, 1);
+        }
+        break;
+      }
+      case "blinkSelf": {
+        if (!self || self.zone !== "battlefield") break;
+        const name = cardName(g, self);
+        const owner = self.ownerId;
+        moveCardTo(g, self.instanceId, "exile", "top");
+        const back = g.cards[self.instanceId];
+        if (back?.zone === "exile") moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId: owner });
+        log(g, null, `${name} est exilé(e) puis revient sur le champ de bataille.`);
+        break;
+      }
+      case "monstrosity": {
+        if (!self || self.zone !== "battlefield" || self.monstrous) break;
+        self.monstrous = true;
+        self.counters["+1/+1"] = (self.counters["+1/+1"] ?? 0) + effect.count;
+        log(g, null, `${cardName(g, self)} devient monstrueux (${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}).`);
         break;
       }
       case "counterSelf": {
@@ -3357,6 +3455,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
   const controller = g.players[card.controllerId]!;
   for (const [index, effect] of effects.entries()) {
     if (card.choices?.[index]) continue;
+    // King Solomon's Frogs : jusqu'à un permanent par adversaire (choisi à la résolution, sans protection contre le ciblage).
+    if (effect.type === "exileOnePerOpponent") {
+      const spec = { label: permanentLabel(effect.filter), permanent: effect.filter, upTo: true };
+      const options = opponentsOf(g, controller.id).flatMap((p) => p.zones.battlefield.filter((id) => isLegalTarget(g, spec, { kind: "card", id }, controller.id, card.ability?.sourceId)));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: opponentsOf(g, controller.id).length, label: `Choisis jusqu'à un permanent (${permanentLabel(effect.filter)}) par adversaire à exiler`, perPlayer: true };
+      return true;
+    }
     // The Eternal Wanderer −4 : une créature par joueur, choisie par le contrôleur de la capacité.
     if (effect.type === "keepOnePerPlayer") {
       const options = g.turnOrder
@@ -3384,6 +3493,16 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis un(e) ${permanentLabel(effect.filter)} à sacrifier` };
       log(g, null, `${controller.name} choisit quoi sacrifier pour ${cardName(g, card)}.`);
+      return true;
+    }
+    // Heart-Shaped Herb : la créature à sacrifier (facultatif).
+    if (effect.type === "sacrificeReturn") {
+      const options = controller.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, label: "Tu peux sacrifier une créature (elle reviendra avec des marqueurs +1/+1)" };
       return true;
     }
     // Greater Good : « discard three cards » (choisies dans la main).
@@ -3736,6 +3855,12 @@ function grantKeywords(card: CardInstance, keywords: string[], untilTurnOf?: Pla
 /** Un sort ou une capacité modale (« Choose one or more — ») attend le choix de son contrôleur. */
 function startModes(g: GameState, card: CardInstance, effects: SpellEffects): boolean {
   if (!effects.modes || card.modes?.chosen) return false;
+  // Kimoyo Beads : tous les modes ont déjà été choisis, rien à faire.
+  const done = effects.modes.exclusive && card.ability ? (g.cards[card.ability.sourceId]?.modesChosen ?? []) : [];
+  if (effects.modes.exclusive && done.length >= effects.modes.list.length) {
+    card.modes = { chosen: [] };
+    return false;
+  }
   card.modes = {};
   log(g, null, `${g.players[card.controllerId]!.name} choisit les modes de ${cardName(g, card)}.`);
   return true;
@@ -5537,6 +5662,19 @@ function attackDefender(g: GameState, sourceId: CardInstanceId | undefined, play
   if (other) return other;
   const opponents = g.turnOrder.filter((id) => id !== playerId && !g.players[id]!.hasConceded);
   return opponents.length === 1 ? opponents[0] : undefined;
+}
+
+/** Divine Visitation : le jeton qui remplace les jetons de créature que ce joueur crée. */
+function tokenReplacement(g: GameState, playerId: PlayerId): TokenSpec | undefined {
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    for (const s of staticsOf(g, g.cards[id]!)) {
+      if (s.kind === "tokenReplace") {
+        const t = parseToken(s.token);
+        if (t) return t;
+      }
+    }
+  }
+  return undefined;
 }
 
 /** Pioche faite avant un choix (Growth Spiral : 1 ; Last March : la plus grande endurance parmi vos créatures). */

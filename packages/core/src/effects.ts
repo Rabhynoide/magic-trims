@@ -192,6 +192,8 @@ type EffectBase =
   /** Cavalier of Gales : mettre N cartes de sa main sur le dessus de sa bibliothèque. */
   /** « discard three cards » : les cartes de sa main sont choisies à la résolution. */
   | { type: "discardChoose"; count: number; drawFirst?: Amount }
+  /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
+  | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   | { type: "handToTop"; count: number; drawFirst?: number }
   /** Sylvan Library : choisir des cartes de la main piochées ce tour (après avoir pioché `drawFirst` cartes). */
   | { type: "chooseDrawn"; count: number; drawFirst?: number }
@@ -419,6 +421,18 @@ type EffectBase =
   | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who }
   /** « Create a token that's a copy of target Elemental you control. » */
   | { type: "copyTarget"; target: number }
+  /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
+  | { type: "fight"; a: number; b: number }
+  /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
+  | { type: "monarchIfDies"; target: number; ifCommander: boolean }
+  /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
+  | { type: "exileOnePerOpponent"; filter: PermanentFilter; draw: boolean }
+  /** Kimoyo Beads : « Exile ~, then return it to the battlefield under its owner's control. » */
+  | { type: "blinkSelf" }
+  /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */
+  | { type: "monstrosity"; count: number }
+  /** Helm of the Host : « create a token that's a copy of equipped creature, except the token isn't legendary. That token gains haste. » */
+  | { type: "copyEquipped"; nonLegendary: boolean; haste?: boolean }
   /**
    * « copy it » / « copy this spell » dans une capacité « When you cast this spell » : copies du sort source sur la pile.
    * `perCommanderCast` : une copie par lancement de votre commandant depuis la zone de commandement (Hatut Zeraze) ;
@@ -466,7 +480,7 @@ export interface SpellEffects {
    */
   /** `maxWithCommander` : le maximum si le lanceur contrôle un commandant (Akroma's Will). */
   /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
-  modes?: { min: number; max: number; maxWithCommander?: number; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
+  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
   /** « Exile ~. » : le sort va en exil et non au cimetière en se résolvant. */
   exileSelf?: boolean;
@@ -778,6 +792,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if (/^discard your hand$/i.test(s)) return [{ type: "discardHand", who: "you" }];
   if ((m = new RegExp(`^discard ${NUM} cards?$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
+  if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
@@ -1096,7 +1111,7 @@ function damageTarget(text: string): TargetSpec | null {
   return filter ? { label: permanentLabel(filter), permanent: filter } : null;
 }
 
-function parseToken(text: string): TokenSpec | null {
+export function parseToken(text: string): TokenSpec | null {
   // « 1/1 white Soldier creature token », « 2/2 black Zombie creature tokens with deathtouch ».
   const m = /^(\d+|x)\/(\d+|x) (.+?) (artifact )?creature tokens?(?: with (.+))?$/i.exec(text);
   if (!m) return null;
@@ -1212,7 +1227,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|one or more|any number)(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.))\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|one or more|any number)(?: that hasn't been chosen)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.))\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
@@ -1229,7 +1244,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       list.push({ label: bullet, effects: parsed.effects, ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
     const max = kind === "one or more" || kind === "any number" ? list.length : min;
-    result.modes = { min, max, list, ...(modal[3] ? { maxWithCommander: list.length } : {}) };
+    result.modes = { min, max, list, ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
     return result;
   }
   const result: SpellEffects = { targets: [], effects: [], unknown: [] };
@@ -1251,6 +1266,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     .map((s) => s.trim())
     .filter(Boolean);
 
+  // La cible précédente d'un « it fights … » : la dernière cible de créature.
+  const lastFightable = () => result.targets.length - 1;
   let wheel: "event" | "all" | null = null;
   let revealing: Extract<Effect, { type: "shuffleIntoLibrary" }> | null = null;
   let approach = false;
@@ -1525,6 +1542,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    if ((m = /^create a token that's a copy of equipped creature(, except the token isn't legendary)?$/i.exec(s))) {
+      result.effects.push({ type: "copyEquipped", nonLegendary: !!m[1] });
+      continue;
+    }
+    if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEquipped") {
+      prev.haste = true;
+      continue;
+    }
     if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEventCard") {
       prev.haste = true;
       continue;
@@ -1747,6 +1772,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "graveyardPlayable", filter, lands: m[3]!.toLowerCase() === "play" });
     } else if (/^put a \+1\/\+1 counter on ~ for each permanent destroyed this way$/i.test(s) && result.effects.at(-1)?.type === "destroyAll") {
       (result.effects.at(-1) as Extract<Effect, { type: "destroyAll" }>).countersOnSelf = true;
+    } else if (
+      /^you may sacrifice a creature$/i.test(s) &&
+      (m = new RegExp(`^if you do, return that card to the battlefield under its owner's control with ${NUM} \\+1/\\+1 counters on it( and you become the monarch)?\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))
+    ) {
+      result.effects.push({ type: "sacrificeReturn", counters: amount(m[1]!) as number, monarch: !!m[2] });
+      followUps.push(/^if you do, return that card to the battlefield under its owner's control with .+$/i);
     } else if (/^search your library for a creature card that shares a creature type with the sacrificed creature and has mana value equal to 1 plus that creature's mana value$/i.test(s)) {
       result.effects.push({ type: "searchSharingType", mvPlus: 1 });
       followUps.push(/^put that card onto the battlefield$/i, /^shuffle$/i);
@@ -1811,6 +1842,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if (/^target opponent chooses a permanent they control at random and sacrifices it$/i.test(s)) {
       result.effects.push({ type: "randomSacrificeLoop", player: target({ label: "adversaire", player: true, opponent: true }) });
       followUps.push(/^if a nonland permanent is sacrificed this way, repeat this process$/i);
+    } else if ((m = /^(?:then )?it fights target (creature.*)$/i.exec(s)) && lastFightable() >= 0 && parsePermanentFilter(m[1]!)) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const a = lastFightable();
+      result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(filter), permanent: filter }) });
+    } else if ((m = /^when the creature an opponent controls dies this turn,( if you control your commander,)? you become the monarch$/i.exec(s)) && result.effects.at(-1)?.type === "fight") {
+      result.effects.push({ type: "monarchIfDies", target: (result.effects.at(-1) as Extract<Effect, { type: "fight" }>).b, ifCommander: !!m[1] });
+    } else if ((m = /^for each opponent, exile up to one target (.+?) that player controls( with mana value \d+ or (?:greater|less))?$/i.exec(s)) && parsePermanentFilter(m[1]! + (m[2] ?? ""))) {
+      const draw = /^for each permanent exiled this way, its controller draws a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+      result.effects.push({ type: "exileOnePerOpponent", filter: { ...parsePermanentFilter(m[1]! + (m[2] ?? ""))!, controller: "notYou" }, draw });
+      if (draw) followUps.push(/^for each permanent exiled this way, its controller draws a card$/i);
+    } else if (/^exile ~$/i.test(s) && /^return it to the battlefield under its owner's control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      // Kimoyo Beads : la source s'exile puis revient (un nouvel objet).
+      result.effects.push({ type: "blinkSelf" });
+      followUps.push(/^return it to the battlefield under its owner's control$/i);
     } else if (/^exile ~$/i.test(s)) {
       result.exileSelf = true;
     } else if ((m = /^until your next turn, (.+)$/i.exec(s)) && m[1]!.split(/,? and |, /).every((p) => /^(your life total can't change|you gain protection from everything)$/i.test(p.trim()))) {
