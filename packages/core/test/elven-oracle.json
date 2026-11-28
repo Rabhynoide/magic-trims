@@ -1,5 +1,243 @@
 [
  {
+  "name": "Harald, King of Skemfar",
+  "typeLine": "Legendary Creature — Elf Warrior",
+  "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nWhen Harald enters, look at the top five cards of your library. You may reveal an Elf, Warrior, or Tyvar card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+  "manaCost": "{1}{B}{G}",
+  "manaValue": 3,
+  "power": "3",
+  "toughness": "2",
+  "colors": [
+   "B",
+   "G"
+  ],
+  "keywords": [
+   "Menace"
+  ]
+ },
+ {
+  "name": "Sylvan Messenger",
+  "typeLine": "Creature — Elf",
+  "oracleText": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)\nWhen this creature enters, reveal the top four cards of your library. Put all Elf cards revealed this way into your hand and the rest on the bottom of your library in any order.",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Trample"
+  ]
+ },
+ {
+  "name": "Bounty of Skemfar",
+  "typeLine": "Sorcery",
+  "oracleText": "Reveal the top six cards of your library. You may put up to one land card from among them onto the battlefield tapped and up to one Elf card from among them into your hand. Put the rest on the bottom of your library in a random order.",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Rhys the Exiled",
+  "typeLine": "Legendary Creature — Elf Warrior",
+  "oracleText": "Whenever Rhys attacks, you gain 1 life for each Elf you control.\n{B}, Sacrifice an Elf: Regenerate Rhys.",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "power": "3",
+  "toughness": "2",
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Regenerate"
+  ]
+ },
+ {
+  "name": "Ruthless Winnower",
+  "typeLine": "Creature — Elf Rogue",
+  "oracleText": "At the beginning of each player's upkeep, that player sacrifices a non-Elf creature of their choice.",
+  "manaCost": "{3}{B}{B}",
+  "manaValue": 5,
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Tergrid's Shadow",
+  "typeLine": "Instant",
+  "oracleText": "Each player sacrifices two creatures.\nForetell {2}{B}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{3}{B}{B}",
+  "manaValue": 5,
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Foretell"
+  ]
+ },
+ {
+  "name": "Nullmage Shepherd",
+  "typeLine": "Creature — Elf Shaman",
+  "oracleText": "Tap four untapped creatures you control: Destroy target artifact or enchantment.",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "power": "2",
+  "toughness": "4",
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Voice of the Woods",
+  "typeLine": "Creature — Elf",
+  "oracleText": "Tap five untapped Elves you control: Create a 7/7 green Elemental creature token with trample. (It can deal excess combat damage to the player or planeswalker it's attacking.)",
+  "manaCost": "{3}{G}{G}",
+  "manaValue": 5,
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Lathril, Blade of the Elves",
+  "typeLine": "Legendary Creature — Elf Noble",
+  "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nWhenever Lathril deals combat damage to a player, create that many 1/1 green Elf Warrior creature tokens.\n{T}, Tap ten untapped Elves you control: Each opponent loses 10 life and you gain 10 life.",
+  "manaCost": "{2}{B}{G}",
+  "manaValue": 4,
+  "power": "2",
+  "toughness": "3",
+  "colors": [
+   "B",
+   "G"
+  ],
+  "keywords": [
+   "Menace"
+  ]
+ },
+ {
+  "name": "Jaspera Sentinel",
+  "typeLine": "Creature — Elf Rogue",
+  "oracleText": "Reach\n{T}, Tap an untapped creature you control: Add one mana of any color.",
+  "manaCost": "{G}",
+  "manaValue": 1,
+  "power": "1",
+  "toughness": "2",
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Reach"
+  ]
+ },
+ {
+  "name": "Springbloom Druid",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "When this creature enters, you may sacrifice a land. If you do, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Myriad Landscape",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "",
+  "manaValue": 0,
+  "power": null,
+  "toughness": null,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Roots of Wisdom",
+  "typeLine": "Sorcery",
+  "oracleText": "Mill three cards, then return a land card or Elf card from your graveyard to your hand. If you can't, draw a card. (To mill a card, put the top card of your library into your graveyard.)",
+  "manaCost": "{1}{G}",
+  "manaValue": 2,
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Mill"
+  ]
+ },
+ {
+  "name": "Serpent's Soul-Jar",
+  "typeLine": "Artifact",
+  "oracleText": "Whenever an Elf you control dies, exile it.\n{T}, Pay 2 life: Until end of turn, you may cast a creature spell from among cards exiled with this artifact.",
+  "manaCost": "{2}{B}",
+  "manaValue": 3,
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Pact of the Serpent",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose a creature type. Target player draws X cards and loses X life, where X is the number of creatures they control of the chosen type.",
+  "manaCost": "{1}{B}{B}",
+  "manaValue": 3,
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Lys Alana Scarblade",
+  "typeLine": "Creature — Elf Assassin",
+  "oracleText": "{T}, Discard an Elf card: Target creature gets -X/-X until end of turn, where X is the number of Elves you control.",
+  "manaCost": "{2}{B}",
+  "manaValue": 3,
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Poison the Cup",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target creature. If this spell was foretold, scry 2.\nForetell {1}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{1}{B}{B}",
+  "manaValue": 3,
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Foretell",
+   "Scry"
+  ]
+ },
+ {
   "id": "01c00d7b-7fac-4f8c-a1ea-de2cf4d06627",
   "oracleId": "30d0d75f-e94c-460b-b957-9f1d655c0f65",
   "name": "Dwynen, Gilt-Leaf Daen",
@@ -37,27 +275,6 @@
    "Partner"
   ],
   "power": "2",
-  "toughness": "2"
- },
- {
-  "id": "85004079-f9fa-4a05-904d-a77782c4165c",
-  "oracleId": "7613c50b-4568-4340-b64a-ab427aaffd51",
-  "name": "Rhys the Exiled",
-  "manaCost": "{2}{G}",
-  "manaValue": 3,
-  "typeLine": "Legendary Creature — Elf Warrior",
-  "oracleText": "Whenever Rhys attacks, you gain 1 life for each Elf you control.\n{B}, Sacrifice an Elf: Regenerate Rhys.",
-  "colors": [
-   "G"
-  ],
-  "colorIdentity": [
-   "B",
-   "G"
-  ],
-  "keywords": [
-   "Regenerate"
-  ],
-  "power": "3",
   "toughness": "2"
  },
  {
@@ -133,26 +350,6 @@
   "toughness": "2"
  },
  {
-  "id": "1a68615d-9808-479d-aa80-50651246954e",
-  "oracleId": "e2f98813-4f39-4135-b05b-407e9eb797f6",
-  "name": "Jaspera Sentinel",
-  "manaCost": "{G}",
-  "manaValue": 1,
-  "typeLine": "Creature — Elf Rogue",
-  "oracleText": "Reach\n{T}, Tap an untapped creature you control: Add one mana of any color.",
-  "colors": [
-   "G"
-  ],
-  "colorIdentity": [
-   "G"
-  ],
-  "keywords": [
-   "Reach"
-  ],
-  "power": "1",
-  "toughness": "2"
- },
- {
   "id": "4c92e444-2a33-4e67-a8be-8cf5d564e589",
   "oracleId": "ee35de1c-aef1-4bd4-85fd-fe77bc927790",
   "name": "Marwyn, the Nurturer",
@@ -178,24 +375,6 @@
   "manaValue": 4,
   "typeLine": "Creature — Elf Druid",
   "oracleText": "{T}: Add X mana of any one color, where X is the number of Elves on the battlefield.",
-  "colors": [
-   "G"
-  ],
-  "colorIdentity": [
-   "G"
-  ],
-  "keywords": [],
-  "power": "2",
-  "toughness": "2"
- },
- {
-  "id": "30582551-8236-41d5-bedf-818f4af97d3f",
-  "oracleId": "12da8ba3-ca60-44c8-8627-1b4af2a2c4a3",
-  "name": "Voice of the Woods",
-  "manaCost": "{3}{G}{G}",
-  "manaValue": 5,
-  "typeLine": "Creature — Elf",
-  "oracleText": "Tap five untapped Elves you control: Create a 7/7 green Elemental creature token with trample. (It can deal excess combat damage to the player or planeswalker it's attacking.)",
   "colors": [
    "G"
   ],
@@ -304,28 +483,6 @@
   "toughness": "4"
  },
  {
-  "id": "8d4e5480-a287-4a25-b855-a26dae555b1c",
-  "oracleId": "9b568c34-ba0a-44a7-a0ee-bee3a37b3396",
-  "name": "Lathril, Blade of the Elves",
-  "manaCost": "{2}{B}{G}",
-  "manaValue": 4,
-  "typeLine": "Legendary Creature — Elf Noble",
-  "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nWhenever Lathril deals combat damage to a player, create that many 1/1 green Elf Warrior creature tokens.\n{T}, Tap ten untapped Elves you control: Each opponent loses 10 life and you gain 10 life.",
-  "colors": [
-   "B",
-   "G"
-  ],
-  "colorIdentity": [
-   "B",
-   "G"
-  ],
-  "keywords": [
-   "Menace"
-  ],
-  "power": "2",
-  "toughness": "3"
- },
- {
   "id": "7d5bbb02-a04e-4add-ae9a-67819cffdb3a",
   "oracleId": "4741d842-12e6-4a8c-96b1-9e68c7074874",
   "name": "Elderfang Venom",
@@ -422,83 +579,6 @@
   ],
   "power": "1",
   "toughness": "1"
- },
- {
-  "id": "734afb5b-3163-47fa-856f-8a85b9da22d3",
-  "oracleId": "8f6af612-a4a1-4165-ae4d-ff6353cbaf8d",
-  "name": "Roots of Wisdom",
-  "manaCost": "{1}{G}",
-  "manaValue": 2,
-  "typeLine": "Sorcery",
-  "oracleText": "Mill three cards, then return a land card or Elf card from your graveyard to your hand. If you can't, draw a card. (To mill a card, put the top card of your library into your graveyard.)",
-  "colors": [
-   "G"
-  ],
-  "colorIdentity": [
-   "G"
-  ],
-  "keywords": [
-   "Mill"
-  ],
-  "power": null,
-  "toughness": null
- },
- {
-  "id": "58b3b63d-fabb-46ad-aabe-1e9fb34b4f8c",
-  "oracleId": "b7ebd207-43e3-49eb-86ca-b5987ef9e22f",
-  "name": "Lys Alana Scarblade",
-  "manaCost": "{2}{B}",
-  "manaValue": 3,
-  "typeLine": "Creature — Elf Assassin",
-  "oracleText": "{T}, Discard an Elf card: Target creature gets -X/-X until end of turn, where X is the number of Elves you control.",
-  "colors": [
-   "B"
-  ],
-  "colorIdentity": [
-   "B"
-  ],
-  "keywords": [],
-  "power": "1",
-  "toughness": "1"
- },
- {
-  "id": "7fb94456-5266-47db-b514-a0e17e34b771",
-  "oracleId": "58020778-554c-4af6-8484-0b90f64bc5d9",
-  "name": "Poison the Cup",
-  "manaCost": "{1}{B}{B}",
-  "manaValue": 3,
-  "typeLine": "Instant",
-  "oracleText": "Destroy target creature. If this spell was foretold, scry 2.\nForetell {1}{B} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
-  "colors": [
-   "B"
-  ],
-  "colorIdentity": [
-   "B"
-  ],
-  "keywords": [
-   "Foretell",
-   "Scry"
-  ],
-  "power": null,
-  "toughness": null
- },
- {
-  "id": "481d268a-848c-4ccd-95ff-eed77dc20776",
-  "oracleId": "f275039e-3dba-49b0-92aa-92721b1c7f95",
-  "name": "Pact of the Serpent",
-  "manaCost": "{1}{B}{B}",
-  "manaValue": 3,
-  "typeLine": "Sorcery",
-  "oracleText": "Choose a creature type. Target player draws X cards and loses X life, where X is the number of creatures they control of the chosen type.",
-  "colors": [
-   "B"
-  ],
-  "colorIdentity": [
-   "B"
-  ],
-  "keywords": [],
-  "power": null,
-  "toughness": null
  },
  {
   "id": "08b9a296-3b76-4f8f-9d71-7c9af92bb3b4",

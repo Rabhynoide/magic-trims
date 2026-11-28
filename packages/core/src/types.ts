@@ -190,6 +190,8 @@ export interface CardInstance {
   summoningSick?: boolean;
   /** Blessures reçues ce tour (retirées au nettoyage). */
   damage?: number;
+  /** Bouclier de régénération jusqu'à la fin du tour (Rhys the Exiled). */
+  regenerationShield?: boolean;
   /** Blessée par une source avec contact mortel ce tour. */
   deathtouched?: boolean;
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */
@@ -210,7 +212,7 @@ export interface CardInstance {
   grantedTriggers?: string[];
   /** Choix de cartes en attente à la résolution (recherche, main révélée) : effet n° `index`. */
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
-  cardChoice?: { index: number; options: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean };
+  cardChoice?: { index: number; options: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */
@@ -247,6 +249,8 @@ export interface CardInstance {
   };
   /** Lancé depuis l'exil après avoir été présagé (« If this spell was foretold »). */
   foretold?: boolean;
+  /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
+  exiledWith?: CardInstanceId;
   /** Palace Jailer : exilée jusqu'à ce qu'un adversaire de ce joueur devienne le monarque. */
   exiledUntilMonarch?: PlayerId;
   /** Hors phase avec le permanent auquel elle est attachée (règle 702.26g) : revient avec lui, pas seule. */
