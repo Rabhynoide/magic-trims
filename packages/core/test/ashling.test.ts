@@ -571,6 +571,10 @@ describe("Deck Ashling : créatures qui arrivent", () => {
     // Un autre Élémental : la carte du dessus n'est pas un terrain, elle va en main.
     const hand = g.players.p1!.zones.hand.length;
     [g] = cast(g, big("Élémental", 1, "Elemental"));
+    // La carte regardée est montrée au joueur, qui continue ; elle va alors en main.
+    const view = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
+    expect(view.cardChoice).toMatchObject({ options: [], max: 0 });
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: view.instanceId, cardIds: [] }));
     expect(g.stack).toHaveLength(0);
     expect(g.players.p1!.zones.hand.length).toBe(hand);
     // Un non-Élémental ne déclenche pas Risen Reef.

@@ -3618,6 +3618,13 @@ function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer
 }
 
 const digPickKey = (index: number, k: number) => -(1000 + index * 10 + k);
+/** La clé qui marque « les cartes regardées ont été montrées » pour un effet « digPicks ». */
+const digSeenKey = (index: number) => -(3000 + index);
+
+/** Le texte de la fenêtre qui montre les cartes regardées quand aucune ne peut être prise. */
+function viewLabel(_what: string, rest: "bottom" | "graveyard"): string {
+  return `Aucune carte à prendre parmi celles-ci (le reste va ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
+}
 
 const TYPE_FR: Record<string, string> = {
   artifact: "artefact",
@@ -3897,11 +3904,16 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     if (effect.type === "topLandOrHand") {
       const top = controller.zones.library[0];
       const data = top ? g.cardData[g.cards[top]!.cardId] : undefined;
-      if (!top || !typeLineMatches(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", [effect.permanent ? "permanent" : "land"])) {
+      if (!top) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
       addRevealed(g.cards[top]!, [controller.id]);
+      if (!typeLineMatches(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", [effect.permanent ? "permanent" : "land"])) {
+        if (card.choices?.[index]) continue;
+        card.cardChoice = { index, options: [], min: 0, max: 0, shown: [top], label: `${data?.name ?? "La carte du dessus"} ne peut pas être mise sur le champ de bataille : elle va dans ta main` };
+        return true;
+      }
       card.cardChoice = {
         index,
         options: [top],
@@ -3920,13 +3932,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const options = effect.legendary ? looked.filter((id) => /\bLegendary\b/.test(currentTypeLine(g, g.cards[id]!))) : looked;
       const max = effect.take === "any" ? options.length : Math.min(effect.take, options.length);
       const min = effect.take === "any" ? 0 : max;
+      if (options.length === 0 && looked.length > 0) {
+        card.cardChoice = { index, options: [], min: 0, max: 0, shown: looked, label: viewLabel(effect.legendary ? "légendaire" : "à prendre", effect.rest) };
+        return true;
+      }
       if (options.length === 0 || (min === options.length && max === options.length)) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
       const what = effect.legendary ? "carte(s) légendaire(s)" : plural(max, "carte");
       const rest = effect.rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière";
-      card.cardChoice = { index, options, min, max, label: effect.take === "any" ? `Choisis les ${what} à mettre dans ta main (le reste va ${rest})` : `Choisis ${what} à mettre dans ta main (le reste va ${rest})` };
+      card.cardChoice = { index, options, min, max, shown: looked, label: effect.take === "any" ? `Choisis les ${what} à mettre dans ta main (le reste va ${rest})` : `Choisis ${what} à mettre dans ta main (le reste va ${rest})` };
       return true;
     }
     // Ingenious Smith, Wakanda Forever! : chaque prise est un choix facultatif d'une carte parmi celles du dessus.
@@ -3934,6 +3950,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const looked = controller.zones.library.slice(0, effect.count);
       for (const id of looked) addRevealed(g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
       let asked = false;
+      const seenKey = digSeenKey(index);
       for (const [k, pick] of effect.picks.entries()) {
         const key = digPickKey(index, k);
         if (card.choices?.[key]) continue;
@@ -3943,11 +3960,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
           card.choices = { ...(card.choices ?? {}), [key]: pick.all ? options : [] };
           continue;
         }
-        card.cardChoice = { index: key, options, min: 0, max: 1, label: digPickLabel(pick, effect.rest) };
+        card.choices = { ...(card.choices ?? {}), [seenKey]: [] };
+        card.cardChoice = { index: key, options, min: 0, max: 1, shown: looked, label: digPickLabel(pick, effect.rest) };
         asked = true;
         break;
       }
       if (asked) return true;
+      // Aucune carte à prendre : on montre quand même les cartes regardées.
+      if (looked.length > 0 && !card.choices?.[seenKey] && effect.picks.every((_, j) => (card.choices?.[digPickKey(index, j)] ?? []).length === 0)) {
+        card.cardChoice = { index: seenKey, options: [], min: 0, max: 0, shown: looked, label: viewLabel("", effect.rest) };
+        return true;
+      }
       card.choices = { ...(card.choices ?? {}), [index]: effect.picks.flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []) };
       continue;
     }
