@@ -137,7 +137,19 @@ export function applyAction(state: GameState, envelope: ActionEnvelope): ActionR
       const waiting = draft.triggerOrder.map((o) => draft.players[o.playerId]!.name).join(", ");
       throw new ActionError(`En attente de l'ordre des capacités déclenchées de ${waiting}.`);
     }
+    if (draft.commanderChoices?.length && !COMMANDER_CHOICE_ACTIONS.has(envelope.action.type)) {
+      const waiting = [...new Set(draft.commanderChoices.map((c) => draft.players[draft.cards[c.cardId]!.ownerId]!.name))].join(", ");
+      throw new ActionError(`En attente du choix de ${waiting} pour son commandant (zone de commandement).`);
+    }
     handlers[envelope.action.type](draft, actor, envelope.action as never);
+    if (draft.commanderChoices) {
+      // Un choix devient sans objet si la carte a changé de zone entre-temps, ou si son propriétaire a abandonné.
+      draft.commanderChoices = draft.commanderChoices.filter((c) => {
+        const card = draft.cards[c.cardId];
+        return card && card.zone === c.zone && !draft.players[card.ownerId]!.hasConceded;
+      });
+      if (draft.commanderChoices.length === 0) delete draft.commanderChoices;
+    }
     if (draft.triggerOrder) {
       draft.triggerOrder = draft.triggerOrder.filter((o) => !draft.players[o.playerId]!.hasConceded);
       if (draft.triggerOrder.length === 0) delete draft.triggerOrder;
@@ -170,7 +182,8 @@ const OPENING_HAND_ACTIONS = new Set<GameAction["type"]>([
 ]);
 
 /** Les actions permises tant que des capacités déclenchées attendent leur ordre (règle 603.3b). */
-const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "concede", "setPriorityStops", "rollDie"]);
+const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "commanderZone", "concede", "setPriorityStops", "rollDie"]);
+const COMMANDER_CHOICE_ACTIONS = new Set<GameAction["type"]>(["commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 
 type Handler<T extends GameAction["type"]> = (
   g: GameState,
@@ -1101,6 +1114,22 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     else resolveTop(g, card.instanceId);
   },
 
+  commanderZone(g, actor, { cardId, accept }) {
+    const index = g.commanderChoices?.findIndex((c) => c.cardId === cardId) ?? -1;
+    if (index < 0) throw new ActionError("Ce commandant n'attend aucun choix.");
+    const card = getCard(g, cardId);
+    if (card.ownerId !== actor.id) throw new ActionError("Seul le propriétaire d'un commandant choisit sa zone.");
+    g.commanderChoices!.splice(index, 1);
+    if (g.commanderChoices!.length === 0) delete g.commanderChoices;
+    if (accept) {
+      moveCardTo(g, cardId, "command", "top");
+      log(g, actor.id, `${actor.name} met ${cardName(g, card)} dans la zone de commandement.`);
+    } else {
+      card.commanderDeclined = true;
+      log(g, actor.id, `${actor.name} laisse ${cardName(g, card)} ${zoneTo(card.zone)}.`);
+    }
+  },
+
   orderTriggers(g, actor, { ids }) {
     const index = g.triggerOrder?.findIndex((o) => o.playerId === actor.id) ?? -1;
     if (index < 0) throw new ActionError("Aucune de tes capacités déclenchées n'attend son ordre.");
@@ -1529,7 +1558,7 @@ export function moveCardTo(
     }
   }
 
-  if (card.isCommander && from === "command" && (to === "stack" || to === "battlefield")) {
+  if (card.isCommander && from === "command" && to === "stack") {
     const owner = g.players[card.ownerId]!;
     owner.commanderCasts[card.instanceId] = (owner.commanderCasts[card.instanceId] ?? 0) + 1;
   }
@@ -1596,7 +1625,18 @@ export function moveCardTo(
     if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${entered.chosenType} ».`);
     emitEnters(g, entered, from === "stack");
   }
-  return g.cards[id]!;
+  const result = g.cards[id]!;
+  if (from !== to) delete result.commanderDeclined;
+  // Règle 903.9b : un commandant qui irait en main ou en bibliothèque peut aller en zone de commandement à la place.
+  if (result.isCommander && from !== to && (to === "hand" || to === "library")) askCommanderZone(g, result);
+  return result;
+}
+
+/** Le propriétaire du commandant doit choisir : zone de commandement ou non (règles 903.9a et 903.9b). */
+function askCommanderZone(g: GameState, card: CardInstance): void {
+  g.commanderChoices ??= [];
+  if (g.commanderChoices.some((c) => c.cardId === card.instanceId)) return;
+  g.commanderChoices.push({ cardId: card.instanceId, zone: card.zone, ownerId: card.ownerId });
 }
 
 function shuffleLibrary(g: GameState, player: PlayerState): void {
@@ -1674,6 +1714,7 @@ function renameInstance(g: GameState, oldId: CardInstanceId, updateZone = true):
       renameKey(player.commanderDamage, oldId, newId);
       renameKey(player.commanderCasts, oldId, newId);
     }
+    for (const choice of g.commanderChoices ?? []) if (choice.cardId === oldId) choice.cardId = newId;
   }
   return newId;
 }
@@ -5827,7 +5868,7 @@ function applyCombatHit(
     for (const p of sharers) {
       if (infect) p.poison += hit.amount;
       else if (!locked) p.life -= hit.amount;
-      if (source.isCommander && !infect) {
+      if (source.isCommander) {
         p.commanderDamage[source.instanceId] = (p.commanderDamage[source.instanceId] ?? 0) + hit.amount;
       }
     }
@@ -6036,9 +6077,8 @@ function checkStateBasedActions(g: GameState): void {
       // Un commandant au cimetière ou en exil retourne dans la zone de commandement (règle 903.9a).
       for (const card of Object.values(g.cards)) {
         if (card.isCommander && (card.zone === "graveyard" || card.zone === "exile") && !card.faceDown) {
-          if (g.players[card.ownerId]!.hasConceded) continue;
-          moveCardTo(g, card.instanceId, "command", "top");
-          log(g, null, `${cardName(g, card)} retourne dans la zone de commandement.`);
+          if (g.players[card.ownerId]!.hasConceded || card.commanderDeclined) continue;
+          askCommanderZone(g, card);
         }
       }
     }

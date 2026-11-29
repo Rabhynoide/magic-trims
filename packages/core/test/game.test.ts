@@ -134,6 +134,10 @@ describe("actions", () => {
     g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "stack", force: true });
     g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "battlefield", force: true });
     g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "command" });
+    g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "stack", force: true });
+    expect(g.players.p1!.commanderCasts[cmd]).toBe(2);
+    // Règle 903.8 : arriver sur le champ de bataille sans être lancé n'ajoute pas de taxe.
+    g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "command" });
     g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "battlefield", force: true });
     expect(g.players.p1!.commanderCasts[cmd]).toBe(2);
   });

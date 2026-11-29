@@ -209,6 +209,26 @@ describe("Combat", () => {
     expect(g.players.p3!.life).toBe(40);
   });
 
+  it("903.10a : les blessures de commandant infligées avec Infect comptent aussi", () => {
+    let g = newTestGame(3);
+    const commander = g.players.p1!.zones.command[0]!;
+    g = structuredClone(g);
+    g.cardData[g.cards[commander]!.cardId] = {
+      ...g.cardData[g.cards[commander]!.cardId]!,
+      power: "3",
+      toughness: "3",
+      keywords: ["Infect"],
+    };
+    g = act(g, "p1", { type: "moveCard", cardId: commander, to: "battlefield", force: true });
+    delete g.cards[commander]!.summoningSick;
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: commander, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.players.p2!.poison).toBe(3);
+    expect(g.players.p2!.life).toBe(40);
+    expect(g.players.p2!.commanderDamage[commander]).toBe(3);
+  });
+
   it("bonus jusqu'à la fin du tour", () => {
     let g = newTestGame(3);
     let a: string;

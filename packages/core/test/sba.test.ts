@@ -113,7 +113,12 @@ describe("Actions d'état", () => {
     const cmd = g.players.p1!.zones.command[0]!;
     g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "battlefield", force: true });
     g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "graveyard" });
+    // Règle 903.9a : le propriétaire « peut » la remettre : c'est à lui de répondre.
+    expect(g.cards[cmd]!.zone).toBe("graveyard");
+    expect(g.commanderChoices).toEqual([{ cardId: cmd, zone: "graveyard", ownerId: "p1" }]);
+    g = act(g, "p1", { type: "commanderZone", cardId: cmd, accept: true });
     expect(g.cards[cmd]!.zone).toBe("command");
+    expect(g.commanderChoices).toBeUndefined();
   });
 
   it("sans « faire respecter les règles », seules les blessures mortelles s'appliquent", () => {

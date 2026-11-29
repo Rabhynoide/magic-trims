@@ -235,6 +235,8 @@ export interface CardInstance {
   modes?: { chosen?: number[] };
   /** Akroma's Will : son lanceur contrôlait un commandant en le lançant. */
   castWithCommander?: boolean;
+  /** Commandant que son propriétaire a laissé au cimetière ou en exil (903.9a) : on ne le redemande pas. */
+  commanderDeclined?: boolean;
   /** Saga avec lecture anticipée : le chapitre de départ choisi en la lançant. */
   chapter?: number;
   /** Sort lancé pour son coût alternatif (Baleful Mastery). */
@@ -536,6 +538,12 @@ export interface GameState {
    * la partie n'avance pas. `ids` : dans l'ordre de résolution actuel (la première se résout en premier).
    */
   triggerOrder?: { playerId: PlayerId; ids: CardInstanceId[] }[];
+  /**
+   * Règles 903.9a et 903.9b : un commandant qui vient d'arriver au cimetière, en exil, en main ou
+   * en bibliothèque : son propriétaire peut le mettre dans la zone de commandement (`commanderZone`).
+   * Tant qu'il n'a pas répondu, la partie n'avance pas. `zone` : où se trouve la carte en attendant.
+   */
+  commanderChoices?: { cardId: CardInstanceId; zone: Zone; ownerId: PlayerId }[];
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
   priority: PriorityState | null;

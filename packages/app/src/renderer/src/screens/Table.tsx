@@ -883,6 +883,38 @@ function TriggerOrderPanel(props: { view: GameView }) {
   );
 }
 
+/** Règles 903.9a-b : mon commandant est au cimetière, en exil, en main ou en bibliothèque : je peux le mettre en zone de commandement. */
+function CommanderZonePanel(props: { view: GameView }) {
+  const { view } = props;
+  const pending = view.commanderChoices ?? [];
+  const mine = pending.find((c) => c.ownerId === view.viewerId);
+  if (!mine) {
+    if (pending.length === 0) return null;
+    return (
+      <div className="targeting-banner" role="status">
+        <span>{pending.map((c) => view.players[c.ownerId]?.name).join(", ")} choisit si son commandant va dans la zone de commandement.</span>
+      </div>
+    );
+  }
+  const where: Record<string, string> = { graveyard: "au cimetière", exile: "en exil", hand: "en main", library: "dans ta bibliothèque" };
+  const card = Object.values(view.players[mine.ownerId]!.zones).flat().find((c) => c.instanceId === mine.cardId);
+  const name = card && !card.hidden ? cardName(view, card) : "Ton commandant";
+  const place = where[mine.zone] ?? "hors du jeu";
+  return (
+    <Modal title="Ton commandant" onClose={() => {}}>
+      <p>
+        <strong>{name}</strong> est {place}. Tu peux le mettre dans la zone de commandement.
+      </p>
+      <div className="row">
+        <button className="primary" onClick={() => void act({ type: "commanderZone", cardId: mine.cardId, accept: true })}>
+          Zone de commandement
+        </button>
+        <button onClick={() => void act({ type: "commanderZone", cardId: mine.cardId, accept: false })}>Le laisser {place}</button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Un sort ou une capacité modale attend mes modes : une case à cocher par mode. */
 function ModesPanel(props: { view: GameView }) {
   const { view } = props;
@@ -1157,6 +1189,7 @@ export function Table() {
         <CardChoicePanel view={view} />
         <GraveyardTargetPicker view={view} />
         <TriggerOrderPanel view={view} />
+        <CommanderZonePanel view={view} />
         <ModesPanel view={view} />
         <ModesPrompt />
         <ManaPickPrompt />
