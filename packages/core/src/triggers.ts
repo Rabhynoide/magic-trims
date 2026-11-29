@@ -12,7 +12,7 @@
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, NUMBER_WORDS } from "./text.js";
-import { hasCreatureType, isCreatureSubtype, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
+import { cardTypeLine, hasCreatureType, isCreatureSubtype, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
@@ -29,6 +29,8 @@ export type TriggerEvent =
   | { type: "draw"; playerId: PlayerId; nth?: number }
   | { type: "lifeGain"; playerId: PlayerId; amount: number }
   | { type: "lifeLoss"; playerId: PlayerId; amount: number }
+  /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
+  | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
   | { type: "step"; step: TurnStep; playerId: PlayerId }
   | { type: "landPlayed"; playerId: PlayerId; cardId?: CardInstanceId }
   /** `spell` : ce qu'on sait du sort (couleurs, valeur de mana, d'où il est lancé). */
@@ -116,6 +118,8 @@ export type TriggerCondition =
       commander?: boolean;
       /** Hammer of Nazahn : « another Equipment you control enters ». */
       equipment?: boolean;
+      /** Dread Presence : « a Swamp you control enters » (type de terrain, lu avec les couches : Urborg en donne à tout terrain). */
+      landType?: string;
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). */
@@ -123,7 +127,7 @@ export type TriggerCondition =
   /** `nth` : « draw your second card each turn ». */
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
-  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean }
+  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
@@ -397,7 +401,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(an?|another|~ or another) ((?:(?:nontoken|token|legendary|artifact|enchantment) )*)(creature|permanent|land|artifact|enchantment|planeswalker|[A-Z][a-z]+)( token)?( you control| an opponent controls)?(?: with power (\d+) or greater)? enters(?: the battlefield)?(?: under your control)?$/.exec(t))) {
     const controls = (m[5] ?? "").trim().toLowerCase();
     const kind = m[3]!;
-    const subtype = /^[A-Z]/.test(kind) ? kind : undefined;
+    const landType = /^(Plains|Island|Swamp|Mountain|Forest)$/.test(kind) ? kind : undefined;
+    const subtype = /^[A-Z]/.test(kind) && !landType ? kind : undefined;
     const adj = (m[2] ?? "").trim().split(/\s+/).filter(Boolean);
     const types = [...adj.filter((a) => a === "artifact" || a === "enchantment"), ...(["artifact", "enchantment", "planeswalker"].includes(kind) ? [kind] : [])];
     const token = adj.includes("token") || !!m[4];
@@ -410,7 +415,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       self: false,
       another: !/^an?$/.test(m[1]!),
       creature: kind === "creature" || !!subtype,
-      ...(kind === "land" ? { land: true } : {}),
+      ...(kind === "land" || landType ? { land: true } : {}),
+      ...(landType ? { landType } : {}),
       ...(subtype ? { subtype } : {}),
       ...(m[6] ? { minPower: parseInt(m[6], 10) } : {}),
       ...(m[1] === "~ or another" ? { orSelf: true } : {}),
@@ -475,6 +481,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if ((m = /^(you|an opponent|a player) gains? life$/i.exec(t))) return { on: "lifeGain", whose: whose(m[1]!)! };
   if ((m = /^(you|an opponent|a player) loses? life$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)! };
+  // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
+  if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
   if ((m = /^(you|an opponent|a player) plays? a land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)! };
   if (/^you cast ~$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true };
   // Ancestral Communion : « When you cast this spell while you control your commander ».
@@ -809,6 +817,19 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       continue;
     }
+    // Extort (702.101) : « Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life. »
+    // Chaque exemplaire du mot-clé est une capacité distincte.
+    if (/^extort$/i.test(line)) {
+      result.triggers.push({
+        text: "Extort",
+        condition: { on: "cast", whose: "you", types: [], notTypes: [] },
+        effects: { targets: [], effects: [{ type: "life", who: "opponents", amount: -1 }, { type: "life", who: "you", amount: "lost" }], unknown: [] },
+        ifUntapped: false,
+        optional: true,
+        payMana: "{W/B}",
+      });
+      continue;
+    }
     // Fabricate N : accepter = N marqueurs +1/+1, refuser = N jetons Servo.
     const fabricate = /^Fabricate (\d+)$/i.exec(line);
     if (fabricate) {
@@ -1140,9 +1161,10 @@ export function conditionMatches(
       }
       if (c.orSelf && event.cardId === source.instanceId) return true;
       if (c.another && event.cardId === source.instanceId) return false;
-      if (c.subtype || c.minPower !== undefined || c.legendary || c.nontoken || c.token || c.types) {
+      if (c.subtype || c.landType || c.minPower !== undefined || c.legendary || c.nontoken || c.token || c.types) {
         const entered = g.cards[event.cardId];
         if (!entered || entered.zone !== "battlefield") return false;
+        if (c.landType && !new RegExp(`\\b${c.landType}\\b`).test(cardTypeLine(g, entered))) return false;
         if (c.subtype && !hasCreatureType(g, entered, c.subtype)) return false;
         if (c.minPower !== undefined && creatureStats(g, entered).power < c.minPower) return false;
         if (!permanentMatches(g, entered, c)) return false;

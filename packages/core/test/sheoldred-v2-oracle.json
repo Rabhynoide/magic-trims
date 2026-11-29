@@ -1,0 +1,375 @@
+[
+ {
+  "name": "Bloodletter of Aclazotz",
+  "typeLine": "Creature — Vampire Demon",
+  "oracleText": "Flying\nIf an opponent would lose life during your turn, they lose twice that much life instead. (Damage causes loss of life.)",
+  "manaCost": "{1}{B}{B}{B}",
+  "manaValue": 4,
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Flying"
+  ],
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Crypt Ghast",
+  "typeLine": "Creature — Spirit",
+  "oracleText": "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)\nWhenever you tap a Swamp for mana, add an additional {B}.",
+  "manaCost": "{3}{B}",
+  "manaValue": 4,
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Extort"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Dread Presence",
+  "typeLine": "Creature — Nightmare",
+  "oracleText": "Whenever a Swamp you control enters, choose one —\n• You draw a card and you lose 1 life.\n• This creature deals 2 damage to any target and you gain 2 life.",
+  "manaCost": "{3}{B}",
+  "manaValue": 4,
+  "colors": [
+   "B"
+  ],
+  "keywords": [],
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Orcish Bowmasters",
+  "typeLine": "Creature — Orc Archer",
+  "oracleText": "Flash\nWhen this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.",
+  "manaCost": "{1}{B}",
+  "manaValue": 2,
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Amass",
+   "Flash"
+  ],
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Sower of Discord",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Flying\nAs this creature enters, choose two players.\nWhenever damage is dealt to one of the chosen players, the other chosen player also loses that much life.",
+  "manaCost": "{4}{B}{B}",
+  "manaValue": 6,
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Flying"
+  ],
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Opposition Agent",
+  "typeLine": "Creature — Human Rogue",
+  "oracleText": "Flash\nYou control your opponents while they're searching their libraries.\nWhile an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.",
+  "manaCost": "{2}{B}",
+  "manaValue": 3,
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Flash"
+  ],
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Bloodchief Ascension",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of each end step, if an opponent lost 2 or more life this turn, you may put a quest counter on this enchantment. (Damage causes loss of life.)\nWhenever a card is put into an opponent's graveyard from anywhere, if this enchantment has three or more quest counters on it, you may have that player lose 2 life. If you do, you gain 2 life.",
+  "manaCost": "{B}",
+  "manaValue": 1,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Necropotence",
+  "typeLine": "Enchantment",
+  "oracleText": "Skip your draw step.\nWhenever you discard a card, exile that card from your graveyard.\nPay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step.",
+  "manaCost": "{B}{B}{B}",
+  "manaValue": 3,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Liliana's Caress",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever an opponent discards a card, that player loses 2 life.",
+  "manaCost": "{1}{B}",
+  "manaValue": 2,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "No Mercy",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature deals damage to you, destroy it.",
+  "manaCost": "{2}{B}{B}",
+  "manaValue": 4,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Chrome Mox",
+  "typeLine": "Artifact",
+  "oracleText": "Imprint — When this artifact enters, you may exile a nonartifact, nonland card from your hand.\n{T}: Add one mana of any of the exiled card's colors.",
+  "manaCost": "{0}",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": [
+   "Imprint"
+  ]
+ },
+ {
+  "name": "Mox Diamond",
+  "typeLine": "Artifact",
+  "oracleText": "If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add one mana of any color.",
+  "manaCost": "{0}",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Mindcrank",
+  "typeLine": "Artifact",
+  "oracleText": "Whenever an opponent loses life, that player mills that many cards. (Damage causes loss of life.)",
+  "manaCost": "{2}",
+  "manaValue": 2,
+  "colors": [],
+  "keywords": [
+   "Mill"
+  ]
+ },
+ {
+  "name": "The One Ring",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "Indestructible\nWhen The One Ring enters, if you cast it, you gain protection from everything until your next turn.\nAt the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring.\n{T}: Put a burden counter on The One Ring, then draw a card for each burden counter on The One Ring.",
+  "manaCost": "{4}",
+  "manaValue": 4,
+  "colors": [],
+  "keywords": [
+   "Indestructible"
+  ]
+ },
+ {
+  "name": "Vampiric Tutor",
+  "typeLine": "Instant",
+  "oracleText": "Search your library for a card, then shuffle and put that card on top. You lose 2 life.",
+  "manaCost": "{B}",
+  "manaValue": 1,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Entomb",
+  "typeLine": "Instant",
+  "oracleText": "Search your library for a card, put that card into your graveyard, then shuffle.",
+  "manaCost": "{B}",
+  "manaValue": 1,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Snuff Out",
+  "typeLine": "Instant",
+  "oracleText": "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost.\nDestroy target nonblack creature. It can't be regenerated.",
+  "manaCost": "{3}{B}",
+  "manaValue": 4,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Defile",
+  "typeLine": "Instant",
+  "oracleText": "Target creature gets -1/-1 until end of turn for each Swamp you control.",
+  "manaCost": "{B}",
+  "manaValue": 1,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Ad Nauseam",
+  "typeLine": "Instant",
+  "oracleText": "Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times.",
+  "manaCost": "{3}{B}{B}",
+  "manaValue": 5,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Imperial Seal",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a card, then shuffle and put that card on top. You lose 2 life.",
+  "manaCost": "{B}",
+  "manaValue": 1,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Beseech the Mirror",
+  "typeLine": "Sorcery",
+  "oracleText": "Bargain (You may sacrifice an artifact, enchantment, or token as you cast this spell.)\nSearch your library for a card, exile it face down, then shuffle. If this spell was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way.",
+  "manaCost": "{1}{B}{B}{B}",
+  "manaValue": 4,
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Bargain"
+  ]
+ },
+ {
+  "name": "Dark Deal",
+  "typeLine": "Sorcery",
+  "oracleText": "Each player discards all the cards in their hand, then draws that many cards minus one.",
+  "manaCost": "{2}{B}",
+  "manaValue": 3,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Torment of Hailfire",
+  "typeLine": "Sorcery",
+  "oracleText": "Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+  "manaCost": "{X}{B}{B}",
+  "manaValue": 2,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Reanimate",
+  "typeLine": "Sorcery",
+  "oracleText": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+  "manaCost": "{B}",
+  "manaValue": 1,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Praetor's Grasp",
+  "typeLine": "Sorcery",
+  "oracleText": "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled.",
+  "manaCost": "{1}{B}{B}",
+  "manaValue": 3,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Urborg, Tomb of Yawgmoth",
+  "typeLine": "Legendary Land",
+  "oracleText": "Each land is a Swamp in addition to its other land types.",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Nykthos, Shrine to Nyx",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Takenuma, Abandoned Mire",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {B}.\nChannel — {3}{B}, Discard this card: Mill three cards, then return a creature or planeswalker card from your graveyard to your hand. This ability costs {1} less to activate for each legendary creature you control.",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": [
+   "Mill",
+   "Channel"
+  ]
+ },
+ {
+  "name": "Castle Locthwain",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Swamp.\n{T}: Add {B}.\n{1}{B}{B}, {T}: Draw a card, then you lose life equal to the number of cards in your hand.",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "War Room",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card.",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Bojuka Bog",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\nWhen this land enters, exile target player's graveyard.\n{T}: Add {B}.",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Witch's Cottage",
+  "typeLine": "Land — Swamp",
+  "oracleText": "({T}: Add {B}.)\nThis land enters tapped unless you control three or more other Swamps.\nWhen this land enters untapped, you may put target creature card from your graveyard on top of your library.",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Lake of the Dead",
+  "typeLine": "Land",
+  "oracleText": "If this land would enter, sacrifice a Swamp instead. If you do, put this land onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add {B}.\n{T}, Sacrifice a Swamp: Add {B}{B}{B}{B}.",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ }
+]

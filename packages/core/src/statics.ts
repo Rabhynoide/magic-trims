@@ -18,6 +18,8 @@ export type StaticAbility =
   | { kind: "noMaxHandSize" }
   /** « Your opponents can't gain life. » */
   | { kind: "opponentsCantGainLife" }
+  /** Bloodletter of Aclazotz : « If an opponent would lose life during your turn, they lose twice that much life instead. » (614.1) */
+  | { kind: "opponentsLoseDoubleLife" }
   /**
    * « This creature can't block. », « ~ can't attack or block » (appliqué par le combat). `unless` : Bast, « ~ can't
    * attack or block unless you control three or more creatures ». Sans `attack` ni `block` : une phrase sans effet
@@ -615,6 +617,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
     return { kind: "attackTax", amount: parseInt(m[1]!, 10) };
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
+  if (/^if an opponent would lose life during your turn, they lose twice that much life instead$/i.test(l)) return { kind: "opponentsLoseDoubleLife" };
   if (/^if a source would deal damage to you, it deals double that damage to you instead$/i.test(l)) return { kind: "doubleDamage", self: false };
   if (/^if a source would deal damage to ~, it deals double that damage to ~ instead$/i.test(l)) return { kind: "doubleDamage", self: true };
   if (/^prevent all damage that would be dealt to you$/i.test(l)) return { kind: "preventToYou" };
@@ -1270,6 +1273,20 @@ export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
 export function cantGainLife(g: GameState, playerId: PlayerId): boolean {
   return g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsCantGainLife"));
+}
+
+/**
+ * Combien de fois la perte de vie de ce joueur est multipliée (remplacement 614.1 : Bloodletter of Aclazotz). Chaque effet
+ * s'applique une fois (614.5) : deux Bloodletter donnent « deux fois deux fois ». Seule une *perte* de vie est concernée, pas le paiement de PV (119.4).
+ */
+export function lifeLossMultiplier(g: GameState, playerId: PlayerId): number {
+  const active = g.turn.activePlayerId;
+  if (active === playerId || areTeammates(g, active, playerId)) return 1;
+  let n = 1;
+  for (const id of g.players[active]!.zones.battlefield) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "opponentsLoseDoubleLife") n *= 2;
+  }
+  return n;
 }
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */

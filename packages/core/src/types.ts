@@ -267,7 +267,7 @@ export interface CardInstance {
   usedAbilities?: { turn: number; indices: number[] };
   /** Choix de cartes en attente à la résolution (recherche, main révélée) : effet n° `index`. */
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
-  cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean };
+  cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */
@@ -332,6 +332,8 @@ export interface CardInstance {
   monstrous?: boolean;
   /** Cavalier of Gales : la pioche qui précède le choix des cartes à remettre est faite. */
   drewFirst?: boolean;
+  /** Effet qui se joue en plusieurs questions pendant la résolution (Ad Nauseam, Torment of Hailfire) : où il en est. */
+  loopState?: { index: number; done: number; player: number };
   /** Rebond : exilée en se résolvant, lançable gratuitement à l'entretien suivant de ce joueur. */
   rebound?: PlayerId;
   /** Lancé pour son coût d'évocation : sacrifié en arrivant. */

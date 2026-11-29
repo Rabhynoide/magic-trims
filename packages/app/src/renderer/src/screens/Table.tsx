@@ -572,6 +572,20 @@ function CardChoicePanel(props: { view: GameView }) {
       </div>
     );
   }
+  // Oui / non (Ad Nauseam : répéter ?) : l'unique option est le sort ; la choisir répond « oui ».
+  if (choice.confirm) {
+    return (
+      <Modal title={name} onClose={() => {}}>
+        <p className="hint">{choice.label}</p>
+        <div className="row">
+          <button className="primary" onClick={() => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: [waiting.instanceId!] })}>
+            Répéter
+          </button>
+          <button onClick={() => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: [] })}>Arrêter</button>
+        </div>
+      </Modal>
+    );
+  }
   const cards = visibleCards(view);
   const options = choice.options.map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
   const shown = (choice.shown ?? []).map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
