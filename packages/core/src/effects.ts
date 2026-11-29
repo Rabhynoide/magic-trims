@@ -7,12 +7,12 @@
  * vie, créer des jetons, contrer un sort. Ce qu'il ne reconnaît pas reste à
  * appliquer à la main, et le journal le rappelle.
  */
-import { COMBAT_KEYWORDS, creatureStats, hasKeyword, playerProtectedFrom, protectedFrom, protectedFromObject, type CombatKeyword } from "./combat.js";
+import { COMBAT_KEYWORDS, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFrom, protectedFromObject, type CombatKeyword } from "./combat.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { parsePermanentAbilities, parseWard } from "./triggers.js";
 import { areTeammates } from "./modes.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes, keywordList, NUMBER_WORDS, selfToTilde } from "./text.js";
-import { cardTypeLine, morphInfo, isCreatureSubtype, stateOf, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, grantedTo, morphInfo, isCreatureSubtype, stateOf, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
 
 export { selfToTilde };
 import type { CardData, CardFace, CardInstance, GameState, PlayerId } from "./types.js";
@@ -245,6 +245,8 @@ export type Effect = EffectBase & {
   ifMainPhase?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
+  /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
+  ifOpponentCast?: { colors: string[] };
   /** Return Upon the Tide : « If it's an Elf, … » : la cible (par son numéro) a ce sous-type. */
   ifTargetIs?: { target: number; subtype: string };
 };
@@ -588,6 +590,10 @@ type EffectBase =
   | { type: "halfLibraryHalfLife"; who: Who }
   /** Teferi's Puzzle Box : mettre sa main au-dessous de sa bibliothèque, puis piocher autant de cartes. */
   | { type: "wheelHand"; who: Who }
+  /** Veil of Summer : « Spells you control can't be countered this turn. » */
+  | { type: "spellsUncounterable" }
+  /** Veil of Summer : « You and permanents you control gain hexproof from blue and from black until end of turn. » */
+  | { type: "hexproofFromColors"; colors: string[] }
   /** Immortus : « Each player shuffles their hand and graveyard into their library » (la pioche suit, comme effet à part). */
   | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
@@ -2287,6 +2293,25 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       else result.unknown.push(sentence);
       continue;
     }
+    // Veil of Summer.
+    if (/^spells you control can't be countered this turn$/i.test(s)) {
+      result.effects.push({ type: "spellsUncounterable" });
+      continue;
+    }
+    if ((m = /^you and permanents you control gain hexproof from (\w+)(?: and from (\w+))? until end of turn$/i.exec(s))) {
+      const colors = [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => COPY_COLORS[c.toLowerCase()]);
+      if (colors.every(Boolean)) {
+        result.effects.push({ type: "hexproofFromColors", colors: colors as string[] });
+        continue;
+      }
+    }
+    if ((m = /^draw a card if an opponent has cast an? (\w+)(?: or (\w+))? spell this turn$/i.exec(s))) {
+      const colors = [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => COPY_COLORS[c.toLowerCase()]);
+      if (colors.every(Boolean)) {
+        result.effects.push({ type: "draw", who: "you", count: 1, ifOpponentCast: { colors: colors as string[] } });
+        continue;
+      }
+    }
     if ((m = /^(each player|you) shuffles? (?:their|your) hand and graveyard into (?:their|your) library$/i.exec(s))) {
       result.effects.push({ type: "shuffleHandGraveyard", who: /^each/i.test(m[1]!) ? "all" : "you" });
       continue;
@@ -3240,6 +3265,12 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     // Protection contre tout (Teferi's Protection) : ni ses propres sorts ni ceux des autres ne le ciblent.
     if (!spec.choice && playerProtectedFrom(g, p.id, casterId)) return false;
     if (!spec.choice && playerHasHexproof(g, p.id) && p.id !== casterId && !areTeammates(g, p.id, casterId)) return false;
+    // Veil of Summer : « hexproof from blue and from black » : pas ciblé par les sorts et capacités adverses de ces couleurs.
+    if (!spec.choice && p.hexproofFrom?.turn === g.turn.number && p.id !== casterId && !areTeammates(g, p.id, casterId)) {
+      const from = sourceId ? g.cards[sourceId] : undefined;
+      const fromPerm = from?.ability ? g.cards[from.ability.sourceId] : from;
+      if (fromPerm && colorsOf(g, fromPerm).some((c) => p.hexproofFrom!.colors.includes(c))) return false;
+    }
     if (spec.notOwner && sourceId) {
       const src = g.cards[sourceId];
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
@@ -3269,6 +3300,12 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     const src = sourceId ? g.cards[sourceId] : undefined;
     const srcPerm = src?.ability ? g.cards[src.ability.sourceId] : src;
     if (srcPerm && protectedFromObject(g, card, srcPerm, casterId)) return false;
+    // Veil of Summer : « hexproof from blue » : pas ciblé par un sort ou une capacité bleu(e) d'un adversaire.
+    if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
+      const names: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+      const kws = grantedTo(g, card).keywords;
+      if (colorsOf(g, srcPerm).some((c) => kws.includes(`hexproof from ${names[c]}`))) return false;
+    }
     return true;
   }
   if (card.zone === "stack") {

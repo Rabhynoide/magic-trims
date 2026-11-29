@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { creatureStats } from "../src/combat.js";
-import { cardSupport } from "../src/effects.js";
+import { cardSupport, isLegalTarget } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 import { cantBeCountered } from "../src/statics.js";
@@ -283,5 +283,52 @@ describe("Mister Fantastic, lot 6 : copies et légendes", () => {
     g = mana(g, "U");
     g = act(g, "p1", { type: "activateAbility", cardId: immortus, index });
     expect(g.stack.length).toBe(1);
+  });
+
+  it("Veil of Summer : pioche si un adversaire a lancé un sort bleu ou noir, sorts incontrables, défense talismanique contre le bleu et le noir", () => {
+    let g = toMain(newTestGame(2));
+    let veil: string;
+    [g, veil] = place(g, real("Veil of Summer"), "hand", "p1", 0);
+    // Sans sort bleu ou noir adverse : pas de carte piochée.
+    const gNone = (() => {
+      let h = g;
+      h = mana(h, "G");
+      h = act(h, "p1", { type: "castSpell", cardId: veil });
+      h = resolveAll(h);
+      return h;
+    })();
+    expect(gNone.players.p1!.zones.hand.length).toBe(g.players.p1!.zones.hand.length - 1);
+    expect(gNone.players.p1!.uncounterableTurn).toBe(gNone.turn.number);
+    // Avec un sort bleu adverse lancé ce tour : une carte piochée.
+    g = JSON.parse(JSON.stringify(g));
+    g.players.p2!.castHistory = { turn: g.turn.number, spells: [{ cardId: "x", typeLine: "Instant", colors: ["U"], manaValue: 2, fromHand: true, hasX: false }] };
+    g = mana(g, "G");
+    g = act(g, "p1", { type: "castSpell", cardId: veil });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.length).toBe(gNone.players.p1!.zones.hand.length + 1);
+  });
+
+  it("Veil of Summer : un permanent et le joueur ne peuvent plus être ciblés par du bleu ou du noir adverse, mais bien par du rouge", () => {
+    let g = toMain(newTestGame(2));
+    let veil: string, mine: string, spell: string;
+    [g, mine] = place(g, bear("Ours"), "battlefield", "p1", 0);
+    [g, veil] = place(g, real("Veil of Summer"), "hand", "p1", 0);
+    g = mana(g, "G");
+    g = act(g, "p1", { type: "castSpell", cardId: veil });
+    g = resolveAll(g);
+    // Le tour de p1 : p2 a besoin de la priorité ; on teste la légalité des cibles directement.
+    const blue = fakeCard("Éclair bleu", { typeLine: "Instant", colors: ["U"], manaCost: "" });
+    const red = fakeCard("Éclair rouge", { typeLine: "Instant", colors: ["R"], manaCost: "" });
+    [g, spell] = place(g, blue, "hand", "p2", 0);
+    const blueId = spell;
+    [g, spell] = place(g, red, "hand", "p2", 1);
+    const redId = spell;
+    const spec = { label: "créature", permanent: { types: ["creature"], notTypes: [] } };
+    const pspec = { label: "joueur", player: true };
+    expect(isLegalTarget(g, spec, { kind: "card", id: mine }, "p2", blueId)).toBe(false);
+    expect(isLegalTarget(g, spec, { kind: "card", id: mine }, "p2", redId)).toBe(true);
+    expect(isLegalTarget(g, pspec, { kind: "player", id: "p1" }, "p2", blueId)).toBe(false);
+    expect(isLegalTarget(g, pspec, { kind: "player", id: "p1" }, "p2", redId)).toBe(true);
+    expect(cardSupport(real("Veil of Summer")).level).toBe("full");
   });
 });

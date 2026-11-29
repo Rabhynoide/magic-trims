@@ -490,6 +490,8 @@ export interface PlayerState {
   activatedTypes?: { turn: number; types: string[] };
   /** Veil of Summer : « Spells you control can't be countered this turn » (numéro du tour). */
   uncounterableTurn?: number;
+  /** Veil of Summer : le joueur a la défense talismanique contre ces couleurs (lettres) jusqu'à la fin de ce tour. */
+  hexproofFrom?: { turn: number; colors: string[] };
   /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */
   noMoreSpellsTurn?: number;
   /** Sorts lancés ce tour, dans l'ordre (« your first noncreature spell each turn », Esper Sentinel). */

@@ -3265,6 +3265,11 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
     }
     if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
+    if (effect.ifOpponentCast) {
+      const wanted = effect.ifOpponentCast.colors;
+      const cast = opponentsOf(g, caster.id).some((o) => (o.castHistory?.turn === g.turn.number ? o.castHistory.spells : []).some((r) => r.colors.some((c) => wanted.includes(c))));
+      if (!cast) continue;
+    }
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     switch (effect.type) {
       case "draw":
@@ -3738,6 +3743,19 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const applied = changeLife(g, p.id, n);
           if (applied < 0) lost += -applied;
         }
+        break;
+      }
+      case "spellsUncounterable":
+        caster.uncounterableTurn = g.turn.number;
+        log(g, null, `Les sorts de ${caster.name} ne peuvent pas être contrés ce tour-ci.`);
+        break;
+      case "hexproofFromColors": {
+        const names: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
+        const en: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+        caster.hexproofFrom = { turn: g.turn.number, colors: [...new Set([...(caster.hexproofFrom?.turn === g.turn.number ? caster.hexproofFrom.colors : []), ...effect.colors])] };
+        // 611.2c : seulement les permanents qu'il contrôle maintenant.
+        for (const id of caster.zones.battlefield) grantKeywords(g, g.cards[id]!, effect.colors.map((c) => `hexproof from ${en[c]}`));
+        log(g, null, `${caster.name} et ses permanents ont la défense talismanique contre ${effect.colors.map((c) => names[c]).join(" et ")} jusqu'à la fin du tour.`);
         break;
       }
       case "shuffleHandGraveyard": {
