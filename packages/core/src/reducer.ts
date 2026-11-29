@@ -218,6 +218,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     // Le joueur qui devait choisir l'ordre a abandonné : la question n'a plus d'objet.
     if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
     if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || draft.cards[draft.pendingCast.cardId]?.zone !== "exile")) delete draft.pendingCast;
+    if (!draft.pendingCast) offerRebound(draft);
     checkStateBasedActions(draft);
     flushTriggers(draft);
     if (envelope.action.type !== "passPriority") updatePriority(state, draft, actor);
@@ -6995,6 +6996,25 @@ function applyCombatHit(
  * les permanents qu'ils contrôlaient sans les posséder reviennent à leur
  * propriétaire. Si c'était leur tour, le tour passe au suivant.
  */
+/**
+ * Rebond (702.88a) : une carte exilée par rebond est proposée à son propriétaire au début de son entretien,
+ * une à la fois (`pendingCast`). Appelée à l'entrée de l'entretien puis après chaque réponse.
+ */
+function offerRebound(g: GameState): void {
+  if (g.pendingCast || g.turn.step !== "upkeep") return;
+  for (const p of activePlayers(g)) {
+    for (const id of p.zones.exile) {
+      const c = g.cards[id]!;
+      if (c.rebound !== p.id) continue;
+      delete c.rebound;
+      c.castPermission = { free: true, turn: g.turn.number, step: "upkeep", ignoreTiming: true, reason: "rebond" };
+      g.pendingCast = { cardId: c.instanceId, playerId: p.id, declined: "stay" };
+      log(g, null, `${p.name} peut relancer ${cardName(g, c)} depuis l'exil sans payer son coût (rebond) ; sinon elle reste exilée.`);
+      return;
+    }
+  }
+}
+
 function leaveGame(g: GameState, leaving: PlayerState[]): void {
   for (const p of leaving) p.hasConceded = true;
   // Le monarque quitte la partie : le joueur actif le devient, ou le suivant dans l'ordre du tour si c'est lui qui part (règle 724.4).
@@ -7463,19 +7483,8 @@ function enterStep(g: GameState, step: TurnStep): void {
       drawCards(g, monarch, 1);
     }
   }
-  // Rebond : les sorts exilés se relancent gratuitement pendant cet entretien.
-  if (step === "upkeep" && (g.turn.upkeeps ?? 1) <= 1) {
-    for (const p of activePlayers(g)) {
-      for (const id of p.zones.exile) {
-        const c = g.cards[id]!;
-        if (c.rebound !== p.id) continue;
-        delete c.rebound;
-        // Le moteur ne s'arrête pas forcément à l'entretien : la permission dure le tour.
-        c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: "rebond" };
-        log(g, null, `${p.name} peut relancer ${cardName(g, c)} depuis l'exil sans payer son coût (rebond).`);
-      }
-    }
-  }
+  // Rebond (702.88a) : au début de l'entretien, chaque sort exilé se relance gratuitement ou jamais.
+  if (step === "upkeep" && (g.turn.upkeeps ?? 1) <= 1) offerRebound(g);
   // Herald's Horn : la carte du dessus va en main si c'est une créature du type choisi.
   if (step === "upkeep" && g.settings.enforceRules) {
     for (const p of activePlayers(g)) {

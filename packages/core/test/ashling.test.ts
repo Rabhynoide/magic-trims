@@ -711,6 +711,8 @@ describe("Deck Ashling : rebond, cascade, encore", () => {
     g = endTurn(g, "p2");
     expect(g.turn.activePlayerId).toBe("p1");
     const target = g.players.p1!.zones.battlefield.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Ours")!;
+    // 702.88a : proposé pendant l'entretien, avant toute autre action.
+    expect(g.pendingCast?.cardId).toBe(spell);
     g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: target }] });
     g = resolveAll(g);
     // Relancé depuis l'exil : il va au cimetière cette fois.

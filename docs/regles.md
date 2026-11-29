@@ -1,6 +1,6 @@
 # Règles officielles (Comprehensive Rules) : état du moteur
 
-Audit du 2026-11-29, `packages/core` sur `main` (après PR #167). **Exigence du user : tout ce qui est implémenté doit respecter les règles complètes actuelles.** Avant d'ajouter un effet, lire la ligne de la section concernée : elle dit où est le code et quel écart connu éviter d'aggraver.
+Audit du 2026-11-29, `packages/core` sur `main` (2e passage après PR #210 : lignes de combat, batailles, ordre des déclencheurs et rebond remises à jour). **Exigence du user : tout ce qui est implémenté doit respecter les règles complètes actuelles.** Avant d'ajouter un effet, lire la ligne de la section concernée : elle dit où est le code et quel écart connu éviter d'aggraver.
 
 Statut : **R** respectée · **P** partielle · **A** absente. Une issue GitHub (`bug`, `area: engine`) existe pour chaque écart important (colonne Issue). Fichiers dans `packages/core/src/` ; `red.` = `reducer.ts`.
 
@@ -38,6 +38,7 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 707.10 copie de sort | R | `copySpellOnStack` | | |
 | 702.33 kicker (coût supplémentaire facultatif, « if it was kicked ») | P | `castSpell` (`kicked`), `kickerCost`, `entersWithCounters` (`condition: "kicked"`) | seulement un kicker en mana ; « kicked » lu pour l'arrivée avec des marqueurs ; ni multikicker ni « if kicked » dans les effets d'un sort | |
 | 702.62 suspension (action spéciale, marqueurs de temps, deux capacités déclenchées, lancer gratuit pendant la résolution, célérité) | R | `red.suspend`, `suspendInfo`, `SUSPEND_TICK` / `SUSPEND_CAST` (`flushTriggers`), `suspendTick`, `suspendCast`, `GameState.pendingCast`, action `declineCast` | le lancer gratuit se fait pendant la résolution de la seconde capacité (608.2g) : tant que le joueur n'a ni lancé ni renoncé, personne d'autre n'agit (bot et chrono renoncent) ; même mécanisme pour la cascade (702.85) ; rebond (702.88) pas encore concerné | |
+| 702.88 rebond (exil à la résolution, relancer gratuitement au début de l'entretien suivant, sinon reste exilé) | R | `finishSpell` (`rebound`), `offerRebound`, `GameState.pendingCast`, action `declineCast` | proposé une carte à la fois pendant l'entretien, avant toute autre action (la capacité retardée ne passe pas par la pile) | |
 | 702.37 morph / mégamorphe (face cachée pour {3}, retournement, marqueur de mégamorphe) | P | `red.castMorph`, `red.turnFaceUp`, `morphInfo`, événement `turnedFaceUp` | coûts lus : mana, PV, défausser une carte, révéler une carte d'une couleur de sa main ; pas de morph « sacrifier » ni à plusieurs cartes ; pas de révélation de la carte face cachée en fin de partie | |
 | 702.29 cyclage, bloodrush (ligne « Bloodrush — »), canalisation : capacités activées depuis la main | R | `parseActivatedLine` (`zone: "hand"`) | ne couvre pas le cyclage à coût autre que du mana | |
 | 700.2d même mode plusieurs fois (« You may choose the same mode more than once ») | R | `SpellEffects.modes.repeat`, `checkModes`, `flattenModes` | | |
@@ -50,7 +51,7 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 |---|---|---|---|---|
 | 603.2 / 603.3 mise sur la pile à la prochaine priorité | R | `red.flushTriggers` | | |
 | 603.3b ordre APNAP entre contrôleurs | R | `flushTriggers` (tri par `priorityUnits`) | | |
-| 603.3b ordre choisi par un même contrôleur | P | idem | l'ordre est celui des permanents ; PR #170 en cours pour demander l'ordre quand des déclencheurs identiques viennent de sources différentes | #176 |
+| 603.3b ordre choisi par un même contrôleur | R | `flushTriggers`, `GameState.triggerOrder`, action `orderTriggers` | le contrôleur ordonne ses déclencheurs simultanés ; bot et chrono gardent l'ordre actuel | |
 | 603.3d cibles choisies à la mise sur la pile | P | `assignAbilityTargets` | choisies d'office quand un seul choix ; sinon `needsTargets` | |
 | 603.4 « si » intervenant (au déclenchement et à la résolution) | P | `trigger.onlyIf`, `trigger.ifControls` (« if you control a creature with power 4 or greater »), `resolveAbility` | vérifié aux deux moments pour les conditions courantes | |
 | 603.6 « quitte le champ de bataille » (regarde en arrière) | R | `flushTriggers` (`dies`, `leaves`) | | |
@@ -74,7 +75,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 704.5i planeswalker sans loyauté | R | | |
 | 704.5s saga au dernier chapitre | R | | |
 | 704.5d jeton hors du champ de bataille | R | supprimé à la sortie (`moveCardTo`) | |
-| 704.5 batailles (défense 0, protecteur illégal) | A | pas de batailles | #173 |
+| 704.5v / 704.5w batailles (défense 0, protecteur illégal), 310 | R | `checkStateBasedActions` (l. « Bataille sans marqueur de défense »), `castSpell` (choix du protecteur) | | |
 | 800.4 joueur qui quitte la partie | P | `leaveGame` : cartes exilées, permanents rendus ; objets de pile et effets du joueur non retirés | |
 | 104.3 défaites simultanées = match nul | R | `checkStateBasedActions` | |
 
@@ -83,13 +84,13 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|
 | 508.1 déclaration, engager, vigilance, taxes d'attaque | R | `red.declareAttackers` | | |
-| 508.1b attaquer un planeswalker ou une bataille | A | `combat.attackers` : `Record<id, PlayerId>` | seulement des joueurs ; fil « flèches d'attaque » (PR #168) en cours | #173 |
+| 508.1b attaquer un planeswalker ou une bataille | R | `combat.attackers` (joueur) + `combat.attackTargets` (permanent attaqué), `red.declareAttackers`, `combat.ts` | le protecteur d'une bataille et le contrôleur d'un planeswalker défendent | |
 | 508.1d obligations d'attaquer (goad) | P | `goadedBy` | | |
 | 509.1b restrictions de blocage | R | `combat.blockRestriction` (appelée par `red.declareBlockers`, `canBlock`, bot) | vol/portée, imblocable, peur, intimidation, rôder, cavalerie, ombre, marcheurs de terrain, protection (couleurs, « creatures », « everything », monocolored/multicolored, sous-type). Absent : « can block only creatures with flying », protection de la couleur choisie | #172 |
 | 509.1b menace | R | `declareBlockers` | | |
 | 509.1c obligations de blocage | R | `Card.blockRequirements` (« blocks ~ this turn if able », Tangle Angler), pseudo-mots-clés / statiques `combatDuty` (« All creatures able to block ~ / enchanted creature do so » comme Lure et Taunting Elf, « must be blocked if able », « blocks each combat if able », aussi donnés jusqu'à la fin du tour par un effet), `blockRequirementsOf` / `planBlockRequirements` (recherche du maximum d'exigences respectables, menace, « un seul bloqueur » et autres restrictions comprises), vérifiés dans `red.declareBlockers`, respectés par le bot (`requiredBlocks`) | en tours partagés (2HG), une exigence « must be blocked » est vérifiée par joueur défenseur, pas pour l'équipe | |
-| 510.1 répartition des blessures par l'attaquant | P | `red.dealCombatDamage` | règle actuelle (pas d'ordre des bloqueurs) : l'attaquant répartit librement ; le moteur assigne dans l'ordre d'entrée des bloqueurs, létal puis reste au dernier, **sans choix** | #173 |
-| 510.1c piétinement, 702.19 | P | idem | excédent toujours au joueur, jamais au planeswalker/bataille attaqués | #173 |
+| 510.1 répartition des blessures par l'attaquant | R | `red.assignCombatDamage`, `damageSplitError`, `combat.damagePending`, panneau de répartition, bot (`bot.ts`) | règle actuelle (pas d'ordre des bloqueurs) : l'attaquant répartit librement ; le piétinement impose le létal à tous les bloqueurs avant le surplus | |
+| 510.1c piétinement, 702.19 | R | idem | l'excédent va au joueur, au planeswalker ou à la bataille attaqués ; contact mortel : 1 blessure est létale | |
 | 702.7 / 702.4 initiative, double initiative | R | passes `first` / `regular` | | |
 | 702.2 contact mortel, 702.15 lien de vie, 702.90 infect/wither | R | `applyCombatHit` | | |
 | 120.3 blessures hors combat : infect/wither (poison, marqueurs -1/-1), lien de vie, contact mortel | R | `dealDamage`, `creatureDamage` (fight, morsure) | | |
@@ -163,6 +164,11 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 800.4 / 801 portée d'influence | A | | portée illimitée seulement (Commander standard) | |
 | 103.1 ordre du tour aléatoire | R | `setup.ts` | | |
 | 724 monarque | R | `setMonarch` | | |
+
+## Mots-clés (702) : lus ou non (sondage du 2026-11-29)
+
+Sondage : une ligne seule passée à `cardSupport`. **Lus** : vol, initiative de frappe (première frappe, double), contact mortel, célérité, défense, vigilance, piétinement, lien de vie, menace, portée, protection, épreuve (ward), hexproof, shroud, indestructible, flash, intimidation, peur, ombre, cavalerie, marche, infect, wither, partenaire, changelin, évocation, kicker, suspension, morph, cascade, rebond, présage, improvisation, annihilateur, équipage, fabrication, exploitation, extorsion, myriade, lecture anticipée, cyclage, équipement, enchantement (aura), multi-pioche courantes.
+**Non lus (carte « non gérée » ou partielle, backlog = issues `effet`)** : prowess, exalted, flanking, bushido, banding, rampage, afflict, dethrone, undying, persist, storm, delve, convoke, replicate, dredge, flashback (#96), madness, miracle, ninjutsu, unearth, escape, bestow, daybound/nightbound, disturb, prototype, blitz, dash, mutate, toxic, backup, squad, training, soulbond, evolve, embalm, eternalize, emerge, spectacle, surge, cleave, casualty, echo, fading, vanishing, phasing (mot-clé), decayed, living weapon, reconfigure, companion, landcycling, hideaway, entwine, buyback, retrace, jump-start, aftermath, adventure, haunt, cipher, devour, modular, riot, unleash, bloodthirst, renown, outlast, prowl, awaken, craft, disguise, cloak, plot, saddle, offspring, impending, bargain, collect evidence, freerunning, harmonize, mobilize, tiered, spree (modes), specialize, melee, battle cry, fuse, transmute, recover, epic, forecast, level up, multikicker, strive, tribute, conspire, enlist, surveil (#93). Ce ne sont pas des écarts aux règles (la carte est signalée non gérée et se joue à la main) mais des cartes sans automatisme.
 
 ## Écarts connus hors tableau
 
