@@ -22,6 +22,11 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   const me = g.players[botId];
   if (!me || me.hasConceded) return null;
 
+  // Capacités déclenchées simultanées : le bot garde l'ordre actuel ; les autres actions attendent.
+  const order = g.triggerOrder?.find((o) => o.playerId === botId);
+  if (order) return { type: "orderTriggers", ids: [...order.ids] };
+  if (g.triggerOrder?.length) return null;
+
   // Après un mulligan : les cartes les plus chères au-dessous.
   if (me.mulliganBottom > 0) {
     const sorted = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a));
@@ -46,6 +51,13 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
 
   if (mustDeclareBlockers(g, botId)) return { type: "declareBlockers", blocks: chooseBlocks(g, botId) };
   if (!isActivePlayer(g, botId)) return null;
+
+  // Répartition des blessures de combat : le bot garde la répartition proposée par le moteur.
+  const pendingDamage = g.combat?.damagePending?.[0];
+  if (pendingDamage && g.turn.step === "combatDamage") {
+    const split = g.combat!.damageSplit?.[pendingDamage];
+    if (split) return { type: "assignCombatDamage", attackerId: pendingDamage, blockers: split.blockers, defender: split.defender };
+  }
 
   // Tant que d'autres joueurs doivent finir leur mulligan ou bloquer, on attend.
   if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return null;

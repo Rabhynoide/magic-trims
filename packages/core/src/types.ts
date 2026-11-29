@@ -27,6 +27,8 @@ export interface CardData {
   power?: string;
   toughness?: string;
   loyalty?: string;
+  /** Valeur de défense d'une bataille (Scryfall `defense`). */
+  defense?: string;
   colors: string[];
   colorIdentity: string[];
   keywords: string[];
@@ -69,6 +71,7 @@ export interface CardFace {
   power?: string;
   toughness?: string;
   loyalty?: string;
+  defense?: string;
   image?: CardImages;
 }
 
@@ -196,6 +199,10 @@ export interface CardInstance {
   deathtouched?: boolean;
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */
   hasLoyalty?: boolean;
+  /** Bataille arrivée avec ses marqueurs de défense : vaincue quand elle n'en a plus. */
+  hasDefense?: boolean;
+  /** Le protecteur d'une bataille (l'adversaire choisi à son arrivée) : c'est lui qui la défend. */
+  protectorId?: PlayerId;
   /** Véhicule piloté (« Crew N ») : une créature-artefact jusqu'à la fin du tour. */
   crewed?: boolean;
   /** Les créatures qui l'ont piloté ce tour (Mindlink Mech : « target nonlegendary creature that crewed it this turn »). */
@@ -255,11 +262,15 @@ export interface CardInstance {
     alone?: boolean;
     /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
     lasting?: boolean;
+    /** Se lance par cette face (Siège vaincu : on le lance transformé, face 1). */
+    castFace?: number;
   };
   /** Lancé depuis l'exil après avoir été présagé (« If this spell was foretold »). */
   foretold?: boolean;
   /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
   exiledWith?: CardInstanceId;
+  /** Jeton créé par une capacité qui a exilé des cartes (Mechtitan Core) : la source à laquelle il est lié. */
+  exileLink?: CardInstanceId;
   /** Palace Jailer : exilée jusqu'à ce qu'un adversaire de ce joueur devienne le monarque. */
   exiledUntilMonarch?: PlayerId;
   /** Cosima exilée en voyage : nombre de marqueurs voyage. */
@@ -325,6 +336,8 @@ export interface StackAbility {
   crewIds?: CardInstanceId[];
   eventFaceIndex?: number;
   eventZone?: Zone;
+  /** Mechtitan : la source liée au jeton qui part (cartes exilées avec elle). */
+  exileLink?: CardInstanceId;
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */
   grantedText?: string;
   eventAmount?: number;
@@ -517,6 +530,12 @@ export interface GameState {
    * Priorité, tant que la pile n'est pas vide (`null` sinon : le joueur actif
    * avance alors librement dans le tour).
    */
+  /**
+   * Règle 603.3b : un joueur qui contrôle plusieurs capacités déclenchées différentes en même temps
+   * choisit leur ordre. Elles sont déjà sur la pile ; tant qu'il n'a pas répondu (`orderTriggers`),
+   * la partie n'avance pas. `ids` : dans l'ordre de résolution actuel (la première se résout en premier).
+   */
+  triggerOrder?: { playerId: PlayerId; ids: CardInstanceId[] }[];
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
   priority: PriorityState | null;

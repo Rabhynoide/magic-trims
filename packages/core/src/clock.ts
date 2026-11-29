@@ -64,6 +64,12 @@ export function timeoutAction(g: GameState, playerId: PlayerId): GameAction | nu
   if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return null;
   if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;
 
+  // Répartition des blessures de combat : la répartition proposée par le moteur.
+  const pendingDamage = g.combat?.damagePending?.[0];
+  if (pendingDamage && g.turn.step === "combatDamage") {
+    const split = g.combat!.damageSplit?.[pendingDamage];
+    if (split) return { type: "assignCombatDamage", attackerId: pendingDamage, blockers: split.blockers, defender: split.defender };
+  }
   if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared) {
     return { type: "declareAttackers", attackers: [] };
   }

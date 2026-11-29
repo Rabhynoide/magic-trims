@@ -133,6 +133,8 @@ export interface PermanentFilter {
   notSubtype?: string;
   /** « legendary creature » : seulement les permanents légendaires. */
   legendary?: boolean;
+  /** « artifact creatures and/or Vehicles » (Mechtitan Core) : un permanent qui correspond, ou un Véhicule (en plus du filtre). */
+  orVehicle?: boolean;
   /** « nonblack » : aucune de ces couleurs. */
   notColors?: string[];
   /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
@@ -263,7 +265,9 @@ type EffectBase =
   | { type: "searchSharingType"; mvPlus: number }
   /** Descendants' Fury : sacrifier une des créatures qui ont infligé des blessures, révéler jusqu'à une créature de même type. */
   | { type: "sacrificeOneReveal" }
-  | { type: "returnCards"; count: number | "X"; chosenType?: boolean; allIfForetold?: boolean; sacrificeAtEnd?: boolean }
+  /** `permanents` : cartes d'artefact et/ou d'enchantement non-Aura de valeur de mana X ou moins (Dance of the Manse) ;
+   *  `upTo` : « jusqu'à X » (aucun minimum) ; `bigX` : si X vaut 6 ou plus, elles sont aussi des créatures 4/4. */
+  | { type: "returnCards"; count: number | "X"; chosenType?: boolean; allIfForetold?: boolean; sacrificeAtEnd?: boolean; permanents?: boolean; upTo?: boolean; bigX?: boolean }
   /** Horde of Notions : la carte ciblée du cimetière se joue gratuitement ce tour-ci. */
   | { type: "playFromGraveyard"; target: number }
   /** Emry : « Choose target artifact card in your graveyard. You may cast that card this turn. » (en payant, aux timings normaux). */
@@ -289,6 +293,8 @@ type EffectBase =
   /** `untilMonarch` : Palace Jailer, l'exil dure jusqu'à ce qu'un adversaire du lanceur devienne le monarque. */
   /** `untilLeaves` : « until ~ leaves the battlefield » (Mysterious Limousine) : la carte revient quand la source part. */
   | { type: "exile"; target: number; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
+  /** Mechtitan : le jeton rend les cartes exilées avec la Véhicule qui l'a créé (lien `exileLink`), sauf cette Véhicule, engagées. */
+  | { type: "returnLinkedExile" }
   /** « return each other card exiled with ~ to the battlefield under its owner's control », seulement si l'exil précédent a eu lieu. */
   | { type: "returnExiledWith" }
   /** « you become the monarch », « target opponent becomes the monarch » (règle 724). */
@@ -563,6 +569,10 @@ export interface TokenSpec {
   /** Jeton nommé (« create Ragavan, a legendary 2/1 red Monkey creature token »). */
   name?: string;
   legendary?: boolean;
+  /** « that's all colors » (Mechtitan) : les cinq couleurs. */
+  allColors?: boolean;
+  /** « When that token leaves the battlefield, return all cards exiled with this Vehicle… » : le jeton garde le lien vers sa source (`exileLink`). */
+  linkExile?: boolean;
 }
 
 export interface SpellEffects {
@@ -2188,6 +2198,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "draw", who: { target: t }, count: x }, { type: "life", who: { target: t }, amount: { ...x, negative: true } });
     } else if (/^cast (?:this spell|~) only during combat on an opponent's turn$/i.test(s)) {
       result.castOnly = "opponentCombat";
+    } else if (/^return up to X target artifact and\/or non-Aura enchantment cards each with mana value X or less from your graveyard to the battlefield$/i.test(s)) {
+      // Dance of the Manse : les cartes sont choisies à la résolution.
+      result.effects.push({ type: "returnCards", count: "X", permanents: true, upTo: true });
+    } else if (/^if X is 6 or more, those permanents are 4\/4 creatures in addition to their other types$/i.test(s) && result.effects.at(-1)?.type === "returnCards") {
+      (result.effects.at(-1) as Extract<Effect, { type: "returnCards" }>).bigX = true;
     } else if (/^return X target creature cards from your graveyard to the battlefield$/i.test(s)) {
       // Wake the Dead : les X cartes sont choisies à la résolution.
       result.effects.push({ type: "returnCards", count: "X" });
@@ -2372,6 +2387,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const count = amount(m[1]!) as number;
       if (m[3]!.toLowerCase() === "each") result.effects.push({ type: "counterAll", filter, kind: m[2]!, count });
       else result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[2]!, count });
+    } else if ((m = /^[Cc]reate ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*), an? (legendary )?(.+ creature token(?: with .+)?) that's all colors$/.exec(s)) && parseToken(m[3]!)) {
+      // Mechtitan Core : « create Mechtitan, a legendary 10/10 Construct artifact creature token with flying, … that's all colors ».
+      result.effects.push({ type: "token", count: 1, token: { ...parseToken(m[3]!)!, name: m[1]!, allColors: true, colors: ["W", "U", "B", "R", "G"], ...(m[2] ? { legendary: true } : {}) }, tapped: false });
+    } else if (
+      /^when that token leaves the battlefield, return all cards exiled with ~ except ~ to the battlefield tapped under their owners' control$/i.test(s) &&
+      result.effects.at(-1)?.type === "token"
+    ) {
+      const token = (result.effects.at(-1) as Extract<Effect, { type: "token" }>).token;
+      token.linkExile = true;
+      token.abilities = [...(token.abilities ?? []), "When ~ leaves the battlefield, return all cards exiled with the permanent that created ~ to the battlefield tapped under their owners' control."];
+    } else if (/^return all cards exiled with the permanent that created ~ to the battlefield tapped under their owners' control$/i.test(s)) {
+      result.effects.push({ type: "returnLinkedExile" });
     } else if ((m = /^[Cc]reate ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*), an? (legendary )?(.+ creature token(?: with .+)?)$/.exec(s)) && parseToken(m[3]!)) {
       // Kari Zev : « create Ragavan, a legendary 2/1 red Monkey creature token ».
       result.effects.push({ type: "token", count: 1, token: { ...parseToken(m[3]!)!, name: m[1]!, ...(m[2] ? { legendary: true } : {}) }, tapped: false });
@@ -2474,6 +2501,7 @@ export interface PermanentFacts {
 }
 
 export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter, casterId: PlayerId): boolean {
+  if (filter.orVehicle && /\bVehicle\b/.test(facts.typeLine) && permanentMatches(facts, { ...filter, orVehicle: false, types: [], alsoTypes: undefined }, casterId)) return true;
   if (!hasTypes(facts.typeLine, filter.types, filter.notTypes)) return false;
   if (filter.alsoTypes?.some((t) => !hasTypes(facts.typeLine, [t], []))) return false;
   if (filter.controller === "you" && facts.controllerId !== casterId) return false;
