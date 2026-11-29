@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { CardView, Target, TargetSpec } from "@magic-trims/core";
+import type { CardView, ManaSource, ManaType, Target, TargetSpec } from "@magic-trims/core";
 
 /** État d'interface local (aperçu de carte, menus, invites). */
 
@@ -35,6 +35,18 @@ export interface ModesRequest {
   resolve: (modes: number[] | null) => void;
 }
 
+/** Choix des sources de mana pour payer un sort ou une capacité (règles 601.2g-h). */
+export interface ManaPick {
+  title: string;
+  /** Le coût affiché, tel que le moteur le paiera (sans les réductions qu'il applique lui-même). */
+  cost: string;
+  sources: { cardId: string; name: string; options: ManaType[][] }[];
+  /** Proposition de paiement automatique, modifiable. */
+  initial: ManaSource[];
+  /** `null` : annulé ; `[]` : laisser le moteur choisir. */
+  resolve: (sources: ManaSource[] | null) => void;
+}
+
 /** Carte agrandie près du curseur, avec la position de la carte survolée. */
 export interface Zoom {
   card: CardView;
@@ -51,9 +63,10 @@ interface UiState {
   prompt: PromptRequest | null;
   targeting: Targeting | null;
   modes: ModesRequest | null;
+  manaPick: ManaPick | null;
 }
 
-let state: UiState = { preview: null, zoom: null, menu: null, prompt: null, targeting: null, modes: null };
+let state: UiState = { preview: null, zoom: null, menu: null, prompt: null, targeting: null, modes: null, manaPick: null };
 let zoomTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 
@@ -105,6 +118,15 @@ export const ui = {
   closeModes(modes: number[] | null) {
     state.modes?.resolve(modes);
     set({ modes: null });
+  },
+  /** Demande les sources de mana à engager. `null` si le joueur annule. */
+  chooseManaSources(request: Omit<ManaPick, "resolve">): Promise<ManaSource[] | null> {
+    state.manaPick?.resolve(null);
+    return new Promise((resolve) => set({ manaPick: { ...request, resolve } }));
+  },
+  closeManaPick(sources: ManaSource[] | null) {
+    state.manaPick?.resolve(sources);
+    set({ manaPick: null });
   },
   /** Demande les cibles d'un sort, une par une. `null` si le joueur annule. */
   chooseTargets(sourceName: string, sourceId: string, specs: TargetSpec[]): Promise<Target[] | null> {

@@ -1,4 +1,4 @@
-import type { ActionEnvelope, GameAction } from "./actions.js";
+import type { ActionEnvelope, GameAction, ManaSource } from "./actions.js";
 import { classLevelText, isClassText } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost } from "./activated.js";
@@ -586,7 +586,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -708,7 +708,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const improvised = improviseCards(g, actor, card, faceData?.oracleText ?? data.oracleText, improvise ?? [], paidCost, xValue);
     for (const c of improvised) tapCard(g, c);
     if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
-    const payment = payMana(g, actor, paidCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText });
+    const payment = payMana(g, actor, paidCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
     if (lifeX > 0) payLife(g, actor, lifeX);
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
@@ -1005,8 +1005,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);
   },
 
-  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap }) {
-    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap);
+  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap, payWith }) {
+    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap, payWith);
   },
 
   decideOptional(g, actor, { cardId, accept, choice, x }) {
@@ -4643,6 +4643,8 @@ function payMana(
   excludeId: CardInstanceId | undefined,
   what: string,
   spell?: { typeLine: string; oracleText: string; ability?: boolean },
+  payWith?: ManaSource[],
+  record?: ManaSource[],
 ): { spent: ManaType[]; life: number } {
   const cost = parseManaCost(costText);
   // Le mana réservé (Primal Beyond…) compte seulement pour les sorts du bon type.
@@ -4652,9 +4654,26 @@ function payMana(
     for (const r of usable()) pool[r.mana] += 1;
     return pool;
   };
+  // Règles 601.2g-h : le joueur choisit lui-même les sources qu'il engage ; son choix n'est jamais complété
+  // par le moteur (le mana en trop reste dans sa réserve jusqu'à la fin de l'étape).
+  const manual = payWith !== undefined && payWith.length > 0;
+  if (manual) {
+    for (const src of payWith!) {
+      const card = getCard(g, src.cardId);
+      if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError("Tu ne peux engager que tes propres permanents pour payer.");
+      if (card.tapped) throw new ActionError(`${cardName(g, card)} est déjà engagé.`);
+      if (card.instanceId === excludeId) throw new ActionError(`${cardName(g, card)} s'engage déjà pour le coût de la capacité : il ne peut pas aussi produire du mana.`);
+      const choice = src.choice ?? 0;
+      if (!cardManaOptions(g, card)[choice]) throw new ActionError(`${cardName(g, card)} ne produit pas ce mana : ajoute-le à la main.`);
+      const only = cardManaRestrictions(g, card)[choice];
+      if (only && !restrictionFits(only, spell)) throw new ActionError(`Le mana de ${cardName(g, card)} ne peut pas payer ${what}.`);
+      tapForMana(g, actor, card, choice);
+    }
+  }
   let payment = payFromPool(poolWith(), cost, x, extraGeneric);
   while (!payment.ok) {
-    const source = findManaSource(g, actor, payment.need, excludeId ?? "", spell);
+    const source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell);
+    if (source) record?.push({ cardId: source.card.instanceId, choice: source.choice });
     if (!source) {
       const missing = payment.need.kind === "color" ? payment.need.options.map((m) => `{${m}}`).join(" ou ") : "du mana";
       throw new ActionError(`Pas assez de mana pour ${what} : il manque ${missing}.`);
@@ -4682,6 +4701,30 @@ function payMana(
   actor.manaPool = newPool;
   if (payment.life > 0) payLife(g, actor, payment.life);
   return { spent: payment.spent, life: payment.life };
+}
+
+/**
+ * Les sources que le paiement automatique engagerait pour ce coût (proposition par défaut,
+ * que le joueur peut modifier avant de payer). N'altère pas l'état ; `null` si le mana manque.
+ */
+export function suggestManaPayment(
+  state: GameState,
+  playerId: PlayerId,
+  costText: string,
+  x = 0,
+  extraGeneric = 0,
+  excludeId?: CardInstanceId,
+  spell?: { typeLine: string; oracleText: string; ability?: boolean },
+): ManaSource[] | null {
+  const g = structuredClone(state);
+  const record: ManaSource[] = [];
+  try {
+    payMana(g, getPlayer(g, playerId), costText, x, extraGeneric, excludeId, "payer", spell, undefined, record);
+    return record;
+  } catch (err) {
+    if (err instanceof ActionError) return null;
+    throw err;
+  }
 }
 
 /** Le permanent passe sous le contrôle d'un autre joueur (il a de nouveau le mal d'invocation). */
@@ -4929,6 +4972,7 @@ function activateAbility(
   moreSacrificeIds: CardInstanceId[] = [],
   discardIds: CardInstanceId[] = [],
   tapIds: CardInstanceId[] = [],
+  payWith?: ManaSource[],
 ): void {
   if (!g.settings.enforceRules) throw new ActionError("L'hôte n'applique pas les règles : gère cette capacité à la main.");
   const card = getCard(g, cardId);
@@ -5078,7 +5122,7 @@ function activateAbility(
     ? reduceGenericCost(cost.mana, cost.reduction.amount * actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per, actor.id)).length)
     : cost.mana;
   const manaCost = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
-  const paid = manaCost ? payMana(g, actor, manaCost, 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell) : null;
+  const paid = manaCost ? payMana(g, actor, manaCost, 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
   {
     // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).
     const seen = actor.activatedTypes?.turn === g.turn.number ? actor.activatedTypes.types : [];

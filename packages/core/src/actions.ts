@@ -11,6 +11,12 @@ import type { CardData, CardInstanceId, PlayerId, PriorityStops, Zone } from "./
  * pourra plus tard s'insérer ici (valider, refuser, déclencher des effets)
  * sans toucher à l'interface.
  */
+/** Une source de mana choisie pour un paiement : le permanent et l'index du choix dans `manaOptions`. */
+export interface ManaSource {
+  cardId: CardInstanceId;
+  choice?: number;
+}
+
 export type GameAction =
   // Bibliothèque et main
   | { type: "draw"; count: number }
@@ -98,6 +104,11 @@ export type GameAction =
       protector?: PlayerId;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
+      /**
+       * Règles 601.2g-h : les sources de mana que le joueur engage pour payer. Sans cette liste,
+       * le moteur engage lui-même ce qui manque ; avec elle, rien n'est ajouté (le surplus reste en réserve).
+       */
+      payWith?: ManaSource[];
       /** Sort modal dont des modes ont des cibles : les modes choisis (les cibles suivent dans `targets`). */
       modes?: number[];
     }
@@ -116,6 +127,8 @@ export type GameAction =
       sacrifice?: CardInstanceId;
       /** Les autres permanents sacrifiés quand le coût en demande plusieurs (« Sacrifice two artifacts »). */
       sacrifices?: CardInstanceId[];
+      /** Sources de mana engagées pour payer le coût de mana (voir `castSpell`). */
+      payWith?: ManaSource[];
       /** Les cartes de son cimetière exilées pour le coût (Kethis). */
       exile?: CardInstanceId[];
       /** Les cartes de sa main défaussées pour le coût (« Discard a card »). */

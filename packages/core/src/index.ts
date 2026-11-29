@@ -7,6 +7,7 @@ export {
   cardManaOptions as permanentManaOptions,
   exilePermissionHolds,
   priorityStopsOf,
+  suggestManaPayment,
   RESPONSE_STEPS,
   wantsToRespond,
   type ActionResult,
