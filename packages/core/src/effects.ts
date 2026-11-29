@@ -3818,6 +3818,17 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
         items.push({ title: "Surcharge", text: `${line} : peut se lancer pour ce coût ; « cible » devient alors « chaque ».`, status: "auto" });
         continue;
       }
+      // Mot-clé de sort (Rebond, Cascade…) : lu par `castSpell` / `resolveTop`, pas par `parseSpellEffects`.
+      const keywordHelp = KEYWORD_HELP[line.replace(/\.$/, "").toLowerCase()];
+      if (keywordHelp && HANDLED_KEYWORDS.has(line.replace(/\.$/, "").toLowerCase())) {
+        items.push({ title: keywordHelp.name, text: keywordHelp.help, status: "auto" });
+        continue;
+      }
+      const keywordLine = /^(?:Flashback|Disturb|Kicker|Suspend|Foretell|Evoke)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
+      if (keywordLine && keywordLine.status !== "manual") {
+        items.push({ title: keywordLine.title, text: line, status: keywordLine.status });
+        continue;
+      }
       const parsed = parseSpellEffects(line, name, { alternative: true });
       // Surcharge : la ligne doit aussi marcher avec « each » à la place de « target ».
       const over = overload ? parseSpellEffects(overloadedText(line), name) : null;
