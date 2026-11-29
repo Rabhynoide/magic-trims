@@ -11,7 +11,8 @@
  * Fonctions pures.
  */
 import { grantedTo, selfStats, staticsOf } from "./statics.js";
-import type { CardInstance, GameState } from "./types.js";
+import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
+import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
 /** Attribue un nouvel horodatage (613.7). */
 export function nextTimestamp(g: GameState): number {
@@ -19,7 +20,7 @@ export function nextTimestamp(g: GameState): number {
   return g.timestampCounter;
 }
 
-export type PtLayer = "7a" | "7b" | "7c" | "7d" | "7e";
+export type PtLayer = Extract<Layer, "7a" | "7b" | "7c" | "7d" | "7e">;
 
 /** Un effet sur la force et l'endurance, avec sa sous-couche et son horodatage. */
 export interface PtEffect {
@@ -32,8 +33,6 @@ export interface PtEffect {
   /** D'où vient l'effet (pour le débogage). */
   source: string;
 }
-
-const ORDER: PtLayer[] = ["7a", "7b", "7c", "7d", "7e"];
 
 /**
  * L'horodatage de l'aura qui impose ses caractéristiques (Darksteel Mutation : « loses all abilities », types et couleurs
@@ -79,22 +78,86 @@ export function ptEffects(g: GameState, card: CardInstance): PtEffect[] {
   return out;
 }
 
-/** Force et endurance : on part des valeurs imprimées, puis on applique les effets couche par couche. */
+/** Force et endurance : on part des valeurs imprimées, puis le moteur de couches applique les effets (7a à 7e, 613.4). */
 export function computePT(g: GameState, card: CardInstance, printed: { power: number; toughness: number }): { power: number; toughness: number } {
-  let power = printed.power;
-  let toughness = printed.toughness;
-  const effects = ptEffects(g, card);
-  for (const layer of ORDER) {
-    const inLayer = effects.filter((e) => e.layer === layer).sort((a, b) => a.timestamp - b.timestamp);
-    for (const e of inLayer) {
-      if (e.kind === "set") {
-        power = e.power!;
-        toughness = e.toughness!;
-      } else if (e.kind === "add") {
-        power += e.power!;
-        toughness += e.toughness!;
-      } else [power, toughness] = [toughness, power];
-    }
+  type Pt = { power: number; toughness: number };
+  const effects: LayerEffect<Pt>[] = ptEffects(g, card).map((e, i) => ({
+    id: `${e.source}#${i}`,
+    layer: e.layer,
+    timestamp: e.timestamp,
+    cda: e.layer === "7a",
+    affects: () => [card.instanceId],
+    apply: (o: Pt): Pt => (e.kind === "set" ? { power: e.power!, toughness: e.toughness! } : e.kind === "add" ? { power: o.power + e.power!, toughness: o.toughness + e.toughness! } : { power: o.toughness, toughness: o.power }),
+  }));
+  return evaluateLayers(new Map([[card.instanceId, printed]]), effects).get(card.instanceId)!;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Couche 2 : changement de contrôle (613.1b)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Ajoute un effet continu stocké (611.2) ; renvoie l'effet. */
+export function addContinuousEffect(g: GameState, effect: Omit<ContinuousEffect, "id" | "timestamp"> & { timestamp?: number }): ContinuousEffect {
+  const timestamp = effect.timestamp ?? nextTimestamp(g);
+  const stored: ContinuousEffect = { ...effect, id: `effet:${timestamp}:${(g.continuousEffects ?? []).length}`, timestamp };
+  (g.continuousEffects ??= []).push(stored);
+  return stored;
+}
+
+/** Retire les effets continus devenus sans objet : durée « source » dont la source est partie ou détachée, objets partis. */
+export function pruneContinuousEffects(g: GameState): void {
+  if (!g.continuousEffects) return;
+  g.continuousEffects = g.continuousEffects
+    .map((e) => ({ ...e, affected: e.affected.filter((id) => g.cards[id]?.zone === "battlefield") }))
+    .filter((e) => {
+      if (e.affected.length === 0) return false;
+      if (e.duration.type === "source") {
+        const src = e.sourceId ? g.cards[e.sourceId] : undefined;
+        return !!src && src.zone === "battlefield" && !!src.attachedTo && e.affected.includes(src.attachedTo);
+      }
+      return true;
+    });
+  if (g.continuousEffects.length === 0) delete g.continuousEffects;
+}
+
+/** Fin des effets « jusqu'à la fin du tour » (514.2). */
+export function endTurnEffects(g: GameState): void {
+  if (!g.continuousEffects) return;
+  g.continuousEffects = g.continuousEffects.filter((e) => e.duration.type !== "endOfTurn");
+  if (g.continuousEffects.length === 0) delete g.continuousEffects;
+}
+
+/** Plus aucun effet ne touche ce permanent (il quitte le champ de bataille : c'est un nouvel objet, 400.7). */
+export function forgetEffectsOn(g: GameState, cardId: string): void {
+  if (!g.continuousEffects) return;
+  g.continuousEffects = g.continuousEffects
+    .filter((e) => e.sourceId !== cardId || e.duration.type !== "source")
+    .map((e) => (e.affected.includes(cardId) ? { ...e, affected: e.affected.filter((id) => id !== cardId) } : e))
+    .filter((e) => e.affected.length > 0);
+  if (g.continuousEffects.length === 0) delete g.continuousEffects;
+}
+
+/** Les effets de couche 2 : stockés (sorts et capacités résolus) et statiques (« You control enchanted creature »). */
+export function controlLayerEffects(g: GameState): LayerEffect<string>[] {
+  const out: LayerEffect<string>[] = [];
+  for (const e of g.continuousEffects ?? []) {
+    if (e.mod.kind !== "control") continue;
+    const playerId = e.mod.playerId;
+    out.push({ id: e.id, layer: 2, timestamp: e.timestamp, affects: () => e.affected, apply: () => playerId });
   }
-  return { power, toughness };
+  for (const aura of Object.values(g.cards)) {
+    if (aura.zone !== "battlefield" || !aura.attachedTo || aura.faceDown) continue;
+    if (!staticsOf(g, aura).some((s) => s.kind === "controlAttached")) continue;
+    const host = aura.attachedTo;
+    out.push({ id: `statique:${aura.instanceId}`, layer: 2, timestamp: aura.timestamp ?? 0, affects: () => [host], apply: () => aura.controllerId });
+  }
+  return out;
+}
+
+/** Le contrôleur de chaque permanent : celui de son arrivée (110.2), puis les effets de la couche 2 dans l'ordre du moteur. */
+export function effectiveControllers(g: GameState): Map<string, string> {
+  const world = new Map<string, string>();
+  for (const card of Object.values(g.cards)) if (card.zone === "battlefield") world.set(card.instanceId, card.baseControllerId ?? card.controllerId);
+  const effects = controlLayerEffects(g);
+  return effects.length === 0 ? world : evaluateLayers(world, effects);
 }

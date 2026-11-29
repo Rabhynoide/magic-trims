@@ -165,6 +165,35 @@ export const PUBLIC_ZONES: ReadonlySet<Zone> = new Set<Zone>([
 ]);
 
 /** Un exemplaire physique d'une carte dans la partie. */
+/** Durée d'un effet continu stocké (611.2). */
+export type EffectDuration =
+  | { type: "forever" }
+  /** Jusqu'à la fin du tour (514.2). */
+  | { type: "endOfTurn" }
+  /** Tant que la source reste sur le champ de bataille et attachée à l'objet touché (Control Magic). */
+  | { type: "source" };
+
+/** Ce que fait un effet continu stocké. */
+export type EffectMod =
+  /** Couche 2 : le joueur prend le contrôle (613.1b). */
+  { kind: "control"; playerId: PlayerId };
+
+/**
+ * Un effet continu qui vient d'un sort ou d'une capacité résolus : l'ensemble des objets touchés est fixé à la
+ * résolution (611.2c), la durée dit quand il prend fin.
+ */
+export interface ContinuousEffect {
+  id: string;
+  /** 1, 2, 3, 4, 5, 6 ou 7a à 7e (613.1). */
+  layer: 1 | 2 | 3 | 4 | 5 | 6 | "7a" | "7b" | "7c" | "7d" | "7e";
+  timestamp: number;
+  /** Le permanent qui l'a créé, quand il reste lié à lui (durée « source »). */
+  sourceId?: CardInstanceId;
+  duration: EffectDuration;
+  affected: CardInstanceId[];
+  mod: EffectMod;
+}
+
 export interface CardInstance {
   instanceId: CardInstanceId;
   /** Référence vers `GameState.cardData`. */
@@ -227,8 +256,8 @@ export interface CardInstance {
   ptSwitches?: number;
   /** Bonus de force et d'endurance jusqu'à la fin du tour (+3/+3 d'une Croissance gigantesque…). */
   ptBoost?: { power: number; toughness: number };
-  /** Contrôle pris « until end of turn » (Dihada −11, Threaten) : le joueur qui le récupère au nettoyage. */
-  controlReturnsTo?: PlayerId;
+  /** Le contrôleur à son arrivée sur le champ de bataille (110.2) : celui que les effets de contrôle (couche 2) modifient. */
+  baseControllerId?: PlayerId;
   /** Mots-clés gagnés jusqu'à la fin du tour (en minuscules : « lifelink »…). */
   grants?: string[];
   /** Mots-clés gagnés « until your next turn » : ils durent jusqu'au début du prochain tour de `playerId`. */
@@ -542,6 +571,8 @@ export interface GameState {
   /** Mana en plus quand on engage un terrain de ce type, jusqu'à la fin du tour (Bubbling Muck). */
   /** Dernier horodatage attribué (613.7). */
   timestampCounter?: number;
+  /** Effets continus créés par un sort ou une capacité résolus (611.2) : couche, horodatage, durée, objets touchés. */
+  continuousEffects?: ContinuousEffect[];
   manaBonuses?: { turn: number; subtype: string; mana: ManaType }[];
   /** Cartes exilées à rendre au début de la prochaine étape de fin d'un joueur (The Eternal Wanderer). */
   delayedReturns?: { cardId: CardInstanceId; playerId: PlayerId }[];

@@ -99,7 +99,7 @@ import {
   crewPower,
   abilityCostReduction,
 } from "./statics.js";
-import { nextTimestamp } from "./layers.js";
+import { addContinuousEffect, effectiveControllers, endTurnEffects, forgetEffectsOn, nextTimestamp, pruneContinuousEffects } from "./layers.js";
 import { ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFrom, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
@@ -110,6 +110,7 @@ import {
   type CardInstance,
   type CardInstanceId,
   type CastRecord,
+  type EffectDuration,
   type GameState,
   type PlayerId,
   type PendingAdvance,
@@ -1025,11 +1026,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     assertCanHandle(g, actor, card);
     if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents changent de contrôleur.");
     const newController = getPlayer(g, controllerId);
-    removeFromZone(g, card);
-    card.controllerId = controllerId;
-    card.summoningSick = true;
-    newController.zones.battlefield.push(card.instanceId);
-    log(g, actor.id, `${newController.name} prend le contrôle de ${cardName(g, card)}.`);
+    if (card.controllerId !== controllerId) giveControl(g, card, controllerId);
   },
 
   revealCards(g, actor, { cardIds, to }) {
@@ -1729,7 +1726,6 @@ export function moveCardTo(
     delete card.usedAbilities;
     delete card.monstrous;
     delete card.modesChosen;
-    delete card.controlReturnsTo;
     if (g.combat) {
       removeAttacker(g.combat, card.instanceId);
       delete g.combat.blockers[card.instanceId];
@@ -1799,9 +1795,17 @@ export function moveCardTo(
     }
   }
   card.controllerId = to === "battlefield" || to === "stack" ? (options.controllerId ?? card.controllerId) : card.ownerId;
-  if (from === "battlefield" && to !== "battlefield") card.controllerId = card.ownerId;
+  if (from === "battlefield" && to !== "battlefield") {
+    card.controllerId = card.ownerId;
+    // Un nouvel objet (400.7) : les effets continus qui le touchaient ne lui sont plus liés.
+    delete card.baseControllerId;
+    forgetEffectsOn(g, card.instanceId);
+  }
   card.zone = to;
-  if (to === "battlefield" && from !== "battlefield") card.timestamp = nextTimestamp(g);
+  if (to === "battlefield" && from !== "battlefield") {
+    card.timestamp = nextTimestamp(g);
+    card.baseControllerId = card.controllerId;
+  }
   card.faceDown = (to === "battlefield" || to === "exile") && (options.faceDown ?? false);
   if (to !== "battlefield") card.faceIndex = 0;
   if (to === "battlefield") card.tapped = options.tapped ?? false;
@@ -4402,16 +4406,14 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (!c || !p || c.zone !== "battlefield") break;
         // « … you control » : le permanent doit toujours être à toi.
         if (effect.permanent === "self" ? c.controllerId !== caster.id : false) break;
-        setController(g, c, p.id);
+        giveControl(g, c, p.id);
         break;
       }
       case "takeControl": {
         const targets = effect.target !== undefined ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
         for (const c of targets) {
-          const previous = c.controllerId;
-          setController(g, c, caster.id);
-          // Le contrôle revient au nettoyage ; un contrôle déjà temporaire revient au même joueur.
-          if (effect.untilEndOfTurn && previous !== caster.id) c.controlReturnsTo ??= previous;
+          // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
+          giveControl(g, c, caster.id, effect.untilEndOfTurn ? { type: "endOfTurn" } : { type: "forever" });
           if (effect.untap) untap(g, c);
           if (effect.haste) c.grants = [...new Set([...(c.grants ?? []), "haste"])];
         }
@@ -4426,8 +4428,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           break;
         }
         const [ca, cb] = [a.controllerId, b.controllerId];
-        setController(g, a, cb);
-        setController(g, b, ca);
+        giveControl(g, a, cb);
+        giveControl(g, b, ca);
         break;
       }
       case "winIf": {
@@ -5332,11 +5334,32 @@ export function suggestPayment(state: GameState, playerId: PlayerId, action: Gam
   }
 }
 
+/**
+ * Couche 2 (613.1b) : chaque permanent a pour contrôleur celui que désignent les effets de contrôle, dans l'ordre du
+ * moteur de couches, sinon celui de son arrivée. À appeler après chaque ajout ou fin d'effet.
+ */
+function syncControl(g: GameState): void {
+  for (const card of Object.values(g.cards)) if (card.zone === "battlefield") card.baseControllerId ??= card.controllerId;
+  pruneContinuousEffects(g);
+  for (const [id, playerId] of effectiveControllers(g)) {
+    const card = g.cards[id];
+    if (!card || card.controllerId === playerId) continue;
+    const p = g.players[playerId];
+    if (!p || p.hasConceded) continue;
+    setController(g, card, playerId);
+  }
+}
+
+/** Un effet de contrôle (couche 2) donne le permanent à ce joueur, puis le contrôleur est recalculé. */
+function giveControl(g: GameState, card: CardInstance, playerId: PlayerId, duration: EffectDuration = { type: "forever" }): void {
+  card.baseControllerId ??= card.controllerId;
+  addContinuousEffect(g, { layer: 2, duration, affected: [card.instanceId], mod: { kind: "control", playerId } });
+  syncControl(g);
+}
+
 /** Le permanent passe sous le contrôle d'un autre joueur (il a de nouveau le mal d'invocation). */
 function setController(g: GameState, card: CardInstance, playerId: PlayerId): void {
   if (card.controllerId === playerId) return;
-  // Un changement de contrôle durable remplace un contrôle « jusqu'à la fin du tour ».
-  delete card.controlReturnsTo;
   removeFromZone(g, card);
   card.controllerId = playerId;
   card.summoningSick = true;
@@ -6531,11 +6554,16 @@ function leaveGame(g: GameState, leaving: PlayerState[]): void {
       if (card.zone === "exile" || card.zone === "planarDeck" || card.zone === "plane") continue;
       if (ids.has(card.ownerId)) {
         if (card.zone !== "library" && card.zone !== "schemes") moveCardTo(g, card.instanceId, "exile", "top");
-      } else if (ids.has(card.controllerId) && card.zone === "battlefield") {
-        removeFromZone(g, card);
-        card.controllerId = card.ownerId;
-        g.players[card.ownerId]!.zones.battlefield.push(card.instanceId);
       }
+    }
+    // 800.4a : les effets qui donnent à un joueur qui part le contrôle d'objets prennent fin ; les permanents reviennent au contrôleur suivant.
+    if (g.continuousEffects) g.continuousEffects = g.continuousEffects.filter((e) => !(e.mod.kind === "control" && ids.has(e.mod.playerId)));
+    for (const card of Object.values(g.cards)) {
+      if (card.zone !== "battlefield" || !ids.has(card.controllerId)) continue;
+      removeFromZone(g, card);
+      card.controllerId = ids.has(card.baseControllerId ?? "") || card.baseControllerId === undefined ? card.ownerId : card.baseControllerId;
+      card.baseControllerId = card.controllerId;
+      g.players[card.controllerId]!.zones.battlefield.push(card.instanceId);
     }
     if (g.combat) {
       for (const [id, defender] of Object.entries(g.combat.attackers)) {
@@ -6627,6 +6655,7 @@ function applyTransformations(g: GameState): void {
 function checkStateBasedActions(g: GameState): void {
   for (let guard = 0; guard < 20; guard++) {
     const before = g.log.length;
+    syncControl(g);
     if (g.settings.enforceRules) applyTransformations(g);
     destroyLethal(g);
     if (g.settings.enforceRules) {
@@ -7141,15 +7170,9 @@ function enterStep(g: GameState, step: TurnStep): void {
         delete card.grants;
         delete card.grantedTriggers;
       }
-      // Fin des contrôles « jusqu'à la fin du tour » (Dihada −11) : chaque permanent revient à son contrôleur d'avant.
-      for (const card of Object.values(g.cards)) {
-        if (card.controlReturnsTo === undefined) continue;
-        const back = card.controlReturnsTo;
-        delete card.controlReturnsTo;
-        const p = g.players[back];
-        if (card.zone !== "battlefield" || !p || p.hasConceded) continue;
-        setController(g, card, back);
-      }
+      // Fin des effets « jusqu'à la fin du tour » (514.2), contrôle compris (Dihada −11) : le contrôleur est recalculé.
+      endTurnEffects(g);
+      syncControl(g);
       delete g.manaBonuses;
       break;
   }
