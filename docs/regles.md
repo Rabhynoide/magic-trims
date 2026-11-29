@@ -12,12 +12,12 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 |---|---|---|---|---|
 | 500.1 / 501–505 structure du tour | R | `turn.ts`, `red.enterStep`, `startTurn` | | |
 | 500.4 mana vidé à chaque fin d'étape | R | `red.enterStep` (hors mana « gardé ») | | |
-| 500.7 / 500.8 tours et phases supplémentaires | A | seulement `extraUpkeep` | aucun tour, combat ou phase principale supplémentaire | #177 |
+| 500.7 / 500.8 tours et phases supplémentaires | R | `extraTurn`, `extraPhases`, `g.extraTurns`, `g.turn.extraPhases`, `followingStep` | le dernier tour / la dernière phase créé(e) a lieu en premier ; le tour supplémentaire n'avance pas l'ordre du tour | |
 | 502 dégagement, 502.1 retour de hors phase | R | `enterStep("untap")`, `phaseIn` | | |
 | 504 pioche, 103.8 premier joueur | R | `skipsFirstDraw` | | |
 | 508.8 combat sans attaquant | R | `followingStep` | | |
 | 514.1 défausse à la taille de main | R | `handSizeDiscards` | la défausse passe après la fin des effets « jusqu'à la fin du tour » (514.2 devrait être après) : sans effet visible | |
-| 514.3a nettoyage avec déclencheur / action d'état → nouvelle étape de nettoyage | A | `enterStep("cleanup")` | une capacité qui se déclenche pendant le nettoyage n'ouvre pas de priorité | #177 |
+| 514.3a nettoyage avec déclencheur / action d'état → nouvelle étape de nettoyage | R | `passTurn`, `cleanupAgain` | une capacité déclenchée pendant le nettoyage donne la priorité, puis une nouvelle étape de nettoyage a lieu | |
 | 103.5 mulligan (Londres, premier gratuit) | R | `red.mulligan` | | |
 
 ## Priorité et pile (117, 405, 601 à 608)

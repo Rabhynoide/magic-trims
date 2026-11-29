@@ -978,8 +978,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     assertHandSizeRespected(g);
     if (to === undefined && g.turn.step === "cleanup") return advanceTurn(g, actor, { type: "passTurn" });
     if (to !== undefined && !isTurnStep(to)) throw new ActionError("Étape inconnue.");
-    const target = to ?? TURN_STEPS[stepIndex(g.turn.step) + 1]!;
-    if (stepIndex(target) <= stepIndex(g.turn.step)) {
+    // Phases supplémentaires (500.8) : la suite peut être une étape plus « tôt » dans la liste (second combat).
+    const following = followingStep(g);
+    const target = to ?? (stepIndex(following) < stepIndex(g.turn.step) ? following : TURN_STEPS[stepIndex(g.turn.step) + 1]!);
+    if (stepIndex(target) <= stepIndex(g.turn.step) && !(target === following && extraPhaseNext(g))) {
       throw new ActionError("On ne revient pas en arrière dans le tour.");
     }
     advanceTurn(g, actor, { type: "nextStep", to: target });
@@ -3184,6 +3186,29 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           for (const c of doomed) sacrificePermanent(g, c);
           if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, c)).join(", ")}.`);
         }
+        break;
+      }
+      case "extraTurn": {
+        const players = effect.who === "you" ? [caster] : whoOf(effect.who);
+        for (const p of players) {
+          if (p.hasConceded) continue;
+          (g.extraTurns ??= []).push(p.id);
+          log(g, null, `${p.name} prendra un tour supplémentaire après celui-ci.`);
+        }
+        break;
+      }
+      case "extraPhases": {
+        const step = g.turn.step;
+        const inMain = step === "main1" || step === "main2";
+        const inCombat = COMBAT_STEPS.includes(step);
+        const ok = effect.during === "main" ? inMain : effect.during === "combat" ? inCombat : inMain || inCombat || step === "untap" || step === "upkeep" || step === "draw";
+        if (!ok) {
+          log(g, null, "Les phases supplémentaires n'ont pas lieu : l'effet doit se résoudre pendant la phase indiquée.");
+          break;
+        }
+        // Les phases créées plus tard ont lieu avant celles créées plus tôt (500.8).
+        g.turn.extraPhases = [...effect.phases, ...(g.turn.extraPhases ?? [])];
+        log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
         break;
       }
       case "extraUpkeep":
@@ -5595,8 +5620,11 @@ function openResponseWindow(g: GameState, request: PendingAdvance): boolean {
 function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, resumed = false): void {
   let target: TurnStep = request.type === "passTurn" ? "cleanup" : request.to ?? followingStep(g);
   const start = g.turn.step;
-  while (stepIndex(g.turn.step) < stepIndex(target)) {
-    const first = g.turn.step === start;
+  // Phase supplémentaire : la cible précède l'étape en cours dans l'ordre normal du tour (on reboucle).
+  let wrapped = request.type === "nextStep" && stepIndex(target) <= stepIndex(start);
+  let moved = false;
+  while (wrapped ? !(moved && g.turn.step === target) : stepIndex(g.turn.step) < stepIndex(target)) {
+    const first = !moved;
     if (g.turn.step === "declareBlockers" && pendingBlockers(g).length > 0) {
       if (first) throw new ActionError(`En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
       log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
@@ -5612,7 +5640,10 @@ function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, 
       if (!first) log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
       return;
     }
+    const before = stepIndex(g.turn.step);
     enterStep(g, followingStep(g));
+    moved = true;
+    if (stepIndex(g.turn.step) < before) wrapped = true;
     // Personne ne peut attaquer : le combat est sans objet, on va jusqu'à la seconde phase principale.
     if (g.turn.step === "declareAttackers" && noAttack(g) && request.type === "nextStep" && stepIndex(target) <= stepIndex("declareAttackers")) {
       target = "main2";
@@ -5630,17 +5661,49 @@ function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, 
 }
 
 function passTurn(g: GameState, actor: PlayerState): void {
-  const next = nextActivePlayer(g, g.turn.activePlayerId);
-  if (next === null) throw new ActionError("Plus aucun joueur en lice.");
+  if (nextActivePlayer(g, g.turn.baseActiveId ?? g.turn.activePlayerId) === null) throw new ActionError("Plus aucun joueur en lice.");
   // Les étapes restantes ont lieu (le nettoyage rappelle la taille de main).
   if (advanceTo(g, "cleanup") !== "cleanup") {
     log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
     logWaitingBlockers(g);
     return;
   }
-  // Trop de cartes en main : le tour s'arrête au nettoyage le temps de choisir les défausses (règle 514.1)
-  // (le rappel du nettoyage dit déjà combien de cartes défausser).
-  if (activePlayers(g).some((p) => handSizeDiscards(g, p.id) > 0)) return;
+  for (;;) {
+    // Une capacité s'est déclenchée pendant le nettoyage et a été résolue : nouvelle étape de nettoyage (514.3a).
+    if (g.turn.cleanupAgain) {
+      delete g.turn.cleanupAgain;
+      log(g, null, "Nouvelle étape de nettoyage.");
+      enterStep(g, "cleanup");
+    }
+    // Trop de cartes en main : le tour s'arrête au nettoyage le temps de choisir les défausses (règle 514.1)
+    // (le rappel du nettoyage dit déjà combien de cartes défausser).
+    if (activePlayers(g).some((p) => handSizeDiscards(g, p.id) > 0)) return;
+    // Actions d'état et déclencheurs pendant le nettoyage : les joueurs reçoivent la priorité (514.3a).
+    checkStateBasedActions(g);
+    if (flushTriggers(g)) {
+      g.turn.cleanupAgain = true;
+      log(g, null, "Des capacités se déclenchent pendant le nettoyage : les joueurs reçoivent la priorité.");
+      return;
+    }
+    break;
+  }
+  // Tour supplémentaire (500.7) : le dernier créé a lieu en premier ; sinon, le joueur suivant le dernier tour normal.
+  g.turn.baseActiveId ??= g.turn.activePlayerId;
+  let extra: PlayerId | undefined;
+  while (g.extraTurns?.length) {
+    const id = g.extraTurns.pop()!;
+    if (!g.players[id]!.hasConceded) {
+      extra = id;
+      break;
+    }
+  }
+  if (g.extraTurns && g.extraTurns.length === 0) delete g.extraTurns;
+  if (extra !== undefined) {
+    startTurn(g, extra, true);
+    return;
+  }
+  const next = nextActivePlayer(g, g.turn.baseActiveId ?? g.turn.activePlayerId);
+  if (next === null) throw new ActionError("Plus aucun joueur en lice.");
   startTurn(g, next);
 }
 
@@ -5673,8 +5736,25 @@ function advanceTo(g: GameState, target: TurnStep): TurnStep {
  */
 function followingStep(g: GameState): TurnStep {
   if (g.turn.step === "upkeep" && (g.turn.extraUpkeeps ?? 0) > 0) return "upkeep";
-  if (g.turn.step === "declareAttackers" && noAttack(g)) return "endCombat";
-  return TURN_STEPS[stepIndex(g.turn.step) + 1]!;
+  const normal = g.turn.step === "declareAttackers" && noAttack(g) ? "endCombat" : TURN_STEPS[stepIndex(g.turn.step) + 1]!;
+  // Fin d'une phase : les phases supplémentaires créées (500.8) ont lieu avant la phase normale suivante.
+  if (PHASE_END_STEPS.includes(g.turn.step)) {
+    const queue = g.turn.extraPhases ?? [];
+    if (queue.length > 0) {
+      g.turn.resumeStep ??= normal;
+      return queue[0] === "combat" ? "beginCombat" : "main2";
+    }
+    if (g.turn.resumeStep) return g.turn.resumeStep;
+  }
+  return normal;
+}
+
+/** Dernières étapes de phase où une phase supplémentaire peut s'insérer. */
+const PHASE_END_STEPS: TurnStep[] = ["draw", "main1", "endCombat", "main2"];
+
+/** La prochaine étape est-elle celle d'une phase supplémentaire (ou le retour de l'une d'elles) ? */
+function extraPhaseNext(g: GameState): boolean {
+  return PHASE_END_STEPS.includes(g.turn.step) && ((g.turn.extraPhases?.length ?? 0) > 0 || !!g.turn.resumeStep);
 }
 
 /** Les attaquants sont déclarés, et il n'y en a aucun. */
@@ -6370,9 +6450,14 @@ function activePlayers(g: GameState): PlayerState[] {
  * Début d'un tour : l'étape de dégagement n'a pas de priorité (règle 502.4),
  * on enchaîne donc directement sur l'entretien.
  */
-function startTurn(g: GameState, playerId: PlayerId): void {
+function startTurn(g: GameState, playerId: PlayerId, extra = false): void {
   g.turn.number += 1;
   g.turn.activePlayerId = playerId;
+  // Un tour supplémentaire n'avance pas l'ordre du tour (500.7).
+  if (!extra) g.turn.baseActiveId = playerId;
+  delete g.turn.extraPhases;
+  delete g.turn.resumeStep;
+  delete g.turn.cleanupAgain;
   g.turn.planarDieRolls = 0;
   delete g.turn.extraUpkeeps;
   delete g.turn.upkeeps;
@@ -6382,13 +6467,24 @@ function startTurn(g: GameState, playerId: PlayerId): void {
   for (const p of activePlayers(g)) {
     for (const id of p.zones.battlefield) delete g.cards[id]!.summoningSick;
   }
-  log(g, null, `Tour ${g.turn.number} : c'est à ${activeNames(g)}.`);
+  log(g, null, `Tour ${g.turn.number}${extra ? " (supplémentaire)" : ""} : c'est à ${activeNames(g)}.`);
   enterStep(g, "untap");
   enterStep(g, "upkeep");
 }
 
 /** Entre dans une étape et fait ses actions obligatoires (actions de tour). */
 function enterStep(g: GameState, step: TurnStep): void {
+  // Phases supplémentaires (500.8) : on consomme celle qui commence, ou le retour à la suite normale du tour.
+  if (PHASE_END_STEPS.includes(g.turn.step)) {
+    const queue = g.turn.extraPhases ?? [];
+    if (queue.length > 0 && step === (queue[0] === "combat" ? "beginCombat" : "main2")) {
+      const kind = queue.shift();
+      if (queue.length === 0) delete g.turn.extraPhases;
+      log(g, null, kind === "combat" ? "Phase de combat supplémentaire." : "Phase principale supplémentaire.");
+    } else if (queue.length === 0 && g.turn.resumeStep === step) {
+      delete g.turn.resumeStep;
+    }
+  }
   if (step === "upkeep") {
     if (g.turn.step === "upkeep") {
       g.turn.extraUpkeeps = Math.max(0, (g.turn.extraUpkeeps ?? 0) - 1);
