@@ -62,6 +62,29 @@ Fichiers clés de `packages/core/src/` :
 - **Vérifier qu'une PR n'est pas déjà fusionnée avant d'y pousser** : le user fusionne vite. Si elle l'est, repartir de `main` et ouvrir une nouvelle PR.
 - Ne jamais changer la hauteur des lignes du tableau des decks (`DeckBrowser`) : exigence du user.
 - Le moteur bloque les actions hors timing (avec contournement possible). Jamais de passage de priorité automatique selon la main d'un joueur (ne pas révéler l'absence d'éphémère).
-- Interface, journal, libellés : français. Les textes Oracle et les noms de cartes restent ceux de Scryfall (langue des cartes au choix côté client).
+- Interface, journal, libellés : français. **Tout texte de carte affiché suit la langue choisie côté client si disponible (anglais en repli)** : passer par `packages/app/src/renderer/src/localization.ts`, ne jamais afficher l'Oracle anglais en dur. Côté moteur, l'Oracle anglais de Scryfall reste la seule source de lecture.
 - Pas de carte codée en dur, pas de test sauté ou désactivé pour passer au vert.
 - Un fil par lot de travail (économie de tokens) : ne pas relire tout le moteur ; partir des fichiers ci-dessus et de `grep` sur le nom de l'effet.
+
+## Workflow Git et contributeurs
+
+- Une PR par changement, en français (titre, description, commits). La CI (typecheck + tests) doit être verte. Pas de `--no-verify`, pas de force-push sur une branche d'autrui.
+- **Contributeurs externes (avec leur propre IA) : ils ne fusionnent JAMAIS.** Leur PR passe par la CI puis par la relecture du user (`Rabhynoide`), qui fusionne. Les fils du projet pilotés par le user peuvent fusionner leur propre PR une fois la CI verte et résoudre les conflits.
+- Une PR d'IA doit dire : ce qui change, les approximations connues par rapport aux règles, les tests ajoutés. Une issue `proposal` ou une idée non demandée ne s'implémente pas sans accord du user.
+- Ne pas modifier `.github/workflows/`, les versions, ni les fichiers générés (`precon-oracle.json`, `package-lock.json`) sans nécessité : régénérer par le script prévu.
+
+## Optimiser les tokens (pour toute IA)
+
+- Ne jamais lire en entier `reducer.ts` (~5 700 lignes) ni `effects.ts` : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
+- Lancer le test ciblé (`cd packages/core && npx vitest run test/<fichier>.test.ts`), puis `npm run typecheck` une fois à la fin. La suite complète (`npm test`) seulement avant de pousser ; relancer uniquement les tests en échec pendant les corrections.
+- Si le support d'une carte est incertain : `cardSupport(carte)` ou `abilityReport` donne les phrases non reconnues, plus rapide que de relire les motifs.
+- Avant de toucher une section du moteur, lire sa ligne dans `docs/regles.md`, et la mettre à jour dans la même PR.
+- Inventaire des effets manquants : issues `effet`, jamais re-scanner les 186 préconstruits à la main.
+
+## Pièges connus
+
+- Passer un tour dans un test : `endTurn(g, actorId)` (défausse au nettoyage), jamais l'action brute.
+- `newTestGame` garde les mains ; `openingTestGame` non ; sinon `keepAllHands`.
+- Un `case` d'effet ajouté dans `applySpellEffects` sans motif de lecture (ou l'inverse) reste invisible : toujours les deux, plus un test sur l'Oracle exact.
+- Un motif trop général placé trop haut vole les phrases des autres : l'ordre des motifs compte (`parseSpellEffects`, `RULES` de `classifyGap`), et les tests de deck « full » détectent la régression.
+- Ne jamais révéler l'état de la main d'un joueur (vue filtrée dans `view.ts`) ni passer la priorité automatiquement selon la main.
