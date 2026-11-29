@@ -83,6 +83,28 @@ describe("Ordre des capacités déclenchées simultanées (règle 603.3b)", () =
     expect(g.triggerOrder).toBeUndefined();
   });
 
+  it("deux déclencheurs de Fynn pour deux créatures différentes : aucun choix (même effet)", () => {
+    let g = newTestGame(2);
+    const creature = (name: string) => fakeCard(name, { typeLine: "Creature — Snake", power: "1", toughness: "1", keywords: ["Deathtouch"], oracleText: "Deathtouch" });
+    let a: string, b: string;
+    [g] = put(g, "p1", permanent("Fynn, the Fangbearer", "Whenever a creature you control with deathtouch deals combat damage to a player, that player gets two poison counters."));
+    [g, a] = put(g, "p1", creature("Serpent A"));
+    [g, b] = put(g, "p1", creature("Serpent B"));
+    delete g.cards[a]!.summoningSick;
+    delete g.cards[b]!.summoningSick;
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", {
+      type: "declareAttackers",
+      attackers: [
+        { cardId: a, defender: "p2" },
+        { cardId: b, defender: "p2" },
+      ],
+    });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.stack).toHaveLength(2);
+    expect(g.triggerOrder).toBeUndefined();
+  });
+
   it("une seule capacité par joueur : aucun choix, et l'ordre reste celui du joueur actif d'abord (APNAP)", () => {
     let g = newTestGame(2);
     [g] = put(g, "p1", permanent("Vie d'Alice", "At the beginning of each upkeep, you gain 1 life."));

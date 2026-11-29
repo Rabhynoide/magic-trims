@@ -81,6 +81,18 @@ export function translateOracleLine(data: CardData, faceIndex: number, text: str
   return i >= 0 && french.length === english.length ? french[i]! : text;
 }
 
+/** Texte d'une capacité sur la pile, dans la langue du client (l'anglais lu par le moteur en repli). */
+export function abilityText(view: GameView, card: VisibleCardView): string {
+  if (!card.ability) return "";
+  const data = cardData(view, card);
+  return data ? translateOracleLine(data, card.faceIndex, card.ability.text) : card.ability.text;
+}
+
+/** Nom (dans la langue du client) de la carte source d'une capacité sur la pile. */
+export function abilitySourceName(view: GameView, card: VisibleCardView): string {
+  return card.ability ? (cardData(view, card) ? cardName(view, card) : card.ability.sourceName) : cardName(view, card);
+}
+
 export function isLand(view: GameView, card: CardView): boolean {
   const data = cardData(view, card);
   const type = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";

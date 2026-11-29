@@ -41,7 +41,7 @@ import { Chat } from "../components/Chat";
 import { Modal } from "../components/Modal";
 import { ManaText } from "../components/ManaText";
 import { Overlays } from "../components/Overlays";
-import { battlefieldRow, cardData, cardImage, cardManaOptions, cardName, cardText, manaSymbolUrl, translateOracleLine } from "../cards";
+import { battlefieldRow, cardData, cardImage, cardManaOptions, cardName, cardText, manaSymbolUrl, translateOracleLine, abilityText, abilitySourceName } from "../cards";
 import { CardLanguageSelect } from "../components/CardLanguage";
 import { SoundSettings } from "../components/SoundSettings";
 import { storage } from "../storage";
@@ -562,7 +562,7 @@ function CardChoicePanel(props: { view: GameView }) {
   const waiting = view.stack.find((c): c is VisibleCardView => !c.hidden && Boolean(c.cardChoice));
   if (!waiting) return null;
   const choice = waiting.cardChoice!;
-  const name = waiting.ability?.sourceName ?? cardName(view, waiting);
+  const name = abilitySourceName(view, waiting);
   const chooser = choice.playerId ?? waiting.controllerId;
   if (chooser !== view.viewerId) {
     return (
@@ -649,12 +649,12 @@ function useTriggerTargets(view: GameView): { waitingName: string | null; reopen
     if (specs.length === 0) return;
     asking.current = waiting.instanceId;
     const id = waiting.instanceId;
-    void ui.chooseTargets(`Capacité de ${ability.sourceName}`, id, specs).then((targets) => {
+    void ui.chooseTargets(`Capacité de ${abilitySourceName(view, waiting)}`, id, specs).then((targets) => {
       if (targets) void act({ type: "chooseTargets", cardId: id, targets });
     });
   }, [waiting?.instanceId, retry]);
   return {
-    waitingName: waiting?.ability?.sourceName ?? null,
+    waitingName: waiting ? abilitySourceName(view, waiting) : null,
     reopen: () => {
       asking.current = null;
       setRetry((n) => n + 1);
@@ -709,12 +709,14 @@ function DecisionBanner(props: { view: GameView }) {
     return (
       <div className="targeting-banner" role="status">
         <span>
-          {view.players[deciderOf(others)]?.name} décide pour la capacité de <strong>{others.ability!.sourceName}</strong>.
+          {view.players[deciderOf(others)]?.name} décide pour la capacité de <strong>{abilitySourceName(view, others)}</strong>.
         </span>
       </div>
     );
   }
   const ability = waiting.ability!;
+  const sourceName = abilitySourceName(view, waiting);
+  const shownText = abilityText(view, waiting);
   const trigger = stackTrigger(view.cardData[waiting.cardId], ability);
   const sacrifice = trigger?.effects.effects.find((e) => e.type === "sacrifice");
   const id = waiting.instanceId!;
@@ -722,13 +724,13 @@ function DecisionBanner(props: { view: GameView }) {
   const unless = trigger?.unless && ability.unlessPaid === undefined ? trigger.unless : undefined;
   const accept = async () => {
     if (unless?.discard) {
-      const chosen = await ui.chooseTargets(ability.sourceName, id, [{ label: "carte de ta main à défausser", hand: true, choice: true }]);
+      const chosen = await ui.chooseTargets(sourceName, id, [{ label: "carte de ta main à défausser", hand: true, choice: true }]);
       if (!chosen) return;
       return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
     }
     if (unless) return void act({ type: "decideOptional", cardId: id, accept: true });
     if (sacrifice && sacrifice.type === "sacrifice") {
-      const chosen = await ui.chooseTargets(ability.sourceName, id, [
+      const chosen = await ui.chooseTargets(sourceName, id, [
         { label: `${permanentLabel(sacrifice.filter)} à sacrifier`, permanent: sacrifice.filter, choice: true },
       ]);
       if (!chosen) return;
@@ -746,10 +748,10 @@ function DecisionBanner(props: { view: GameView }) {
   return (
     <div className="targeting-banner" role="status">
       <span>
-        <strong>{ability.sourceName}</strong> :{" "}
-        {unless
-          ? `« ${ability.text} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${ability.sourceName})` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? "une carte défaussée" : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
-          : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : `« ${ability.text} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`}
+        <strong>{sourceName}</strong> :{" "}
+        <ManaText text={unless
+          ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? "une carte défaussée" : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
+          : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : `« ${shownText} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`} />
       </span>
       <span className="decision-buttons">
         {trigger?.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.faceChoice) ? (
@@ -860,7 +862,7 @@ function TriggerOrderPanel(props: { view: GameView }) {
   if (!mine) return <>{banner}</>;
   const label = (id: string) => {
     const c = view.stack.find((x) => !x.hidden && x.instanceId === id) as VisibleCardView | undefined;
-    return { name: c?.ability?.sourceName ?? "?", text: c?.ability?.text ?? "" };
+    return { name: c ? abilitySourceName(view, c) : "?", text: c ? abilityText(view, c) : "" };
   };
   const move = (from: number, to: number) => {
     if (to < 0 || to >= order.length || from === to) return;
@@ -895,7 +897,7 @@ function TriggerOrderPanel(props: { view: GameView }) {
               >
                 <span className="trigger-order-rank">{i + 1}</span>
                 <span className="trigger-order-text">
-                  <strong>{l.name}</strong> : {l.text}
+                  <strong>{l.name}</strong> : <ManaText text={l.text} />
                 </span>
                 <button type="button" aria-label="Monter" disabled={i === 0} onClick={() => move(i, i - 1)}>
                   ▲
@@ -2240,7 +2242,7 @@ function StackEffect(props: { view: GameView; item: CardView }) {
   const data = cardData(view, v);
   if (v.ability) {
     // Texte imprimé dans la langue du client ; l'anglais (lu par le moteur) en repli.
-    text = data ? translateOracleLine(data, v.faceIndex, v.ability.text) : v.ability.text;
+    text = abilityText(view, v);
   } else if (data) text = cardText(data, v.faceIndex).oracleText;
   const targetName = (t: { kind: "card" | "player"; id: string }): string => {
     if (t.kind === "player") return view.players[t.id]?.name ?? "joueur";
@@ -2255,7 +2257,11 @@ function StackEffect(props: { view: GameView; item: CardView }) {
       <div className="center-stack-effect-title">
         {v.ability ? (v.ability.activated ? "Capacité activée" : "Capacité déclenchée") : "Sort"} · prochain à se résoudre
       </div>
-      {text && <div className="center-stack-effect-text">{text}</div>}
+      {text && (
+        <div className="center-stack-effect-text">
+          <ManaText text={text} />
+        </div>
+      )}
       {v.xValue !== undefined && <div className="center-stack-effect-line">X = {v.xValue}</div>}
       {targets.length > 0 && <div className="center-stack-effect-line">Cible{targets.length > 1 ? "s" : ""} : {targets.join(", ")}</div>}
       {modes && modes.length > 0 && <div className="center-stack-effect-line">Mode{modes.length > 1 ? "s" : ""} choisi{modes.length > 1 ? "s" : ""} : {modes.map((m) => m + 1).join(", ")}</div>}
