@@ -161,6 +161,12 @@ const MAX_STAMP = Number.MAX_SAFE_INTEGER;
 
 /** Évite les boucles : un permanent dont l'évaluation redemande ses propres caractéristiques les voit imprimées. */
 const evaluating = new Set<string>();
+/**
+ * Résultats des évaluations imbriquées, valables le temps de l'évaluation la plus externe. Sans cela, un effet qui
+ * compte des permanents (« +X/+X, où X est le nombre de créatures légendaires que vous contrôlez », Jodah) réévalue
+ * tous les autres permanents à chaque niveau de récursion : le coût devient factoriel et le jeu se fige.
+ */
+const nestedCache = new Map<string, CardState>();
 
 type Eff = LayerEffect<CardState>;
 
@@ -371,17 +377,27 @@ function layerActive(g: GameState, card: CardInstance): boolean {
  * Les caractéristiques d'un permanent après toutes les couches. Hors du champ de bataille, ce sont les valeurs
  * imprimées. Fonction pure.
  */
-export function evaluateCard(g: GameState, card: CardInstance, printed: CardState = printedState(g, card)): CardState {
-  if (card.zone !== "battlefield" || evaluating.has(card.instanceId) || !layerActive(g, card)) return printed;
+export function evaluateCard(g: GameState, card: CardInstance, printed?: CardState): CardState {
+  const base = printed ?? printedState(g, card);
+  if (card.zone !== "battlefield" || evaluating.has(card.instanceId) || !layerActive(g, card)) return base;
+  // Évaluation imbriquée avec les caractéristiques imprimées par défaut : on réutilise un résultat déjà calculé.
+  const cacheable = printed === undefined && evaluating.size > 0;
+  if (cacheable) {
+    const hit = nestedCache.get(card.instanceId);
+    if (hit) return hit;
+  }
   evaluating.add(card.instanceId);
   try {
     const sources = layerSources(g, card);
     const world = new Map<string, CardState>();
     for (const s of sources) world.set(s.instanceId, printedState(g, s));
-    world.set(card.instanceId, printed);
-    return evaluateLayers(world, layerEffects(g, card, sources)).get(card.instanceId) ?? printed;
+    world.set(card.instanceId, base);
+    const result = evaluateLayers(world, layerEffects(g, card, sources)).get(card.instanceId) ?? base;
+    if (cacheable) nestedCache.set(card.instanceId, result);
+    return result;
   } finally {
     evaluating.delete(card.instanceId);
+    if (evaluating.size === 0) nestedCache.clear();
   }
 }
 
