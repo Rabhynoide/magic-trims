@@ -69,7 +69,13 @@ Fichiers clés de `packages/core/src/` :
 ## Workflow Git et contributeurs
 
 - Une PR par changement, en français (titre, description, commits). La CI (typecheck + tests) doit être verte. Pas de `--no-verify`, pas de force-push sur une branche d'autrui.
-- **Contributeurs externes (avec leur propre IA) : ils ne fusionnent JAMAIS.** Leur PR passe par la CI puis par la relecture du user (`Rabhynoide`), qui fusionne. Les fils du projet pilotés par le user peuvent fusionner leur propre PR une fois la CI verte et résoudre les conflits.
+- **Contributeurs externes (avec leur propre IA) : ils ne fusionnent JAMAIS.** Leur PR passe par la CI puis par la validation du Claude principal (voir « Deux Claude » ci-dessous), qui fusionne ; le user (`Rabhynoide`) ne tranche que les désaccords. Les fils du projet pilotés par le user peuvent fusionner leur propre PR une fois la CI verte et résoudre les conflits.
+
+### Deux Claude sur le dépôt
+
+- **Domaines séparés** : le second Claude prend les decks (prompts « Prompt moteur », effets du moteur) ; le Claude principal (celui du projet) prend l'interface, les bugs et la relecture.
+- **File commune = issues GitHub** : avant de commencer, s'assigner l'issue (ou commenter « je prends ») ; ne jamais prendre une issue déjà prise.
+- **Validation** : le Claude principal est le « maître » de la validation : seul il valide et fusionne les PR du second Claude (CI verte + relecture). Le second ne fusionne jamais lui-même, et une relecture par un tiers ne vaut pas validation finale.
 - Une PR d'IA doit dire : ce qui change, les approximations connues par rapport aux règles, les tests ajoutés. Une issue `proposal` ou une idée non demandée ne s'implémente pas sans accord du user.
 - Ne pas modifier `.github/workflows/`, les versions, ni les fichiers générés (`precon-oracle.json`, `package-lock.json`) sans nécessité : régénérer par le script prévu.
 
