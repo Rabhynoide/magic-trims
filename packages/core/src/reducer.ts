@@ -7480,7 +7480,7 @@ function attackDutyBreach(g: GameState, actor: PlayerState, declared: CardInstan
   const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
   for (const id of actor.zones.battlefield) {
     const c = g.cards[id]!;
-    if (!combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || !canAttack(g, c) || declared.includes(id)) continue;
+    if (!(combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || c.goadedBy?.length) || !canAttack(g, c) || declared.includes(id)) continue;
     if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0)) continue;
     return c;
   }

@@ -152,6 +152,19 @@ describe("Obligations d'attaquer et de bloquer", () => {
     expect(g.turn.step).toBe("main2");
   });
 
+  it("créature provoquée (701.15b) : on ne peut pas non plus sauter la déclaration", () => {
+    let g = toMain(newTestGame(2));
+    let c: string;
+    [g, c] = put(g, "p1", creature("Provoquée"));
+    g = structuredClone(g);
+    g.cards[c]!.goadedBy = ["p2"];
+    g = act(g, "p1", { type: "nextStep", to: "main2" });
+    expect(g.turn.step).toBe("declareAttackers");
+    expect(refuse(g, "p1", { type: "declareAttackers", attackers: [] })).toMatch(/provoqu|attaque/);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: c, defender: "p2" }] });
+    expect(g.combat!.attackers[c]).toBe("p2");
+  });
+
   it("le texte de Khârn est lu par motifs (support complet)", () => {
     expect(KHARN_TEXT.length).toBeGreaterThan(0);
     expect(cardSupport(real("Khârn the Betrayer")).level).toBe("full");
