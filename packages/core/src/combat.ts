@@ -210,7 +210,7 @@ export function hasLethalDamage(g: GameState, card: CardInstance): boolean {
   const { toughness } = creatureStats(g, card);
   if (toughness <= 0) return true;
   if (hasKeyword(g, card, "Indestructible")) return false;
-  return (card.damage ?? 0) >= toughness || (card.deathtouched === true && (card.damage ?? 0) > 0);
+  return (card.damage ?? 0) >= toughness || card.deathtouched === true;
 }
 
 /**

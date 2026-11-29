@@ -46,7 +46,7 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 603.3b ordre APNAP entre contrôleurs | R | `flushTriggers` (tri par `priorityUnits`) | | |
 | 603.3b ordre choisi par un même contrôleur | P | idem | l'ordre est celui des permanents ; PR #170 en cours pour demander l'ordre quand des déclencheurs identiques viennent de sources différentes | #176 |
 | 603.3d cibles choisies à la mise sur la pile | P | `assignAbilityTargets` | choisies d'office quand un seul choix ; sinon `needsTargets` | |
-| 603.4 « si » intervenant (au déclenchement et à la résolution) | P | `trigger.onlyIf`, `resolveAbility` | vérifié aux deux moments pour les conditions courantes | |
+| 603.4 « si » intervenant (au déclenchement et à la résolution) | P | `trigger.onlyIf`, `trigger.ifControls` (« if you control a creature with power 4 or greater »), `resolveAbility` | vérifié aux deux moments pour les conditions courantes | |
 | 603.6 « quitte le champ de bataille » (regarde en arrière) | R | `flushTriggers` (`dies`, `leaves`) | | |
 | 603.7 déclencheurs retardés | P | `delayedReturns`, `endOfCombatExile` | seulement quelques formes | |
 | 603.2c « une ou plusieurs » | R | `batched`, `oncePerTurn` | | |
@@ -79,11 +79,16 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 508.1d obligations d'attaquer (goad) | P | `goadedBy` | | |
 | 509.1b restrictions de blocage | R | `combat.blockRestriction` (appelée par `red.declareBlockers`, `canBlock`, bot) | vol/portée, imblocable, peur, intimidation, rôder, cavalerie, ombre, marcheurs de terrain, protection (couleurs, « creatures », « everything », monocolored/multicolored, sous-type). Absent : « can block only creatures with flying », protection de la couleur choisie | #172 |
 | 509.1b menace | R | `declareBlockers` | | |
-| 509.1c obligations de blocage | A | | | |
+| 509.1c obligations de blocage | P | `Card.blockRequirements` (« blocks ~ this turn if able », Tangle Angler), vérifiées dans `red.declareBlockers`, respectées par le bot | une créature qui a plusieurs exigences en respecte une seule ; exigence non appliquée si l'attaquant a la menace (il faudrait un second bloqueur). Pas d'autre source d'obligation (Lure, « all creatures able to block… ») | |
 | 510.1 répartition des blessures par l'attaquant | P | `red.dealCombatDamage` | règle actuelle (pas d'ordre des bloqueurs) : l'attaquant répartit librement ; le moteur assigne dans l'ordre d'entrée des bloqueurs, létal puis reste au dernier, **sans choix** | #173 |
 | 510.1c piétinement, 702.19 | P | idem | excédent toujours au joueur, jamais au planeswalker/bataille attaqués | #173 |
 | 702.7 / 702.4 initiative, double initiative | R | passes `first` / `regular` | | |
 | 702.2 contact mortel, 702.15 lien de vie, 702.90 infect/wither | R | `applyCombatHit` | | |
+| 120.3 blessures hors combat : infect/wither (poison, marqueurs -1/-1), lien de vie, contact mortel | R | `dealDamage`, `creatureDamage` (fight, morsure) | | |
+| 120.4a « excess damage » (Ram Through : piétinement, surplus au contrôleur) | R | `case "bite"` (blessures déjà subies et contact mortel comptés) | | |
+| 701.12 combat (fight) : blessures simultanées, aucune si une cible est illégale | R | `case "fight"` | | |
+| 701.27 prolifération : choix de tout permanent et/ou joueur qui a un marqueur | R | `case "proliferate"`, `startCardChoice` (options `joueur:<id>` pour les joueurs) | les marqueurs posés plus tôt par le même effet sont proposés d'avance | |
+| 509.3c « becomes blocked » (une fois par combat) | R | événement `blocked` (`declareBlockers`) | « becomes blocked by a creature » (509.3d, une fois par bloqueur) non géré | |
 | 903.10a 21 blessures de commandant (par commandant) | R | `commanderDamage`, `applyCombatHit` | comptent aussi avec Infect | #174 |
 | 702.9 vol, 702.17 portée | R | `canBlock`, `declareBlockers` | | |
 | 702.13 intimidation, 702.28 ombre, 702.31 cavalerie, 702.14 marche | R | `COMBAT_KEYWORDS` | | |

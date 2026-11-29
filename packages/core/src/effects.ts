@@ -140,6 +140,9 @@ export interface PermanentFilter {
   /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
   minManaValue?: number;
   maxManaValue?: number;
+  /** « creature with power 4 or greater » (Ornery Dilophosaur). */
+  minPower?: number;
+  maxPower?: number;
   /** « with toughness 4 or greater » (Valorous Stance). */
   minToughness?: number;
   maxToughness?: number;
@@ -540,6 +543,20 @@ type EffectBase =
   | { type: "copyTarget"; target: number }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
   | { type: "fight"; a: number; b: number }
+  /**
+   * Rabid Bite : « Target creature you control deals damage equal to its power to target creature you don't control. »
+   * (pas de riposte, contrairement à `fight`). `trampleExcess` (Ram Through) : si `a` a le piétinement, le surplus va au contrôleur de `b`.
+   */
+  | { type: "bite"; a: number; b: number; trampleExcess?: boolean }
+  /** Tangle Angler : « Target creature blocks ~ this turn if able » (règle 509.1c). */
+  | { type: "forceBlock"; target: number }
+  /**
+   * Prolifération (701.27) : le contrôleur choisit autant de permanents et/ou de joueurs qu'il veut parmi ceux qui ont un marqueur,
+   * puis chacun reçoit un marqueur de plus de chaque type déjà présent (Bloom Hulk, Contagion Clasp).
+   */
+  | { type: "proliferate" }
+  /** Pistus Strike, Fynn : « Its controller gets a poison counter », « that player gets two poison counters ». */
+  | { type: "poison"; who: Who; count: number }
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
   | { type: "monarchIfDies"; target: number; ifCommander: boolean }
   /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
@@ -794,6 +811,13 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
     filter.withKeyword = withKw[1]!;
     t = t.slice(0, withKw.index);
   }
+  // « creature with power 4 or greater ».
+  const pow = / with power (\d+) or (greater|less)$/.exec(t);
+  if (pow) {
+    if (pow[2] === "greater") filter.minPower = parseInt(pow[1]!, 10);
+    else filter.maxPower = parseInt(pow[1]!, 10);
+    t = t.slice(0, pow.index);
+  }
   // « creature with toughness 4 or greater ».
   const tough = / with toughness (\d+) or (greater|less)$/.exec(t);
   if (tough) {
@@ -891,6 +915,8 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
   if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
+  if (f.minPower !== undefined) label += ` de force ${f.minPower} ou plus`;
+  if (f.maxPower !== undefined) label += ` de force ${f.maxPower} ou moins`;
   if (f.minToughness !== undefined) label += ` d'endurance ${f.minToughness} ou plus`;
   if (f.maxToughness !== undefined) label += ` d'endurance ${f.maxToughness} ou moins`;
   return label;
@@ -912,6 +938,33 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   const much = (text: string): Amount => (/that much/i.test(text) ? "event" : amount(text));
   const AMT = `(${NUM.slice(1, -1)}|that much)`;
   let m: RegExpExecArray | null;
+  // Prolifération (701.27).
+  if (/^proliferate$/i.test(s)) return [{ type: "proliferate" }];
+  // Fynn : « that player gets two poison counters » (le joueur de l'événement) ; Pistus Strike : « its controller gets a poison counter ».
+  if ((m = new RegExp(`^(that player|they|its controller|you) gets? ${NUM} poison counters?$`, "i").exec(s))) {
+    const w = m[1]!.toLowerCase();
+    const count = amount(m[2]!);
+    if (typeof count !== "number") return null;
+    if (w === "its controller") return lastTarget() >= 0 ? [{ type: "poison", who: { controllerOf: lastTarget() }, count }] : null;
+    return [{ type: "poison", who: w === "you" ? "you" : "event", count }];
+  }
+  if ((m = new RegExp(`^target (player|opponent) gets ${NUM} poison counters?$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    return [{ type: "poison", who: { target: target(playerTarget(`target ${m[1]!}`)) }, count: amount(m[2]!) as number }];
+  }
+  // Nature's Claim : « Its controller gains 4 life. » (le contrôleur de la cible au début de la résolution).
+  if ((m = new RegExp(`^its controller (gains|loses) ${NUM} life$`, "i").exec(s)) && lastTarget() >= 0 && typeof amount(m[2]!) === "number") {
+    const n = amount(m[2]!) as number;
+    return [{ type: "life", who: { controllerOf: lastTarget() }, amount: m[1]!.toLowerCase() === "loses" ? -n : n }];
+  }
+  // Snakeskin Veil : « It gains hexproof until end of turn » (la cible précédente).
+  if ((m = /^(?:it|that creature) (?:gets ([+-]\d+)\/([+-]\d+) and gains (.+?)|gains (.+?)|gets ([+-]\d+)\/([+-]\d+)) until end of turn$/i.exec(s)) && lastTarget() >= 0) {
+    const keywords = keywordList(m[3] ?? m[4] ?? "");
+    if (keywords.every((k) => KEYWORD_HELP[k])) {
+      const pw = m[1] ?? m[5];
+      const th = m[2] ?? m[6];
+      return [{ type: "pumpTarget", target: lastTarget(), power: pw ? parseInt(pw, 10) : 0, toughness: th ? parseInt(th, 10) : 0, keywords }];
+    }
+  }
   if ((m = new RegExp(`^(?:they|that player) loses? ${AMT} life and draws? ${NUM} cards?$`, "i").exec(s))) {
     return [
       { type: "life", who: "event", amount: neg(much(m[1]!)) },
@@ -1148,11 +1201,12 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = /^add (one|two|three) mana of any (?:one )?color$/i.exec(s))) {
     return [{ type: "manaAny", count: amount(m[1]!) as number }];
   }
-  // Tergrid's Shadow, Ruthless Winnower.
-  if ((m = new RegExp(`^(each player|that player) sacrifices ${NUM} (.+?)(?: of their choice)?$`, "i").exec(s))) {
+  // Tergrid's Shadow, Ruthless Winnower ; Tribute to the Wild : « Each opponent sacrifices an artifact or enchantment of their choice. »
+  if ((m = new RegExp(`^(each player|each opponent|that player) sacrifices ${NUM} (.+?)(?: of their choice)?$`, "i").exec(s))) {
     const filter = parsePermanentFilter(m[3]!.replace(/^creatures$/i, "creature"));
     const count = amount(m[2]!);
-    if (filter && typeof count === "number") return [{ type: "sacrificeMany", who: /^each/i.test(m[1]!) ? "all" : "event", count, filter: { ...filter, controller: "you" } }];
+    const who: Who = /^each opponent/i.test(m[1]!) ? "opponents" : /^each/i.test(m[1]!) ? "all" : "event";
+    if (filter && typeof count === "number") return [{ type: "sacrificeMany", who, count, filter: { ...filter, controller: "you" } }];
   }
   if (/^regenerate ~$/i.test(s)) return [{ type: "regenerate" }];
   if ((m = /^sacrifice (?:a|an) (.+)$/i.exec(s))) {
@@ -2280,6 +2334,32 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if (/^target opponent chooses a permanent they control at random and sacrifices it$/i.test(s)) {
       result.effects.push({ type: "randomSacrificeLoop", player: target({ label: "adversaire", player: true, opponent: true }) });
       followUps.push(/^if a nonland permanent is sacrificed this way, repeat this process$/i);
+    } else if (
+      (m = /^(target creature you control|it) deals damage equal to its power to target (creature .+)$/i.exec(s)) &&
+      parsePermanentFilter(m[2]!) &&
+      (m[1]!.toLowerCase() !== "it" || lastFightable() >= 0)
+    ) {
+      // Rabid Bite, Nature's Way, Ram Through : la créature inflige des blessures égales à sa force, sans riposte.
+      const fb = parsePermanentFilter(m[2]!)!;
+      let a: number;
+      if (m[1]!.toLowerCase() === "it") a = lastFightable();
+      else {
+        const fa = parsePermanentFilter("creature you control")!;
+        a = target({ label: permanentLabel(fa), permanent: fa });
+      }
+      result.effects.push({ type: "bite", a, b: target({ label: permanentLabel(fb), permanent: fb }) });
+    } else if (/^if the creature you control has trample, excess damage is dealt to that creature's controller instead$/i.test(s) && result.effects.at(-1)?.type === "bite") {
+      (result.effects.at(-1) as Extract<Effect, { type: "bite" }>).trampleExcess = true;
+    } else if ((m = /^target (creature you control) fights (up to one )?target (creature .+)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+      // Smell Fear : « Target creature you control fights up to one target creature you don't control. »
+      const fa = parsePermanentFilter(m[1]!)!;
+      const fb = parsePermanentFilter(m[3]!)!;
+      const a = target({ label: permanentLabel(fa), permanent: fa });
+      result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, ...(m[2] ? { upTo: true } : {}) }) });
+    } else if ((m = /^target (creature) blocks ~ this turn if able$/i.exec(s))) {
+      // Tangle Angler : une exigence de blocage (509.1c).
+      const f = parsePermanentFilter(m[1]!)!;
+      result.effects.push({ type: "forceBlock", target: target({ label: permanentLabel(f), permanent: f }) });
     } else if ((m = /^(?:then )?it fights target (creature.*)$/i.exec(s)) && lastFightable() >= 0 && parsePermanentFilter(m[1]!)) {
       const filter = parsePermanentFilter(m[1]!)!;
       const a = lastFightable();
@@ -2538,6 +2618,8 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.state === "blocking" && !facts.blocking) return false;
   if (filter.maxTotalPT !== undefined && (facts.power ?? 0) + (facts.toughness ?? 0) > filter.maxTotalPT) return false;
   if (filter.notColors?.some((c) => facts.colors?.includes(c))) return false;
+  if (filter.minPower !== undefined && (facts.power ?? 0) < filter.minPower) return false;
+  if (filter.maxPower !== undefined && (facts.power ?? 0) > filter.maxPower) return false;
   if (filter.minToughness !== undefined && (facts.toughness ?? 0) < filter.minToughness) return false;
   if (filter.maxToughness !== undefined && (facts.toughness ?? 0) > filter.maxToughness) return false;
   if (filter.minManaValue !== undefined && (facts.manaValue ?? 0) < filter.minManaValue) return false;
@@ -2561,7 +2643,7 @@ export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
 export function matchesPermanent(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
   if (filter.withKeyword && !hasKeyword(g, card, (filter.withKeyword.charAt(0).toUpperCase() + filter.withKeyword.slice(1)) as CombatKeyword)) return false;
-  const stats = filter.maxTotalPT !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
+  const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
   return permanentMatches(
     {
       ...(stats ?? {}),

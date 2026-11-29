@@ -148,6 +148,11 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   const picking = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice && (c.cardChoice.playerId ?? c.controllerId) === botId);
   if (picking) {
     const choice = picking.cardChoice!;
+    // Prolifération : il ne fait croître que ce qui est à lui (jamais les marqueurs poison ou -1/-1 d'un adversaire… ni les siens).
+    if (choice.proliferate) {
+      const mine = choice.options.filter((id) => g.cards[id]?.controllerId === botId && !Object.keys(g.cards[id]!.counters).some((k) => k === "-1/-1" || k === "poison"));
+      return { type: "chooseCards", cardId: picking.instanceId, cardIds: mine };
+    }
     // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
     const ids = choice.perPlayer
       ? choice.options.filter((id, i) => choice.options.findIndex((o) => g.cards[o]!.controllerId === g.cards[id]!.controllerId) === i)
@@ -321,9 +326,17 @@ function chooseBlocks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; 
     available.splice(available.indexOf(blocker), 1);
   };
 
+  // Exigences de blocage (Tangle Angler) : la créature bloque l'attaquant exigé si elle le peut.
+  for (const blocker of [...available]) {
+    const required = (blocker.blockRequirements ?? [])
+      .filter((r) => r.turn === g.turn.number)
+      .map((r) => attackers.find((a) => a.instanceId === r.attackerId))
+      .find((a): a is CardInstance => !!a && !hasKeyword(g, a, "Menace") && canBlock(blocker, a));
+    if (required) take(blocker, required);
+  }
   let incoming = attackers.reduce((n, a) => n + Math.max(0, creatureStats(g, a).power), 0);
   for (const attacker of attackers) {
-    if (hasKeyword(g, attacker, "Menace")) continue;
+    if (hasKeyword(g, attacker, "Menace") || blocks.some((b) => b.attackerId === attacker.instanceId)) continue;
     const a = creatureStats(g, attacker);
     const good =
       available.find((b) => {
