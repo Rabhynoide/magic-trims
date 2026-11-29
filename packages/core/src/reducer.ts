@@ -1300,6 +1300,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     });
     const dup = duplicateTargetError(effects.targets, targets);
     if (dup) throw new ActionError(dup);
+    if (!exchangePairLegal(g, effects, (i) => (targets[i] ? [targets[i]!] : []))) throw new ActionError("Ces deux cibles ne respectent pas la condition de l'échange.");
     card.targets = targets.map((t) => ({ ...t }));
     delete ability.needsTargets;
     emitTargeted(g, card);
@@ -2621,7 +2622,7 @@ function flushTriggers(g: GameState): boolean {
       continue;
     }
     // Cibles : choisies d'office quand il n'y a qu'un choix possible.
-    if (!assignAbilityTargets(g, instance, trigger.effects.targets)) {
+    if (!assignAbilityTargets(g, instance, trigger.effects.targets, trigger.effects)) {
       log(g, null, `La capacité de ${sourceName} n'a pas de cible valide.`);
       continue;
     }
@@ -2757,7 +2758,25 @@ function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardInstance,
  * Les cibles d'une capacité déclenchée : choisies d'office quand il n'y a qu'un choix possible,
  * sinon le contrôleur les choisit (`needsTargets`). `false` (et la capacité retirée) s'il n'y en a aucune.
  */
-function assignAbilityTargets(g: GameState, instance: CardInstance, specs: TargetSpec[]): boolean {
+/**
+ * Échange de contrôle avec une relation (« with an equal or lesser mana value », « that share a card type »…) : la relation fait partie
+ * de la restriction de ciblage. Renvoie faux s'il n'existe aucune paire de cibles légales (603.3d : la capacité ne va alors pas sur la pile).
+ */
+function exchangePairLegal(g: GameState, effects: SpellEffects | undefined, pick: (i: number) => Target[]): boolean {
+  for (const e of effects?.effects ?? []) {
+    if (e.type !== "exchangeControl" || !e.relation) continue;
+    const pairs = pick(e.a).flatMap((x) => pick(e.b).map((y) => [x, y] as const));
+    const ok = pairs.some(([x, y]) => {
+      const a = x.kind === "card" ? g.cards[x.id] : undefined;
+      const b = y.kind === "card" ? g.cards[y.id] : undefined;
+      return !!a && !!b && a.instanceId !== b.instanceId && exchangeRelationHolds(g, a, b, e.relation!);
+    });
+    if (!ok) return false;
+  }
+  return true;
+}
+
+function assignAbilityTargets(g: GameState, instance: CardInstance, specs: TargetSpec[], effects?: SpellEffects): boolean {
   const ability = instance.ability!;
   if (specs.length === 0) {
     instance.targets = [];
@@ -2773,7 +2792,7 @@ function assignAbilityTargets(g: GameState, instance: CardInstance, specs: Targe
     choices[i] = [choices[i]![Math.floor(r.value * choices[i]!.length)]!];
   }
   const required = requiredTargets(specs);
-  if (choices.slice(0, required).some((c) => c.length === 0)) {
+  if (choices.slice(0, required).some((c) => c.length === 0) || !exchangePairLegal(g, effects, (i) => choices[i] ?? [])) {
     g.stack = g.stack.filter((id) => id !== instance.instanceId);
     delete g.cards[instance.instanceId];
     return false;

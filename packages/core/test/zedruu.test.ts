@@ -509,17 +509,10 @@ describe("Deck Zedruu : échanges de contrôle sous condition", () => {
     g = endTurn(g, "p1");
     g = endTurn(g, "p2");
     g = resolveAll(g);
-    let trigger = g.stack.at(-1)!;
-    if (g.cards[trigger]!.ability?.needsTargets) {
-      g = act(g, "p1", { type: "chooseTargets", cardId: trigger, targets: [{ kind: "card", id: ring }, { kind: "card", id: big }] });
-      g = resolveAll(g);
-    }
-    trigger = g.stack.at(-1)!;
-    if (g.cards[trigger]?.ability?.awaitingDecision) g = act(g, "p1", { type: "decideOptional", cardId: trigger, accept: true });
-    g = resolveAll(g);
+    // 603.3d : le seul permanent adverse (valeur de mana 5) dépasse celle de chacun des miens : aucune paire légale, la capacité ne va pas sur la pile.
+    expect(g.stack.some((id) => g.cards[id]!.ability?.sourceName === "Puca's Mischief")).toBe(false);
     expect(g.cards[ring]!.controllerId).toBe("p1");
     expect(g.cards[big]!.controllerId).toBe("p2");
-    expect(g.log.some((l) => /n'a pas lieu/.test(l.message))).toBe(true);
     for (const name of ["Daring Thief", "Djinn of Infinite Deceits", "Modify Memory", "Role Reversal", "Puca's Mischief"]) {
       expect(cardSupport(real(name)).level, name).toBe("full");
     }
