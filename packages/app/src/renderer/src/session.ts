@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import {
   decodeJoinCode,
   GameClient,
+  type ClockState,
   websocketUrl,
   type GameAction,
   type GameView,
@@ -32,6 +33,8 @@ export interface SessionState {
   lobby: LobbyState | null;
   view: GameView | null;
   host: HostInfo | null;
+  /** Chrono de réflexion (absent : pas de chrono). `receivedAt` : heure locale de réception. */
+  clock: (ClockState & { receivedAt: number }) | null;
   chat: ChatLine[];
   toasts: Toast[];
 }
@@ -45,6 +48,7 @@ const initial: SessionState = {
   lobby: null,
   view: null,
   host: null,
+  clock: null,
   chat: [],
   toasts: [],
 };
@@ -121,7 +125,7 @@ class Session {
     const client = new GameClient({ url, name, ...extra, ...(app ? { app } : {}) });
     this.client = client;
     this.rawView = null;
-    this.set({ connecting: true, chat: [], view: null, lobby: null });
+    this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null });
 
     client.on("welcome", (w) => {
       storage.setSession({ url, token: w.token, name, isHost: w.isHost });
@@ -134,6 +138,7 @@ class Session {
       this.rawView = view;
       this.set({ view: localizer.apply(view), screen: "game" });
     });
+    client.on("clock", (clock) => this.set({ clock }));
     client.on("chat", (c) => this.set({ chat: [...this.state.chat.slice(-199), c] }));
     client.on("error", (e) => {
       this.toast(e.message);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from "@magic-trims/core";
 import { GameHost, type HostSnapshot } from "../src/game-host.js";
 import { fakeDeck } from "./helpers.js";
@@ -288,5 +288,90 @@ describe("bots", () => {
     const { conns } = setup(2);
     conns[1]!.send({ type: "addBot", deck: fakeDeck("Bot") });
     expect(conns[1]!.last("error").message).toMatch(/Seul l'hôte/);
+  });
+});
+
+describe("chrono de réflexion", () => {
+  afterEach(() => vi.useRealTimers());
+
+  function timed(seconds: number | undefined) {
+    vi.useFakeTimers();
+    const s = setup(3);
+    s.conns.forEach((c, i) => c.send({ type: "setDeck", deck: fakeDeck(`P${i}`) }));
+    if (seconds !== undefined) s.conns[0]!.send({ type: "configure", config: { mode: "freeForAll", turnTimerSeconds: seconds } });
+    s.conns[0]!.send({ type: "start" });
+    return s;
+  }
+
+  const clocks = (c: Conn) => c.received.filter((m) => m.type === "clock");
+
+  it("est désactivé par défaut : aucun message de chrono", () => {
+    const s = timed(undefined);
+    vi.advanceTimersByTime(3_600_000);
+    expect(s.conns.flatMap(clocks)).toEqual([]);
+    expect(Object.values(s.host.state!.players).every((p) => p.handKept === false)).toBe(true);
+  });
+
+  it("refuse une durée invalide", () => {
+    const s = setup(2);
+    s.conns[0]!.send({ type: "configure", config: { mode: "freeForAll", turnTimerSeconds: 3 } });
+    expect(s.conns[0]!.last("error").message).toMatch(/Chrono/);
+    s.conns[0]!.send({ type: "configure", config: { mode: "freeForAll", turnTimerSeconds: 45 } });
+    expect(s.conns[0]!.last("lobby").lobby.config.turnTimerSeconds).toBe(45);
+  });
+
+  it("annonce à tous les joueurs attendus, puis garde les mains à l'échéance", () => {
+    const s = timed(30);
+    const clock = s.conns[1]!.last("clock").clock!;
+    expect(clock.totalMs).toBe(30_000);
+    expect(clock.waiting).toHaveLength(3);
+    vi.advanceTimersByTime(29_000);
+    expect(Object.values(s.host.state!.players).every((p) => p.handKept === false)).toBe(true);
+    vi.advanceTimersByTime(1_500);
+    expect(Object.values(s.host.state!.players).every((p) => p.handKept)).toBe(true);
+    expect(s.host.state!.log.some((e) => /Temps de réflexion écoulé/.test(e.message))).toBe(true);
+  });
+
+  it("passe le tour du joueur actif, puis attend ceux qui peuvent répondre", () => {
+    const s = timed(20);
+    for (const c of s.conns) c.send({ type: "action", action: { type: "keepHand" } });
+    const first = s.host.state!.turn.activePlayerId;
+    expect(s.conns[0]!.last("clock").clock!.waiting).toEqual([first]);
+    vi.advanceTimersByTime(20_500);
+    // Le joueur actif a passé : la priorité va à un autre joueur, qui a son propre chrono.
+    const holder = s.host.state!.priority!.playerId;
+    expect(holder).not.toBe(first);
+    expect(s.conns[0]!.last("clock").clock!.waiting).toEqual([holder]);
+    expect(s.conns[0]!.last("clock").clock!.remainingMs).toBe(20_000);
+    // Les autres laissent aussi passer le temps : la partie avance toute seule d'étape en étape.
+    vi.advanceTimersByTime(20_500 * 4);
+    expect(s.host.state!.turn.step).not.toBe("upkeep");
+  });
+
+  it("repart de zéro quand le joueur attendu agit, pas quand un autre agit", () => {
+    const s = timed(20);
+    for (const c of s.conns) c.send({ type: "action", action: { type: "keepHand" } });
+    const active = s.host.state!.turn.activePlayerId;
+    const i = s.welcomes.findIndex((w) => w.playerId === active);
+    const other = s.conns[(i + 1) % 3]!;
+    vi.advanceTimersByTime(15_000);
+    const before = clocks(s.conns[0]!).length;
+    other.send({ type: "action", action: { type: "draw", count: 1 } });
+    expect(clocks(s.conns[0]!).length).toBe(before);
+    s.conns[i]!.send({ type: "action", action: { type: "draw", count: 1 } });
+    expect(s.conns[0]!.last("clock").clock!.remainingMs).toBe(20_000);
+  });
+
+  it("n'attend pas un bot et s'arrête quand la partie est finie", () => {
+    vi.useFakeTimers();
+    const host = new GameHost({ hostKey: "secret", seed: 3, botDelayMs: null });
+    const a = new Conn(host, "a");
+    a.hello("Alice", { hostKey: "secret" });
+    a.send({ type: "setDeck", deck: fakeDeck("A") });
+    a.send({ type: "addBot", deck: fakeDeck("B") });
+    a.send({ type: "configure", config: { mode: "freeForAll", turnTimerSeconds: 30 } });
+    a.send({ type: "start" });
+    // Le bot garde seul sa main : seule Alice est attendue.
+    expect(a.last("clock").clock!.waiting).toEqual([a.last("welcome").playerId]);
   });
 });

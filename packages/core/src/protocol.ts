@@ -1,4 +1,5 @@
 import type { GameAction } from "./actions.js";
+import type { ClockState } from "./clock.js";
 import type { DeckIssue } from "./deck/validate.js";
 import type { ResolvedDeck } from "./deck/resolve.js";
 import type { CardData, GameModeType, GameSettings, PlayerId } from "./types.js";
@@ -65,6 +66,11 @@ export interface LobbyConfig {
   settings?: Partial<GameSettings>;
   /** Accepter les decks non légaux pour le mode (vrai par défaut, entre amis). */
   allowIllegalDecks?: boolean;
+  /**
+   * Chrono de réflexion : secondes accordées pour chaque décision (priorité,
+   * choix…). Absent ou 0 : pas de chrono. Voir `isValidTurnTimer`.
+   */
+  turnTimerSeconds?: number;
 }
 
 export interface LobbyState {
@@ -110,6 +116,8 @@ export type ServerMessage =
    * garde les précédentes en cache.
    */
   | { type: "state"; view: GameView }
+  /** Chrono de réflexion : `null` quand il est arrêté (pas de chrono, partie finie). */
+  | { type: "clock"; clock: ClockState | null }
   | { type: "actionResult"; requestId?: string; ok: boolean; error?: string }
   | { type: "chat"; fromId: PlayerId; fromName: string; text: string; at: number }
   /** `fatal` : la connexion va être fermée (refus, exclusion…). */

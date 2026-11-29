@@ -2,6 +2,10 @@ import { randomBytes, randomUUID } from "node:crypto";
 import {
   applyAction,
   chooseBotAction,
+  isValidTurnTimer,
+  playersOnClock,
+  timeoutAction,
+  type ClockState,
   createGame,
   evaluateOutcome,
   formatForMode,
@@ -89,6 +93,10 @@ export class GameHost {
   /** Cartes dont les données ont déjà été envoyées, par joueur. */
   private readonly sentCards = new Map<PlayerId, Set<string>>();
   private botTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Chrono de réflexion : échéance (heure de l'hôte) et joueurs attendus. */
+  private clockTimer: ReturnType<typeof setTimeout> | null = null;
+  private deadline: number | null = null;
+  private waiting: PlayerId[] = [];
 
   constructor(private readonly options: GameHostOptions) {
     this.hostKey = options.hostKey;
@@ -103,6 +111,7 @@ export class GameHost {
     host.planarDeck = snapshot.planarDeck;
     host.game = snapshot.game ? upgradeGame(snapshot.game) : snapshot.game;
     host.scheduleBots();
+    host.updateClock(null);
     return host;
   }
 
@@ -229,6 +238,7 @@ export class GameHost {
     conn.send({ type: "welcome", playerId: player.id, token: player.token, isHost: player.isHost });
     this.broadcastLobby();
     if (this.game) this.sendState(player);
+    if (this.deadline !== null) this.sendTo(player, { type: "clock", clock: this.clockState() });
     this.changed();
   }
 
@@ -248,6 +258,9 @@ export class GameHost {
     this.assertHost(player);
     this.assertLobby();
     if (!config || !(config.mode in GAME_MODES)) throw new HostError("Mode de jeu inconnu.");
+    if (config.turnTimerSeconds !== undefined && !isValidTurnTimer(config.turnTimerSeconds)) {
+      throw new HostError("Chrono de réflexion invalide.");
+    }
     this.config = structuredClone(config);
     if (planarDeck !== undefined) {
       if (!Array.isArray(planarDeck) || planarDeck.length > 200) throw new HostError("Pioche de plans invalide.");
@@ -301,6 +314,7 @@ export class GameHost {
     this.broadcastState();
     this.changed();
     this.scheduleBots();
+    this.updateClock(null);
   }
 
   private addBot(player: HostedPlayer, deck: ResolvedDeck): void {
@@ -338,6 +352,7 @@ export class GameHost {
       this.game = result.state;
       this.broadcastState();
       this.changed();
+      this.updateClock(bot.id);
       return true;
     }
     return false;
@@ -356,6 +371,78 @@ export class GameHost {
   stopBots(): void {
     if (this.botTimer) clearTimeout(this.botTimer);
     this.botTimer = null;
+    if (this.clockTimer) clearTimeout(this.clockTimer);
+    this.clockTimer = null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Chrono de réflexion
+
+  private get timerMs(): number {
+    return (this.config.turnTimerSeconds ?? 0) * 1000;
+  }
+
+  /**
+   * Recalcule qui la partie attend après un changement. L'échéance repart de
+   * zéro quand les joueurs attendus changent ou quand l'un d'eux vient d'agir
+   * (`actorId`) : agir hors de son tour ne gagne donc pas de temps.
+   */
+  private updateClock(actorId: PlayerId | null): void {
+    const game = this.game;
+    const active = this.timerMs > 0 && game !== null && !evaluateOutcome(game).winners;
+    const waiting = active ? playersOnClock(game, (id) => this.player(id)?.isBot === true) : [];
+    if (waiting.length === 0) {
+      const wasRunning = this.deadline !== null;
+      this.deadline = null;
+      this.waiting = [];
+      if (this.clockTimer) clearTimeout(this.clockTimer);
+      this.clockTimer = null;
+      if (wasRunning) this.broadcast({ type: "clock", clock: null });
+      return;
+    }
+    const same = waiting.length === this.waiting.length && waiting.every((id, i) => id === this.waiting[i]);
+    const reset = this.deadline === null || !same || (actorId !== null && this.waiting.includes(actorId));
+    this.waiting = waiting;
+    if (!reset) return;
+    this.deadline = Date.now() + this.timerMs;
+    if (this.clockTimer) clearTimeout(this.clockTimer);
+    this.clockTimer = setTimeout(() => this.expire(), this.timerMs);
+    this.broadcastClock();
+  }
+
+  private clockState(): ClockState | null {
+    if (this.deadline === null) return null;
+    return { totalMs: this.timerMs, remainingMs: Math.max(0, this.deadline - Date.now()), waiting: [...this.waiting] };
+  }
+
+  private broadcastClock(): void {
+    this.broadcast({ type: "clock", clock: this.clockState() });
+  }
+
+  /** Temps écoulé : chaque joueur attendu subit l'action par défaut. */
+  private expire(): void {
+    this.clockTimer = null;
+    if (!this.game || this.deadline === null) return;
+    for (const id of [...this.waiting]) {
+      const game = this.game;
+      const action = timeoutAction(game, id);
+      if (!action) continue;
+      const name = this.player(id)?.name ?? "Un joueur";
+      let result = applyAction(game, { actorId: id, action });
+      // Passer le tour refusé (étape qui ne s'y prête pas) : on avance simplement d'une étape.
+      if (!result.ok && action.type === "passTurn") result = applyAction(game, { actorId: id, action: { type: "nextStep" } });
+      if (!result.ok) continue;
+      this.game = result.state;
+      const seq = (this.game.log[this.game.log.length - 1]?.seq ?? 0) + 1;
+      this.game.log.push({ seq, actorId: null, message: `Temps de réflexion écoulé pour ${name} : action par défaut.` });
+    }
+    this.broadcastState();
+    this.changed();
+    // Échéance neuve même si personne n'a pu agir : on ne reboucle pas dans la foulée.
+    this.waiting = [];
+    this.deadline = null;
+    this.updateClock(null);
+    this.scheduleBots();
   }
 
   private kick(player: HostedPlayer, targetId: PlayerId): void {
@@ -406,6 +493,7 @@ export class GameHost {
     this.broadcastState();
     this.changed();
     this.scheduleBots();
+    this.updateClock(player.id);
   }
 
   // -------------------------------------------------------------------------

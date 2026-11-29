@@ -1976,3 +1976,43 @@ textarea:focus {
   stroke-dasharray: 8 5;
   filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8));
 }
+
+/* Chrono de réflexion : pastille flottante, hors de la mise en page. */
+.turn-clock {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.9);
+  border: 1px solid var(--border, #444);
+  pointer-events: none;
+  font-size: 13px;
+}
+.turn-clock-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 16px;
+}
+.turn-clock.mine {
+  border-color: var(--accent);
+}
+.turn-clock.warning {
+  background: #7a4d00;
+  border-color: #ffb020;
+}
+.turn-clock.urgent {
+  background: #8a1c1c;
+  border-color: #ff5a5a;
+  animation: turn-clock-pulse 0.6s ease-in-out infinite alternate;
+}
+@keyframes turn-clock-pulse {
+  to {
+    opacity: 0.6;
+  }
+}

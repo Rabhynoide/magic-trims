@@ -31,6 +31,65 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   if (me.handKept === false) return { type: "keepHand" };
   if (playersChoosingOpeningHand(g).length > 0) return null;
 
+  const decision = stackDecision(g, botId);
+  if (decision) return decision;
+
+  // Le bot ne répond jamais : il passe la priorité (pile non vide, ou avant
+  // qu'un autre joueur avance dans son tour) et attend sinon.
+  if (g.priority) {
+    const holder = g.priority.playerId;
+    if (holder === botId || (g.settings.sharedTurns && areTeammates(g, holder, botId))) {
+      return { type: "passPriority" };
+    }
+    return null;
+  }
+
+  if (mustDeclareBlockers(g, botId)) return { type: "declareBlockers", blocks: chooseBlocks(g, botId) };
+  if (!isActivePlayer(g, botId)) return null;
+
+  // Tant que d'autres joueurs doivent finir leur mulligan ou bloquer, on attend.
+  if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return null;
+  if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;
+
+  switch (g.turn.step) {
+    case "main1":
+    case "main2": {
+      const play = firstValid(g, botId, mainPhaseCandidates(g, botId));
+      if (play) return play;
+      const crew = g.turn.step === "main1" ? crewAction(g, botId) : null;
+      if (crew) return crew;
+      return { type: "nextStep", to: g.turn.step === "main1" ? "declareAttackers" : "cleanup" };
+    }
+    case "declareAttackers":
+      if (g.combat && !g.combat.attackersDeclared) {
+        return { type: "declareAttackers", attackers: chooseAttacks(g, botId) };
+      }
+      return { type: "nextStep" };
+    case "cleanup": {
+      const excess = handSizeDiscards(g, botId);
+      if (excess > 0) {
+        // Défausse : d'abord les cartes les plus chères.
+        const worst = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a)).slice(0, excess);
+        return { type: "discardToHandSize", cardIds: worst };
+      }
+      // Actions du tour manuelles : le bot se défausse quand même.
+      if (me.zones.hand.length > MAX_HAND_SIZE && !hasNoMaxHandSize(g, botId)) {
+        const worst = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a))[0]!;
+        return { type: "moveCard", cardId: worst, to: "graveyard" };
+      }
+      return { type: "passTurn" };
+    }
+    default:
+      return { type: "nextStep" };
+  }
+}
+
+/**
+ * Les choix en attente sur la pile pour ce joueur (cibles, « peut », cartes à
+ * choisir, modes, regard) : la réponse la plus simple. Sert au bot et au chrono
+ * de réflexion (réponse par défaut quand le temps est écoulé).
+ */
+export function stackDecision(g: GameState, botId: PlayerId): GameAction | null {
   // Ses capacités déclenchées qui attendent des cibles : un adversaire de préférence.
   const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && c.controllerId === botId);
   if (waiting) {
@@ -83,55 +142,7 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   if (scrying) {
     return { type: "scry", cardId: scrying.instanceId, top: g.players[botId]!.zones.library.slice(0, scrying.scry!.count), bottom: [] };
   }
-
-  // Le bot ne répond jamais : il passe la priorité (pile non vide, ou avant
-  // qu'un autre joueur avance dans son tour) et attend sinon.
-  if (g.priority) {
-    const holder = g.priority.playerId;
-    if (holder === botId || (g.settings.sharedTurns && areTeammates(g, holder, botId))) {
-      return { type: "passPriority" };
-    }
-    return null;
-  }
-
-  if (mustDeclareBlockers(g, botId)) return { type: "declareBlockers", blocks: chooseBlocks(g, botId) };
-  if (!isActivePlayer(g, botId)) return null;
-
-  // Tant que d'autres joueurs doivent finir leur mulligan ou bloquer, on attend.
-  if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return null;
-  if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;
-
-  switch (g.turn.step) {
-    case "main1":
-    case "main2": {
-      const play = firstValid(g, botId, mainPhaseCandidates(g, botId));
-      if (play) return play;
-      const crew = g.turn.step === "main1" ? crewAction(g, botId) : null;
-      if (crew) return crew;
-      return { type: "nextStep", to: g.turn.step === "main1" ? "declareAttackers" : "cleanup" };
-    }
-    case "declareAttackers":
-      if (g.combat && !g.combat.attackersDeclared) {
-        return { type: "declareAttackers", attackers: chooseAttacks(g, botId) };
-      }
-      return { type: "nextStep" };
-    case "cleanup": {
-      const excess = handSizeDiscards(g, botId);
-      if (excess > 0) {
-        // Défausse : d'abord les cartes les plus chères.
-        const worst = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a)).slice(0, excess);
-        return { type: "discardToHandSize", cardIds: worst };
-      }
-      // Actions du tour manuelles : le bot se défausse quand même.
-      if (me.zones.hand.length > MAX_HAND_SIZE && !hasNoMaxHandSize(g, botId)) {
-        const worst = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a))[0]!;
-        return { type: "moveCard", cardId: worst, to: "graveyard" };
-      }
-      return { type: "passTurn" };
-    }
-    default:
-      return { type: "nextStep" };
-  }
+  return null;
 }
 
 /**
@@ -246,7 +257,7 @@ function defendingSide(g: GameState, playerId: PlayerId): PlayerId[] {
   return g.settings.sharedTurns ? teamOf(g, playerId) : [playerId];
 }
 
-function mustDeclareBlockers(g: GameState, botId: PlayerId): boolean {
+export function mustDeclareBlockers(g: GameState, botId: PlayerId): boolean {
   const combat = g.combat;
   if (!combat || g.turn.step !== "declareBlockers" || combat.blocksDeclared.includes(botId)) return false;
   return Object.entries(combat.attackers).some(
@@ -254,7 +265,7 @@ function mustDeclareBlockers(g: GameState, botId: PlayerId): boolean {
   );
 }
 
-function waitingForBlockers(g: GameState): boolean {
+export function waitingForBlockers(g: GameState): boolean {
   const combat = g.combat;
   if (!combat) return false;
   return Object.entries(combat.attackers).some(

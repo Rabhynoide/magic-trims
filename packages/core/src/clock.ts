@@ -1,0 +1,81 @@
+/**
+ * Chrono de réflexion (option de partie, désactivée par défaut).
+ *
+ * Les règles de Magic ne fixent aucun temps de réflexion hors tournoi : c'est
+ * une option entre amis. L'hôte fait autorité : il compte le temps, prévient
+ * tout le monde, et à l'échéance joue à la place du joueur attendu l'action
+ * la plus neutre (passer la priorité, ne pas attaquer ni bloquer, garder sa
+ * main…), jamais une action qui révélerait ou ferait gagner quoi que ce soit.
+ */
+import type { GameAction } from "./actions.js";
+import { mustDeclareBlockers, stackDecision, waitingForBlockers } from "./bot.js";
+import { areTeammates, isActivePlayer, playersChoosingOpeningHand } from "./modes.js";
+import { handSizeDiscards } from "./reducer.js";
+import type { GameState, PlayerId } from "./types.js";
+
+/** Valeurs acceptées pour le chrono, en secondes (0 : pas de chrono). */
+export const MIN_TURN_TIMER_SECONDS = 10;
+export const MAX_TURN_TIMER_SECONDS = 600;
+/** Le chrono prévient les joueurs quand il reste ce temps (secondes). */
+export const TURN_TIMER_WARNING_SECONDS = 10;
+
+/** Le chrono de réflexion tel que le client le reçoit. */
+export interface ClockState {
+  /** Durée accordée pour une décision, en millisecondes. */
+  totalMs: number;
+  /** Temps restant au moment de l'envoi, en millisecondes (le client compte à partir de sa réception). */
+  remainingMs: number;
+  /** Joueurs que la partie attend. */
+  waiting: PlayerId[];
+}
+
+export function isValidTurnTimer(seconds: unknown): seconds is number {
+  return (
+    typeof seconds === "number" &&
+    Number.isInteger(seconds) &&
+    (seconds === 0 || (seconds >= MIN_TURN_TIMER_SECONDS && seconds <= MAX_TURN_TIMER_SECONDS))
+  );
+}
+
+/**
+ * Ce que le moteur ferait à la place d'un joueur dont le temps est écoulé,
+ * ou `null` si la partie n'attend rien de lui pour l'instant.
+ */
+export function timeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
+  const me = g.players[playerId];
+  if (!me || me.hasConceded || me.lostReason) return null;
+
+  // Mains de départ : on garde ; après un mulligan, les dernières cartes au-dessous.
+  if (me.mulliganBottom > 0) return { type: "bottomMulligan", cardIds: me.zones.hand.slice(-me.mulliganBottom) };
+  if (me.handKept === false) return { type: "keepHand" };
+  if (playersChoosingOpeningHand(g).length > 0) return null;
+
+  const decision = stackDecision(g, playerId);
+  if (decision) return decision;
+
+  if (g.priority) {
+    const holder = g.priority.playerId;
+    const holds = holder === playerId || (g.settings.sharedTurns && areTeammates(g, holder, playerId));
+    return holds ? { type: "passPriority" } : null;
+  }
+
+  if (mustDeclareBlockers(g, playerId)) return { type: "declareBlockers", blocks: [] };
+  if (!isActivePlayer(g, playerId)) return null;
+  if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return null;
+  if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;
+
+  if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared) {
+    return { type: "declareAttackers", attackers: [] };
+  }
+  if (g.turn.step === "cleanup") {
+    const excess = handSizeDiscards(g, playerId);
+    if (excess > 0) return { type: "discardToHandSize", cardIds: me.zones.hand.slice(-excess) };
+  }
+  // Le joueur actif qui n'agit plus : il passe son tour.
+  return { type: "passTurn" };
+}
+
+/** Les joueurs que la partie attend (les bots jouent seuls : ils ne comptent pas). */
+export function playersOnClock(g: GameState, isBot: (id: PlayerId) => boolean): PlayerId[] {
+  return g.turnOrder.filter((id) => !isBot(id) && timeoutAction(g, id) !== null);
+}
