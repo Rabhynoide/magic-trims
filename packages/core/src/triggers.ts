@@ -26,13 +26,16 @@ export type TriggerEvent =
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
   | { type: "dies"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[] }
   /** `nth` : combientième carte piochée par ce joueur ce tour-ci. */
-  | { type: "draw"; playerId: PlayerId; nth?: number }
+  /** `drawStepNth` : combientième carte piochée pendant l'étape de pioche (absent hors de cette étape). */
+  | { type: "draw"; playerId: PlayerId; nth?: number; drawStepNth?: number }
   | { type: "lifeGain"; playerId: PlayerId; amount: number }
   | { type: "lifeLoss"; playerId: PlayerId; amount: number }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
+  /** Des blessures sont infligées à un joueur (toute source, combat compris) : Sower of Discord. */
+  | { type: "playerDamaged"; playerId: PlayerId; amount: number }
   | { type: "step"; step: TurnStep; playerId: PlayerId }
   | { type: "landPlayed"; playerId: PlayerId; cardId?: CardInstanceId }
   /** `spell` : ce qu'on sait du sort (couleurs, valeur de mana, d'où il est lancé). */
@@ -94,6 +97,8 @@ export type TriggerEvent =
 type Whose = "you" | "opponent" | "any";
 
 export type TriggerCondition =
+  /** Sower of Discord : « damage is dealt to one of the chosen players ». */
+  | { on: "playerDamaged"; chosen: true }
   /** `ifCast` : « When ~ enters, if it was cast, … » (Wedding Ring). */
   /**
    * `legendary`, `nontoken`, `token` : « another legendary permanent » (Yoshimaru), « a nontoken creature » (The Great Henge) ;
@@ -129,7 +134,7 @@ export type TriggerCondition =
   /** `nth` : « draw your second card each turn ». */
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
-  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean }
+  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
@@ -483,6 +488,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     };
   }
   if ((m = /^(you|an opponent|a player) draws? a card$/i.exec(t))) return { on: "draw", whose: whose(m[1]!)! };
+  if ((m = /^(an opponent|a player) draws? a card except the first one they draw in each of their draw steps$/i.exec(t))) {
+    return { on: "draw", whose: whose(m[1]!)!, exceptFirstInDrawStep: true };
+  }
   if ((m = /^(you|an opponent|a player) draws? (?:your|their|his or her) (second|third) card each turn$/i.exec(t))) {
     return { on: "draw", whose: whose(m[1]!)!, nth: m[2]!.toLowerCase() === "second" ? 2 : 3 };
   }
@@ -490,6 +498,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|an opponent|a player) loses? life$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)! };
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
+  if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
     return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
@@ -604,6 +613,13 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
 export function parseTriggerConditions(text: string): TriggerCondition[] | null {
   const single = parseTriggerCondition(text);
   if (single) return [single];
+  // Orcish Bowmasters : « ~ enters and whenever an opponent draws a card except … ».
+  const entersAnd = /^~ enters and whenever (.+)$/i.exec(text.trim());
+  if (entersAnd) {
+    const a = parseTriggerCondition("~ enters");
+    const b = parseTriggerCondition(entersAnd[1]!);
+    if (a && b) return [a, b];
+  }
   const both = /^(you|an opponent|a player) (plays? an? (?:legendary )?land) or (casts? .+)$/i.exec(text.trim());
   if (both) {
     const a = parseTriggerCondition(`${both[1]} ${both[2]}`);
@@ -1171,6 +1187,7 @@ export function conditionMatches(
   // Wedding Ring : « an opponent who controls an artifact named ~ draws a card during their turn ».
   if ((c.on === "draw" || c.on === "lifeGain") && (event.type === "draw" || event.type === "lifeGain")) {
     if (c.theirTurn && !isActivePlayer(g, event.playerId)) return false;
+    if (c.exceptFirstInDrawStep && event.type === "draw" && event.drawStepNth === 1) return false;
     if (c.controlsSameName) {
       const name = g.cardData[g.cards[source.instanceId]?.cardId ?? ""]?.name;
       const controls = g.players[event.playerId]?.zones.battlefield.some((id) => g.cardData[g.cards[id]!.cardId]?.name === name);
@@ -1329,6 +1346,8 @@ export function conditionMatches(
       if (c.to && !c.to.includes(event.to)) return false;
       if (c.enchanted) return Boolean(event.auras?.some((a) => a.cardId === source.instanceId));
       return event.cardId === source.instanceId;
+    case "playerDamaged":
+      return c.on === "playerDamaged" && Boolean(g.cards[source.instanceId]?.chosenPlayers?.includes(event.playerId));
     case "landPlayed": {
       if (c.on !== "landPlayed") return false;
       if (c.legendary) {

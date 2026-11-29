@@ -344,6 +344,14 @@ type EffectBase =
   | { type: "mana"; mana: string[]; persist?: boolean }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
   | { type: "counterSelf"; kind: string; count: number }
+  /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
+  | { type: "castExiledFree"; maxMv: number }
+  /** Beseech the Mirror : « put the exiled card into your hand if it wasn't cast this way ». */
+  | { type: "exiledToHandUnlessCast" }
+  /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
+  | { type: "otherChosenLoses" }
+  /** Amass (701.47) : « amass Orcs 1 » (Orcish Bowmasters) : une Armée reçoit N marqueurs +1/+1 et devient du sous-type donné. */
+  | { type: "amass"; subtype: string; count: number }
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
   | { type: "manaAny"; count: number | "greatestPower" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
@@ -785,7 +793,7 @@ const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red:
 const CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
 
 /** Phrases sans effet de jeu à appliquer (rappels, précisions). */
-const HARMLESS = [/^rebound\.?$/i, /^improvise\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
+const HARMLESS = [/^bargain\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
 
 
 /**
@@ -1304,6 +1312,14 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|\\w+) counters? on ~$`, "i").exec(s))) {
     return [{ type: "counterSelf", kind: counterKind(m[2]!), count: amount(m[1]!) as number }];
+  }
+  if ((m = /^if ~ was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is (\w+) or less$/i.exec(s)) && (/^\d+$/.test(m[1]!) || NUMBER_WORDS[m[1]!.toLowerCase()] !== undefined)) {
+    return [{ type: "castExiledFree", maxMv: /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : NUMBER_WORDS[m[1]!.toLowerCase()]! }];
+  }
+  if (/^put the exiled card into your hand if it wasn't cast this way$/i.test(s)) return [{ type: "exiledToHandUnlessCast" }];
+  if (/^the other chosen player also loses that much life$/i.test(s)) return [{ type: "otherChosenLoses" }];
+  if ((m = /^(?:then )?amass (\w+?)s? (\d+)$/i.exec(s))) {
+    return [{ type: "amass", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), count: parseInt(m[2]!, 10) }];
   }
   if ((m = /^~ deals damage to you equal to the number of (\w+) counters on it$/i.exec(s))) {
     return [{ type: "selfCounterDamage", kind: counterKind(m[1]!) }];

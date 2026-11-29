@@ -20,6 +20,8 @@ export type StaticAbility =
   | { kind: "opponentsCantGainLife" }
   /** Bloodletter of Aclazotz : « If an opponent would lose life during your turn, they lose twice that much life instead. » (614.1) */
   | { kind: "opponentsLoseDoubleLife" }
+  /** Opposition Agent : vous contrôlez vos adversaires pendant leurs recherches ; ils exilent les cartes trouvées (jouables par vous, mana de toute couleur). */
+  | { kind: "searchHijack" }
   /**
    * « This creature can't block. », « ~ can't attack or block » (appliqué par le combat). `unless` : Bast, « ~ can't
    * attack or block unless you control three or more creatures ». Sans `attack` ni `block` : une phrase sans effet
@@ -72,6 +74,8 @@ export type StaticAbility =
    */
   | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec }
   /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
+  /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
+  | { kind: "choosePlayers"; count: number }
   | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[] }
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
   | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G" }
@@ -633,6 +637,8 @@ export function parseStaticLine(line: string): StaticAbility | null {
     return { kind: "attackTax", amount: parseInt(m[1]!, 10) };
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
+  if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
+  if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
   if (/^if an opponent would lose life during your turn, they lose twice that much life instead$/i.test(l)) return { kind: "opponentsLoseDoubleLife" };
   if (/^if a source would deal damage to you, it deals double that damage to you instead$/i.test(l)) return { kind: "doubleDamage", self: false };
   if (/^if a source would deal damage to ~, it deals double that damage to ~ instead$/i.test(l)) return { kind: "doubleDamage", self: true };
@@ -696,6 +702,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", entering: true };
   }
+  if (/^as ~ enters, choose two players$/i.test(l)) return { kind: "choosePlayers", count: 2 };
   if (/^as ~ enters, choose a creature type$/i.test(l)) return { kind: "chooseType", what: "creature" };
   // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » (les lignes des modes sont lues à part).
   if ((m = /^As ~ enters, choose ([A-Z][a-z]+) or ([A-Z][a-z]+)\.?(?: •.*)?$/.exec(l))) return { kind: "chooseType", what: "option", options: [m[1]!, m[2]!] };
@@ -1312,6 +1319,18 @@ export function lifeLossMultiplier(g: GameState, playerId: PlayerId): number {
   return n;
 }
 
+/** Opposition Agent : le joueur qui contrôle `searcherId` pendant sa recherche (un adversaire qui contrôle l'Agent), s'il y en a un. */
+export function searchHijacker(g: GameState, searcherId: PlayerId): PlayerId | undefined {
+  for (const pid of g.turnOrder) {
+    if (pid === searcherId || g.players[pid]!.hasConceded || areTeammates(g, pid, searcherId)) continue;
+    for (const id of g.players[pid]!.zones.battlefield) {
+      const c = g.cards[id]!;
+      if (!c.faceDown && staticsOf(g, c).some((s) => s.kind === "searchHijack")) return pid;
+    }
+  }
+  return undefined;
+}
+
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
 export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): number {
   return costReductions(g, playerId, spell).generic;
@@ -1452,6 +1471,12 @@ export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creatu
   if (data && /\b(Instant|Sorcery)\b/.test(face?.typeLine ?? data.typeLine) && /^Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";
   const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType");
   return s && s.kind === "chooseType" ? s.what : null;
+}
+
+/** Nombre de joueurs à choisir en arrivant (« As ~ enters, choose two players »), ou 0. */
+export function choosePlayersOf(data: CardData | undefined, faceIndex = 0): number {
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "choosePlayers");
+  return s && s.kind === "choosePlayers" ? s.count : 0;
 }
 
 /** Les choix nommés proposés en arrivant (« choose Mirran or Phyrexian »), ou `null`. */
