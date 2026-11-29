@@ -93,7 +93,8 @@ class Session {
     if (!api) return this.toast("L'hébergement n'est possible que dans l'appli Windows.");
     this.set({ connecting: true });
     try {
-      const info = await api.startHost({ resume });
+      const central = storage.getCentral();
+      const info = await api.startHost({ resume, ...(central ? { central: { url: central.url, token: central.token } } : {}) });
       this.set({ host: info });
       await this.join(websocketUrl("127.0.0.1", info.port), name, { hostKey: info.hostKey });
     } catch (err) {

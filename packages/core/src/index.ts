@@ -35,3 +35,4 @@ export * from "./deck/prompt.js";
 export * from "./protocol.js";
 export * from "./client.js";
 export * from "./central.js";
+export * from "./history.js";

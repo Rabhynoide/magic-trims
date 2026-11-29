@@ -1,6 +1,6 @@
 # Serveur central (facultatif)
 
-Le serveur central sert à **partager des decks entre amis d'un même groupe**. Il est entièrement facultatif : sans lui (ou s'il est injoignable), l'appli fonctionne exactement comme avant. Les parties, elles, restent hébergées par un joueur depuis l'appli.
+Le serveur central sert à **partager des decks entre amis d'un même groupe** et à garder l'**historique des parties** du groupe. Il est entièrement facultatif : sans lui (ou s'il est injoignable), l'appli fonctionne exactement comme avant. Les parties, elles, restent hébergées par un joueur depuis l'appli.
 
 ## Choix faits
 
@@ -62,6 +62,16 @@ Accueil → **Groupe d'amis (facultatif)** : adresse du serveur et code du group
 - **Communauté** liste les decks partagés par le groupe, avec qui les a partagés ; **Copier** l'ajoute à tes decks pour le choisir au salon.
 - Si le serveur ne répond pas (5 secondes au plus), l'onglet Communauté l'indique ; rien d'autre ne change.
 
+## Historique des parties
+
+Onglet **Historique** de l'accueil : les parties terminées du groupe, avec date, durée, mode, nombre de tours, vainqueur, joueurs et commandants, et le décompte des victoires par joueur.
+
+- **Qui enregistre** : l'appli de l'hôte, quand elle est connectée au groupe au moment de lancer la partie, et seulement si la partie se termine avec un vainqueur (ou une égalité) et que **tous les joueurs sont de vrais joueurs** (aucun bot). Une partie envoyée deux fois ne crée pas de doublon.
+- **Serveur injoignable en fin de partie** : la partie attend dans `historique-en-attente.json` (dossier de données de l'appli) et repart à la prochaine ouverture de l'onglet Historique.
+- **Durée** : temps pendant lequel l'appli de l'hôte a fait tourner la partie (le temps où l'appli était fermée, entre deux reprises, ne compte pas).
+- **Journal de partie** : chaque partie garde un fichier de journal (bouton **Journal**, enregistré en `.json`) pour analyser un bug : version de l'appli, decks (listes de cartes), réglages et graine des mélanges, **toutes les actions reçues dans l'ordre (y compris les refusées, avec la raison)**, journal de partie complet et état final. Il est compressé (gzip) ; au-delà de 4 Mo compressés, l'état final puis les plus anciennes actions sont retirés (le fichier le dit dans `truncated`).
+- **Stockage** : tables `games` et `game_logs` du SQLite du Durable Object, créées toutes seules au premier démarrage après la mise à jour (aucun binding à ajouter). Le journal est découpé en morceaux de 1 Mo (une ligne SQLite de Cloudflare est limitée à 2 Mo). Une partie pèse en général quelques centaines de Ko.
+
 ## Essai local, sans Cloudflare
 
 ```sh
@@ -83,9 +93,12 @@ Toutes les réponses sont en JSON. Les routes marquées 🔒 demandent l'en-têt
 | GET 🔒 | `/api/decks` | Decks partagés du groupe. |
 | PUT 🔒 | `/api/decks/:id` `{ name, text, deck }` | Partage ou met à jour un de ses decks. |
 | DELETE 🔒 | `/api/decks/:id` | Retire un de ses decks. |
+| GET 🔒 | `/api/games` | Historique du groupe (résumés, plus récentes d'abord). |
+| PUT 🔒 | `/api/games/:id` `{ summary, log }` | Enregistre une partie terminée (`log` : JSON gzip en base64) ; sans effet si elle existe déjà. |
+| GET 🔒 | `/api/games/:id/log` | Journal d'une partie : `{ log }`. |
 | GET 🔑 | `/api/admin/groups` | Liste les groupes et leurs codes. |
 | POST 🔑 | `/api/admin/groups` `{ name }` | Crée un groupe. |
 
 ## Plus tard
 
-Les autres pistes de l'issue #23 s'ajouteront sur la même base : résultats de parties et statistiques, tournois, remontée des cartes non gérées par le moteur.
+Les autres pistes de l'issue #23 s'ajouteront sur la même base : tournois, remontée des cartes non gérées par le moteur.

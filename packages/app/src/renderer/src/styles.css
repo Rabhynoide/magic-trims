@@ -2133,3 +2133,20 @@ textarea:focus {
 .deck-card-support.manual {
   color: #f08070;
 }
+
+/* Onglet Historique des parties. */
+.home-tabs {
+  margin-bottom: 12px;
+}
+.history-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 8px 0;
+}
+.history-winner {
+  color: var(--accent-strong);
+}
+.history-table td {
+  vertical-align: top;
+}

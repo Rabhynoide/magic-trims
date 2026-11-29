@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from "@magic-trims/core";
-import { GameHost, type HostSnapshot } from "../src/game-host.js";
+import { GameHost, type GameReport, type HostSnapshot } from "../src/game-host.js";
+import { packGameLog, unpackGameLog } from "../src/game-log.js";
 import { fakeDeck } from "./helpers.js";
 
 /** Une fausse connexion qui garde les messages reçus. */
@@ -381,5 +382,84 @@ describe("chrono de réflexion", () => {
     a.send({ type: "start" });
     // Le bot garde seul sa main : seule Alice est attendue.
     expect(a.last("clock").clock!.waiting).toEqual([a.last("welcome").playerId]);
+  });
+});
+
+describe("historique des parties", () => {
+  function table(withBot = false) {
+    const reports: GameReport[] = [];
+    const host = new GameHost({
+      hostKey: "secret",
+      seed: 5,
+      botDelayMs: null,
+      app: { version: "0.1.50" },
+      onGameOver: (r) => reports.push(r),
+    });
+    const alice = new Conn(host, "a");
+    const bruno = new Conn(host, "b");
+    alice.hello("Alice", { hostKey: "secret" });
+    bruno.hello("Bruno");
+    alice.send({ type: "setDeck", deck: fakeDeck("Alice") });
+    if (withBot) alice.send({ type: "addBot", deck: fakeDeck("Bot") });
+    else bruno.send({ type: "setDeck", deck: fakeDeck("Bruno") });
+    alice.send({ type: "start" });
+    alice.send({ type: "action", action: { type: "keepHand" } });
+    bruno.send({ type: "action", action: { type: "keepHand" } });
+    return { host, alice, bruno, reports };
+  }
+
+  it("remet une seule fois le résultat et le journal d'une partie entre vrais joueurs", () => {
+    const { host, bruno, reports } = table();
+    expect(reports).toEqual([]);
+    bruno.send({ type: "action", action: { type: "concede" } });
+    expect(reports).toHaveLength(1);
+    const { summary, log } = reports[0]!;
+    expect(summary.winners).toEqual(["Alice"]);
+    expect(summary.players).toEqual([
+      { name: "Alice", commanders: ["Alice Commander"], winner: true },
+      { name: "Bruno", commanders: ["Bruno Commander"], winner: false, eliminated: "abandon" },
+    ]);
+    expect(summary.mode).toBe("freeForAll");
+    expect(summary.durationMs).toBeGreaterThanOrEqual(0);
+    expect(log.seed).toBe(5);
+    expect(log.hostApp).toEqual({ version: "0.1.50" });
+    expect(log.actions.map((a) => (a.action as { type: string }).type)).toEqual(["keepHand", "keepHand", "concede"]);
+    expect(log.players[0]!.deck.cards).toHaveLength(99);
+    expect(log.log.length).toBeGreaterThan(0);
+    expect(log.cardNames && Object.values(log.cardNames)).toContain("Alice Commander");
+    // La partie peut continuer à la main : pas de second envoi.
+    expect(host.state).not.toBeNull();
+    bruno.send({ type: "action", action: { type: "nextStep" } });
+    host.stepBots();
+    expect(reports).toHaveLength(1);
+    // Le journal fait l'aller-retour gzip + base64.
+    expect(unpackGameLog(packGameLog(log)).summary).toEqual(summary);
+  });
+
+  it("note aussi les actions refusées", () => {
+    const { host, bruno } = table();
+    bruno.send({ type: "action", action: { type: "castSpell", cardId: "inconnue" } });
+    bruno.send({ type: "action", action: { type: "concede" } });
+    const record = host.snapshot().record!;
+    expect(record.actions.some((a) => a.refused !== undefined)).toBe(true);
+  });
+
+  it("n'enregistre pas une partie où il y a un bot", () => {
+    const { alice, reports } = table(true);
+    alice.send({ type: "action", action: { type: "concede" } });
+    expect(reports).toEqual([]);
+  });
+
+  it("garde le journal et le temps de jeu quand la partie est reprise", () => {
+    const { host } = table();
+    const snapshot = JSON.parse(JSON.stringify(host.snapshot())) as HostSnapshot;
+    expect(snapshot.record!.actions).toHaveLength(2);
+    const reports: GameReport[] = [];
+    const restored = GameHost.restore(snapshot, { hostKey: "secret", botDelayMs: null, onGameOver: (r) => reports.push(r) });
+    const b = new Conn(restored, "b2");
+    b.hello("Bruno", { token: snapshot.players[1]!.token });
+    b.send({ type: "action", action: { type: "concede" } });
+    expect(reports[0]!.log.actions).toHaveLength(3);
+    expect(reports[0]!.log.seed).toBe(5);
   });
 });
