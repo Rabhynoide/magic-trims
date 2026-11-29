@@ -10,6 +10,7 @@ import {
   isManaType,
   manaOptions,
   manaOptionsDetailed,
+  type ManaOption,
   type ManaRestriction,
   grantedManaAbility,
   manaTapEffect,
@@ -7165,8 +7166,16 @@ function activateAbility(
 function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice: number): void {
   const mana = cardManaOptions(g, card)[choice];
   if (!mana) throw new ActionError("Choix de mana invalide.");
-  tapCard(g, card);
   const owner = g.players[card.controllerId]!;
+  // Capacité de mana avec effet supplémentaire (Ancient Tomb, terrains de douleur, terrains de l'Horizon) : appliqué à l'activation (605.3).
+  const detail = cardManaDetailed(g, card)[choice];
+  if (detail?.life) {
+    if (lifeLocked(g, owner.id)) throw new ActionError("Tes points de vie ne peuvent pas changer : tu ne peux pas payer de points de vie.");
+    if (detail.life > owner.life) throw new ActionError(`Tu n'as pas assez de points de vie pour engager ${cardName(g, card)}.`);
+  }
+  tapCard(g, card);
+  if (detail?.life) payLife(g, owner, detail.life);
+  if (detail?.damage) dealDamage(g, cardName(g, card), { kind: "player", id: owner.id }, detail.damage, { controllerId: owner.id, spell: false, combat: false, colors: g.cardData[card.cardId]?.colors ?? [], sourceId: card.instanceId });
   const pool = owner.manaPool;
   const only = cardManaRestrictions(g, card)[choice];
   const typeLine = faceTypeLine(g, card, card.faceIndex);
@@ -7255,15 +7264,17 @@ function cardManaRestrictions(g: GameState, card: CardInstance): (ManaRestrictio
  * color among permanents you control » (Faeburrow Elder, Bloom Tender), et le
  * mana en plus des auras (Utopia Sprawl, Fertile Ground : un choix par couleur).
  */
-function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: string): { mana: ManaType[]; only?: ManaRestriction }[] {
+function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: string): ManaOption[] {
   const data = g.cardData[card.cardId];
   if (!data) return [];
   const face = data.faces?.[card.faceIndex];
   // Les couches (613) : un terrain qui devient un type de terrain de base en prend la capacité de mana (305.6) et perd les siennes (305.7).
   const oracleText = textOverride ?? (lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data.oracleText));
   const typeLine = cardTypeLine(g, card);
-  let options: { mana: ManaType[]; only?: ManaRestriction }[] = manaOptionsDetailed(typeLine, oracleText).map((o) => ({
+  let options: ManaOption[] = manaOptionsDetailed(typeLine, oracleText).map((o) => ({
     mana: o.mana,
+    ...(o.damage ? { damage: o.damage } : {}),
+    ...(o.life ? { life: o.life } : {}),
     ...(o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}) } } : {}),
   }));
   // Chrome Mox : une couleur de la carte exilée avec l'empreinte (rien si elle est incolore ou n'existe plus).
@@ -7287,7 +7298,9 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
   for (const ability of grantedManaAbilities(g, card, typeLine)) {
     for (const o of manaOptionsDetailed("", ability)) {
       const only = o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}) } } : {};
-      if (!options.some((x) => x.mana.join() === o.mana.join() && !x.only && !o.only)) options.push({ mana: o.mana, ...only });
+      if (!options.some((x) => x.mana.join() === o.mana.join() && !x.only && !o.only && (x.damage ?? 0) === (o.damage ?? 0) && (x.life ?? 0) === (o.life ?? 0))) {
+        options.push({ mana: o.mana, ...only, ...(o.damage ? { damage: o.damage } : {}), ...(o.life ? { life: o.life } : {}) });
+      }
     }
   }
   if (options.length === 0) return options;

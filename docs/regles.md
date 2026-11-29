@@ -125,7 +125,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 |---|---|---|---|
 | 106 mana, types, réserve | R | `mana.ts` | |
 | 107.4 hybride, phyrexien | R | `parseManaCost`, `payFromPool` | {S} neige absent |
-| 605 capacités de mana sans pile | R | `tapForMana` | |
+| 605 capacités de mana sans pile ; 605.3 effet supplémentaire de la capacité (blessures d'Ancient Tomb et des terrains de douleur, PV payés des terrains de l'Horizon) appliqué à l'activation, aussi pendant le paiement d'un coût | R | `tapForMana`, `ManaOption` (`damage`, `life`) | mana de déclencheurs « Whenever ~ becomes tapped » (City of Brass) non géré ici | |
 | 118.3 / 119 payer des PV, ne pas pouvoir | R | `payLife` | |
 | 118.9 coût alternatif en PV sous condition (Snuff Out : « If you control a Swamp, you may pay 4 life ») | R | `SpellEffects.alternativeLife` / `alternativeIfControls`, `red.castSpell` | le coût en PV n'est demandé que si on a assez de PV (119.4) | |
 | 119.4 / 614.1 la perte de vie réellement subie est doublée (Bloodletter) ; payer des PV n'est pas en perdre | R | `statics.lifeLossMultiplier`, `changeLife` (retourne la perte réelle), `dealDamage`, `applyCombatHit` | un seul remplacement de perte de vie existe : pas de choix d'ordre (616.1) à poser | |
