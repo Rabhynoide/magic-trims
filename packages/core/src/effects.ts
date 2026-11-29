@@ -344,6 +344,8 @@ type EffectBase =
   | { type: "mana"; mana: string[]; persist?: boolean }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
   | { type: "counterSelf"; kind: string; count: number }
+  /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
+  | { type: "otherChosenLoses" }
   /** Amass (701.47) : « amass Orcs 1 » (Orcish Bowmasters) : une Armée reçoit N marqueurs +1/+1 et devient du sous-type donné. */
   | { type: "amass"; subtype: string; count: number }
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
@@ -1307,6 +1309,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|\\w+) counters? on ~$`, "i").exec(s))) {
     return [{ type: "counterSelf", kind: counterKind(m[2]!), count: amount(m[1]!) as number }];
   }
+  if (/^the other chosen player also loses that much life$/i.test(s)) return [{ type: "otherChosenLoses" }];
   if ((m = /^(?:then )?amass (\w+?)s? (\d+)$/i.exec(s))) {
     return [{ type: "amass", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), count: parseInt(m[2]!, 10) }];
   }

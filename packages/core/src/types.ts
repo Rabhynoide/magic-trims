@@ -356,6 +356,8 @@ export interface CardInstance {
   kicked?: boolean;
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */
   chosenType?: string;
+  /** Sower of Discord : les joueurs choisis en arrivant. */
+  chosenPlayers?: PlayerId[];
   /** Sort ou capacité sur la pile qui commence par un regard : `done` une fois les cartes rangées. */
   scry?: { count: number; done?: boolean };
   /**

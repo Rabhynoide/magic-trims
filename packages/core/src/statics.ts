@@ -72,6 +72,8 @@ export type StaticAbility =
    */
   | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec }
   /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
+  /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
+  | { kind: "choosePlayers"; count: number }
   | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[] }
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
   | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G" }
@@ -696,6 +698,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", entering: true };
   }
+  if (/^as ~ enters, choose two players$/i.test(l)) return { kind: "choosePlayers", count: 2 };
   if (/^as ~ enters, choose a creature type$/i.test(l)) return { kind: "chooseType", what: "creature" };
   // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » (les lignes des modes sont lues à part).
   if ((m = /^As ~ enters, choose ([A-Z][a-z]+) or ([A-Z][a-z]+)\.?(?: •.*)?$/.exec(l))) return { kind: "chooseType", what: "option", options: [m[1]!, m[2]!] };
@@ -1452,6 +1455,12 @@ export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creatu
   if (data && /\b(Instant|Sorcery)\b/.test(face?.typeLine ?? data.typeLine) && /^Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";
   const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType");
   return s && s.kind === "chooseType" ? s.what : null;
+}
+
+/** Nombre de joueurs à choisir en arrivant (« As ~ enters, choose two players »), ou 0. */
+export function choosePlayersOf(data: CardData | undefined, faceIndex = 0): number {
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "choosePlayers");
+  return s && s.kind === "choosePlayers" ? s.count : 0;
 }
 
 /** Les choix nommés proposés en arrivant (« choose Mirran or Phyrexian »), ou `null`. */

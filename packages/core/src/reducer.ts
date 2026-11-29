@@ -88,6 +88,7 @@ import {
   evokeOptions,
   type EvokeCost,
   chooseTypeOf,
+  choosePlayersOf,
   chooseOptionsOf,
   foretellCost,
   colorsAmongPermanents,
@@ -1848,6 +1849,7 @@ export function moveCardTo(
   }
   if (from === "battlefield" && to !== "battlefield") {
     delete card.imprinted;
+    delete card.chosenPlayers;
     delete card.goadedBy;
     delete card.kicked;
   }
@@ -1910,6 +1912,23 @@ export function moveCardTo(
     const entered = g.cards[id]!;
     const what = !entered.faceDown && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
     if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? "G" : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
+    // Sower of Discord : « As ~ enters, choose two players » (614.12 : fait avant l'arrivée, sans pile).
+    const nPlayers = !entered.faceDown ? choosePlayersOf(g.cardData[entered.cardId], entered.faceIndex) : 0;
+    if (nPlayers > 0 && !entered.chosenPlayers) {
+      const alive = g.turnOrder.filter((pid) => !g.players[pid]!.hasConceded);
+      const picked: string[] = [];
+      while (picked.length < Math.min(nPlayers, alive.length)) {
+        const left = alive.filter((pid) => !picked.includes(pid));
+        const remaining = Math.min(nPlayers, alive.length) - picked.length;
+        picked.push(
+          left.length === remaining
+            ? left[0]!
+            : askReplacementChoice(entered.controllerId, `${cardName(g, entered)} : choisis un joueur (${picked.length + 1}/${nPlayers})`, left.map((pid) => ({ id: pid, label: g.players[pid]!.name })), left.find((pid) => pid !== entered.controllerId) ?? left[0]!),
+        );
+      }
+      entered.chosenPlayers = picked;
+      log(g, null, `${cardName(g, entered)} : joueurs choisis : ${picked.map((pid) => g.players[pid]!.name).join(", ")}.`);
+    }
     if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${entered.chosenType} ».`);
     emitEnters(g, entered, from === "stack");
   }
@@ -2735,10 +2754,12 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
       for (const p of sharers) p.poison += amount;
       if (onBattlefield && sharers.length > 0 && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
       log(g, null, `${sourceName} inflige ${plural(amount, "marqueur poison", "marqueurs poison")} à ${names(sharers)}.`);
+      emit(g, { type: "playerDamaged", playerId: t.id, amount });
       return amount;
     }
     if (lifeLocked(g, t.id)) {
       log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${g.players[t.id]!.name}, dont les points de vie ne peuvent pas changer.`);
+      emit(g, { type: "playerDamaged", playerId: t.id, amount });
       return amount;
     }
     const sharers = lifeSharers(g, t.id);
@@ -2749,6 +2770,7 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
       emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
     }
     log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${names(sharers)} (${sharers[0]!.life} PV).`);
+    emit(g, { type: "playerDamaged", playerId: t.id, amount });
     return amount;
   }
   const card = g.cards[t.id];
@@ -4471,6 +4493,15 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
         });
         break;
+      case "otherChosenLoses": {
+        const chosen = self?.chosenPlayers ?? [];
+        const other = chosen.find((id) => id !== ability?.eventPlayerId);
+        if (other && eventAmount > 0 && g.players[other] && !g.players[other]!.hasConceded) {
+          const lostNow = -changeLife(g, other, -eventAmount);
+          if (lostNow > 0) log(g, null, `${g.players[other]!.name} perd aussi ${lostNow} PV (${sourceName}).`);
+        }
+        break;
+      }
       case "amass": {
         // 701.47a : sans Armée, on en crée une 0/0 noire ; on choisit une Armée, on y met les marqueurs, elle devient du sous-type donné.
         const armies = () => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && /\bArmy\b/.test(currentTypeLine(g, c)));
@@ -6986,6 +7017,7 @@ function applyCombatHit(
     }
     if (!infect && !locked && sharers.length > 0) emit(g, { type: "lifeLoss", playerId: hit.player, amount: loss });
     if (sharers.length > 0) emit(g, { type: "combatDamage", cardId: source.instanceId, controllerId: source.controllerId, playerId: hit.player, amount: hit.amount });
+    if (sharers.length > 0) emit(g, { type: "playerDamaged", playerId: hit.player, amount: hit.amount });
     const what = infect ? plural(hit.amount, "marqueur poison", "marqueurs poison") : plural(hit.amount, "blessure");
     log(g, null, `${sourceName} inflige ${what} à ${names(sharers)}${infect ? "" : ` (${sharers[0]?.life ?? 0} PV)`}.`);
     // Monarque : le contrôleur d'une créature qui inflige des blessures de combat au monarque le devient (règle 724.2).

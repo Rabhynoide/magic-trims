@@ -34,6 +34,8 @@ export type TriggerEvent =
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
+  /** Des blessures sont infligées à un joueur (toute source, combat compris) : Sower of Discord. */
+  | { type: "playerDamaged"; playerId: PlayerId; amount: number }
   | { type: "step"; step: TurnStep; playerId: PlayerId }
   | { type: "landPlayed"; playerId: PlayerId; cardId?: CardInstanceId }
   /** `spell` : ce qu'on sait du sort (couleurs, valeur de mana, d'où il est lancé). */
@@ -95,6 +97,8 @@ export type TriggerEvent =
 type Whose = "you" | "opponent" | "any";
 
 export type TriggerCondition =
+  /** Sower of Discord : « damage is dealt to one of the chosen players ». */
+  | { on: "playerDamaged"; chosen: true }
   /** `ifCast` : « When ~ enters, if it was cast, … » (Wedding Ring). */
   /**
    * `legendary`, `nontoken`, `token` : « another legendary permanent » (Yoshimaru), « a nontoken creature » (The Great Henge) ;
@@ -494,6 +498,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|an opponent|a player) loses? life$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)! };
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
+  if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
     return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
@@ -1341,6 +1346,8 @@ export function conditionMatches(
       if (c.to && !c.to.includes(event.to)) return false;
       if (c.enchanted) return Boolean(event.auras?.some((a) => a.cardId === source.instanceId));
       return event.cardId === source.instanceId;
+    case "playerDamaged":
+      return c.on === "playerDamaged" && Boolean(g.cards[source.instanceId]?.chosenPlayers?.includes(event.playerId));
     case "landPlayed": {
       if (c.on !== "landPlayed") return false;
       if (c.legendary) {

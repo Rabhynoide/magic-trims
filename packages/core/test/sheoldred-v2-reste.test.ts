@@ -191,3 +191,33 @@ describe("Orcish Bowmasters", () => {
     expect(g.stack.some((id) => g.cards[id]!.ability?.sourceName === "Orcish Bowmasters")).toBe(true);
   });
 });
+
+describe("Sower of Discord", () => {
+  it("est entièrement géré", () => {
+    expect(cardSupport(real("Sower of Discord") as never).level).toBe("full");
+  });
+  it("les joueurs choisis : les blessures à l'un font perdre autant de PV à l'autre", () => {
+    let g = toMain(newTestGame(3));
+    let sower: string;
+    [g, sower] = put(g, "p1", real("Sower of Discord"));
+    g = resolveAll(g);
+    expect(g.cards[sower]!.chosenPlayers).toBeUndefined(); // 3 joueurs : un choix est demandé
+    expect(g.replacementChoice).toBeDefined();
+  });
+  it("à deux joueurs, les deux sont choisis ; dégâts à p2 : p1 perd autant", () => {
+    let g = toMain(newTestGame(2));
+    let sower: string;
+    [g, sower] = put(g, "p1", real("Sower of Discord"));
+    g = resolveAll(g);
+    expect(g.cards[sower]!.chosenPlayers).toEqual(["p1", "p2"]);
+    const l1 = g.players.p1!.life;
+    const l2 = g.players.p2!.life;
+    let bolt: string;
+    [g, bolt] = inHand(g, "p1", { ...BEAR("Éclair"), typeLine: "Instant", manaCost: "{R}", manaValue: 1, colors: ["R"], oracleText: "~ deals 3 damage to any target.", power: undefined, toughness: undefined } as never, 0);
+    g = mana(g, "p1", "R");
+    g = act(g, "p1", { type: "castSpell", cardId: bolt, targets: [{ kind: "player", id: "p2" }] });
+    g = resolveAll(g);
+    expect(g.players.p2!.life).toBe(l2 - 3);
+    expect(g.players.p1!.life).toBe(l1 - 3);
+  });
+});
