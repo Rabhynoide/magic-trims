@@ -1,0 +1,602 @@
+[
+ {
+  "name": "Mister Fantastic",
+  "typeLine": "Legendary Creature — Human Scientist Hero",
+  "oracleText": "Reach, vigilance\nAt the beginning of combat on your turn, if you've cast a noncreature spell this turn, draw a card.\n{R}{G}{W}{U}, {T}: Copy target triggered ability you control twice. You may choose new targets for the copies.",
+  "manaCost": "{2}{U}",
+  "manaValue": 3,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Reach",
+   "Vigilance"
+  ],
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Baxter Building",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{4}, {T}: Add four mana in any combination of colors.\n{4}, {T}: Draw a card. Activate only if you control a creature with toughness 4 or greater.",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Fabled Passage",
+  "typeLine": "Land",
+  "oracleText": "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle. Then if you control four or more lands, untap that land.",
+  "manaCost": "",
+  "manaValue": 0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Collective Effort",
+  "typeLine": "Sorcery",
+  "oracleText": "Escalate—Tap an untapped creature you control. (Pay this cost for each mode chosen beyond the first.)\nChoose one or more —\n• Destroy target creature with power 4 or greater.\n• Destroy target enchantment.\n• Put a +1/+1 counter on each creature target player controls.",
+  "manaCost": "{1}{W}{W}",
+  "manaValue": 3,
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Escalate"
+  ]
+ },
+ {
+  "name": "Expressive Iteration",
+  "typeLine": "Sorcery",
+  "oracleText": "Look at the top three cards of your library. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them. You may play the exiled card this turn.",
+  "manaCost": "{U}{R}",
+  "manaValue": 2,
+  "colors": [
+   "R",
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Flame On!",
+  "typeLine": "Sorcery",
+  "oracleText": "Put X +1/+1 counters on target creature, where X is the number of noncreature, nonland cards in your graveyard. It gains flying until end of turn.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)",
+  "manaCost": "{4}{R}",
+  "manaValue": 5,
+  "colors": [
+   "R"
+  ],
+  "keywords": [
+   "Rebound"
+  ]
+ },
+ {
+  "name": "Hull Breach",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one —\n• Destroy target artifact.\n• Destroy target enchantment.\n• Destroy target artifact and target enchantment.",
+  "manaCost": "{R}{G}",
+  "manaValue": 2,
+  "colors": [
+   "G",
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Nova Flame",
+  "typeLine": "Sorcery",
+  "oracleText": "Put X +1/+1 counters on target creature you control. It deals damage equal to its power to each other creature.",
+  "manaCost": "{X}{2}{R}{R}",
+  "manaValue": 4,
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Vivi Ornitier",
+  "typeLine": "Legendary Creature — Wizard",
+  "oracleText": "{0}: Add X mana in any combination of {U} and/or {R}, where X is Vivi Ornitier's power. Activate only during your turn and only once each turn.\nWhenever you cast a noncreature spell, put a +1/+1 counter on Vivi Ornitier and it deals 1 damage to each opponent.",
+  "manaCost": "{1}{U}{R}",
+  "manaValue": 3,
+  "colors": [
+   "R",
+   "U"
+  ],
+  "keywords": [],
+  "power": "0",
+  "toughness": "3"
+ },
+ {
+  "name": "Quantum Misalignment",
+  "typeLine": "Sorcery",
+  "oracleText": "Create a token that's a copy of target creature you control, except it isn't legendary.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)",
+  "manaCost": "{4}{U}",
+  "manaValue": 5,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Rebound"
+  ]
+ },
+ {
+  "name": "Seize the Day",
+  "typeLine": "Sorcery",
+  "oracleText": "Untap target creature. After this main phase, there is an additional combat phase followed by an additional main phase.\nFlashback {2}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+  "manaCost": "{3}{R}",
+  "manaValue": 4,
+  "colors": [
+   "R"
+  ],
+  "keywords": [
+   "Flashback"
+  ]
+ },
+ {
+  "name": "Tragic Arrogance",
+  "typeLine": "Sorcery",
+  "oracleText": "For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker. Then each player sacrifices all other nonland permanents they control.",
+  "manaCost": "{3}{W}{W}",
+  "manaValue": 5,
+  "colors": [
+   "W"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Ultimate Nullification",
+  "typeLine": "Sorcery",
+  "oracleText": "As an additional cost to cast this spell, sacrifice a legendary creature.\nExile all creatures and graveyards. Put Ultimate Nullification on the bottom of its owner's library.",
+  "manaCost": "{4}{W}",
+  "manaValue": 5,
+  "colors": [
+   "W"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Alicia Masters, Skilled Sculptor",
+  "typeLine": "Legendary Creature — Human Artificer",
+  "oracleText": "At the beginning of combat on your turn, if you've cast a noncreature spell this turn, create a Treasure token.\nSense the Good — At the beginning of your end step, each player gains control of all creatures they own.",
+  "manaCost": "{1}{R}",
+  "manaValue": 2,
+  "colors": [
+   "R"
+  ],
+  "keywords": [
+   "Sense the Good",
+   "Treasure"
+  ],
+  "power": "0",
+  "toughness": "4"
+ },
+ {
+  "name": "Black Bolt, Inhuman King",
+  "typeLine": "Legendary Creature — Inhuman Noble Hero",
+  "oracleText": "Flying\nWhenever you cast a noncreature spell, Black Bolt gets +2/+2 until end of turn.\nLethal Voice — Whenever Black Bolt becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player controls.",
+  "manaCost": "{2}{W}{U}",
+  "manaValue": 4,
+  "colors": [
+   "U",
+   "W"
+  ],
+  "keywords": [
+   "Flying",
+   "Lethal Voice"
+  ],
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Council of Reeds",
+  "typeLine": "Legendary Creature — Human Scientist Hero",
+  "oracleText": "The \"legend rule\" doesn't apply to creatures you control.\nAt the beginning of combat on your turn, if you've cast a noncreature spell this turn, create a token that's a copy of Council of Reeds.",
+  "manaCost": "{2}{U}",
+  "manaValue": 3,
+  "colors": [
+   "U"
+  ],
+  "keywords": [],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Crystal, Inhuman Princess",
+  "typeLine": "Legendary Creature — Inhuman Noble Hero",
+  "oracleText": "Flying\nWhenever you cast a noncreature spell, Crystal deals X damage to each opponent, where X is the number of colors that spell is.\n{T}: Add {R}, {G}, {W}, or {U}.",
+  "manaCost": "{1}{R}{G}",
+  "manaValue": 3,
+  "colors": [
+   "G",
+   "R"
+  ],
+  "keywords": [
+   "Flying"
+  ],
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Dragon Man, Reformed Robot",
+  "typeLine": "Legendary Artifact Creature — Dragon Robot",
+  "oracleText": "Flying\nDragon Man's power is equal to the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard.\nYou may cast this card from your graveyard by discarding a card in addition to paying its other costs.",
+  "manaCost": "{2}{W}{U}",
+  "manaValue": 4,
+  "colors": [
+   "U",
+   "W"
+  ],
+  "keywords": [
+   "Flying"
+  ],
+  "power": "*",
+  "toughness": "5"
+ },
+ {
+  "name": "Human Torch",
+  "typeLine": "Legendary Creature — Human Hero",
+  "oracleText": "At the beginning of combat on your turn, if you've cast a noncreature spell this turn, Human Torch gains flying, double strike, and haste until end of turn.\nWhenever Human Torch attacks, you may pay {R}{G}{W}{U}. If you do, until end of turn, whenever he deals combat damage to an opponent, he deals that much damage to each other opponent.",
+  "manaCost": "{3}{R}",
+  "manaValue": 4,
+  "colors": [
+   "R"
+  ],
+  "keywords": [],
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Invisible Woman",
+  "typeLine": "Legendary Creature — Human Hero",
+  "oracleText": "At the beginning of combat on your turn, if you've cast a noncreature spell this turn, create a 0/3 colorless Wall creature token with defender and reach.\nWhenever you attack, you may pay {R}{G}{W}{U}. When you do, target creature gets +1/+0 until end of turn for each creature you control and can't be blocked this turn.",
+  "manaCost": "{2}{W}",
+  "manaValue": 3,
+  "colors": [
+   "W"
+  ],
+  "keywords": [],
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Lockjaw, Slobbering Teleporter",
+  "typeLine": "Legendary Creature — Inhuman Dog Hero",
+  "oracleText": "Vigilance\nAt the beginning of combat on your turn, if you've cast a noncreature spell this turn, put a +1/+1 counter on Lockjaw. When you do, Lockjaw and up to one other target creature you control can't be blocked this turn.",
+  "manaCost": "{1}{U}",
+  "manaValue": 2,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Vigilance"
+  ],
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Namor, Atlantean King",
+  "typeLine": "Legendary Creature — Mutant Merfolk Noble",
+  "oracleText": "Flying\nWhenever you cast a noncreature spell, create a 1/1 blue Merfolk creature token.\nWhenever Namor attacks a player who has more life than you, other creatures you control attacking that player get +2/+0 until end of turn.",
+  "manaCost": "{1}{W}{U}",
+  "manaValue": 3,
+  "colors": [
+   "U",
+   "W"
+  ],
+  "keywords": [
+   "Flying"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Power Pack",
+  "typeLine": "Legendary Creature — Human Hero",
+  "oracleText": "Flying, vigilance, trample, haste\nWhenever Power Pack deals combat damage to a player, exile target instant or sorcery card from your graveyard chosen at random. At the beginning of your next upkeep, you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+  "manaCost": "{1}{R}{G}{W}{U}",
+  "manaValue": 5,
+  "colors": [
+   "G",
+   "R",
+   "U",
+   "W"
+  ],
+  "keywords": [
+   "Flying",
+   "Vigilance",
+   "Haste",
+   "Trample"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "The Thing",
+  "typeLine": "Legendary Creature — Human Hero",
+  "oracleText": "Trample\nAt the beginning of combat on your turn, if you've cast a noncreature spell this turn, put four +1/+1 counters on The Thing.\nWhenever The Thing attacks, you may pay {R}{G}{W}{U}. When you do, double the number of each kind of counter on any number of target permanents you control.",
+  "manaCost": "{5}{G}",
+  "manaValue": 6,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Trample",
+   "Double"
+  ],
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Clever Concealment",
+  "typeLine": "Instant",
+  "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nAny number of target nonland permanents you control phase out. (Treat them and anything attached to them as though they don't exist until your next turn.)",
+  "manaCost": "{2}{W}{W}",
+  "manaValue": 4,
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Convoke"
+  ]
+ },
+ {
+  "name": "First Family",
+  "typeLine": "Instant",
+  "oracleText": "You draw X cards and gain X life, where X is the number of colors among permanents you control and spells you've cast this turn.",
+  "manaCost": "{2}{G}{U}",
+  "manaValue": 4,
+  "colors": [
+   "G",
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Galvanic Iteration",
+  "typeLine": "Instant",
+  "oracleText": "When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.\nFlashback {1}{U}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+  "manaCost": "{U}{R}",
+  "manaValue": 2,
+  "colors": [
+   "R",
+   "U"
+  ],
+  "keywords": [
+   "Flashback"
+  ]
+ },
+ {
+  "name": "Invisible Force Field",
+  "typeLine": "Instant",
+  "oracleText": "Up to four target permanents you control gain indestructible until end of turn.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)",
+  "manaCost": "{1}{W}",
+  "manaValue": 2,
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Rebound"
+  ]
+ },
+ {
+  "name": "Annie Joins Up",
+  "typeLine": "Legendary Enchantment",
+  "oracleText": "When Annie Joins Up enters, it deals 5 damage to target creature or planeswalker an opponent controls.\nIf a triggered ability of a legendary creature you control triggers, that ability triggers an additional time.",
+  "manaCost": "{1}{R}{G}{W}",
+  "manaValue": 4,
+  "colors": [
+   "G",
+   "R",
+   "W"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Cosmic Crucible",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your first main phase, add four mana in any combination of colors.\nWhenever you cast a noncreature spell, you may copy it. You may choose new targets for the copy. Do this only once each turn. (A copy of a permanent spell becomes a token.)",
+  "manaCost": "{4}{G}{U}",
+  "manaValue": 6,
+  "colors": [
+   "G",
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Artist's Talent",
+  "typeLine": "Enchantment — Class",
+  "oracleText": "(Gain the next level as a sorcery to add its ability.)\nWhenever you cast a noncreature spell, you may discard a card. If you do, draw a card.\n{2}{R}: Level 2\nNoncreature spells you cast cost {1} less to cast.\n{2}{R}: Level 3\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+  "manaCost": "{1}{R}",
+  "manaValue": 2,
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Hurkyl, Master Wizard",
+  "typeLine": "Legendary Creature — Human Wizard Advisor",
+  "oracleText": "At the beginning of your end step, if you've cast a noncreature spell this turn, reveal the top five cards of your library. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order.",
+  "manaCost": "{1}{U}{U}",
+  "manaValue": 3,
+  "colors": [
+   "U"
+  ],
+  "keywords": [],
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Immortus, Master of Eternity",
+  "typeLine": "Legendary Creature — Human Hero Villain",
+  "oracleText": "{T}: Add {U} for each card you've drawn this turn. Spend this mana only to cast noncreature spells.\nPower-up — {5}{U}{U}: Each player shuffles their hand and graveyard into their library, then draws seven cards. Put a +1/+1 counter on Immortus. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)",
+  "manaCost": "{2}{U}{U}",
+  "manaValue": 4,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Power-up"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Valley Floodcaller",
+  "typeLine": "Creature — Otter Wizard",
+  "oracleText": "Flash\nYou may cast noncreature spells as though they had flash.\nWhenever you cast a noncreature spell, Birds, Frogs, Otters, and Rats you control get +1/+1 until end of turn. Untap them.",
+  "manaCost": "{2}{U}",
+  "manaValue": 3,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Flash"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Jeskai Ascendancy",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever you cast a noncreature spell, creatures you control get +1/+1 until end of turn. Untap those creatures.\nWhenever you cast a noncreature spell, you may draw a card. If you do, discard a card.",
+  "manaCost": "{U}{R}{W}",
+  "manaValue": 3,
+  "colors": [
+   "R",
+   "U",
+   "W"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Shark Typhoon",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever you cast a noncreature spell, create an X/X blue Shark creature token with flying, where X is that spell's mana value.\nCycling {X}{1}{U} ({X}{1}{U}, Discard this card: Draw a card.)\nWhen you cycle this card, create an X/X blue Shark creature token with flying.",
+  "manaCost": "{5}{U}",
+  "manaValue": 6,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Cycling"
+  ]
+ },
+ {
+  "name": "Veil of Summer",
+  "typeLine": "Instant",
+  "oracleText": "Draw a card if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn. (You and they can't be the targets of blue or black spells or abilities your opponents control.)",
+  "manaCost": "{G}",
+  "manaValue": 1,
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Flow State",
+  "typeLine": "Sorcery",
+  "oracleText": "Look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order. If there is an instant card and a sorcery card in your graveyard, instead put two of them into your hand and the rest on the bottom of your library in any order.",
+  "manaCost": "{1}{U}",
+  "manaValue": 2,
+  "colors": [
+   "U"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Improvisation Capstone",
+  "typeLine": "Sorcery — Lesson",
+  "oracleText": "Exile cards from the top of your library until you exile cards with total mana value 4 or greater. You may cast any number of spells from among them without paying their mana costs.\nParadigm (Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile without paying its mana cost at the beginning of each of your first main phases.)",
+  "manaCost": "{5}{R}{R}",
+  "manaValue": 7,
+  "colors": [
+   "R"
+  ],
+  "keywords": [
+   "Paradigm"
+  ]
+ },
+ {
+  "name": "Mithril Coat",
+  "typeLine": "Legendary Artifact — Equipment",
+  "oracleText": "Flash\nIndestructible\nWhen Mithril Coat enters, attach it to target legendary creature you control.\nEquipped creature has indestructible.\nEquip {3}",
+  "manaCost": "{3}",
+  "manaValue": 3,
+  "colors": [],
+  "keywords": [
+   "Indestructible",
+   "Equip",
+   "Flash"
+  ]
+ },
+ {
+  "name": "The One Ring",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "Indestructible\nWhen The One Ring enters, if you cast it, you gain protection from everything until your next turn.\nAt the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring.\n{T}: Put a burden counter on The One Ring, then draw a card for each burden counter on The One Ring.",
+  "manaCost": "{4}",
+  "manaValue": 4,
+  "colors": [],
+  "keywords": [
+   "Indestructible"
+  ]
+ },
+ {
+  "name": "Jeska's Will",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Add {R} for each card in target opponent's hand.\n• Exile the top three cards of your library. You may play them this turn.",
+  "manaCost": "{2}{R}",
+  "manaValue": 3,
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Underworld Breach",
+  "typeLine": "Enchantment",
+  "oracleText": "Each nonland card in your graveyard has escape. The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard. (You may cast cards from your graveyard for their escape cost.)\nAt the beginning of the end step, sacrifice this enchantment.",
+  "manaCost": "{1}{R}",
+  "manaValue": 2,
+  "colors": [
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Malevolent Hermit // Benevolent Geist",
+  "typeLine": "Creature — Human Wizard // Creature — Spirit Wizard",
+  "oracleText": "",
+  "manaCost": "{1}{U}",
+  "manaValue": 2,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Disturb"
+  ],
+  "power": "1",
+  "toughness": "2",
+  "faces": [
+   {
+    "name": "Malevolent Hermit",
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "{U}, Sacrifice this creature: Counter target noncreature spell unless its controller pays {3}.\nDisturb {2}{U} (You may cast this card from your graveyard transformed for its disturb cost.)",
+    "manaCost": "{1}{U}",
+    "power": "1",
+    "toughness": "2"
+   },
+   {
+    "name": "Benevolent Geist",
+    "typeLine": "Creature — Spirit Wizard",
+    "oracleText": "Flying\nNoncreature spells you control can't be countered.\nIf Benevolent Geist would be put into a graveyard from anywhere, exile it instead.",
+    "manaCost": "",
+    "power": "3",
+    "toughness": "4"
+   }
+  ]
+ }
+]

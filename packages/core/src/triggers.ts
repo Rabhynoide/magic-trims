@@ -370,7 +370,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number } };
+  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean };
   onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
@@ -1016,6 +1016,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { opponentLostLife: NUMBER_WORDS_AND_DIGITS(lostLife[1]!)! };
         body = lostLife[2]!;
       }
+      // Mister Fantastic & co : « if you've cast a noncreature spell this turn, … » (vérifié au déclenchement et à la résolution, 603.4).
+      const castNon = /^if you've cast a noncreature spell this turn, (.+)$/i.exec(body);
+      if (castNon) {
+        ifState = { ...ifState, castNoncreature: true };
+        body = castNon[1]!;
+      }
       const selfCounters = /^if ~ has (\w+) or more (\+1\/\+1|-1\/-1|\w+) counters on it, (.+)$/i.exec(body);
       if (selfCounters && NUMBER_WORDS_AND_DIGITS(selfCounters[1]!) !== undefined) {
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
@@ -1384,6 +1390,11 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
       return id !== controllerId && !p.hasConceded && !areTeammates(g, id, controllerId) && (p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0) >= ifState.opponentLostLife!;
     });
     if (!lost) return false;
+  }
+  if (ifState.castNoncreature) {
+    const player = g.players[controllerId];
+    const spells = player?.castHistory?.turn === g.turn.number ? player.castHistory.spells : [];
+    if (!spells.some((r) => !/\bCreature\b/.test(r.typeLine))) return false;
   }
   if (ifState.selfCounters && (g.cards[sourceId]?.counters[ifState.selfCounters.kind] ?? 0) < ifState.selfCounters.atLeast) return false;
   return true;

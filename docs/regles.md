@@ -53,7 +53,7 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 603.3b ordre APNAP entre contrôleurs | R | `flushTriggers` (tri par `priorityUnits`) | | |
 | 603.3b ordre choisi par un même contrôleur | R | `flushTriggers`, `GameState.triggerOrder`, action `orderTriggers` | le contrôleur ordonne ses déclencheurs simultanés ; bot et chrono gardent l'ordre actuel | |
 | 603.3d cibles choisies à la mise sur la pile | P | `assignAbilityTargets` | choisies d'office quand un seul choix ; sinon `needsTargets` | |
-| 603.4 « si » intervenant (au déclenchement et à la résolution) | P | `trigger.onlyIf`, `trigger.ifControls` (« if you control a creature with power 4 or greater »), `resolveAbility` | vérifié aux deux moments pour les conditions courantes | |
+| 603.4 « si » intervenant (au déclenchement et à la résolution) | P | `trigger.onlyIf`, `trigger.ifControls` (« if you control a creature with power 4 or greater »), `trigger.ifState` (vie perdue, marqueurs, « if you've cast a noncreature spell this turn » via `castHistory`), `resolveAbility` | vérifié aux deux moments pour les conditions courantes | |
 | 603.6 « quitte le champ de bataille » (regarde en arrière) | R | `flushTriggers` (`dies`, `leaves`) | | |
 | 603.7 déclencheurs retardés | P | `delayedReturns`, `endOfCombatExile` | seulement quelques formes | |
 | 603.2c « une ou plusieurs » | R | `batched`, `oncePerTurn` | | |
