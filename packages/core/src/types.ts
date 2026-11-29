@@ -517,6 +517,12 @@ export interface GameState {
    * Priorité, tant que la pile n'est pas vide (`null` sinon : le joueur actif
    * avance alors librement dans le tour).
    */
+  /**
+   * Règle 603.3b : un joueur qui contrôle plusieurs capacités déclenchées différentes en même temps
+   * choisit leur ordre. Elles sont déjà sur la pile ; tant qu'il n'a pas répondu (`orderTriggers`),
+   * la partie n'avance pas. `ids` : dans l'ordre de résolution actuel (la première se résout en premier).
+   */
+  triggerOrder?: { playerId: PlayerId; ids: CardInstanceId[] }[];
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
   priority: PriorityState | null;

@@ -710,6 +710,83 @@ function ScryPanel(props: { view: GameView }) {
   );
 }
 
+/**
+ * Règle 603.3b : plusieurs capacités déclenchées en même temps chez moi : je choisis l'ordre
+ * (glisser ou flèches). La première de la liste se résout en premier, donc se met sur la pile en dernier.
+ */
+function TriggerOrderPanel(props: { view: GameView }) {
+  const { view } = props;
+  const mine = view.triggerOrder?.find((o) => o.playerId === view.viewerId);
+  const key = mine?.ids.join(",") ?? "";
+  const [order, setOrder] = useState<string[]>(mine?.ids ?? []);
+  const [dragged, setDragged] = useState<number | null>(null);
+  useEffect(() => setOrder(mine?.ids ?? []), [key]);
+  const others = (view.triggerOrder ?? []).filter((o) => o.playerId !== view.viewerId);
+  const banner = others.length > 0 && (
+    <div className="targeting-banner" role="status">
+      <span>{others.map((o) => view.players[o.playerId]?.name).join(", ")} choisit l'ordre de ses capacités déclenchées.</span>
+    </div>
+  );
+  if (!mine) return <>{banner}</>;
+  const label = (id: string) => {
+    const c = view.stack.find((x) => !x.hidden && x.instanceId === id) as VisibleCardView | undefined;
+    return { name: c?.ability?.sourceName ?? "?", text: c?.ability?.text ?? "" };
+  };
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= order.length || from === to) return;
+    const next = [...order];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item!);
+    setOrder(next);
+  };
+  return (
+    <>
+      {banner}
+      <Modal title="Ordre de tes capacités déclenchées" onClose={() => {}}>
+        <p className="hint">
+          Plusieurs de tes capacités se déclenchent en même temps. Choisis leur ordre de résolution : la première de la liste se résout en
+          premier (elle est donc mise sur la pile en dernier). Glisse les lignes ou utilise les flèches.
+        </p>
+        <ol className="trigger-order-list">
+          {order.map((id, i) => {
+            const l = label(id);
+            return (
+              <li
+                key={id}
+                className={`trigger-order-item${dragged === i ? " dragging" : ""}`}
+                draggable
+                onDragStart={() => setDragged(i)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => {
+                  if (dragged !== null) move(dragged, i);
+                  setDragged(null);
+                }}
+                onDragEnd={() => setDragged(null)}
+              >
+                <span className="trigger-order-rank">{i + 1}</span>
+                <span className="trigger-order-text">
+                  <strong>{l.name}</strong> : {l.text}
+                </span>
+                <button type="button" aria-label="Monter" disabled={i === 0} onClick={() => move(i, i - 1)}>
+                  ▲
+                </button>
+                <button type="button" aria-label="Descendre" disabled={i === order.length - 1} onClick={() => move(i, i + 1)}>
+                  ▼
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="row">
+          <button className="primary" onClick={() => void act({ type: "orderTriggers", ids: order })}>
+            Valider
+          </button>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
 /** Un sort ou une capacité modale attend mes modes : une case à cocher par mode. */
 function ModesPanel(props: { view: GameView }) {
   const { view } = props;
@@ -917,6 +994,7 @@ export function Table() {
         <ScryPanel view={view} />
         <CardChoicePanel view={view} />
         <GraveyardTargetPicker view={view} />
+        <TriggerOrderPanel view={view} />
         <ModesPanel view={view} />
         <ModesPrompt />
         <OpeningHandPanel view={view} />

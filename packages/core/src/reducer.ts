@@ -133,7 +133,15 @@ export function applyAction(state: GameState, envelope: ActionEnvelope): ActionR
     if (choosingHands && !OPENING_HAND_ACTIONS.has(envelope.action.type)) {
       throw new ActionError("La partie commence quand tout le monde a gardé sa main de départ.");
     }
+    if (draft.triggerOrder?.length && !TRIGGER_ORDER_ACTIONS.has(envelope.action.type)) {
+      const waiting = draft.triggerOrder.map((o) => draft.players[o.playerId]!.name).join(", ");
+      throw new ActionError(`En attente de l'ordre des capacités déclenchées de ${waiting}.`);
+    }
     handlers[envelope.action.type](draft, actor, envelope.action as never);
+    if (draft.triggerOrder) {
+      draft.triggerOrder = draft.triggerOrder.filter((o) => !draft.players[o.playerId]!.hasConceded);
+      if (draft.triggerOrder.length === 0) delete draft.triggerOrder;
+    }
     if (choosingHands && playersChoosingOpeningHand(draft).length === 0) {
       log(draft, null, "Tout le monde a gardé sa main : la partie commence.");
     }
@@ -160,6 +168,9 @@ const OPENING_HAND_ACTIONS = new Set<GameAction["type"]>([
   "setPriorityStops",
   "rollDie",
 ]);
+
+/** Les actions permises tant que des capacités déclenchées attendent leur ordre (règle 603.3b). */
+const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 
 type Handler<T extends GameAction["type"]> = (
   g: GameState,
@@ -1055,6 +1066,24 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     else resolveTop(g, card.instanceId);
   },
 
+  orderTriggers(g, actor, { ids }) {
+    const index = g.triggerOrder?.findIndex((o) => o.playerId === actor.id) ?? -1;
+    if (index < 0) throw new ActionError("Aucune de tes capacités déclenchées n'attend son ordre.");
+    const group = g.triggerOrder![index]!;
+    if (ids.length !== group.ids.length || !group.ids.every((id) => ids.includes(id)) || new Set(ids).size !== ids.length) {
+      throw new ActionError("L'ordre doit reprendre exactement les capacités déclenchées à ordonner.");
+    }
+    // Sur la pile, la dernière mise se résout en premier : on remplit les mêmes places, du dessous vers le dessus.
+    const slots = group.ids.map((id) => g.stack.indexOf(id)).sort((a, b) => a - b);
+    [...ids].reverse().forEach((id, i) => {
+      g.stack[slots[i]!] = id;
+    });
+    g.triggerOrder!.splice(index, 1);
+    if (g.triggerOrder!.length === 0) delete g.triggerOrder;
+    const label = (id: CardInstanceId) => g.cards[id]?.ability?.sourceName ?? "?";
+    log(g, actor.id, `${actor.name} ordonne ses capacités déclenchées : ${ids.map(label).join(", puis ")} (la première se résout en premier).`);
+  },
+
   chooseModes(g, actor, { cardId, modes }) {
     const card = getCard(g, cardId);
     if (!card.modes || card.modes.chosen || card.zone !== "stack") throw new ActionError("Aucun choix de modes n'est en attente.");
@@ -1772,6 +1801,14 @@ function extraTriggers(g: GameState, permanents: CardInstance[], source: CardIns
   return extra;
 }
 
+/** Deux capacités déclenchées ont la même identité quand elles ont même source, même capacité et mêmes effets choisis. */
+function triggerIdentity(card: CardInstance): string {
+  const a = card.ability;
+  return JSON.stringify([
+    a?.sourceId, a?.text, a?.eventCardId, a?.eventPlayerId, a?.eventAmount, a?.batch, card.targets, card.modes,
+  ]);
+}
+
 function flushTriggers(g: GameState): boolean {
   const events = g.events ?? [];
   delete g.events;
@@ -1872,6 +1909,12 @@ function flushTriggers(g: GameState): boolean {
   const order = priorityUnits(g).flat();
   pending.sort((a, b) => order.indexOf(a.controllerId) - order.indexOf(b.controllerId));
   let added = 0;
+  // Ce qui est mis sur la pile ce coup-ci, par joueur, avec de quoi reconnaître deux capacités identiques.
+  const putOn: { id: CardInstanceId; controllerId: PlayerId }[] = [];
+  const pushTrigger = (instance: CardInstance) => {
+    g.stack.push(instance.instanceId);
+    putOn.push({ id: instance.instanceId, controllerId: instance.controllerId });
+  };
   for (const p of pending) {
     if (g.players[p.controllerId]?.hasConceded) continue;
     if (added >= MAX_TRIGGERS_PER_ACTION) {
@@ -1914,7 +1957,7 @@ function flushTriggers(g: GameState): boolean {
     if (modesTargeted(trigger.effects)) {
       instance.modes = {};
       instance.targets = [];
-      g.stack.push(instance.instanceId);
+      pushTrigger(instance);
       added++;
       log(g, null, `Capacité de ${sourceName} : « ${trigger.text} » (${g.players[p.controllerId]!.name} choisit les modes).`);
       continue;
@@ -1924,10 +1967,26 @@ function flushTriggers(g: GameState): boolean {
       log(g, null, `La capacité de ${sourceName} n'a pas de cible valide.`);
       continue;
     }
-    g.stack.push(instance.instanceId);
+    pushTrigger(instance);
     added++;
     const aimed = (instance.targets ?? []).length > 0 ? ` (cible : ${instance.targets!.map((t) => targetName(g, t)).join(", ")})` : "";
     log(g, null, `Capacité de ${sourceName} : « ${trigger.text} »${aimed}.`);
+  }
+  // Règle 603.3b : chaque joueur qui contrôle plusieurs capacités différentes en choisit l'ordre.
+  // Des capacités identiques (même source, même capacité, mêmes cibles) ne demandent aucun choix.
+  for (const controllerId of g.turnOrder) {
+    const ids = putOn.filter((x) => x.controllerId === controllerId).map((x) => x.id);
+    if (new Set(ids.map((id) => triggerIdentity(g.cards[id]!))).size < 2) continue;
+    const resolution = [...ids].reverse();
+    g.triggerOrder ??= [];
+    const existing = g.triggerOrder.find((o) => o.playerId === controllerId);
+    if (existing) existing.ids = [...resolution, ...existing.ids];
+    else g.triggerOrder.push({ playerId: controllerId, ids: resolution });
+  }
+  // Dans l'ordre APNAP.
+  if (g.triggerOrder) {
+    const apnap = priorityUnits(g).flat();
+    g.triggerOrder.sort((a, b) => apnap.indexOf(a.playerId) - apnap.indexOf(b.playerId));
   }
   // Les capacités mises sur la pile ont pu viser un permanent avec la garde.
   if ((g.events as TriggerEvent[] | undefined)?.length) flushTriggers(g);

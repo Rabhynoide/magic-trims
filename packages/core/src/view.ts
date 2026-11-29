@@ -60,6 +60,8 @@ export interface GameView {
   combat: GameState["combat"];
   players: Record<PlayerId, PlayerView>;
   stack: CardView[];
+  /** Joueurs qui doivent encore ordonner leurs capacités déclenchées simultanées (règle 603.3b). */
+  triggerOrder?: GameState["triggerOrder"];
   /** Variante Planechase. */
   planarDeck: CardView[];
   plane: CardView[];
@@ -125,6 +127,7 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
   };
   if (g.archenemyId) view.archenemyId = g.archenemyId;
   if (g.monarch) view.monarch = g.monarch;
+  if (g.triggerOrder?.length) view.triggerOrder = structuredClone(g.triggerOrder);
   return view;
 }
 
