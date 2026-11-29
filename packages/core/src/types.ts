@@ -436,9 +436,9 @@ export interface PlayerState {
   /**
    * Effets « until your next turn » sur le joueur (Teferi's Protection) : ils prennent fin
    * au début de son prochain tour. `lifeCantChange` : ses points de vie ne changent pas ;
-   * `protection` : protection contre tout (ni ciblé, ni blessé).
+   * `protection` : protection contre tout (ni ciblé, ni blessé) ; `protectionFromOpponents` : protection contre chaque adversaire.
    */
-  untilNextTurn?: { lifeCantChange?: boolean; protection?: boolean };
+  untilNextTurn?: { lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean };
   /** Terrains joués ce tour (un seul par tour, règle 305.2). */
   landsPlayed: number;
   /** Terrains supplémentaires accordés pour un tour (Explore). */

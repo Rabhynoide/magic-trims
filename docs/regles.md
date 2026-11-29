@@ -42,7 +42,7 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 702.29 cyclage, bloodrush (ligne « Bloodrush — »), canalisation : capacités activées depuis la main | R | `parseActivatedLine` (`zone: "hand"`) | ne couvre pas le cyclage à coût autre que du mana | |
 | 700.2d même mode plusieurs fois (« You may choose the same mode more than once ») | R | `SpellEffects.modes.repeat`, `checkModes`, `flattenModes` | | |
 | 115.3 un même objet ne peut être choisi deux fois pour un même « target » | P | `TargetSpec.distinct`, `duplicateTargetError` | seulement pour « jusqu'à N » lus par le moteur (Regenesis) | |
-| 115 / 702.21 cibles, protection, garde | P | `isLegalTarget`, `emitTargeted` | protection par couleur, type, « everything » : ciblage et blessures ; « protection from [joueur] » non géré | #179 |
+| 115 / 702.21 cibles, protection, garde | P | `isLegalTarget`, `emitTargeted` | protection par couleur, type, « everything » et « each opponent » (702.16, joueur ou permanent : `playerProtectedFrom`) : ciblage par les sorts et capacités de l'adversaire, blessures | |
 
 ## Déclencheurs (603)
 
@@ -87,7 +87,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 508.1d obligations d'attaquer (goad) | P | `goadedBy` | | |
 | 509.1b restrictions de blocage | R | `combat.blockRestriction` (appelée par `red.declareBlockers`, `canBlock`, bot) | vol/portée, imblocable, peur, intimidation, rôder, cavalerie, ombre, marcheurs de terrain, protection (couleurs, « creatures », « everything », monocolored/multicolored, sous-type). Absent : « can block only creatures with flying », protection de la couleur choisie | #172 |
 | 509.1b menace | R | `declareBlockers` | | |
-| 509.1c obligations de blocage | R | `Card.blockRequirements` (« blocks ~ this turn if able », Tangle Angler), `blockRequirementsOf` / `maxBlockRequirements` (recherche du maximum d'exigences respectables, menace et autres restrictions comprises), vérifiés dans `red.declareBlockers`, respectés par le bot | seule source d'obligation lue : « Target creature blocks ~ this turn if able » (pas Lure, « all creatures able to block… ») | |
+| 509.1c obligations de blocage | R | `Card.blockRequirements` (« blocks ~ this turn if able », Tangle Angler), pseudo-mots-clés / statiques `combatDuty` (« All creatures able to block ~ / enchanted creature do so » comme Lure et Taunting Elf, « must be blocked if able », « blocks each combat if able », aussi donnés jusqu'à la fin du tour par un effet), `blockRequirementsOf` / `planBlockRequirements` (recherche du maximum d'exigences respectables, menace, « un seul bloqueur » et autres restrictions comprises), vérifiés dans `red.declareBlockers`, respectés par le bot (`requiredBlocks`) | en tours partagés (2HG), une exigence « must be blocked » est vérifiée par joueur défenseur, pas pour l'équipe | |
 | 510.1 répartition des blessures par l'attaquant | P | `red.dealCombatDamage` | règle actuelle (pas d'ordre des bloqueurs) : l'attaquant répartit librement ; le moteur assigne dans l'ordre d'entrée des bloqueurs, létal puis reste au dernier, **sans choix** | #173 |
 | 510.1c piétinement, 702.19 | P | idem | excédent toujours au joueur, jamais au planeswalker/bataille attaqués | #173 |
 | 702.7 / 702.4 initiative, double initiative | R | passes `first` / `regular` | | |
@@ -100,7 +100,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 903.10a 21 blessures de commandant (par commandant) | R | `commanderDamage`, `applyCombatHit` | comptent aussi avec Infect | #174 |
 | 702.9 vol, 702.17 portée | R | `canBlock`, `declareBlockers` | | |
 | 702.13 intimidation, 702.28 ombre, 702.31 cavalerie, 702.14 marche | R | `COMBAT_KEYWORDS` | | |
-| 702.16 protection | P | `protectionColors`, `protectedFromObject` | blocage, ciblage, blessures, attachement (704.5m/n) pour couleurs, types, « everything » ; « protection from [joueur] » non géré | #179 |
+| 702.16 protection | P | `protectionColors`, `protectedFromObject`, `playerProtectedFrom` | blocage, ciblage, blessures, attachement (704.5m/n) pour couleurs, types, « everything », « each opponent » (permanent ou joueur, « until your next turn » compris). Absent : protection contre un joueur précis choisi ou ciblé (« protection from the chosen player ») : le moteur n'a pas de choix de joueur mémorisé et aucune carte connue ne l'utilise | |
 
 ## Mana et coûts (106, 107, 118, 202)
 

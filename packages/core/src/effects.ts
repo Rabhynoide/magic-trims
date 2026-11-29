@@ -7,11 +7,11 @@
  * vie, créer des jetons, contrer un sort. Ce qu'il ne reconnaît pas reste à
  * appliquer à la main, et le journal le rappelle.
  */
-import { COMBAT_KEYWORDS, creatureStats, crewedTypeLine, hasKeyword, protectedFrom, protectedFromObject, type CombatKeyword } from "./combat.js";
+import { COMBAT_KEYWORDS, creatureStats, crewedTypeLine, hasKeyword, playerProtectedFrom, protectedFrom, protectedFromObject, type CombatKeyword } from "./combat.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { parsePermanentAbilities, parseWard } from "./triggers.js";
 import { areTeammates } from "./modes.js";
-import { CANT_BE_BLOCKED, joinModes, keywordList, NUMBER_WORDS, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes, keywordList, NUMBER_WORDS, selfToTilde } from "./text.js";
 import { addedCreatureTypes, morphInfo, isChangeling, isCreatureSubtype, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
 
 export { selfToTilde };
@@ -311,7 +311,7 @@ type EffectBase =
   | { type: "phaseOut"; target: number }
   | { type: "phaseOutAll"; filter: PermanentFilter }
   /** Teferi's Protection : « Until your next turn, your life total can't change and you gain protection from everything. » */
-  | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean }
+  | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean; protectionFromOpponents?: boolean }
   | { type: "bounce"; target: number }
   /** « Return each nonland permanent you don't control to its owner's hand » (Cyclonic Rift surchargé). */
   | { type: "bounceAll"; filter: PermanentFilter }
@@ -1176,6 +1176,9 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
   }
+  // Obligations de blocage (509.1c) : « ~ must be blocked this turn if able », « All creatures able to block ~ this turn do so ».
+  if ((m = /^(?:~|it|this creature) must be blocked (?:this turn |this combat )?if able$/i.exec(s))) return [{ type: "pumpSelf", power: 0, toughness: 0, keywords: [MUST_BE_BLOCKED] }];
+  if ((m = /^all creatures able to block (?:~|it|this creature)(?: this turn)? do so$/i.exec(s))) return [{ type: "pumpSelf", power: 0, toughness: 0, keywords: [ALL_MUST_BLOCK] }];
   // « ~ can't be blocked this turn », « ~ gets +1/+0 and can't be blocked this turn ».
   if ((m = /^~ (?:gets ([+-]\d+)\/([+-]\d+) and )?can't be blocked this turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: m[1] ? parseInt(m[1], 10) : 0, toughness: m[2] ? parseInt(m[2], 10) : 0, keywords: [CANT_BE_BLOCKED] }];
@@ -2378,6 +2381,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const fb = parsePermanentFilter(m[3]!)!;
       const a = target({ label: permanentLabel(fa), permanent: fa });
       result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, ...(m[2] ? { upTo: true } : {}) }) });
+    } else if (
+      (m = /^(?:target (.+?) (must be blocked) this turn if able|all creatures able to block target (.+?) this turn do so|target (.+?) (blocks) this turn if able)$/i.exec(s)) &&
+      parsePermanentFilter(m[1] ?? m[3] ?? m[4]!)?.types.includes("creature")
+    ) {
+      // Irresistible Prey : « Target creature must be blocked this turn if able » ; « All creatures able to block target creature this turn do so ».
+      const filter = parsePermanentFilter(m[1] ?? m[3] ?? m[4]!)!;
+      const t = target({ label: permanentLabel(filter), permanent: filter });
+      const keyword = m[2] ? MUST_BE_BLOCKED : m[3] ? ALL_MUST_BLOCK : BLOCKS_EACH_COMBAT;
+      result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: [keyword] });
     } else if ((m = /^target (creature) blocks ~ this turn if able$/i.exec(s))) {
       // Tangle Angler : une exigence de blocage (509.1c).
       const f = parsePermanentFilter(m[1]!)!;
@@ -2399,8 +2411,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       followUps.push(/^return it to the battlefield under its owner's control$/i);
     } else if (/^exile ~$/i.test(s)) {
       result.exileSelf = true;
-    } else if ((m = /^until your next turn, (.+)$/i.exec(s)) && m[1]!.split(/,? and |, /).every((p) => /^(your life total can't change|you gain protection from everything)$/i.test(p.trim()))) {
-      result.effects.push({ type: "playerUntilNextTurn", lifeCantChange: /life total can't change/i.test(m[1]!), protection: /protection from everything/i.test(m[1]!) });
+    } else if ((m = /^until your next turn, (.+)$/i.exec(s)) && m[1]!.split(/,? and |, /).every((p) => /^(your life total can't change|you gain protection from (?:everything|each opponent))$/i.test(p.trim()))) {
+      result.effects.push({
+        type: "playerUntilNextTurn",
+        lifeCantChange: /life total can't change/i.test(m[1]!),
+        protection: /protection from everything/i.test(m[1]!),
+        ...(/protection from each opponent/i.test(m[1]!) ? { protectionFromOpponents: true } : {}),
+      });
     } else if ((m = /^(?:all|each) (.+?) phases? out$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
       if (!filter) {
@@ -2716,7 +2733,7 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     if (!spec.player || !p || p.hasConceded) return false;
     if (!spec.choice && playerHasShroud(g, p.id)) return false;
     // Protection contre tout (Teferi's Protection) : ni ses propres sorts ni ceux des autres ne le ciblent.
-    if (!spec.choice && p.untilNextTurn?.protection) return false;
+    if (!spec.choice && playerProtectedFrom(g, p.id, casterId)) return false;
     if (!spec.choice && playerHasHexproof(g, p.id) && p.id !== casterId && !areTeammates(g, p.id, casterId)) return false;
     if (spec.notOwner && sourceId) {
       const src = g.cards[sourceId];
@@ -2746,7 +2763,7 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     // Protection contre une couleur : pas ciblé par les sorts et capacités de cette couleur.
     const src = sourceId ? g.cards[sourceId] : undefined;
     const srcPerm = src?.ability ? g.cards[src.ability.sourceId] : src;
-    if (srcPerm && protectedFromObject(g, card, srcPerm)) return false;
+    if (srcPerm && protectedFromObject(g, card, srcPerm, casterId)) return false;
     return true;
   }
   if (card.zone === "stack") {
@@ -2956,7 +2973,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
-    const isProtection = (p: string) => /^protection from (white|blue|black|red|green)(?:,? and from (white|blue|black|red|green))*$/.test(p);
+    const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents))*$/.test(p);
     if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p))) {
       known++;
       continue;
@@ -3036,6 +3053,9 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   evoke: { name: "Évocation", help: "Peut se lancer pour son coût d'évocation ; elle est alors sacrifiée en arrivant." },
   changeling: { name: "Changelin", help: "Cette carte a tous les types de créature." },
   [CANT_BE_BLOCKED]: { name: "Imblocable", help: "Ne peut pas être bloquée." },
+  [ALL_MUST_BLOCK]: { name: "Tous doivent la bloquer", help: "Toutes les créatures qui peuvent la bloquer le font (509.1c), sauf si une restriction l'interdit." },
+  [MUST_BE_BLOCKED]: { name: "Doit être bloquée", help: "Au moins une créature qui peut la bloquer le fait (509.1c)." },
+  [BLOCKS_EACH_COMBAT]: { name: "Bloque à chaque combat", help: "Bloque un attaquant à chaque combat si elle le peut (509.1c)." },
 };
 
 /**
