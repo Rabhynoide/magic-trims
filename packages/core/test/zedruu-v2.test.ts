@@ -147,7 +147,7 @@ describe("Deck Zedruu v2 : sorts et enchantements", () => {
     const [a, b, c] = g.players.p1!.zones.library.slice(0, 3) as [string, string, string];
     g = mana(g, "p1", "U");
     g = act(g, "p1", { type: "castSpell", cardId: ponder });
-    g = act(g, "p1", { type: "passPriority" });
+    if (g.priority?.playerId === "p1") g = act(g, "p1", { type: "passPriority" });
     if (g.priority?.playerId === "p2") g = act(g, "p2", { type: "passPriority" });
     expect(g.cards[ponder]!.scry).toMatchObject({ count: 3, topOnly: true, mayShuffle: true });
     expect(refuse(g, "p1", { type: "scry", cardId: ponder, top: [a, b], bottom: [c] })).toMatch(/au-dessus/);
@@ -165,7 +165,7 @@ describe("Deck Zedruu v2 : sorts et enchantements", () => {
     const before = [...g.players.p1!.zones.library];
     g = mana(g, "p1", "U");
     g = act(g, "p1", { type: "castSpell", cardId: ponder });
-    g = act(g, "p1", { type: "passPriority" });
+    if (g.priority?.playerId === "p1") g = act(g, "p1", { type: "passPriority" });
     if (g.priority?.playerId === "p2") g = act(g, "p2", { type: "passPriority" });
     g = act(g, "p1", { type: "scry", cardId: ponder, top: before.slice(0, 3), bottom: [], shuffle: true });
     g = resolveAll(g);
@@ -228,5 +228,124 @@ describe("Deck Zedruu v2 : sorts et enchantements", () => {
     expect(g.stack.length).toBeGreaterThan(0);
     g = resolveAll(g);
     expect(g.players.p1!.lostReason ?? (g.players.p1!.hasConceded ? "perdu" : undefined)).toBeDefined();
+  });
+});
+
+describe("Deck Zedruu v2 : contrôle et déguisement", () => {
+  it("Coveted Falcon : déguisement (face cachée avec la garde {2}), retourné il donne des permanents et pioche autant", () => {
+    expect(cardSupport(real("Coveted Falcon")).level).toBe("full");
+    let g = toMain(newTestGame(2));
+    let falcon: string, a: string, b: string, kill: string;
+    [g, falcon] = inHand(g, "p1", real("Coveted Falcon"));
+    [g, a] = put(g, "p1", creature("Cadeau A"), 1);
+    [g, b] = put(g, "p1", creature("Cadeau B"), 1);
+    g = mana(g, "p1", "CCC");
+    g = act(g, "p1", { type: "castMorph", cardId: falcon });
+    g = resolveAll(g);
+    expect(g.cards[falcon]!.faceDown).toBe(true);
+    // La garde {2} : le sort adverse est contrecarré faute de paiement.
+    [g, kill] = inHand(g, "p2", fakeCard("Meurtre", { typeLine: "Instant", manaCost: "{B}", oracleText: "Destroy target creature." }));
+    g = mana(g, "p2", "B");
+    if (g.priority?.playerId === "p1") g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "castSpell", cardId: kill, targets: [{ kind: "card", id: falcon }] });
+    for (let i = 0; i < 20 && g.stack.length > 0; i++) {
+      g = keepTriggerOrder(g);
+      const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+      if (waiting) g = act(g, "p2", { type: "decideOptional", cardId: waiting.instanceId, accept: false });
+      else g = act(g, g.priority!.playerId, { type: "passPriority" });
+    }
+    expect(g.cards[falcon]!.zone).toBe("battlefield");
+    expect(g.cards[kill]!.zone).toBe("graveyard");
+    // Retourné pour {1}{U} : p2 reçoit A et B, p1 pioche deux cartes.
+    const hand = g.players.p1!.zones.hand.length;
+    g = mana(g, "p1", "UC");
+    g = act(g, "p1", { type: "turnFaceUp", cardId: falcon });
+    g = keepTriggerOrder(g);
+    const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets)!;
+    g = act(g, "p1", { type: "chooseTargets", cardId: trigger.instanceId, targets: [{ kind: "player", id: "p2" }, { kind: "card", id: a }, { kind: "card", id: b }] });
+    g = resolveAll(g);
+    expect(g.cards[a]!.controllerId).toBe("p2");
+    expect(g.cards[b]!.controllerId).toBe("p2");
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 2);
+  });
+
+  it("Coveted Falcon : en attaquant, reprend un permanent dont on est propriétaire", () => {
+    let g = toMain(newTestGame(2));
+    let falcon: string, mine: string;
+    [g, falcon] = put(g, "p1", real("Coveted Falcon"));
+    [g, mine] = inHand(g, "p1", creature("Prêté"), 1);
+    g = act(g, "p1", { type: "moveCard", cardId: mine, to: "battlefield", controllerId: "p2", force: true });
+    expect(g.cards[mine]!.controllerId).toBe("p2");
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: falcon, defender: "p2" }] });
+    g = resolveAll(g);
+    expect(g.cards[mine]!.controllerId).toBe("p1");
+  });
+
+  it("Khârn : attaque à chaque combat si possible", () => {
+    expect(cardSupport(real("Khârn the Betrayer")).level).toBe("full");
+    let g = toMain(newTestGame(2));
+    let kharn: string;
+    [g, kharn] = put(g, "p1", real("Khârn the Betrayer"));
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    expect(refuse(g, "p1", { type: "declareAttackers", attackers: [] })).toMatch(/attaque à chaque combat/);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: kharn, defender: "p2" }] });
+    expect(g.combat!.attackers[kharn]).toBe("p2");
+  });
+
+  it("Khârn : les blessures sont prévenues, un adversaire en prend le contrôle et l'ancien contrôleur pioche deux cartes", () => {
+    let g = toMain(newTestGame(2));
+    let kharn: string, bolt: string;
+    [g, kharn] = put(g, "p1", real("Khârn the Betrayer"));
+    [g, bolt] = inHand(g, "p2", fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", oracleText: "Éclair deals 3 damage to any target." }));
+    g = mana(g, "p2", "R");
+    const hand = g.players.p1!.zones.hand.length;
+    if (g.priority?.playerId === "p1") g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "castSpell", cardId: bolt, targets: [{ kind: "card", id: kharn }] });
+    g = resolveAll(g);
+    expect(g.cards[kharn]!.zone).toBe("battlefield");
+    expect(g.cards[kharn]!.damage ?? 0).toBe(0);
+    expect(g.cards[kharn]!.controllerId).toBe("p2");
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 2);
+  });
+
+  it("Khârn : à plusieurs adversaires, son contrôleur choisit lequel en prend le contrôle", () => {
+    let g = toMain(newTestGame(3));
+    let kharn: string, bolt: string;
+    [g, kharn] = put(g, "p1", real("Khârn the Betrayer"));
+    [g, bolt] = inHand(g, "p2", fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", oracleText: "Éclair deals 3 damage to any target." }));
+    g = mana(g, "p2", "R");
+    if (g.priority?.playerId === "p1") g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "castSpell", cardId: bolt, targets: [{ kind: "card", id: kharn }] });
+    for (let i = 0; i < 10 && g.priority && g.stack.length > 0 && !g.replacementChoice; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "p3" });
+    expect(g.cards[kharn]!.controllerId).toBe("p3");
+  });
+
+  it("Perplexing Chimera : échange le contrôle de la créature et du sort adverse, puis de nouvelles cibles", () => {
+    expect(cardSupport(real("Perplexing Chimera")).level).toBe("full");
+    let g = toMain(newTestGame(2));
+    let chimera: string, mine: string, theirs: string, kill: string;
+    [g, chimera] = put(g, "p1", real("Perplexing Chimera"));
+    [g, mine] = put(g, "p1", creature("Mon ours"), 1);
+    [g, theirs] = put(g, "p2", creature("Son ours"), 0);
+    [g, kill] = inHand(g, "p2", fakeCard("Meurtre", { typeLine: "Instant", manaCost: "{B}", oracleText: "Destroy target creature." }), 1);
+    g = mana(g, "p2", "B");
+    if (g.priority?.playerId === "p1") g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "castSpell", cardId: kill, targets: [{ kind: "card", id: mine }] });
+    g = keepTriggerOrder(g);
+    const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability)!;
+    for (let i = 0; i < 5 && !g.cards[trigger.instanceId]?.ability?.awaitingDecision && g.stack.includes(trigger.instanceId); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger.instanceId, accept: true });
+    for (let i = 0; i < 5 && g.stack.includes(trigger.instanceId); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    expect(g.cards[chimera]!.controllerId).toBe("p2");
+    expect(g.cards[kill]!.controllerId).toBe("p1");
+    // p1 choisit la nouvelle cible du sort.
+    expect(g.cards[kill]!.newTargets).toBe(true);
+    g = act(g, "p1", { type: "chooseTargets", cardId: kill, targets: [{ kind: "card", id: theirs }] });
+    g = resolveAll(g);
+    expect(g.cards[theirs]!.zone).toBe("graveyard");
+    expect(g.cards[mine]!.zone).toBe("battlefield");
   });
 });

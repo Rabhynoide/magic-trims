@@ -389,6 +389,8 @@ export interface CardInstance {
   spellCopy?: boolean;
   /** Copie dont le contrôleur peut encore changer les cibles (« You may choose new targets for the copy »). */
   newTargets?: boolean;
+  /** Khârn the Betrayer : l'adversaire choisi qui en prend le contrôle (appliqué aux actions d'état suivantes). */
+  betrayedTo?: PlayerId;
   /**
    * Capacité déclenchée sur la pile (et non une carte) : elle montre l'image
    * de sa source et disparaît quand elle se résout ou quitte la pile.

@@ -765,7 +765,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       if (kicker) items.push({ label: `Lancer ${f.name} avec kicker ${kicker}`, onClick: cast(false, undefined, undefined, true) });
       // Morph, mégamorphe : lancée face cachée pour {3}.
       if (view.settings.enforceRules && card.zone === "hand" && morphInfo(data, f.face ?? 0)) {
-        items.push({ label: `Lancer ${f.name} face cachée pour {3} (${morphInfo(data, f.face ?? 0)!.mega ? "mégamorphe" : "morph"})`, onClick: () => void act({ type: "castMorph", cardId: id }) });
+        items.push({ label: `Lancer ${f.name} face cachée pour {3} (${morphInfo(data, f.face ?? 0)!.disguise ? "déguisement" : morphInfo(data, f.face ?? 0)!.mega ? "mégamorphe" : "morph"})`, onClick: () => void act({ type: "castMorph", cardId: id }) });
       }
       // Évocation : la sienne, et celle que donne Ashling (sacrifiée en arrivant).
       if (view.settings.enforceRules && card.zone === "hand") {

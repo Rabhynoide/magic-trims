@@ -1,5 +1,5 @@
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
-import { classLevelText, isClassText, ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
+import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -508,6 +508,16 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         }
       }
     }
+    // « Attacks each combat if able » (508.1d) : la créature attaque si elle le peut ; une taxe d'attaque n'est jamais obligatoire.
+    if (g.settings.enforceRules && !(attackers.length > 0 && maxOneCreature(g, true))) {
+      const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
+      for (const id of actor.zones.battlefield) {
+        const c = g.cards[id]!;
+        if (!combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || !canAttack(g, c) || attackers.some((a) => a.cardId === id)) continue;
+        if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0)) continue;
+        throw new ActionError(`${cardName(g, c)} attaque à chaque combat si elle le peut.`);
+      }
+    }
     // Taxes d'attaque (Ghostly Prison, Propaganda…) : payées d'office, en engageant des terrains au besoin.
     if (g.settings.enforceRules) {
       let tax = 0;
@@ -745,7 +755,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine: "Creature", spell: record });
     const paid = payment.spent.length > 0 ? formatMana(payment.spent) : "rien";
-    log(g, actor.id, `${actor.name} lance une carte face cachée (morph) en payant ${paid}.`);
+    log(g, actor.id, `${actor.name} lance une carte face cachée (${morphInfo(data, card.faceIndex)!.disguise ? "déguisement" : "morph"}) en payant ${paid}.`);
   },
 
   turnFaceUp(g, actor, { cardId, payWith, choice }) {
@@ -2317,6 +2327,8 @@ const NAMED_TOKENS: Record<string, string> = {
 /** Index des capacités déclenchées données (Malakir Rebirth), pour les distinguer de celles de la carte. */
 const GRANTED_KEY = 2000;
 /** Les deux capacités déclenchées d'une carte suspendue (702.62a), lues comme des capacités données. */
+/** Déguisement (702.168a) : la capacité de la créature face cachée. */
+const DISGUISE_WARD = "Ward {2}";
 const SUSPEND_TICK = "At the beginning of your upkeep, remove a time counter from ~.";
 const SUSPEND_CAST = "When the last time counter is removed from ~, cast ~ without paying its mana cost.";
 
@@ -2394,7 +2406,7 @@ function flushTriggers(g: GameState): boolean {
     .map((id) => g.cards[id]!)
     .filter((c) => !c.faceDown);
   for (const event of events) {
-    type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean };
+    type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean };
     const sources: Source[] = permanents.map((c) => ({
       card: c,
       dataId: c.cardId,
@@ -2414,6 +2426,16 @@ function flushTriggers(g: GameState): boolean {
         faceIndex: event.faceIndex,
         ...(event.granted ? { granted: event.granted } : {}),
       });
+    }
+    // Déguisement (702.168a) : la créature face cachée a la garde {2} (sa seule capacité).
+    for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) {
+      const hidden = g.cards[id]!;
+      if (hidden.faceDown && morphInfo(g.cardData[hidden.cardId], hidden.faceIndex)?.disguise) sources.push({ card: hidden, dataId: hidden.cardId, faceIndex: hidden.faceIndex, granted: [DISGUISE_WARD], suspendOnly: true });
+    }
+    // « When you lose control of ~ » (Khârn) : la capacité regarde en arrière, contrôlée par le joueur qui a perdu le contrôle.
+    if (event.type === "controlChanged" && event.previousControllerId) {
+      const moved = g.cards[event.cardId];
+      if (moved?.zone === "battlefield" && !moved.faceDown) sources.push({ card: { ...moved, controllerId: event.previousControllerId }, dataId: moved.cardId, faceIndex: moved.faceIndex, lostControl: true });
     }
     // Recyclage : la carte recyclée regarde en arrière depuis le cimetière (« When you cycle this card »).
     if (event.type === "cycled") {
@@ -2450,7 +2472,7 @@ function flushTriggers(g: GameState): boolean {
         sources.push({ card: { ...aura, controllerId: a.controllerId }, dataId: a.dataId, faceIndex: a.faceIndex });
       }
     }
-    for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly } of sources) {
+    for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly, lostControl } of sources) {
       // Un permanent qui a perdu ses capacités (Darksteel Mutation) n'a plus ses capacités déclenchées imprimées.
       const own = (suspendOnly || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
       const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
@@ -2460,6 +2482,7 @@ function flushTriggers(g: GameState): boolean {
       });
       [...own, ...given].forEach(({ trigger, index, grantedText }) => {
         if (spell && !(trigger.condition.on === "cast" && trigger.condition.self)) return;
+        if (!!lostControl !== (trigger.condition.on === "lostControl")) return;
         // Une capacité « depuis le cimetière » ne fonctionne que de là, et celles du cimetière n'ont pas d'autre source.
         if (graveyard ? !trigger.fromGraveyard : !!trigger.fromGraveyard && card.zone !== "graveyard") return;
         if (!conditionMatches(g, trigger.condition, event, card)) return;
@@ -4228,6 +4251,18 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${cardName(g, c)} reçoit un marqueur bouclier.`);
         break;
       }
+      case "exchangeWithEventSpell": {
+        // 701.12b : l'échange n'a lieu que si les deux objets sont encore là, l'un à toi, l'autre à un autre joueur.
+        const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (!self || self.zone !== "battlefield" || self.controllerId !== caster.id) break;
+        if (!spell || spell.zone !== "stack" || spell.ability || spell.controllerId === caster.id) break;
+        const other = spell.controllerId;
+        spell.controllerId = caster.id;
+        log(g, null, `${caster.name} prend le contrôle de ${cardName(g, spell)} et donne ${cardName(g, self)} à ${g.players[other]!.name}.`);
+        giveControl(g, self, other);
+        if (effect.newTargets && (spell.targets?.length ?? 0) > 0) spell.newTargets = true;
+        break;
+      }
       case "copyExiledForOthers": {
         const info = lastExiledInfo;
         if (!info) break;
@@ -5320,8 +5355,21 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         break;
       }
       case "gainControl": {
-        const c = effect.permanent === "self" ? (self?.zone === "battlefield" ? self : undefined) : card(effect.permanent);
         const p = effect.player === "event" ? (eventPlayer && !eventPlayer.hasConceded ? eventPlayer : undefined) : player(effect.player);
+        if (effect.fromIndex && typeof effect.permanent === "number") {
+          // Coveted Falcon : chaque cible encore légale (toujours à toi) passe sous le contrôle du joueur ciblé.
+          const from = effect.permanent;
+          const list = targets.flatMap((tgt, i) => (i >= from && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
+          let gained = 0;
+          for (const c of list) {
+            if (!p || c.controllerId !== caster.id) continue;
+            giveControl(g, c, p.id);
+            if (g.cards[c.instanceId]?.controllerId === p.id) gained++;
+          }
+          if (effect.drawPer && gained > 0) drawCards(g, caster, gained);
+          break;
+        }
+        const c = effect.permanent === "self" ? (self?.zone === "battlefield" ? self : undefined) : card(effect.permanent);
         if (!c || !p || c.zone !== "battlefield") break;
         // « … you control » : le permanent doit toujours être à toi.
         if (effect.permanent === "self" ? c.controllerId !== caster.id : false) break;
@@ -6593,6 +6641,7 @@ function giveControl(g: GameState, card: CardInstance, playerId: PlayerId, durat
 function setController(g: GameState, card: CardInstance, playerId: PlayerId): void {
   if (card.controllerId === playerId) return;
   removeFromZone(g, card);
+  const previous = card.controllerId;
   card.controllerId = playerId;
   card.summoningSick = true;
   if (g.combat) {
@@ -6601,7 +6650,7 @@ function setController(g: GameState, card: CardInstance, playerId: PlayerId): vo
   }
   g.players[playerId]!.zones.battlefield.push(card.instanceId);
   log(g, null, `${g.players[playerId]!.name} prend le contrôle de ${cardName(g, card)}.`);
-  emit(g, { type: "controlChanged", cardId: card.instanceId, controllerId: playerId });
+  emit(g, { type: "controlChanged", cardId: card.instanceId, controllerId: playerId, previousControllerId: previous });
 }
 
 /** Payer des points de vie (une perte de points de vie). */
@@ -7918,6 +7967,13 @@ function checkStateBasedActions(g: GameState): void {
   for (let guard = 0; guard < 20; guard++) {
     const before = g.log.length;
     syncControl(g);
+    // Khârn the Betrayer : l'adversaire choisi pendant la prévention prend le contrôle.
+    for (const card of Object.values(g.cards)) {
+      if (!card.betrayedTo) continue;
+      const to = card.betrayedTo;
+      delete card.betrayedTo;
+      if (card.zone === "battlefield" && g.players[to] && !g.players[to]!.hasConceded) giveControl(g, card, to);
+    }
     destroyLethal(g);
     if (g.settings.enforceRules) {
       // Défaites : points de vie, poison, blessures de commandant, pioche dans une bibliothèque vide.

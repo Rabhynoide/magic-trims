@@ -6,9 +6,9 @@
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
-import { resolveReplacements, type Replacement } from "./replacement.js";
+import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
@@ -33,7 +33,11 @@ export type StaticAbility =
    * attack or block unless you control three or more creatures ». Sans `attack` ni `block` : une phrase sans effet
    * (« This effect reduces only the amount of colored mana you pay »).
    */
-  | { kind: "combatDuty"; duty: typeof ALL_MUST_BLOCK | typeof MUST_BE_BLOCKED | typeof BLOCKS_EACH_COMBAT }
+  | { kind: "combatDuty"; duty: typeof ALL_MUST_BLOCK | typeof MUST_BE_BLOCKED | typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT }
+  /** Khârn the Betrayer : « If damage would be dealt to ~, prevent that damage and an opponent of your choice gains control of it. » */
+  | { kind: "preventSelfGiveControl" }
+  /** Khârn the Betrayer : « ~ attacks or blocks each combat if able » (508.1d et 509.1c). */
+  | { kind: "attacksOrBlocks" }
   | { kind: "restriction"; attack?: boolean; block?: boolean; unless?: { count: CountSpec; min: number } }
   /**
    * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
@@ -555,7 +559,8 @@ function parseSpellClass(text: string): SpellClass | null {
 
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
 export function parseStaticLine(line: string): StaticAbility | null {
-  const l = line.replace(/^metalcraft — /i, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
+  // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
+  const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ )/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
@@ -850,6 +855,9 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^all creatures able to block ~ do so$/i.test(l)) return { kind: "combatDuty", duty: ALL_MUST_BLOCK };
   if (/^~ must be blocked (?:each combat )?if able$/i.test(l)) return { kind: "combatDuty", duty: MUST_BE_BLOCKED };
   if (/^~ blocks each combat if able$/i.test(l)) return { kind: "combatDuty", duty: BLOCKS_EACH_COMBAT };
+  if (/^~ attacks each combat if able$/i.test(l)) return { kind: "combatDuty", duty: ATTACKS_EACH_COMBAT };
+  if (/^~ attacks or blocks each combat if able$/i.test(l)) return { kind: "attacksOrBlocks" };
+  if (/^if damage would be dealt to ~, prevent that damage and an opponent of your choice gains control of it$/i.test(l)) return { kind: "preventSelfGiveControl" };
   if ((m = /^(?:equipped|enchanted) creature (.+)$/i.exec(l))) {
     // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
     const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
@@ -1094,6 +1102,12 @@ export function grantedTo(g: GameState, card: CardInstance): { keywords: string[
 export function combatDuties(g: GameState, card: CardInstance): Set<string> {
   const out = new Set<string>();
   for (const s of staticsOf(g, card)) if (s.kind === "combatDuty") out.add(s.duty);
+  // Khârn : « ~ attacks or blocks each combat if able » : les deux obligations (lues ensemble par parsePermanentAbilities).
+  for (const s of staticsOf(g, card)) {
+    if (s.kind !== "attacksOrBlocks") continue;
+    out.add(ATTACKS_EACH_COMBAT);
+    out.add(BLOCKS_EACH_COMBAT);
+  }
   for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT) out.add(k);
   return out;
 }
@@ -1197,6 +1211,8 @@ export interface MorphCost {
   cost: string;
   /** Mégamorphe : un marqueur +1/+1 en plus (702.37b). */
   mega: boolean;
+  /** Déguisement (702.168) : comme le morph, et la créature face cachée a la garde {2}. */
+  disguise?: boolean;
   mana: string;
   life: number;
   /** « Discard a card » : une carte de la main à défausser. */
@@ -1205,14 +1221,15 @@ export interface MorphCost {
   reveal?: string;
 }
 
-/** « Morph {3}{U} », « Megamorph {4}{G} », « Morph—Pay 5 life », « Morph—Discard a card » : le coût, ou `null` si non lu. */
+/** « Morph {3}{U} », « Megamorph {4}{G} », « Morph—Pay 5 life », « Disguise {1}{U} » : le coût, ou `null` si non lu. */
 export function morphInfo(data: CardData | undefined, faceIndex = 0): MorphCost | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  const m = /^(Mega)?morph\s*(?:[—–-]\s*)?(.+?)\s*(?:\(|$)/im.exec(text);
+  const m = /^(Mega)?(morph|disguise)\s*(?:[—–-]\s*)?(.+?)\s*(?:\(|$)/im.exec(text);
   if (!m) return null;
-  const out: MorphCost = { cost: m[2]!, mega: !!m[1], mana: "", life: 0, discard: false };
+  const out: MorphCost = { cost: m[3]!, mega: !!m[1], mana: "", life: 0, discard: false, ...(/^disguise$/i.test(m[2]!) ? { disguise: true } : {}) };
+  if (out.mega && out.disguise) return null;
   const colors: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
-  for (const part of m[2]!.split(/,\s*/)) {
+  for (const part of m[3]!.split(/,\s*/)) {
     const p = part.trim();
     let x: RegExpExecArray | null;
     if (/^(?:\{[^}]+\})+$/.test(p)) out.mana += p;
@@ -1692,6 +1709,18 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     }
     staticsOf(g, tc).forEach((s, i) => {
       if (s.kind === "doubleDamage" && s.self) add(`doubleDamageSelf:${tc.instanceId}:${i}`, `${nm(g, tc)} : blessures doublées`, (n) => n * 2);
+      // Khârn : les blessures sont prévenues et un adversaire choisi par son contrôleur en prend le contrôle (appliqué par le moteur juste après).
+      if (s.kind === "preventSelfGiveControl") {
+        add(`preventSelfGiveControl:${tc.instanceId}:${i}`, `${nm(g, tc)} : prévient les blessures et change de contrôleur`, () => 0, () => {
+          const foes = g.turnOrder.filter((id) => id !== tc.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, tc.controllerId));
+          if (foes.length === 0) return;
+          const chosen =
+            foes.length === 1
+              ? foes[0]!
+              : askReplacementChoice(tc.controllerId, `Quel adversaire prend le contrôle de ${nm(g, tc)} ?`, foes.map((id) => ({ id, label: g.players[id]!.name })), foes[0]!);
+          tc.betrayedTo = chosen;
+        });
+      }
     });
   }
   // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.

@@ -56,7 +56,7 @@ export type TriggerEvent =
   /** Un permanent est sacrifié (Ashling). */
   | { type: "sacrificed"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; typeLine: string }
   /** Un permanent change de contrôleur. */
-  | { type: "controlChanged"; cardId: CardInstanceId; controllerId: PlayerId }
+  | { type: "controlChanged"; cardId: CardInstanceId; controllerId: PlayerId; /** Le contrôleur d'avant (« When you lose control of ~ »). */ previousControllerId?: PlayerId }
   /** Un permanent devient la cible d'un sort ou d'une capacité (`spellId`) contrôlé par `playerId` (garde). */
   | { type: "targeted"; cardId: CardInstanceId; playerId: PlayerId; spellId: CardInstanceId }
   /** Un permanent engagé se dégage. */
@@ -168,6 +168,8 @@ export type TriggerCondition =
   | { on: "sacrificed"; whose: Whose; subtype?: string; nontoken: boolean }
   /** Bronze Bombshell : « When a player other than ~'s owner controls it ». */
   | { on: "controlledByNonOwner" }
+  /** Khârn : « When you lose control of ~ » (contrôlée par le joueur qui l'a perdu). */
+  | { on: "lostControl" }
   /** « When ~ exploits a creature ». */
   | { on: "exploits" }
   /** « Whenever ~ becomes untapped ». */
@@ -569,6 +571,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "unblocked", whose: "opponent" };
   }
   if (/^a player other than ~'s owner controls it$/i.test(t)) return { on: "controlledByNonOwner" };
+  if (/^you lose control of ~$/i.test(t)) return { on: "lostControl" };
   if ((m = /^you sacrifice an? (nontoken )?(\w+)$/i.exec(t))) {
     const what = m[2]!.toLowerCase();
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }) };
@@ -846,7 +849,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     if (tag) chosenLines.set(line, tag[1]!);
     let tilde = selfToTilde(line, cardName).trim();
     // Mot de capacité (« Inspired — … », « Landfall — … ») : sans effet de jeu.
-    const abilityWord = /^\s*[A-Z][a-z]+(?: [A-Za-z]+)* — (?=(?:When|Whenever|At)\b)/.exec(tilde);
+    // Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage would be dealt … ».
+    // « Revolt — » reste : la lecture de Narnam Renegade (statics.ts) s'appuie dessus.
+    const abilityWord = /^\s*(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=(?:When|Whenever|At|If)\b|~ )/.exec(tilde);
     if (abilityWord) tilde = tilde.slice(abilityWord[0].length);
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);
@@ -1338,6 +1343,7 @@ export function conditionMatches(
       if (c.subtype && !sacrificedHasType(g, event, c.subtype)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "controlChanged":
+      if (c.on === "lostControl") return event.cardId === source.instanceId && event.previousControllerId !== undefined && event.previousControllerId === source.controllerId;
       return c.on === "controlledByNonOwner" && event.cardId === source.instanceId && g.cards[source.instanceId]?.ownerId !== event.controllerId;
     case "exploits":
       return c.on === "exploits" && event.cardId === source.instanceId;
