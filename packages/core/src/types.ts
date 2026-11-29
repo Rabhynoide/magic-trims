@@ -215,7 +215,11 @@ export interface CardInstance {
    * Devenu créature-artefact par un effet (« becomes an artifact creature », Katsumasa, Tezzeret) : jusqu'à la fin
    * du tour, ou pour toujours si `forever`. `power` / `toughness` : sa force et son endurance de base (« 4/4 »).
    */
-  animated?: { power?: number; toughness?: number; forever?: boolean };
+  animated?: { power?: number; toughness?: number; forever?: boolean; /** Horodatage de l'effet (613.7) : un effet plus récent que celui d'une aura qui fixe la force et l'endurance l'emporte. */ timestamp?: number };
+  /** Horodatage (613.7) : pris en arrivant sur le champ de bataille, ou en s'attachant (613.7e). */
+  timestamp?: number;
+  /** Nombre d'effets « switch power and toughness » jusqu'à la fin du tour (couche 7e) : un nombre impair échange force et endurance. */
+  ptSwitches?: number;
   /** Bonus de force et d'endurance jusqu'à la fin du tour (+3/+3 d'une Croissance gigantesque…). */
   ptBoost?: { power: number; toughness: number };
   /** Contrôle pris « until end of turn » (Dihada −11, Threaten) : le joueur qui le récupère au nettoyage. */
@@ -517,6 +521,8 @@ export interface GameState {
   /** Données Scryfall des cartes présentes, indexées par `CardData.id`. */
   cardData: Record<string, CardData>;
   /** Mana en plus quand on engage un terrain de ce type, jusqu'à la fin du tour (Bubbling Muck). */
+  /** Dernier horodatage attribué (613.7). */
+  timestampCounter?: number;
   manaBonuses?: { turn: number; subtype: string; mana: ManaType }[];
   /** Cartes exilées à rendre au début de la prochaine étape de fin d'un joueur (The Eternal Wanderer). */
   delayedReturns?: { cardId: CardInstanceId; playerId: PlayerId }[];

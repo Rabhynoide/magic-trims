@@ -2,7 +2,8 @@
  * Combat : caractéristiques des créatures et mots-clés reconnus par le moteur.
  * Fonctions pures, sans modification de la partie.
  */
-import { CANT_BE_BLOCKED, countValue, creaturesCantAttack, grantedTo, selfStats, staticsOf } from "./statics.js";
+import { computePT } from "./layers.js";
+import { CANT_BE_BLOCKED, countValue, creaturesCantAttack, grantedTo, staticsOf } from "./statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
 export interface CombatState {
@@ -182,17 +183,9 @@ function toNumber(value: string | undefined): number {
 
 /** Force et endurance actuelles : la carte, ses marqueurs +1/+1 et -1/-1, et les bonus jusqu'à la fin du tour. */
 export function creatureStats(g: GameState, card: CardInstance): { power: number; toughness: number } {
-  if (card.faceDown) return { power: 2, toughness: 2 };
-  const face = faceOf(g, card);
-  const plus = card.counters["+1/+1"] ?? 0;
-  const minus = card.counters["-1/-1"] ?? 0;
-  const granted = grantedTo(g, card);
-  // « Sa force et son endurance sont égales au nombre de … » ; Faeburrow Elder, Sisay : +1/+1 pour chaque …
-  const self = selfStats(g, card);
-  return {
-    power: (self.base ?? card.animated?.power ?? toNumber(face.power)) + plus - minus + (card.ptBoost?.power ?? 0) + granted.power + self.power,
-    toughness: (self.base ?? card.animated?.toughness ?? toNumber(face.toughness)) + plus - minus + (card.ptBoost?.toughness ?? 0) + granted.toughness + self.toughness,
-  };
+  // Face cachée : 2/2 de base (708.2) ; ensuite les effets passent par les couches 7a à 7e (règle 613.4).
+  const printed = card.faceDown ? { power: 2, toughness: 2 } : { power: toNumber(faceOf(g, card).power), toughness: toNumber(faceOf(g, card).toughness) };
+  return computePT(g, card, printed);
 }
 
 /** L'endurance imprimée est-elle un nombre (et non « * » ou absente) ? */
