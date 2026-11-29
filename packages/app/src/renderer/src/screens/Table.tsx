@@ -467,7 +467,7 @@ function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, sourceI
     if (!spec.choice && has("Hexproof") && !sameSide(view, card.controllerId, view.viewerId)) return false;
     return permanentMatches(
       {
-        ...(instance && (spec.permanent.maxTotalPT !== undefined || spec.permanent.minToughness !== undefined || spec.permanent.maxToughness !== undefined) ? creatureStats(g, instance) : {}),
+        ...(instance && (spec.permanent.maxTotalPT !== undefined || spec.permanent.minPower !== undefined || spec.permanent.maxPower !== undefined || spec.permanent.minToughness !== undefined || spec.permanent.maxToughness !== undefined) ? creatureStats(g, instance) : {}),
         typeLine,
         changeling: !card.hidden && !card.faceDown && /^Changeling\b/m.test(data?.faces?.[(card as VisibleCardView).faceIndex]?.oracleText ?? data?.oracleText ?? ""),
         colors: card.hidden || card.faceDown ? [] : (data?.colors ?? []),
@@ -506,6 +506,8 @@ function CardPicker(props: {
   title: string;
   hint: string;
   options: VisibleCardView[];
+  /** Joueurs choisissables en plus des cartes (prolifération) : identifiant de choix et libellé. */
+  players?: { id: string; label: string }[];
   /** Cartes regardées mais non choisissables (affichées grisées à côté des options). */
   shown?: VisibleCardView[];
   min: number;
@@ -515,7 +517,7 @@ function CardPicker(props: {
 }) {
   const { view, options, min, max } = props;
   const [picked, setPicked] = useState<string[]>([]);
-  const key = options.map((c) => c.instanceId).join(",");
+  const key = [...options.map((c) => c.instanceId), ...(props.players ?? []).map((p) => p.id)].join(",");
   useEffect(() => setPicked([]), [key]);
   const toggle = (id: string) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : max === 1 ? [id] : p.length < max ? [...p, id] : p));
@@ -535,6 +537,15 @@ function CardPicker(props: {
             </div>
           ))}
       </div>
+      {(props.players ?? []).length > 0 && (
+        <div className="row">
+          {props.players!.map((p) => (
+            <button key={p.id} className={picked.includes(p.id) ? "primary" : ""} onClick={() => toggle(p.id)}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="row">
         <button className="primary" disabled={!ok} onClick={() => props.onConfirm(picked)}>
           {max === 0 ? "Continuer" : picked.length === 0 && min === 0 ? "Ne rien prendre" : "Valider"}
@@ -565,11 +576,20 @@ function CardChoicePanel(props: { view: GameView }) {
   const cards = visibleCards(view);
   const options = choice.options.map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
   const shown = (choice.shown ?? []).map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
+  // Prolifération : les joueurs qui ont des marqueurs se choisissent dans la même fenêtre.
+  const players = choice.options
+    .filter((id) => id.startsWith("joueur:"))
+    .map((id) => {
+      const p = view.players[id.slice("joueur:".length)];
+      const counters = [p && p.poison > 0 ? `${p.poison} poison` : "", ...Object.entries(p?.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`)].filter(Boolean);
+      return { id, label: `${p?.name ?? "?"} (${counters.join(", ")})` };
+    });
   return (
     <CardPicker
       view={view}
       title={name}
       hint={`${choice.label}.`}
+      players={players}
       options={options}
       shown={shown}
       min={choice.min}

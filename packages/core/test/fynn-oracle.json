@@ -1,0 +1,287 @@
+[
+ {
+  "name": "Fynn, the Fangbearer",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nWhenever a creature you control with deathtouch deals combat damage to a player, that player gets two poison counters. (A player with ten or more poison counters loses the game.)",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Deathtouch"
+  ],
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Pistus Strike",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target creature with flying. Its controller gets a poison counter.",
+  "manaCost": "{2}{G}",
+  "manaValue": 3.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Bloom Hulk",
+  "typeLine": "Creature — Plant Elemental",
+  "oracleText": "When this creature enters, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{3}{G}",
+  "manaValue": 4.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Proliferate"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Core Prowler",
+  "typeLine": "Artifact Creature — Phyrexian Horror",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhen this creature dies, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{4}",
+  "manaValue": 4.0,
+  "colors": [],
+  "keywords": [
+   "Proliferate",
+   "Infect"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Evolution Sage",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "Landfall — Whenever a land you control enters, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{G}",
+  "manaValue": 3.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Proliferate",
+   "Landfall"
+  ],
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Pollenbright Druid",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "When this creature enters, choose one —\n• Put a +1/+1 counter on target creature.\n• Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Proliferate"
+  ],
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Courage in Crisis",
+  "typeLine": "Sorcery",
+  "oracleText": "Put a +1/+1 counter on target creature, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{G}",
+  "manaValue": 3.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Proliferate"
+  ],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Smell Fear",
+  "typeLine": "Sorcery",
+  "oracleText": "Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)\nTarget creature you control fights up to one target creature you don't control.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Fight",
+   "Proliferate"
+  ],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Contagion Clasp",
+  "typeLine": "Artifact",
+  "oracleText": "When this artifact enters, put a -1/-1 counter on target creature.\n{4}, {T}: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}",
+  "manaValue": 2.0,
+  "colors": [],
+  "keywords": [
+   "Proliferate"
+  ],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Ichorclaw Myr",
+  "typeLine": "Artifact Creature — Phyrexian Myr",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhenever this creature becomes blocked, it gets +2/+2 until end of turn.",
+  "manaCost": "{2}",
+  "manaValue": 2.0,
+  "colors": [],
+  "keywords": [
+   "Infect"
+  ],
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Ornery Dilophosaur",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nWhenever this creature attacks, if you control a creature with power 4 or greater, this creature gets +2/+2 until end of turn.",
+  "manaCost": "{3}{G}",
+  "manaValue": 4.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Deathtouch"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Tangle Angler",
+  "typeLine": "Creature — Phyrexian Horror",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\n{G}: Target creature blocks this creature this turn if able.",
+  "manaCost": "{3}{G}",
+  "manaValue": 4.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Infect"
+  ],
+  "power": "1",
+  "toughness": "5"
+ },
+ {
+  "name": "Snakeskin Veil",
+  "typeLine": "Instant",
+  "oracleText": "Put a +1/+1 counter on target creature you control. It gains hexproof until end of turn. (It can't be the target of spells or abilities your opponents control.)",
+  "manaCost": "{G}",
+  "manaValue": 1.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Ram Through",
+  "typeLine": "Instant",
+  "oracleText": "Target creature you control deals damage equal to its power to target creature you don't control. If the creature you control has trample, excess damage is dealt to that creature's controller instead.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Nature's Way",
+  "typeLine": "Sorcery",
+  "oracleText": "Target creature you control gains vigilance and trample until end of turn. It deals damage equal to its power to target creature you don't control.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Rabid Bite",
+  "typeLine": "Sorcery",
+  "oracleText": "Target creature you control deals damage equal to its power to target creature you don't control.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Nature's Claim",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target artifact or enchantment. Its controller gains 4 life.",
+  "manaCost": "{G}",
+  "manaValue": 1.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Putrefax",
+  "typeLine": "Creature — Phyrexian Horror",
+  "oracleText": "Trample, haste\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nAt the beginning of the end step, sacrifice this creature.",
+  "manaCost": "{3}{G}{G}",
+  "manaValue": 5.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Haste",
+   "Trample",
+   "Infect"
+  ],
+  "power": "5",
+  "toughness": "3"
+ },
+ {
+  "name": "Tribute to the Wild",
+  "typeLine": "Instant",
+  "oracleText": "Each opponent sacrifices an artifact or enchantment of their choice.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Rot Wolf",
+  "typeLine": "Creature — Phyrexian Wolf",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhenever a creature dealt damage by Rot Wolf this turn dies, you may draw a card.",
+  "manaCost": "{2}{G}",
+  "manaValue": 3.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Infect"
+  ],
+  "power": "2",
+  "toughness": "2"
+ }
+]
