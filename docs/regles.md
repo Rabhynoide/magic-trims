@@ -110,6 +110,13 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 107.4 hybride, phyrexien | R | `parseManaCost`, `payFromPool` | {S} neige absent |
 | 605 capacités de mana sans pile | R | `tapForMana` | |
 | 118.3 / 119 payer des PV, ne pas pouvoir | R | `payLife` | |
+| 118.9 coût alternatif en PV sous condition (Snuff Out : « If you control a Swamp, you may pay 4 life ») | R | `SpellEffects.alternativeLife` / `alternativeIfControls`, `red.castSpell` | le coût en PV n'est demandé que si on a assez de PV (119.4) | |
+| 119.4 / 614.1 la perte de vie réellement subie est doublée (Bloodletter) ; payer des PV n'est pas en perdre | R | `statics.lifeLossMultiplier`, `changeLife` (retourne la perte réelle), `dealDamage`, `applyCombatHit` | un seul remplacement de perte de vie existe : pas de choix d'ordre (616.1) à poser | |
+| 614.12 « entre sur le champ de bataille … à la place » avec choix (Lake of the Dead, Castle Locthwain) ; « engagé sauf si trois autres Marais » (614.1c) | R | `statics.entersInstead`, `paidEntersInstead` (`moveCardTo`), `askReplacementChoice` | un seul remplacement d entrée à la fois : pas de choix d ordre entre plusieurs (616.1) | |
+| 603.7 / 702.x déclencheur retardé « exiled this way » (Necropotence), empreinte (Chrome Mox) | R | `delayedToHand`, `g.delayedTriggers` (passent par la pile), `imprint`, `cardManaDetailed` | l empreinte est perdue quand la carte quitte le champ de bataille (400.7) | |
+| 701.9 défausser : la carte va au cimetière puis l'événement « discarded » (Liliana's Caress, Necropotence) | R | `discardCard`, `TriggerEvent.discarded` | | |
+| 702.101 extort (une capacité par exemplaire, {W/B} payé à la résolution du déclencheur) | R | `triggers.ts` (ligne « Extort »), `changeLife` pour « that much » | | |
+| 903.4 identité de couleur de ses commandants (War Room : PV égaux au nombre de couleurs) | R | `commanderColorCount`, `ActivationCost.lifeCommanderColors` | | |
 | 202.3 valeur de mana | R | `manaValueOfCost` | |
 
 ## Remplacement, prévention, couches (613 à 616)

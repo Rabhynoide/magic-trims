@@ -664,6 +664,8 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       if (alt && altEffects?.alternativeIf === "commander") items.push({ label: `Lancer ${f.name} sans payer son coût (si tu contrôles un commandant)`, onClick: cast(true) });
       // Surcharge (Cyclonic Rift) : « target » devient « each », sans cible à choisir.
       else if (alt && altEffects?.overload) items.push({ label: `Lancer ${f.name} avec surcharge ${alt}`, onClick: cast(true) });
+      // Snuff Out : 4 PV à la place du coût de mana, si l'on contrôle un Marais.
+      else if (alt && altEffects?.alternativeLife) items.push({ label: `Lancer ${f.name} en payant ${altEffects.alternativeLife} PV (coût alternatif)`, onClick: cast(true) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       const kicker = view.settings.enforceRules ? kickerCost(data, f.face ?? 0) : null;

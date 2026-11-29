@@ -176,6 +176,8 @@ export type Amount =
   | "-event"
   | "dealt"
   | "hand"
+  /** Castle Locthwain : « you lose life equal to the number of cards in your hand ». */
+  | "-hand"
   | "given"
   | "devotion"
   | "-devotion"
@@ -231,6 +233,8 @@ type EffectBase =
   | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean }
   /** « you may exile it » : la carte de l'événement (morte) quitte le cimetière pour l'exil. */
   | { type: "exileEventCard" }
+  /** No Mercy : « Whenever a creature deals damage to you, destroy it. » (la créature de l'événement). */
+  | { type: "destroyEvent" }
   /** Serpent's Soul-Jar : jusqu'à la fin du tour, lancer un sort de ce type parmi les cartes exilées avec la source. */
   | { type: "castExiledWith"; types: string[] }
   /** Cavalier of Gales : « shuffle it into its owner's library ». */
@@ -376,9 +380,20 @@ type EffectBase =
   /** Etali : exiler la carte du dessus de chaque bibliothèque, ses sorts se lancent gratuitement (pendant cette étape). */
   | { type: "exileTopEachCastFree" }
   /** Gix : exiler les N cartes du dessus de la bibliothèque d'un joueur ; les phrases suivantes parlent de « cartes exilées ainsi ». */
-  | { type: "exileTop"; who: Who; count: Amount }
+  /** `faceDown` : Necropotence, « Exile the top card of your library face down » (seul son propriétaire la voit). */
+  | { type: "exileTop"; who: Who; count: Amount; faceDown?: boolean }
+  /**
+   * Necropotence : « Put that card into your hand at the beginning of your next end step. » Crée une capacité déclenchée retardée (603.7)
+   * pour les cartes exilées par l'effet précédent ; elle met la carte de l'événement dans la main de son propriétaire (`eventCardToHand`).
+   */
+  | { type: "delayedToHand" }
+  /** Chrome Mox : « Imprint — … you may exile a nonartifact, nonland card from your hand » : la carte exilée est liée à la source (`imprinted`). */
+  | { type: "imprint"; notTypes: string[] }
+  /** Corps de la capacité retardée de Necropotence : « put that card into your hand » (la carte de l'événement, tant qu'elle est exilée). */
+  | { type: "eventCardToHand" }
   /** Gix : « You may play lands and cast spells from among cards exiled this way without paying their mana costs » (sans limite de durée). */
-  | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean }
+  /** `paid` : Praetor's Grasp, « You may play that card for as long as it remains exiled » (en payant son coût). */
+  | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean; paid?: boolean }
   /** Annihilateur : le joueur que la créature attaque sacrifie des permanents de son choix. */
   | { type: "defenderSacrifices"; count: number }
   /**
@@ -531,13 +546,30 @@ type EffectBase =
    * `count` : « up to two » ; `split` : Cultivate (la première carte sur le champ de bataille engagée, les autres en main).
    * `legendary` : carte légendaire ; `mv` : valeur de mana bornée (« with mana value less than ~'s power », « 3 or less »).
    */
-  | { type: "search"; types: string[]; to: "hand" | "battlefield"; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount } }
+  /**
+   * `to` : où va la carte trouvée. `libraryTop` : Vampiric Tutor, « then shuffle and put that card on top » (le mélange est compris) ;
+   * `graveyard` : Entomb ; `exile` : Beseech the Mirror / Praetor's Grasp (face cachée : seul le lanceur la voit, `exiledThisWay`).
+   * `libraryOf` : la bibliothèque d'un joueur ciblé (Praetor's Grasp : « Search target opponent's library »).
+   */
+  | { type: "search"; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount } }
   | { type: "shuffle"; who?: Who }
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who }
   /** « You choose a creature or planeswalker card from it. That player discards that card. » */
   | { type: "chooseDiscard"; who: Who; types: string[] }
   | { type: "discardHand"; who: Who }
+  /** Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one » : chacun défausse, puis chacun pioche autant moins `minus`. */
+  | { type: "discardHandDraw"; who: Who; minus: number }
+  /**
+   * Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.
+   * You may repeat this process any number of times. » Se joue pendant la résolution, avec une question « répéter ? » à chaque tour.
+   */
+  | { type: "revealTopLoseLifeRepeat" }
+  /**
+   * Torment of Hailfire : « Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland
+   * permanent of their choice or discards a card. » Chaque adversaire choisit à chaque tour (perdre les PV, sacrifier ou défausser).
+   */
+  | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean }
   /** « Sacrifice ~. » */
   | { type: "sacrificeSelf"; thenDamage?: number }
   /** Siège vaincu (310.12b) : il est exilé, puis son contrôleur peut le lancer transformé sans payer son coût. */
@@ -547,6 +579,8 @@ type EffectBase =
   /** « Shuffle ~ and your graveyard into their owner's library. » */
   | { type: "shuffleSelfAndGraveyard" }
   | { type: "exileGraveyards" }
+  /** Bojuka Bog : « exile target player's graveyard » (le cimetière d'un joueur ciblé). */
+  | { type: "exileGraveyard"; who: Who }
   /** « Each opponent mills cards equal to the number of cards in their hand. » */
   | { type: "mill"; who: Who; count: Amount | "theirHand" }
   /** « Untap up to three lands. » (les terrains engagés du lanceur, choisis d'office) */
@@ -626,6 +660,9 @@ export interface SpellEffects {
   overload?: boolean;
   /** Le coût alternatif n'est permis que si l'on contrôle un commandant (Flawless Maneuver : « {0} »). */
   alternativeIf?: "commander";
+  /** Snuff Out : « If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost » (coût alternatif en PV, sous condition). */
+  alternativeLife?: number;
+  alternativeIfControls?: PermanentFilter;
   /** Coût supplémentaire : payer X PV (Toxic Deluge), X choisi en lançant le sort. */
   payLifeX?: boolean;
   /** « Cast this spell only during combat on an opponent's turn » (Wake the Dead). */
@@ -881,9 +918,15 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
         (filter.alsoTypes ??= []).push(base);
         continue;
       }
-      if (!mod.startsWith("non") || ![...CARD_TYPES, "legendary"].includes(mod.slice(3))) return null;
-      filter.notTypes.push(mod.slice(3));
-      w = base;
+      // Snuff Out : « nonblack creature » (une couleur exclue).
+      if (mod.startsWith("non") && COLORS[mod.slice(3)] && CARD_TYPES.includes(base)) {
+        (filter.notColors ??= []).push(COLORS[mod.slice(3)]!);
+        w = base;
+      } else {
+        if (!mod.startsWith("non") || ![...CARD_TYPES, "legendary"].includes(mod.slice(3))) return null;
+        filter.notTypes.push(mod.slice(3));
+        w = base;
+      }
     }
     if (w.startsWith("non") && CARD_TYPES.includes(w.slice(3))) {
       filter.notTypes.push(w.slice(3));
@@ -995,6 +1038,16 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   // Serpent's Soul-Jar : « Whenever an Elf you control dies, exile it. »
   if (/^exile it$/i.test(s)) return [{ type: "exileEventCard" }];
+  if ((m = /^exile an? (non[a-z]+(?:, non[a-z]+)*) card from your hand$/i.exec(s))) {
+    return [{ type: "imprint", notTypes: m[1]!.split(/,\s*/).map((w) => w.slice(3).toLowerCase()) }];
+  }
+  if (/^put that card into your hand$/i.test(s)) return [{ type: "eventCardToHand" }];
+  // Necropotence : « Whenever you discard a card, exile that card from your graveyard. »
+  if (/^exile that card from your graveyard$/i.test(s)) return [{ type: "exileEventCard" }];
+  // No Mercy : « Whenever a creature deals damage to you, destroy it. »
+  if (/^destroy it$/i.test(s)) return [{ type: "destroyEvent" }];
+  // Mindcrank : « Whenever an opponent loses life, that player mills that many cards. »
+  if (/^that player mills that many cards$/i.test(s)) return [{ type: "mill", who: "event", count: "event" }];
   // Coveted Jewel : « that player draws three cards and gains control of ~ ».
   if ((m = new RegExp(`^that player draws ${NUM} cards? and gains control of ~$`, "i").exec(s))) {
     return [
@@ -1053,6 +1106,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
+  if (/^exile target (player|opponent)'s graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: { target: target(playerTarget(s.split(" ")[2]!)) } }];
   if ((m = new RegExp(`^exile the top ${NUM} cards? of (target opponent|target player)'s library$`, "i").exec(s))) {
     return [{ type: "exileTop", who: { target: target(playerTarget(m[2]!)) }, count: amount(m[1]!) }];
   }
@@ -1062,6 +1116,9 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = /^you may (play lands and cast spells|cast spells) from among (?:the )?cards exiled this way without paying their mana costs?$/i.exec(s))) {
     return [{ type: "playExiledFree", lands: /lands/i.test(m[1]!) }];
   }
+  // Necropotence : « Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step. »
+  if (/^exile the top card of your library face down$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1, faceDown: true }];
+  if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
   // « Mill three cards. » : c'est vous qui meulez.
   if ((m = new RegExp(`^mill ${NUM} cards?$`, "i").exec(s))) return [{ type: "mill", who: "you", count: amount(m[1]!) }];
@@ -1096,7 +1153,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if (/^you gain life equal to the life lost this way$/i.test(s)) return [{ type: "life", who: "you", amount: "lost" }];
   if (/^each opponent loses life equal to the life they lost this turn$/i.test(s)) return [{ type: "life", who: "opponents", amount: "-lostThisTurn" }];
   if (/^each opponent loses X life, where X is your devotion to black$/i.test(s)) return [{ type: "life", who: "opponents", amount: "-devotion" }];
-  if (/^you lose life equal to that permanent's mana value$/i.test(s) && lastTarget() >= 0) return [{ type: "loseLifeManaValue", target: lastTarget() }];
+  if (/^you lose life equal to that (?:permanent|card)'s mana value$/i.test(s) && lastTarget() >= 0) return [{ type: "loseLifeManaValue", target: lastTarget() }];
   if (/^target player draws cards equal to half the number of cards in their library and loses half their life$/i.test(s)) {
     return [{ type: "halfLibraryHalfLife", who: { target: target({ label: "joueur", player: true }) } }];
   }
@@ -1326,7 +1383,7 @@ function quantityOf(text: string, lastTarget: number): Amount | null {
   return null;
 }
 
-const negate = (a: Amount): Amount | null => (typeof a === "object" ? { ...a, negative: !a.negative } : a === "hand" ? null : neg(a));
+const negate = (a: Amount): Amount | null => (typeof a === "object" ? { ...a, negative: !a.negative } : a === "hand" ? "-hand" : neg(a));
 
 /**
  * Quantités variables : « equal to … », « that many », « for each … »
@@ -1631,6 +1688,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let revealing: Extract<Effect, { type: "shuffleIntoLibrary" }> | null = null;
   let approach = false;
   let keepOne = false;
+  // Torment of Hailfire : la phrase « Repeat the following process X times » s'applique à la suivante.
+  let repeatProcessX = false;
   // Les phrases qui complètent un effet déjà lu (Living Death, Cavalier of Thorns, Tyrant of Discord).
   const followUps: RegExp[] = [];
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
@@ -1670,6 +1729,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^until end of turn, ((?:another |up to one )?target .+?) gains ([a-z ]+?) and gets ([+-]\w+\/[+-]\w+)(, where X is .+)?$/i.exec(s))) {
       s = `${m[1]!} gets ${m[3]!} and gains ${m[2]!} until end of turn${m[4] ?? ""}`;
     }
+    // Defile : « Target creature gets -1/-1 until end of turn for each Swamp you control » (= -X/-X, X : le nombre de Marais).
+    if ((m = /^(.+ gets )([+-])1\/([+-])1 until end of turn for each (.+)$/i.exec(s)) && m[2] === m[3]) {
+      s = `${m[1]!}${m[2]!}X/${m[2]!}X until end of turn, where X is the number of ${m[4]!}`;
+    }
     // Bast : « target attacking creature gets +X/+X until end of turn, where X is the number of creatures you control ».
     // Lys Alana Scarblade : « target creature gets -X/-X until end of turn, where X is the number of Elves you control ».
     let pumpX: { amount: Amount; power: boolean; toughness: boolean } | null = null;
@@ -1695,6 +1758,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // W'Kabi : « if you control an artifact with mana value 4 or greater, create … ».
+    // Snuff Out : « If you control a Swamp, you may pay 4 life rather than pay ~'s mana cost. »
+    if ((m = /^if you control an? (.+?), you may pay (\d+) life rather than pay ~'s mana cost$/i.exec(s))) {
+      const filter = parsePermanentFilter(`${m[1]!} you control`);
+      if (filter) {
+        result.alternativeCost = "{0}";
+        result.alternativeLife = parseInt(m[2]!, 10);
+        result.alternativeIfControls = { ...filter, controller: "you" };
+        continue;
+      }
+    }
     if ((m = /^if you control an? (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[1]!)) {
       const base = parsePermanentFilter(m[1]!);
       const filter = base && !base.controller ? { ...base, controller: "you" as const } : null;
@@ -1750,6 +1823,62 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if ((m = /^until end of turn, whenever a player taps an? (Plains|Island|Swamp|Mountain|Forest) for mana, that player adds an additional \{([WUBRG])\}$/i.exec(s))) {
       result.effects.push({ type: "manaBonus", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]!.toUpperCase() });
+      continue;
+    }
+    // Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times. »
+    if (
+      /^reveal the top card of your library and put that card into your hand$/i.test(s) &&
+      /^you lose life equal to its mana value\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+      /^you may repeat this process any number of times\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+    ) {
+      result.effects.push({ type: "revealTopLoseLifeRepeat" });
+      followUps.push(/^you lose life equal to its mana value$/i, /^you may repeat this process any number of times$/i);
+      continue;
+    }
+    // Torment of Hailfire : « Repeat the following process X times. »
+    if (/^repeat the following process X times$/i.test(s) && /^each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      repeatProcessX = true;
+      continue;
+    }
+    if ((m = /^each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card$/i.exec(s))) {
+      result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[1]!, 10), repeatX: repeatProcessX });
+      repeatProcessX = false;
+      continue;
+    }
+    // Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one. »
+    if (/^each player discards all the cards in their hand$/i.test(s) && /^draws that many cards minus one\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "discardHandDraw", who: "all", minus: 1 });
+      followUps.push(/^draws that many cards minus one$/i);
+      continue;
+    }
+    // Vampiric Tutor, Imperial Seal : « Search your library for a card, then shuffle and put that card on top. »
+    if (/^search your library for a card$/i.test(s) && /^shuffle and put that card on top\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "search", types: [], to: "libraryTop", reveal: false });
+      followUps.push(/^shuffle and put that card on top$/i);
+      continue;
+    }
+    // Entomb : « Search your library for a card, put that card into your graveyard, then shuffle. »
+    if (/^search your library for a card, put that card into your graveyard$/i.test(s)) {
+      result.effects.push({ type: "search", types: [], to: "graveyard", reveal: false });
+      continue;
+    }
+    // Beseech the Mirror : « Search your library for a card, exile it face down, then shuffle. »
+    if (/^search your library for a card, exile it face down$/i.test(s)) {
+      result.effects.push({ type: "search", types: [], to: "exile", reveal: false });
+      continue;
+    }
+    // Praetor's Grasp : « Search target opponent's library for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled. »
+    if (/^search target opponent's library for a card and exile it face down$/i.test(s)) {
+      const t = target(playerTarget("target opponent"));
+      result.effects.push({ type: "search", types: [], to: "exile", libraryOf: t, reveal: false });
+      continue;
+    }
+    if (/^then that player shuffles$/i.test(s) && result.effects.at(-1)?.type === "search" && (result.effects.at(-1) as { libraryOf?: number }).libraryOf !== undefined) {
+      result.effects.push({ type: "shuffle", who: { target: (result.effects.at(-1) as { libraryOf: number }).libraryOf } });
+      continue;
+    }
+    if (/^you may play that card for as long as it remains exiled$/i.test(s) && result.effects.some((e) => e.type === "search" && e.to === "exile")) {
+      result.effects.push({ type: "playExiledFree", lands: true, paid: true });
       continue;
     }
     if ((m = /^search your library for an? ((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker) )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
@@ -2510,13 +2639,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         m[2]!.toLowerCase() as "opponent" | "player" | "creature"
       ];
       result.effects.push({ type: "damageEach", who, amount: amount(m[1]!) });
-    } else if ((m = new RegExp(`^~ deals ${NUM} damage to (.+)$`, "i").exec(s))) {
+    } else if ((m = new RegExp(`^~ deals ${NUM} damage to (.+?)(?: and you gain ${NUM} life)?$`, "i").exec(s))) {
       const spec = damageTarget(m[2]!);
       if (!spec) {
         result.unknown.push(sentence);
         continue;
       }
       result.effects.push({ type: "damage", target: target(spec), amount: amount(m[1]!) });
+      // Dread Presence : « ~ deals 2 damage to any target and you gain 2 life ».
+      if (m[3]) result.effects.push({ type: "life", who: "you", amount: amount(m[3]) });
     } else if ((m = new RegExp(`^you gain ${NUM} life$`, "i").exec(s))) {
       result.effects.push({ type: "life", who: "you", amount: amount(m[1]!) });
     } else if ((m = new RegExp(`^(?:you )?lose ${NUM} life$`, "i").exec(s))) {
@@ -2904,6 +3035,7 @@ export function resolveAmount(
   if (a === "lost") return context.lost ?? 0;
   if (a === "-lostThisTurn") return -(context.lostThisTurn ?? 0);
   if (a === "hand") return context.hand ?? 0;
+  if (a === "-hand") return -(context.hand ?? 0);
   if (a === "X") return x;
   if (a === "-X") return -x;
   if (a === "event") return eventAmount;
@@ -2969,6 +3101,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
+  // Chrome Mox : le mana dépend de la carte exilée avec l'empreinte.
+  if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   if (grantedManaAbility(line)) return { title: "Capacité de mana donnée", status: "auto" };
   if (manaTapEffect(line)) return { title: "Mana en plus", status: "auto" };
   if (abilities.triggers.length > 0) return { title: "Capacité déclenchée", status: "auto" };

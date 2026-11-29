@@ -24,6 +24,8 @@ export class ReplacementChoiceNeeded extends Error {
     public readonly options: { id: string; label: string }[],
     /** L'option la plus favorable au joueur : choix des bots et du chrono. */
     public readonly recommended: string,
+    /** `order` : quel effet passe en premier (616.1) ; `choice` : une décision pendant le remplacement (Mox Diamond : défausser un terrain ?). */
+    public readonly kind: "order" | "choice" = "order",
   ) {
     super("Choix de l'ordre des effets de remplacement");
   }
@@ -40,6 +42,19 @@ export function runWithReplacementAnswers<T>(answers: string[], fn: () => T): T 
   } finally {
     session = previous;
   }
+}
+
+/**
+ * Une décision du joueur pendant un remplacement (« you may discard a land card instead », « sacrifice a Swamp instead ») :
+ * la réponse déjà connue, sinon la question est posée (l'action est rejouée avec la réponse, comme pour l'ordre de 616.1).
+ * Hors d'une action du moteur, on prend l'option recommandée.
+ */
+export function askReplacementChoice(playerId: string, what: string, options: { id: string; label: string }[], recommended: string): string {
+  if (!session) return recommended;
+  const answer = session.answers[session.cursor++];
+  const found = options.find((o) => o.id === answer);
+  if (!found) throw new ReplacementChoiceNeeded(playerId, what, options, recommended, "choice");
+  return found.id;
 }
 
 export interface ResolveOptions<E> {

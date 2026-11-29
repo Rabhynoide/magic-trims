@@ -16,6 +16,8 @@ export interface ActivationCost {
   tap: boolean;
   /** Points de vie à payer. */
   life: number;
+  /** War Room : « Pay life equal to the number of colors in your commanders' color identity » (903.4). */
+  lifeCommanderColors?: boolean;
   sacrificeSelf: boolean;
   /** Défausser la carte (recyclage). */
   discardSelf?: boolean;
@@ -98,6 +100,7 @@ export function parseActivationCost(text: string): ActivationCost | null {
     if (/^\{T\}$/i.test(part)) cost.tap = true;
     else if (/^(\{[0-9WUBRGCSX/P]+\})+$/i.test(part)) cost.mana += part;
     else if ((m = /^pay (\d+) life$/i.exec(part))) cost.life += parseInt(m[1]!, 10);
+    else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
     // Plaza of Heroes : « {3}, {T}, Exile this land: … ».
     else if (/^exile ~$/i.test(part)) cost.exileSelf = true;
