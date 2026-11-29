@@ -335,7 +335,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
   for (const e of g.continuousEffects ?? []) {
     if (!e.affected.includes(self)) continue;
     if (e.mod.kind === "keywords") out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: addKeywords(e.mod.kind === "keywords" ? e.mod.keywords : []) });
-    else if (e.mod.kind === "ability") {
+    else if (e.mod.kind === "addSubtypes") {
+      const add = e.mod.subtypes;
+      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+    } else if (e.mod.kind === "ability") {
       const text = e.mod.text;
       out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, text] }) });
     }

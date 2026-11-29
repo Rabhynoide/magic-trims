@@ -183,6 +183,8 @@ export type EffectMod =
   | { kind: "control"; playerId: PlayerId }
   /** Couche 6 : gagne ces mots-clés (en minuscules : « haste », « flying »…), 613.1f. */
   | { kind: "keywords"; keywords: string[] }
+  /** Couche 4 : gagne ces sous-types en plus des siens (amass : « it becomes an Orc in addition to its other types », 701.47). */
+  | { kind: "addSubtypes"; subtypes: string[] }
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */
   | { kind: "ability"; text: string }
   /** Couche 3 : échange les zones de texte de ces deux objets (Exchange of Words, 612.5). */
@@ -457,6 +459,8 @@ export interface PlayerState {
   lifeLost?: { turn: number; amount: number };
   /** Cartes piochées ce tour (Gixian Puppeteer). */
   drawsThisTurn?: { turn: number; count: number };
+  /** Cartes piochées pendant l'étape de pioche de ce tour (Orcish Bowmasters). */
+  drawStepDraws?: { turn: number; count: number };
   /** Les cartes piochées ce tour, dans l'ordre (Sylvan Library : « cards in your hand drawn this turn »). */
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
   /** Sorts lancés ce tour (Moderation…). */

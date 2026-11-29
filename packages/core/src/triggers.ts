@@ -26,7 +26,8 @@ export type TriggerEvent =
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
   | { type: "dies"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[] }
   /** `nth` : combientième carte piochée par ce joueur ce tour-ci. */
-  | { type: "draw"; playerId: PlayerId; nth?: number }
+  /** `drawStepNth` : combientième carte piochée pendant l'étape de pioche (absent hors de cette étape). */
+  | { type: "draw"; playerId: PlayerId; nth?: number; drawStepNth?: number }
   | { type: "lifeGain"; playerId: PlayerId; amount: number }
   | { type: "lifeLoss"; playerId: PlayerId; amount: number }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
@@ -129,7 +130,7 @@ export type TriggerCondition =
   /** `nth` : « draw your second card each turn ». */
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
-  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean }
+  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
@@ -483,6 +484,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     };
   }
   if ((m = /^(you|an opponent|a player) draws? a card$/i.exec(t))) return { on: "draw", whose: whose(m[1]!)! };
+  if ((m = /^(an opponent|a player) draws? a card except the first one they draw in each of their draw steps$/i.exec(t))) {
+    return { on: "draw", whose: whose(m[1]!)!, exceptFirstInDrawStep: true };
+  }
   if ((m = /^(you|an opponent|a player) draws? (?:your|their|his or her) (second|third) card each turn$/i.exec(t))) {
     return { on: "draw", whose: whose(m[1]!)!, nth: m[2]!.toLowerCase() === "second" ? 2 : 3 };
   }
@@ -604,6 +608,13 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
 export function parseTriggerConditions(text: string): TriggerCondition[] | null {
   const single = parseTriggerCondition(text);
   if (single) return [single];
+  // Orcish Bowmasters : « ~ enters and whenever an opponent draws a card except … ».
+  const entersAnd = /^~ enters and whenever (.+)$/i.exec(text.trim());
+  if (entersAnd) {
+    const a = parseTriggerCondition("~ enters");
+    const b = parseTriggerCondition(entersAnd[1]!);
+    if (a && b) return [a, b];
+  }
   const both = /^(you|an opponent|a player) (plays? an? (?:legendary )?land) or (casts? .+)$/i.exec(text.trim());
   if (both) {
     const a = parseTriggerCondition(`${both[1]} ${both[2]}`);
@@ -1171,6 +1182,7 @@ export function conditionMatches(
   // Wedding Ring : « an opponent who controls an artifact named ~ draws a card during their turn ».
   if ((c.on === "draw" || c.on === "lifeGain") && (event.type === "draw" || event.type === "lifeGain")) {
     if (c.theirTurn && !isActivePlayer(g, event.playerId)) return false;
+    if (c.exceptFirstInDrawStep && event.type === "draw" && event.drawStepNth === 1) return false;
     if (c.controlsSameName) {
       const name = g.cardData[g.cards[source.instanceId]?.cardId ?? ""]?.name;
       const controls = g.players[event.playerId]?.zones.battlefield.some((id) => g.cardData[g.cards[id]!.cardId]?.name === name);

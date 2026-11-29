@@ -138,3 +138,56 @@ describe("Takenuma : réduction", () => {
     expect(g.cards[take]!.zone).toBe("graveyard");
   });
 });
+
+describe("Orcish Bowmasters", () => {
+  it("est entièrement géré", () => {
+    expect(cardSupport(real("Orcish Bowmasters") as never).level).toBe("full");
+  });
+  it("à l'arrivée : 1 blessure puis amass ; pas de déclenchement pour la pioche de l'étape de pioche", () => {
+    let g = toMain(newTestGame(2));
+    let bow: string;
+    [g, bow] = inHand(g, "p1", real("Orcish Bowmasters"));
+    g = mana(g, "p1", "CCB");
+    g = act(g, "p1", { type: "castSpell", cardId: bow });
+    const life = g.players.p2!.life;
+    for (let i = 0; i < 8 && (g.stack.length > 0 || g.triggerOrder?.length); i++) {
+      const top = g.stack.length ? g.cards[g.stack[g.stack.length - 1]!]! : undefined;
+      if (top?.ability?.needsTargets) g = act(g, "p1", { type: "chooseTargets", cardId: top.instanceId, targets: [{ kind: "player", id: "p2" }] });
+      else g = resolveAll(g);
+    }
+    expect(g.players.p2!.life).toBe(life - 1);
+    const army = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).find((c) => g.cardData[c.cardId]?.name === "Army");
+    expect(army?.counters["+1/+1"]).toBe(1);
+  });
+  it("la pioche de l'étape de pioche d'un adversaire ne déclenche pas la capacité", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Orcish Bowmasters"));
+    // L'arrivée déclenche : on la laisse se résoudre (cible : p2).
+    const top = g.cards[g.stack[g.stack.length - 1]!]!;
+    if (top.ability?.needsTargets) g = act(g, "p1", { type: "chooseTargets", cardId: top.instanceId, targets: [{ kind: "player", id: "p2" }] });
+    g = resolveAll(g);
+    const life = g.players.p2!.life;
+    g = endTurn(g, "p1");
+    g = resolveAll(g);
+    expect(g.turn.activePlayerId).toBe("p2");
+    expect(g.stack).toHaveLength(0);
+    expect(g.players.p2!.life).toBe(life);
+  });
+  it("une pioche hors de l'étape de pioche d'un adversaire la déclenche", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Orcish Bowmasters"));
+    const top = g.cards[g.stack[g.stack.length - 1]!]!;
+    if (top.ability?.needsTargets) g = act(g, "p1", { type: "chooseTargets", cardId: top.instanceId, targets: [{ kind: "player", id: "p2" }] });
+    g = resolveAll(g);
+    g = endTurn(g, "p1");
+    g = resolveAll(g);
+    g = act(g, "p2", { type: "nextStep", to: "main1" });
+    let spell: string;
+    [g, spell] = inHand(g, "p2", { ...BEAR("Rituel"), typeLine: "Sorcery", manaCost: "{1}", manaValue: 1, oracleText: "Draw a card.", power: undefined, toughness: undefined } as never, 0);
+    g = mana(g, "p2", "C");
+    g = act(g, "p2", { type: "castSpell", cardId: spell });
+    g = act(g, "p2", { type: "passPriority" });
+    g = act(g, "p1", { type: "passPriority" });
+    expect(g.stack.some((id) => g.cards[id]!.ability?.sourceName === "Orcish Bowmasters")).toBe(true);
+  });
+});

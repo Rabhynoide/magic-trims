@@ -4471,6 +4471,24 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
         });
         break;
+      case "amass": {
+        // 701.47a : sans Armée, on en crée une 0/0 noire ; on choisit une Armée, on y met les marqueurs, elle devient du sous-type donné.
+        const armies = () => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && /\bArmy\b/.test(currentTypeLine(g, c)));
+        if (armies().length === 0) {
+          const spec = parseToken("0/0 black Army creature tokens");
+          if (spec) makeTokens(spec, [caster], 1, false);
+        }
+        const options = armies();
+        const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((c) => c && options.some((o) => o.instanceId === c.instanceId));
+        const army = picked ?? options[0];
+        if (!army) break;
+        army.counters["+1/+1"] = (army.counters["+1/+1"] ?? 0) + effect.count;
+        if (!new RegExp(`\\b${effect.subtype}\\b`).test(currentTypeLine(g, army))) {
+          addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [army.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.subtype] } });
+        }
+        log(g, null, `${caster.name} amasse ${effect.subtype} ${effect.count} : ${cardName(g, army)} reçoit ${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+        break;
+      }
       case "fabricate": {
         if (ability?.accepted) {
           if (self?.zone === "battlefield") {
@@ -5368,6 +5386,16 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées à remettre dans ta main` };
+      return true;
+    }
+    // Amass : s'il y a plusieurs Armées, on choisit laquelle reçoit les marqueurs.
+    if (effect.type === "amass") {
+      const armies = controller.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!) && /\bArmy\b/.test(currentTypeLine(g, g.cards[id]!)));
+      if (armies.length < 2) {
+        card.choices = { ...(card.choices ?? {}), [index]: armies };
+        continue;
+      }
+      card.cardChoice = { index, options: armies, min: 1, max: 1, label: "Choisis l'Armée qui reçoit les marqueurs +1/+1 (amass)" };
       return true;
     }
     // Cream of the Crop : une des X cartes du dessus reste dessus.
@@ -7684,7 +7712,10 @@ function drawCards(g: GameState, player: PlayerState, count: number): void {
     const before = player.drawsThisTurn?.turn === g.turn.number ? player.drawsThisTurn.count : 0;
     player.drawsThisTurn = { turn: g.turn.number, count: before + 1 };
     player.drawnThisTurn = { turn: g.turn.number, ids: [...(player.drawnThisTurn?.turn === g.turn.number ? player.drawnThisTurn.ids : []), drawnId] };
-    emit(g, { type: "draw", playerId: player.id, nth: before + 1 });
+    // Orcish Bowmasters : combientième carte piochée pendant l'étape de pioche de ce tour.
+    const inStep = g.turn.step === "draw" ? (player.drawStepDraws?.turn === g.turn.number ? player.drawStepDraws.count : 0) + 1 : 0;
+    if (inStep > 0) player.drawStepDraws = { turn: g.turn.number, count: inStep };
+    emit(g, { type: "draw", playerId: player.id, nth: before + 1, ...(inStep > 0 ? { drawStepNth: inStep } : {}) });
   }
   log(g, player.id, `${player.name} pioche ${plural(drawn, "carte")}.`);
   if (drawn < count) {

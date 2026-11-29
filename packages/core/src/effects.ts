@@ -344,6 +344,8 @@ type EffectBase =
   | { type: "mana"; mana: string[]; persist?: boolean }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
   | { type: "counterSelf"; kind: string; count: number }
+  /** Amass (701.47) : « amass Orcs 1 » (Orcish Bowmasters) : une Armée reçoit N marqueurs +1/+1 et devient du sous-type donné. */
+  | { type: "amass"; subtype: string; count: number }
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
   | { type: "manaAny"; count: number | "greatestPower" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
@@ -1304,6 +1306,9 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|\\w+) counters? on ~$`, "i").exec(s))) {
     return [{ type: "counterSelf", kind: counterKind(m[2]!), count: amount(m[1]!) as number }];
+  }
+  if ((m = /^(?:then )?amass (\w+?)s? (\d+)$/i.exec(s))) {
+    return [{ type: "amass", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), count: parseInt(m[2]!, 10) }];
   }
   if ((m = /^~ deals damage to you equal to the number of (\w+) counters on it$/i.exec(s))) {
     return [{ type: "selfCounterDamage", kind: counterKind(m[1]!) }];
