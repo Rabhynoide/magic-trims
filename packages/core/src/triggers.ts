@@ -46,6 +46,8 @@ export type TriggerEvent =
   | { type: "targeted"; cardId: CardInstanceId; playerId: PlayerId; spellId: CardInstanceId }
   /** Un permanent engagé se dégage. */
   | { type: "untapped"; cardId: CardInstanceId }
+  /** Un permanent devient engagé (coût {T}, attaque, effet). */
+  | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
   /** Une Classe monte au niveau `level` (« When this Class becomes level 2 »). */
   | { type: "classLevel"; cardId: CardInstanceId; level: number }
@@ -134,6 +136,8 @@ export type TriggerCondition =
   | { on: "exploits" }
   /** « Whenever ~ becomes untapped ». */
   | { on: "untapped" }
+  /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
+  | { on: "tapped"; whose: Whose; types: string[] }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
   | { on: "crewed"; first?: boolean }
   | { on: "classLevel"; level: number }
@@ -318,6 +322,10 @@ export interface TriggeredAbility {
   unless?: Unless;
   /** « This ability triggers only once each turn. » */
   oncePerTurn?: boolean;
+  /** Cosima : cette capacité ne se déclenche que si la source est exilée (et les autres, que si elle est sur le champ de bataille). */
+  exiledOnly?: boolean;
+  /** Mirrodin Besieged : seulement si ce choix nommé a été fait en arrivant (`chosenType` de la source). */
+  onlyChosen?: string;
   /** Condition vérifiée au déclenchement et à la résolution (« if an opponent controls more lands than you », Land Tax). */
   /** `noMonarch` : « if there is no monarch » ; `defenderMonarch` : « if that player is the monarch » (le joueur attaqué). */
   /** `controlsCommander` : « if you control your commander » (Lieutenant). */
@@ -457,6 +465,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
+  if ((m = /^an? (artifact|creature|land|permanent) (you control|an opponent controls)?\s*becomes tapped$/i.exec(t))) {
+    return { on: "tapped", whose: m[2] ? (/^you/i.test(m[2]) ? "you" : "opponent") : "any", types: m[1]!.toLowerCase() === "permanent" ? [] : [m[1]!.toLowerCase()] };
+  }
   if ((m = /^~ becomes level (\d+)$/i.exec(t))) return { on: "classLevel", level: parseInt(m[1]!, 10) };
   if ((m = /^~ becomes crewed( for the first time each turn)?$/i.exec(t))) return { on: "crewed", ...(m[1] ? { first: true } : {}) };
   if (/^a creature attacks you(?: or a planeswalker you control)?$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you" };
@@ -703,12 +714,22 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   // Vibranium Strike Gauntlets : « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » :
   // la capacité donnée est lue comme une capacité de l'équipement sur « equipped creature ».
   const rawLines = joinModes(oracleText).split("\n").flatMap((raw) => {
+    // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » : une ligne par choix, marquée.
+    const choice = /^(As .+? enters, choose [A-Z][a-z]+ or [A-Z][a-z]+\.)\s*(•.+)$/.exec(raw.trim());
+    if (choice) {
+      const bullets = choice[2]!.split("•").map((b) => b.trim()).filter(Boolean).map((b) => /^([A-Z][a-z]+) — (.+)$/.exec(b));
+      if (bullets.every((b) => b)) return [choice[1]!, ...bullets.map((b) => `\u0001${b![1]!}\u0001${b![2]!}`)];
+    }
     const given = /^(Equipped creature .+?)(?: and|,) "((?:When|Whenever|At) (?:this creature|~) .+?)\.?"\.?$/.exec(raw.trim());
     return given ? [`${given[1]!}.`, `${given[2]!.replace(/ (?:this creature|~)/, " equipped creature")}.`] : [raw];
   });
-  for (const raw of rawLines) {
+  const chosenLines = new Map<string, string>();
+  for (const rawIn of rawLines) {
+    const tag = /^\u0001([^\u0001]+)\u0001(.*)$/.exec(rawIn);
+    const raw = tag ? tag[2]! : rawIn;
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
+    if (tag) chosenLines.set(line, tag[1]!);
     let tilde = selfToTilde(line, cardName).trim();
     // Mot de capacité (« Inspired — … », « Landfall — … ») : sans effet de jeu.
     const abilityWord = /^\s*[A-Z][a-z]+(?: [a-z]+)* — (?=(?:When|Whenever|At)\b)/.exec(tilde);
@@ -821,6 +842,25 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     const stateRule = /^When there are |^At the beginning of your upkeep, look at the top card of your library\. If it's a creature card of the chosen type|^Whenever enchanted \w+ is tapped for mana, its controller adds an additional/i.test(tilde) ? parseStaticLine(tilde) : null;
     if (stateRule) {
       result.statics.push(stateRule);
+      continue;
+    }
+    // Cosima : s'exiler à l'entretien, puis compter des marqueurs « voyage » à chaque terrain jusqu'au retour (l'état « exilée » vit sur la carte).
+    if (/^At the beginning of your upkeep, you may exile ~\. If you do, it gains "Whenever a land you control enters, if ~ is exiled, you may put a voyage counter on it\. If you don't, return ~ to the battlefield with X \+1\/\+1 counters on it and draw X cards, where X is the number of voyage counters on it\."$/.test(tilde)) {
+      result.triggers.push({
+        text: line,
+        condition: { on: "step", step: "upkeep", whose: "you" },
+        effects: { targets: [], effects: [{ type: "voyageStart" }], unknown: [] },
+        ifUntapped: false,
+        optional: true,
+      });
+      result.triggers.push({
+        text: `${line} (terrain)`,
+        condition: { on: "enters", self: false, another: false, creature: false, land: true, whose: "you" },
+        effects: { targets: [], effects: [{ type: "voyage" }], unknown: [] },
+        ifUntapped: false,
+        optional: true,
+        exiledOnly: true,
+      });
       continue;
     }
     // Sram : la liste « an Aura, Equipment, or Vehicle spell » contient des virgules : la condition va jusqu'à « spell, ».
@@ -939,6 +979,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     }
     const stat = parseStaticLine(tilde);
     if (stat) result.statics.push(stat);
+  }
+  for (const t of result.triggers) {
+    const option = chosenLines.get(t.text);
+    if (option) t.onlyChosen = option;
   }
   cache.set(key, result);
   return result;
@@ -1091,6 +1135,12 @@ export function conditionMatches(
       return c.on === "exploits" && event.cardId === source.instanceId;
     case "untapped":
       return c.on === "untapped" && event.cardId === source.instanceId;
+    case "tapped": {
+      if (c.on !== "tapped") return false;
+      const tapped = g.cards[event.cardId];
+      if (!tapped || (c.types.length > 0 && !c.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLineOf(g, tapped))))) return false;
+      return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
+    }
     case "classLevel":
       return c.on === "classLevel" && event.cardId === source.instanceId && event.level === c.level;
     case "crewed":

@@ -67,7 +67,7 @@ export type StaticAbility =
    */
   | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec }
   /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
-  | { kind: "chooseType"; what: "creature" | "card" | "color" }
+  | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[] }
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
   | { kind: "auraManaBonus"; color: "chosen" | "any" }
   /** Herald's Horn : à l'entretien, la carte du dessus en main si c'est une créature du type choisi. */
@@ -635,6 +635,8 @@ export function parseStaticLine(line: string): StaticAbility | null {
     return { kind: "triggerDoubler", entering: true };
   }
   if (/^as ~ enters, choose a creature type$/i.test(l)) return { kind: "chooseType", what: "creature" };
+  // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » (les lignes des modes sont lues à part).
+  if ((m = /^As ~ enters, choose ([A-Z][a-z]+) or ([A-Z][a-z]+)\.?(?: •.*)?$/.exec(l))) return { kind: "chooseType", what: "option", options: [m[1]!, m[2]!] };
   if (/^as ~ enters, choose artifact, creature, enchantment, instant, or sorcery$/i.test(l)) return { kind: "chooseType", what: "card" };
   if (/^as ~ enters, choose a color$/i.test(l)) return { kind: "chooseType", what: "color" };
   if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional one mana of (the chosen color|any color)$/i.exec(l))) {
@@ -1205,12 +1207,18 @@ export function foretellCost(data: CardData | undefined): string | null {
 }
 
 /** Ce que la carte fait choisir en arrivant (« As ~ enters, choose a creature type »). */
-export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | null {
+export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | "option" | null {
   // Un rituel ou un éphémère qui commence par « Choose a creature type. » (Haunting Voyage) : choisi en le lançant.
   const face = data?.faces?.[faceIndex];
   if (data && /\b(Instant|Sorcery)\b/.test(face?.typeLine ?? data.typeLine) && /^Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";
   const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType");
   return s && s.kind === "chooseType" ? s.what : null;
+}
+
+/** Les choix nommés proposés en arrivant (« choose Mirran or Phyrexian »), ou `null`. */
+export function chooseOptionsOf(data: CardData | undefined, faceIndex = 0): string[] | null {
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType" && x.what === "option");
+  return s && s.kind === "chooseType" ? (s.options ?? null) : null;
 }
 
 /** D'où viennent des blessures : pour les effets qui les modifient. */
