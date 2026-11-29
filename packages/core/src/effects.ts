@@ -135,6 +135,8 @@ export interface PermanentFilter {
   /** Tous ces types en plus (« artifact creature » : types [artifact], alsoTypes [creature]). */
   alsoTypes?: string[];
   controller?: "you" | "notYou";
+  /** Coveted Falcon : « permanent you own but don't control » (le propriétaire est le lanceur). */
+  owner?: "you";
   /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */
   state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped";
   /** « with total power and toughness 5 or less » (Cut Down). */
@@ -549,7 +551,11 @@ type EffectBase =
   | { type: "shareKeywords"; keywords: string[] }
   /** « Target opponent gains control of target permanent you control » ; `permanent` : une cible, ou la source. */
   /** `player` : une cible, ou le joueur de l'événement (Coveted Jewel : « that player … gains control of ~ »). */
-  | { type: "gainControl"; permanent: number | "self"; player: number | "event" }
+  /**
+   * `fromIndex` : Coveted Falcon, « gains control of any number of target permanents you control » (toutes les cibles à partir
+   * de `permanent`) ; `drawPer` : « Draw a card for each one they gained control of this way ».
+   */
+  | { type: "gainControl"; permanent: number | "self"; player: number | "event"; fromIndex?: boolean; drawPer?: boolean }
   /** Exchange of Words : « choose two target creatures. For as long as … remains on the battlefield, exchange the text boxes of those creatures » (612.5). */
   | { type: "exchangeText"; a: number; b: number }
   /** New Blood : « change the text of that creature by replacing all instances of one creature type with Vampire » (612.2), le type est choisi à la résolution. */
@@ -573,6 +579,8 @@ type EffectBase =
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
   | { type: "extraPhases"; phases: ("combat" | "main")[]; during: "main" | "combat" | "any" }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
+  /** Perplexing Chimera : « exchange control of ~ and that spell » (le sort de l'événement) ; `newTargets` : « you may choose new targets for the spell ». */
+  | { type: "exchangeWithEventSpell"; newTargets?: boolean }
   /** Fractured Identity : « Each player other than its controller creates a token that's a copy of it. » (le permanent exilé juste avant). */
   | { type: "copyExiledForOthers" }
   | { type: "copyToken"; player: number }
@@ -920,6 +928,11 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
       else filter.legendary = true;
     } else filter.state = (negated ? (quality[2] === "tapped" ? "untapped" : "tapped") : quality[2]) as PermanentFilter["state"];
   }
+  if (/ you own but don't control$/.test(t)) {
+    t = t.replace(/ you own but don't control$/, "");
+    filter.owner = "you";
+    filter.controller = "notYou";
+  }
   const suffixes: [RegExp, PermanentFilter["controller"]][] = [
     [/ (an opponent controls|you don't control)$/, "notYou"],
     [/ you control$/, "you"],
@@ -1263,7 +1276,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   // City of Brass : « it deals 1 damage to you » (« it » : la source de la capacité).
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to you$`, "i").exec(s))) return [{ type: "damage", target: "you", amount: amount(m[1]!) }];
-  if ((m = /^(target opponent|target player other than ~'s owner|target player|an opponent) gains control of (~|it|target (.+?))(?: and puts an? (\w+) counter on it)?$/i.exec(s))) {
+  if ((m = /^(target opponent|target player other than ~'s owner|target player|an opponent) gains control of (~|it|target (.+?)|any number of target .+?)(?: and puts an? (\w+) counter on it)?$/i.exec(s))) {
     const who = m[1]!.toLowerCase();
     const player =
       who === "an opponent"
@@ -1271,13 +1284,16 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
         : /other than/.test(who)
           ? target({ label: "joueur autre que le propriétaire", player: true, notOwner: true })
           : target(playerTarget(who));
-    if (!m[3]) {
+    if (!m[3] && !/^any number/i.test(m[2]!)) {
       const counter: Effect[] = m[4] ? [{ type: "counterSelf", kind: counterKind(m[4]), count: 1 }] : [];
       return [{ type: "gainControl", permanent: "self", player }, ...counter];
     }
     if (m[4]) return null;
-    const filter = parsePermanentFilter(m[3]);
+    // Coveted Falcon : « target opponent gains control of any number of target permanents you control ».
+    const many = /^any number of target (.+)$/i.exec(m[2]!);
+    const filter = parsePermanentFilter(many ? many[1]! : m[3]!);
     if (!filter) return null;
+    if (many) return [{ type: "gainControl", permanent: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), player, fromIndex: true }];
     return [{ type: "gainControl", permanent: target({ label: permanentLabel(filter), permanent: filter }), player }];
   }
   if ((m = /^exchange control of two target (.+?)( controlled by different players| that share a permanent type)?$/i.exec(s))) {
@@ -2281,6 +2297,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       followUps.push(/^put them back in any order$/i);
       continue;
     }
+    // Perplexing Chimera : « exchange control of ~ and that spell. If you do, you may choose new targets for the spell. »
+    if (/^exchange control of ~ and that spell$/i.test(s)) {
+      result.effects.push({ type: "exchangeWithEventSpell" });
+      continue;
+    }
+    const swapped = result.effects.at(-1);
+    if (/^(?:if you do, )?you may choose new targets for the spell$/i.test(s) && swapped?.type === "exchangeWithEventSpell" && !swapped.newTargets) {
+      swapped.newTargets = true;
+      continue;
+    }
+    const given = result.effects.at(-1);
+    // Coveted Falcon : « Draw a card for each one they gained control of this way. »
+    if (/^draw a card for each one they gained control of this way$/i.test(s) && given?.type === "gainControl" && given.fromIndex && !given.drawPer) {
+      given.drawPer = true;
+      continue;
+    }
     const looked = result.effects.at(-1);
     if (/^you may shuffle$/i.test(s) && looked?.type === "scry" && looked.topOnly && !looked.mayShuffle) {
       looked.mayShuffle = true;
@@ -3141,6 +3173,8 @@ function hasTypes(typeLine: string, types: string[], notTypes: string[]): boolea
 export interface PermanentFacts {
   typeLine: string;
   controllerId: PlayerId;
+  /** Le propriétaire (filtre « you own »). */
+  ownerId?: PlayerId;
   tapped: boolean;
   attacking: boolean;
   blocking: boolean;
@@ -3160,6 +3194,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.alsoTypes?.some((t) => !hasTypes(facts.typeLine, [t], []))) return false;
   if (filter.controller === "you" && facts.controllerId !== casterId) return false;
   if (filter.controller === "notYou" && facts.controllerId === casterId) return false;
+  if (filter.owner === "you" && facts.ownerId !== casterId) return false;
   if (filter.state === "tapped" && !facts.tapped) return false;
   if (filter.state === "untapped" && facts.tapped) return false;
   if (filter.state === "attacking" && !facts.attacking) return false;
@@ -3203,6 +3238,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
       manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0),
       isToken: card.isToken,
       controllerId: card.controllerId,
+      ownerId: card.ownerId,
       tapped: card.tapped,
       attacking: !!g.combat?.attackers[card.instanceId],
       blocking: !!g.combat?.blockers[card.instanceId],
@@ -3446,6 +3482,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
   if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
+  if (/^Disguise\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Déguisement", status: "auto" };
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };

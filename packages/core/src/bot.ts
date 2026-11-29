@@ -14,7 +14,8 @@ import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf } from "./modes.js";
 import { applyAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { crewCost, crewPower, hasNoMaxHandSize } from "./statics.js";
+import { attackTaxPerCreature, combatDuties, crewCost, crewPower, hasNoMaxHandSize } from "./statics.js";
+import { ATTACKS_EACH_COMBAT } from "./text.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
 /** La prochaine action du bot, ou `null` s'il n'a rien à faire pour l'instant. */
@@ -266,6 +267,12 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
     if (existing) {
       if (card.goadedBy.includes(existing.defender) && !card.goadedBy.includes(defender)) existing.defender = defender;
     } else chosen.push({ cardId: card.instanceId, defender });
+  }
+  // « Attacks each combat if able » (Khârn) : vers un adversaire sans taxe d'attaque.
+  for (const card of attackersOf(g, botId)) {
+    if (!combatDuties(g, card).has(ATTACKS_EACH_COMBAT) || chosen.some((a) => a.cardId === card.instanceId)) continue;
+    const defender = foes.find((f) => !cantAttackPlayer(g, card, f) && attackTaxPerCreature(g, f) === 0);
+    if (defender) chosen.push({ cardId: card.instanceId, defender });
   }
   return chosen;
 }
