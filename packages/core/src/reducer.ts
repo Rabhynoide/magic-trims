@@ -774,7 +774,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, bargain, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, bargain, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -950,6 +950,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     paidCost = convoked.cost;
     for (const c of convoked.cards) tapCard(g, c);
     if (convoked.cards.length > 0) log(g, actor.id, `${actor.name} engage ${convoked.cards.map((c) => cardName(g, c)).join(", ")} (convocation).`);
+    // Dragon Man : on défausse une carte de sa main en plus du coût de mana (601.2b, 601.2h).
+    let discardedForCost: CardInstance | undefined;
+    if (gyCast?.discard) {
+      const c = discardCost ? getCard(g, discardCost) : undefined;
+      if (!c || c.zone !== "hand" || c.ownerId !== actor.id) throw new ActionError(`Choisis une carte de ta main à défausser pour lancer ${name}.`);
+      discardedForCost = c;
+    }
     // Échappée : on exile d'autres cartes de son cimetière en plus du coût de mana.
     const escaped = gyCast?.escapeN ? escapeCards(g, actor, card, escapeExile ?? [], gyCast.escapeN) : [];
     // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
@@ -963,6 +970,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (tappedForCost) {
       tapCard(g, tappedForCost);
       log(g, actor.id, `${actor.name} engage ${cardName(g, tappedForCost)} pour lancer ${name}.`);
+    }
+    if (discardedForCost) {
+      log(g, actor.id, `${actor.name} défausse ${cardName(g, discardedForCost)} pour lancer ${name}.`);
+      discardCard(g, discardedForCost.instanceId);
     }
     for (const c of escalateTapped) {
       tapCard(g, c);
@@ -7785,9 +7796,9 @@ function graveyardCastOption(
   g: GameState,
   card: CardInstance,
   actor: PlayerState,
-  kind: "flashback" | "disturb" | "escape" | undefined,
+  kind: "flashback" | "disturb" | "escape" | "discard" | undefined,
   permission: CardInstance["castPermission"],
-): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number } | undefined {
+): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean } | undefined {
   if (!kind || permission) return undefined;
   if (card.zone !== "graveyard" || card.ownerId !== actor.id) throw new ActionError("Cette carte n'est pas dans ton cimetière.");
   const data = g.cardData[card.cardId]!;
@@ -7801,6 +7812,13 @@ function graveyardCastOption(
     const cost = disturbCost(data);
     if (!cost) throw new ActionError(`${name} n'a pas de perturbation (disturb).`);
     return { mana: cost, reason: "perturbation", face: 1, exile: true };
+  }
+  // Dragon Man : « You may cast this card from your graveyard by discarding a card in addition to paying its other costs. »
+  if (kind === "discard") {
+    if (!/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(data.faces?.[0]?.oracleText ?? data.oracleText)) {
+      throw new ActionError(`${name} ne se lance pas depuis le cimetière en défaussant une carte.`);
+    }
+    return { mana: data.faces?.[0]?.manaCost ?? data.manaCost, reason: "défausse d'une carte", exile: false, discard: true };
   }
   const n = escapeGranted(g, actor.id);
   const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;

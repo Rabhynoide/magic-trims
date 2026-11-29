@@ -3431,6 +3431,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // Rétrospective, perturbation : lancées depuis le cimetière par `castSpell` (`graveyardCast`).
   if (/^Flashback (?:\{[^}]+\})+$/i.test(line)) return { title: "Rétrospective", status: "auto" };
   if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };
+  if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en défaussant une carte", status: "auto" };
   // « Partner with X » : la paire est vérifiée, mais la recherche du partenaire à l'arrivée reste à faire.
   if (/^Partner with [^.]+$/i.test(line)) {
     return { title: "Partenaire avec", status: "partial", manual: ["À l'arrivée, un joueur ciblé peut chercher le partenaire dans sa bibliothèque."] };

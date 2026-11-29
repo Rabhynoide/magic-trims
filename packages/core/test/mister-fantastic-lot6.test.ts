@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { creatureStats } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -212,5 +213,37 @@ describe("Mister Fantastic, lot 6 : copies et légendes", () => {
     g = act(g, "p1", { type: "moveCard", cardId: geist, to: "graveyard", force: true });
     expect(g.cards[geist]!.zone).toBe("exile");
     expect(cardSupport(real("Malevolent Hermit // Benevolent Geist")).level).toBe("full");
+  });
+
+  it("Dragon Man : sa force est la plus grande valeur de mana parmi mes permanents non-créature et les cartes non-créature de mon cimetière", () => {
+    let g = toMain(newTestGame(2));
+    let dragon: string, gy: string;
+    [g, dragon] = place(g, real("Dragon Man, Reformed Robot"), "battlefield");
+    expect(creatureStats(g, g.cards[dragon]!).power).toBe(0);
+    [g] = place(g, fakeCard("Relique", { typeLine: "Artifact", manaCost: "{4}", manaValue: 4 }), "battlefield", "p1", 0);
+    expect(creatureStats(g, g.cards[dragon]!).power).toBe(4);
+    [g, gy] = place(g, fakeCard("Grand rituel", { typeLine: "Sorcery", manaCost: "{5}{R}", manaValue: 6 }), "hand", "p1", 0);
+    g = act(g, "p1", { type: "moveCard", cardId: gy, to: "graveyard", force: true });
+    expect(creatureStats(g, g.cards[dragon]!).power).toBe(6);
+    // Une créature (cimetière ou champ de bataille) ne compte pas ; l'endurance reste 5.
+    [g] = place(g, bear("Gros", { manaCost: "{9}", manaValue: 9 }), "battlefield", "p1", 0);
+    expect(creatureStats(g, g.cards[dragon]!).power).toBe(6);
+    expect(creatureStats(g, g.cards[dragon]!).toughness).toBe(5);
+  });
+
+  it("Dragon Man : se lance depuis le cimetière en défaussant une carte, en plus du coût de mana", () => {
+    let g = toMain(newTestGame(2));
+    let dragon: string, fodder: string;
+    [g, dragon] = place(g, real("Dragon Man, Reformed Robot"), "hand", "p1", 0);
+    g = act(g, "p1", { type: "moveCard", cardId: dragon, to: "graveyard", force: true });
+    [g, fodder] = place(g, free(), "hand", "p1", 0);
+    g = mana(g, "WWUU");
+    // Sans carte à défausser : refusé.
+    expect(() => act(g, "p1", { type: "castSpell", cardId: dragon, graveyardCast: "discard" })).toThrow(/défausser/);
+    g = act(g, "p1", { type: "castSpell", cardId: dragon, graveyardCast: "discard", discardCost: fodder });
+    g = resolveAll(g);
+    expect(g.cards[dragon]!.zone).toBe("battlefield");
+    expect(g.cards[fodder]!.zone).toBe("graveyard");
+    expect(cardSupport(real("Dragon Man, Reformed Robot")).level).toBe("full");
   });
 });

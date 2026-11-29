@@ -104,7 +104,8 @@ export type StaticAbility =
   /** Jeton Pilote : « This token crews Vehicles as though its power were 2 greater ». */
   | { kind: "crewBonus"; amount: number }
   /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
-  | { kind: "ptEquals"; count: CountSpec }
+  /** `only` : seulement la force (Dragon Man : « ~'s power is equal to … »), sinon force et endurance. */
+  | { kind: "ptEquals"; count: CountSpec; only?: "power" }
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
@@ -273,7 +274,9 @@ export type CountSpec =
   /** « cards exiled with it » (Unlicensed Hearse) */
   | { kind: "exiledWith" }
   /** « the total mana value of noncreature artifacts you control » (Metalwork Colossus) */
-  | { kind: "manaValue"; filter: PermFilter };
+  | { kind: "manaValue"; filter: PermFilter }
+  /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
+  | { kind: "greatestManaValue"; permanents: PermFilter; graveyardNotTypes: string[] };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -709,6 +712,11 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const count = parseCount(m[1]!);
     return count ? { kind: "ptEquals", count } : null;
   }
+  // Dragon Man : « ~'s power is equal to the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ».
+  if ((m = /^~'s power is equal to the greatest mana value among (.+ permanents you control) and non(creature|land|artifact|enchantment) cards in your graveyard$/i.exec(l))) {
+    const permanents = parsePermanentSubject(m[1]!);
+    if (permanents) return { kind: "ptEquals", only: "power", count: { kind: "greatestManaValue", permanents, graveyardNotTypes: [m[2]!.toLowerCase()] } };
+  }
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) for each (.+)$/i.exec(l))) {
     const count = parseCount(m[3]!);
     return count ? { kind: "selfPump", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), count } : null;
@@ -1049,6 +1057,16 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     case "power": {
       const powers = permanentsMatching(g, spec.filter, source).map((c) => creatureStats(g, c).power);
       return spec.total ? powers.reduce((a, b) => a + Math.max(0, b), 0) : Math.max(0, ...powers);
+    }
+    case "greatestManaValue": {
+      // 202.3 : la valeur de mana d'un permanent (jeton copie compris) est celle de ses valeurs copiables ; un jeton sans coût vaut 0.
+      const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
+      const fromBattlefield = permanentsMatching(g, spec.permanents, source).map(mv);
+      const fromGraveyard = me.zones.graveyard
+        .map((id) => g.cards[id]!)
+        .filter((c) => !spec.graveyardNotTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")))
+        .map(mv);
+      return Math.max(0, ...fromBattlefield, ...fromGraveyard);
     }
     case "manaValue":
       // Un jeton (sans coût de mana) vaut 0, comme une carte double se compte par sa face visible.

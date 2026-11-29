@@ -115,7 +115,9 @@ export type GameAction =
       /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
       convoke?: CardInstanceId[];
       /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */
-      graveyardCast?: "flashback" | "disturb" | "escape";
+      graveyardCast?: "flashback" | "disturb" | "escape" | "discard";
+      /** « You may cast this card from your graveyard by discarding a card in addition to paying its other costs » (Dragon Man) : la carte de la main défaussée. */
+      discardCost?: CardInstanceId;
       /** Échappée : les autres cartes du cimetière exilées pour le coût. */
       escapeExile?: CardInstanceId[];
       /**
