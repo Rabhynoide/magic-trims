@@ -1,12 +1,11 @@
 /**
  * Couches (règle 613) : la force et l'endurance d'une créature se calculent sous-couche par sous-couche,
- * 7a à 7e, et à l'intérieur d'une sous-couche dans l'ordre des horodatages (613.7).
+ * 7a à 7d, et à l'intérieur d'une sous-couche dans l'ordre des horodatages (613.7).
  *
  *  - 7a : effets caractéristiques (CDA : « sa force est égale au nombre de … »), 613.4a ;
  *  - 7b : effets qui fixent la force et l'endurance de base (« devient 4/4 », aura qui l'impose), 613.4b ;
- *  - 7c : effets qui modifient (+N/+M, « pour chaque »), 613.4c ;
- *  - 7d : marqueurs +1/+1 et −1/−1, 613.4d ;
- *  - 7e : échange de la force et de l'endurance, 613.4e.
+ *  - 7c : effets et marqueurs qui modifient (+N/+M, « pour chaque », +1/+1 et −1/−1), 613.4c ;
+ *  - 7d : échange de la force et de l'endurance, 613.4d.
  *
  * Fonctions pures.
  */
@@ -20,13 +19,13 @@ export function nextTimestamp(g: GameState): number {
   return g.timestampCounter;
 }
 
-export type PtLayer = Extract<Layer, "7a" | "7b" | "7c" | "7d" | "7e">;
+export type PtLayer = Extract<Layer, "7a" | "7b" | "7c" | "7d">;
 
 /** Un effet sur la force et l'endurance, avec sa sous-couche et son horodatage. */
 export interface PtEffect {
   layer: PtLayer;
   timestamp: number;
-  /** 7a et 7b : fixe la valeur de base. 7c et 7d : s'ajoute. 7e : échange. */
+  /** 7a et 7b : fixe la valeur. 7c : s'ajoute. 7d : échange. */
   kind: "set" | "add" | "switch";
   power?: number;
   toughness?: number;
@@ -73,12 +72,12 @@ export function ptEffects(g: GameState, card: CardInstance): PtEffect[] {
   if (self.power !== 0 || self.toughness !== 0) out.push({ layer: "7c", timestamp: stamp, kind: "add", power: self.power, toughness: self.toughness, source: "pour chaque" });
   const plus = card.counters["+1/+1"] ?? 0;
   const minus = card.counters["-1/-1"] ?? 0;
-  if (plus || minus) out.push({ layer: "7d", timestamp: stamp, kind: "add", power: plus - minus, toughness: plus - minus, source: "marqueurs" });
-  for (let i = 0; i < (card.ptSwitches ?? 0); i++) out.push({ layer: "7e", timestamp: stamp, kind: "switch", source: "échange" });
+  if (plus || minus) out.push({ layer: "7c", timestamp: stamp, kind: "add", power: plus - minus, toughness: plus - minus, source: "marqueurs" });
+  for (let i = 0; i < (card.ptSwitches ?? 0); i++) out.push({ layer: "7d", timestamp: stamp, kind: "switch", source: "échange" });
   return out;
 }
 
-/** Force et endurance : on part des valeurs imprimées, puis le moteur de couches applique les effets (7a à 7e, 613.4). */
+/** Force et endurance : on part des valeurs imprimées, puis le moteur de couches applique les effets (7a à 7d, 613.4). */
 export function computePT(g: GameState, card: CardInstance, printed: { power: number; toughness: number }): { power: number; toughness: number } {
   type Pt = { power: number; toughness: number };
   const effects: LayerEffect<Pt>[] = ptEffects(g, card).map((e, i) => ({

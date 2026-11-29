@@ -28,7 +28,7 @@ const lord = fakeCard("Lord", { typeLine: "Creature — Elf", power: "1", toughn
 const CDA = "~'s power and toughness are each equal to the number of cards in your hand.";
 
 describe("Couches de force et d'endurance (613.4)", () => {
-  it("un nombre fixé (7b) l'emporte sur une caractéristique (7a), et les bonus (7c) puis les marqueurs (7d) s'ajoutent après", () => {
+  it("un nombre fixé (7b) l'emporte sur une caractéristique (7a), et les bonus (7c) puis les marqueurs (aussi 7c) s'ajoutent après", () => {
     let g = toMain(newTestGame(2));
     let crawler: string;
     [g, crawler] = put(g, "p1", fakeCard("Crawler", { typeLine: "Creature — Horror", power: "*", toughness: "*", oracleText: CDA }));
@@ -61,7 +61,7 @@ describe("Couches de force et d'endurance (613.4)", () => {
     expect(creatureStats(g, g.cards[a]!)).toEqual({ power: 5, toughness: 5 });
   });
 
-  it("l'échange (7e) vient après tous les bonus : 2/2 +3/+0 devient 2/5", () => {
+  it("l'échange (7d) vient après tous les bonus : 2/2 +3/+0 devient 2/5", () => {
     let g = toMain(newTestGame(2));
     let a: string;
     [g, a] = put(g, "p1", bear("Ours"));

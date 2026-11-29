@@ -4161,7 +4161,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         break;
       }
       case "switchPT": {
-        // Twisted Image, Inside Out : la force et l'endurance sont échangées jusqu'à la fin du tour (couche 7e, 613.4e).
+        // Twisted Image, Inside Out : la force et l'endurance sont échangées jusqu'à la fin du tour (couche 7d, 613.4d).
         const c = card(effect.target);
         if (!c || c.zone !== "battlefield") break;
         c.ptSwitches = (c.ptSwitches ?? 0) + 1;

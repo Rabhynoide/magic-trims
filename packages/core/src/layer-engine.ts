@@ -3,7 +3,7 @@
  * « monde » (objets identifiés par une chaîne, d'un état `S` quelconque) et une liste d'effets continus.
  *
  * Ce que le moteur garantit :
- *  - 613.1 : les couches 1 à 6 puis 7a à 7e, dans l'ordre ;
+ *  - 613.1 : les couches 1 à 6 puis 7a à 7d, dans l'ordre ;
  *  - 613.3 : dans une couche, les capacités qui définissent des caractéristiques (CDA) d'abord ;
  *  - 613.7 : ensuite par horodatage (le plus ancien d'abord, départage par l'ordre de la liste) ;
  *  - 613.6 : un effet qui agit dans plusieurs couches garde le même ensemble d'objets (même `group`), même si sa source
@@ -14,10 +14,10 @@
  *  - 613.8b : dépendances circulaires : on revient à l'horodatage pour les effets de la boucle.
  */
 
-export type Layer = 1 | 2 | 3 | 4 | 5 | 6 | "7a" | "7b" | "7c" | "7d" | "7e";
+export type Layer = 1 | 2 | 3 | 4 | 5 | 6 | "7a" | "7b" | "7c" | "7d";
 
 /** Les couches dans l'ordre d'application (613.1 et 613.4). */
-export const LAYER_ORDER: readonly Layer[] = [1, 2, 3, 4, 5, 6, "7a", "7b", "7c", "7d", "7e"];
+export const LAYER_ORDER: readonly Layer[] = [1, 2, 3, 4, 5, 6, "7a", "7b", "7c", "7d"];
 
 /** Le monde : l'état de chaque objet, par identifiant. */
 export type World<S> = ReadonlyMap<string, S>;

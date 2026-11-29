@@ -463,7 +463,7 @@ type EffectBase =
   /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
   | { type: "classLevel"; level: number }
   | { type: "becomeCopy"; target: number; except?: CopyExcept }
-  /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7e) */
+  /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
   | { type: "switchPT"; target: number }
   | { type: "animate"; target?: number; filter?: PermanentFilter; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */

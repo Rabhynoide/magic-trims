@@ -184,8 +184,8 @@ export type EffectMod =
  */
 export interface ContinuousEffect {
   id: string;
-  /** 1, 2, 3, 4, 5, 6 ou 7a à 7e (613.1). */
-  layer: 1 | 2 | 3 | 4 | 5 | 6 | "7a" | "7b" | "7c" | "7d" | "7e";
+  /** 1, 2, 3, 4, 5, 6 ou 7a à 7d (613.1). */
+  layer: 1 | 2 | 3 | 4 | 5 | 6 | "7a" | "7b" | "7c" | "7d";
   timestamp: number;
   /** Le permanent qui l'a créé, quand il reste lié à lui (durée « source »). */
   sourceId?: CardInstanceId;
@@ -252,7 +252,7 @@ export interface CardInstance {
   animated?: { power?: number; toughness?: number; forever?: boolean; /** Horodatage de l'effet (613.7) : un effet plus récent que celui d'une aura qui fixe la force et l'endurance l'emporte. */ timestamp?: number };
   /** Horodatage (613.7) : pris en arrivant sur le champ de bataille, ou en s'attachant (613.7e). */
   timestamp?: number;
-  /** Nombre d'effets « switch power and toughness » jusqu'à la fin du tour (couche 7e) : un nombre impair échange force et endurance. */
+  /** Nombre d'effets « switch power and toughness » jusqu'à la fin du tour (couche 7d) : un nombre impair échange force et endurance. */
   ptSwitches?: number;
   /** Bonus de force et d'endurance jusqu'à la fin du tour (+3/+3 d'une Croissance gigantesque…). */
   ptBoost?: { power: number; toughness: number };
