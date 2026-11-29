@@ -311,6 +311,54 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
   return null;
 }
 
+/**
+ * Répartition des blessures d'un attaquant bloqué par plusieurs créatures (ou piétinant), règle 510.1c :
+ * le moteur propose une répartition, son contrôleur la modifie avant de passer aux blessures.
+ */
+function DamageSplitPanel(props: { view: GameView }) {
+  const { view } = props;
+  const split = view.combat?.damageSplit;
+  const mine = split && view.turn.step === "declareBlockers" ? Object.entries(split).filter(([id]) => findCard(view, id)?.controllerId === view.viewerId) : [];
+  const [edits, setEdits] = useState<Record<string, { blockers: Record<string, number>; defender: number }>>({});
+  const key = JSON.stringify(split ?? {});
+  useEffect(() => setEdits({}), [key]);
+  if (mine.length === 0) return null;
+  const name = (id: string) => {
+    const card = findCard(view, id);
+    return card ? cardName(view, card) : "?";
+  };
+  return (
+    <div className="combat-panel damage-split">
+      <span className="combat-title">Répartition des blessures</span>
+      {mine.map(([attackerId, proposed]) => {
+        const cur = edits[attackerId] ?? proposed;
+        const total = Object.values(cur.blockers).reduce((a, b) => a + b, 0) + cur.defender;
+        const attackerCard = findCard(view, attackerId) as VisibleCardView | undefined;
+        const trample = cur.defender > 0 || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample"));
+        const set = (next: { blockers: Record<string, number>; defender: number }) => setEdits((e) => ({ ...e, [attackerId]: next }));
+        return (
+          <span key={attackerId} className="assignment">
+            {name(attackerId)} :{" "}
+            {Object.entries(cur.blockers).map(([b, n]) => (
+              <label key={b}>
+                {name(b)}{" "}
+                <input type="number" min={0} value={n} style={{ width: 48 }} onChange={(e) => set({ ...cur, blockers: { ...cur.blockers, [b]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } })} />{" "}
+              </label>
+            ))}
+            {trample && (
+              <label>
+                cible attaquée{" "}
+                <input type="number" min={0} value={cur.defender} style={{ width: 48 }} onChange={(e) => set({ ...cur, defender: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />{" "}
+              </label>
+            )}
+            <button onClick={() => void act({ type: "assignCombatDamage", attackerId, blockers: cur.blockers, defender: cur.defender })}>Valider ({total})</button>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Même joueur, ou coéquipiers qui jouent ensemble (tours partagés). */
 function sameSide(view: GameView, a: PlayerId, b: PlayerId): boolean {
   return a === b || (view.settings.sharedTurns && view.teams.some((t) => t.includes(a) && t.includes(b)));
@@ -981,6 +1029,7 @@ export function Table() {
         </div>
         <Hand view={view} />
         <CombatPanel view={view} isActive={isActive} combat={combatUi} />
+        <DamageSplitPanel view={view} />
         <PhaseBar view={view} isActive={isActive} />
         <Toolbar view={view} isActive={isActive} onTokens={() => setTokens(true)} />
       </div>

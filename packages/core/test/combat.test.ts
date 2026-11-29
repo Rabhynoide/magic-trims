@@ -347,3 +347,70 @@ describe("Attaque de planeswalkers et de batailles", () => {
     expect(refuse(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p3", permanent: pw }] })).toMatch(/défendu/);
   });
 });
+
+describe("Répartition des blessures (règle 510.1c, sans ordre des bloqueurs)", () => {
+  /** p1 attaque p2 avec `attacker`, bloqué par deux gardes 2/2. */
+  function doubleBlock(extra: Partial<CardData> = {}, power = "4") {
+    let g = newTestGame(3);
+    let a: string, b1: string, b2: string;
+    [g, a] = creature(g, "p1", bear("Brute", { power, toughness: "5", ...extra }));
+    [g, b1] = creature(g, "p2", bear("Garde 1"), 0);
+    [g, b2] = creature(g, "p2", bear("Garde 2"), 1);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p2", {
+      type: "declareBlockers",
+      blocks: [
+        { cardId: b1, attackerId: a },
+        { cardId: b2, attackerId: a },
+      ],
+    });
+    return { g, a, b1, b2 };
+  }
+
+  it("le moteur propose le létal au premier bloqueur et le reste au dernier", () => {
+    const { g, a, b1, b2 } = doubleBlock();
+    expect(g.combat!.damageSplit![a]).toEqual({ blockers: { [b1]: 2, [b2]: 2 }, defender: 0 });
+  });
+
+  it("sans choix, la répartition proposée s'applique", () => {
+    let { g, b1, b2 } = doubleBlock();
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[b1]?.zone).toBe("graveyard");
+    expect(g.cards[b2]?.zone).toBe("graveyard");
+  });
+
+  it("l'attaquant répartit librement : tout sur un bloqueur", () => {
+    let { g, a, b1, b2 } = doubleBlock();
+    g = act(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 0, [b2]: 4 } });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[b1]!.zone).toBe("battlefield");
+    expect(g.cards[b1]!.damage ?? 0).toBe(0);
+    expect(g.cards[b2]!.zone).toBe("graveyard");
+  });
+
+  it("refuse un total faux, un joueur qui n'est pas l'attaquant, et du piétinement sans piétinement", () => {
+    const { g, a, b1, b2 } = doubleBlock();
+    expect(refuse(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 1, [b2]: 1 } })).toMatch(/exactement 4/);
+    expect(refuse(g, "p2", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 2, [b2]: 2 } })).toMatch(/contrôleur/);
+    expect(refuse(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 2, [b2]: 1 }, defender: 1 })).toMatch(/piétinement/);
+  });
+
+  it("piétinement : le létal à tous les bloqueurs avant le surplus au joueur", () => {
+    let { g, a, b1, b2 } = doubleBlock({ keywords: ["Trample"] }, "6");
+    expect(g.combat!.damageSplit![a]).toEqual({ blockers: { [b1]: 2, [b2]: 2 }, defender: 2 });
+    expect(refuse(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 1, [b2]: 3 }, defender: 2 })).toMatch(/mortelles/);
+    g = act(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 2, [b2]: 3 }, defender: 1 });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.players.p2!.life).toBe(39);
+  });
+
+  it("piétinement avec contact mortel : 1 blessure suffit par bloqueur", () => {
+    let { g, a, b1, b2 } = doubleBlock({ keywords: ["Trample", "Deathtouch"] }, "4");
+    expect(g.combat!.damageSplit![a]).toEqual({ blockers: { [b1]: 1, [b2]: 1 }, defender: 2 });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.players.p2!.life).toBe(38);
+    expect(g.cards[b1]?.zone).toBe("graveyard");
+  });
+});

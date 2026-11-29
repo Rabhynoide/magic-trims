@@ -434,6 +434,23 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} attaque ${parts.join(" ; ")}.`);
   },
 
+  assignCombatDamage(g, actor, { attackerId, blockers, defender = 0 }) {
+    const combat = g.combat;
+    if (!combat || g.turn.step !== "declareBlockers") {
+      throw new ActionError("La répartition des blessures se règle à l'étape de déclaration des bloqueurs, avant les blessures.");
+    }
+    const attacker = getCard(g, attackerId);
+    if (attacker.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de l'attaquant répartit ses blessures.");
+    if (!combat.attackers[attackerId] || !combat.blocked.includes(attackerId)) throw new ActionError(`${cardName(g, attacker)} n'est pas bloqué(e).`);
+    const split = { blockers, defender };
+    const error = damageSplitError(g, attackerId, split);
+    if (error) throw new ActionError(error);
+    (combat.damageSplit ??= {})[attackerId] = { blockers: { ...blockers }, defender };
+    const parts = Object.entries(blockers).map(([b, n]) => `${n} à ${cardName(g, g.cards[b]!)}`);
+    if (defender > 0) parts.push(`${defender} au joueur ou permanent attaqué`);
+    log(g, actor.id, `${actor.name} répartit les blessures de ${cardName(g, attacker)} : ${parts.join(", ")}.`);
+  },
+
   declareBlockers(g, actor, { blocks }) {
     const combat = g.combat;
     if (g.turn.step !== "declareBlockers" || !combat) {
@@ -482,6 +499,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       }
     }
     for (const { attackerId } of blocks) if (!combat.blocked.includes(attackerId)) combat.blocked.push(attackerId);
+    // Les attaquants à plusieurs bloqueurs (ou piétinants) : le moteur propose une répartition, modifiable avant les blessures.
+    for (const attackerId of new Set(blocks.map((b) => b.attackerId))) {
+      const blockerIds = blockersOfAttacker(g, attackerId);
+      if (blockerIds.length > 1 || (blockerIds.length > 0 && hasKeyword(g, g.cards[attackerId]!, "Trample"))) {
+        (combat.damageSplit ??= {})[attackerId] = defaultDamageSplit(g, attackerId);
+      } else delete combat.damageSplit?.[attackerId];
+    }
     markBlocksDeclared(g, actor.id);
     if (blocks.length === 0) {
       log(g, actor.id, `${actor.name} ne bloque pas.`);
@@ -5459,6 +5483,53 @@ function onBattlefield(g: GameState, id: CardInstanceId): boolean {
   return g.cards[id]?.zone === "battlefield";
 }
 
+function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInstanceId[] {
+  return Object.entries(g.combat?.blockers ?? {})
+    .filter(([blocker, attacker]) => attacker === attackerId && onBattlefield(g, blocker))
+    .map(([blocker]) => blocker);
+}
+
+/** Répartition proposée : le létal à chaque bloqueur dans l'ordre de déclaration, le reste au dernier (ou au joueur attaqué avec le piétinement). */
+function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number } {
+  const attacker = g.cards[attackerId]!;
+  const power = Math.max(0, creatureStats(g, attacker).power);
+  const trample = hasKeyword(g, attacker, "Trample");
+  const deathtouch = hasKeyword(g, attacker, "Deathtouch");
+  const blockers = blockersOfAttacker(g, attackerId);
+  const split: Record<CardInstanceId, number> = {};
+  let left = power;
+  blockers.forEach((b, i) => {
+    const last = i === blockers.length - 1;
+    const amount = last && !trample ? left : Math.min(left, lethalDamage(g, g.cards[b]!, deathtouch));
+    split[b] = amount;
+    left -= amount;
+  });
+  return { blockers: split, defender: trample ? left : 0 };
+}
+
+/** Pourquoi cette répartition est refusée (null si elle est valide) : règle 510.1c, sans ordre des bloqueurs. */
+function damageSplitError(g: GameState, attackerId: CardInstanceId, split: { blockers: Record<CardInstanceId, number>; defender: number }): string | null {
+  const attacker = g.cards[attackerId]!;
+  const power = Math.max(0, creatureStats(g, attacker).power);
+  const live = blockersOfAttacker(g, attackerId);
+  const entries = Object.entries(split.blockers);
+  if (entries.some(([b, n]) => !live.includes(b) || !Number.isInteger(n) || n < 0) || !Number.isInteger(split.defender) || split.defender < 0) {
+    return "Répartition invalide : seuls les bloqueurs de cet attaquant reçoivent des nombres entiers positifs.";
+  }
+  const total = entries.reduce((sum, [, n]) => sum + n, 0) + split.defender;
+  if (total !== power) return `Il faut répartir exactement ${power} blessure${power > 1 ? "s" : ""} (${total} réparties).`;
+  if (split.defender > 0) {
+    if (!hasKeyword(g, attacker, "Trample")) return `${cardName(g, attacker)} n'a pas le piétinement : tout va aux bloqueurs.`;
+    const deathtouch = hasKeyword(g, attacker, "Deathtouch");
+    for (const b of live) {
+      if ((split.blockers[b] ?? 0) < lethalDamage(g, g.cards[b]!, deathtouch)) {
+        return `Piétinement : il faut assigner des blessures mortelles à ${cardName(g, g.cards[b]!)} avant d'en envoyer au joueur.`;
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Blessures de combat (règle 510) : d'abord les créatures avec l'initiative
  * ou la double initiative, puis les autres (et de nouveau la double initiative).
@@ -5498,18 +5569,15 @@ function dealCombatDamage(g: GameState): void {
         if (hit) hits.push(hit);
         continue;
       }
-      const blockers = blockersOf(a);
-      let left = power;
-      blockers.forEach((b, i) => {
-        if (left <= 0) return;
-        const last = i === blockers.length - 1;
-        const lethal = lethalDamage(g, g.cards[b]!, kw(a, "Deathtouch"));
-        const amount = last && !trample ? left : Math.min(left, lethal);
+      // Répartition choisie par l'attaquant si elle est encore valide (puissance, bloqueurs), sinon la proposée.
+      const chosen = combat.damageSplit?.[a];
+      const split = chosen && !damageSplitError(g, a, chosen) ? chosen : defaultDamageSplit(g, a);
+      for (const b of blockersOf(a)) {
+        const amount = split.blockers[b] ?? 0;
         if (amount > 0) hits.push({ source: a, card: b, amount });
-        left -= amount;
-      });
-      if (trample && left > 0) {
-        const hit = toDefender(left);
+      }
+      if (split.defender > 0) {
+        const hit = toDefender(split.defender);
         if (hit) hits.push(hit);
       }
     }
