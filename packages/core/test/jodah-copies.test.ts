@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
 import { cardSupport, parseCopyExcept } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
+import { characteristics } from "../src/layers.js";
 import { parseStaticLine } from "../src/statics.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn } from "./helpers.js";
@@ -108,7 +109,7 @@ describe("Règle des légendes", () => {
     const legends = named(g, "p1", "Grizzly Legend");
     expect(legends).toHaveLength(2);
     const token = legends.find((id) => g.cards[id]!.isToken)!;
-    expect(g.cards[token]!.grants).toContain("haste");
+    expect(characteristics(g, g.cards[token]!).keywords).toContain("haste");
     g = endTurn(g, "p1");
     g = resolveAll(g);
     expect(named(g, "p1", "Grizzly Legend").filter((id) => g.cards[id]!.isToken)).toHaveLength(0);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { creatureStats, isCreature } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
-import { abilitiesOf } from "../src/triggers.js";
+import { cardTypeLine } from "../src/statics.js";
+import { abilitiesOfCard } from "../src/triggers.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 import { abilityIndex, act, fails, place, real, resolveAll, toMain } from "./kotori-oracle-helpers.js";
 
@@ -70,9 +71,8 @@ describe("Swift Reconfiguration : un Véhicule Crew 5", () => {
     expect(g.cards[bear]!.attachedTo).toBeUndefined();
     expect(g.cards[aura]!.attachedTo).toBe(bear);
     expect(isCreature(g, g.cards[bear]!)).toBe(false);
-    const data = g.cardData[g.cards[bear]!.cardId]!;
-    expect(data.typeLine).toBe("Artifact — Vehicle");
-    const crewIndex = abilitiesOf(data).activated.findIndex((a) => a.cost.crew === 5);
+    expect(cardTypeLine(g, g.cards[bear]!)).toBe("Artifact — Vehicle");
+    const crewIndex = abilitiesOfCard(g, g.cards[bear]!).activated.findIndex((a) => a.cost.crew === 5);
     expect(crewIndex).toBeGreaterThanOrEqual(0);
     g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: bear, index: crewIndex, crew: [friend] }));
     expect(isCreature(g, g.cards[bear]!)).toBe(true);

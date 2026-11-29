@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
+import { characteristics } from "../src/layers.js";
 import { parsePermanentAbilities, parseTriggerCondition } from "../src/triggers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn } from "./helpers.js";
@@ -248,8 +249,8 @@ describe("Autres conditions de déclencheur : en partie", () => {
     [g, bird] = put(g, "p1", bear("Oiseau", { oracleText: "Flying", keywords: ["Flying"] }));
     [g, wolf] = put(g, "p1", bear("Loup", { oracleText: "Deathtouch\nSkulk", keywords: ["Deathtouch", "Skulk"] }));
     g = resolveAll(act(g, "p1", { type: "nextStep", to: "beginCombat" }));
-    for (const id of [odric, bird, wolf]) expect(g.cards[id]!.grants).toEqual(expect.arrayContaining(["flying", "deathtouch", "skulk"]));
-    expect(g.cards[odric]!.grants).not.toContain("trample");
+    for (const id of [odric, bird, wolf]) expect(characteristics(g, g.cards[id]!).keywords).toEqual(expect.arrayContaining(["flying", "deathtouch", "skulk"]));
+    expect(characteristics(g, g.cards[odric]!).keywords).not.toContain("trample");
   });
 
   it("Rôder : pas bloquée par une créature de plus grande force", async () => {
@@ -276,7 +277,7 @@ describe("Autres conditions de déclencheur : en partie", () => {
     expect(g.log.map((l) => l.message)).toContain("Alice crée un jeton copie de Grizzly Legend.");
     // La règle des légendes ne s'applique pas aux jetons de Cadric : le jeton reste.
     expect(copies()).toHaveLength(1);
-    expect(g.cards[copies()[0]!]!.grants).toContain("haste");
+    expect(characteristics(g, g.cards[copies()[0]!]!).keywords).toContain("haste");
     g = endTurn(g, "p1");
     g = resolveAll(g);
     expect(copies()).toHaveLength(0);

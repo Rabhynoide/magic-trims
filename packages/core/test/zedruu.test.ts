@@ -3,7 +3,7 @@ import type { GameAction } from "../src/actions.js";
 import { chooseBotAction } from "../src/bot.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction, cardName } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
 import deck from "./zedruu-oracle.json" with { type: "json" };
@@ -662,7 +662,7 @@ describe("Deck Zedruu : auras qui transforment", () => {
     expect(hasKeyword(g, g.cards[big]!, "Flying")).toBe(false);
     g = act(g, "p1", { type: "castSpell", cardId: witness, targets: [{ kind: "card", id: other }] });
     g = resolveAll(g);
-    expect(g.cardData[g.cards[other]!.cardId]!.name).toBe("Legitimate Businessperson");
+    expect(cardName(g, g.cards[other]!)).toBe("Legitimate Businessperson");
     expect(creatureStats(g, g.cards[other]!)).toEqual({ power: 1, toughness: 1 });
     // L'aura partie, la créature redevient elle-même.
     g = act(g, "p1", { type: "moveCard", cardId: mutation, to: "graveyard", force: true });

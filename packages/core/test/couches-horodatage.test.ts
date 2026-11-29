@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { applyAction } from "../src/reducer.js";
+import { addContinuousEffect } from "../src/layers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
 import deck from "./zedruu-oracle.json" with { type: "json" };
@@ -79,7 +80,7 @@ describe("Horodatage et capacités perdues (613.7, couche 6)", () => {
     let big: string, mutation: string;
     [g, big] = put(g, "p2", bear("Ours"), 0);
     g = structuredClone(g);
-    g.cards[big]!.grants = ["haste"];
+    addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [big], mod: { kind: "keywords", keywords: ["haste"] } });
     [g, mutation] = inHand(g, "p1", mutationCard());
     g = mana(g, "p1", "CW");
     g = act(g, "p1", { type: "castSpell", cardId: mutation, targets: [{ kind: "card", id: big }] });
@@ -87,7 +88,7 @@ describe("Horodatage et capacités perdues (613.7, couche 6)", () => {
     expect(hasKeyword(g, g.cards[big]!, "Haste")).toBe(false);
     // Un mot-clé donné après l'aura reste.
     g = structuredClone(g);
-    g.cards[big]!.grants = ["trample"];
+    addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [big], mod: { kind: "keywords", keywords: ["trample"] } });
     expect(hasKeyword(g, g.cards[big]!, "Trample")).toBe(true);
     expect(hasKeyword(g, g.cards[big]!, "Indestructible")).toBe(true);
   });

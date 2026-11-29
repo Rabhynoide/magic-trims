@@ -53,7 +53,7 @@ import {
   type DigPick,
   typeLineMatches,
 } from "./effects.js";
-import { abilitiesOf, colorsOfCost, manaValueOfCost, triggerConditionHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
+import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import {
   attackTaxPerCreature,
   cantGainLife,
@@ -78,6 +78,8 @@ import {
   modifyDamage,
   skipsDrawStep,
   staticsOf,
+  cardTypeLine,
+  lostPrintedAbilities,
   type StaticAbility,
   type DamageSource,
   evokeOptions,
@@ -100,9 +102,9 @@ import {
   abilityCostReduction,
   combatDuties,
 } from "./statics.js";
-import { addContinuousEffect, effectiveControllers, endTurnEffects, forgetEffectsOn, nextTimestamp, pruneContinuousEffects } from "./layers.js";
+import { addContinuousEffect, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, nextTimestamp, pruneContinuousEffects } from "./layers.js";
 import { ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
-import { blockRestriction, protectedFrom, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
+import { blockRestriction, protectedFrom, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -1561,7 +1563,7 @@ export function moveCardTo(
   cardId: CardInstanceId,
   to: Zone,
   position: "top" | "bottom" | number,
-  options: { controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined } = {},
+  options: { controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
@@ -1578,12 +1580,9 @@ export function moveCardTo(
     to = resolveReplacements({ to }, [finality]).event.to;
   }
   // Ses valeurs copiables au moment où il part (une copie reste une copie : Ratadrabik).
-  const lastDataId = card.originalCardId ?? card.cardId;
-  // Une créature transformée par une aura retrouve sa vraie carte en quittant le champ de bataille.
-  if (card.originalCardId) {
-    card.cardId = card.originalCardId;
-    delete card.originalCardId;
-  }
+  const lastDataId = card.cardId;
+  // Les capacités déclenchées qu'il avait gagnées, vues avant que les effets ne le quittent (dernière information connue).
+  const grantedTexts = from === "battlefield" ? grantedAbilityTexts(g, card) : [];
   // Une copie (Clone, Sakashima) redevient elle-même hors du champ de bataille.
   if (card.copyBaseId) {
     card.cardId = card.copyBaseId;
@@ -1619,7 +1618,7 @@ export function moveCardTo(
           dataId: lastDataId,
           faceIndex: card.faceIndex,
           isToken: card.isToken,
-          ...(card.grantedTriggers ? { granted: [...card.grantedTriggers] } : {}),
+          ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
         } as const)
       : null;
@@ -1630,6 +1629,7 @@ export function moveCardTo(
       card.cardId = options.copyDataId;
     }
     card.summoningSick = true;
+    for (const text of options.grantAbilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
     // Un planeswalker arrive avec ses marqueurs de loyauté.
     const data = g.cardData[card.cardId];
     const loyalty = parseInt(data?.faces?.[card.faceIndex]?.loyalty ?? data?.loyalty ?? "", 10);
@@ -1671,7 +1671,7 @@ export function moveCardTo(
     }
     // Suspension : une créature lancée ainsi a la célérité tant que son contrôleur la contrôle (702.62a).
     if (from === "stack" && card.suspendCast && !card.faceDown && /\bCreature\b/.test(currentTypeLine(g, card))) {
-      card.grants = [...new Set([...(card.grants ?? []), "haste"])];
+      grantKeywords(g, card, ["haste"]);
     }
   }
   if (from === "stack" && to !== "stack") {
@@ -1704,7 +1704,7 @@ export function moveCardTo(
         dataId: lastDataId,
         faceIndex: card.faceIndex,
         to,
-        ...(card.grantedTriggers ? { granted: [...card.grantedTriggers] } : {}),
+        ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
         ...(card.exileLink ? { exileLink: card.exileLink } : {}),
         ...(auras.length > 0 ? { auras } : {}),
       });
@@ -1724,9 +1724,6 @@ export function moveCardTo(
     delete card.crewedBy;
     delete card.tempCopyRevert;
     delete card.animated;
-    delete card.grants;
-    delete card.grantsUntil;
-    delete card.grantedTriggers;
     delete card.usedAbilities;
     delete card.monstrous;
     delete card.modesChosen;
@@ -2153,7 +2150,10 @@ function flushTriggers(g: GameState): boolean {
       card: c,
       dataId: c.cardId,
       faceIndex: c.faceIndex,
-      ...(c.grantedTriggers || c.grants?.includes("myriad") ? { granted: [...(c.grantedTriggers ?? []), ...(c.grants?.includes("myriad") ? ["Myriad"] : [])] } : {}),
+      ...(() => {
+        const st = characteristics(g, c);
+        return st.abilities.length > 0 || st.keywords.includes("myriad") ? { granted: [...st.abilities, ...(st.keywords.includes("myriad") ? ["Myriad"] : [])] } : {};
+      })(),
     }));
     // « Quand ~ meurt » : la carte regarde en arrière, depuis le cimetière (ou disparue si c'est un jeton).
     if (event.type === "dies" || event.type === "leaves") {
@@ -2196,7 +2196,8 @@ function flushTriggers(g: GameState): boolean {
       }
     }
     for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly } of sources) {
-      const own = (suspendOnly ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
+      // Un permanent qui a perdu ses capacités (Darksteel Mutation) n'a plus ses capacités déclenchées imprimées.
+      const own = (suspendOnly || lostPrintedAbilities(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
       const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
       const given = (granted ?? []).flatMap((text, i) => {
         const trigger = parsePermanentAbilities(text, sourceName).triggers[0];
@@ -2346,8 +2347,9 @@ function legalTargets(g: GameState, spec: Parameters<typeof isLegalTarget>[1], c
 function abilityEffects(g: GameState, card: CardInstance): SpellEffects | undefined {
   const ability = card.ability;
   if (!ability) return undefined;
+  // Une capacité activée gagnée (« Crew 5 » d'une Aura) garde son texte sur la pile ; une imprimée se relit depuis la carte.
   const effects = ability.activated
-    ? abilitiesOf(g.cardData[card.cardId], ability.faceIndex).activated[ability.index]?.effects
+    ? (ability.grantedText !== undefined ? parsePermanentAbilities(ability.grantedText, ability.sourceName).activated[0] : abilitiesOf(g.cardData[card.cardId], ability.faceIndex).activated[ability.index])?.effects
     : stackTrigger(g.cardData[card.cardId], ability)?.effects;
   return effects && flattenModes(effects, card.modes?.chosen);
 }
@@ -3161,7 +3163,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         for (const id of chosen) {
           const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
           if (effect.bigX && (source.xValue ?? 0) >= 6) entered.animated = { power: 4, toughness: 4, forever: true };
-          if (effect.sacrificeAtEnd) entered.grantedTriggers = [...(entered.grantedTriggers ?? []), "At the beginning of each end step, sacrifice this permanent."];
+          if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of each end step, sacrifice this permanent.");
           names.push(cardName(g, entered));
         }
         log(g, null, names.length > 0 ? `${caster.name} remet ${names.join(", ")} de son cimetière sur le champ de bataille.` : `${caster.name} ne remet aucune créature sur le champ de bataille.`);
@@ -3175,8 +3177,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const c = g.cards[id];
           if (!c || c.zone !== "hand") continue;
           const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
-          if (effect.haste) entered.grants = [...new Set([...(entered.grants ?? []), "haste"])];
-          if (effect.sacrificeAtEnd) entered.grantedTriggers = [...(entered.grantedTriggers ?? []), "At the beginning of your end step, sacrifice this permanent."];
+          if (effect.haste) grantKeywords(g, entered, ["haste"]);
+          if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of your end step, sacrifice this permanent.");
           if (effect.attacking) entered.tapped = true;
           if (defender && g.combat && entered.zone === "battlefield") g.combat.attackers[entered.instanceId] = defender;
           const how = effect.haste ? " avec la célérité" : defender && g.combat ? `, engagé(e) et attaquant ${g.players[defender]!.name}` : effect.attacking ? ", engagé(e)" : "";
@@ -3581,7 +3583,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       case "grantTrigger": {
         const c = card(effect.target);
         if (!c || c.zone !== "battlefield") break;
-        c.grantedTriggers = [...(c.grantedTriggers ?? []), effect.text];
+        grantAbilityText(g, c, effect.text);
         log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
         break;
       }
@@ -3633,9 +3635,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         instance.faceIndex = copyId === dataId ? faceIndex : 0;
         instance.isToken = true;
         instance.summoningSick = true;
-        if (effect.haste || effect.except?.haste) instance.grants = ["haste"];
-        if (effect.endStepUnless) instance.grantedTriggers = [`At the beginning of your end step, sacrifice this permanent unless you pay ${effect.endStepUnless}.`];
-        if (effect.sacrificeAtEnd) instance.grantedTriggers = ["At the beginning of each end step, sacrifice this permanent."];
+        if (effect.haste || effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+        if (effect.endStepUnless) grantAbilityText(g, instance, `At the beginning of your end step, sacrifice this permanent unless you pay ${effect.endStepUnless}.`);
+        if (effect.sacrificeAtEnd) grantAbilityText(g, instance, "At the beginning of each end step, sacrifice this permanent.");
         caster.zones.battlefield.push(instance.instanceId);
         emitEnters(g, instance);
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)}.`);
@@ -3649,7 +3651,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         instance.faceIndex = data === equipped.cardId ? equipped.faceIndex : 0;
         instance.isToken = true;
         instance.summoningSick = true;
-        if (effect.haste) instance.grants = ["haste"];
+        if (effect.haste) grantKeywords(g, instance, ["haste"]);
         caster.zones.battlefield.push(instance.instanceId);
         emitEnters(g, instance);
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, equipped)}.`);
@@ -3815,8 +3817,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           instance.faceIndex = source.faceIndex;
           instance.isToken = true;
           instance.summoningSick = true;
-          instance.grants = ["haste"];
-          instance.grantedTriggers = ["At the beginning of your end step, sacrifice this permanent."];
+          grantKeywords(g, instance, ["haste"]);
+          grantAbilityText(g, instance, "At the beginning of your end step, sacrifice this permanent.");
           caster.zones.battlefield.push(instance.instanceId);
           emitEnters(g, instance);
           log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)} qui doit attaquer ${opponent.name} ce tour-ci.`);
@@ -4187,7 +4189,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (self?.zone === "battlefield") {
           const first = !self.crewedBy;
           if (!self.crewed) {
-            self.crewed = true;
+            self.crewed = nextTimestamp(g);
             log(g, null, `${cardName(g, self)} devient une créature-artefact jusqu'à la fin du tour.`);
           }
           self.crewedBy = [...new Set([...(self.crewedBy ?? []), ...(ability?.crewIds ?? [])])];
@@ -4222,7 +4224,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
           const base = effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
           c.animated = { ...c.animated, ...base, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
-          grantKeywords(c, effect.keywords);
+          grantKeywords(g, c, effect.keywords);
           const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
           log(g, null, `${cardName(g, c)} devient une créature-artefact${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
         }
@@ -4383,7 +4385,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         // Odric : les mots-clés sont vérifiés à la résolution, puis donnés à toutes les créatures du contrôleur.
         const mine = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !c.faceDown && isCreature(g, c));
         const shared = effect.keywords.filter((k) => mine.some((c) => hasKeyword(g, c, (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword)));
-        for (const c of mine) c.grants = [...new Set([...(c.grants ?? []), ...shared])];
+        for (const c of mine) grantKeywords(g, c, shared);
         const label = shared.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(", ");
         log(g, null, shared.length > 0 ? `Les créatures de ${caster.name} gagnent ${label} jusqu'à la fin du tour.` : `Aucun mot-clé à partager.`);
         break;
@@ -4394,7 +4396,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (!pumped || pumped.zone !== "battlefield") break;
         const boost = pumped.ptBoost ?? { power: 0, toughness: 0 };
         pumped.ptBoost = { power: boost.power + effect.power, toughness: boost.toughness + effect.toughness };
-        if (effect.keywords?.length) grantKeywords(pumped, effect.keywords);
+        if (effect.keywords?.length) grantKeywords(g, pumped, effect.keywords);
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [...(effect.power || effect.toughness ? [`${sign(effect.power)}/${sign(effect.toughness)}`] : []), ...(effect.keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
         log(g, null, `${cardName(g, pumped)} gagne ${parts.join(" et ")} jusqu'à la fin du tour.`);
@@ -4411,7 +4413,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const boost = c.ptBoost ?? { power: 0, toughness: 0 };
           c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
         }
-        grantKeywords(c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
+        grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []), ...effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
         log(g, null, `${cardName(g, c)} gagne ${parts.join(" et ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
@@ -4427,7 +4429,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
             const boost = c.ptBoost ?? { power: 0, toughness: 0 };
             c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
           }
-          grantKeywords(c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
+          grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
         }
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [
@@ -4483,7 +4485,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
           giveControl(g, c, caster.id, effect.untilEndOfTurn ? { type: "endOfTurn" } : { type: "forever" });
           if (effect.untap) untap(g, c);
-          if (effect.haste) c.grants = [...new Set([...(c.grants ?? []), "haste"])];
+          if (effect.haste) grantKeywords(g, c, ["haste"]);
         }
         break;
       }
@@ -5137,10 +5139,14 @@ export function controlsCommander(g: GameState, playerId: PlayerId): boolean {
 }
 
 /** Donne des mots-clés à un permanent, jusqu'à la fin du tour ou (`untilTurnOf`) jusqu'au prochain tour de ce joueur. */
-function grantKeywords(card: CardInstance, keywords: string[], untilTurnOf?: PlayerId): void {
+function grantKeywords(g: GameState, card: CardInstance, keywords: string[], untilTurnOf?: PlayerId): void {
   if (keywords.length === 0) return;
-  if (untilTurnOf) (card.grantsUntil ??= []).push({ playerId: untilTurnOf, keywords: [...keywords] });
-  else card.grants = [...new Set([...(card.grants ?? []), ...keywords])];
+  addContinuousEffect(g, { layer: 6, duration: untilTurnOf ? { type: "untilTurnOf", playerId: untilTurnOf } : { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: keywords.map((k) => k.toLowerCase()) } });
+}
+
+/** Donne une capacité déclenchée (texte « At the beginning of … ») jusqu'à la fin du tour (couche 6, 613.1f). */
+function grantAbilityText(g: GameState, card: CardInstance, text: string): void {
+  addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
 }
 
 /** Un sort ou une capacité modale (« Choose one or more — ») attend le choix de son contrôleur. */
@@ -5277,15 +5283,14 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       } else if (chosen[0]) {
         const copied = g.cards[chosen[0]];
         if (copied && copied.zone === "battlefield" && !copied.faceDown) {
-          copyDataId = enterCopyData(g, card.cardId, copied.originalCardId ?? copied.cardId, copied.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
+          copyDataId = enterCopyData(g, card.cardId, copied.cardId, copied.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
         }
       }
     }
     const evoked = card.evoked;
     // Évoquée : elle se sacrifie en arrivant (une capacité déclenchée, en même temps que les siennes).
-    if (evoked) card.grantedTriggers = [...(card.grantedTriggers ?? []), EVOKE_TRIGGER];
-    const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: card.controllerId, copyDataId, ...(card.faceDown ? { faceDown: true } : {}) });
+    const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: card.controllerId, copyDataId, ...(evoked ? { grantAbilities: [EVOKE_TRIGGER] } : {}), ...(card.faceDown ? { faceDown: true } : {}) });
     if (host?.kind === "card") {
       entered.attachedTo = host.id;
       entered.timestamp = nextTimestamp(g);
@@ -5505,7 +5510,7 @@ function sacrificePermanent(g: GameState, card: CardInstance): void {
     type: "sacrificed",
     cardId: card.instanceId,
     controllerId: card.controllerId,
-    dataId: card.originalCardId ?? card.cardId,
+    dataId: card.cardId,
     faceIndex: card.faceIndex,
     isToken: card.isToken,
     typeLine: currentTypeLine(g, card),
@@ -5672,8 +5677,10 @@ function activateAbility(
 ): void {
   if (!g.settings.enforceRules) throw new ActionError("L'hôte n'applique pas les règles : gère cette capacité à la main.");
   const card = getCard(g, cardId);
-  const ability = card.faceDown ? undefined : abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated[index];
+  const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
   if (!ability) throw new ActionError("Capacité inconnue.");
+  // Au-delà des capacités imprimées : une capacité activée gagnée (couche 6), dont le texte suit la capacité sur la pile.
+  const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) ? ability.text : undefined;
   const name = cardName(g, card);
   if (ability.zone === "battlefield") {
     if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError(`Tu ne contrôles pas ${name}.`);
@@ -5850,6 +5857,7 @@ function activateAbility(
     index,
     faceIndex: card.faceIndex,
     activated: true,
+    ...(grantedActivation !== undefined ? { grantedText: grantedActivation } : {}),
     ...(anyColor ? { color: color! } : {}),
     // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
@@ -6108,9 +6116,8 @@ export function cardManaOptions(g: GameState, card: CardInstance): ManaType[][] 
 }
 
 function currentTypeLine(g: GameState, card: CardInstance): string {
-  const data = g.cardData[card.cardId];
-  if (!data) return "";
-  return crewedTypeLine(data.faces?.[card.faceIndex]?.typeLine ?? data.typeLine, card);
+  if (!g.cardData[card.cardId]) return "";
+  return cardTypeLine(g, card);
 }
 
 function assertActive(g: GameState, actor: PlayerState): void {
@@ -6666,65 +6673,10 @@ function evaluateOutcomeOver(g: GameState): boolean {
  * plus rien ne change. Les blessures mortelles s'appliquent toujours ; le
  * reste seulement quand l'hôte fait respecter les règles.
  */
-/**
- * Darksteel Mutation, Witness Protection : la créature enchantée prend d'autres données de carte
- * (sans capacités, autres types et caractéristiques) tant que l'aura est attachée.
- */
-function applyTransformations(g: GameState): void {
-  const wanted = new Map<CardInstanceId, { auraDataId: string; becomes: Extract<StaticAbility, { kind: "becomes" }> }>();
-  for (const pid of g.turnOrder) {
-    for (const id of g.players[pid]!.zones.battlefield) {
-      const aura = g.cards[id]!;
-      if (!aura.attachedTo) continue;
-      const becomes = staticsOf(g, aura).find((s) => s.kind === "becomes");
-      if (becomes && becomes.kind === "becomes") wanted.set(aura.attachedTo, { auraDataId: aura.cardId, becomes });
-    }
-  }
-  for (const pid of g.turnOrder) {
-    for (const id of g.players[pid]!.zones.battlefield) {
-      const card = g.cards[id]!;
-      const original = card.originalCardId ?? card.cardId;
-      const want = wanted.get(id);
-      const targetId = want ? `${original}#${want.auraDataId}` : original;
-      if (card.cardId === targetId) continue;
-      if (want && !g.cardData[targetId]) {
-        const base = g.cardData[original]!;
-        const b = want.becomes;
-        g.cardData[targetId] = {
-          ...base,
-          id: targetId,
-          name: b.name ?? base.faces?.[card.faceIndex]?.name ?? base.name,
-          typeLine: b.typeLine,
-          // Swift Reconfiguration : un Véhicule qui garde ses capacités, sa force et son endurance.
-          oracleText: b.vehicleCrew ? [base.faces?.[card.faceIndex]?.oracleText ?? base.oracleText, `Crew ${b.vehicleCrew}`].join("\n") : b.keywords.join(", "),
-          keywords: b.vehicleCrew ? base.keywords : b.keywords,
-          power: b.vehicleCrew ? (base.faces?.[card.faceIndex]?.power ?? base.power) : b.power,
-          toughness: b.vehicleCrew ? (base.faces?.[card.faceIndex]?.toughness ?? base.toughness) : b.toughness,
-          colors: b.colors ?? base.colors,
-          faces: undefined,
-        } as CardData;
-      }
-      if (want) {
-        card.originalCardId = original;
-        card.cardId = targetId;
-        // Elle perd toutes ses capacités (couche 6) : les mots-clés donnés avant l'aura disparaissent, ceux d'après resteront.
-        delete card.grants;
-        delete card.grantsUntil;
-        delete card.grantedTriggers;
-      } else {
-        card.cardId = original;
-        delete card.originalCardId;
-      }
-      log(g, null, want ? `${cardName(g, card)} est transformé(e) par une aura.` : `${cardName(g, card)} retrouve ses caractéristiques.`);
-    }
-  }
-}
-
 function checkStateBasedActions(g: GameState): void {
   for (let guard = 0; guard < 20; guard++) {
     const before = g.log.length;
     syncControl(g);
-    if (g.settings.enforceRules) applyTransformations(g);
     destroyLethal(g);
     if (g.settings.enforceRules) {
       // Défaites : points de vie, poison, blessures de commandant, pioche dans une bibliothèque vide.
@@ -7154,11 +7106,7 @@ function enterStep(g: GameState, step: TurnStep): void {
   // « Until your next turn » : les effets du joueur actif prennent fin au début de son tour.
   if (step === "untap") {
     const active = new Set(activePlayers(g).map((p) => p.id));
-    for (const card of Object.values(g.cards)) {
-      if (!card.grantsUntil) continue;
-      card.grantsUntil = card.grantsUntil.filter((x) => !active.has(x.playerId));
-      if (card.grantsUntil.length === 0) delete card.grantsUntil;
-    }
+    for (const id of active) endEffectsUntilTurnOf(g, id);
     for (const id of active) {
       const p = g.players[id]!;
       if (!p.untilNextTurn) continue;
@@ -7235,8 +7183,6 @@ function enterStep(g: GameState, step: TurnStep): void {
           if (card.copyBaseId === card.cardId) delete card.copyBaseId;
         }
         if (card.animated && !card.animated.forever) delete card.animated;
-        delete card.grants;
-        delete card.grantedTriggers;
       }
       // Fin des effets « jusqu'à la fin du tour » (514.2), contrôle compris (Dihada −11) : le contrôleur est recalculé.
       endTurnEffects(g);
@@ -7378,6 +7324,11 @@ function names(players: PlayerState[]): string {
 export function cardName(g: GameState, card: CardInstance): string {
   const data: CardData | undefined = g.cardData[card.cardId];
   if (!data) return "une carte";
+  // Un effet qui donne un nom (Witness Protection) joue dans les couches.
+  if (card.zone === "battlefield" && !card.faceDown) {
+    const named = characteristics(g, card).name;
+    if (named) return named;
+  }
   return data.faces?.[card.faceIndex]?.name ?? data.name;
 }
 

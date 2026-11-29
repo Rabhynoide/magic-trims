@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
+import { characteristics } from "../src/layers.js";
 import { hasKeyword } from "../src/combat.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, keepTriggerOrder } from "./helpers.js";
@@ -162,7 +163,7 @@ describe("Monarque (deck Wakanda Forever)", () => {
     if (trigger) g = act(g, "p1", { type: "chooseTargets", cardId: trigger.instanceId, targets: [{ kind: "card", id: okoye }] });
     g = resolveAll(g);
     expect(g.cards[okoye]!.counters["+1/+1"]).toBe(1);
-    expect(g.cards[okoye]!.grantedTriggers?.[0]).toMatch(/attacks the monarch/);
+    expect(characteristics(g, g.cards[okoye]!).abilities[0]).toMatch(/attacks the monarch/);
     g = attack(g, [okoye]);
     expect(hasKeyword(g, g.cards[okoye]!, "Double strike")).toBe(true);
     expect(hasKeyword(g, g.cards[okoye]!, "Trample")).toBe(true);

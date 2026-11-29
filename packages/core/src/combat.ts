@@ -2,8 +2,8 @@
  * Combat : caractéristiques des créatures et mots-clés reconnus par le moteur.
  * Fonctions pures, sans modification de la partie.
  */
-import { becomesAuraTimestamp, computePT } from "./layers.js";
-import { CANT_BE_BLOCKED, canAttackAsThoughHaste, countValue, creaturesCantAttack, grantedTo, staticsOf } from "./statics.js";
+import { computePT } from "./layers.js";
+import { CANT_BE_BLOCKED, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
@@ -90,7 +90,7 @@ export function protectionColors(g: GameState, card: CardInstance): string[] {
 /** Couleurs d'un permanent (ou d'une carte). */
 export function colorsOf(g: GameState, card: CardInstance): string[] {
   if (card.faceDown) return [];
-  return g.cardData[card.cardId]?.colors ?? [];
+  return stateOf(g, card).colors;
 }
 
 /**
@@ -154,8 +154,9 @@ function faceOf(g: GameState, card: CardInstance) {
   const data = g.cardData[card.cardId];
   const face = data?.faces?.[card.faceIndex];
   return {
-    typeLine: face?.typeLine ?? data?.typeLine ?? "",
-    oracleText: face?.oracleText ?? data?.oracleText ?? "",
+    // La ligne de type et le texte tels que les couches les laissent (613.1d, 613.1f).
+    typeLine: cardTypeLine(g, card),
+    oracleText: lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data?.oracleText ?? ""),
     power: face?.power ?? data?.power,
     toughness: face?.toughness ?? data?.toughness,
   };
@@ -163,20 +164,7 @@ function faceOf(g: GameState, card: CardInstance) {
 
 export function isCreature(g: GameState, card: CardInstance): boolean {
   if (card.faceDown) return true;
-  if (/\bCreature\b/.test(faceOf(g, card).typeLine)) return true;
-  // Un effet « devient une créature » plus ancien que l'aura qui retire les autres types (couche 4) est perdu (613.7).
-  const aura = becomesAuraTimestamp(g, card);
-  return !!card.crewed || (!!card.animated && (aura === undefined || (card.animated.timestamp ?? 0) > aura));
-}
-
-/**
- * La ligne de type d'un permanent, avec « Creature » quand c'est un Véhicule
- * piloté (« Artifact — Vehicle » → « Artifact Creature — Vehicle »).
- */
-export function crewedTypeLine(typeLine: string, card: Pick<CardInstance, "crewed" | "animated">): string {
-  if (!(card.crewed || card.animated) || /\bCreature\b/.test(typeLine)) return typeLine;
-  const dash = typeLine.indexOf("—");
-  return dash < 0 ? `${typeLine.trimEnd()} Creature` : `${typeLine.slice(0, dash).trimEnd()} Creature ${typeLine.slice(dash)}`;
+  return stateOf(g, card).types.includes("Creature");
 }
 
 /**
@@ -186,6 +174,8 @@ export function crewedTypeLine(typeLine: string, card: Pick<CardInstance, "crewe
 export function hasKeyword(g: GameState, card: CardInstance, keyword: CombatKeyword): boolean {
   if (card.faceDown) return false;
   if (grantedTo(g, card).keywords.includes(keyword.toLowerCase())) return true;
+  // Les capacités imprimées sont perdues (Darksteel Mutation) : il ne reste que celles qu'on lui a données.
+  if (lostPrintedAbilities(g, card)) return false;
   const data = g.cardData[card.cardId];
   const listed = (data?.keywords ?? []).some((k) => k.toLowerCase() === keyword.toLowerCase());
   // Pour une carte double face, la liste de Scryfall couvre les deux faces : on vérifie le texte de la face visible.

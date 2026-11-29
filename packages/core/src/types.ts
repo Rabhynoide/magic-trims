@@ -171,12 +171,18 @@ export type EffectDuration =
   /** Jusqu'à la fin du tour (514.2). */
   | { type: "endOfTurn" }
   /** Tant que la source reste sur le champ de bataille et attachée à l'objet touché (Control Magic). */
-  | { type: "source" };
+  | { type: "source" }
+  /** Jusqu'au début du prochain tour de ce joueur (« until your next turn »). */
+  | { type: "untilTurnOf"; playerId: PlayerId };
 
 /** Ce que fait un effet continu stocké. */
 export type EffectMod =
   /** Couche 2 : le joueur prend le contrôle (613.1b). */
-  { kind: "control"; playerId: PlayerId };
+  | { kind: "control"; playerId: PlayerId }
+  /** Couche 6 : gagne ces mots-clés (en minuscules : « haste », « flying »…), 613.1f. */
+  | { kind: "keywords"; keywords: string[] }
+  /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */
+  | { kind: "ability"; text: string };
 
 /**
  * Un effet continu qui vient d'un sort ou d'une capacité résolus : l'ensemble des objets touchés est fixé à la
@@ -213,8 +219,6 @@ export interface CardInstance {
   attachedTo?: CardInstanceId;
   /** Aura qui enchante un joueur (Paradox Haze). */
   attachedPlayer?: PlayerId;
-  /** Carte d'origine quand une aura la transforme (Darksteel Mutation, Witness Protection). */
-  originalCardId?: string;
   /** Sa vraie carte quand elle est arrivée en copie d'une autre (Clone, Sakashima) : `cardId` pointe alors vers la copie. */
   copyBaseId?: string;
   /** Joueurs qui ont vu cette carte alors qu'elle était cachée (révélée). */
@@ -240,7 +244,8 @@ export interface CardInstance {
   /** Le protecteur d'une bataille (l'adversaire choisi à son arrivée) : c'est lui qui la défend. */
   protectorId?: PlayerId;
   /** Véhicule piloté (« Crew N ») : une créature-artefact jusqu'à la fin du tour. */
-  crewed?: boolean;
+  /** Piloté ce tour : l'horodatage du pilotage (613.7), qui en fait une créature (couche 4) jusqu'à la fin du tour. */
+  crewed?: number | boolean;
   /** Les créatures qui l'ont piloté ce tour (Mindlink Mech : « target nonlegendary creature that crewed it this turn »). */
   crewedBy?: CardInstanceId[];
   /** Devenu une copie « until end of turn » (Mirage Mirror) : les données à retrouver au nettoyage. */
@@ -258,14 +263,8 @@ export interface CardInstance {
   ptBoost?: { power: number; toughness: number };
   /** Le contrôleur à son arrivée sur le champ de bataille (110.2) : celui que les effets de contrôle (couche 2) modifient. */
   baseControllerId?: PlayerId;
-  /** Mots-clés gagnés jusqu'à la fin du tour (en minuscules : « lifelink »…). */
-  grants?: string[];
-  /** Mots-clés gagnés « until your next turn » : ils durent jusqu'au début du prochain tour de `playerId`. */
-  grantsUntil?: { playerId: PlayerId; keywords: string[] }[];
   /** Capacités activées « une fois par tour » déjà utilisées (loyauté comprise) : le tour et leurs index. */
   usedAbilities?: { turn: number; indices: number[] };
-  /** Capacités déclenchées données jusqu'à la fin du tour (texte « When ~ dies, … »). */
-  grantedTriggers?: string[];
   /** Choix de cartes en attente à la résolution (recherche, main révélée) : effet n° `index`. */
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
   cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean };

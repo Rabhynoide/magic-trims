@@ -5,7 +5,7 @@
  *
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
-import { becomesAuraTimestamp } from "./layers.js";
+import { characteristics, parseTypeLine, printedState, stateTypeLine, type CardState } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
@@ -788,15 +788,40 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   return result;
 }
 
+const dataStatics = new WeakMap<CardData, StaticAbility[][]>();
+
 export function staticsOfData(data: CardData | undefined, faceIndex = 0): StaticAbility[] {
   if (!data) return [];
-  const face = data.faces?.[faceIndex];
-  return parseStatics(face?.oracleText ?? data.oracleText, face?.name ?? data.name);
+  let perFace = dataStatics.get(data);
+  if (!perFace) dataStatics.set(data, (perFace = []));
+  return (perFace[faceIndex] ??= (() => {
+    const face = data.faces?.[faceIndex];
+    return parseStatics(face?.oracleText ?? data.oracleText, face?.name ?? data.name);
+  })());
 }
 
-/** Effets statiques de la face visible d'un permanent. */
-export function staticsOf(g: GameState, card: CardInstance): StaticAbility[] {
+/** Les statiques imprimés de la face visible d'un permanent, avant les couches (le moteur de couches les lit ici). */
+export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] {
   if (card.faceDown || card.zone !== "battlefield") return [];
+  return staticsOfData(g.cardData[card.cardId], card.faceIndex);
+}
+
+/** Une Aura retire-t-elle les capacités de ce permanent (couche 6) ? Test rapide avant de calculer les couches. */
+function maybeStripped(g: GameState, card: CardInstance): boolean {
+  for (const other of Object.values(g.cards)) {
+    if (other.attachedTo === card.instanceId && other.zone === "battlefield" && rawStaticsOf(g, other).some((s) => s.kind === "becomes")) return true;
+  }
+  return false;
+}
+
+/** Les capacités imprimées du permanent sont-elles perdues (613.1f, « loses all abilities ») ? */
+export function lostPrintedAbilities(g: GameState, card: CardInstance): boolean {
+  return card.zone === "battlefield" && !card.faceDown && maybeStripped(g, card) && characteristics(g, card).noPrinted;
+}
+
+/** Effets statiques de la face visible d'un permanent : rien s'il a perdu ses capacités. */
+export function staticsOf(g: GameState, card: CardInstance): StaticAbility[] {
+  if (card.faceDown || card.zone !== "battlefield" || lostPrintedAbilities(g, card)) return [];
   return staticsOfData(g.cardData[card.cardId], card.faceIndex);
 }
 
@@ -804,23 +829,42 @@ function battlefield(g: GameState): CardInstance[] {
   return g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => g.cards[id]!);
 }
 
-function cardTypeLine(g: GameState, card: CardInstance): string {
+/** La ligne de type actuelle : la carte, puis les effets des couches 3 à 4 (613.1d). */
+export function cardTypeLine(g: GameState, card: CardInstance): string {
   const data = g.cardData[card.cardId];
-  return data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  const printed = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  if (card.zone !== "battlefield" || card.faceDown) return printed;
+  const st = characteristics(g, card);
+  const now = stateTypeLine(st);
+  const base = parseTypeLine(printed);
+  return sameStrings(base.types, st.types) && sameStrings(base.subtypes, st.subtypes) && sameStrings(base.supertypes, st.supertypes) ? printed : now;
+}
+
+function sameStrings(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+/** Les caractéristiques d'un permanent ou d'une carte : celles des couches sur le champ de bataille, imprimées ailleurs. */
+export function stateOf(g: GameState, card: CardInstance): CardState {
+  return card.zone === "battlefield" ? characteristics(g, card) : printedState(g, card);
 }
 
 /** Le permanent correspond-il au filtre ? `source` : le permanent qui porte l'effet. */
 export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
+  return matchesFilterState(g, card, stateOf(g, card), filter, source);
+}
+
+/**
+ * La même règle sur des caractéristiques déjà calculées (`st`) : le moteur de couches l'appelle en cours de route,
+ * avec l'état du permanent à ce stade des couches (613.5).
+ */
+export function matchesFilterState(g: GameState, card: CardInstance, st: CardState, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
   if (filter.others && card.instanceId === source.instanceId) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
-  if (card.faceDown) {
-    // Une carte face cachée est une créature 2/2 sans nom, sans type ni couleur.
-    return filter.types.every((t) => t === "creature") && !filter.subtype && !filter.legendary && !filter.colors && !filter.chosenType && !filter.commander && !filter.token;
-  }
-  const typeLine = cardTypeLine(g, card);
+  const typeLine = stateTypeLine(st);
   const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
-  if (!filter.types.every(has) && !(filter.orSubtype && hasCreatureType(g, card, filter.orSubtype))) return false;
+  if (!filter.types.every(has) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;
   if (filter.notTypes?.some(has)) return false;
   if (filter.legendary && !has("legendary")) return false;
   if (filter.nonlegendary && has("legendary")) return false;
@@ -828,10 +872,17 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
-  if (filter.subtype && !hasCreatureType(g, card, filter.subtype)) return false;
-  if (filter.chosenType && (!source.chosenType || !hasCreatureType(g, card, source.chosenType))) return false;
-  if (filter.colors && !filter.colors.some((c) => (g.cardData[card.cardId]?.colors ?? []).includes(c))) return false;
+  if (filter.subtype && !stateHasCreatureType(st, filter.subtype)) return false;
+  if (filter.chosenType && (!source.chosenType || !stateHasCreatureType(st, source.chosenType))) return false;
+  if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
   return true;
+}
+
+/** Ces caractéristiques comptent-elles ce type de créature (Changelin compris) ? */
+export function stateHasCreatureType(st: CardState, subtype: string): boolean {
+  if (st.subtypes.some((t) => t.toLowerCase() === subtype.toLowerCase())) return true;
+  const changeling = (st.changeling && !st.noPrinted) || st.keywords.includes("changeling");
+  return changeling && isCreatureSubtype(subtype) && st.types.some((t) => t === "Creature" || t === "Kindred" || t === "Tribal");
 }
 
 /** Les permanents qui correspondent au filtre, vus depuis la source. */
@@ -871,32 +922,9 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
   }
 }
 
-/** Ce que les autres permanents donnent à cette créature : mots-clés (minuscules) et bonus. */
-/** Les marqueurs qui donnent leur mot-clé (règle 122.1b). */
-const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance"]);
-
-export function grantedTo(g: GameState, card: CardInstance): { keywords: string[]; power: number; toughness: number } {
-  // Une aura qui retire toutes les capacités (couche 6) ne retire que les mots-clés donnés avant elle (613.7) :
-  // `card.grants` est vidé quand l'aura s'applique, et les statiques d'une source plus ancienne ne donnent plus de mot-clé.
-  const lostAt = card.zone === "battlefield" ? becomesAuraTimestamp(g, card) : undefined;
-  const out = { keywords: [...(card.grants ?? []), ...(card.grantsUntil ?? []).flatMap((x) => x.keywords)], power: 0, toughness: 0 };
-  if (card.zone !== "battlefield") return out;
-  // Marqueurs de mot-clé (« with an indestructible counter on it ») : la créature a ce mot-clé.
-  for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && KEYWORD_COUNTERS.has(kind)) out.keywords.push(kind);
-  if (card.monstrous) for (const s of staticsOf(g, card)) if (s.kind === "monstrousKeywords") out.keywords.push(...s.keywords);
-  for (const other of battlefield(g)) {
-    for (const s of staticsOf(g, other)) {
-      const applies =
-        (s.kind === "attached" && card.instanceId === other.attachedTo && (!s.ifCreature || isCreature(g, card))) ||
-        (s.kind === "anthem" && s.filters.some((f) => matchesFilter(g, card, f, other)) && (!s.condition || countValue(g, s.condition.count, other) >= s.condition.min));
-      if (!applies || (s.kind !== "attached" && s.kind !== "anthem")) continue;
-      if (lostAt === undefined || (other.timestamp ?? 0) > lostAt) out.keywords.push(...s.keywords);
-      const times = s.perCount ? countValue(g, s.perCount, other) : 1;
-      out.power += s.power * times;
-      out.toughness += s.toughness * times;
-    }
-  }
-  return out;
+/** Les mots-clés (minuscules) que les effets (couche 6) donnent à ce permanent : seigneurs, Auras, Équipements, sorts, marqueurs. */
+export function grantedTo(g: GameState, card: CardInstance): { keywords: string[] } {
+  return { keywords: card.zone === "battlefield" ? characteristics(g, card).keywords : [] };
 }
 
 /** Les obligations de blocage (509.1c) qui pèsent sur cette créature : imprimées (statique) ou données (aura, équipement, effet). */
@@ -904,20 +932,6 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
   const out = new Set<string>();
   for (const s of staticsOf(g, card)) if (s.kind === "combatDuty") out.add(s.duty);
   for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT) out.add(k);
-  return out;
-}
-
-/** Ce que la créature se donne elle-même : force et endurance de base (« equal to the number of … ») et bonus « for each ». */
-export function selfStats(g: GameState, card: CardInstance): { base?: number; power: number; toughness: number } {
-  const out: { base?: number; power: number; toughness: number } = { power: 0, toughness: 0 };
-  for (const s of staticsOf(g, card)) {
-    if (s.kind === "ptEquals") out.base = countValue(g, s.count, card);
-    if (s.kind === "selfPump") {
-      const n = countValue(g, s.count, card);
-      out.power += s.power * n;
-      out.toughness += s.toughness * n;
-    }
-  }
   return out;
 }
 
@@ -1272,10 +1286,7 @@ export function sharesCreatureType(a: { typeLine: string; oracleText: string }, 
 
 /** Le permanent a-t-il ce type de créature (Changelin compris) ? */
 export function hasCreatureType(g: GameState, card: CardInstance, subtype: string): boolean {
-  const data = g.cardData[card.cardId];
-  const face = data?.faces?.[card.faceIndex];
-  if (typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", subtype)) return true;
-  return card.zone === "battlefield" && !card.faceDown && addedCreatureTypes(g, card).some((t) => t.toLowerCase() === subtype.toLowerCase());
+  return stateHasCreatureType(stateOf(g, card), subtype);
 }
 
 /** Une aura ou un équipement permet-il à cette créature d'attaquer comme si elle avait la célérité (Instill Energy) ? */
@@ -1285,16 +1296,6 @@ export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolea
     if (staticsOf(g, other).some((s) => s.kind === "attackAsHaste")) return true;
   }
   return false;
-}
-
-/** Les types de créature qu'un équipement ou une aura ajoute (couche 4, règle 613.1d : Raven Wings, « is a Bird in addition »). */
-export function addedCreatureTypes(g: GameState, card: CardInstance): string[] {
-  const out: string[] = [];
-  for (const other of Object.values(g.cards)) {
-    if (other.zone !== "battlefield" || other.attachedTo !== card.instanceId) continue;
-    for (const s of staticsOf(g, other)) if (s.kind === "attached" && s.addTypes) out.push(...s.addTypes);
-  }
-  return out;
 }
 
 /** Skemfar Shadowsage : le plus grand nombre de créatures du joueur qui ont un type de créature en commun. */

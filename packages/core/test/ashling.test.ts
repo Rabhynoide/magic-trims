@@ -4,6 +4,7 @@ import { chooseBotAction } from "../src/bot.js";
 import { canBlock, creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
+import { characteristics } from "../src/layers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
 import deck from "./ashling-oracle.json" with { type: "json" };
@@ -774,7 +775,7 @@ describe("Deck Ashling : myriade et provocation", () => {
     [g, elem] = put(g, "p1", elemental("Élémental"), 0);
     g = act(g, "p1", { type: "nextStep", to: "beginCombat" });
     g = resolveAll(g);
-    expect(g.cards[elem]!.grants).toContain("myriad");
+    expect(characteristics(g, g.cards[elem]!).keywords).toContain("myriad");
     g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: elem, defender: "p2" }] });
     g = resolveAll(g);
