@@ -3,6 +3,7 @@ import { creatureStats } from "../src/combat.js";
 import { cardSupport, isLegalTarget } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import deckOracle from "./mister-fantastic-oracle.json" with { type: "json" };
 import { cantBeCountered } from "../src/statics.js";
 import { abilityIndex, act, place, real, resolveAll, toMain } from "./mister-fantastic-helpers.js";
 
@@ -450,5 +451,53 @@ describe("Mister Fantastic, lot 6 : copies et légendes", () => {
     g = resolveAll(g);
     expect(g.players.p1!.zones.library.length).toBe(lib);
     expect(g.stack.length).toBe(0);
+  });
+
+  it("Improvisation Capstone : exile jusqu'à une valeur de mana de 4, lance gratuitement les sorts voulus, puis est exilé en paradigme et revient à chaque tour", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    const top = g.players.p1!.zones.library.slice(0, 3);
+    const kinds: [string, number, string][] = [["Land", 0, "Forêt"], ["Sorcery", 1, "Petit rituel"], ["Instant", 3, "Grand éphémère"]];
+    top.forEach((id, i) => {
+      g.cardData[g.cards[id]!.cardId] = { ...g.cardData[g.cards[id]!.cardId]!, typeLine: kinds[i]![0], name: kinds[i]![2], manaCost: "", manaValue: kinds[i]![1], oracleText: kinds[i]![0] === "Land" ? "" : "You gain 1 life." };
+    });
+    [g, spell] = place(g, real("Improvisation Capstone"), "hand", "p1", 0);
+    g = mana(g, "RRRRRRR");
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    g = resolveAll(g);
+    // Les trois cartes (valeur totale 4) sont exilées ; le terrain ne se lance pas ; on lance le rituel, puis on refuse l'éphémère.
+    for (const id of top) expect(g.cards[id]!.zone).toBe("exile");
+    expect(g.pendingCast?.cardId).toBe(top[1]);
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: top[1]! });
+    expect(g.pendingCast?.cardId).toBe(top[2]);
+    g = act(g, "p1", { type: "declineCast", cardId: top[2]! });
+    expect(g.pendingCast).toBeUndefined();
+    g = resolveAll(g);
+    expect(g.players.p1!.life).toBe(life + 1);
+    expect(g.cards[top[2]!]!.zone).toBe("exile");
+    // Le rituel d'origine est exilé (paradigme), pas au cimetière.
+    expect(g.cards[spell]!.zone).toBe("exile");
+    expect(g.players.p1!.paradigms).toContain("Improvisation Capstone");
+    expect(g.delayedTriggers?.length).toBe(1);
+    // Au début de la première phase principale suivante de p1 : une copie peut être lancée.
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    g = act(g, "p1", { type: "nextStep", to: "main1" });
+    g = resolveAll(g);
+    const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    expect(trigger).toBeTruthy();
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger!.instanceId, accept: true });
+    g = resolveAll(g);
+    // La copie s'est résolue : de nouvelles cartes sont exilées, la carte d'origine reste en exil, la capacité reste en place.
+    expect(g.cards[spell]!.zone).toBe("exile");
+    expect(g.delayedTriggers?.length).toBe(1);
+    expect(cardSupport(real("Improvisation Capstone")).level).toBe("full");
+  });
+
+  it("le deck Mister Fantastic est entièrement géré : toutes les cartes du fichier Oracle sont « full »", () => {
+    const names = (deckOracle as { name: string }[]).map((c) => c.name);
+    expect(names.length).toBeGreaterThan(40);
+    for (const name of names) expect(cardSupport(real(name)).level, name).toBe("full");
   });
 });

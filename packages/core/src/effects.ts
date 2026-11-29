@@ -603,6 +603,12 @@ type EffectBase =
   | { type: "returnEventCard"; tapped: boolean; owner: boolean }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }
+  /** Improvisation Capstone : « Exile cards from the top of your library until you exile cards with total mana value 4 or greater. » */
+  | { type: "exileUntilTotalMv"; mv: number }
+  /** Improvisation Capstone : « You may cast any number of spells from among them without paying their mana costs. » (les cartes exilées par l'effet précédent) */
+  | { type: "castAmongExiled" }
+  /** Improvisation Capstone (paradigme) : « you may cast a copy of that card without paying its mana cost » (la carte exilée de l'événement). */
+  | { type: "castCopyEventCard" }
   /** Hurkyl : « reveal the top five cards of your library. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order. » */
   | { type: "revealPerType"; count: number }
   /** Power Pack : « exile target … card from your graveyard chosen at random ». */
@@ -762,6 +768,8 @@ export interface SpellEffects {
   escalate?: { mana?: string; tap?: PermanentFilter };
   modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
+  /** Paradigme (Improvisation Capstone) : le sort est exilé en se résolvant ; la première fois, on pourra en lancer une copie au début de chacune de ses premières phases principales. */
+  paradigm?: boolean;
   /** « Exile ~. » : le sort va en exil et non au cimetière en se résolvant. */
   exileSelf?: boolean;
   /** Phrases que le moteur ne sait pas appliquer. */
@@ -2269,6 +2277,25 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^target creature gains ([a-z ]+?) and "((?:When|Whenever) .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
       const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } });
       result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[1]!) }, { type: "grantTrigger", target: t, text: `${m[2]!}.` });
+      continue;
+    }
+    // Improvisation Capstone.
+    if ((m = /^exile cards from the top of your library until you exile cards with total mana value (\d+) or greater$/i.exec(s))) {
+      result.effects.push({ type: "exileUntilTotalMv", mv: parseInt(m[1]!, 10) });
+      continue;
+    }
+    if (/^you may cast any number of spells from among them without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "exileUntilTotalMv") {
+      result.effects.push({ type: "castAmongExiled" });
+      continue;
+    }
+    // Paradigme : « Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile … » (texte de rappel retiré).
+    if (/^paradigm$/i.test(s)) {
+      result.paradigm = true;
+      result.exileSelf = true;
+      continue;
+    }
+    if (/^(?:you may )?cast a copy of that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
+      result.effects.push({ type: "castCopyEventCard" });
       continue;
     }
     // Power Pack : « exile target instant or sorcery card from your graveyard chosen at random ».

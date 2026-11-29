@@ -227,7 +227,11 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     }
     // Le joueur qui devait choisir l'ordre a abandonné : la question n'a plus d'objet.
     if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
-    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || draft.cards[draft.pendingCast.cardId]?.zone !== "exile")) delete draft.pendingCast;
+    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || draft.cards[draft.pendingCast.cardId]?.zone !== "exile")) {
+      const done = draft.pendingCast;
+      delete draft.pendingCast;
+      if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue);
+    }
     if (!draft.pendingCast) offerRebound(draft);
     checkStateBasedActions(draft);
     flushTriggers(draft);
@@ -1402,6 +1406,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     delete card.castPermission;
     log(g, actor.id, `${actor.name} ne lance pas ${cardName(g, card)}.`);
     if (pending.declined === "bottom") moveCardTo(g, cardId, "library", "bottom");
+    promoteCastQueue(g, pending.playerId, pending.queue);
   },
 
   commanderZone(g, actor, { cardId, accept }) {
@@ -2500,7 +2505,8 @@ function flushTriggers(g: GameState): boolean {
       if (!events.some((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)) return;
       const src = g.cards[d.sourceId];
       const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
-      fired.add(i);
+      // Paradigme : la capacité revient à chaque tour, tant que la carte est exilée.
+      if (!d.repeat || !src || src.zone !== "exile") fired.add(i);
       if (!src || !trigger) return;
       const event = events.find((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)!;
       pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event, trigger, grantedText: d.text, delayedCardId: d.cardId });
@@ -4942,6 +4948,49 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         }
         break;
       }
+      case "exileUntilTotalMv": {
+        exiledThisWay = [];
+        let total = 0;
+        while (total < effect.mv && caster.zones.library.length > 0) {
+          const c = moveCardTo(g, caster.zones.library[0]!, "exile", "top");
+          total += g.cardData[c.cardId]?.manaValue ?? 0;
+          exiledThisWay.push(c.instanceId);
+        }
+        log(g, null, `${caster.name} exile ${plural(exiledThisWay.length, "carte")} du dessus de sa bibliothèque (valeur de mana totale ${total}).`);
+        break;
+      }
+      case "castAmongExiled": {
+        // Les sorts (pas les terrains) parmi les cartes exilées se lancent gratuitement, un à la fois pendant la résolution (608.2g).
+        const spells = exiledThisWay.filter((id) => {
+          const c = g.cards[id];
+          return c && c.zone === "exile" && !/\bLand\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "");
+        });
+        for (const id of spells) g.cards[id]!.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, caster: caster.id };
+        if (spells.length > 0) {
+          g.pendingCast = { cardId: spells[0]!, playerId: caster.id, declined: "stay", ...(spells.length > 1 ? { queue: spells.slice(1) } : {}) };
+          log(g, null, `${caster.name} peut lancer ${plural(spells.length, "sort")} parmi les cartes exilées sans payer leur coût de mana (${sourceName}).`);
+        }
+        break;
+      }
+      case "castCopyEventCard": {
+        // Paradigme : une copie de la carte exilée est lancée (707.12) ; la carte reste en exil.
+        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (!c || c.zone !== "exile") break;
+        const data = g.cardData[c.cardId]!;
+        const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
+        const copy = newInstance(g, c.cardId, caster.id, "stack");
+        copy.faceIndex = c.faceIndex;
+        copy.isToken = true;
+        copy.spellCopy = true;
+        copy.targets = [];
+        g.stack.push(copy.instanceId);
+        const record: CastRecord = { cardId: copy.instanceId, typeLine, colors: data.colors ?? [], manaValue: data.manaValue, fromHand: false, hasX: false };
+        const history = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
+        caster.castHistory = { turn: g.turn.number, spells: [...history, record] };
+        emit(g, { type: "cast", playerId: caster.id, cardId: copy.instanceId, typeLine, spell: record });
+        log(g, null, `${caster.name} lance une copie de ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+        break;
+      }
       case "exileGraveyardCard": {
         const c = legal[effect.target] ? card(effect.target) : undefined;
         if (!c || c.zone !== "graveyard") break;
@@ -6223,6 +6272,37 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   return true;
 }
 
+/** Improvisation Capstone : propose la carte suivante de la file (« any number of spells »), s'il en reste en exil. */
+function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceId[] | undefined): void {
+  const rest = [...(queue ?? [])];
+  while (rest.length > 0) {
+    const id = rest.shift()!;
+    const c = g.cards[id];
+    if (c && c.zone === "exile" && c.castPermission) {
+      g.pendingCast = { cardId: id, playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}) };
+      return;
+    }
+  }
+}
+
+/** Paradigme : la première fois qu'un joueur résout un sort de ce nom, il pourra en lancer une copie au début de chacune de ses premières phases principales. */
+function registerParadigm(g: GameState, card: CardInstance): void {
+  const owner = g.players[card.controllerId]!;
+  const name = cardName(g, card);
+  if (owner.paradigms?.includes(name)) return;
+  (owner.paradigms ??= []).push(name);
+  (g.delayedTriggers ??= []).push({
+    text: "At the beginning of your first main phase, you may cast a copy of that card without paying its mana cost.",
+    sourceId: card.instanceId,
+    controllerId: owner.id,
+    cardId: card.instanceId,
+    step: "main1",
+    playerId: owner.id,
+    repeat: true,
+  });
+  log(g, null, `${owner.name} met ${name} en paradigme : il pourra en lancer une copie gratuitement au début de chacune de ses premières phases principales.`);
+}
+
 /** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond. */
 function finishSpell(g: GameState, card: CardInstance): void {
   const data = g.cardData[card.cardId];
@@ -6237,8 +6317,10 @@ function finishSpell(g: GameState, card: CardInstance): void {
   // « Exile ~. » (Teferi's Protection).
   if (g.settings.enforceRules && !card.ability && spellEffectsOf(g, card)?.exileSelf) {
     const name = cardName(g, card);
+    const copy = card.spellCopy;
     moveCardTo(g, card.instanceId, "exile", "top");
     log(g, null, `${name} est exilé(e).`);
+    if (!copy && spellEffectsOf(g, card)?.paradigm) registerParadigm(g, card);
     return;
   }
   moveCardTo(g, card.instanceId, "graveyard", "top");
