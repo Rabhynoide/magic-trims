@@ -130,7 +130,14 @@ export type StaticAbility =
       unlessLandsAtMost?: number;
       /** Deserted Beach : dégagé si l'on contrôle au moins ce nombre d'autres terrains. */
       unlessLandsAtLeast?: number;
+      /** Witch's Cottage : dégagé si l'on contrôle au moins `atLeast` autres permanents de ce type de terrain (« three or more other Swamps »). */
+      unlessOthersOfType?: { type: string; atLeast: number };
     }
+  /**
+   * Mox Diamond : « If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield.
+   * If you don't, put it into its owner's graveyard. » Lake of the Dead : « … sacrifice a Swamp instead … » (614.12 : remplacement à l'arrivée).
+   */
+  | { kind: "entersInstead"; optional: boolean; pay: { discard: string } | { sacrifice: string } }
   /** Aesi, Azusa : « You may play an additional land on each of your turns. » */
   | { kind: "extraLandPlays"; count: number }
   /**
@@ -572,6 +579,15 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^~ enters tapped unless you control an? (\w+)(?:,? or an? (\w+))?$/i.exec(l)) && !/^(?:land|creature|permanent)$/i.test(m[1]!)) {
     const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
     return { kind: "entersTapped", unlessControl: [m[1]!, m[2]].filter((w): w is string => !!w).map(cap) };
+  }
+  // Mox Diamond, Lake of the Dead : le coût (défausser une carte de terrain, sacrifier un Marais) remplace l'arrivée, sinon la carte va au cimetière.
+  if ((m = /^if ~ would enter, (you may )?(?:discard an? (land|creature|artifact|enchantment|instant|sorcery) card|sacrifice an? (Plains|Island|Swamp|Mountain|Forest)) instead\. if you do, put ~ onto the battlefield\. if you don't, put it into its owner's graveyard$/i.exec(l))) {
+    return { kind: "entersInstead", optional: !!m[1], pay: m[2] ? { discard: m[2].toLowerCase() } : { sacrifice: m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase() } };
+  }
+  // Witch's Cottage : « This land enters tapped unless you control three or more other Swamps. »
+  if ((m = /^~ enters tapped unless you control (\w+) or more other (Plains|Island|Swamp|Mountain|Forest)s?$/i.exec(l))) {
+    const n = NUMBER_WORDS[m[1]!.toLowerCase()];
+    if (n !== undefined) return { kind: "entersTapped", unlessOthersOfType: { type: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase(), atLeast: n } };
   }
   if ((m = /^~ enters tapped unless you control (\w+) or (fewer|more) other lands$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
@@ -1144,6 +1160,10 @@ export function suspendInfo(data: CardData | undefined, faceIndex = 0): { count:
 export function kickerCost(data: CardData | undefined, faceIndex = 0): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   return /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text)?.[1] ?? null;
+}
+
+export function entersInstead(data: CardData | undefined, faceIndex: number): Extract<StaticAbility, { kind: "entersInstead" }> | undefined {
+  return staticsOfData(data, faceIndex).find((s): s is Extract<StaticAbility, { kind: "entersInstead" }> => s.kind === "entersInstead");
 }
 
 export function entersTapped(data: CardData | undefined, faceIndex: number): boolean {

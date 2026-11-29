@@ -54,7 +54,12 @@ export function mana(g: GameState, playerId: string, pool: string): GameState {
 export const waiting = (g: GameState) =>
   g.stack.some((id) => (g.cards[id]!.modes && !g.cards[id]!.modes!.chosen) || g.cards[id]!.ability?.awaitingDecision || g.cards[id]!.ability?.needsTargets || g.cards[id]!.cardChoice);
 export function resolveAll(g: GameState, max = 100): GameState {
-  for (let i = 0; i < max && g.priority && g.stack.length > 0 && !waiting(g); i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+  for (let i = 0; i < max; i++) {
+    const t = g.triggerOrder?.[0];
+    if (t) { g = act(g, t.playerId, { type: "orderTriggers", ids: [...t.ids] } as never); continue; }
+    if (!(g.priority && g.stack.length > 0 && !waiting(g))) break;
+    g = act(g, g.priority.playerId, { type: "passPriority" });
+  }
   return g;
 }
 export const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });

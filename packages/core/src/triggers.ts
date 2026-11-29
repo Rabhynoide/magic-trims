@@ -936,7 +936,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       continue;
     }
     if (m) {
-      const conditions = parseTriggerConditions(m[2]!);
+      // Witch's Cottage : « When this land enters untapped » = arrive, et la source n'est pas engagée.
+      const entersUntappedCond = /^~ enters untapped$/i.test(m[2]!);
+      const conditions = parseTriggerConditions(entersUntappedCond ? "~ enters" : m[2]!);
       const condition = conditions?.[0] ?? null;
       let body = m[3]!;
       let oncePerTurn = false;
@@ -944,7 +946,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         oncePerTurn = true;
         body = body.replace(/\s*This ability triggers only once each turn\.?$/i, "");
       }
-      let ifUntapped = false;
+      let ifUntapped = entersUntappedCond;
       let ifTapped = false;
       let onlyIf: TriggeredAbility["onlyIf"];
       const moreLands = /^if an opponent controls more lands than you, (.+)$/i.exec(body);

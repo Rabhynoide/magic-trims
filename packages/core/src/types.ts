@@ -332,6 +332,8 @@ export interface CardInstance {
   monstrous?: boolean;
   /** Cavalier of Gales : la pioche qui précède le choix des cartes à remettre est faite. */
   drewFirst?: boolean;
+  /** Chrome Mox : la carte exilée avec l'empreinte (ses couleurs donnent le mana). */
+  imprinted?: CardInstanceId;
   /** Effet qui se joue en plusieurs questions pendant la résolution (Ad Nauseam, Torment of Hailfire) : où il en est. */
   loopState?: { index: number; done: number; player: number };
   /** Rebond : exilée en se résolvant, lançable gratuitement à l'entretien suivant de ce joueur. */
@@ -577,6 +579,11 @@ export interface GameState {
   manaBonuses?: { turn: number; subtype: string; mana: ManaType }[];
   /** Cartes exilées à rendre au début de la prochaine étape de fin d'un joueur (The Eternal Wanderer). */
   delayedReturns?: { cardId: CardInstanceId; playerId: PlayerId }[];
+  /**
+   * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
+   * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
+   */
+  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end"; playerId: PlayerId }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
   /**
@@ -613,7 +620,7 @@ export interface GameState {
    * Règle 616.1 : le joueur concerné choisit lequel de plusieurs effets de remplacement appliquer en premier. L'action qui a
    * déclenché la question (`envelope`) est rejouée avec les réponses (`answers`) quand il a choisi.
    */
-  replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
+  replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; kind?: "order" | "choice"; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
   legendChoices?: { playerId: PlayerId; name: string; ids: CardInstanceId[] }[];
   /**
    * Règles 903.9a et 903.9b : un commandant qui vient d'arriver au cimetière, en exil, en main ou

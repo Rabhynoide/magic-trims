@@ -380,7 +380,17 @@ type EffectBase =
   /** Etali : exiler la carte du dessus de chaque bibliothèque, ses sorts se lancent gratuitement (pendant cette étape). */
   | { type: "exileTopEachCastFree" }
   /** Gix : exiler les N cartes du dessus de la bibliothèque d'un joueur ; les phrases suivantes parlent de « cartes exilées ainsi ». */
-  | { type: "exileTop"; who: Who; count: Amount }
+  /** `faceDown` : Necropotence, « Exile the top card of your library face down » (seul son propriétaire la voit). */
+  | { type: "exileTop"; who: Who; count: Amount; faceDown?: boolean }
+  /**
+   * Necropotence : « Put that card into your hand at the beginning of your next end step. » Crée une capacité déclenchée retardée (603.7)
+   * pour les cartes exilées par l'effet précédent ; elle met la carte de l'événement dans la main de son propriétaire (`eventCardToHand`).
+   */
+  | { type: "delayedToHand" }
+  /** Chrome Mox : « Imprint — … you may exile a nonartifact, nonland card from your hand » : la carte exilée est liée à la source (`imprinted`). */
+  | { type: "imprint"; notTypes: string[] }
+  /** Corps de la capacité retardée de Necropotence : « put that card into your hand » (la carte de l'événement, tant qu'elle est exilée). */
+  | { type: "eventCardToHand" }
   /** Gix : « You may play lands and cast spells from among cards exiled this way without paying their mana costs » (sans limite de durée). */
   /** `paid` : Praetor's Grasp, « You may play that card for as long as it remains exiled » (en payant son coût). */
   | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean; paid?: boolean }
@@ -565,6 +575,8 @@ type EffectBase =
   /** « Shuffle ~ and your graveyard into their owner's library. » */
   | { type: "shuffleSelfAndGraveyard" }
   | { type: "exileGraveyards" }
+  /** Bojuka Bog : « exile target player's graveyard » (le cimetière d'un joueur ciblé). */
+  | { type: "exileGraveyard"; who: Who }
   /** « Each opponent mills cards equal to the number of cards in their hand. » */
   | { type: "mill"; who: Who; count: Amount | "theirHand" }
   /** « Untap up to three lands. » (les terrains engagés du lanceur, choisis d'office) */
@@ -1020,6 +1032,10 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   // Serpent's Soul-Jar : « Whenever an Elf you control dies, exile it. »
   if (/^exile it$/i.test(s)) return [{ type: "exileEventCard" }];
+  if ((m = /^exile an? (non[a-z]+(?:, non[a-z]+)*) card from your hand$/i.exec(s))) {
+    return [{ type: "imprint", notTypes: m[1]!.split(/,\s*/).map((w) => w.slice(3).toLowerCase()) }];
+  }
+  if (/^put that card into your hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Necropotence : « Whenever you discard a card, exile that card from your graveyard. »
   if (/^exile that card from your graveyard$/i.test(s)) return [{ type: "exileEventCard" }];
   // No Mercy : « Whenever a creature deals damage to you, destroy it. »
@@ -1084,6 +1100,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
+  if (/^exile target (player|opponent)'s graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: { target: target(playerTarget(s.split(" ")[2]!)) } }];
   if ((m = new RegExp(`^exile the top ${NUM} cards? of (target opponent|target player)'s library$`, "i").exec(s))) {
     return [{ type: "exileTop", who: { target: target(playerTarget(m[2]!)) }, count: amount(m[1]!) }];
   }
@@ -1093,6 +1110,9 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = /^you may (play lands and cast spells|cast spells) from among (?:the )?cards exiled this way without paying their mana costs?$/i.exec(s))) {
     return [{ type: "playExiledFree", lands: /lands/i.test(m[1]!) }];
   }
+  // Necropotence : « Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step. »
+  if (/^exile the top card of your library face down$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1, faceDown: true }];
+  if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
   // « Mill three cards. » : c'est vous qui meulez.
   if ((m = new RegExp(`^mill ${NUM} cards?$`, "i").exec(s))) return [{ type: "mill", who: "you", count: amount(m[1]!) }];
@@ -3048,6 +3068,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
+  // Chrome Mox : le mana dépend de la carte exilée avec l'empreinte.
+  if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   if (grantedManaAbility(line)) return { title: "Capacité de mana donnée", status: "auto" };
   if (manaTapEffect(line)) return { title: "Mana en plus", status: "auto" };
   if (abilities.triggers.length > 0) return { title: "Capacité déclenchée", status: "auto" };

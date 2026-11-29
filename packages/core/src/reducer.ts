@@ -67,6 +67,7 @@ import {
   untapDuringOthers,
   entersTapped,
   entersTappedStatic,
+  entersInstead,
   entersWithCounters,
   morphInfo,
   suspendInfo,
@@ -104,7 +105,7 @@ import {
   combatDuties,
 } from "./statics.js";
 import { addContinuousEffect, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, nextTimestamp, pruneContinuousEffects } from "./layers.js";
-import { ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
+import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFrom, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
@@ -156,7 +157,7 @@ function applyActionWithAnswers(state: GameState, envelope: ActionEnvelope, answ
   } catch (err) {
     if (!(err instanceof ReplacementChoiceNeeded)) throw err;
     const waiting = structuredClone(state);
-    waiting.replacementChoice = { playerId: err.playerId, what: err.what, options: err.options, recommended: err.recommended, envelope, answers };
+    waiting.replacementChoice = { playerId: err.playerId, what: err.what, options: err.options, recommended: err.recommended, ...(err.kind === "choice" ? { kind: "choice" as const } : {}), envelope, answers };
     waiting.version += 1;
     return { ok: true, state: waiting };
   }
@@ -1576,6 +1577,38 @@ export function discardCard(g: GameState, cardId: CardInstanceId): void {
   if (moved.zone === "graveyard") emit(g, { type: "discarded", playerId, cardId });
 }
 
+/**
+ * « If this would enter, you may discard a land card instead » / « sacrifice a Swamp instead » : le joueur paie (il choisit la carte, ou refuse quand c'est facultatif).
+ * Retourne vrai si le coût est payé : la carte arrive alors sur le champ de bataille. Sans coût payé, elle va au cimetière de son propriétaire.
+ */
+function paidEntersInstead(g: GameState, card: CardInstance, instead: NonNullable<ReturnType<typeof entersInstead>>, playerId: PlayerId): boolean {
+  const player = g.players[playerId]!;
+  const name = cardName(g, card);
+  const discard = "discard" in instead.pay ? instead.pay.discard : undefined;
+  const candidates = discard
+    ? player.zones.hand.filter((id) => id !== card.instanceId && new RegExp(`\\b${discard}\\b`, "i").test(currentTypeLine(g, g.cards[id]!)))
+    : player.zones.battlefield.filter((id) => id !== card.instanceId && new RegExp(`\\b${(instead.pay as { sacrifice: string }).sacrifice}\\b`).test(currentTypeLine(g, g.cards[id]!)));
+  if (candidates.length === 0) {
+    log(g, null, `${player.name} ne peut pas ${discard ? "défausser de terrain" : "sacrifier de Marais"} : ${name} va au cimetière.`);
+    return false;
+  }
+  const NONE = "non";
+  const options = candidates.map((id) => ({ id, label: `${discard ? "Défausser" : "Sacrifier"} ${cardName(g, g.cards[id]!)}` }));
+  if (instead.optional) options.push({ id: NONE, label: `Ne pas défausser : ${name} va au cimetière` });
+  // Une seule carte possible et paiement obligatoire (Lake of the Dead avec un seul Marais) : pas de question.
+  const answer = options.length === 1 && !instead.optional ? options[0]!.id : askReplacementChoice(playerId, `${name} arrive sur le champ de bataille`, options, instead.optional ? NONE : candidates[0]!);
+  if (answer === NONE) {
+    log(g, null, `${player.name} ne défausse pas de terrain : ${name} va au cimetière.`);
+    return false;
+  }
+  const paid = g.cards[answer]!;
+  const paidName = cardName(g, paid);
+  if (discard) discardCard(g, answer);
+  else sacrificePermanent(g, paid);
+  log(g, null, `${player.name} ${discard ? "défausse" : "sacrifie"} ${paidName} à la place : ${name} arrive sur le champ de bataille.`);
+  return true;
+}
+
 export function moveCardTo(
   g: GameState,
   cardId: CardInstanceId,
@@ -1596,6 +1629,11 @@ export function moveCardTo(
       commit: () => log(g, null, `${cardName(g, card)} est exilé à la place (marqueur de finalité).`),
     };
     to = resolveReplacements({ to }, [finality]).event.to;
+  }
+  // Mox Diamond, Lake of the Dead (614.12) : « If this would enter, … instead » : le coût remplace l'arrivée, sinon la carte va au cimetière.
+  if (to === "battlefield" && from !== "battlefield" && g.settings.enforceRules && !card.ability) {
+    const instead = entersInstead(g.cardData[card.cardId], card.faceIndex);
+    if (instead && !paidEntersInstead(g, card, instead, options.controllerId ?? card.controllerId)) to = "graveyard";
   }
   // Ses valeurs copiables au moment où il part (une copie reste une copie : Ratadrabik).
   const lastDataId = card.cardId;
@@ -1795,6 +1833,7 @@ export function moveCardTo(
     }
   }
   if (from === "battlefield" && to !== "battlefield") {
+    delete card.imprinted;
     delete card.goadedBy;
     delete card.kicked;
   }
@@ -2157,6 +2196,8 @@ function flushTriggers(g: GameState): boolean {
     trigger: TriggeredAbility;
     grantedText?: string;
     batch?: CardInstanceId[];
+    /** Capacité retardée (603.7) : la carte dont elle parle. */
+    delayedCardId?: CardInstanceId;
   };
   const pending: Pending[] = [];
   const permanents = g.turnOrder
@@ -2263,6 +2304,21 @@ function flushTriggers(g: GameState): boolean {
       });
     }
   }
+  // Capacités déclenchées retardées (603.7) : « At the beginning of your next end step, … » (Necropotence) : elles existent sans leur source.
+  if (g.delayedTriggers?.length) {
+    const fired = new Set<number>();
+    g.delayedTriggers.forEach((d, i) => {
+      if (!events.some((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)) return;
+      const src = g.cards[d.sourceId];
+      const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
+      fired.add(i);
+      if (!src || !trigger) return;
+      const event = events.find((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)!;
+      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event, trigger, grantedText: d.text, delayedCardId: d.cardId });
+    });
+    g.delayedTriggers = g.delayedTriggers.filter((_, i) => !fired.has(i));
+    if (g.delayedTriggers.length === 0) delete g.delayedTriggers;
+  }
   if (pending.length === 0) return false;
   const order = priorityUnits(g).flat();
   pending.sort((a, b) => order.indexOf(a.controllerId) - order.indexOf(b.controllerId));
@@ -2316,6 +2372,10 @@ function flushTriggers(g: GameState): boolean {
       instance.ability.eventFaceIndex = ev.faceIndex;
     }
     if (p.batch) instance.ability.batch = [...p.batch];
+    if (p.delayedCardId) {
+      instance.ability.eventCardId = p.delayedCardId;
+      instance.ability.eventZone = "exile";
+    }
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
     // Modes ciblés (Titan of Industry) : le contrôleur choisit les modes, puis les cibles.
@@ -3598,6 +3658,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         }
         log(g, null, "Tous les cimetières sont exilés.");
         break;
+      case "exileGraveyard":
+        for (const p of whoOf(effect.who)) {
+          const n = p.zones.graveyard.length;
+          for (const cid of [...p.zones.graveyard]) moveCardTo(g, cid, "exile", "top");
+          log(g, null, `Le cimetière de ${p.name} est exilé (${plural(n, "carte")}).`);
+        }
+        break;
       case "mill":
         for (const p of whoOf(effect.who)) {
           const n = effect.count === "theirHand" ? p.zones.hand.length : amountOf(effect.count);
@@ -3999,10 +4066,45 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const n = amountOf(effect.count);
           for (let i = 0; i < n && p.zones.library.length > 0; i++) {
             const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
-            addRevealed(c, g.turnOrder);
+            if (effect.faceDown) c.revealedTo = [p.id];
+            else addRevealed(c, g.turnOrder);
             exiledThisWay.push(c.instanceId);
           }
-          log(g, null, `${sourceName} : ${plural(exiledThisWay.length, "carte")} du dessus de la bibliothèque de ${p.name} exilée(s).`);
+          log(g, null, `${sourceName} : ${plural(exiledThisWay.length, "carte")} du dessus de la bibliothèque de ${p.name} exilée(s)${effect.faceDown ? " face cachée" : ""}.`);
+        }
+        break;
+      }
+      case "imprint": {
+        const id = (source.choices?.[effects.indexOf(effect)] ?? [])[0];
+        const c = id ? g.cards[id] : undefined;
+        const holder = ability ? g.cards[ability.sourceId] : undefined;
+        if (!c || c.zone !== "hand" || !holder || holder.zone !== "battlefield") break;
+        const name = cardName(g, c);
+        moveCardTo(g, c.instanceId, "exile", "top");
+        holder.imprinted = c.instanceId;
+        log(g, null, `${caster.name} exile ${name} de sa main (empreinte de ${cardName(g, holder)}).`);
+        break;
+      }
+      case "delayedToHand": {
+        // Au début de la prochaine étape de fin de son contrôleur, la carte exilée est mise dans sa main (capacité retardée, sur la pile).
+        for (const id of exiledThisWay) {
+          (g.delayedTriggers ??= []).push({
+            text: "At the beginning of the end step, put that card into your hand.",
+            sourceId: ability?.sourceId ?? source.instanceId,
+            controllerId: caster.id,
+            cardId: id,
+            step: "end",
+            playerId: caster.id,
+          });
+        }
+        break;
+      }
+      case "eventCardToHand": {
+        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (c && c.zone === (ability?.eventZone ?? "exile") && ability?.eventCardId) {
+          const name = cardName(g, c);
+          moveCardTo(g, c.instanceId, "hand", "top");
+          log(g, null, `${caster.name} met ${name} dans sa main.`);
         }
         break;
       }
@@ -4715,6 +4817,16 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         }
       }
       continue;
+    }
+    // Chrome Mox : la carte de la main à exiler (empreinte), choisie à la résolution.
+    if (effect.type === "imprint" && !card.choices?.[index]) {
+      const options = controller.zones.hand.filter((id) => !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis une carte de ta main (sans ${effect.notTypes.join(", ni ")}) à exiler avec l'empreinte` };
+      return true;
     }
     // Ad Nauseam : chaque passe (révéler, mettre en main, perdre des PV) se joue ici, suivie d'une question « répéter ? ».
     if (effect.type === "revealTopLoseLifeRepeat") {
@@ -5633,6 +5745,10 @@ function entersUntapped(g: GameState, card: CardInstance, choice: boolean): bool
     const types = s.unlessControl;
     return player.zones.battlefield.some((id) => id !== card.instanceId && types.some((t) => new RegExp(`\\b${t}\\b`).test(currentTypeLine(g, g.cards[id]!))));
   }
+  if (s.unlessOthersOfType) {
+    const { type, atLeast } = s.unlessOthersOfType;
+    return player.zones.battlefield.filter((id) => id !== card.instanceId && new RegExp(`\\b${type}\\b`).test(currentTypeLine(g, g.cards[id]!))).length >= atLeast;
+  }
   if (s.unlessLandsAtMost !== undefined || s.unlessLandsAtLeast !== undefined) {
     const lands = player.zones.battlefield.filter((id) => id !== card.instanceId && /\bLand\b/.test(currentTypeLine(g, g.cards[id]!))).length;
     return s.unlessLandsAtMost !== undefined ? lands <= s.unlessLandsAtMost : lands >= s.unlessLandsAtLeast!;
@@ -6190,6 +6306,12 @@ function cardManaDetailed(g: GameState, card: CardInstance): { mana: ManaType[];
     mana: o.mana,
     ...(o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}) } } : {}),
   }));
+  // Chrome Mox : une couleur de la carte exilée avec l'empreinte (rien si elle est incolore ou n'existe plus).
+  if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/m.test(oracleText)) {
+    const imprinted = card.imprinted ? g.cards[card.imprinted] : undefined;
+    const colors = imprinted ? (g.cardData[imprinted.cardId]?.colors ?? []).filter((c): c is ManaType => ["W", "U", "B", "R", "G"].includes(c)) : [];
+    for (const c of colors) options.push({ mana: [c] });
+  }
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/m.test(oracleText)) {
     const colors = colorsAmongPermanents(g, card.controllerId);
     if (colors.length > 0) options.push({ mana: colors as ManaType[] });

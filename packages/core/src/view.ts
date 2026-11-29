@@ -70,7 +70,7 @@ export interface GameView {
   /** Règle 704.5j : légendes de même nom, le joueur choisit laquelle garder. */
   legendChoices?: GameState["legendChoices"];
   /** Règle 616.1 : le joueur concerné choisit quel effet de remplacement appliquer en premier. */
-  replacementChoice?: Pick<NonNullable<GameState["replacementChoice"]>, "playerId" | "what" | "options" | "recommended">;
+  replacementChoice?: Pick<NonNullable<GameState["replacementChoice"]>, "playerId" | "what" | "options" | "recommended" | "kind">;
   /** Variante Planechase. */
   planarDeck: CardView[];
   plane: CardView[];
@@ -149,8 +149,8 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
   if (g.commanderChoices?.length) view.commanderChoices = structuredClone(g.commanderChoices);
   if (g.legendChoices?.length) view.legendChoices = structuredClone(g.legendChoices);
   if (g.replacementChoice) {
-    const { playerId, what, options, recommended } = g.replacementChoice;
-    view.replacementChoice = { playerId, what, options: structuredClone(options), recommended };
+    const { playerId, what, options, recommended, kind } = g.replacementChoice;
+    view.replacementChoice = { playerId, what, options: structuredClone(options), recommended, ...(kind ? { kind } : {}) };
   }
   return view;
 }

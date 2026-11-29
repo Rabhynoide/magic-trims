@@ -940,14 +940,24 @@ function ReplacementChoicePanel(props: { view: GameView }) {
   if (pending.playerId !== view.viewerId) {
     return (
       <div className="targeting-banner" role="status">
-        <span>{view.players[pending.playerId]?.name} choisit l'ordre des effets de remplacement ({pending.what}).</span>
+        <span>
+          {view.players[pending.playerId]?.name} {pending.kind === "choice" ? "décide" : "choisit l'ordre des effets de remplacement"} ({pending.what}).
+        </span>
       </div>
     );
   }
   return (
     <Modal title="Effets de remplacement" onClose={() => {}}>
       <p>
-        Plusieurs effets s'appliquent : <strong>{pending.what}</strong>. Choisis celui qui s'applique en premier (règle 616.1).
+        {pending.kind === "choice" ? (
+          <>
+            Effet de remplacement : <strong>{pending.what}</strong>. Choisis (règle 614.12).
+          </>
+        ) : (
+          <>
+            Plusieurs effets s'appliquent : <strong>{pending.what}</strong>. Choisis celui qui s'applique en premier (règle 616.1).
+          </>
+        )}
       </p>
       <div className="row">
         {pending.options.map((o) => (
