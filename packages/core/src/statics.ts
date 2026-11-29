@@ -113,6 +113,8 @@ export type StaticAbility =
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
   | { kind: "entersWithCounters"; counter: string; count: number | "X"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" }
+  /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
+  | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";
@@ -542,6 +544,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
+  // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
+  if ((m = /^each nonland card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[1]!.toLowerCase()]) {
+    return { kind: "grantEscape", count: NUMBER_WORDS[m[1]!.toLowerCase()]! };
+  }
   if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
     return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
   }
@@ -1170,6 +1176,30 @@ export function suspendInfo(data: CardData | undefined, faceIndex = 0): { count:
 export function kickerCost(data: CardData | undefined, faceIndex = 0): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   return /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text)?.[1] ?? null;
+}
+
+/** « Flashback {2}{R} » (702.34) : le coût pour lancer la carte depuis le cimetière, ou `null`. */
+export function flashbackCost(data: CardData | undefined, faceIndex = 0): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Flashback ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
+}
+
+/** « Disturb {2}{U} » (702.146) : le coût pour lancer la face arrière depuis le cimetière, ou `null`. */
+export function disturbCost(data: CardData | undefined): string | null {
+  const text = data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "";
+  return data?.faces && data.faces.length > 1 ? (/^Disturb ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null) : null;
+}
+
+/** Underworld Breach : « Each nonland card in your graveyard has escape. The escape cost is … plus exile three other cards » : le nombre de cartes à exiler, ou `null`. */
+export function escapeGranted(g: GameState, playerId: PlayerId): number | null {
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    const c = g.cards[id]!;
+    if (c.faceDown) continue;
+    const text = g.cardData[c.cardId]?.faces?.[c.faceIndex]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "";
+    const m = /^Each nonland card in your graveyard has escape\. The escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard\./m.exec(text);
+    if (m) return NUMBER_WORDS[m[1]!.toLowerCase()] ?? null;
+  }
+  return null;
 }
 
 export function entersInstead(data: CardData | undefined, faceIndex: number): Extract<StaticAbility, { kind: "entersInstead" }> | undefined {

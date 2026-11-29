@@ -72,6 +72,9 @@ import {
   morphInfo,
   suspendInfo,
   kickerCost,
+  flashbackCost,
+  disturbCost,
+  escapeGranted,
   canAttackAsThoughHaste,
   landPlaysAllowed,
   entersUntappedChoice,
@@ -769,14 +772,16 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, kicked, bargain, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, bargain, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
     // Etali : la permission peut aller à un autre joueur que le propriétaire de la carte.
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
     const permission = (card.zone === "exile" || card.zone === "graveyard") && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
-    if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission)) {
+    // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
+    const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission);
+    if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast)) {
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
       if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.lasting) {
@@ -786,7 +791,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       throw new ActionError("Lance un sort de ta main ou ton commandant depuis la zone de commandement.");
     }
     if ((permission?.free || permission?.foretell) && (evoke || alternative)) throw new ActionError("Ce sort se lance sans payer son coût : pas d'évocation ni de coût alternatif.");
-    const faceIndex = permission?.castFace ?? face ?? 0;
+    if (gyCast && (evoke || alternative)) throw new ActionError("Ce sort se lance pour son coût de cimetière : pas d'évocation ni de coût alternatif.");
+    const faceIndex = permission?.castFace ?? gyCast?.face ?? face ?? 0;
     const data = g.cardData[card.cardId]!;
     const faceData = data.faces?.[faceIndex];
     if ((face !== undefined || permission?.castFace !== undefined) && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
@@ -869,7 +875,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError(`Choisis une carte ${colorName} de ta main à exiler.`);
       }
     }
-    const costText = permission?.free ? "" : permission?.foretell ? permission.foretell : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
+    const costText = permission?.free ? "" : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
     const tax = fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0;
     const name = cardName(g, card);
     // Coût supplémentaire : sacrifier un permanent (Village Rites…).
@@ -922,9 +928,16 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const improvised = improviseCards(g, actor, card, faceData?.oracleText ?? data.oracleText, improvise ?? [], paidCost, xValue);
     for (const c of improvised) tapCard(g, c);
     if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
+    // Convoke : chaque créature engagée paie {1} ou un mana de sa couleur.
+    const convoked = convokeCards(g, actor, card, faceData?.oracleText ?? data.oracleText, convoke ?? [], paidCost, xValue);
+    paidCost = convoked.cost;
+    for (const c of convoked.cards) tapCard(g, c);
+    if (convoked.cards.length > 0) log(g, actor.id, `${actor.name} engage ${convoked.cards.map((c) => cardName(g, c)).join(", ")} (convocation).`);
+    // Échappée : on exile d'autres cartes de son cimetière en plus du coût de mana.
+    const escaped = gyCast?.escapeN ? escapeCards(g, actor, card, escapeExile ?? [], gyCast.escapeN) : [];
     // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
     const payableCost = permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - convoked.generic, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
     if (lifeX > 0) payLife(g, actor, lifeX);
     if (alternative && effects?.alternativeLife) {
       payLife(g, actor, effects.alternativeLife);
@@ -948,6 +961,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       const exiledName = cardName(g, exiled);
       moveCardTo(g, exiled.instanceId, "exile", "top");
       log(g, actor.id, `${actor.name} exile ${exiledName} de sa main pour l'évocation.`);
+    }
+    if (escaped.length > 0) {
+      for (const c of escaped) moveCardTo(g, c.instanceId, "exile", "top");
+      log(g, actor.id, `${actor.name} exile ${escaped.map((c) => cardName(g, c)).join(", ")} de son cimetière (échappée).`);
     }
     // Conduit of Worlds : plus aucun autre sort ce tour.
     if (permission?.alone) actor.noMoreSpellsTurn = g.turn.number;
@@ -975,6 +992,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (kickCost) cast.kicked = true;
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
+    if (gyCast?.exile) cast.exileIfLeaves = true;
+    if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);
     if (permission?.suspend) cast.suspendCast = true;
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
     if (earlyModes) {
@@ -1686,6 +1705,11 @@ export function moveCardTo(
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
+  // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
+  if (from === "stack" && card.exileIfLeaves && to === "graveyard") {
+    log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
+    to = "exile";
+  }
   // Marqueur de finalité : un permanent qui irait au cimetière est exilé à la place (remplacement, il ne « meurt » pas).
   if (from === "battlefield" && (card.counters[FINALITY] ?? 0) > 0) {
     const finality: Replacement<{ to: Zone }> = {
@@ -2390,7 +2414,19 @@ function flushTriggers(g: GameState): boolean {
   // Capacités déclenchées retardées (603.7) : « At the beginning of your next end step, … » (Necropotence) : elles existent sans leur source.
   if (g.delayedTriggers?.length) {
     const fired = new Set<number>();
+    // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
+    g.delayedTriggers = g.delayedTriggers.filter((d) => d.step !== "cast" || d.turn === g.turn.number);
     g.delayedTriggers.forEach((d, i) => {
+      if (d.step === "cast") {
+        const cast = events.find((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && e.playerId === d.playerId && (d.castTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine)));
+        const src = g.cards[d.sourceId];
+        const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
+        if (!cast) return;
+        fired.add(i);
+        if (!src || !trigger) return;
+        pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: cast, trigger, grantedText: d.text });
+        return;
+      }
       if (!events.some((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)) return;
       const src = g.cards[d.sourceId];
       const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
@@ -3931,12 +3967,56 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       }
       case "copySpell": {
         // « When you cast this spell, copy it » : des copies du sort source, au-dessus de lui sur la pile (règle 707.10).
-        const spell = ability ? g.cards[ability.sourceId] : undefined;
+        // « When you cast this spell » : le sort source ; sinon (Cosmic Crucible, Galvanic Iteration) le sort de l'événement.
+        const sourceCard = ability ? g.cards[ability.sourceId] : undefined;
+        const spell = sourceCard?.zone === "stack" && !sourceCard.ability ? sourceCard : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (!spell || spell.zone !== "stack" || spell.ability) break;
+        // Cosmic Crucible : une seule copie par tour.
+        if (effect.once && self) {
+          if (self.copiedTurn === g.turn.number) break;
+          self.copiedTurn = g.turn.number;
+        }
         const n = effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : 1;
         for (let i = 0; i < n; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
         if (n > 0) log(g, null, `${caster.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
         else log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
+        break;
+      }
+      case "copyTriggered": {
+        const original = legal[effect.target] ? card(effect.target) : undefined;
+        if (!original || original.zone !== "stack" || !original.ability || original.ability.activated) break;
+        for (let i = 0; i < effect.times; i++) {
+          const copy = newInstance(g, original.cardId, caster.id, "stack");
+          copy.faceIndex = original.faceIndex;
+          copy.ownerId = caster.id;
+          copy.isToken = true;
+          copy.revealedTo = [...g.turnOrder];
+          copy.ability = structuredClone(original.ability);
+          copy.targets = original.targets ? original.targets.map((t) => ({ ...t })) : [];
+          if (original.modes) copy.modes = structuredClone(original.modes);
+          if (original.choices) copy.choices = structuredClone(original.choices);
+          // « You may choose new targets for the copies » : le contrôleur les choisit (il peut reprendre les mêmes).
+          if (effect.newTargets && (original.targets ?? []).length > 0) {
+            copy.targets = [];
+            copy.ability.needsTargets = true;
+          }
+          g.stack.push(copy.instanceId);
+        }
+        log(g, null, `${caster.name} copie la capacité de ${original.ability.sourceName} ${plural(effect.times, "fois", "fois")}.`);
+        break;
+      }
+      case "delayedCopyCast": {
+        (g.delayedTriggers ??= []).push({
+          text: `Whenever you cast an instant or sorcery spell, copy that spell.${effect.newTargets ? " You may choose new targets for the copy." : ""}`,
+          sourceId: ability?.sourceId ?? source.instanceId,
+          controllerId: caster.id,
+          cardId: ability?.sourceId ?? source.instanceId,
+          step: "cast",
+          playerId: caster.id,
+          turn: g.turn.number,
+          castTypes: effect.types,
+        });
+        log(g, null, `${caster.name} copiera le prochain sort ${effect.types.join(" ou ")} qu'il lance ce tour (${sourceName}).`);
         break;
       }
       case "damageCreaturesOf": {
@@ -4127,6 +4207,35 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const where = effect.rest === "bottom" ? "au-dessous de sa bibliothèque" : "au cimetière";
         log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${chosen.length} et met le reste ${where}.`);
         if (effect.treasurePerRest) createNamedTokens(g, caster, "Treasure", rest.length, false);
+        break;
+      }
+      case "lookSplit": {
+        const looked = caster.zones.library.slice(0, effect.count);
+        const i = effects.indexOf(effect);
+        const toHand = (source.choices?.[digPickKey(i, 0)] ?? []).filter((id) => looked.includes(id));
+        const toBottom = (source.choices?.[digPickKey(i, 1)] ?? []).filter((id) => looked.includes(id) && !toHand.includes(id));
+        exiledThisWay = [];
+        for (const id of looked) {
+          if (toHand.includes(id)) moveCardTo(g, id, "hand", "top");
+          else if (toBottom.includes(id)) moveCardTo(g, id, "library", "bottom");
+          else {
+            const c = moveCardTo(g, id, "exile", "top");
+            addRevealed(c, g.turnOrder);
+            exiledThisWay.push(c.instanceId);
+          }
+        }
+        log(g, null, `${caster.name} regarde ${plural(looked.length, "carte")} : ${toHand.length} en main, ${toBottom.length} au-dessous de sa bibliothèque, ${exiledThisWay.length} exilée(s).`);
+        break;
+      }
+      case "playExiledThisTurn": {
+        const names: string[] = [];
+        for (const id of exiledThisWay) {
+          const c = g.cards[id];
+          if (!c || c.zone !== "exile") continue;
+          c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, lands: true };
+          names.push(cardName(g, c));
+        }
+        if (names.length > 0) log(g, null, `${caster.name} peut jouer ce tour : ${names.join(", ")} (${sourceName}).`);
         break;
       }
       case "digPicks": {
@@ -5025,6 +5134,12 @@ function creatureTypesInGame(g: GameState): string[] {
 }
 
 const digPickKey = (index: number, k: number) => -(1000 + index * 10 + k);
+/** Cartes à prendre par un « digTop » : Flow State en prend deux si un éphémère et un rituel sont au cimetière. */
+function digTake(g: GameState, player: PlayerState, effect: Extract<Effect, { type: "digTop" }>): number | "any" {
+  const alt = effect.takeIf;
+  if (alt && alt.types.every((t) => player.zones.graveyard.some((id) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))) return alt.take;
+  return effect.take;
+}
 /** La clé qui marque « les cartes regardées ont été montrées » pour un effet « digPicks ». */
 const digSeenKey = (index: number) => -(3000 + index);
 
@@ -5492,8 +5607,9 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const looked = controller.zones.library.slice(0, effect.count);
       for (const id of looked) addRevealed(g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
       const options = effect.legendary ? looked.filter((id) => /\bLegendary\b/.test(currentTypeLine(g, g.cards[id]!))) : looked;
-      const max = effect.take === "any" ? options.length : Math.min(effect.take, options.length);
-      const min = effect.take === "any" ? 0 : max;
+      const take = digTake(g, controller, effect);
+      const max = take === "any" ? options.length : Math.min(take, options.length);
+      const min = take === "any" ? 0 : max;
       if (options.length === 0 && looked.length > 0) {
         card.cardChoice = { index, options: [], min: 0, max: 0, shown: looked, label: viewLabel(effect.legendary ? "légendaire" : "à prendre", effect.rest) };
         return true;
@@ -5504,8 +5620,33 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       const what = effect.legendary ? "carte(s) légendaire(s)" : plural(max, "carte");
       const rest = effect.rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière";
-      card.cardChoice = { index, options, min, max, shown: looked, label: effect.take === "any" ? `Choisis les ${what} à mettre dans ta main (le reste va ${rest})` : `Choisis ${what} à mettre dans ta main (le reste va ${rest})` };
+      card.cardChoice = { index, options, min, max, shown: looked, label: take === "any" ? `Choisis les ${what} à mettre dans ta main (le reste va ${rest})` : `Choisis ${what} à mettre dans ta main (le reste va ${rest})` };
       return true;
+    }
+    // Expressive Iteration : une carte en main, puis une dessous ; la dernière est exilée.
+    if (effect.type === "lookSplit") {
+      const looked = controller.zones.library.slice(0, effect.count);
+      for (const id of looked) addRevealed(g.cards[id]!, [controller.id]);
+      const handKey = digPickKey(index, 0);
+      const bottomKey = digPickKey(index, 1);
+      const handPick = card.choices?.[handKey];
+      if (!handPick) {
+        if (looked.length <= 1) card.choices = { ...(card.choices ?? {}), [handKey]: looked };
+        else {
+          card.cardChoice = { index: handKey, options: looked, min: 1, max: 1, shown: looked, label: "Choisis la carte à mettre dans ta main" };
+          return true;
+        }
+      }
+      if (!card.choices?.[bottomKey]) {
+        const left = looked.filter((id) => !(card.choices?.[handKey] ?? []).includes(id));
+        if (left.length <= 1) card.choices = { ...(card.choices ?? {}), [bottomKey]: left.slice(0, 1) };
+        else {
+          card.cardChoice = { index: bottomKey, options: left, min: 1, max: 1, shown: looked, label: "Choisis la carte à mettre au-dessous de ta bibliothèque (l'autre est exilée)" };
+          return true;
+        }
+      }
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
     }
     // Ingenious Smith, Wakanda Forever! : chaque prise est un choix facultatif d'une carte parmi celles du dessus.
     if (effect.type === "digPicks") {
@@ -7443,6 +7584,68 @@ function setClassLevel(g: GameState, card: CardInstance, level: number): void {
  * Improvise : les artefacts engagés pour payer le sort. Ils doivent être à son lanceur, dégagés, et
  * ne pas dépasser le mana générique du coût.
  */
+/** Lancer depuis le cimetière : le coût et la face, ou `undefined` si ce n'est pas demandé (ou refusé avec un message). */
+function graveyardCastOption(
+  g: GameState,
+  card: CardInstance,
+  actor: PlayerState,
+  kind: "flashback" | "disturb" | "escape" | undefined,
+  permission: CardInstance["castPermission"],
+): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number } | undefined {
+  if (!kind || permission) return undefined;
+  if (card.zone !== "graveyard" || card.ownerId !== actor.id) throw new ActionError("Cette carte n'est pas dans ton cimetière.");
+  const data = g.cardData[card.cardId]!;
+  const name = cardName(g, card);
+  if (kind === "flashback") {
+    const cost = flashbackCost(data, 0);
+    if (!cost) throw new ActionError(`${name} n'a pas de rétrospective (flashback).`);
+    return { mana: cost, reason: "rétrospective", exile: true };
+  }
+  if (kind === "disturb") {
+    const cost = disturbCost(data);
+    if (!cost) throw new ActionError(`${name} n'a pas de perturbation (disturb).`);
+    return { mana: cost, reason: "perturbation", face: 1, exile: true };
+  }
+  const n = escapeGranted(g, actor.id);
+  const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
+  if (!n || /\bLand\b/.test(typeLine)) throw new ActionError(`${name} n'a pas l'échappée (escape).`);
+  return { mana: data.faces?.[0]?.manaCost ?? data.manaCost, reason: "échappée", exile: false, escapeN: n };
+}
+
+/** Échappée : les `n` autres cartes du cimetière à exiler pour le coût. */
+function escapeCards(g: GameState, actor: PlayerState, spell: CardInstance, ids: CardInstanceId[], n: number): CardInstance[] {
+  const unique = [...new Set(ids)];
+  if (unique.length !== n) throw new ActionError(`Échappée : choisis exactement ${n} autres cartes de ton cimetière à exiler.`);
+  return unique.map((id) => {
+    const c = getCard(g, id);
+    if (c.zone !== "graveyard" || c.ownerId !== actor.id || c.instanceId === spell.instanceId) throw new ActionError("Échappée : il faut exiler d'autres cartes de ton cimetière.");
+    return c;
+  });
+}
+
+/** Convocation (702.51) : les créatures engagées paient {1} ou un mana de leur couleur ; renvoie le coût restant et le nombre de {1} payés. */
+function convokeCards(g: GameState, actor: PlayerState, spell: CardInstance, oracleText: string, ids: CardInstanceId[], cost: string, x: number): { cards: CardInstance[]; cost: string; generic: number } {
+  if (ids.length === 0) return { cards: [], cost, generic: 0 };
+  const name = cardName(g, spell);
+  if (!/^Convoke\b/m.test(oracleText)) throw new ActionError(`${name} n'a pas Convoke.`);
+  const cards = [...new Set(ids)].map((id) => getCard(g, id));
+  let left = cost;
+  let generic = 0;
+  let genericRoom = [...cost.matchAll(/\{(\d+)\}/g)].reduce((n, m) => n + parseInt(m[1]!, 10), 0) + x * (cost.match(/\{X\}/g)?.length ?? 0);
+  for (const c of cards) {
+    if (c.zone !== "battlefield" || c.controllerId !== actor.id || !isCreature(g, c)) throw new ActionError("Convoke : il faut engager des créatures que tu contrôles.");
+    if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+    // Un symbole de sa couleur d'abord (il paie un mana de sa couleur), sinon {1}.
+    const color = colorsOf(g, c).map((k) => `{${k}}`).find((sym) => left.includes(sym));
+    if (color) left = left.replace(color, "");
+    else if (genericRoom > 0) {
+      genericRoom--;
+      generic++;
+    } else throw new ActionError("Convoke : plus rien à payer avec cette créature.");
+  }
+  return { cards, cost: left, generic };
+}
+
 function improviseCards(g: GameState, actor: PlayerState, spell: CardInstance, oracleText: string, ids: CardInstanceId[], cost: string, x: number): CardInstance[] {
   if (ids.length === 0) return [];
   const name = cardName(g, spell);
