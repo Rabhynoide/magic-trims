@@ -94,7 +94,7 @@ import {
   crewPower,
   abilityCostReduction,
 } from "./statics.js";
-import { canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
+import { blockRestriction, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -497,10 +497,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (!defendingSide(g, defender).includes(actor.id)) {
         throw new ActionError(`${cardName(g, attacker)} n'attaque pas ton camp.`);
       }
-      if (hasKeyword(g, attacker, "Flying") && !hasKeyword(g, card, "Flying") && !hasKeyword(g, card, "Reach")) {
-        throw new ActionError(`${name} ne peut pas bloquer ${cardName(g, attacker)}, qui vole.`);
-      }
-      if (unblockableBy(g, attacker, card)) throw new ActionError(`${cardName(g, attacker)} ne peut pas être bloqué(e) par ${name}.`);
+      const restriction = blockRestriction(g, card, attacker);
+      if (restriction) throw new ActionError(restriction);
     }
     for (const { cardId, attackerId } of blocks) {
       combat.blockers[cardId] = attackerId;

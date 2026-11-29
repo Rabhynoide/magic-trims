@@ -53,7 +53,18 @@ export const COMBAT_KEYWORDS = [
   "Shroud",
   "Fear",
   "Skulk",
+  "Intimidate",
+  "Horsemanship",
+  "Shadow",
+  "Plainswalk",
+  "Islandwalk",
+  "Swampwalk",
+  "Mountainwalk",
+  "Forestwalk",
 ] as const;
+
+/** Marcheurs (702.14) : mot-clé → type de terrain de base. */
+const LANDWALKS: Record<string, string> = { Plainswalk: "Plains", Islandwalk: "Island", Swampwalk: "Swamp", Mountainwalk: "Mountain", Forestwalk: "Forest" };
 
 const COLOR_NAMES: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
@@ -78,6 +89,35 @@ export function protectionColors(g: GameState, card: CardInstance): string[] {
 export function colorsOf(g: GameState, card: CardInstance): string[] {
   if (card.faceDown) return [];
   return g.cardData[card.cardId]?.colors ?? [];
+}
+
+/**
+ * Le permanent est-il protégé de cette créature (702.16f : elle ne peut pas le bloquer s'il attaque) ?
+ * Couleurs, « everything », « creatures », « monocolored » / « multicolored », « all colors », « artifacts »,
+ * type de créature (« Vampires »).
+ */
+export function protectedFromCreature(g: GameState, card: CardInstance, source: CardInstance): boolean {
+  if (card.faceDown) return false;
+  const colors = colorsOf(g, source);
+  if (protectedFrom(g, card, colors)) return true;
+  const typeLine = faceOf(g, source).typeLine;
+  const subtypes = typeLine.includes("—") ? typeLine.slice(typeLine.indexOf("—") + 1).split(/\s+/).filter(Boolean) : [];
+  const texts = [...faceOf(g, card).oracleText.split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()), ...grantedTo(g, card).keywords];
+  for (const line of texts) {
+    if (!/^Protection from /i.test(line)) continue;
+    for (const part of line.replace(/^Protection from /i, "").split(/,? (?:and |or )?(?:from )?|, /i)) {
+      const q = part.trim().toLowerCase();
+      if (!q) continue;
+      if (q === "everything" || q === "creatures" || (q === "all colors" && colors.length > 0)) return true;
+      if (q === "monocolored" && colors.length === 1) return true;
+      if (q === "multicolored" && colors.length >= 2) return true;
+      if (q === "colorless" && colors.length === 0) return true;
+      if ((q === "artifacts" || q === "artifact creatures") && /\bArtifact\b/.test(typeLine)) return true;
+      if (q === "each color" && colors.length > 0) return true;
+      if (subtypes.some((t) => t.toLowerCase() === q || `${t.toLowerCase()}s` === q || (t.endsWith("f") && `${t.slice(0, -1).toLowerCase()}ves` === q))) return true;
+    }
+  }
+  return false;
 }
 
 /** Le permanent est-il protégé de cette source ? */
@@ -243,16 +283,52 @@ export function canAttack(g: GameState, card: CardInstance): boolean {
   );
 }
 
+/**
+ * Pourquoi cette créature ne peut pas bloquer cet attaquant (règle 509.1b), ou null : vol / portée, imblocable,
+ * peur, intimidation, rôder, cavalerie, ombre, marcheurs de terrain, protection. Le défenseur est le joueur
+ * attaqué (le contrôleur du planeswalker attaqué, le protecteur de la bataille), à défaut le contrôleur du bloqueur.
+ */
+export function blockRestriction(g: GameState, blocker: CardInstance, attacker: CardInstance): string | null {
+  const name = g.cardData[blocker.cardId]?.name ?? "Cette créature";
+  const aName = g.cardData[attacker.cardId]?.name ?? "l'attaquant";
+  const no = (why: string) => `${name} ne peut pas bloquer ${aName}${why ? `, ${why}` : ""}.`;
+  if (unblockableBy(g, attacker, blocker)) return `${aName} ne peut pas être bloqué(e) par ${name}.`;
+  if (hasKeyword(g, attacker, "Flying") && !hasKeyword(g, blocker, "Flying") && !hasKeyword(g, blocker, "Reach")) return no("qui vole");
+  const blockerColors = colorsOf(g, blocker);
+  const isArtifact = /\bArtifact\b/.test(faceOf(g, blocker).typeLine);
+  // Peur : seulement par des créatures-artefacts et/ou noires.
+  if (hasKeyword(g, attacker, "Fear") && !blockerColors.includes("B") && !isArtifact) return no("qui a la peur");
+  // Intimidation : créatures-artefacts, ou qui partagent une couleur avec l'attaquant.
+  if (hasKeyword(g, attacker, "Intimidate") && !isArtifact) {
+    const shared = colorsOf(g, attacker).some((c) => blockerColors.includes(c));
+    if (!shared) return no("qui a l'intimidation");
+  }
+  // Rôder : pas par des créatures de plus grande force.
+  if (hasKeyword(g, attacker, "Skulk") && creatureStats(g, blocker).power > creatureStats(g, attacker).power) return no("qui a le rôder");
+  // Cavalerie : seulement par des créatures qui l'ont aussi.
+  if (hasKeyword(g, attacker, "Horsemanship") && !hasKeyword(g, blocker, "Horsemanship")) return no("qui a la cavalerie");
+  // Ombre : bloquée seulement par l'ombre, et l'ombre ne bloque que l'ombre.
+  const shadowA = hasKeyword(g, attacker, "Shadow");
+  const shadowB = hasKeyword(g, blocker, "Shadow");
+  if (shadowA && !shadowB) return no("qui a l'ombre");
+  if (!shadowA && shadowB) return no("car une créature avec l'ombre ne peut bloquer que des créatures avec l'ombre");
+  // Marcheurs de terrain : imblocable si le joueur attaqué contrôle un terrain de ce type.
+  const defenderId = g.combat?.attackers[attacker.instanceId] ?? blocker.controllerId;
+  const defender = g.players[defenderId];
+  for (const [keyword, landType] of Object.entries(LANDWALKS)) {
+    if (!hasKeyword(g, attacker, keyword as CombatKeyword) || !defender) continue;
+    const walks = defender.zones.battlefield.some((id) => {
+      const land = g.cards[id]!;
+      return !land.faceDown && /\bLand\b/.test(faceOf(g, land).typeLine) && new RegExp(`\\b${landType}\\b`).test(faceOf(g, land).typeLine);
+    });
+    if (walks) return `${aName} ne peut pas être bloqué(e) : ${defender.name} contrôle un terrain ${landType}.`;
+  }
+  if (protectedFromCreature(g, attacker, blocker)) return no("qui a la protection contre cette créature");
+  return null;
+}
+
 /** La créature peut-elle bloquer cet attaquant ? Sans attaquant : peut-elle bloquer tout court ? */
 export function canBlock(g: GameState, card: CardInstance, attacker?: CardInstance): boolean {
   if (card.zone !== "battlefield" || !isCreature(g, card) || card.tapped || cantBlock(g, card)) return false;
-  if (!attacker) return true;
-  if (unblockableBy(g, attacker, card)) return false;
-  if (hasKeyword(g, attacker, "Flying") && !hasKeyword(g, card, "Flying") && !hasKeyword(g, card, "Reach")) return false;
-  // Peur : seulement par des créatures-artefacts et/ou noires.
-  if (hasKeyword(g, attacker, "Fear") && !colorsOf(g, card).includes("B") && !/\bArtifact\b/.test(faceOf(g, card).typeLine)) return false;
-  // Rôder : pas par des créatures de plus grande force.
-  if (hasKeyword(g, attacker, "Skulk") && creatureStats(g, card).power > creatureStats(g, attacker).power) return false;
-  if (protectedFrom(g, attacker, colorsOf(g, card))) return false;
-  return true;
+  return !attacker || blockRestriction(g, card, attacker) === null;
 }
