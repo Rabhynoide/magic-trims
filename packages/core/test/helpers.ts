@@ -80,3 +80,14 @@ function discardDownToHandSize(
   }
   return g;
 }
+
+/** Les joueurs gardent l'ordre proposé de leurs capacités déclenchées simultanées (règle 603.3b). */
+export function keepTriggerOrder(g: GameState): GameState {
+  while (g.triggerOrder?.length) {
+    const { playerId, ids } = g.triggerOrder[0]!;
+    const r = applyAction(g, { actorId: playerId, action: { type: "orderTriggers", ids: [...ids] } });
+    if (!r.ok) throw new Error(r.error);
+    g = r.state;
+  }
+  return g;
+}

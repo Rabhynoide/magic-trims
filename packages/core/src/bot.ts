@@ -22,6 +22,11 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   const me = g.players[botId];
   if (!me || me.hasConceded) return null;
 
+  // Capacités déclenchées simultanées : le bot garde l'ordre actuel ; les autres actions attendent.
+  const order = g.triggerOrder?.find((o) => o.playerId === botId);
+  if (order) return { type: "orderTriggers", ids: [...order.ids] };
+  if (g.triggerOrder?.length) return null;
+
   // Après un mulligan : les cartes les plus chères au-dessous.
   if (me.mulliganBottom > 0) {
     const sorted = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a));
