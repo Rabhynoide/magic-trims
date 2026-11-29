@@ -73,3 +73,37 @@ export function allDecksFullySupported(decks: ResolvedDeck[]): boolean {
     })
   );
 }
+
+/** Catégories d'affichage d'une liste de deck, dans l'ordre d'affichage. */
+export const CARD_TYPE_GROUPS = [
+  { id: "creature", label: "Créatures" },
+  { id: "planeswalker", label: "Planeswalkers" },
+  { id: "battle", label: "Batailles" },
+  { id: "instant", label: "Éphémères" },
+  { id: "sorcery", label: "Rituels" },
+  { id: "artifact", label: "Artefacts" },
+  { id: "enchantment", label: "Enchantements" },
+  { id: "land", label: "Terrains" },
+  { id: "other", label: "Autres" },
+] as const;
+
+export type CardTypeGroup = (typeof CARD_TYPE_GROUPS)[number]["id"];
+
+/**
+ * Catégorie d'une carte dans la liste d'un deck, d'après sa ligne de types
+ * (face avant pour une carte à deux faces). Une carte à plusieurs types va dans
+ * la première catégorie de la liste (créature avant artefact, etc., mais
+ * terrain avant artefact : « Artifact Land » est un terrain).
+ */
+export function cardTypeGroup(typeLine: string): CardTypeGroup {
+  const front = (typeLine.split("//")[0] ?? "").toLowerCase();
+  if (front.includes("creature")) return "creature";
+  if (front.includes("planeswalker")) return "planeswalker";
+  if (front.includes("battle")) return "battle";
+  if (front.includes("land")) return "land";
+  if (front.includes("artifact")) return "artifact";
+  if (front.includes("enchantment")) return "enchantment";
+  if (front.includes("instant")) return "instant";
+  if (front.includes("sorcery")) return "sorcery";
+  return "other";
+}

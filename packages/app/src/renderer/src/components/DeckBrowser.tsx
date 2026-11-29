@@ -18,6 +18,7 @@ import { ManaText } from "./ManaText";
 import { PreconTable } from "./PreconTable";
 import { loadPrecons } from "../precons";
 import { copyEnginePrompt, deckEntries } from "../engine-prompt";
+import { DeckCardsModal } from "./DeckCardsModal";
 
 /**
  * Liste des decks en tableau : nom, couleurs, format et légalité pour chaque
@@ -108,6 +109,8 @@ export function DeckBrowser(props: Props) {
     community: community?.decks.length ?? 0,
   };
   const [autoSort, setAutoSort] = useState<SortDir>(null);
+  /** Deck dont on regarde les cartes (clic sur son nom). */
+  const [viewing, setViewing] = useState<{ deck: DeckLike; onSelect?: () => void } | null>(null);
   const current = CATEGORIES.find((c) => c.id === category)!;
   const rows: { deck: DeckLike; subtitle?: string; actions?: ReactNode; onSelect?: () => void }[] =
     category === "imported"
@@ -212,6 +215,7 @@ export function DeckBrowser(props: Props) {
                   actions={r.actions}
                   hasActions={hasActions}
                   onSelect={r.onSelect}
+                  onView={() => setViewing({ deck: r.deck, ...(r.onSelect ? { onSelect: r.onSelect } : {}) })}
                   currentMode={props.currentMode}
                   selected={category === "imported" && r.deck.id === props.selectedId}
                 />
@@ -219,6 +223,26 @@ export function DeckBrowser(props: Props) {
             </tbody>
           </table>
         </div>
+      )}
+      {viewing && (
+        <DeckCardsModal
+          title={viewing.deck.name}
+          load={() =>
+            Promise.resolve({
+              commanders: viewing.deck.deck.commanders.map((c) => ({ support: c, quantity: 1, data: c })),
+              cards: viewing.deck.deck.cards.map((e) => ({ support: e.card, quantity: e.quantity, data: e.card })),
+            })
+          }
+          onClose={() => setViewing(null)}
+          {...(viewing.onSelect
+            ? {
+                onSelect: () => {
+                  viewing.onSelect!();
+                  setViewing(null);
+                },
+              }
+            : {})}
+        />
       )}
     </div>
   );
@@ -230,6 +254,8 @@ function DeckRow(props: {
   actions?: ReactNode;
   hasActions: boolean;
   onSelect?: (() => void) | undefined;
+  /** Clic sur le nom : voir les cartes du deck. */
+  onView: () => void;
   currentMode?: GameModeType | undefined;
   selected: boolean;
 }) {
@@ -245,7 +271,14 @@ function DeckRow(props: {
       className={`${props.selected ? "selected" : ""} ${onSelect ? "selectable" : ""}`}
       onClick={onSelect}
     >
-      <td className={`deck-name ${thumbClass(deck.deck.commanders.length)}`}>
+      <td
+        className={`deck-name viewable ${thumbClass(deck.deck.commanders.length)}`}
+        title="Clic : voir les cartes du deck"
+        onClick={(e) => {
+          e.stopPropagation();
+          props.onView();
+        }}
+      >
         <CommanderThumbs cards={deck.deck.commanders} />
         <strong>{deck.name}</strong>
         {commanders && commanders !== deck.name && <span>{commanders}</span>}

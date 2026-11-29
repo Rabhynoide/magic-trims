@@ -18,6 +18,7 @@ import { CommanderThumbs } from "./CommanderThumbs";
 import { copyEnginePrompt } from "../engine-prompt";
 import { AutoHeader, LegalityMark, MODES, MODE_SHORT, PromptButton, SupportMark, sortByPercent, thumbClass, type SortDir } from "./DeckBrowser";
 import { ManaText } from "./ManaText";
+import { DeckCardsModal, type DeckCardEntry } from "./DeckCardsModal";
 
 /**
  * Onglet « Préconstruits officiels » : tous les decks Commander vendus par
@@ -39,6 +40,8 @@ export function PreconTable(props: {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [, refresh] = useState(0);
+  /** Préconstruit dont on regarde les cartes (clic sur son nom). */
+  const [viewing, setViewing] = useState<Precon | null>(null);
   // Miniatures des commandants : cherchées sur Scryfall pour toute la liste d'un coup.
   useSyncExternalStore(commanderCards.subscribe, () => commanderCards.version);
 
@@ -108,6 +111,23 @@ export function PreconTable(props: {
     await copyEnginePrompt(p.name, preconCommanders(p), preconEntries(p, oracle));
   };
 
+  /** Cartes du préconstruit : texte Oracle embarqué, images cherchées sur Scryfall (une requête groupée). */
+  const loadCards = async (p: Precon) => {
+    const oracle = await loadPreconOracle();
+    const resolved = new Map<string, CardData>();
+    if (window.magic) {
+      try {
+        const found = await window.magic.resolveCards([...p.commanders, ...p.cards]);
+        for (const c of found) if (c) resolved.set(c.name, c);
+      } catch (err) {
+        console.warn("Cartes du préconstruit introuvables", err);
+      }
+    }
+    const entries = preconEntries(p, oracle).map((e): DeckCardEntry => ({ support: e.card, quantity: e.quantity, data: resolved.get(e.card.name) }));
+    const nc = p.commanders.length;
+    return { commanders: entries.slice(0, nc), cards: entries.slice(nc) };
+  };
+
   if (!precons) return <p className="hint deck-empty">Chargement des préconstruits…</p>;
 
   return (
@@ -153,7 +173,11 @@ export function PreconTable(props: {
                 });
                 return (
                   <tr key={p.id}>
-                    <td className={`deck-name ${thumbClass(p.commanders.length)}`} title={p.note}>
+                    <td
+                      className={`deck-name viewable ${thumbClass(p.commanders.length)}`}
+                      title={p.note ? `${p.note}\nClic : voir les cartes du deck` : "Clic : voir les cartes du deck"}
+                      onClick={() => setViewing(p)}
+                    >
                       <CommanderThumbs cards={commanders} />
                       <strong>{p.name}</strong>
                       <span>{preconCommanders(p)}</span>
@@ -198,6 +222,7 @@ export function PreconTable(props: {
           </table>
         </div>
       )}
+      {viewing && <DeckCardsModal title={viewing.name} load={() => loadCards(viewing)} onClose={() => setViewing(null)} />}
     </>
   );
 }
