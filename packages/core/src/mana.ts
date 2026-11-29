@@ -58,12 +58,27 @@ export interface ManaRestriction {
   anyAbility?: boolean;
 }
 
+/** Un choix de mana : le mana produit, sa restriction, et l'effet de la capacité sur son contrôleur (605.3 : il s'applique à l'activation). */
+export interface ManaOption {
+  mana: ManaType[];
+  only?: ManaRestriction;
+  /** « ~ deals N damage to you » : blessures infligées au contrôleur (Ancient Tomb, terrains de douleur). */
+  damage?: number;
+  /** « Pay N life » (coût) ou « You lose N life » : points de vie payés ou perdus (terrains de l'Horizon). */
+  life?: number;
+}
+
 /** Les choix de mana d'une carte, avec leur restriction (Primal Beyond, Smokebraider, Secluded Courtyard). */
-export function manaOptionsDetailed(typeLine: string, oracleText: string): { mana: ManaType[]; only?: ManaRestriction }[] {
-  const options: { mana: ManaType[]; only?: ManaRestriction }[] = [];
+export function manaOptionsDetailed(typeLine: string, oracleText: string): ManaOption[] {
+  const options: ManaOption[] = [];
   let only: ManaRestriction | undefined;
+  // Effet supplémentaire de la capacité de mana (Ancient Tomb, terrains de douleur) : blessures à son contrôleur, PV payés ou perdus.
+  let damage = 0;
+  let life = 0;
   const add = (mana: ManaType[]) => {
-    if (mana.length > 0 && !options.some((o) => o.mana.join() === mana.join() && !!o.only === !!only)) options.push({ mana, ...(only ? { only } : {}) });
+    if (mana.length > 0 && !options.some((o) => o.mana.join() === mana.join() && !!o.only === !!only && (o.damage ?? 0) === damage && (o.life ?? 0) === life)) {
+      options.push({ mana, ...(only ? { only } : {}), ...(damage > 0 ? { damage } : {}), ...(life > 0 ? { life } : {}) });
+    }
   };
 
   // Types de terrain de base : capacité intrinsèque (règle 305.6).
@@ -75,9 +90,14 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string): { man
 
   for (const raw of oracleText.split("\n")) {
     const line = raw.replace(/^\(|\)$/g, "").trim();
-    const match = /^\{T\}: Add ([^.]+)\./.exec(line);
+    const match = /^\{T\}(?:, Pay (\d+) life)?: Add ([^.]+)\./.exec(line);
     if (!match) continue;
-    const effect = match[1]!.trim();
+    const effect = match[2]!.trim();
+    const rest = line.slice(match[0].length);
+    const hurt = /(?:^|\s)[^.]*? deals (\d+) damage to you\./i.exec(rest);
+    const lost = /\bYou lose (\d+) life\./i.exec(rest);
+    damage = hurt ? Number(hurt[1]) : 0;
+    life = (match[1] ? Number(match[1]) : 0) + (lost ? Number(lost[1]) : 0);
     only = manaRestriction(line);
     if (/^two mana in any combination of colors$/i.test(effect)) {
       const colors = ["W", "U", "B", "R", "G"] as const;
