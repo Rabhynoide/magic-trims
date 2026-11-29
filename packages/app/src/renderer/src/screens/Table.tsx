@@ -39,7 +39,7 @@ import { Card, DRAG_TYPE } from "../components/Card";
 import { Chat } from "../components/Chat";
 import { Modal } from "../components/Modal";
 import { Overlays } from "../components/Overlays";
-import { battlefieldRow, cardData, cardImage, cardManaOptions, cardName, cardText, manaSymbolUrl } from "../cards";
+import { battlefieldRow, cardData, cardImage, cardManaOptions, cardName, cardText, manaSymbolUrl, translateOracleLine } from "../cards";
 import { CardLanguageSelect } from "../components/CardLanguage";
 import { SoundSettings } from "../components/SoundSettings";
 import { prioritySound } from "../sound";
@@ -1785,11 +1785,11 @@ function StackEffect(props: { view: GameView; item: CardView }) {
   if (item.hidden) return null;
   const v = item as VisibleCardView;
   let text = "";
-  if (v.ability) text = v.ability.text;
-  else {
-    const data = cardData(view, v);
-    if (data) text = cardText(data, v.faceIndex).oracleText;
-  }
+  const data = cardData(view, v);
+  if (v.ability) {
+    // Texte imprimé dans la langue du client ; l'anglais (lu par le moteur) en repli.
+    text = data ? translateOracleLine(data, v.faceIndex, v.ability.text) : v.ability.text;
+  } else if (data) text = cardText(data, v.faceIndex).oracleText;
   const targetName = (t: { kind: "card" | "player"; id: string }): string => {
     if (t.kind === "player") return view.players[t.id]?.name ?? "joueur";
     const c = findCard(view, t.id);

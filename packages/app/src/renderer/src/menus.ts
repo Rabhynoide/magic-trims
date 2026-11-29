@@ -27,7 +27,7 @@ import {
   type ManaType,
   type PermanentFilter,
 } from "@magic-trims/core";
-import { cardData, cardManaOptions, cardName, creaturePT } from "./cards";
+import { cardData, cardManaOptions, cardName, creaturePT, translateOracleLine } from "./cards";
 import { session } from "./session";
 import { ui, type MenuItem } from "./ui-store";
 
@@ -291,15 +291,6 @@ function costLabel(cost: ActivationCost): string {
   return parts.join(", ") || "gratuit";
 }
 
-/** La ligne de texte en français, quand la traduction a autant de lignes que l'anglais. */
-function translateLine(data: CardData, faceIndex: number, text: string): string {
-  const lines = (t: string | undefined) => (t ?? "").split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()).filter(Boolean);
-  const english = lines(data.faces?.[faceIndex]?.oracleText ?? data.oracleText);
-  const french = lines(data.localized?.faces?.[faceIndex]?.oracleText ?? data.localized?.oracleText);
-  const i = english.indexOf(text);
-  return i >= 0 && french.length === english.length ? french[i]! : text;
-}
-
 /**
  * « Activer » : une entrée par capacité activée que le moteur sait payer (de
  * mes permanents, ou de mes cartes au cimetière pour celles qui s'y activent).
@@ -318,7 +309,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         ? card.zone === "battlefield" && card.controllerId === view.viewerId
         : card.zone === ability.zone && card.ownerId === view.viewerId;
     if (!mine) return;
-    const effect = translateLine(data, faceIndex, ability.text);
+    const effect = translateOracleLine(data, faceIndex, ability.text);
     const short = effect.slice(effect.indexOf(":") + 1).trim();
     const cost = costLabel(ability.cost);
     const label = ability.cost.crew !== undefined
