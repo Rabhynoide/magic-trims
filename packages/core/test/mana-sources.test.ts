@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction } from "../src/reducer.js";
-import { suggestManaPayment } from "../src/reducer.js";
+import { suggestPayment } from "../src/reducer.js";
 import type { GameAction } from "../src/actions.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -80,12 +80,35 @@ describe("Choix des sources de mana (601.2g-h)", () => {
   });
 
   it("propose un paiement automatique, sans toucher à l'état", () => {
-    const { g } = setup();
+    const { g, bearId } = setup();
     const before = JSON.stringify(g);
-    const plan = suggestManaPayment(g, "p1", "{1}{G}");
-    expect(plan).toHaveLength(2);
+    const plan = suggestPayment(g, "p1", { type: "castSpell", cardId: bearId });
+    expect(plan!.sources).toHaveLength(2);
+    expect(plan!.cost).toBe("{1}{G}");
     expect(JSON.stringify(g)).toBe(before);
-    expect(suggestManaPayment(g, "p1", "{5}{G}")).toBeNull();
+  });
+
+  it("la proposition tient compte des réductions, du coût alternatif et de la réserve", () => {
+    const { g, ids, bearId } = setup();
+    // Jet Medallion : {1} de moins pour les sorts noirs ; ici un ours vert n'est pas réduit, un sort noir l'est.
+    const medallion = fakeCard("Jet Medallion", { typeLine: "Artifact", oracleText: "Black spells you cast cost {1} less to cast.", manaCost: "{2}" });
+    let g2: GameState, mid: string;
+    [g2, mid] = put(g, "p1", medallion, "battlefield", 0);
+    void mid;
+    const black = fakeCard("Black Bear", { typeLine: "Creature — Bear", manaCost: "{1}{B}", colors: ["B"] });
+    let spellId: string;
+    [g2, spellId] = put(g2, "p1", black, "hand", 0);
+    const swamp = fakeCard("Swamp", { typeLine: "Basic Land — Swamp", oracleText: "({T}: Add {B}.)", manaCost: "" });
+    [g2] = put(g2, "p1", swamp, "battlefield", 1);
+    const plan = suggestPayment(g2, "p1", { type: "castSpell", cardId: spellId });
+    expect(plan!.cost).toBe("{B}");
+    expect(plan!.sources).toHaveLength(1);
+    // Réserve suffisante : rien à engager.
+    const floating = act(g, "p1", { type: "tapForMana", cardId: ids.f1! });
+    const floating2 = act(floating, "p1", { type: "tapForMana", cardId: ids.f2! });
+    expect(suggestPayment(floating2, "p1", { type: "castSpell", cardId: bearId })!.sources).toHaveLength(0);
+    // Mana insuffisant : pas de proposition.
+    expect(suggestPayment(g, "p1", { type: "castSpell", cardId: bearId, alternative: true })).toBeNull();
   });
 
   it("une capacité activée accepte aussi le choix des sources", () => {
