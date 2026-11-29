@@ -7170,6 +7170,8 @@ function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice
   }
   tapCard(g, card);
   if (detail?.life) payLife(g, owner, detail.life);
+  // Le coût en points de vie (Mana Confluence, City of Brass…) est dit dans le journal : sinon la perte est invisible.
+  const lifeNote = detail?.life ? ` en payant ${detail.life} PV (${owner.life} PV)` : "";
   if (detail?.damage) dealDamage(g, cardName(g, card), { kind: "player", id: owner.id }, detail.damage, { controllerId: owner.id, spell: false, combat: false, colors: g.cardData[card.cardId]?.colors ?? [], sourceId: card.instanceId });
   const pool = owner.manaPool;
   const only = cardManaRestrictions(g, card)[choice];
@@ -7189,14 +7191,14 @@ function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice
     for (const m of produced) (owner.restrictedMana ??= []).push({ mana: m, ...only });
     for (const m of extra) pool[m] += 1;
     const plus = extra.length > 0 ? `, plus ${formatMana(extra)}` : "";
-    log(g, actor.id, `${actor.name} engage ${cardName(g, card)} pour ${formatMana(produced)} (réservé : ${only.subtype || "type choisi"})${plus}.`);
+    log(g, actor.id, `${actor.name} engage ${cardName(g, card)} pour ${formatMana(produced)} (réservé : ${only.subtype || "type choisi"})${plus}${lifeNote}.`);
     return;
   }
   // Bubbling Muck : du mana en plus pour un terrain de ce type.
   const bonus = (g.manaBonuses ?? []).filter((b) => b.turn === g.turn.number && new RegExp(`\\b${b.subtype}\\b`).test(typeLine)).map((b) => b.mana);
   const all = [...produced, ...bonus, ...extra];
   for (const m of all) pool[m] += 1;
-  log(g, actor.id, `${actor.name} engage ${cardName(g, card)} pour ${formatMana(all)}.`);
+  log(g, actor.id, `${actor.name} engage ${cardName(g, card)} pour ${formatMana(all)}${lifeNote}.`);
 }
 
 /**
