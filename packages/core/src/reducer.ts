@@ -197,6 +197,9 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     if (draft.pendingCast && envelope.action.type === "castSpell" && (envelope.action.cardId !== draft.pendingCast.cardId || envelope.actorId !== draft.pendingCast.playerId)) {
       throw new ActionError("Lance d'abord la carte offerte par la capacité qui se résout, ou renonce-y.");
     }
+    if (draft.pendingMana && !MANA_CHOICE_ACTIONS.has(envelope.action.type)) {
+      throw new ActionError(`En attente du choix de mana de ${draft.players[draft.pendingMana.playerId]!.name} (${draft.pendingMana.sourceName}).`);
+    }
     if (draft.legendChoices?.length && !LEGEND_CHOICE_ACTIONS.has(envelope.action.type)) {
       const waiting = [...new Set(draft.legendChoices.map((c) => draft.players[c.playerId]!.name))].join(", ");
       throw new ActionError(`En attente du choix de ${waiting} pour la règle des légendes.`);
@@ -249,6 +252,7 @@ const OPENING_HAND_ACTIONS = new Set<GameAction["type"]>([
 const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "commanderZone", "concede", "setPriorityStops", "rollDie"]);
 const PENDING_CAST_ACTIONS = new Set<GameAction["type"]>(["castSpell", "declineCast", "concede", "setPriorityStops", "rollDie"]);
 const REPLACEMENT_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseReplacement", "concede", "setPriorityStops", "rollDie"]);
+const MANA_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseMana", "concede", "setPriorityStops", "rollDie"]);
 const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 const COMMANDER_CHOICE_ACTIONS = new Set<GameAction["type"]>(["commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 
@@ -1381,6 +1385,16 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   chooseReplacement() {
     // Traité par `applyAction` : la réponse relance l'action qui a posé la question.
     throw new ActionError("Aucun choix d'effet de remplacement n'est en attente.");
+  },
+
+  chooseMana(g, actor, { mana }) {
+    const pending = g.pendingMana;
+    if (!pending || pending.playerId !== actor.id) throw new ActionError("Aucun choix de mana n'est en attente.");
+    if (mana.length !== pending.count) throw new ActionError(`Choisis exactement ${pending.count} mana.`);
+    if (mana.some((m) => !pending.allowed.includes(m))) throw new ActionError(`Couleurs permises : ${formatMana(pending.allowed)}.`);
+    for (const m of mana) actor.manaPool[m] += 1;
+    log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName}).`);
+    delete g.pendingMana;
   },
 
   keepLegend(g, actor, { cardId }) {
@@ -2993,6 +3007,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
+        if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
+        if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
         if ("eventSpell" in q) {
           const record = ability?.eventCardId ? caster.castHistory?.spells.find((r) => r.cardId === ability.eventCardId) : undefined;
           return record ? (q.eventSpell === "colors" ? record.colors.length : record.manaValue) : 0;
@@ -4696,9 +4712,20 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
         break;
       }
+      case "manaCombo": {
+        const n = Math.max(0, amountOf(effect.count));
+        if (n > 0) g.pendingMana = { playerId: caster.id, count: n, allowed: effect.allowed as ManaType[], sourceName };
+        break;
+      }
       case "manaPer": {
         const color = effect.mana === "any" ? (ability?.color ?? "B") : (effect.mana as ManaType);
         const count = Math.max(0, amountOf(effect.amount));
+        // Immortus : « Spend this mana only to cast noncreature spells » : réservé, il n'entre pas dans la réserve ordinaire.
+        if (effect.restrict) {
+          for (let i = 0; i < count; i++) (caster.restrictedMana ??= []).push({ mana: color, subtype: effect.restrict, abilities: false });
+          log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))} (réservé aux sorts : ${effect.restrict.toLowerCase()}).`);
+          break;
+        }
         caster.manaPool[color] += count;
         log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
         break;
@@ -6666,6 +6693,9 @@ function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleTe
   if (!spell || !r.subtype) return false;
   if (spell.ability && r.anyAbility) return true;
   if (spell.ability && !r.abilities) return false;
+  // « Spend this mana only to cast noncreature spells » (Immortus) : tout sauf ce type.
+  const non = /^Non(artifact|creature|enchantment|instant|sorcery|planeswalker|land)$/i.exec(r.subtype);
+  if (non) return !new RegExp(`\\b${non[1]!}\\b`, "i").test(spell.typeLine.split("—")[0]!);
   // « Spend this mana only to cast creature spells » : un type de carte, lu avant le tiret.
   if (RESTRICTION_TYPE_WORDS.test(r.subtype)) return new RegExp(`\\b${r.subtype}\\b`, "i").test(spell.typeLine.split("—")[0]!);
   return typeLineHasCreatureType(spell.typeLine, spell.oracleText, r.subtype);

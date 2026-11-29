@@ -169,6 +169,8 @@ export type GameAction =
   | { type: "orderTriggers"; ids: CardInstanceId[] }
   /** Règle 704.5j : le permanent légendaire que le joueur garde (les autres de même nom vont au cimetière). */
   | { type: "keepLegend"; cardId: CardInstanceId }
+  /** Répond à « add N mana in any combination of colors » : la liste des N mana choisis. */
+  | { type: "chooseMana"; mana: ManaType[] }
   /** Règle 616.1 : l'effet de remplacement que le joueur concerné applique en premier. */
   | { type: "chooseReplacement"; optionId: string }
   /** Règles 903.9a-b : le propriétaire met (ou non) son commandant dans la zone de commandement. */

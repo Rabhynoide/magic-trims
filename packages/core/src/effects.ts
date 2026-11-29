@@ -211,6 +211,10 @@ export type Quantity =
   | { chosenTypeOf: number }
   /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
   | { eventSpell: "colors" | "manaValue" }
+  /** Immortus : « for each card you've drawn this turn ». */
+  | { drawnThisTurn: true }
+  /** Jeska's Will : « for each card in target opponent's hand » (n° de la cible joueur). */
+  | { handOf: number }
   /** First Family : « the number of colors among permanents you control and spells you've cast this turn ». */
   | { colorsAmong: "permanentsAndSpells" }
   /** Flame On! : « the number of noncreature, nonland cards in your graveyard » (cartes de ces types, aucun des types exclus). */
@@ -361,7 +365,10 @@ type EffectBase =
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
   | { type: "manaAny"; count: number | "greatestPower" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
-  | { type: "manaPer"; mana: string; amount: Amount }
+  /** `restrict` : « Spend this mana only to cast noncreature spells » (Immortus) : mot de type, éventuellement « Noncreature ». */
+  | { type: "manaPer"; mana: string; amount: Amount; restrict?: string }
+  /** « Add four mana in any combination of colors » (Baxter Building), « Add X mana in any combination of {U} and/or {R} » (Vivi) : le joueur choisit chaque mana (`GameState.pendingMana`). */
+  | { type: "manaCombo"; count: Amount; allowed: string[] }
   /** « Return ~ from your graveyard to your hand. » */
   | { type: "returnSelf" }
   /** Suspension (702.62a) : « remove a time counter from ~ » (à l'entretien, si la carte est suspendue). */
@@ -1412,6 +1419,7 @@ function quantityOf(text: string, lastTarget: number): Amount | null {
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
   if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
+  if (/^cards? you've drawn this turn$/i.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
   if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
   if (/^the number of colors among permanents you control and spells you've cast this turn$/i.test(t)) return { q: { colorsAmong: "permanentsAndSpells" } };
@@ -1481,6 +1489,24 @@ function parseVariableSentence(s: string, target: (spec: TargetSpec) => number, 
   }
   // Mana variable : « Add {G} for each Elf you control » (Elvish Archdruid), « Add an amount of {G} equal to ~'s power » (Marwyn),
   // « Add X mana of any one color, where X is the number of Elves on the battlefield » (Wirewood Channeler).
+  // Jeska's Will : « Add {R} for each card in target opponent's hand. »
+  if ((m = /^add \{([WUBRGC])\} for each card in (target opponent|target player)'s hand$/i.exec(s))) {
+    return [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: { q: { handOf: target(playerTarget(m[2]!)) } } }];
+  }
+  // Immortus : « Add {U} for each card you've drawn this turn. »
+  if ((m = /^add \{([WUBRGC])\} for each card you've drawn this turn$/i.exec(s))) {
+    return [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: { q: { drawnThisTurn: true } } }];
+  }
+  // Baxter Building, Cosmic Crucible : « Add four mana in any combination of colors. »
+  if ((m = new RegExp(`^add ${NUM} mana in any combination of colors$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    return [{ type: "manaCombo", count: amount(m[1]!), allowed: ["W", "U", "B", "R", "G"] }];
+  }
+  // Vivi Ornitier : « Add X mana in any combination of {U} and/or {R}, where X is ~'s power. »
+  if ((m = /^add X mana in any combination of ((?:\{[WUBRG]\}(?:,? and\/or |, | and\/or )?)+), where X is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[2]!, -1);
+    const allowed = [...m[1]!.matchAll(/\{([WUBRG])\}/gi)].map((x) => x[1]!.toUpperCase());
+    if (q && allowed.length > 0) return [{ type: "manaCombo", count: q, allowed }];
+  }
   if ((m = /^add \{([WUBRGC])\} for each (.+)$/i.exec(s))) {
     const q = countOf(m[2]!);
     return q ? [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: q }] : null;
@@ -1800,6 +1826,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     let m: RegExpExecArray | null;
     let dig: RegExpExecArray | null;
     let picked: ReturnType<typeof parseDigPicks>;
+    // Immortus : « Spend this mana only to cast noncreature spells. » (la mana de l'effet précédent).
+    if ((m = /^spend this mana only to cast (?:an? )?(\w+) spells?$/i.exec(s))) {
+      const last = result.effects.at(-1);
+      if (last?.type === "manaPer") {
+        last.restrict = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
+        continue;
+      }
+    }
     // Jeskai Ascendancy, Valley Floodcaller : « … get +1/+1 until end of turn. Untap those creatures. » / « Untap them. »
     if (/^untap (?:those creatures|them)$/i.test(s)) {
       const last = result.effects.at(-1);

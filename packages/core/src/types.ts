@@ -641,6 +641,8 @@ export interface GameState {
    */
   replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; kind?: "order" | "choice"; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
   legendChoices?: { playerId: PlayerId; name: string; ids: CardInstanceId[] }[];
+  /** « Add four mana in any combination of colors » : le joueur répartit les `count` mana entre les couleurs `allowed` (action `chooseMana`). */
+  pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string };
   /**
    * Règles 903.9a et 903.9b : un commandant qui vient d'arriver au cimetière, en exil, en main ou
    * en bibliothèque : son propriétaire peut le mettre dans la zone de commandement (`commanderZone`).
