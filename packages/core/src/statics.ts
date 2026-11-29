@@ -5,6 +5,7 @@
  *
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
+import { resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
@@ -1242,56 +1243,69 @@ export interface DamageSource {
  */
 export function modifyDamage(g: GameState, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }, amount: number): number {
   if (amount <= 0) return 0;
-  // Protection contre une couleur : les blessures de cette couleur sont prévenues.
+  // Protection contre une couleur : les blessures de cette couleur sont prévenues (prévention complète : l'ordre ne change rien).
   if (target.card) {
     const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
     const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
     if (srcPerm ? protectedFromObject(g, target.card, srcPerm) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return 0;
   }
-  let n = amount;
-  // + 2 pour un éphémère ou un rituel (avant le double : l'ordre est au choix du joueur, on prend le plus fort).
+  // Chaque effet qui modifie ces blessures est un remplacement (614, 615) ; le cadre applique 616.1.
+  const effects: Replacement<{ amount: number }>[] = [];
+  const add = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) =>
+    effects.push({ id, label, applies: (e) => e.amount > 0, apply: (e) => ({ amount: apply(e.amount) }), ...(commit ? { commit: (e) => commit(e.amount) } : {}) });
+  // + 2 pour un éphémère ou un rituel (Pyromancer's Swath).
   if (source.spell) {
     for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
-      for (const s of staticsOf(g, c)) if (s.kind === "spellDamageBonus") n += s.amount;
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "spellDamageBonus") add(`spellDamageBonus:${c.instanceId}:${i}`, `${c.cardId} : +${s.amount} blessures`, (n) => n + s.amount);
+      });
     }
   }
   // Statecraft : rien de ce qu'inflige une créature (ou qu'on lui inflige) en combat.
   if (source.combat) {
     const protects = (playerId: PlayerId) => controls(g, playerId, "preventCombatCreatures");
-    if (source.creature && protects(source.creature.controllerId)) return 0;
-    if (target.card && protects(target.card.controllerId) && /\bCreature\b/.test(typeLineOf(g, target.card))) return 0;
+    if ((source.creature && protects(source.creature.controllerId)) || (target.card && protects(target.card.controllerId) && /\bCreature\b/.test(typeLineOf(g, target.card)))) {
+      add("preventCombatCreatures", "Prévention des blessures de combat entre créatures", () => 0);
+    }
   }
   if (target.player) {
     const owner = g.players[target.player]!;
     // Protection contre tout (Teferi's Protection) : toutes les blessures sont prévenues.
-    if (owner.untilNextTurn?.protection) return 0;
+    if (owner.untilNextTurn?.protection) add("protection", "Protection du joueur", () => 0);
     for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
-      for (const s of staticsOf(g, c)) {
-        if (s.kind !== "preventToYou") continue;
-        if (s.counter) c.counters[s.counter] = (c.counters[s.counter] ?? 0) + 1;
-        return 0;
-      }
-    }
-    for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
-      for (const s of staticsOf(g, c)) if (s.kind === "doubleDamage" && !s.self) n *= 2;
-    }
-    // Heart-Shaped Herb : prévient une partie des blessures des sources adverses (après le double).
-    if (source.controllerId !== target.player) {
-      for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
-        for (const s of staticsOf(g, c)) if (s.kind === "preventSome") n = Math.max(0, n - s.amount);
-      }
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "preventToYou") {
+          add(`preventToYou:${c.instanceId}:${i}`, `${c.cardId} : prévient les blessures`, () => 0, s.counter ? () => void (c.counters[s.counter!] = (c.counters[s.counter!] ?? 0) + 1) : undefined);
+        } else if (s.kind === "doubleDamage" && !s.self) add(`doubleDamage:${c.instanceId}:${i}`, `${c.cardId} : blessures doublées`, (n) => n * 2);
+        // Heart-Shaped Herb : prévient une partie des blessures des sources adverses.
+        else if (s.kind === "preventSome" && source.controllerId !== target.player) add(`preventSome:${c.instanceId}:${i}`, `${c.cardId} : prévient ${s.amount} blessures`, (n) => Math.max(0, n - s.amount));
+      });
     }
   }
   if (target.card) {
+    const tc = target.card;
     // Panther Habit : la créature équipée reçoit des marqueurs à la place des blessures.
-    const habit = battlefield(g).find((c) => c.attachedTo === target.card!.instanceId && staticsOf(g, c).some((s) => s.kind === "damageToCounters"));
-    if (habit && /\bCreature\b/.test(typeLineOf(g, target.card))) {
-      target.card.counters["+1/+1"] = (target.card.counters["+1/+1"] ?? 0) + n;
-      return 0;
+    // Marqueur bouclier : prévient les blessures et se retire.
+    const shields = tc.counters.shield ?? 0;
+    if (shields > 0) {
+      add("shield", "Marqueur bouclier", () => 0, () => {
+        if (shields > 1) tc.counters.shield = shields - 1;
+        else delete tc.counters.shield;
+      });
     }
-    for (const s of staticsOf(g, target.card)) if (s.kind === "doubleDamage" && s.self) n *= 2;
+    for (const c of battlefield(g).filter((c) => c.attachedTo === tc.instanceId)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "damageToCounters" && /\bCreature\b/.test(typeLineOf(g, tc))) {
+          add(`damageToCounters:${c.instanceId}:${i}`, `${c.cardId} : marqueurs à la place des blessures`, () => 0, (n) => void (tc.counters["+1/+1"] = (tc.counters["+1/+1"] ?? 0) + n));
+        }
+      });
+    }
+    staticsOf(g, tc).forEach((s, i) => {
+      if (s.kind === "doubleDamage" && s.self) add(`doubleDamageSelf:${tc.instanceId}:${i}`, `${tc.cardId} : blessures doublées`, (n) => n * 2);
+    });
   }
-  return n;
+  // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.
+  return resolveReplacements({ amount }, effects, (e) => e.amount).event.amount;
 }
 
 /** Le joueur a-t-il le linceul (Solitary Confinement) ? */
