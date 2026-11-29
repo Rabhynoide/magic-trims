@@ -94,7 +94,7 @@ import {
   crewPower,
   abilityCostReduction,
 } from "./statics.js";
-import { blockRestriction, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
+import { blockRestriction, protectedFrom, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -6077,6 +6077,7 @@ function checkStateBasedActions(g: GameState): void {
         }
       }
       legendRule(g);
+      illegalAttachments(g);
       // Un commandant au cimetière ou en exil retourne dans la zone de commandement (règle 903.9a).
       for (const card of Object.values(g.cards)) {
         if (card.isCommander && (card.zone === "graveyard" || card.zone === "exile") && !card.faceDown) {
@@ -6216,6 +6217,36 @@ function legendRule(g: GameState): void {
         log(g, null, `Règle des légendes : ${name} (le plus ancien) va au cimetière.`);
       } else {
         seen.set(name, id);
+      }
+    }
+  }
+}
+
+/**
+ * Aura attachée à un objet illégal (704.5m : hôte qui ne correspond plus à « Enchant … », protection
+ * contre la couleur de l'aura) → cimetière ; Équipement attaché à un permanent qui n'est plus une
+ * créature ou qui en est protégé (704.5n) → il se détache et reste sur le champ de bataille.
+ */
+function illegalAttachments(g: GameState): void {
+  for (const card of Object.values(g.cards)) {
+    if (card.zone !== "battlefield" || card.faceDown || !card.attachedTo) continue;
+    const host = g.cards[card.attachedTo];
+    if (!host || host.zone !== "battlefield") continue;
+    const typeLine = currentTypeLine(g, card);
+    const name = cardName(g, card);
+    if (/\bAura\b/.test(typeLine)) {
+      const data = g.cardData[card.cardId];
+      const oracle = data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "";
+      const spec = auraTarget(typeLine, oracle);
+      const illegal = (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || protectedFrom(g, host, colorsOf(g, card));
+      if (illegal) {
+        moveCardTo(g, card.instanceId, "graveyard", "top");
+        log(g, null, `${name} est attachée à un objet illégal et va au cimetière.`);
+      }
+    } else if (/\bEquipment\b/.test(typeLine)) {
+      if (!isCreature(g, host) || protectedFrom(g, host, colorsOf(g, card))) {
+        delete card.attachedTo;
+        log(g, null, `${name} n'est plus attaché à un permanent légal : il se détache.`);
       }
     }
   }

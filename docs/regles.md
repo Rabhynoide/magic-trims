@@ -60,8 +60,8 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 704.5a/b/c PV ≤ 0, pioche vide, 10 marqueurs poison | R | | |
 | 704.5f/g/h endurance ≤ 0, blessures létales, tueur au contact | R | endurance inconnue (`*`) ignorée volontairement | |
 | 704.5j règle des légendes | P | garde le plus récent, **sans choix du joueur** | #175 |
-| 704.5m aura sans hôte / hôte illégal | P | seulement quand l'hôte quitte ; pas si l'hôte devient illégal (protection, perd un type) | #175 |
-| 704.5n équipement / fortification mal attaché | A | | #175 |
+| 704.5m aura sans hôte / hôte illégal | OK | `illegalAttachments` (reducer) | hôte quitte le jeu, ne correspond plus à « Enchant … » ou protégé de la couleur de l'aura (hôte joueur non géré) | #175 |
+| 704.5n équipement mal attaché | P | `illegalAttachments` | Équipement attaché à un non-créature ou protégé : se détache ; Fortification non gérée | #175 |
 | 704.5q marqueurs +1/+1 et −1/−1 | R | | |
 | 704.5i planeswalker sans loyauté | R | | |
 | 704.5s saga au dernier chapitre | R | | |
