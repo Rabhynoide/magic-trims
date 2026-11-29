@@ -41,7 +41,7 @@ import { Chat } from "../components/Chat";
 import { Modal } from "../components/Modal";
 import { ManaText } from "../components/ManaText";
 import { Overlays } from "../components/Overlays";
-import { battlefieldRow, cardData, cardImage, cardManaOptions, cardName, cardText, manaSymbolUrl, translateOracleLine, abilityText, abilitySourceName } from "../cards";
+import { battlefieldRow, cardData, cardImage, cardManaOptions, cardName, cardText, manaSymbolUrl, translateOracleLine, abilityText, abilitySourceName, localizeLogMessage } from "../cards";
 import { CardLanguageSelect } from "../components/CardLanguage";
 import { SoundSettings } from "../components/SoundSettings";
 import { storage } from "../storage";
@@ -2279,7 +2279,7 @@ function Log(props: { view: GameView }) {
     <div className="log">
       {props.view.log.map((e) => (
         <div key={e.seq} className="log-line">
-          {e.message}
+          <ManaText text={localizeLogMessage(props.view, e.message)} />
         </div>
       ))}
       <div ref={end} />

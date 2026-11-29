@@ -1,3 +1,4 @@
+import { localizer } from "./localization";
 import { cardSupport, creatureStats, stateFromView, isCreature, manaOptions, permanentManaOptions, type CardSupport, type CardData, type CardView, type GameView, type ManaType, type VisibleCardView } from "@magic-trims/core";
 
 export function cardData(view: GameView, card: CardView): CardData | undefined {
@@ -91,6 +92,43 @@ export function abilityText(view: GameView, card: VisibleCardView): string {
 /** Nom (dans la langue du client) de la carte source d'une capacité sur la pile. */
 export function abilitySourceName(view: GameView, card: VisibleCardView): string {
   return card.ability ? (cardData(view, card) ? cardName(view, card) : card.ability.sourceName) : cardName(view, card);
+}
+
+const logCache = new WeakMap<object, { size: number; lang: unknown; re: RegExp | null; map: Map<string, string> }>();
+
+/**
+ * Message du journal (écrit en anglais par le moteur pour les noms de cartes et le texte Oracle)
+ * retraduit à l'affichage dans la langue du client : noms et lignes d'Oracle connus sont remplacés.
+ */
+export function localizeLogMessage(view: GameView, message: string): string {
+  const cache = logCache.get(view.cardData);
+  const size = Object.keys(view.cardData).length;
+  let entry = cache && cache.size === size && cache.lang === localizer.version ? cache : undefined;
+  if (!entry) {
+    const map = new Map<string, string>();
+    const strip = (t: string | undefined) => (t ?? "").split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()).filter(Boolean);
+    for (const data of Object.values(view.cardData)) {
+      const loc = data.localized;
+      if (!loc) continue;
+      if (loc.name && loc.name !== data.name) map.set(data.name, loc.name);
+      const faces = data.faces ?? [];
+      faces.forEach((f, i) => {
+        const lf = loc.faces?.[i];
+        if (lf?.name && lf.name !== f.name) map.set(f.name, lf.name);
+        const en = strip(f.oracleText);
+        const fr = strip(lf?.oracleText);
+        if (en.length === fr.length) en.forEach((l, j) => map.set(l, fr[j]!));
+      });
+      const en = strip(data.oracleText);
+      const fr = strip(loc.oracleText);
+      if (en.length === fr.length) en.forEach((l, j) => map.set(l, fr[j]!));
+    }
+    for (const [k, v] of [...map]) if (k.length < 4 || k === v) map.delete(k);
+    const keys = [...map.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    entry = { size, lang: localizer.version, re: keys.length > 0 ? new RegExp(keys.join("|"), "g") : null, map };
+    logCache.set(view.cardData, entry);
+  }
+  return entry.re ? message.replace(entry.re, (m) => entry!.map.get(m) ?? m) : message;
 }
 
 export function isLand(view: GameView, card: CardView): boolean {
