@@ -1,0 +1,140 @@
+// Deck Sheoldred v2, lot 3 : The One Ring, Bloodchief Ascension, Orcish Bowmasters, Sower of Discord, Nykthos, Takenuma…
+import { describe, expect, it } from "vitest";
+import { cardSupport } from "../src/effects.js";
+import { newTestGame, endTurn } from "./helpers.js";
+import { BEAR, act, inHand, mana, put, real, resolveAll, setData, toMain, waiting } from "./sheoldred-v2-helpers.js";
+
+describe("The One Ring", () => {
+  it("est entièrement géré", () => {
+    expect(cardSupport(real("The One Ring") as never).level).toBe("full");
+  });
+  it("lancé : protection contre tout ; marqueurs de fardeau, pioche et perte de vie en entretien", () => {
+    let g = toMain(newTestGame(2));
+    let ring: string;
+    [g, ring] = inHand(g, "p1", real("The One Ring"));
+    g = mana(g, "p1", "CCCCC");
+    g = act(g, "p1", { type: "castSpell", cardId: ring } as never);
+    g = resolveAll(g);
+    expect(g.cards[ring]!.zone).toBe("battlefield");
+    delete g.cards[ring]!.summoningSick;
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "activateAbility", cardId: ring, index: 0 });
+    g = resolveAll(g);
+    expect(g.cards[ring]!.counters?.burden).toBe(1);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
+    // Deuxième activation (après dégagement) : deux marqueurs, deux cartes.
+    g.cards[ring]!.tapped = false;
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: ring, index: 0 }));
+    expect(g.cards[ring]!.counters?.burden).toBe(2);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 3);
+    // Entretien suivant de p1 : perte de 2 PV.
+    const life = g.players.p1!.life;
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    g = resolveAll(g);
+    expect(g.players.p1!.life).toBe(life - 2);
+  });
+});
+
+describe("Bloodchief Ascension", () => {
+  it("met un marqueur en fin de tour si un adversaire a perdu 2 PV, puis draine à partir de trois marqueurs", () => {
+    let g = toMain(newTestGame(2));
+    let asc: string;
+    [g, asc] = put(g, "p1", real("Bloodchief Ascension"));
+    // Pas de perte de vie : pas de marqueur.
+    g = endTurn(g, "p1");
+    g = resolveAll(g);
+    expect(g.cards[asc]!.counters.quest ?? 0).toBe(0);
+    // p2 perd 2 PV pendant son tour (p1 est actif en fin de tour de p2 aussi : « each end step »).
+    g = structuredClone(g);
+    g.players.p2!.lifeLost = { turn: g.turn.number, amount: 2 };
+    g = act(g, g.turn.activePlayerId as string, { type: "nextStep", to: "end" } as never);
+    for (let i = 0; i < 4 && g.stack.length > 0; i++) {
+      const top = g.cards[g.stack[g.stack.length - 1]!]!;
+      if (top.ability?.awaitingDecision) g = act(g, "p1", { type: "decideOptional", cardId: top.instanceId, accept: true });
+      else g = act(g, g.priority!.playerId, { type: "passPriority" });
+    }
+    expect(g.cards[asc]!.counters.quest).toBe(1);
+  });
+  it("drain : une carte dans le cimetière d'un adversaire avec trois marqueurs", () => {
+    let g = toMain(newTestGame(2));
+    let asc: string;
+    [g, asc] = put(g, "p1", real("Bloodchief Ascension"));
+    g.cards[asc]!.counters.quest = 3;
+    const life1 = g.players.p1!.life;
+    const life2 = g.players.p2!.life;
+    const card = g.players.p2!.zones.library[0]!;
+    g = act(g, "p2", { type: "moveCard", cardId: card, to: "graveyard", force: true });
+    for (let i = 0; i < 4 && g.stack.length > 0; i++) {
+      const top = g.cards[g.stack[g.stack.length - 1]!]!;
+      if (top.ability?.awaitingDecision) g = act(g, "p1", { type: "decideOptional", cardId: top.instanceId, accept: true });
+      else g = act(g, g.priority!.playerId, { type: "passPriority" });
+    }
+    expect(g.players.p2!.life).toBe(life2 - 2);
+    expect(g.players.p1!.life).toBe(life1 + 2);
+  });
+  it("sans les trois marqueurs, rien ne se déclenche", () => {
+    let g = toMain(newTestGame(2));
+    let asc: string;
+    [g, asc] = put(g, "p1", real("Bloodchief Ascension"));
+    g.cards[asc]!.counters.quest = 2;
+    const card = g.players.p2!.zones.library[0]!;
+    g = act(g, "p2", { type: "moveCard", cardId: card, to: "graveyard", force: true });
+    expect(g.stack).toHaveLength(0);
+  });
+});
+
+describe("Nykthos, Shrine to Nyx", () => {
+  it("ajoute autant de mana de la couleur choisie que la dévotion à cette couleur", () => {
+    expect(cardSupport(real("Nykthos, Shrine to Nyx") as never).level).toBe("full");
+    let g = toMain(newTestGame(2));
+    let nykthos: string;
+    [g, nykthos] = put(g, "p1", real("Nykthos, Shrine to Nyx"));
+    // Dévotion au noir : 2 ({1}{B}{B} = 2) + 1 ({B}) ; hybride {B/G} compte aussi ; {G} ne compte pas.
+    [g] = put(g, "p1", { ...BEAR("A"), manaCost: "{1}{B}{B}", colors: ["B"] }, 1);
+    [g] = put(g, "p1", { ...BEAR("B"), manaCost: "{B/G}", colors: ["B", "G"] }, 1);
+    [g] = put(g, "p1", { ...BEAR("C"), manaCost: "{1}{G}" }, 1);
+    g = mana(g, "p1", "CC");
+    g = act(g, "p1", { type: "activateAbility", cardId: nykthos, index: 0, color: "B" } as never);
+    g = resolveAll(g);
+    expect(g.players.p1!.manaPool.B).toBe(3);
+    expect(g.players.p1!.manaPool.G).toBe(0);
+  });
+});
+
+describe("Takenuma, Abandoned Mire", () => {
+  it("canalisation : mille trois cartes puis rend une créature du cimetière ; coût réduit par les créatures légendaires", () => {
+    expect(cardSupport(real("Takenuma, Abandoned Mire") as never).level).toBe("full");
+    let g = toMain(newTestGame(2));
+    let take: string;
+    [g, take] = inHand(g, "p1", real("Takenuma, Abandoned Mire"));
+    const dead = g.players.p1!.zones.library[0]!;
+    setData(g, dead, BEAR("Défunt"));
+    g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard", force: true });
+    g = mana(g, "p1", "CCCB");
+    g = act(g, "p1", { type: "activateAbility", cardId: take, index: 0 });
+    g = resolveAll(g);
+    // Une carte de choix à la résolution : la créature du cimetière.
+    for (let i = 0; i < 3 && g.stack.some((id) => g.cards[id]!.cardChoice); i++) {
+      const top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+      const options = g.cards[top]!.cardChoice!.options ?? [];
+      const pick = options.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Défunt") ?? options[0]!;
+      g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [pick] });
+      g = resolveAll(g);
+    }
+    expect(g.players.p1!.zones.graveyard.length).toBeGreaterThanOrEqual(3);
+    expect(g.players.p1!.zones.hand.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Défunt")).toBe(true);
+  });
+});
+
+describe("Takenuma : réduction", () => {
+  it("coûte {1} de moins par créature légendaire contrôlée", () => {
+    let g = toMain(newTestGame(2));
+    let take: string;
+    [g, take] = inHand(g, "p1", real("Takenuma, Abandoned Mire"));
+    for (let i = 0; i < 3; i++) [g] = put(g, "p1", { ...BEAR(`Légende ${i}`), typeLine: "Legendary Creature — Bear" }, 1);
+    g = mana(g, "p1", "B");
+    g = act(g, "p1", { type: "activateAbility", cardId: take, index: 0 });
+    expect(g.cards[take]!.zone).toBe("graveyard");
+  });
+});

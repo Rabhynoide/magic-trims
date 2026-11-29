@@ -31,6 +31,8 @@ export type TriggerEvent =
   | { type: "lifeLoss"; playerId: PlayerId; amount: number }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
+  /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
+  | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
   | { type: "step"; step: TurnStep; playerId: PlayerId }
   | { type: "landPlayed"; playerId: PlayerId; cardId?: CardInstanceId }
   /** `spell` : ce qu'on sait du sort (couleurs, valeur de mana, d'où il est lancé). */
@@ -127,7 +129,7 @@ export type TriggerCondition =
   /** `nth` : « draw your second card each turn ». */
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
-  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean }
+  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
@@ -364,6 +366,11 @@ export interface TriggeredAbility {
   /** `controlsCommander` : « if you control your commander » (Lieutenant). */
   /** Condition « intervening if » : « if you control a creature with power 4 or greater » (Ornery Dilophosaur), vérifiée au déclenchement ; l'effet la revérifie à la résolution (603.4). */
   ifControls?: { filter: PermanentFilter; atLeast: number };
+  /**
+   * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
+   * Vérifiée au déclenchement et à la résolution (603.4).
+   */
+  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number } };
   onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
@@ -483,6 +490,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|an opponent|a player) loses? life$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)! };
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
+  // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
+  if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
+    return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
+  }
   if ((m = /^(you|an opponent|a player) plays? a land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)! };
   if (/^you cast ~$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true };
   // Ancestral Communion : « When you cast this spell while you control your commander ».
@@ -631,6 +642,9 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Rhystic Study : « you may draw a card unless that player pays {1} ».
   const unlessMay = /^you may (.+) unless that player pays ((?:\{[^}]+\})+)$/i.exec(bare);
   if (unlessMay) return { effects: parseSpellEffects(cap(unlessMay[1]!), "~"), optional: true, unless: { payer: "event", mana: unlessMay[2]! } };
+  // Bloodchief Ascension : « you may have that player lose 2 life. If you do, you gain 2 life. » (accepter = lui faire perdre la vie).
+  const haveLose = /^you may have (that player|target player|target opponent) lose (\d+) life\. If you do, you gain (\d+) life$/i.exec(bare);
+  if (haveLose) return { effects: parseSpellEffects(`That player loses ${haveLose[2]!} life. You gain ${haveLose[3]!} life.`, "~"), optional: true };
   // Smothering Tithe : « that player may pay {2}. If the player doesn't, you create a Treasure token. »
   const tithe = /^that player may pay ((?:\{[^}]+\})+)\. If (?:the player|they) (?:doesn't|don't), (.+)$/i.exec(bare);
   if (tithe) return { effects: parseSpellEffects(cap(tithe[2]!), "~"), optional: false, unless: { payer: "event", mana: tithe[1]! } };
@@ -995,6 +1009,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = "uniqueName";
         body = unique[1]!;
       }
+      // Bloodchief Ascension : conditions « intervening if » sur la vie perdue ou les marqueurs de la source.
+      let ifState: TriggeredAbility["ifState"];
+      const lostLife = /^if an opponent lost (\w+) or more life this turn, (.+)$/i.exec(body);
+      if (lostLife && NUMBER_WORDS_AND_DIGITS(lostLife[1]!) !== undefined) {
+        ifState = { opponentLostLife: NUMBER_WORDS_AND_DIGITS(lostLife[1]!)! };
+        body = lostLife[2]!;
+      }
+      const selfCounters = /^if ~ has (\w+) or more (\+1\/\+1|-1\/-1|\w+) counters on it, (.+)$/i.exec(body);
+      if (selfCounters && NUMBER_WORDS_AND_DIGITS(selfCounters[1]!) !== undefined) {
+        ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
+        body = selfCounters[3]!;
+      }
       const wasCast = /^if (?:it was cast|you cast it), (.+)$/i.exec(body);
       if (wasCast && condition?.on === "enters") {
         condition.ifCast = true;
@@ -1038,6 +1064,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(onlyIf ? { onlyIf } : {}),
         ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield") ? { fromGraveyard: true } : {}),
         ...(ifControls ? { ifControls } : {}),
+        ...(ifState ? { ifState } : {}),
       });
       continue;
     }
@@ -1344,6 +1371,24 @@ function nameOf(g: GameState, card: CardInstance): string | undefined {
 }
 
 /** La condition « if … » d'une capacité déclenchée est-elle remplie pour ce joueur ? */
+function NUMBER_WORDS_AND_DIGITS(word: string): number | undefined {
+  return /^\d+$/.test(word) ? parseInt(word, 10) : NUMBER_WORDS[word.toLowerCase()];
+}
+
+/** Les conditions d'état (`ifState`) d'une capacité sont-elles remplies ? */
+export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId): boolean {
+  if (!ifState) return true;
+  if (ifState.opponentLostLife !== undefined) {
+    const lost = g.turnOrder.some((id) => {
+      const p = g.players[id]!;
+      return id !== controllerId && !p.hasConceded && !areTeammates(g, id, controllerId) && (p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0) >= ifState.opponentLostLife!;
+    });
+    if (!lost) return false;
+  }
+  if (ifState.selfCounters && (g.cards[sourceId]?.counters[ifState.selfCounters.kind] ?? 0) < ifState.selfCounters.atLeast) return false;
+  return true;
+}
+
 export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["onlyIf"], controllerId: PlayerId, eventCardId?: CardInstanceId): boolean {
   // Guardian Project : la créature arrivée n'a pas le nom d'une autre de vos créatures ni d'une carte de créature de votre cimetière.
   if (onlyIf === "uniqueName") {
