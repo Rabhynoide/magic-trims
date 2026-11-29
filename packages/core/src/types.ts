@@ -294,7 +294,7 @@ export interface CardInstance {
   castFromHand?: boolean;
   /**
    * Peut être lancée depuis l'exil (rebond, cascade) : sans payer son coût si `free`,
-   * pendant ce tour (et cette étape si `step`), ou tant que le sort `whileOnStack` est sur la pile.
+   * pendant ce tour (et cette étape si `step`).
    */
   castPermission?: {
     free: boolean;
@@ -303,7 +303,6 @@ export interface CardInstance {
     ignoreTiming?: boolean;
     /** Suspension : lancé quand le dernier marqueur de temps est retiré (il gagne la célérité s'il arrive comme créature). */
     suspend?: boolean;
-    whileOnStack?: CardInstanceId;
     /** Beseech the Mirror : si la carte n'est pas lancée avant la fin de l'étape, elle va dans la main de son propriétaire. */
     toHandIfNotCast?: boolean;
     /** Opposition Agent : le mana peut être dépensé comme s'il était de n'importe quelle couleur pour la lancer. */
@@ -648,6 +647,12 @@ export interface GameState {
    * Tant qu'il n'a pas répondu, la partie n'avance pas. `zone` : où se trouve la carte en attendant.
    */
   commanderChoices?: { cardId: CardInstanceId; zone: Zone; ownerId: PlayerId }[];
+  /**
+   * Règle 608.2g (cascade 702.85, suspension 702.62) : « cast it without paying its mana cost » pendant la résolution
+   * de la capacité. Tant que le joueur n'a ni lancé la carte (`castSpell`) ni renoncé (`declineCast`), personne d'autre
+   * n'agit : aucun joueur ne reçoit la priorité entre la résolution et le lancer. `declined` : où va la carte s'il renonce.
+   */
+  pendingCast?: { cardId: CardInstanceId; playerId: PlayerId; declined: "stay" | "bottom" };
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
   priority: PriorityState | null;

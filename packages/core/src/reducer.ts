@@ -191,6 +191,12 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     if (draft.replacementChoice && !REPLACEMENT_CHOICE_ACTIONS.has(envelope.action.type)) {
       throw new ActionError(`En attente du choix de ${draft.players[draft.replacementChoice.playerId]!.name} pour l'ordre des effets de remplacement.`);
     }
+    if (draft.pendingCast && !PENDING_CAST_ACTIONS.has(envelope.action.type)) {
+      throw new ActionError(`En attente du lancer gratuit de ${draft.players[draft.pendingCast.playerId]!.name} (${cardName(draft, draft.cards[draft.pendingCast.cardId]!)}).`);
+    }
+    if (draft.pendingCast && envelope.action.type === "castSpell" && (envelope.action.cardId !== draft.pendingCast.cardId || envelope.actorId !== draft.pendingCast.playerId)) {
+      throw new ActionError("Lance d'abord la carte offerte par la capacité qui se résout, ou renonce-y.");
+    }
     if (draft.legendChoices?.length && !LEGEND_CHOICE_ACTIONS.has(envelope.action.type)) {
       const waiting = [...new Set(draft.legendChoices.map((c) => draft.players[c.playerId]!.name))].join(", ");
       throw new ActionError(`En attente du choix de ${waiting} pour la règle des légendes.`);
@@ -213,6 +219,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     }
     // Le joueur qui devait choisir l'ordre a abandonné : la question n'a plus d'objet.
     if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
+    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || draft.cards[draft.pendingCast.cardId]?.zone !== "exile")) delete draft.pendingCast;
     checkStateBasedActions(draft);
     flushTriggers(draft);
     if (envelope.action.type !== "passPriority") updatePriority(state, draft, actor);
@@ -239,6 +246,7 @@ const OPENING_HAND_ACTIONS = new Set<GameAction["type"]>([
 
 /** Les actions permises tant que des capacités déclenchées attendent leur ordre (règle 603.3b). */
 const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "commanderZone", "concede", "setPriorityStops", "rollDie"]);
+const PENDING_CAST_ACTIONS = new Set<GameAction["type"]>(["castSpell", "declineCast", "concede", "setPriorityStops", "rollDie"]);
 const REPLACEMENT_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseReplacement", "concede", "setPriorityStops", "rollDie"]);
 const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 const COMMANDER_CHOICE_ACTIONS = new Set<GameAction["type"]>(["commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
@@ -780,7 +788,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const typeLine = faceData?.typeLine ?? data.typeLine;
     if (/\bLand\b/.test(typeLine)) throw new ActionError("Un terrain se joue, il ne se lance pas.");
     const fast = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (g.settings.enforceRules && flashAllowed(g, actor.id, typeLine));
-    if (fast || permission?.ignoreTiming) {
+    if (g.pendingCast?.cardId === cardId) {
+      // Lancé pendant la résolution de la capacité (608.2g) : pas de priorité à avoir.
+    } else if (fast || permission?.ignoreTiming) {
       if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
         throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
       }
@@ -1320,6 +1330,17 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     delete card.cardChoice;
     if (card.ability) resolveAbility(g, card);
     else resolveTop(g, card.instanceId);
+  },
+
+  declineCast(g, actor, { cardId }) {
+    const pending = g.pendingCast;
+    if (!pending || pending.cardId !== cardId) throw new ActionError("Aucun lancer gratuit n'est en attente pour cette carte.");
+    if (pending.playerId !== actor.id) throw new ActionError("Seul le joueur qui peut lancer cette carte y renonce.");
+    const card = getCard(g, cardId);
+    delete g.pendingCast;
+    delete card.castPermission;
+    log(g, actor.id, `${actor.name} ne lance pas ${cardName(g, card)}.`);
+    if (pending.declined === "bottom") moveCardTo(g, cardId, "library", "bottom");
   },
 
   commanderZone(g, actor, { cardId, accept }) {
@@ -1877,14 +1898,6 @@ export function moveCardTo(
     delete card.rebound;
     delete card.suspended;
     delete card.counters["time"];
-  }
-  // Cascade : la carte non lancée va au-dessous de la bibliothèque quand le sort quitte la pile.
-  if (from === "stack" && to !== "stack") {
-    for (const pid of g.turnOrder) {
-      for (const id of [...g.players[pid]!.zones.exile]) {
-        if (g.cards[id]?.castPermission?.whileOnStack === cardId) moveCardTo(g, id, "library", "bottom");
-      }
-    }
   }
   card.controllerId = to === "battlefield" || to === "stack" ? (options.controllerId ?? card.controllerId) : card.ownerId;
   if (from === "battlefield" && to !== "battlefield") {
@@ -4059,7 +4072,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         for (const id of exiled) moveCardTo(g, id, "library", "bottom");
         if (hit) {
           const reason = effect.ofEvent ? sourceName : "cascade";
-          hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason, ...(spell?.zone === "stack" ? { whileOnStack: spell.instanceId } : {}) };
+          hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason };
+          // 702.85a : lancée pendant la résolution ; sinon elle va au-dessous de la bibliothèque avec les autres cartes exilées.
+          g.pendingCast = { cardId: hit.instanceId, playerId: caster.id, declined: "bottom" };
           log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : ${caster.name} exile ${cardName(g, hit)} (et ${plural(exiled.length, "autre carte", "autres cartes")} mises dessous) et peut la lancer sans payer son coût.`);
         } else log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : aucune carte trouvée.`);
         break;
@@ -4660,6 +4675,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         delete self.suspended;
         // Elle se lance gratuitement tout de suite (avant la fin de l'étape) ou jamais : elle reste alors en exil.
         self.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, suspend: true, reason: "suspension" };
+        // 702.62a : pendant la résolution de la capacité ; sinon elle reste exilée.
+        g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
         log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} sans payer son coût (suspension) ; sinon elle reste exilée.`);
         break;
       }
@@ -5652,7 +5669,6 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   if (p.lasting) return card.zone === "exile";
   if (p.turn !== g.turn.number) return false;
   if (p.step && g.turn.step !== p.step) return false;
-  if (p.whileOnStack && !g.stack.includes(p.whileOnStack)) return false;
   return true;
 }
 
