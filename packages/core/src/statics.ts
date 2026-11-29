@@ -180,6 +180,8 @@ export type StaticAbility =
   | { kind: "preventCombatCreatures" }
   /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
   | { kind: "spellDamageBonus"; amount: number }
+  /** Artist's Talent : blessures non liées au combat infligées par une source que tu contrôles à un adversaire ou à son permanent, plus N. */
+  | { kind: "noncombatDamageBonus"; amount: number }
   /** « When there are nine or more incarnation counters on ~, exile it. » */
   | { kind: "exileAtCounters"; counter: string; count: number }
   | { kind: "playerShroud" }
@@ -657,6 +659,9 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if ((m = /^if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus (\d+) to that permanent or player instead$/i.exec(l))) {
     return { kind: "spellDamageBonus", amount: parseInt(m[1]!, 10) };
+  }
+  if ((m = /^if a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i.exec(l))) {
+    return { kind: "noncombatDamageBonus", amount: parseInt(m[1]!, 10) };
   }
   if ((m = /^when there are (\w+) or more (\w+) counters on ~, exile it$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
@@ -1553,6 +1558,17 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "spellDamageBonus") add(`spellDamageBonus:${c.instanceId}:${i}`, `${nm(g, c)} : +${s.amount} blessures`, (n) => n + s.amount);
       });
+    }
+  }
+  // Artist's Talent : +N aux blessures non liées au combat qu'une source du contrôleur inflige à un adversaire ou à un permanent adverse.
+  if (!source.combat) {
+    const victim = target.player ?? target.card?.controllerId;
+    if (victim !== undefined && victim !== source.controllerId) {
+      for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
+        staticsOf(g, c).forEach((s, i) => {
+          if (s.kind === "noncombatDamageBonus") add(`noncombatDamageBonus:${c.instanceId}:${i}`, `${nm(g, c)} : +${s.amount} blessures`, (n) => n + s.amount);
+        });
+      }
     }
   }
   // Statecraft : rien de ce qu'inflige une créature (ou qu'on lui inflige) en combat.

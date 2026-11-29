@@ -3314,6 +3314,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
         for (const id of chosen) discardCard(g, id);
         if (chosen.length > 0) log(g, null, `${caster.name} défausse ${plural(chosen.length, "carte")}.`);
+        if (effect.thenDraw && chosen.length > 0) drawCards(g, caster, effect.thenDraw);
         break;
       }
       case "handToTop": {
@@ -3714,7 +3715,17 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
             exiledThisWay.push(id);
             exiled.exiledWith = ability?.sourceId ?? source.instanceId;
           } else if (effect.to === "hand" || (effect.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
-          else moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: effect.tapped ?? false });
+          else {
+            const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: effect.tapped ?? false });
+            // Fabled Passage : quatre terrains ou plus après l'arrivée → la terre est dégagée.
+            if (effect.untapIfLands !== undefined && entered.tapped) {
+              const lands = Object.values(g.cards).filter((x) => x.zone === "battlefield" && x.controllerId === owner.id && /\bLand\b/.test(faceTypeLine(g, x, x.faceIndex))).length;
+              if (lands >= effect.untapIfLands) {
+                untap(g, entered);
+                log(g, null, `${owner.name} contrôle ${lands} terrains : ${name} est dégagée.`);
+              }
+            }
+          }
           const taken = effect.to === "graveyard" ? "met une carte de sa bibliothèque au cimetière" : effect.to === "exile" ? `exile une carte de la bibliothèque de ${owner.name} face cachée` : effect.reveal || effect.to === "battlefield" ? `prend ${name}` : "prend une carte";
           log(g, null, `${effect.to === "exile" ? caster.name : owner.name} ${taken}${effect.to === "exile" || effect.to === "graveyard" ? "" : " dans sa bibliothèque"}.`);
         }
@@ -4398,6 +4409,17 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} répartis : ${parts.join(", ")}.`);
         break;
       }
+      case "doubleCounters": {
+        // The Thing : chaque sorte de marqueur double sur les permanents choisis (le nombre de marqueurs est multiplié par deux).
+        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "battlefield");
+        for (const id of chosen) {
+          const c = g.cards[id]!;
+          const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
+          for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) * 2;
+          if (kinds.length > 0) log(g, null, `${caster.name} double les marqueurs de ${cardName(g, c)} (${kinds.join(", ")}).`);
+        }
+        break;
+      }
       case "sacrificeMany": {
         for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer)) {
           for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
@@ -4924,7 +4946,10 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const fromX = effect.xFrom ? amountOf(effect.xFrom) : null;
         const power = fromX !== null && effect.power === "X" ? fromX : amountOf(effect.power ?? 0);
         const toughness = fromX !== null && effect.toughness === "X" ? fromX : amountOf(effect.toughness ?? 0);
-        const all = allMatching(effect.filter).filter((c) => !(effect.others && c.instanceId === ability?.sourceId));
+        const sourceDefender = ability ? g.combat?.attackers[ability.sourceId] : undefined;
+        const all = allMatching(effect.filter)
+          .filter((c) => !(effect.others && c.instanceId === ability?.sourceId))
+          .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
         for (const c of all) {
           if (power || toughness) {
             const boost = c.ptBoost ?? { power: 0, toughness: 0 };
@@ -5533,6 +5558,18 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       return true;
     }
     // Numa : les Elfes (ou autres cibles) qui se partagent les X marqueurs.
+    if (effect.type === "doubleCounters") {
+      if (!card.choices?.[index]) {
+        const options = controller.zones.battlefield.filter((id) => Object.values(g.cards[id]!.counters).some((n) => n > 0));
+        if (options.length === 0) {
+          card.choices = { ...(card.choices ?? {}), [index]: [] };
+          continue;
+        }
+        card.cardChoice = { index, options, min: 0, max: options.length, label: "Choisis les permanents dont tu doubles les marqueurs (autant que voulu)" };
+        return true;
+      }
+      continue;
+    }
     if (effect.type === "distributeCounters") {
       const n = card.xValue ?? 0;
       if (!card.choices?.[index]) {

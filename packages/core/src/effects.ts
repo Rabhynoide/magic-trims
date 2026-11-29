@@ -256,7 +256,7 @@ type EffectBase =
   /** Cavalier of Gales : mettre N cartes de sa main sur le dessus de sa bibliothèque. */
   /** « discard three cards » : les cartes de sa main sont choisies à la résolution. */
   /** `unlessType` : « discard two cards unless you discard an artifact card » (Tezzeret) : une seule carte de ce type suffit. */
-  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string }
+  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   | { type: "handToTop"; count: number; drawFirst?: number }
@@ -461,6 +461,8 @@ type EffectBase =
   | { type: "untapTarget"; target: number }
   /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */
   | { type: "distributeCounters"; filter: PermanentFilter; kind: string }
+  /** The Thing : « double the number of each kind of counter on any number of target permanents you control » (cibles choisies à la résolution, comme Numa). */
+  | { type: "doubleCounters" }
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
   /** `untilNextTurn` : « until your next turn » (Dihada) au lieu de la fin du tour. */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
@@ -469,7 +471,7 @@ type EffectBase =
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
   /** `untap` : « … get +1/+1 until end of turn. Untap those creatures. » (Jeskai Ascendancy). */
-  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean }
+  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean }
   /** Équiper : attache la source à la cible. */
   | { type: "attach"; target: number }
   /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
@@ -588,7 +590,7 @@ type EffectBase =
    * `graveyard` : Entomb ; `exile` : Beseech the Mirror / Praetor's Grasp (face cachée : seul le lanceur la voit, `exiledThisWay`).
    * `libraryOf` : la bibliothèque d'un joueur ciblé (Praetor's Grasp : « Search target opponent's library »).
    */
-  | { type: "search"; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount } }
+  | { type: "search"; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount }; untapIfLands?: number }
   | { type: "shuffle"; who?: Who }
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who }
@@ -1119,7 +1121,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     }
   }
   if ((m = /^(?:you )?draw that many cards$/i.exec(s))) return [{ type: "draw", who: "you", count: "event" }];
-  if ((m = /^(?:you may )?attach (~|it|that equipment) to target (creature .+)$/i.exec(s)) && lastTarget() < 0) {
+  if ((m = /^(?:you may )?attach (~|it|that equipment) to target ((?:legendary |nonlegendary )?creature .+)$/i.exec(s)) && lastTarget() < 0) {
     const filter = parsePermanentFilter(m[2]!);
     if (filter) {
       const t = target({ label: permanentLabel(filter), permanent: filter });
@@ -1314,6 +1316,10 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   // Cultivator of Blades : « Have other attacking creatures get +X/+X until end of turn, where X is ~'s power. »
   if (/^have other attacking creatures get \+X\/\+X until end of turn, where X is ~'s power$/i.test(s)) {
     return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking" }, keywords: [], power: "X", toughness: "X", others: true, xFrom: { q: { stat: "power", of: "self" } } }];
+  }
+  // Namor : « other creatures you control attacking that player get +2/+0 until end of turn » (mêmes défenseurs que la source).
+  if ((m = /^other creatures you control attacking that player get ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
+    return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking", controller: "you" }, keywords: [], power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), others: true, sameDefender: true }];
   }
   // Eyeblight Massacre : « Non-Elf creatures get -2/-2 until end of turn. » (toutes les créatures du type, quel que soit leur contrôleur).
   if ((m = /^(Creatures|Non-[A-Z][a-z]+ creatures) get ([+-]\d+)\/([+-]\d+) until end of turn$/.exec(s))) {
@@ -1888,6 +1894,28 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         s = `${m[1]!}${m[2]!}${pX ? 0 : m[3]!}/${m[4]!}${tX ? 0 : m[5]!}${m[6]!}`;
       }
     }
+    // The Thing : « Double the number of each kind of counter on any number of target permanents you control. »
+    if (/^double the number of each kind of counter on any number of target permanents you control$/i.test(s)) {
+      result.effects.push({ type: "doubleCounters" });
+      continue;
+    }
+    // Lockjaw : « When you do, ~ and up to one other target creature you control can't be blocked this turn. » (réaction approchée : à la suite).
+    if ((m = /^(?:when you do, )?~ and up to one other target (.+?) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const tgt = target({ label: permanentLabel(filter), permanent: filter, upTo: true, another: true });
+      result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] }, { type: "pumpTarget", target: tgt, power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] });
+      continue;
+    }
+    // Invisible Woman : « Target creature gets +1/+0 until end of turn for each creature you control and can't be blocked this turn. »
+    if ((m = /^(target creature) gets \+(\d+)\/\+(\d+) until end of turn for each (.+?) and can't be blocked this turn$/i.exec(s))) {
+      const q = quantityOf(`the number of ${m[4]!}`, -1);
+      if (q !== null && typeof q !== "number") {
+        const pw = m[2] !== "0";
+        const th = m[3] !== "0";
+        pumpX = { amount: q, power: pw, toughness: th };
+        s = `${m[1]!} gets +0/+0 and can't be blocked this turn`;
+      }
+    }
     // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
     if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
       pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() } };
@@ -1897,6 +1925,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^if there are no (\w+) counters on ~, (.+)$/i.exec(s))) {
       pendingNoCounters = { from: result.effects.length, kind: counterKind(m[1]!) };
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    }
+    // Fabled Passage : « Then if you control four or more lands, untap that land. » (la terre qui vient d'arriver).
+    if ((m = /^(?:then )?if you control (\w+) or more lands,? untap that land$/i.exec(s))) {
+      const last = [...result.effects].reverse().find((e) => e.type === "search");
+      const n = NUMBER_WORDS[m[1]!.toLowerCase()];
+      if (last && last.type === "search" && last.to === "battlefield" && n !== undefined) {
+        last.untapIfLands = n;
+        continue;
+      }
     }
     // W'Kabi : « if you control an artifact with mana value 4 or greater, create … ».
     // Snuff Out : « If you control a Swamp, you may pay 4 life rather than pay ~'s mana cost. »
@@ -1961,6 +1998,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Springbloom Druid : « You may sacrifice a land. If you do, search … » (le « may » est porté par la capacité).
     if ((m = /^if you do, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "sacrifice") {
       s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+    }
+    // Artist's Talent : « You may discard a card. If you do, draw a card. » (la pioche n'a lieu que si une carte a été défaussée).
+    if ((m = /^if you do, (?:you )?draw (a|one) cards?$/i.exec(s)) && result.effects.at(-1)?.type === "discardChoose") {
+      (result.effects.at(-1) as { thenDraw?: number }).thenDraw = 1;
+      continue;
     }
     if ((m = /^until end of turn, whenever a player taps an? (Plains|Island|Swamp|Mountain|Forest) for mana, that player adds an additional \{([WUBRG])\}$/i.exec(s))) {
       result.effects.push({ type: "manaBonus", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]!.toUpperCase() });
@@ -2558,7 +2600,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // « Target creature can't be blocked this turn », « Target creature with power 2 or less gets +1/+0 and can't be blocked this turn ».
       const filter = parsePermanentFilter(m[2]!)!;
       const t = target({ label: permanentLabel(filter), permanent: filter, ...(/up to/i.test(m[1] ?? "") ? { upTo: true } : {}), ...(/another/i.test(m[1] ?? "") ? { another: true } : {}) });
-      result.effects.push({ type: "pumpTarget", target: t, power: m[3] ? parseInt(m[3], 10) : 0, toughness: m[4] ? parseInt(m[4], 10) : 0, keywords: [CANT_BE_BLOCKED] });
+      result.effects.push({ type: "pumpTarget", target: t, power: m[3] ? parseInt(m[3], 10) : 0, toughness: m[4] ? parseInt(m[4], 10) : 0, keywords: [CANT_BE_BLOCKED], ...(pumpX ? { x: pumpX } : {}) });
     } else if ((m = new RegExp(`^you gain ${NUM} life and draw ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "life", who: "you", amount: amount(m[1]!) }, { type: "draw", who: "you", count: amount(m[2]!) });
     } else if ((m = new RegExp(`^put ${NUM} cards from your hand on top of your library in any order$`, "i").exec(s))) {
