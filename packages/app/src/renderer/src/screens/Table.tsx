@@ -46,7 +46,7 @@ import { SoundSettings } from "../components/SoundSettings";
 import { storage } from "../storage";
 import { prioritySound } from "../sound";
 import { CardZoom } from "../components/CardZoom";
-import { cardMenu, libraryMenu, manaItems, playItems } from "../menus";
+import { cardMenu, libraryMenu, manaItems, playItems, targetSlots } from "../menus";
 import { session, useSession } from "../session";
 import { ui, useUi, type Targeting } from "../ui-store";
 
@@ -662,7 +662,7 @@ function useTriggerTargets(view: GameView): { waitingName: string | null; reopen
     const triggerEffects = stackTrigger(view.cardData[waiting.cardId], ability)?.effects;
     // Modes ciblés (Titan of Industry) : les cibles des modes choisis s'ajoutent.
     const opponents = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length;
-    const specs = triggerEffects ? expandTargetSpecs(flattenModes(triggerEffects, waiting.modes?.chosen).targets, opponents) : [];
+    const specs = triggerEffects ? expandTargetSpecs(flattenModes(triggerEffects, waiting.modes?.chosen).targets, opponents, targetSlots(view)) : [];
     if (specs.length === 0) return;
     asking.current = waiting.instanceId;
     const id = waiting.instanceId;
@@ -813,6 +813,8 @@ function ScryPanel(props: { view: GameView }) {
     );
   }
   const byId = new Map(looked.map((c) => [c.instanceId ?? "", c]));
+  // Ponder : tout revient au-dessus, dans l'ordre choisi ; mélanger ensuite si on veut.
+  const topOnly = !!scrying.scry!.topOnly;
   const move = (id: string, to: "top" | "bottom") => {
     setTop((t) => (to === "top" ? [...t.filter((x) => x !== id), id] : t.filter((x) => x !== id)));
     setBottom((b) => (to === "bottom" ? [...b.filter((x) => x !== id), id] : b.filter((x) => x !== id)));
@@ -835,7 +837,7 @@ function ScryPanel(props: { view: GameView }) {
             <button onClick={() => shift(list, set, i, -1)} disabled={i === 0} aria-label="Plus haut">
               ◀
             </button>
-            <button onClick={() => move(id, where === "top" ? "bottom" : "top")}>{where === "top" ? "Dessous" : "Dessus"}</button>
+            {!topOnly && <button onClick={() => move(id, where === "top" ? "bottom" : "top")}>{where === "top" ? "Dessous" : "Dessus"}</button>}
             <button onClick={() => shift(list, set, i, 1)} disabled={i === list.length - 1} aria-label="Plus bas">
               ▶
             </button>
@@ -844,16 +846,27 @@ function ScryPanel(props: { view: GameView }) {
       );
     });
   return (
-    <Modal title={`Regard ${scrying.scry!.count} (${name})`} onClose={() => {}} wide>
-      <p className="hint">Range chaque carte au-dessus ou au-dessous de ta bibliothèque. À gauche, la carte la plus haute.</p>
+    <Modal title={topOnly ? `Dessus de la bibliothèque (${name})` : `Regard ${scrying.scry!.count} (${name})`} onClose={() => {}} wide>
+      <p className="hint">
+        {topOnly
+          ? "Remets les cartes au-dessus de ta bibliothèque dans l'ordre de ton choix. À gauche, la carte la plus haute."
+          : "Range chaque carte au-dessus ou au-dessous de ta bibliothèque. À gauche, la carte la plus haute."}
+      </p>
       <h3>Au-dessus</h3>
       <div className="zone-grid">{top.length > 0 ? row(top, setTop, "top") : <p className="hint">Aucune carte.</p>}</div>
-      <h3>Au-dessous</h3>
-      <div className="zone-grid">{bottom.length > 0 ? row(bottom, setBottom, "bottom") : <p className="hint">Aucune carte.</p>}</div>
+      {!topOnly && (
+        <>
+          <h3>Au-dessous</h3>
+          <div className="zone-grid">{bottom.length > 0 ? row(bottom, setBottom, "bottom") : <p className="hint">Aucune carte.</p>}</div>
+        </>
+      )}
       <div className="row">
         <button className="primary" onClick={() => void act({ type: "scry", cardId: scrying.instanceId!, top, bottom })}>
           Valider
         </button>
+        {scrying.scry!.mayShuffle && (
+          <button onClick={() => void act({ type: "scry", cardId: scrying.instanceId!, top, bottom, shuffle: true })}>Valider et mélanger</button>
+        )}
       </div>
     </Modal>
   );
@@ -969,6 +982,49 @@ function ReplacementChoicePanel(props: { view: GameView }) {
             {o.label}
           </button>
         ))}
+      </div>
+    </Modal>
+  );
+}
+
+/** « Add four mana in any combination of colors » : je répartis les mana entre les couleurs permises. */
+function ManaChoicePanel(props: { view: GameView }) {
+  const { view } = props;
+  const pending = view.pendingMana;
+  const [picked, setPicked] = useState<string[]>([]);
+  if (!pending) return null;
+  if (pending.playerId !== view.viewerId) {
+    return (
+      <div className="targeting-banner" role="status">
+        <span>{view.players[pending.playerId]?.name} choisit les couleurs de son mana ({pending.sourceName}).</span>
+      </div>
+    );
+  }
+  const done = picked.length === pending.count;
+  return (
+    <Modal title={pending.sourceName} onClose={() => {}}>
+      <p>
+        Choisis la couleur de chaque mana ({picked.length}/{pending.count}) : <ManaText text={picked.map((m) => `{${m}}`).join("")} />
+      </p>
+      <div className="row">
+        {pending.allowed.map((m) => (
+          <button key={m} disabled={done} onClick={() => setPicked([...picked, m])}>
+            <ManaText text={`{${m}}`} />
+          </button>
+        ))}
+        <button onClick={() => setPicked([])} disabled={picked.length === 0}>
+          Effacer
+        </button>
+        <button
+          className="primary"
+          disabled={!done}
+          onClick={() => {
+            void act({ type: "chooseMana", mana: picked as never });
+            setPicked([]);
+          }}
+        >
+          Valider
+        </button>
       </div>
     </Modal>
   );
@@ -1235,9 +1291,9 @@ function TargetingBanner() {
       <span>
         <strong>{targeting.sourceName}</strong> : choisis{" "}
         {spec.choice ? `un(e) ${spec.label}` : spec.label === "n'importe quelle cible" ? "n'importe quelle cible" : `une cible (${spec.label})`}
-        {targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. Clique sur {where}.
+        {spec.anyNumber ? `, autant de cibles que tu veux (${index} choisie${index > 1 ? "s" : ""})` : targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. Clique sur {where}.
       </span>
-      {targeting.specs.slice(index).every((s) => s.upTo) && <button onClick={() => ui.skipTargets()}>Sans cible</button>}
+      {targeting.specs.slice(index).every((s) => s.upTo) && <button onClick={() => ui.skipTargets()}>{spec.anyNumber && index > 0 ? "Terminé" : "Sans cible"}</button>}
       <button onClick={() => ui.cancelTargeting()}>Annuler</button>
     </div>
   );
@@ -1370,6 +1426,7 @@ export function Table() {
         <CommanderZonePanel view={view} />
         <ReplacementChoicePanel view={view} />
         <LegendRulePanel view={view} />
+        <ManaChoicePanel view={view} />
         <ModesPanel view={view} />
         <ModesPrompt />
         <ManaPickPrompt />

@@ -81,6 +81,8 @@ export interface ActivatedAbility {
   ifCommander?: boolean;
   /** « Activate only during your upkeep. » (Scourglass) */
   onlyUpkeep?: boolean;
+  /** Power-up (Immortus) : à n'activer qu'une fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour. */
+  powerUp?: boolean;
   /** « Activate only if you control three or more artifacts. » (Inventors' Fair, Spire of Industry) */
   ifControls?: { filter: PermanentFilter; atLeast: number };
 }
@@ -161,6 +163,12 @@ export function parseActivationCost(text: string): ActivationCost | null {
  * « ~ »). `null` si la ligne n'en est pas une ou si son coût n'est pas compris.
  */
 export function parseActivatedLine(line: string, isPlaneswalker: boolean): ActivatedAbility | null {
+  // Power-up — {5}{U}{U}: … (Immortus) : « Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn. »
+  const powerUp = /^Power-up\s*(?:—|-)\s*(.+)$/i.exec(line);
+  if (powerUp) {
+    const inner = parseActivatedLine(powerUp[1]!, false);
+    return inner ? { ...inner, text: line, powerUp: true } : null;
+  }
   // « Cycling {3} » : depuis la main, défausser la carte pour piocher.
   const cycling = /^Cycling (\{[^}]+\}(?:\{[^}]+\})*)$/i.exec(line);
   if (cycling) {
@@ -316,7 +324,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   const effects = parseSpellEffects(body, "~");
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf") ? "graveyard" : "battlefield";
-  const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer") && effects.targets.length === 0;
+  const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && effects.targets.length === 0;
   return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
 }
 
@@ -335,6 +343,14 @@ function equipFilter(text: string): PermanentFilter | null {
   const filter = parsePermanentFilterText(`${t} you control`);
   if (!filter || filter.types.join() !== "creature") return null;
   return filter;
+}
+
+/** Retire d'un coût les symboles d'un autre coût de mana : le générique baisse du générique, chaque symbole coloré en retire un (601.2f). */
+export function subtractManaCost(cost: string, reduction: string): string {
+  let out = cost;
+  const generic = [...reduction.matchAll(/\{(\d+)\}/g)].reduce((n, m) => n + parseInt(m[1]!, 10), 0);
+  for (const sym of reduction.match(/\{[^0-9}][^}]*\}/g) ?? []) if (out.includes(sym)) out = out.replace(sym, "");
+  return reduceGenericCost(out, generic);
 }
 
 /** Le coût de mana après réduction (« {3}{U} » moins 2 → « {1}{U} ») : seul le générique baisse. */

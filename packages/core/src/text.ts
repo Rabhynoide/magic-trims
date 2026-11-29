@@ -84,3 +84,5 @@ export const CANT_BE_BLOCKED = "can't be blocked";
 export const ALL_MUST_BLOCK = "all creatures able to block this creature do so";
 export const MUST_BE_BLOCKED = "must be blocked if able";
 export const BLOCKS_EACH_COMBAT = "blocks each combat if able";
+/** Obligation d'attaque (508.1d) : « ~ attacks each combat if able ». */
+export const ATTACKS_EACH_COMBAT = "attacks each combat if able";

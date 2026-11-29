@@ -64,7 +64,8 @@ export function CardAbilities(props: {
       {rulesOff && <div className="ability-note">L'hôte n'applique pas les règles : tout est à faire à la main.</div>}
       {items.map((item, i) => {
         const status = rulesOff ? "manual" : item.status;
-        const keyword = item.title !== "Effet du sort" && !item.title.startsWith("Capacité");
+        // Le texte d'aide des mots-clés n'est jamais une ligne Oracle : `translate` le laisse tel quel.
+        const keyword = english.indexOf(item.text) < 0;
         return (
           <div key={i} className={`ability-item ${status}`}>
             <div className="ability-head">

@@ -1,5 +1,6 @@
 import { characteristics } from "./layers.js";
-import { cardTypeLine } from "./statics.js";
+import { creatureStats } from "./combat.js";
+import { cardTypeLine, morphInfo, noLoseAtZeroLife } from "./statics.js";
 import { evaluateOutcome, type Outcome } from "./modes.js";
 import { canSee, handSizeDiscards } from "./reducer.js";
 import {
@@ -35,6 +36,10 @@ export interface HiddenCardView {
   counters: Record<string, number>;
   attachedTo?: CardInstanceId;
   damage?: number;
+  /** Créature face cachée sur le champ de bataille : sa force et son endurance sont publiques (2/2 de base, 708.2). */
+  faceDownStats?: { power: number; toughness: number };
+  /** Face cachée par déguisement : la parade {2} est publique (702.168), donc on l'affiche comme la carte de rappel « Une créature mystérieuse ». */
+  disguise?: true;
 }
 
 export type CardView = VisibleCardView | HiddenCardView;
@@ -70,6 +75,7 @@ export interface GameView {
   pendingCast?: GameState["pendingCast"];
   /** Règle 704.5j : légendes de même nom, le joueur choisit laquelle garder. */
   legendChoices?: GameState["legendChoices"];
+  pendingMana?: GameState["pendingMana"];
   /** Règle 616.1 : le joueur concerné choisit quel effet de remplacement appliquer en premier. */
   replacementChoice?: Pick<NonNullable<GameState["replacementChoice"]>, "playerId" | "what" | "options" | "recommended" | "kind">;
   /** Variante Planechase. */
@@ -112,6 +118,10 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
       counters: { ...card.counters },
     };
     if (card.damage) hidden.damage = card.damage;
+    if (card.faceDown && card.zone === "battlefield") {
+      hidden.faceDownStats = creatureStats(g, card);
+      if (morphInfo(g.cardData[card.cardId], card.faceIndex)?.disguise) hidden.disguise = true;
+    }
     if (card.attachedTo) hidden.attachedTo = card.attachedTo;
     return hidden;
   };
@@ -140,7 +150,7 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
     stack: g.stack.map(viewCard),
     planarDeck: g.planarDeck.map(viewCard),
     plane: g.plane.map(viewCard),
-    outcome: evaluateOutcome(g),
+    outcome: evaluateOutcome(g, (id) => noLoseAtZeroLife(g, id)),
     cardData,
     log: g.log.map((e) => ({ ...e })),
   };
@@ -150,6 +160,7 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
   if (g.pendingCast) view.pendingCast = { ...g.pendingCast };
   if (g.commanderChoices?.length) view.commanderChoices = structuredClone(g.commanderChoices);
   if (g.legendChoices?.length) view.legendChoices = structuredClone(g.legendChoices);
+  if (g.pendingMana) view.pendingMana = structuredClone(g.pendingMana);
   if (g.replacementChoice) {
     const { playerId, what, options, recommended, kind } = g.replacementChoice;
     view.replacementChoice = { playerId, what, options: structuredClone(options), recommended, ...(kind ? { kind } : {}) };

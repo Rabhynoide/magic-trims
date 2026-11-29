@@ -32,6 +32,8 @@ export type TriggerEvent =
   | { type: "lifeLoss"; playerId: PlayerId; amount: number }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
+  /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
+  | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
   /** Des blessures sont infligées à un joueur (toute source, combat compris) : Sower of Discord. */
@@ -54,7 +56,7 @@ export type TriggerEvent =
   /** Un permanent est sacrifié (Ashling). */
   | { type: "sacrificed"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; typeLine: string }
   /** Un permanent change de contrôleur. */
-  | { type: "controlChanged"; cardId: CardInstanceId; controllerId: PlayerId }
+  | { type: "controlChanged"; cardId: CardInstanceId; controllerId: PlayerId; /** Le contrôleur d'avant (« When you lose control of ~ »). */ previousControllerId?: PlayerId }
   /** Un permanent devient la cible d'un sort ou d'une capacité (`spellId`) contrôlé par `playerId` (garde). */
   | { type: "targeted"; cardId: CardInstanceId; playerId: PlayerId; spellId: CardInstanceId }
   /** Un permanent engagé se dégage. */
@@ -79,6 +81,8 @@ export type TriggerEvent =
   | { type: "lore"; cardId: CardInstanceId; from: number; to: number }
   /** Le dernier marqueur de défense d'un Siège a été retiré (310.12b). */
   | { type: "defeated"; cardId: CardInstanceId }
+  /** Déclencheur d'état (603.8) : le contrôleur de la source a assez de points de vie (Transcendence). */
+  | { type: "lifeState"; cardId: CardInstanceId }
   /** `auras` : les auras attachées au permanent quand il est parti (Kaya's Ghostform). */
   | {
       type: "leaves";
@@ -135,6 +139,8 @@ export type TriggerCondition =
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
   | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
+  /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
+  | { on: "cycled"; whose: Whose; self: boolean }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
@@ -144,7 +150,7 @@ export type TriggerCondition =
    * (« attacks you », « attacks one of your opponents », « attacks the monarch ») ; `attached` : « equipped creature attacks » ;
    * `keyword` : « a creature with flying attacks you ».
    */
-  | { on: "combat"; attacks: boolean; blocks: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch"; attached?: boolean; keyword?: string }
+  | { on: "combat"; attacks: boolean; blocks: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife"; attached?: boolean; keyword?: string }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked" }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -162,6 +168,8 @@ export type TriggerCondition =
   | { on: "sacrificed"; whose: Whose; subtype?: string; nontoken: boolean }
   /** Bronze Bombshell : « When a player other than ~'s owner controls it ». */
   | { on: "controlledByNonOwner" }
+  /** Khârn : « When you lose control of ~ » (contrôlée par le joueur qui l'a perdu). */
+  | { on: "lostControl" }
   /** « When ~ exploits a creature ». */
   | { on: "exploits" }
   /** « Whenever ~ becomes untapped ». */
@@ -171,7 +179,7 @@ export type TriggerCondition =
   /** « When the last time counter is removed from ~ » (suspension). */
   | { on: "timeCounter" }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
-  | { on: "tapped"; whose: Whose; types: string[] }
+  | { on: "tapped"; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
   | { on: "crewed"; first?: boolean }
   | { on: "classLevel"; level: number }
@@ -199,10 +207,14 @@ export type TriggerCondition =
   | { on: "damaged" }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
   | { on: "targeted" }
+  /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
+  | { on: "reflexive" }
   /** Chapitre d'une saga (« I, II — … »). */
   | { on: "chapter"; chapters: number[] }
   /** Capacité inhérente d'un Siège (310.12b) : « When the last defense counter is removed from this permanent ». */
   | { on: "defeated" }
+  /** Transcendence : « When you have 20 or more life » (déclencheur d'état, 603.8). */
+  | { on: "lifeAtLeast"; amount: number }
   /** « When ~ leaves the battlefield » ; `enchanted` : « When enchanted permanent dies or is put into exile » (`to` : zones visées). */
   | { on: "leaves"; enchanted?: boolean; to?: Zone[] };
 
@@ -375,7 +387,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number } };
+  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean };
   onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
@@ -498,6 +510,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|an opponent|a player) loses? life$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)! };
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
+  // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
+  if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
@@ -512,6 +526,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (filter) return { on: "cast", whose: whose(m[1]!)!, ...filter };
   }
   if ((m = /^(you|an opponent|a player) plays? a legendary land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)!, legendary: true };
+  // Black Bolt : « ~ becomes the target of a spell or ability an opponent controls ».
+  if (/^~ becomes the target of a spell or ability an opponent controls$/i.test(t)) return { on: "targeted" };
   if (/^~ becomes blocked(?: by one or more creatures)?$/i.test(t)) return { on: "becomesBlocked" };
   if (/^~ becomes blocked by an? (?:creature|[a-z]+ creature)$/i.test(t) && /by a creature$/i.test(t)) return { on: "becomesBlockedBy" };
   // Rot Wolf : « a creature dealt damage by ~ this turn dies ».
@@ -525,12 +541,16 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(~|equipped creature) attacks the monarch$/i.exec(t))) {
     return { on: "combat", attacks: true, blocks: false, defender: "monarch", ...(m[1] === "~" ? {} : { anyCreature: true, attached: true }) };
   }
+  // Namor : « ~ attacks a player who has more life than you ».
+  if (/^~ attacks a player who has more life than you$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "moreLife" };
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
   if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
+  if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
+  if (/^~ becomes tapped$/i.test(t)) return { on: "tapped", whose: "any", types: [], self: true };
   if ((m = /^an? (artifact|creature|land|permanent) (you control|an opponent controls)?\s*becomes tapped$/i.exec(t))) {
     return { on: "tapped", whose: m[2] ? (/^you/i.test(m[2]) ? "you" : "opponent") : "any", types: m[1]!.toLowerCase() === "permanent" ? [] : [m[1]!.toLowerCase()] };
   }
@@ -551,6 +571,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "unblocked", whose: "opponent" };
   }
   if (/^a player other than ~'s owner controls it$/i.test(t)) return { on: "controlledByNonOwner" };
+  if (/^you lose control of ~$/i.test(t)) return { on: "lostControl" };
   if ((m = /^you sacrifice an? (nontoken )?(\w+)$/i.exec(t))) {
     const what = m[2]!.toLowerCase();
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }) };
@@ -694,6 +715,16 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   const payX = /^you may pay \{X\}, where X is less than or equal to the amount of life you (?:gained|lost)\. If you do, (.+)$/i.exec(text);
   if (payX) return { effects: parseSpellEffects(cap(payX[1]!), "~"), optional: true, payMana: "{X}" };
   const pay = /^you may pay ((?:\{[^}]+\})+)\. If you do, (.+)$/i.exec(text);
+  // Invisible Woman, The Thing : « you may pay {R}{G}{W}{U}. When you do, … » : capacité réflexe (603.12), cibles choisies après le paiement.
+  const payReflexive = /^you may pay ((?:\{[^}]+\})+)\. When you do, (.+)$/i.exec(text);
+  if (payReflexive) {
+    const body = parseSpellEffects(cap(payReflexive[2]!), "~");
+    return {
+      effects: { targets: [], effects: [{ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] } }], unknown: body.unknown },
+      optional: true,
+      payMana: payReflexive[1]!,
+    };
+  }
   if (pay) return { effects: parseSpellEffects(cap(pay[2]!), "~"), optional: true, payMana: pay[1]! };
   // Risen Reef, Cream of the Crop, Selvala : des « may » au milieu du texte.
   const fixed = (effect: Effect, optional = false) => ({ effects: { targets: [], effects: [effect], unknown: [] }, optional });
@@ -769,8 +800,15 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "digPicks" || e.type === "takeMilled")) return { effects: parsed, optional: false };
   }
+  // Hurkyl : révéler, puis une carte de chaque type de sort non-créature lancé ce tour.
+  const hurkyl = /^reveal the top (\w+) cards of your library\. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand\. Put the rest on the bottom of your library in a random order\.?$/i.exec(text);
+  if (hurkyl && NUMBER_WORDS[hurkyl[1]!.toLowerCase()]) return { effects: { targets: [], effects: [{ type: "revealPerType", count: NUMBER_WORDS[hurkyl[1]!.toLowerCase()]! }], unknown: [] }, optional: false };
+  // Paradigme : « you may cast a copy of that card without paying its mana cost » (capacité retardée).
+  if (/^you may cast a copy of that card without paying its mana cost\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
+  // Power Pack (capacité retardée) : « you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead. »
+  if (/^you may cast that card without paying its mana cost(?:\. If that spell would be put into your graveyard, exile it instead)?\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
-  if (/\bmay\b/i.test(text.replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, ""))) return null;
+  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 
@@ -811,7 +849,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     if (tag) chosenLines.set(line, tag[1]!);
     let tilde = selfToTilde(line, cardName).trim();
     // Mot de capacité (« Inspired — … », « Landfall — … ») : sans effet de jeu.
-    const abilityWord = /^\s*[A-Z][a-z]+(?: [a-z]+)* — (?=(?:When|Whenever|At)\b)/.exec(tilde);
+    // Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage would be dealt … ».
+    // « Revolt — » reste : la lecture de Narnam Renegade (statics.ts) s'appuie dessus.
+    const abilityWord = /^\s*(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=(?:When|Whenever|At|If)\b|~ )/.exec(tilde);
     if (abilityWord) tilde = tilde.slice(abilityWord[0].length);
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);
@@ -1032,6 +1072,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { opponentLostLife: NUMBER_WORDS_AND_DIGITS(lostLife[1]!)! };
         body = lostLife[2]!;
       }
+      // Mister Fantastic & co : « if you've cast a noncreature spell this turn, … » (vérifié au déclenchement et à la résolution, 603.4).
+      const castNon = /^if you've cast a noncreature spell this turn, (.+)$/i.exec(body);
+      if (castNon) {
+        ifState = { ...ifState, castNoncreature: true };
+        body = castNon[1]!;
+      }
       const selfCounters = /^if ~ has (\w+) or more (\+1\/\+1|-1\/-1|\w+) counters on it, (.+)$/i.exec(body);
       if (selfCounters && NUMBER_WORDS_AND_DIGITS(selfCounters[1]!) !== undefined) {
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
@@ -1165,6 +1211,7 @@ export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbil
 /** La capacité déclenchée d'un objet de la pile : celle de la carte source, ou celle qui lui a été donnée. */
 export function stackTrigger(data: CardData | undefined, ability: StackAbility): TriggeredAbility | undefined {
   if (ability.activated) return undefined;
+  if (ability.reflexive) return { text: ability.text, condition: { on: "reflexive" }, effects: ability.reflexive, ifUntapped: false, optional: false };
   if (ability.grantedText !== undefined) return parsePermanentAbilities(ability.grantedText, ability.sourceName).triggers[0];
   return abilitiesOf(data, ability.faceIndex).triggers[ability.index];
 }
@@ -1270,6 +1317,7 @@ export function conditionMatches(
         if (c.defender === "you" && attacked !== source.controllerId) return false;
         if (c.defender === "opponent" && !whoseMatches(g, "opponent", source.controllerId, attacked)) return false;
         if (c.defender === "monarch" && attacked !== g.monarch) return false;
+        if (c.defender === "moreLife" && !((g.players[attacked]?.life ?? 0) > (g.players[source.controllerId]?.life ?? 0))) return false;
       }
       if (c.keyword) {
         const attacker = g.cards[event.cardId];
@@ -1295,6 +1343,7 @@ export function conditionMatches(
       if (c.subtype && !sacrificedHasType(g, event, c.subtype)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "controlChanged":
+      if (c.on === "lostControl") return event.cardId === source.instanceId && event.previousControllerId !== undefined && event.previousControllerId === source.controllerId;
       return c.on === "controlledByNonOwner" && event.cardId === source.instanceId && g.cards[source.instanceId]?.ownerId !== event.controllerId;
     case "exploits":
       return c.on === "exploits" && event.cardId === source.instanceId;
@@ -1306,6 +1355,7 @@ export function conditionMatches(
       return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
     case "tapped": {
       if (c.on !== "tapped") return false;
+      if (c.self) return event.cardId === source.instanceId;
       const tapped = g.cards[event.cardId];
       if (!tapped || (c.types.length > 0 && !c.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLineOf(g, tapped))))) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
@@ -1336,6 +1386,8 @@ export function conditionMatches(
     }
     case "defeated":
       return c.on === "defeated" && event.cardId === source.instanceId;
+    case "lifeState":
+      return c.on === "lifeAtLeast" && event.cardId === source.instanceId;
     case "lore":
       return c.on === "chapter" && event.cardId === source.instanceId && c.chapters.some((n) => n > event.from && n <= event.to);
     case "draw":
@@ -1357,6 +1409,10 @@ export function conditionMatches(
       }
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     }
+    case "cycled":
+      if (c.on !== "cycled") return false;
+      if (c.self) return event.cardId === source.instanceId;
+      return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     default:
       return c.on === event.type && whoseMatches(g, c.whose, source.controllerId, event.playerId);
   }
@@ -1403,6 +1459,11 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
       return id !== controllerId && !p.hasConceded && !areTeammates(g, id, controllerId) && (p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0) >= ifState.opponentLostLife!;
     });
     if (!lost) return false;
+  }
+  if (ifState.castNoncreature) {
+    const player = g.players[controllerId];
+    const spells = player?.castHistory?.turn === g.turn.number ? player.castHistory.spells : [];
+    if (!spells.some((r) => !/\bCreature\b/.test(r.typeLine))) return false;
   }
   if (ifState.selfCounters && (g.cards[sourceId]?.counters[ifState.selfCounters.kind] ?? 0) < ifState.selfCounters.atLeast) return false;
   return true;

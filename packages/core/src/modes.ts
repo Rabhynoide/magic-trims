@@ -117,10 +117,11 @@ export interface Outcome {
  * blessures de commandant et les abandons. En table virtuelle, c'est une
  * indication : les joueurs restent maîtres de la partie.
  */
-export function evaluateOutcome(g: GameState): Outcome {
+/** `lifeIgnored` : Transcendence, le joueur ne perd pas pour avoir 0 point de vie ou moins. */
+export function evaluateOutcome(g: GameState, lifeIgnored?: (id: PlayerId) => boolean): Outcome {
   const eliminated: Record<PlayerId, string> = {};
   for (const id of g.turnOrder) {
-    const reason = eliminationReason(g, g.players[id]!);
+    const reason = eliminationReason(g, g.players[id]!, lifeIgnored?.(id) ?? false);
     if (reason) eliminated[id] = reason;
   }
   const alive = (id: PlayerId) => !(id in eliminated);
@@ -137,10 +138,10 @@ export function evaluateOutcome(g: GameState): Outcome {
   return { eliminated, winners };
 }
 
-export function eliminationReason(g: GameState, p: PlayerState): string | null {
+export function eliminationReason(g: GameState, p: PlayerState, lifeIgnored = false): string | null {
   if (p.lostReason) return p.lostReason;
   if (p.hasConceded) return "abandon";
-  if (p.life <= 0) return "points de vie";
+  if (p.life <= 0 && !lifeIgnored) return "points de vie";
   if (p.poison >= g.settings.poisonLimit) return "poison";
   if (Object.values(p.commanderDamage).some((d) => d >= g.settings.commanderDamageLimit)) {
     return "blessures de commandant";

@@ -6,9 +6,9 @@
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
-import { resolveReplacements, type Replacement } from "./replacement.js";
+import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
@@ -18,6 +18,12 @@ export type StaticAbility =
   | { kind: "noMaxHandSize" }
   /** « Your opponents can't gain life. » */
   | { kind: "opponentsCantGainLife" }
+  /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
+  | { kind: "noLoseAtZeroLife" }
+  /** Solemnity : « Players can't get counters. » */
+  | { kind: "playersNoCounters" }
+  /** Solemnity : « Counters can't be put on artifacts, creatures, enchantments, or lands. » */
+  | { kind: "noCountersOn"; types: string[] }
   /** Bloodletter of Aclazotz : « If an opponent would lose life during your turn, they lose twice that much life instead. » (614.1) */
   | { kind: "opponentsLoseDoubleLife" }
   /** Opposition Agent : vous contrôlez vos adversaires pendant leurs recherches ; ils exilent les cartes trouvées (jouables par vous, mana de toute couleur). */
@@ -27,7 +33,11 @@ export type StaticAbility =
    * attack or block unless you control three or more creatures ». Sans `attack` ni `block` : une phrase sans effet
    * (« This effect reduces only the amount of colored mana you pay »).
    */
-  | { kind: "combatDuty"; duty: typeof ALL_MUST_BLOCK | typeof MUST_BE_BLOCKED | typeof BLOCKS_EACH_COMBAT }
+  | { kind: "combatDuty"; duty: typeof ALL_MUST_BLOCK | typeof MUST_BE_BLOCKED | typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT }
+  /** Khârn the Betrayer : « If damage would be dealt to ~, prevent that damage and an opponent of your choice gains control of it. » */
+  | { kind: "preventSelfGiveControl" }
+  /** Khârn the Betrayer : « ~ attacks or blocks each combat if able » (508.1d et 509.1c). */
+  | { kind: "attacksOrBlocks" }
   | { kind: "restriction"; attack?: boolean; block?: boolean; unless?: { count: CountSpec; min: number } }
   /**
    * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
@@ -104,15 +114,18 @@ export type StaticAbility =
   /** Jeton Pilote : « This token crews Vehicles as though its power were 2 greater ». */
   | { kind: "crewBonus"; amount: number }
   /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
-  | { kind: "ptEquals"; count: CountSpec }
+  /** `only` : seulement la force (Dragon Man : « ~'s power is equal to … »), sinon force et endurance. */
+  | { kind: "ptEquals"; count: CountSpec; only?: "power" }
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
-  | { kind: "triggerDoubler"; entering?: boolean; subtype?: string }
+  | { kind: "triggerDoubler"; entering?: boolean; subtype?: string; legendaryCreature?: boolean }
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
   | { kind: "entersWithCounters"; counter: string; count: number | "X"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" }
+  /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
+  | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";
@@ -178,6 +191,8 @@ export type StaticAbility =
   | { kind: "preventCombatCreatures" }
   /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
   | { kind: "spellDamageBonus"; amount: number }
+  /** Artist's Talent : blessures non liées au combat infligées par une source que tu contrôles à un adversaire ou à son permanent, plus N. */
+  | { kind: "noncombatDamageBonus"; amount: number }
   /** « When there are nine or more incarnation counters on ~, exile it. » */
   | { kind: "exileAtCounters"; counter: string; count: number }
   | { kind: "playerShroud" }
@@ -198,7 +213,11 @@ export type StaticAbility =
    * autre chose (types, force et endurance de base, mots-clés, couleurs, nom).
    */
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
-  | { kind: "noLegendRule"; tokensOnly: boolean }
+  /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
+  | { kind: "uncounterable"; noncreature: boolean }
+  /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
+  | { kind: "exileInsteadOfGraveyard" }
+  | { kind: "noLegendRule"; tokensOnly: boolean; creaturesOnly?: boolean }
   /**
    * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
    * `yours` : « another creature you control » ; `keepOthers` : « except it has ~'s other abilities ».
@@ -265,7 +284,9 @@ export type CountSpec =
   /** « cards exiled with it » (Unlicensed Hearse) */
   | { kind: "exiledWith" }
   /** « the total mana value of noncreature artifacts you control » (Metalwork Colossus) */
-  | { kind: "manaValue"; filter: PermFilter };
+  | { kind: "manaValue"; filter: PermFilter }
+  /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
+  | { kind: "greatestManaValue"; permanents: PermFilter; graveyardNotTypes: string[] };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -538,10 +559,15 @@ function parseSpellClass(text: string): SpellClass | null {
 
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
 export function parseStaticLine(line: string): StaticAbility | null {
-  const l = line.replace(/^metalcraft — /i, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
+  // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
+  const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ )/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
+  // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
+  if ((m = /^each nonland card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[1]!.toLowerCase()]) {
+    return { kind: "grantEscape", count: NUMBER_WORDS[m[1]!.toLowerCase()]! };
+  }
   if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
     return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
   }
@@ -637,6 +663,11 @@ export function parseStaticLine(line: string): StaticAbility | null {
     return { kind: "attackTax", amount: parseInt(m[1]!, 10) };
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
+  if (/^players can't get counters$/i.test(l)) return { kind: "playersNoCounters" };
+  if (/^you don't lose the game for having 0 or less life$/i.test(l)) return { kind: "noLoseAtZeroLife" };
+  if ((m = /^counters can't be put on ((?:(?:artifacts|creatures|enchantments|lands|planeswalkers|battles)(?:, (?:or )?| or )?)+)$/i.exec(l))) {
+    return { kind: "noCountersOn", types: m[1]!.split(/, or |, | or /).map((t) => t.toLowerCase().replace(/s$/, "")) };
+  }
   if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
   if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
   if (/^if an opponent would lose life during your turn, they lose twice that much life instead$/i.test(l)) return { kind: "opponentsLoseDoubleLife" };
@@ -652,12 +683,21 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus (\d+) to that permanent or player instead$/i.exec(l))) {
     return { kind: "spellDamageBonus", amount: parseInt(m[1]!, 10) };
   }
+  if ((m = /^if a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i.exec(l))) {
+    return { kind: "noncombatDamageBonus", amount: parseInt(m[1]!, 10) };
+  }
   if ((m = /^when there are (\w+) or more (\w+) counters on ~, exile it$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
     if (Number.isFinite(n)) return { kind: "exileAtCounters", counter: m[2]!.toLowerCase(), count: n };
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
-  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens) you control$/i.exec(l))) return { kind: "noLegendRule", tokensOnly: m[1]!.toLowerCase() === "tokens" };
+  if (/^if ~ would be put into a graveyard from anywhere, exile it instead$/i.test(l)) return { kind: "exileInsteadOfGraveyard" };
+  if ((m = /^(noncreature )?spells you control can't be countered$/i.exec(l))) return { kind: "uncounterable", noncreature: !!m[1] };
+  // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
+  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures) you control$/i.exec(l))) {
+    const what = m[1]!.toLowerCase();
+    return { kind: "noLegendRule", tokensOnly: what === "tokens", ...(what === "creatures" ? { creaturesOnly: true } : {}) };
+  }
   if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control|a creature an opponent controls)(, except it has (?:~|[A-Z][\w-]*)'s other abilities|, except it's a vehicle artifact with crew (\d+) and it loses all other card types)?$/i.exec(l))) {
     return {
       kind: "enterAsCopy",
@@ -688,6 +728,11 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const count = parseCount(m[1]!);
     return count ? { kind: "ptEquals", count } : null;
   }
+  // Dragon Man : « ~'s power is equal to the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ».
+  if ((m = /^~'s power is equal to the greatest mana value among (.+ permanents you control) and non(creature|land|artifact|enchantment) cards in your graveyard$/i.exec(l))) {
+    const permanents = parsePermanentSubject(m[1]!);
+    if (permanents) return { kind: "ptEquals", only: "power", count: { kind: "greatestManaValue", permanents, graveyardNotTypes: [m[2]!.toLowerCase()] } };
+  }
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) for each (.+)$/i.exec(l))) {
     const count = parseCount(m[3]!);
     return count ? { kind: "selfPump", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), count } : null;
@@ -698,6 +743,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   if ((m = /^if a triggered ability of another (\w+) you control triggers, it triggers an additional time$/i.exec(l))) {
     return { kind: "triggerDoubler", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() };
+  }
+  // Annie Joins Up : « If a triggered ability of a legendary creature you control triggers, that ability triggers an additional time. »
+  if (/^if a triggered ability of a legendary creature you control triggers, that ability triggers an additional time$/i.test(l)) {
+    return { kind: "triggerDoubler", legendaryCreature: true };
   }
   if (/^if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", entering: true };
@@ -806,6 +855,9 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^all creatures able to block ~ do so$/i.test(l)) return { kind: "combatDuty", duty: ALL_MUST_BLOCK };
   if (/^~ must be blocked (?:each combat )?if able$/i.test(l)) return { kind: "combatDuty", duty: MUST_BE_BLOCKED };
   if (/^~ blocks each combat if able$/i.test(l)) return { kind: "combatDuty", duty: BLOCKS_EACH_COMBAT };
+  if (/^~ attacks each combat if able$/i.test(l)) return { kind: "combatDuty", duty: ATTACKS_EACH_COMBAT };
+  if (/^~ attacks or blocks each combat if able$/i.test(l)) return { kind: "attacksOrBlocks" };
+  if (/^if damage would be dealt to ~, prevent that damage and an opponent of your choice gains control of it$/i.test(l)) return { kind: "preventSelfGiveControl" };
   if ((m = /^(?:equipped|enchanted) creature (.+)$/i.exec(l))) {
     // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
     const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
@@ -1025,6 +1077,16 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       const powers = permanentsMatching(g, spec.filter, source).map((c) => creatureStats(g, c).power);
       return spec.total ? powers.reduce((a, b) => a + Math.max(0, b), 0) : Math.max(0, ...powers);
     }
+    case "greatestManaValue": {
+      // 202.3 : la valeur de mana d'un permanent (jeton copie compris) est celle de ses valeurs copiables ; un jeton sans coût vaut 0.
+      const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
+      const fromBattlefield = permanentsMatching(g, spec.permanents, source).map(mv);
+      const fromGraveyard = me.zones.graveyard
+        .map((id) => g.cards[id]!)
+        .filter((c) => !spec.graveyardNotTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")))
+        .map(mv);
+      return Math.max(0, ...fromBattlefield, ...fromGraveyard);
+    }
     case "manaValue":
       // Un jeton (sans coût de mana) vaut 0, comme une carte double se compte par sa face visible.
       return permanentsMatching(g, spec.filter, source).reduce((sum, c) => sum + (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)), 0);
@@ -1040,6 +1102,12 @@ export function grantedTo(g: GameState, card: CardInstance): { keywords: string[
 export function combatDuties(g: GameState, card: CardInstance): Set<string> {
   const out = new Set<string>();
   for (const s of staticsOf(g, card)) if (s.kind === "combatDuty") out.add(s.duty);
+  // Khârn : « ~ attacks or blocks each combat if able » : les deux obligations (lues ensemble par parsePermanentAbilities).
+  for (const s of staticsOf(g, card)) {
+    if (s.kind !== "attacksOrBlocks") continue;
+    out.add(ATTACKS_EACH_COMBAT);
+    out.add(BLOCKS_EACH_COMBAT);
+  }
   for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT) out.add(k);
   return out;
 }
@@ -1094,6 +1162,19 @@ function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"])
   return g.players[playerId]!.zones.battlefield.some((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === kind));
 }
 
+/** Un sort sur la pile ne peut pas être contré : son propre texte, un permanent de son contrôleur (Benevolent Geist) ou un effet du tour (Veil of Summer). */
+export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
+  const data = g.cardData[spell.cardId];
+  if (/can't be countered/i.test(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "")) return true;
+  const owner = g.players[spell.controllerId];
+  if (owner?.uncounterableTurn === g.turn.number) return true;
+  const creature = /\bCreature\b/.test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? "");
+  for (const id of owner?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "uncounterable" && (!s.noncreature || !creature)) return true;
+  }
+  return false;
+}
+
 /**
  * La règle des légendes s'applique-t-elle à ce permanent ? Non si son
  * contrôleur a Sakashima (tous ses permanents) ou Cadric (ses jetons).
@@ -1101,7 +1182,7 @@ function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"])
 export function legendRuleApplies(g: GameState, card: CardInstance): boolean {
   for (const id of g.players[card.controllerId]!.zones.battlefield) {
     for (const s of staticsOf(g, g.cards[id]!)) {
-      if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken)) return false;
+      if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken) && (!s.creaturesOnly || isCreature(g, card))) return false;
     }
   }
   return true;
@@ -1130,6 +1211,8 @@ export interface MorphCost {
   cost: string;
   /** Mégamorphe : un marqueur +1/+1 en plus (702.37b). */
   mega: boolean;
+  /** Déguisement (702.168) : comme le morph, et la créature face cachée a la garde {2}. */
+  disguise?: boolean;
   mana: string;
   life: number;
   /** « Discard a card » : une carte de la main à défausser. */
@@ -1138,14 +1221,15 @@ export interface MorphCost {
   reveal?: string;
 }
 
-/** « Morph {3}{U} », « Megamorph {4}{G} », « Morph—Pay 5 life », « Morph—Discard a card » : le coût, ou `null` si non lu. */
+/** « Morph {3}{U} », « Megamorph {4}{G} », « Morph—Pay 5 life », « Disguise {1}{U} » : le coût, ou `null` si non lu. */
 export function morphInfo(data: CardData | undefined, faceIndex = 0): MorphCost | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  const m = /^(Mega)?morph\s*(?:[—–-]\s*)?(.+?)\s*(?:\(|$)/im.exec(text);
+  const m = /^(Mega)?(morph|disguise)\s*(?:[—–-]\s*)?(.+?)\s*(?:\(|$)/im.exec(text);
   if (!m) return null;
-  const out: MorphCost = { cost: m[2]!, mega: !!m[1], mana: "", life: 0, discard: false };
+  const out: MorphCost = { cost: m[3]!, mega: !!m[1], mana: "", life: 0, discard: false, ...(/^disguise$/i.test(m[2]!) ? { disguise: true } : {}) };
+  if (out.mega && out.disguise) return null;
   const colors: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
-  for (const part of m[2]!.split(/,\s*/)) {
+  for (const part of m[3]!.split(/,\s*/)) {
     const p = part.trim();
     let x: RegExpExecArray | null;
     if (/^(?:\{[^}]+\})+$/.test(p)) out.mana += p;
@@ -1170,6 +1254,30 @@ export function suspendInfo(data: CardData | undefined, faceIndex = 0): { count:
 export function kickerCost(data: CardData | undefined, faceIndex = 0): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   return /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text)?.[1] ?? null;
+}
+
+/** « Flashback {2}{R} » (702.34) : le coût pour lancer la carte depuis le cimetière, ou `null`. */
+export function flashbackCost(data: CardData | undefined, faceIndex = 0): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Flashback ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
+}
+
+/** « Disturb {2}{U} » (702.146) : le coût pour lancer la face arrière depuis le cimetière, ou `null`. */
+export function disturbCost(data: CardData | undefined): string | null {
+  const text = data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "";
+  return data?.faces && data.faces.length > 1 ? (/^Disturb ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null) : null;
+}
+
+/** Underworld Breach : « Each nonland card in your graveyard has escape. The escape cost is … plus exile three other cards » : le nombre de cartes à exiler, ou `null`. */
+export function escapeGranted(g: GameState, playerId: PlayerId): number | null {
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    const c = g.cards[id]!;
+    if (c.faceDown) continue;
+    const text = g.cardData[c.cardId]?.faces?.[c.faceIndex]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "";
+    const m = /^Each nonland card in your graveyard has escape\. The escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard\./m.exec(text);
+    if (m) return NUMBER_WORDS[m[1]!.toLowerCase()] ?? null;
+  }
+  return null;
 }
 
 export function entersInstead(data: CardData | undefined, faceIndex: number): Extract<StaticAbility, { kind: "entersInstead" }> | undefined {
@@ -1298,6 +1406,30 @@ export function flashAllowed(g: GameState, playerId: PlayerId, typeLine: string)
 
 export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {
   return controls(g, playerId, "landsFromGraveyard");
+}
+
+/** Transcendence : ce joueur ne perd pas la partie pour avoir 0 point de vie ou moins. */
+export function noLoseAtZeroLife(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "noLoseAtZeroLife");
+}
+
+/** Solemnity : un permanent sur le champ de bataille empêche-t-il les joueurs de recevoir des marqueurs ? */
+export function playersCantGetCounters(g: GameState): boolean {
+  return g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "playersNoCounters"));
+}
+
+/** Solemnity : des marqueurs peuvent-ils être mis sur ce permanent (artefact, créature, enchantement, terrain) ? */
+export function countersForbiddenOn(g: GameState, card: CardInstance): boolean {
+  if (card.zone !== "battlefield") return false;
+  const types = cardTypeLine(g, card).split("—")[0]!;
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]!.zones.battlefield) {
+      for (const s of staticsOf(g, g.cards[id]!)) {
+        if (s.kind === "noCountersOn" && s.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(types))) return true;
+      }
+    }
+  }
+  return false;
 }
 
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
@@ -1525,6 +1657,17 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       });
     }
   }
+  // Artist's Talent : +N aux blessures non liées au combat qu'une source du contrôleur inflige à un adversaire ou à un permanent adverse.
+  if (!source.combat) {
+    const victim = target.player ?? target.card?.controllerId;
+    if (victim !== undefined && victim !== source.controllerId) {
+      for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
+        staticsOf(g, c).forEach((s, i) => {
+          if (s.kind === "noncombatDamageBonus") add(`noncombatDamageBonus:${c.instanceId}:${i}`, `${nm(g, c)} : +${s.amount} blessures`, (n) => n + s.amount);
+        });
+      }
+    }
+  }
   // Statecraft : rien de ce qu'inflige une créature (ou qu'on lui inflige) en combat.
   if (source.combat) {
     const protects = (playerId: PlayerId) => controls(g, playerId, "preventCombatCreatures");
@@ -1566,6 +1709,18 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     }
     staticsOf(g, tc).forEach((s, i) => {
       if (s.kind === "doubleDamage" && s.self) add(`doubleDamageSelf:${tc.instanceId}:${i}`, `${nm(g, tc)} : blessures doublées`, (n) => n * 2);
+      // Khârn : les blessures sont prévenues et un adversaire choisi par son contrôleur en prend le contrôle (appliqué par le moteur juste après).
+      if (s.kind === "preventSelfGiveControl") {
+        add(`preventSelfGiveControl:${tc.instanceId}:${i}`, `${nm(g, tc)} : prévient les blessures et change de contrôleur`, () => 0, () => {
+          const foes = g.turnOrder.filter((id) => id !== tc.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, tc.controllerId));
+          if (foes.length === 0) return;
+          const chosen =
+            foes.length === 1
+              ? foes[0]!
+              : askReplacementChoice(tc.controllerId, `Quel adversaire prend le contrôle de ${nm(g, tc)} ?`, foes.map((id) => ({ id, label: g.players[id]!.name })), foes[0]!);
+          tc.betrayedTo = chosen;
+        });
+      }
     });
   }
   // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.

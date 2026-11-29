@@ -14,7 +14,8 @@ import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf } from "./modes.js";
 import { applyAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { crewCost, crewPower, hasNoMaxHandSize } from "./statics.js";
+import { attackTaxPerCreature, combatDuties, crewCost, crewPower, hasNoMaxHandSize } from "./statics.js";
+import { ATTACKS_EACH_COMBAT } from "./text.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
 /** La prochaine action du bot, ou `null` s'il n'a rien à faire pour l'instant. */
@@ -34,6 +35,10 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   // Ordre des effets de remplacement : le bot prend l'ordre le plus favorable pour lui.
   if (g.replacementChoice?.playerId === botId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
   if (g.replacementChoice) return null;
+
+  // Mana « any combination » : le bot prend la première couleur permise.
+  if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
+  if (g.pendingMana) return null;
 
   // Règle des légendes : le bot garde le plus récent.
   const legend = g.legendChoices?.find((c) => c.playerId === botId);
@@ -130,7 +135,15 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),
     ];
     const targets = specs.map((spec) => candidates.find((t) => isLegalTarget(g, spec, t, botId, waiting.instanceId)));
-    if (targets.every((t) => t)) return { type: "chooseTargets", cardId: waiting.instanceId, targets: targets as Target[] };
+    // Les cibles facultatives qui manquent ne bloquent pas (« up to », « any number of » : le bot n'en choisit aucune de plus).
+    const picked: Target[] = [];
+    let ok = true;
+    for (const [i, spec] of specs.entries()) {
+      const t = targets[i];
+      if (t && !spec.anyNumber && !(spec.distinct && picked.some((p) => p.kind === t.kind && p.id === t.id))) picked.push(t);
+      else if (!spec.upTo && !spec.anyNumber) ok = false;
+    }
+    if (ok) return { type: "chooseTargets", cardId: waiting.instanceId, targets: picked };
   }
 
   // Ses copies de sorts dont il peut changer les cibles : il garde les mêmes.
@@ -254,6 +267,12 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
     if (existing) {
       if (card.goadedBy.includes(existing.defender) && !card.goadedBy.includes(defender)) existing.defender = defender;
     } else chosen.push({ cardId: card.instanceId, defender });
+  }
+  // « Attacks each combat if able » (Khârn) : vers un adversaire sans taxe d'attaque.
+  for (const card of attackersOf(g, botId)) {
+    if (!combatDuties(g, card).has(ATTACKS_EACH_COMBAT) || chosen.some((a) => a.cardId === card.instanceId)) continue;
+    const defender = foes.find((f) => !cantAttackPlayer(g, card, f) && attackTaxPerCreature(g, f) === 0);
+    if (defender) chosen.push({ cardId: card.instanceId, defender });
   }
   return chosen;
 }

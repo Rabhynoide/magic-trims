@@ -92,6 +92,8 @@ export type GameAction =
       sacrifice?: CardInstanceId;
       /** Le permanent engagé pour un coût supplémentaire (« As an additional cost… tap an untapped Vampire you control »). */
       tapCost?: CardInstanceId;
+      /** Escalade (702.120) : les créatures engagées pour le coût, une par mode choisi au-delà du premier (« Escalate—Tap an untapped creature you control »). */
+      escalateTap?: CardInstanceId[];
       /** Saga avec lecture anticipée (« Read ahead ») : le chapitre de départ. */
       chapter?: number;
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
@@ -110,6 +112,14 @@ export type GameAction =
       kicked?: boolean;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
+      /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
+      convoke?: CardInstanceId[];
+      /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */
+      graveyardCast?: "flashback" | "disturb" | "escape" | "discard";
+      /** « You may cast this card from your graveyard by discarding a card in addition to paying its other costs » (Dragon Man) : la carte de la main défaussée. */
+      discardCost?: CardInstanceId;
+      /** Échappée : les autres cartes du cimetière exilées pour le coût. */
+      escapeExile?: CardInstanceId[];
       /**
        * Règles 601.2g-h : les sources de mana que le joueur engage pour payer. Sans cette liste,
        * le moteur engage lui-même ce qui manque ; avec elle, rien n'est ajouté (le surplus reste en réserve).
@@ -151,6 +161,8 @@ export type GameAction =
       tap?: CardInstanceId[];
       /** La couleur pour « Add one mana of any color ». */
       color?: ManaType;
+      /** La valeur de X quand le coût de mana de la capacité en contient (Shark Typhoon : « Cycling {X}{1}{U} »). */
+      x?: number;
     }
   /** Répond à une capacité facultative (« you may ») sur la pile ; `choice` : le permanent choisi (sacrifice). */
   /** `x` : la valeur payée pour « you may pay {X} » (Well of Lost Dreams). */
@@ -161,7 +173,8 @@ export type GameAction =
   /** Les modes choisis d'un sort ou d'une capacité modale (index dans l'ordre imprimé). */
   | { type: "chooseModes"; cardId: CardInstanceId; modes: number[] }
   /** Regard : les cartes gardées au-dessus (dans l'ordre, la première en haut) et celles mises au-dessous. */
-  | { type: "scry"; cardId: CardInstanceId; top: CardInstanceId[]; bottom: CardInstanceId[] }
+  /** `shuffle` : Ponder, « You may shuffle » (après avoir rangé les cartes). */
+  | { type: "scry"; cardId: CardInstanceId; top: CardInstanceId[]; bottom: CardInstanceId[]; shuffle?: boolean }
   /**
    * Règle 603.3b : l'ordre dans lequel les capacités déclenchées simultanées du joueur se résolvent
    * (la première de la liste se résout en premier, donc se met sur la pile en dernier).
@@ -169,6 +182,8 @@ export type GameAction =
   | { type: "orderTriggers"; ids: CardInstanceId[] }
   /** Règle 704.5j : le permanent légendaire que le joueur garde (les autres de même nom vont au cimetière). */
   | { type: "keepLegend"; cardId: CardInstanceId }
+  /** Répond à « add N mana in any combination of colors » : la liste des N mana choisis. */
+  | { type: "chooseMana"; mana: ManaType[] }
   /** Règle 616.1 : l'effet de remplacement que le joueur concerné applique en premier. */
   | { type: "chooseReplacement"; optionId: string }
   /** Règles 903.9a-b : le propriétaire met (ou non) son commandant dans la zone de commandement. */

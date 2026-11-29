@@ -1,3 +1,4 @@
+import { DISGUISE_IMAGE } from "../disguise-image";
 import type { CardView, GameView } from "@magic-trims/core";
 import { cardData, cardImage, cardName, creaturePT, supportHint, supportOf } from "../cards";
 import { ui } from "../ui-store";
@@ -23,7 +24,8 @@ export function Card(props: {
   combat?: { kind: "attacking" | "blocking"; label: string };
 }) {
   const { view, card } = props;
-  const img = cardImage(view, card, props.size === "medium" ? "normal" : "small");
+  // Créature face cachée par déguisement, vue par les autres joueurs : la carte de rappel (parade {2} publique).
+  const img = card.hidden && card.disguise ? DISGUISE_IMAGE : cardImage(view, card, props.size === "medium" ? "normal" : "small");
   const name = cardName(view, card);
   const counters = Object.entries(card.counters);
   const id = card.instanceId;
@@ -100,7 +102,8 @@ export function Card(props: {
           </div>
         )}
         {(() => {
-          const pt = creaturePT(view, card);
+          // Face cachée vue de l'extérieur : force et endurance publiques (2/2 de base).
+          const pt = card.hidden && card.faceDownStats ? { ...card.faceDownStats, base: card.faceDownStats.power === 2 && card.faceDownStats.toughness === 2, printed: { power: "2", toughness: "2" } } : creaturePT(view, card);
           if (!pt) return null;
           const damage = card.damage ?? 0;
           const toughness = pt.toughness - damage;
