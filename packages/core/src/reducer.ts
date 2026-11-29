@@ -354,7 +354,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (g.combat.attackersDeclared) throw new ActionError("Les attaquants sont déjà déclarés.");
     assertStackEmpty(g);
     const seen = new Set<CardInstanceId>();
-    for (const { cardId, defender } of attackers) {
+    for (const { cardId, defender, permanent } of attackers) {
       const card = getCard(g, cardId);
       const name = cardName(g, card);
       if (seen.has(cardId)) throw new ActionError(`${name} est déclaré deux fois.`);
@@ -372,6 +372,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       const target = getPlayer(g, defender);
       if (target.hasConceded) throw new ActionError(`${target.name} a abandonné.`);
       if (isActivePlayer(g, defender)) throw new ActionError("On n'attaque pas son propre camp.");
+      if (permanent) {
+        const pw = g.cards[permanent];
+        if (!pw || pw.zone !== "battlefield") throw new ActionError("Cette cible d'attaque n'est plus sur le champ de bataille.");
+        const owner = permanentDefender(g, pw);
+        if (owner === null) throw new ActionError(`${cardName(g, pw)} n'est ni un planeswalker ni une bataille : on ne peut pas l'attaquer.`);
+        if (owner !== defender) throw new ActionError(`${cardName(g, pw)} est défendu(e) par ${getPlayer(g, owner).name}.`);
+      }
       const forbidden = cantAttackPlayer(g, card, defender);
       if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
     }
@@ -405,8 +412,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     const combat = g.combat;
     combat.attackersDeclared = true;
-    for (const { cardId, defender } of attackers) {
+    combat.attackTargets ??= {};
+    for (const { cardId, defender, permanent } of attackers) {
       combat.attackers[cardId] = defender;
+      if (permanent) combat.attackTargets[cardId] = permanent;
       const card = g.cards[cardId]!;
       if (!hasKeyword(g, card, "Vigilance")) tapCard(g, card);
       emit(g, { type: "attacks", cardId });
@@ -416,12 +425,34 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       return;
     }
     emit(g, { type: "attackDeclared", playerId: actor.id, attackers: Object.fromEntries(attackers.map((a) => [a.cardId, a.defender])) });
-    const byDefender = new Map<PlayerId, string[]>();
-    for (const { cardId, defender } of attackers) {
-      byDefender.set(defender, [...(byDefender.get(defender) ?? []), cardName(g, g.cards[cardId]!)]);
+    const byDefender = new Map<string, string[]>();
+    for (const { cardId, defender, permanent } of attackers) {
+      const who = permanent ? `${cardName(g, g.cards[permanent]!)} (${g.players[defender]!.name})` : g.players[defender]!.name;
+      byDefender.set(who, [...(byDefender.get(who) ?? []), cardName(g, g.cards[cardId]!)]);
     }
-    const parts = [...byDefender].map(([d, list]) => `${g.players[d]!.name} avec ${list.join(", ")}`);
+    const parts = [...byDefender].map(([who, list]) => `${who} avec ${list.join(", ")}`);
     log(g, actor.id, `${actor.name} attaque ${parts.join(" ; ")}.`);
+  },
+
+  assignCombatDamage(g, actor, { attackerId, blockers, defender = 0 }) {
+    const combat = g.combat;
+    if (!combat || g.turn.step !== "combatDamage" || !combat.damagePending?.includes(attackerId)) {
+      throw new ActionError("Aucune répartition de blessures n'est attendue pour cette créature.");
+    }
+    const attacker = getCard(g, attackerId);
+    if (!isActivePlayer(g, actor.id)) throw new ActionError("Seul l'attaquant répartit les blessures de ses créatures.");
+    const error = damageSplitError(g, attackerId, { blockers, defender });
+    if (error) throw new ActionError(error);
+    (combat.damageSplit ??= {})[attackerId] = { blockers: { ...blockers }, defender };
+    const parts = Object.entries(blockers).filter(([, n]) => n > 0).map(([b, n]) => `${n} à ${cardName(g, g.cards[b]!)}`);
+    if (defender > 0) parts.push(`${defender} au joueur ou permanent attaqué`);
+    log(g, actor.id, `${actor.name} répartit les blessures de ${cardName(g, attacker)} : ${parts.join(", ")}.`);
+    combat.damagePending = combat.damagePending.filter((id) => id !== attackerId);
+    (combat.damageConfirmed ??= []).push(attackerId);
+    if (combat.damagePending.length === 0) {
+      delete combat.damagePending;
+      continueCombatDamage(g);
+    }
   },
 
   declareBlockers(g, actor, { blocks }) {
@@ -544,7 +575,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, alternative, chapter, evoke, evokeExile, chosenType, modes, improvise }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -561,10 +592,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       throw new ActionError("Lance un sort de ta main ou ton commandant depuis la zone de commandement.");
     }
     if ((permission?.free || permission?.foretell) && (evoke || alternative)) throw new ActionError("Ce sort se lance sans payer son coût : pas d'évocation ni de coût alternatif.");
-    const faceIndex = face ?? 0;
+    const faceIndex = permission?.castFace ?? face ?? 0;
     const data = g.cardData[card.cardId]!;
     const faceData = data.faces?.[faceIndex];
-    if (face !== undefined && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
+    if ((face !== undefined || permission?.castFace !== undefined) && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
     const typeLine = faceData?.typeLine ?? data.typeLine;
     if (/\bLand\b/.test(typeLine)) throw new ActionError("Un terrain se joue, il ne se lance pas.");
     const fast = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (g.settings.enforceRules && flashAllowed(g, actor.id, typeLine));
@@ -711,6 +742,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const what = chooseTypeOf(data, faceIndex);
     const chosenOne = what ? checkChosenType(what, chosenType, chooseOptionsOf(data, faceIndex)) : undefined;
     if (chosenOne) cast.chosenType = chosenOne;
+    // Bataille : son contrôleur choisit l'adversaire qui la protège (règle 310.4).
+    if (/\bBattle\b/.test(typeLine)) {
+      const foes = g.turnOrder.filter((id) => id !== actor.id && !g.players[id]!.hasConceded);
+      if (protector !== undefined && !foes.includes(protector)) throw new ActionError("Le protecteur d'une bataille est un de tes adversaires.");
+      if (protector !== undefined) cast.protectorId = protector;
+    }
     // Lecture anticipée : le chapitre de départ (1 par défaut).
     const chapters = sagaChapters(data, faceIndex);
     if (chapter !== undefined && chapters > 0 && /\bRead ahead\b/i.test(faceData?.oracleText ?? data.oracleText)) {
@@ -1356,6 +1393,20 @@ export function moveCardTo(
       card.counters["loyauté"] = loyalty;
       card.hasLoyalty = true;
     }
+    // Une bataille arrive avec ses marqueurs de défense ; son contrôleur lui donne pour protecteur l'adversaire suivant dans l'ordre du tour.
+    const defense = parseInt(data?.faces?.[card.faceIndex]?.defense ?? data?.defense ?? "", 10);
+    if (!card.faceDown && Number.isFinite(defense) && /\bBattle\b/.test(currentTypeLine(g, card))) {
+      card.counters["défense"] = defense;
+      card.hasDefense = true;
+      // Le protecteur choisi en lançant la bataille ; sans choix (posée par un effet), l'adversaire suivant dans l'ordre du tour.
+      const first = Math.max(0, g.turnOrder.indexOf(card.controllerId));
+      const foes = [...g.turnOrder.slice(first + 1), ...g.turnOrder.slice(0, first)].filter((id) => id !== card.controllerId && !g.players[id]!.hasConceded);
+      const protector = card.protectorId && foes.includes(card.protectorId) ? card.protectorId : foes[0];
+      if (protector) {
+        card.protectorId = protector;
+        log(g, null, `${g.players[protector]!.name} protège ${cardName(g, card)}.`);
+      } else delete card.protectorId;
+    }
     // Une saga arrive avec un marqueur de savoir (ou au chapitre choisi avec la lecture anticipée).
     if (!card.faceDown && g.settings.enforceRules && sagaChapters(data, card.faceIndex) > 0) {
       const start = card.chapter ?? 1;
@@ -1406,6 +1457,8 @@ export function moveCardTo(
     }
     delete card.summoningSick;
     delete card.hasLoyalty;
+    delete card.hasDefense;
+    delete card.protectorId;
     delete card.damage;
     delete card.deathtouched;
     delete card.ptBoost;
@@ -1421,7 +1474,7 @@ export function moveCardTo(
     delete card.modesChosen;
     delete card.controlReturnsTo;
     if (g.combat) {
-      delete g.combat.attackers[card.instanceId];
+      removeAttacker(g.combat, card.instanceId);
       delete g.combat.blockers[card.instanceId];
     }
     card.tapped = false;
@@ -2104,6 +2157,7 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
   if (!card || card.zone !== "battlefield") return 0;
   if (useShield(g, card)) return 0;
   if (card.hasLoyalty) card.counters["loyauté"] = Math.max(0, (card.counters["loyauté"] ?? 0) - amount);
+  if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
   if (isCreature(g, card)) card.damage = (card.damage ?? 0) + amount;
   emit(g, { type: "damaged", cardId: card.instanceId, amount });
   log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${cardName(g, card)}.`);
@@ -2128,7 +2182,7 @@ function useRegeneration(g: GameState, card: CardInstance): boolean {
   delete card.deathtouched;
   card.tapped = true;
   if (g.combat) {
-    delete g.combat.attackers[card.instanceId];
+    removeAttacker(g.combat, card.instanceId);
     delete g.combat.blockers[card.instanceId];
   }
   log(g, null, `${cardName(g, card)} se régénère.`);
@@ -4560,7 +4614,7 @@ function setController(g: GameState, card: CardInstance, playerId: PlayerId): vo
   card.controllerId = playerId;
   card.summoningSick = true;
   if (g.combat) {
-    delete g.combat.attackers[card.instanceId];
+    removeAttacker(g.combat, card.instanceId);
     delete g.combat.blockers[card.instanceId];
   }
   g.players[playerId]!.zones.battlefield.push(card.instanceId);
@@ -4685,7 +4739,7 @@ function phaseOut(g: GameState, cards: CardInstance[]): void {
     else delete c.phasedOutIndirectly;
     // Une créature hors phase est retirée du combat (règle 506.4).
     if (g.combat) {
-      delete g.combat.attackers[c.instanceId];
+      removeAttacker(g.combat, c.instanceId);
       delete g.combat.blockers[c.instanceId];
       g.combat.blocked = g.combat.blocked.filter((id) => id !== c.instanceId);
     }
@@ -5301,6 +5355,11 @@ function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, 
       logWaitingBlockers(g);
       return;
     }
+    if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
+      if (first) throw new ActionError("En attente de la répartition des blessures de combat.");
+      log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+      return;
+    }
     if (!(first && resumed) && openResponseWindow(g, request)) {
       if (!first) log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
       return;
@@ -5349,6 +5408,10 @@ function advanceTo(g: GameState, target: TurnStep): TurnStep {
       if (start === "declareBlockers") {
         throw new ActionError(`En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
       }
+      break;
+    }
+    if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
+      if (start === "combatDamage") throw new ActionError("En attente de la répartition des blessures de combat.");
       break;
     }
     enterStep(g, followingStep(g));
@@ -5413,11 +5476,72 @@ function markBlocksDeclared(g: GameState, playerId: PlayerId): void {
 }
 
 function newCombat(): CombatState {
-  return { attackersDeclared: false, attackers: {}, blockers: {}, blocked: [], blocksDeclared: [] };
+  return { attackersDeclared: false, attackers: {}, attackTargets: {}, blockers: {}, blocked: [], blocksDeclared: [] };
+}
+
+/** Une créature cesse d'attaquer (et de viser un planeswalker ou une bataille). */
+function removeAttacker(combat: CombatState, id: CardInstanceId): void {
+  delete combat.attackers[id];
+  delete combat.attackTargets?.[id];
+}
+
+/** Le joueur qui défend un permanent attaqué : le contrôleur d'un planeswalker, le protecteur d'une bataille. */
+function permanentDefender(g: GameState, target: CardInstance): PlayerId | null {
+  const type = currentTypeLine(g, target);
+  if (/\bBattle\b/.test(type)) return target.protectorId ?? null;
+  if (/\bPlaneswalker\b/.test(type)) return target.controllerId;
+  return null;
 }
 
 function onBattlefield(g: GameState, id: CardInstanceId): boolean {
   return g.cards[id]?.zone === "battlefield";
+}
+
+function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInstanceId[] {
+  return Object.entries(g.combat?.blockers ?? {})
+    .filter(([blocker, attacker]) => attacker === attackerId && onBattlefield(g, blocker))
+    .map(([blocker]) => blocker);
+}
+
+/** Répartition proposée : le létal à chaque bloqueur dans l'ordre de déclaration, le reste au dernier (ou au joueur attaqué avec le piétinement). */
+function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number } {
+  const attacker = g.cards[attackerId]!;
+  const power = Math.max(0, creatureStats(g, attacker).power);
+  const trample = hasKeyword(g, attacker, "Trample");
+  const deathtouch = hasKeyword(g, attacker, "Deathtouch");
+  const blockers = blockersOfAttacker(g, attackerId);
+  const split: Record<CardInstanceId, number> = {};
+  let left = power;
+  blockers.forEach((b, i) => {
+    const last = i === blockers.length - 1;
+    const amount = last && !trample ? left : Math.min(left, lethalDamage(g, g.cards[b]!, deathtouch));
+    split[b] = amount;
+    left -= amount;
+  });
+  return { blockers: split, defender: trample ? left : 0 };
+}
+
+/** Pourquoi cette répartition est refusée (null si elle est valide) : règle 510.1c, sans ordre des bloqueurs. */
+function damageSplitError(g: GameState, attackerId: CardInstanceId, split: { blockers: Record<CardInstanceId, number>; defender: number }): string | null {
+  const attacker = g.cards[attackerId]!;
+  const power = Math.max(0, creatureStats(g, attacker).power);
+  const live = blockersOfAttacker(g, attackerId);
+  const entries = Object.entries(split.blockers);
+  if (entries.some(([b, n]) => !live.includes(b) || !Number.isInteger(n) || n < 0) || !Number.isInteger(split.defender) || split.defender < 0) {
+    return "Répartition invalide : seuls les bloqueurs de cet attaquant reçoivent des nombres entiers positifs.";
+  }
+  const total = entries.reduce((sum, [, n]) => sum + n, 0) + split.defender;
+  if (total !== power) return `Il faut répartir exactement ${power} blessure${power > 1 ? "s" : ""} (${total} réparties).`;
+  if (split.defender > 0) {
+    if (!hasKeyword(g, attacker, "Trample")) return `${cardName(g, attacker)} n'a pas le piétinement : tout va aux bloqueurs.`;
+    const deathtouch = hasKeyword(g, attacker, "Deathtouch");
+    for (const b of live) {
+      if ((split.blockers[b] ?? 0) < lethalDamage(g, g.cards[b]!, deathtouch)) {
+        return `Piétinement : il faut assigner des blessures mortelles à ${cardName(g, g.cards[b]!)} avant d'en envoyer au joueur.`;
+      }
+    }
+  }
+  return null;
 }
 
 /**
@@ -5429,19 +5553,68 @@ function dealCombatDamage(g: GameState): void {
   if (!combat) return;
   const attackers = Object.keys(combat.attackers).filter((id) => onBattlefield(g, id));
   if (attackers.length === 0) return;
-  const blockersOf = (attackerId: CardInstanceId) =>
-    Object.entries(combat.blockers)
-      .filter(([blocker, attacker]) => attacker === attackerId && onBattlefield(g, blocker))
-      .map(([blocker]) => blocker);
-  const kw = (id: CardInstanceId, k: Parameters<typeof hasKeyword>[2]) => hasKeyword(g, g.cards[id]!, k);
-  const firstStriker = (id: CardInstanceId) => kw(id, "First strike") || kw(id, "Double strike");
+  const firstStriker = (id: CardInstanceId) => hasKeyword(g, g.cards[id]!, "First strike") || hasKeyword(g, g.cards[id]!, "Double strike");
   const participants = [...attackers, ...Object.keys(combat.blockers).filter((id) => onBattlefield(g, id))];
   const passes: ("first" | "regular")[] = participants.some(firstStriker) ? ["first", "regular"] : ["regular"];
+  combat.damagePasses = passes;
+  combat.damagePassTotal = passes.length;
+  delete combat.damagePending;
+  delete combat.damageConfirmed;
+  continueCombatDamage(g);
+}
 
-  for (const pass of passes) {
-    const strikes = (id: CardInstanceId) =>
-      onBattlefield(g, id) &&
-      (pass === "first" ? firstStriker(id) : !firstStriker(id) || kw(id, "Double strike") || passes.length === 1);
+/** La créature inflige-t-elle des blessures de combat pendant ce passage ? */
+function strikesInPass(g: GameState, id: CardInstanceId, pass: "first" | "regular", total: number): boolean {
+  const kw = (k: Parameters<typeof hasKeyword>[2]) => hasKeyword(g, g.cards[id]!, k);
+  const firstStriker = kw("First strike") || kw("Double strike");
+  return onBattlefield(g, id) && (pass === "first" ? firstStriker : !firstStriker || kw("Double strike") || total === 1);
+}
+
+/** Cet attaquant doit-il répartir ses blessures lui-même (plusieurs bloqueurs, ou piétinement) ? */
+function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "first" | "regular", total: number): boolean {
+  const combat = g.combat!;
+  if (!combat.blocked.includes(attackerId) || !strikesInPass(g, attackerId, pass, total)) return false;
+  if (creatureStats(g, g.cards[attackerId]!).power <= 0) return false;
+  const live = blockersOfAttacker(g, attackerId).length;
+  return live > 1 || (live > 0 && hasKeyword(g, g.cards[attackerId]!, "Trample"));
+}
+
+/**
+ * Enchaîne les passages de blessures. S'arrête quand un attaquant doit répartir ses blessures
+ * (règle 510.1c) : `damagePending` liste ces attaquants, avec la répartition proposée dans `damageSplit`.
+ */
+function continueCombatDamage(g: GameState): void {
+  const combat = g.combat;
+  if (!combat) return;
+  while (combat.damagePasses && combat.damagePasses.length > 0) {
+    const pass = combat.damagePasses[0]!;
+    const total = combat.damagePassTotal ?? 1;
+    if (g.settings.enforceRules) {
+      const needing = Object.keys(combat.attackers).filter(
+        (a) => onBattlefield(g, a) && !(combat.damageConfirmed ?? []).includes(a) && needsDamageAssignment(g, a, pass, total),
+      );
+      if (needing.length > 0) {
+        combat.damagePending = needing;
+        for (const a of needing) (combat.damageSplit ??= {})[a] = defaultDamageSplit(g, a);
+        log(g, null, `Répartition des blessures de ${names(needing.map((a) => g.players[g.cards[a]!.controllerId]!).filter((p, i, all) => all.indexOf(p) === i))} : ${needing.map((a) => cardName(g, g.cards[a]!)).join(", ")}.`);
+        return;
+      }
+    }
+    runDamagePass(g, pass, total);
+    combat.damagePasses.shift();
+    delete combat.damageConfirmed;
+  }
+  delete combat.damagePasses;
+  delete combat.damagePassTotal;
+}
+
+function runDamagePass(g: GameState, pass: "first" | "regular", total: number): void {
+  const combat = g.combat!;
+  const attackers = Object.keys(combat.attackers).filter((id) => onBattlefield(g, id));
+  const blockersOf = (attackerId: CardInstanceId) => blockersOfAttacker(g, attackerId);
+  const strikes = (id: CardInstanceId) => strikesInPass(g, id, pass, total);
+  const kw = (id: CardInstanceId, k: Parameters<typeof hasKeyword>[2]) => hasKeyword(g, g.cards[id]!, k);
+  {
     type Hit = { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number };
     const hits: Hit[] = [];
     for (const a of attackers) {
@@ -5450,21 +5623,26 @@ function dealCombatDamage(g: GameState): void {
       if (power <= 0) continue;
       const trample = kw(a, "Trample");
       const defender = combat.attackers[a]!;
+      // Attaque d'un planeswalker ou d'une bataille : les blessures vont à ce permanent (rien s'il a quitté le champ de bataille).
+      const targetId = combat.attackTargets?.[a];
+      const toDefender = (amount: number): Hit | null =>
+        targetId ? (onBattlefield(g, targetId) ? { source: a, card: targetId, amount } : null) : { source: a, player: defender, amount };
       if (!combat.blocked.includes(a)) {
-        hits.push({ source: a, player: defender, amount: power });
+        const hit = toDefender(power);
+        if (hit) hits.push(hit);
         continue;
       }
-      const blockers = blockersOf(a);
-      let left = power;
-      blockers.forEach((b, i) => {
-        if (left <= 0) return;
-        const last = i === blockers.length - 1;
-        const lethal = lethalDamage(g, g.cards[b]!, kw(a, "Deathtouch"));
-        const amount = last && !trample ? left : Math.min(left, lethal);
+      // Répartition choisie par l'attaquant si elle est encore valide (puissance, bloqueurs), sinon la proposée.
+      const chosen = combat.damageSplit?.[a];
+      const split = chosen && !damageSplitError(g, a, chosen) ? chosen : defaultDamageSplit(g, a);
+      for (const b of blockersOf(a)) {
+        const amount = split.blockers[b] ?? 0;
         if (amount > 0) hits.push({ source: a, card: b, amount });
-        left -= amount;
-      });
-      if (trample && left > 0) hits.push({ source: a, player: defender, amount: left });
+      }
+      if (split.defender > 0) {
+        const hit = toDefender(split.defender);
+        if (hit) hits.push(hit);
+      }
     }
     for (const [b, a] of Object.entries(combat.blockers)) {
       if (!strikes(b) || !onBattlefield(g, a)) continue;
@@ -5499,10 +5677,15 @@ function applyCombatHit(
   hit = { ...hit, amount: modified };
   if (hit.card) {
     const target = g.cards[hit.card]!;
-    if (infect || hasKeyword(g, source, "Wither")) {
-      target.counters["-1/-1"] = (target.counters["-1/-1"] ?? 0) + hit.amount;
-    } else {
-      target.damage = (target.damage ?? 0) + hit.amount;
+    // Planeswalker : les blessures retirent des marqueurs de loyauté ; bataille : des marqueurs de défense.
+    if (target.hasLoyalty) target.counters["loyauté"] = Math.max(0, (target.counters["loyauté"] ?? 0) - hit.amount);
+    if (target.hasDefense) target.counters["défense"] = Math.max(0, (target.counters["défense"] ?? 0) - hit.amount);
+    if (isCreature(g, target) || (!target.hasLoyalty && !target.hasDefense)) {
+      if (infect || hasKeyword(g, source, "Wither")) {
+        target.counters["-1/-1"] = (target.counters["-1/-1"] ?? 0) + hit.amount;
+      } else {
+        target.damage = (target.damage ?? 0) + hit.amount;
+      }
     }
     if (hasKeyword(g, source, "Deathtouch")) target.deathtouched = true;
     emit(g, { type: "damaged", cardId: target.instanceId, amount: hit.amount });
@@ -5563,7 +5746,7 @@ function leaveGame(g: GameState, leaving: PlayerState[]): void {
     }
     if (g.combat) {
       for (const [id, defender] of Object.entries(g.combat.attackers)) {
-        if (ids.has(defender)) delete g.combat.attackers[id];
+        if (ids.has(defender)) removeAttacker(g.combat, id);
       }
     }
   }
@@ -5678,6 +5861,23 @@ function checkStateBasedActions(g: GameState): void {
           const name = cardName(g, card);
           moveCardTo(g, card.instanceId, "graveyard", "top");
           log(g, null, `${name} n'a plus de loyauté et va au cimetière.`);
+        }
+      }
+      // Bataille sans marqueur de défense : vaincue, elle va au cimetière.
+      for (const card of Object.values(g.cards)) {
+        if (card.zone === "battlefield" && card.hasDefense && (card.counters["défense"] ?? 0) <= 0 && /\bBattle\b/.test(currentTypeLine(g, card))) {
+          const name = cardName(g, card);
+          const data = g.cardData[card.cardId];
+          const controller = card.controllerId;
+          if (/\bSiege\b/.test(currentTypeLine(g, card)) && data?.faces?.[1]) {
+            // Siège vaincu (règle 310.11b) : exilé, puis son contrôleur peut le lancer transformé sans payer son coût.
+            moveCardTo(g, card.instanceId, "exile", "top");
+            card.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: `${name} vaincue`, caster: controller, castFace: 1 };
+            log(g, null, `${name} est vaincue : exilée, ${g.players[controller]!.name} peut la lancer transformée sans payer son coût.`);
+          } else {
+            moveCardTo(g, card.instanceId, "graveyard", "top");
+            log(g, null, `${name} n'a plus de marqueurs de défense : elle est vaincue.`);
+          }
         }
       }
       // Une saga à son dernier chapitre est sacrifiée une fois ce chapitre parti de la pile (règle 714.4).

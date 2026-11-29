@@ -94,6 +94,8 @@ export type GameAction =
       evokeExile?: CardInstanceId;
       /** « As ~ enters, choose a creature type » : le type choisi (Herald's Horn, Morophon). */
       chosenType?: string;
+      /** Bataille : l'adversaire choisi pour la protéger (« choose an opponent to protect it »). */
+      protector?: PlayerId;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
       /** Sort modal dont des modes ont des cibles : les modes choisis (les cibles suivent dans `targets`). */
@@ -137,8 +139,9 @@ export type GameAction =
   /** Choisit les cibles d'une capacité déclenchée qu'on contrôle, sur la pile. */
   | { type: "chooseTargets"; cardId: CardInstanceId; targets: Target[] }
   /** Déclare les attaquants (étape des attaquants), chacun vers un joueur adverse. Une liste vide : pas d'attaque. */
-  | { type: "declareAttackers"; attackers: { cardId: CardInstanceId; defender: PlayerId }[] }
+  | { type: "declareAttackers"; attackers: { cardId: CardInstanceId; defender: PlayerId; /** Planeswalker ou bataille attaqué (son contrôleur / protecteur est `defender`). */ permanent?: CardInstanceId }[] }
   /** Déclare ses bloqueurs (étape des bloqueurs), chacun contre un attaquant. Une liste vide : pas de blocage. */
+  | { type: "assignCombatDamage"; attackerId: CardInstanceId; blockers: Record<CardInstanceId, number>; defender?: number }
   | { type: "declareBlockers"; blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] }
   /** Bonus de force/endurance jusqu'à la fin du tour, à la main (Croissance gigantesque…). */
   | { type: "boostCreature"; cardId: CardInstanceId; power: number; toughness: number }

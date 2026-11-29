@@ -51,6 +51,7 @@ export function StackTargetsProvider(props: { view: GameView; children: ReactNod
     <StackTargetsCtx.Provider value={value}>
       {props.children}
       <StackArrows view={view} hovered={hovered} />
+      <CombatArrows view={view} />
     </StackTargetsCtx.Provider>
   );
 }
@@ -119,6 +120,90 @@ function StackArrows(props: { view: GameView; hovered: string | null }) {
       </defs>
       {arrows.map((a) => (
         <line key={a.key} x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} markerEnd="url(#stack-arrow-head)" />
+      ))}
+    </svg>
+  );
+}
+
+/** Flèches du combat : attaquant → joueur attaqué ; un attaquant bloqué voit sa flèche interceptée par ses bloqueurs. */
+function combatArrowSpecs(view: GameView): { key: string; from: string; to: { kind: "card" | "player"; id: string }; blocked: boolean }[] {
+  const combat = view.combat;
+  if (!combat) return [];
+  const specs: { key: string; from: string; to: { kind: "card" | "player"; id: string }; blocked: boolean }[] = [];
+  const blockersOf = new Map<string, string[]>();
+  for (const [blocker, attacker] of Object.entries(combat.blockers)) {
+    blockersOf.set(attacker, [...(blockersOf.get(attacker) ?? []), blocker]);
+  }
+  for (const [attacker, defender] of Object.entries(combat.attackers)) {
+    const blockers = blockersOf.get(attacker);
+    if (blockers && blockers.length > 0) {
+      for (const b of blockers) specs.push({ key: `${attacker}>${b}`, from: attacker, to: { kind: "card", id: b }, blocked: true });
+    } else if (!combat.blocked.includes(attacker)) {
+      const permanent = combat.attackTargets?.[attacker];
+      specs.push({
+        key: `${attacker}>${permanent ?? defender}`,
+        from: attacker,
+        to: permanent ? { kind: "card", id: permanent } : { kind: "player", id: defender },
+        blocked: false,
+      });
+    }
+  }
+  return specs;
+}
+
+function CombatArrows(props: { view: GameView }) {
+  const specs = combatArrowSpecs(props.view);
+  const [arrows, setArrows] = useState<(Arrow & { blocked: boolean })[]>([]);
+  const specsKey = JSON.stringify(specs);
+  useEffect(() => {
+    if (specs.length === 0) {
+      setArrows([]);
+      return;
+    }
+    let frame = 0;
+    let last = "";
+    const tick = () => {
+      const next: (Arrow & { blocked: boolean })[] = [];
+      for (const s of specs) {
+        const from = document.querySelector(`[data-instance-id="${CSS.escape(s.from)}"]`);
+        const to = findTargetEl(s.to);
+        if (!from || !to || from === to || from.contains(to)) continue;
+        const a = center(from);
+        const b = center(to);
+        next.push({ key: s.key, x1: a.x, y1: a.y, x2: b.x, y2: b.y, blocked: s.blocked });
+      }
+      const sig = next.map((n) => `${n.key}:${Math.round(n.x1)},${Math.round(n.y1)},${Math.round(n.x2)},${Math.round(n.y2)}`).join("|");
+      if (sig !== last) {
+        last = sig;
+        setArrows(next);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specsKey]);
+  if (arrows.length === 0) return null;
+  return (
+    <svg className="stack-arrows combat-arrows" aria-hidden="true">
+      <defs>
+        <marker id="combat-arrow-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#ffb02e" />
+        </marker>
+        <marker id="combat-block-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#4aa8ff" />
+        </marker>
+      </defs>
+      {arrows.map((a) => (
+        <line
+          key={a.key}
+          className={a.blocked ? "combat-blocked" : "combat-attack"}
+          x1={a.x1}
+          y1={a.y1}
+          x2={a.x2}
+          y2={a.y2}
+          markerEnd={a.blocked ? "url(#combat-block-head)" : "url(#combat-arrow-head)"}
+        />
       ))}
     </svg>
   );

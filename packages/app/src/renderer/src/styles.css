@@ -1976,3 +1976,10 @@ textarea:focus {
   stroke-dasharray: 8 5;
   filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8));
 }
+
+.combat-arrows line.combat-attack {
+  stroke: #ffb02e;
+}
+.combat-arrows line.combat-blocked {
+  stroke: #4aa8ff;
+}

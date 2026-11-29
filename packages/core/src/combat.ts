@@ -10,6 +10,21 @@ export interface CombatState {
   attackersDeclared: boolean;
   /** Attaquant → joueur attaqué. */
   attackers: Record<CardInstanceId, PlayerId>;
+  /** Attaquant → planeswalker ou bataille attaqué (le joueur dans `attackers` est alors son contrôleur ou son protecteur). */
+  attackTargets?: Record<CardInstanceId, CardInstanceId>;
+  /**
+   * Répartition des blessures d'un attaquant bloqué par plusieurs créatures, ou qui a le piétinement (règle 510.1c) :
+   * blessures pour chaque bloqueur, et pour le joueur / planeswalker / bataille attaqué (piétinement seulement).
+   * Proposée par le moteur à la déclaration des bloqueurs ; l'attaquant peut la modifier avant les blessures.
+   */
+  damageSplit?: Record<CardInstanceId, { blockers: Record<CardInstanceId, number>; defender: number }>;
+  /** Attaquants dont le contrôleur doit encore répartir les blessures (étape des blessures de combat) : les blessures attendent. */
+  damagePending?: CardInstanceId[];
+  /** Attaquants dont la répartition est faite pour le passage en cours. */
+  damageConfirmed?: CardInstanceId[];
+  /** Passages de blessures qui restent (initiative, puis normal). */
+  damagePasses?: ("first" | "regular")[];
+  damagePassTotal?: number;
   /** Bloqueur → attaquant bloqué. */
   blockers: Record<CardInstanceId, CardInstanceId>;
   /** Attaquants bloqués au moment de la déclaration (restent bloqués même si le bloqueur disparaît). */
