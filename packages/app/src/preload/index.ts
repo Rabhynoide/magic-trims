@@ -3,6 +3,11 @@ import type { MagicApi, UpdateStatus } from "../shared/api.js";
 
 const api: MagicApi = {
   startHost: (options) => ipcRenderer.invoke("host:start", options),
+  onGameReported: (listener) => {
+    const handler = (_e: unknown, result: { saved: boolean }) => listener(result);
+    ipcRenderer.on("history:reported", handler);
+    return () => ipcRenderer.off("history:reported", handler);
+  },
   stopHost: () => ipcRenderer.invoke("host:stop"),
   hasSavedGame: () => ipcRenderer.invoke("host:hasSavedGame"),
   importDeck: (text) => ipcRenderer.invoke("deck:import", text),
@@ -14,6 +19,8 @@ const api: MagicApi = {
     listDecks: (conn) => ipcRenderer.invoke("central:listDecks", conn),
     shareDeck: (conn, deck) => ipcRenderer.invoke("central:shareDeck", conn, deck),
     unshareDeck: (conn, id) => ipcRenderer.invoke("central:unshareDeck", conn, id),
+    listGames: (conn) => ipcRenderer.invoke("central:listGames", conn),
+    downloadGameLog: (conn, id, fileName) => ipcRenderer.invoke("central:downloadGameLog", conn, id, fileName),
   },
   appInfo: () => ipcRenderer.invoke("app:info"),
   updates: {

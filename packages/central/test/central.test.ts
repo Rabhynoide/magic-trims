@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CentralClient, CentralError, normalizeCentralUrl, type ResolvedDeck } from "@magic-trims/core";
+import { CentralClient, CentralError, normalizeCentralUrl, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
 
 const servers: CentralServer[] = [];
@@ -136,5 +136,69 @@ describe("client du serveur central", () => {
     expect(err).toBeInstanceOf(CentralError);
     expect((err as CentralError).status).toBe(0);
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("historique des parties", () => {
+  const summary = (id: string, endedAt: number): GameSummary => ({
+    id,
+    mode: "freeForAll",
+    startedAt: endedAt - 3_600_000,
+    endedAt,
+    durationMs: 3_600_000,
+    turns: 12,
+    players: [
+      { name: "Rémi", commanders: ["Atraxa"], winner: true },
+      { name: "Léa", commanders: ["Korvold"], winner: false, eliminated: "points de vie" },
+    ],
+    winners: ["Rémi"],
+  });
+
+  async function members() {
+    const { group, url } = await start();
+    const join = async (name: string) =>
+      new CentralClient({ url, token: (await new CentralClient({ url }).join(group.code, name)).token });
+    return { url, group, remi: await join("Rémi"), lea: await join("Léa") };
+  }
+
+  it("enregistre une partie avec son journal et la montre à tout le groupe", async () => {
+    const { remi, lea } = await members();
+    const log = Buffer.from("journal de test".repeat(200_000)).toString("base64"); // plusieurs morceaux
+    await remi.reportGame({ summary: summary("g1", 10_000_000), log });
+    await remi.reportGame({ summary: summary("g2", 20_000_000), log: "" });
+    const games = await lea.listGames();
+    expect(games.map((g) => g.id)).toEqual(["g2", "g1"]);
+    expect(games[1]).toMatchObject({ winners: ["Rémi"], turns: 12, reportedBy: { name: "Rémi" } });
+    expect(games[1]!.logSize).toBeGreaterThan(1_000_000);
+    expect(await lea.gameLog("g1")).toBe(log);
+    expect(await lea.gameLog("g2")).toBe("");
+    await expect(lea.gameLog("inconnue")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("ignore un envoi répété de la même partie", async () => {
+    const { remi } = await members();
+    await remi.reportGame({ summary: summary("g1", 10_000_000), log: "QQ==" });
+    const again = await remi.reportGame({ summary: { ...summary("g1", 10_000_000), turns: 99 }, log: "Zg==" });
+    expect(again.turns).toBe(12);
+    expect(await remi.gameLog("g1")).toBe("QQ==");
+    expect(await remi.listGames()).toHaveLength(1);
+  });
+
+  it("garde les historiques des groupes séparés et refuse les résumés ou journaux invalides", async () => {
+    const { remi, url } = await members();
+    const other = await start();
+    const stranger = new CentralClient({
+      url: other.url,
+      token: (await new CentralClient({ url: other.url }).join(other.group.code, "Zoé")).token,
+    });
+    await remi.reportGame({ summary: summary("g1", 10_000_000), log: "QQ==" });
+    expect(await stranger.listGames()).toEqual([]);
+    await expect(stranger.gameLog("g1")).rejects.toMatchObject({ status: 404 });
+    const bad = (s: unknown, log = "QQ==") =>
+      remi.reportGame({ summary: s as GameSummary, log }).catch((e: unknown) => (e as CentralError).status);
+    expect(await bad({ ...summary("g1", 10_000_000), players: [summary("g1", 10_000_000).players[0]] })).toBe(400);
+    expect(await bad({ ...summary("g1", 10_000_000), mode: "inconnu" })).toBe(400);
+    expect(await bad(summary("g1", 10_000_000), "pas du base64 !")).toBe(400);
+    expect(await new CentralClient({ url, token: "faux" }).listGames().catch((e: CentralError) => e.status)).toBe(401);
   });
 });

@@ -7,6 +7,7 @@ import { DeckImport } from "./DeckImport";
 import { DeckBrowser } from "../components/DeckBrowser";
 import { CentralPanel } from "../components/CentralPanel";
 import { useCommunity } from "../community";
+import { HistoryPanel } from "../components/HistoryPanel";
 import { UpdateCheckButton } from "../components/UpdateCheckButton";
 
 export function Home() {
@@ -17,6 +18,7 @@ export function Home() {
   const [importing, setImporting] = useState<SavedDeck | "new" | null>(null);
   const [hasSave, setHasSave] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
+  const [tab, setTab] = useState<"play" | "history">("play");
   const inApp = Boolean(window.magic);
   const community = useCommunity();
 
@@ -64,7 +66,22 @@ export function Home() {
         </p>
       </header>
 
-      <div className="home-grid">
+      <div className="deck-tabs home-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === "play"} className={`deck-tab ${tab === "play" ? "active" : ""}`} onClick={() => setTab("play")}>
+          Jouer
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "history"}
+          className={`deck-tab ${tab === "history" ? "active" : ""}`}
+          onClick={() => setTab("history")}
+        >
+          Historique
+        </button>
+      </div>
+
+      {tab === "history" && <HistoryPanel />}
+      <div className="home-grid" style={tab === "play" ? undefined : { display: "none" }}>
         <section className="panel">
           <h2>Jouer</h2>
           <label className="field">

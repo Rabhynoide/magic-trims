@@ -18,9 +18,13 @@ import {
   validateCommanderDeck,
   viewFor,
   type AppVersion,
+  randomSeed,
   type CardData,
   type ClientMessage,
+  type GameActionRecord,
+  type GameLogFile,
   type GameState,
+  type GameSummary,
   type LobbyConfig,
   type LobbyState,
   type PlayerId,
@@ -33,6 +37,28 @@ const LOG_WINDOW = 150;
 const MAX_NAME_LENGTH = 24;
 const MAX_CHAT_LENGTH = 500;
 const MAX_DECK_ENTRIES = 300;
+/** Journal de partie : au plus ce nombre d'actions acceptées, et de refus (les refus sont rares et précieux pour un bug). */
+const MAX_RECORDED_ACTIONS = 60_000;
+const MAX_RECORDED_REFUSALS = 500;
+
+/**
+ * Ce que l'hôte note pendant la partie pour le journal envoyé au serveur
+ * central : graine des mélanges, actions reçues, temps de jeu.
+ */
+export interface GameRecord {
+  seed: number;
+  actions: GameActionRecord[];
+  /** Temps de jeu de l'hôte avant la dernière reprise de la partie. */
+  elapsedMs: number;
+  /** Le résultat a déjà été remis à `onGameOver`. */
+  reported?: boolean;
+}
+
+/** Une partie terminée entre vrais joueurs : de quoi remplir l'historique du groupe. */
+export interface GameReport {
+  summary: GameSummary;
+  log: GameLogFile;
+}
 
 interface HostedPlayer {
   id: PlayerId;
@@ -59,6 +85,8 @@ export interface HostSnapshot {
   config: LobbyConfig;
   planarDeck: CardData[];
   game: GameState | null;
+  /** Journal en cours (absent des anciennes sauvegardes). */
+  record?: GameRecord;
   savedAt: number;
 }
 
@@ -72,6 +100,13 @@ export interface GameHostOptions {
   onChange?: (snapshot: HostSnapshot) => void;
   /** Délai entre deux actions d'un bot, en millisecondes (800 par défaut ; `null` : pas de bots automatiques, pour les tests). */
   botDelayMs?: number | null;
+  /** Version de l'appli de l'hôte, pour le journal de partie. */
+  app?: AppVersion;
+  /**
+   * Appelé une seule fois, quand la partie a un vainqueur (ou une égalité).
+   * Jamais appelé si un bot est à la table : l'historique ne garde que les parties entre vrais joueurs.
+   */
+  onGameOver?: (report: GameReport) => void;
 }
 
 type Send = (msg: ServerMessage) => void;
@@ -98,6 +133,9 @@ export class GameHost {
   private clockTimer: ReturnType<typeof setTimeout> | null = null;
   private deadline: number | null = null;
   private waiting: PlayerId[] = [];
+  private record: GameRecord | null = null;
+  /** Début de la session de jeu de l'hôte en cours (pour le temps de jeu). */
+  private sessionStart = Date.now();
 
   constructor(private readonly options: GameHostOptions) {
     this.hostKey = options.hostKey;
@@ -111,6 +149,11 @@ export class GameHost {
     host.config = snapshot.config;
     host.planarDeck = snapshot.planarDeck;
     host.game = snapshot.game ? upgradeGame(snapshot.game) : snapshot.game;
+    if (host.game) {
+      // Une sauvegarde d'avant le journal : on repart d'un journal vide, sans graine connue.
+      host.record = snapshot.record ? structuredClone(snapshot.record) : { seed: host.game.rngState, actions: [], elapsedMs: 0, reported: false };
+      host.record.elapsedMs = snapshot.record?.elapsedMs ?? 0;
+    }
     host.scheduleBots();
     host.updateClock(null);
     return host;
@@ -134,6 +177,7 @@ export class GameHost {
       config: structuredClone(this.config),
       planarDeck: this.planarDeck,
       game: this.game,
+      ...(this.record ? { record: { ...this.record, elapsedMs: this.elapsedMs() } } : {}),
       savedAt: Date.now(),
     };
   }
@@ -310,8 +354,10 @@ export class GameHost {
       if (this.planarDeck.length > 0 && this.config.settings?.planechase !== false) {
         options.planarDeck = this.planarDeck;
       }
-      if (this.options.seed !== undefined) options.seed = this.options.seed;
+      options.seed = this.options.seed ?? randomSeed();
       this.game = createGame(options);
+      this.sessionStart = Date.now();
+      this.record = { seed: options.seed, actions: [], elapsedMs: 0 };
     } catch (err) {
       throw new HostError(err instanceof Error ? err.message : "Impossible de lancer la partie.");
     }
@@ -355,6 +401,7 @@ export class GameHost {
       // Un coup refusé ne doit pas arriver ; on n'insiste pas pour ne pas boucler.
       if (!result.ok) continue;
       this.game = result.state;
+      this.recordAction(game.version, bot.id, action);
       this.broadcastState();
       this.changed();
       this.updateClock(bot.id);
@@ -438,9 +485,11 @@ export class GameHost {
       if (!result.ok && action.type === "passTurn") result = applyAction(game, { actorId: id, action: { type: "nextStep" } });
       if (!result.ok) continue;
       this.game = result.state;
+      this.recordAction(game.version, id, action, undefined, "timer");
       const seq = (this.game.log[this.game.log.length - 1]?.seq ?? 0) + 1;
       this.game.log.push({ seq, actorId: null, message: `Temps de réflexion écoulé pour ${name} : action par défaut.` });
     }
+    this.checkGameOver();
     this.broadcastState();
     this.changed();
     // Échéance neuve même si personne n'a pu agir : on ne reboucle pas dans la foulée.
@@ -488,13 +537,20 @@ export class GameHost {
     let result;
     try {
       result = applyAction(this.game, { actorId: player.id, action: action as never });
-    } catch {
+    } catch (err) {
       // Action mal formée (champ manquant…) : on la refuse sans planter l'hôte.
+      this.recordAction(this.game.version, player.id, action, `exception : ${err instanceof Error ? err.message : String(err)}`);
       return reply(false, "Action invalide.");
     }
-    if (!result.ok) return reply(false, result.error);
+    if (!result.ok) {
+      this.recordAction(this.game.version, player.id, action, result.error);
+      return reply(false, result.error);
+    }
+    const before = this.game.version;
     this.game = result.state;
+    this.recordAction(before, player.id, action);
     reply(true);
+    this.checkGameOver();
     this.broadcastState();
     this.changed();
     this.scheduleBots();
@@ -566,6 +622,87 @@ export class GameHost {
   private sendTo(player: HostedPlayer, msg: ServerMessage): void {
     if (!player.connId) return;
     this.connections.get(player.connId)?.send(msg);
+  }
+
+  // -------------------------------------------------------------------------
+  // Journal de partie et historique
+
+  private elapsedMs(): number {
+    return (this.record?.elapsedMs ?? 0) + (Date.now() - this.sessionStart);
+  }
+
+  private recordAction(version: number, actorId: PlayerId, action: unknown, refused?: string, source?: "timer"): void {
+    const record = this.record;
+    if (!record) return;
+    const entry: GameActionRecord = { t: this.elapsedMs(), version, actorId, action: structuredClone(action) };
+    if (refused !== undefined) {
+      if (record.actions.filter((a) => a.refused !== undefined).length >= MAX_RECORDED_REFUSALS) return;
+      entry.refused = refused;
+    } else if (record.actions.length >= MAX_RECORDED_ACTIONS) return;
+    if (source) entry.source = source;
+    record.actions.push(entry);
+  }
+
+  /** Quand la partie a un vainqueur, remet le résultat et le journal à `onGameOver` (une seule fois). */
+  private checkGameOver(): void {
+    const game = this.game;
+    const record = this.record;
+    if (!game || !record || record.reported || !this.options.onGameOver) return;
+    const outcome = evaluateOutcome(game);
+    if (!outcome.winners) return;
+    record.reported = true;
+    // Seules les parties entre vrais joueurs comptent.
+    if (this.players.length < 2 || this.players.some((p) => p.isBot)) return;
+    const endedAt = Date.now();
+    const durationMs = this.elapsedMs();
+    const names = new Map(this.players.map((p) => [p.id, p.name]));
+    const summary: GameSummary = {
+      id: this.gameId,
+      mode: game.settings.mode,
+      startedAt: endedAt - durationMs,
+      endedAt,
+      durationMs,
+      turns: game.turn.number,
+      players: this.players.map((p) => {
+        const eliminated = outcome.eliminated[p.id];
+        return {
+          name: p.name,
+          commanders: p.deck?.commanders.map((c) => c.name) ?? [],
+          winner: outcome.winners!.includes(p.id),
+          ...(eliminated ? { eliminated } : {}),
+        };
+      }),
+      winners: outcome.winners.map((id) => names.get(id) ?? id),
+    };
+    const { cardData, ...state } = game;
+    const hostPlayer = this.players.find((p) => p.isHost);
+    const log: GameLogFile = {
+      format: 1,
+      gameId: this.gameId,
+      ...(this.options.app ? { hostApp: this.options.app } : {}),
+      players: this.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        isHost: p.isHost,
+        ...(p.app ? { app: p.app } : {}),
+        deck: {
+          commanders: p.deck?.commanders.map((c) => c.name) ?? [],
+          cards: p.deck?.cards.map((e) => ({ name: e.card.name, quantity: e.quantity })) ?? [],
+        },
+      })),
+      summary,
+      config: { ...this.config, hostName: hostPlayer?.name },
+      seed: record.seed,
+      actions: record.actions,
+      log: game.log,
+      finalState: state,
+      cardNames: Object.fromEntries(Object.entries(cardData).map(([id, c]) => [id, c.name])),
+    };
+    try {
+      this.options.onGameOver({ summary, log });
+    } catch {
+      // L'historique ne doit jamais gêner la partie.
+    }
   }
 
   private changed(): void {

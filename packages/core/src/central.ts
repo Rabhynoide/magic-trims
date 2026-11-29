@@ -1,4 +1,5 @@
 import type { ResolvedDeck } from "./deck/resolve.js";
+import type { GameHistoryEntry, ReportGameInput } from "./history.js";
 
 /**
  * Serveur central facultatif : partage de decks entre amis d'un même groupe.
@@ -133,7 +134,23 @@ export class CentralClient {
     return this.request("DELETE", `/api/decks/${encodeURIComponent(id)}`);
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** Enregistre une partie terminée dans l'historique du groupe (sans effet si elle y est déjà). */
+  reportGame(input: ReportGameInput): Promise<GameHistoryEntry> {
+    return this.request("PUT", `/api/games/${encodeURIComponent(input.summary.id)}`, input, 60_000);
+  }
+
+  listGames(): Promise<GameHistoryEntry[]> {
+    return this.request<{ games: GameHistoryEntry[] }>("GET", "/api/games").then((r) => r.games);
+  }
+
+  /** Journal d'une partie : JSON compressé en gzip, puis en base64. */
+  gameLog(id: string): Promise<string> {
+    return this.request<{ log: string }>("GET", `/api/games/${encodeURIComponent(id)}/log`, undefined, 60_000).then(
+      (r) => r.log,
+    );
+  }
+
+  private async request<T>(method: string, path: string, body?: unknown, timeoutMs = this.timeoutMs): Promise<T> {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (this.token) headers.Authorization = `Bearer ${this.token}`;
@@ -143,7 +160,7 @@ export class CentralClient {
         method,
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       throw new CentralError("Serveur central injoignable. Le jeu reste utilisable sans lui.", 0);

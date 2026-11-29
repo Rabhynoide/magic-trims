@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { DEFAULT_PORT, encodeJoinCode } from "@magic-trims/core";
+import { DEFAULT_PORT, encodeJoinCode, type AppVersion } from "@magic-trims/core";
 import { WebSocketServer, type WebSocket } from "ws";
-import { GameHost, type HostSnapshot } from "./game-host.js";
+import { GameHost, type GameReport, type HostSnapshot } from "./game-host.js";
 import { describeAddress, lanAddresses } from "./network.js";
 import { debouncedSaver } from "./persistence.js";
 import { openPort, type PortMapping } from "./upnp.js";
@@ -18,6 +18,10 @@ export interface HostServerOptions {
   upnp?: boolean;
   /** Graine des mélanges (tests). */
   seed?: number;
+  /** Version de l'appli de l'hôte (journal de partie). */
+  app?: AppVersion;
+  /** Appelé quand une partie entre vrais joueurs a un vainqueur (historique du groupe). */
+  onGameOver?: (report: GameReport) => void;
 }
 
 export interface JoinAddress {
@@ -52,6 +56,8 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
   const hostOptions = {
     hostKey,
     ...(options.seed !== undefined ? { seed: options.seed } : {}),
+    ...(options.app ? { app: options.app } : {}),
+    ...(options.onGameOver ? { onGameOver: options.onGameOver } : {}),
     ...(saver ? { onChange: (s: HostSnapshot) => saver.save(s) } : {}),
   };
   const host = options.restore ? GameHost.restore(options.restore, hostOptions) : new GameHost(hostOptions);

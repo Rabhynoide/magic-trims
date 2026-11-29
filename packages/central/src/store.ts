@@ -1,4 +1,4 @@
-import type { CentralGroup, CentralMember, ResolvedDeck, SharedDeck } from "@magic-trims/core";
+import type { CentralGroup, CentralMember, GameHistoryEntry, GameSummary, ResolvedDeck, SharedDeck } from "@magic-trims/core";
 
 /**
  * Données du serveur central, en SQLite : celui des Durable Objects de
@@ -44,7 +44,28 @@ CREATE TABLE IF NOT EXISTS decks (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (group_id, id)
 );
+CREATE TABLE IF NOT EXISTS games (
+  id TEXT NOT NULL,
+  group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  reported_by TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  ended_at INTEGER NOT NULL,
+  summary_json TEXT NOT NULL,
+  log_size INTEGER NOT NULL,
+  PRIMARY KEY (group_id, id)
+);
+CREATE INDEX IF NOT EXISTS games_by_date ON games (group_id, ended_at DESC);
+-- Le journal est découpé : une ligne de SQLite de Cloudflare ne dépasse pas 2 Mo.
+CREATE TABLE IF NOT EXISTS game_logs (
+  group_id TEXT NOT NULL,
+  game_id TEXT NOT NULL,
+  idx INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (group_id, game_id, idx)
+);
 `;
+
+/** Taille d'un morceau de journal (caractères base64). */
+const LOG_CHUNK = 1_000_000;
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -200,10 +221,87 @@ export class CentralStore {
     return "ok";
   }
 
+  /**
+   * Enregistre une partie terminée avec son journal (gzip en base64).
+   * Une partie déjà enregistrée n'est pas modifiée : un envoi répété est sans effet.
+   */
+  saveGame(groupId: string, reporter: CentralMember, summary: GameSummary, log: string): GameHistoryEntry {
+    const existing = this.sql.all<GameRow>(
+      GAME_SELECT + " AND g.id = ?",
+      groupId,
+      summary.id,
+    )[0];
+    if (existing) return toGameEntry(existing);
+    // Les octets du journal : 3 octets pour 4 caractères base64.
+    const logSize = Math.floor((log.length * 3) / 4);
+    this.sql.run(
+      "INSERT INTO games (id, group_id, reported_by, ended_at, summary_json, log_size) VALUES (?, ?, ?, ?, ?, ?)",
+      summary.id,
+      groupId,
+      reporter.id,
+      summary.endedAt,
+      JSON.stringify(summary),
+      logSize,
+    );
+    for (let idx = 0, at = 0; at < log.length; idx++, at += LOG_CHUNK) {
+      this.sql.run(
+        "INSERT INTO game_logs (group_id, game_id, idx, data) VALUES (?, ?, ?, ?)",
+        groupId,
+        summary.id,
+        idx,
+        log.slice(at, at + LOG_CHUNK),
+      );
+    }
+    return { ...summary, reportedBy: reporter, logSize };
+  }
+
+  /** Les parties du groupe, les plus récentes d'abord. */
+  listGames(groupId: string, limit = 500): GameHistoryEntry[] {
+    return this.sql
+      .all<GameRow>(
+        GAME_SELECT + " ORDER BY g.ended_at DESC LIMIT ?",
+        groupId,
+        limit,
+      )
+      .map(toGameEntry);
+  }
+
+  /** Journal d'une partie (gzip en base64), ou `null` si la partie est inconnue. */
+  gameLog(groupId: string, id: string): string | null {
+    const chunks = this.sql.all<{ data: string }>(
+      "SELECT data FROM game_logs WHERE group_id = ? AND game_id = ? ORDER BY idx",
+      groupId,
+      id,
+    );
+    if (chunks.length > 0) return chunks.map((c) => c.data).join("");
+    return this.sql.all<{ id: string }>("SELECT id FROM games WHERE group_id = ? AND id = ?", groupId, id).length > 0
+      ? ""
+      : null;
+  }
+
   private ownerOf(groupId: string, id: string): string | undefined {
     return this.sql.all<{ owner_id: string }>("SELECT owner_id FROM decks WHERE group_id = ? AND id = ?", groupId, id)[0]
       ?.owner_id;
   }
+}
+
+interface GameRow {
+  id: string;
+  reported_by: string;
+  reporter_name: string;
+  summary_json: string;
+  log_size: number;
+}
+
+const GAME_SELECT = `SELECT g.id, g.reported_by, m.name AS reporter_name, g.summary_json, g.log_size
+  FROM games g JOIN members m ON m.id = g.reported_by WHERE g.group_id = ?`;
+
+function toGameEntry(r: GameRow): GameHistoryEntry {
+  return {
+    ...(JSON.parse(r.summary_json) as GameSummary),
+    reportedBy: { id: r.reported_by, name: r.reporter_name },
+    logSize: r.log_size,
+  };
 }
 
 function toSharedDeck(r: DeckRow): SharedDeck {

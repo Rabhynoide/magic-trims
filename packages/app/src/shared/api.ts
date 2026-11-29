@@ -5,6 +5,7 @@ import type {
   CentralJoinResult,
   DeckEntry,
   DeckIssue,
+  GameHistoryEntry,
   LocalizedCard,
   ResolvedDeck,
   ShareDeckInput,
@@ -41,6 +42,10 @@ export interface CentralApi {
   listDecks(conn: CentralConnection): Promise<CentralResult<SharedDeck[]>>;
   shareDeck(conn: CentralConnection, deck: ShareDeckInput): Promise<CentralResult<SharedDeck>>;
   unshareDeck(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
+  /** Historique des parties du groupe (renvoie d'abord les parties restées en attente). */
+  listGames(conn: CentralConnection): Promise<CentralResult<GameHistoryEntry[]>>;
+  /** Demande où enregistrer le journal d'une partie puis l'écrit ; renvoie le chemin (`null` : annulé). */
+  downloadGameLog(conn: CentralConnection, id: string, fileName: string): Promise<CentralResult<string | null>>;
 }
 
 /** Où en est la mise à jour de l'appli installée. */
@@ -75,7 +80,10 @@ export interface AppInfo extends AppVersion {
 
 /** Ce que le processus principal d'Electron offre à l'interface (via le preload). */
 export interface MagicApi {
-  startHost(options: { resume: boolean }): Promise<HostInfo>;
+  /** `central` : connexion au groupe d'amis, pour inscrire la partie dans l'historique. */
+  startHost(options: { resume: boolean; central?: CentralConnection | null }): Promise<HostInfo>;
+  /** Appelé quand la partie hébergée est terminée (`saved` faux : gardée pour un nouvel essai). */
+  onGameReported(listener: (result: { saved: boolean }) => void): () => void;
   stopHost(): Promise<void>;
   hasSavedGame(): Promise<boolean>;
   importDeck(text: string): Promise<DeckImportResult>;

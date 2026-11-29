@@ -86,8 +86,8 @@ async function toRequest(req: IncomingMessage): Promise<Request> {
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    // Le gestionnaire refuse au-delà de 2 Mo ; inutile de garder plus en mémoire.
-    if (size > 3 * 1024 * 1024) break;
+    // Le gestionnaire refuse au-delà de 8 Mo (journal de partie) ; inutile de garder plus en mémoire.
+    if (size > 9 * 1024 * 1024) break;
     chunks.push(chunk as Buffer);
   }
   const headers = new Headers();

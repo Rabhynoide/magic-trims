@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import {
   archidektDeckId,
   CentralClient,
@@ -17,8 +18,9 @@ import {
   type ParsedDeck,
   type ShareDeckInput,
 } from "@magic-trims/core";
-import { loadSnapshot, startHostServer, type HostServer } from "@magic-trims/host";
+import { loadSnapshot, packGameLog, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
 import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo } from "../shared/api.js";
+import { PendingGames } from "./game-history.js";
 import { FileCache, FileCardCache } from "./scryfall-cache.js";
 import { setupUpdater } from "./updater.js";
 
@@ -31,6 +33,9 @@ const cardCache = new FileCardCache(join(userData, "cache-scryfall.json"));
 /** Traductions déjà cherchées (`null` : pas imprimée dans cette langue). */
 const localizedCache = new FileCache<LocalizedCard | null>(join(userData, "cache-traductions.json"));
 const scryfall = new ScryfallClient({ cache: cardCache, userAgent: `MagicTrims/${app.getVersion()}` });
+
+/** Parties terminées pas encore reçues par le serveur central. */
+const pendingGames = new PendingGames(join(userData, "historique-en-attente.json"));
 
 let server: HostServer | null = null;
 
@@ -58,10 +63,23 @@ function createWindow(): void {
   else void win.loadFile(join(import.meta.dirname, "../renderer/index.html"));
 }
 
-ipcMain.handle("host:start", async (_e, options: { resume: boolean }): Promise<HostInfo> => {
+ipcMain.handle("host:start", async (e, options: { resume: boolean; central?: CentralConnection | null }): Promise<HostInfo> => {
   if (server) await server.close();
+  const conn = options.central;
   server = await startHostServer({
     savePath,
+    app: { version: app.getVersion(), ...(__APP_COMMIT__ ? { commit: __APP_COMMIT__ } : {}) },
+    // Historique du groupe : seulement si l'hôte est connecté au serveur central.
+    ...(conn
+      ? {
+          onGameOver: (report: GameReport) => {
+            void pendingGames
+              .report(conn, { summary: report.summary, log: packGameLog(report.log) })
+              .then((saved) => e.sender.isDestroyed() || e.sender.send("history:reported", { saved }))
+              .catch((err: unknown) => console.warn("Historique des parties :", err));
+          },
+        }
+      : {}),
     ...(options.resume && existsSync(savePath) ? { restore: await loadSnapshot(savePath) } : {}),
   });
   return { port: server.port, hostKey: server.hostKey, addresses: server.addresses, upnp: server.upnp };
@@ -168,6 +186,29 @@ ipcMain.handle("central:shareDeck", (_e, conn: CentralConnection, deck: ShareDec
 );
 ipcMain.handle("central:unshareDeck", (_e, conn: CentralConnection, id: string) =>
   central(() => centralClient(conn).unshareDeck(id)),
+);
+
+ipcMain.handle("central:listGames", (_e, conn: CentralConnection) =>
+  central(async () => {
+    // Les parties restées en attente (serveur injoignable à la fin de la partie) repartent d'abord.
+    await pendingGames.flush(conn).catch(() => {});
+    return centralClient(conn).listGames();
+  }),
+);
+ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>
+  central(async () => {
+    const log = unpackGameLog(await centralClient(conn).gameLog(id));
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const options = {
+      title: "Enregistrer le journal de la partie",
+      defaultPath: join(app.getPath("downloads"), fileName.replace(/[^\w.-]+/g, "-")),
+      filters: [{ name: "Journal de partie", extensions: ["json"] }],
+    };
+    const { canceled, filePath } = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+    if (canceled || !filePath) return null;
+    await writeFile(filePath, JSON.stringify(log));
+    return filePath;
+  }),
 );
 
 ipcMain.handle(

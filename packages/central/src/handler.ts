@@ -1,4 +1,4 @@
-import type { CentralGroup, CentralMember, ResolvedDeck } from "@magic-trims/core";
+import { GAME_MODES, type CentralGroup, type CentralMember, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import type { CentralStore } from "./store.js";
 
 /**
@@ -14,6 +14,9 @@ export interface HandlerOptions {
 
 /** Un deck de 100 cartes pèse environ 200 Ko en JSON. */
 const MAX_BODY = 2 * 1024 * 1024;
+/** Une partie : résumé et journal compressé (base64). */
+const MAX_GAME_BODY = 8 * 1024 * 1024;
+const MAX_GAME_LOG = 6 * 1024 * 1024;
 const MAX_NAME = 60;
 const MAX_TEXT = 50_000;
 /** Essais de code de groupe ratés tolérés par adresse IP et par fenêtre. */
@@ -104,6 +107,25 @@ export function createHandler(store: CentralStore, options: HandlerOptions = {})
       }
     }
 
+    if (path === "/api/games" && method === "GET") return json(200, { games: store.listGames(auth.group.id) });
+
+    const gameMatch = /^\/api\/games\/([^/]+)(\/log)?$/.exec(path);
+    if (gameMatch) {
+      const id = decodeURIComponent(gameMatch[1]!);
+      if (id.length > 100) throw new HttpError(400, "Identifiant de partie trop long.");
+      if (gameMatch[2] && method === "GET") {
+        const log = store.gameLog(auth.group.id, id);
+        if (log === null) throw new HttpError(404, "Partie inconnue.");
+        return json(200, { log });
+      }
+      if (!gameMatch[2] && method === "PUT") {
+        const body = await readJson(request, MAX_GAME_BODY);
+        const log = stringField(body, "log", MAX_GAME_LOG, true);
+        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(log)) throw new HttpError(400, "Journal illisible.");
+        return json(200, store.saveGame(auth.group.id, auth.member, cleanSummary(body.summary, id), log));
+      }
+    }
+
     throw new HttpError(404, "Adresse inconnue.");
   }
 
@@ -125,10 +147,10 @@ export function createHandler(store: CentralStore, options: HandlerOptions = {})
   };
 }
 
-async function readJson(request: Request): Promise<Record<string, unknown>> {
-  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) throw new HttpError(413, "Envoi trop gros.");
+async function readJson(request: Request, maxBody = MAX_BODY): Promise<Record<string, unknown>> {
+  if (Number(request.headers.get("Content-Length") ?? 0) > maxBody) throw new HttpError(413, "Envoi trop gros.");
   const text = await request.text();
-  if (text.length > MAX_BODY) throw new HttpError(413, "Envoi trop gros.");
+  if (text.length > maxBody) throw new HttpError(413, "Envoi trop gros.");
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
@@ -155,4 +177,48 @@ function deckField(body: Record<string, unknown>): ResolvedDeck {
     throw new HttpError(400, "Deck illisible.");
   }
   return deck as ResolvedDeck;
+}
+
+/**
+ * Relit le résumé d'une partie champ par champ : le serveur ne garde que des
+ * champs de forme connue et de taille bornée, jamais le JSON reçu tel quel.
+ */
+function cleanSummary(value: unknown, id: string): GameSummary {
+  const bad = () => new HttpError(400, "Résumé de partie illisible.");
+  if (!value || typeof value !== "object") throw bad();
+  const v = value as Record<string, unknown>;
+  const text = (x: unknown, max = MAX_NAME): string => {
+    if (typeof x !== "string" || !x.trim() || x.length > max) throw bad();
+    return x.trim();
+  };
+  const time = (x: unknown): number => {
+    if (typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > 4e12) throw bad();
+    return Math.round(x);
+  };
+  if (v.id !== id) throw bad();
+  if (typeof v.mode !== "string" || !(v.mode in GAME_MODES)) throw bad();
+  if (!Array.isArray(v.players) || v.players.length < 2 || v.players.length > 5) throw bad();
+  if (!Array.isArray(v.winners) || v.winners.length > 5) throw bad();
+  const players = v.players.map((p: unknown) => {
+    if (!p || typeof p !== "object") throw bad();
+    const q = p as Record<string, unknown>;
+    if (!Array.isArray(q.commanders) || q.commanders.length > 2) throw bad();
+    const player: GameSummary["players"][number] = {
+      name: text(q.name),
+      commanders: q.commanders.map((c) => text(c, 200)),
+      winner: q.winner === true,
+    };
+    if (q.eliminated !== undefined) player.eliminated = text(q.eliminated, 100);
+    return player;
+  });
+  return {
+    id,
+    mode: v.mode as GameSummary["mode"],
+    startedAt: time(v.startedAt),
+    endedAt: time(v.endedAt),
+    durationMs: time(v.durationMs),
+    turns: time(v.turns),
+    players,
+    winners: v.winners.map((w) => text(w)),
+  };
 }
