@@ -7,7 +7,7 @@
  * vie, créer des jetons, contrer un sort. Ce qu'il ne reconnaît pas reste à
  * appliquer à la main, et le journal le rappelle.
  */
-import { COMBAT_KEYWORDS, creatureStats, crewedTypeLine, hasKeyword, protectedFrom, type CombatKeyword } from "./combat.js";
+import { COMBAT_KEYWORDS, creatureStats, crewedTypeLine, hasKeyword, protectedFrom, protectedFromObject, type CombatKeyword } from "./combat.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { parsePermanentAbilities, parseWard } from "./triggers.js";
 import { areTeammates } from "./modes.js";
@@ -2603,7 +2603,8 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     }
     // Protection contre une couleur : pas ciblé par les sorts et capacités de cette couleur.
     const src = sourceId ? g.cards[sourceId] : undefined;
-    if (src && protectedFrom(g, card, g.cardData[src.cardId]?.colors ?? [])) return false;
+    const srcPerm = src?.ability ? g.cards[src.ability.sourceId] : src;
+    if (srcPerm && protectedFromObject(g, card, srcPerm)) return false;
     return true;
   }
   if (card.zone === "stack") {
