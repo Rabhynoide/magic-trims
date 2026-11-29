@@ -156,6 +156,9 @@ describe("Combat", () => {
       ],
     });
     g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    // Le piétinement : l'attaquant répartit, ici la répartition proposée.
+    const split = g.combat!.damageSplit![a]!;
+    g = act(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: split.blockers, defender: split.defender });
     // 2 pour l'ours A, 1 pour l'ours B, 2 piétinent sur Bruno ; la brute meurt du contact mortel.
     expect(g.players.p2!.life).toBe(38);
     expect(g.players.p1!.life).toBe(45);
@@ -265,5 +268,199 @@ describe("Combat", () => {
     expect(g.combat!.blocksDeclared).toContain("p2");
     expect(refuse(g, "p2", { type: "declareBlockers", blocks: [{ cardId: c, attackerId: a }] })).toMatch(/pas de bloqueurs/);
     void b;
+  });
+});
+
+describe("Attaque de planeswalkers et de batailles", () => {
+  const walker = fakeCard("Walker", { typeLine: "Legendary Planeswalker — Test", loyalty: "3" });
+  const siege = fakeCard("Siege", { typeLine: "Battle — Siege", defense: "4" });
+
+  it("un planeswalker attaqué perd de la loyauté et pas le joueur", () => {
+    let g = newTestGame(3);
+    let a: string, pw: string;
+    [g, a] = creature(g, "p1", bear());
+    [g, pw] = creature(g, "p2", walker);
+    expect(g.cards[pw]!.counters["loyauté"]).toBe(3);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: pw }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[pw]!.counters["loyauté"]).toBe(1);
+    expect(g.players.p2!.life).toBe(40);
+    expect(g.cards[pw]!.zone).toBe("battlefield");
+  });
+
+  it("un planeswalker sans loyauté va au cimetière", () => {
+    let g = newTestGame(3);
+    let a: string, pw: string;
+    [g, a] = creature(g, "p1", bear("Ogre", { power: "4" }));
+    [g, pw] = creature(g, "p2", walker);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: pw }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[pw]!.zone).toBe("graveyard");
+  });
+
+  it("un attaquant bloqué ne blesse pas le planeswalker", () => {
+    let g = newTestGame(3);
+    let a: string, pw: string, b: string;
+    [g, a] = creature(g, "p1", bear());
+    [g, pw] = creature(g, "p2", walker);
+    [g, b] = creature(g, "p2", bear("Garde"), 1);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: pw }] });
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: b, attackerId: a }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[pw]!.counters["loyauté"]).toBe(3);
+  });
+
+  it("une bataille : le protecteur la défend, ses marqueurs de défense baissent, vaincue à zéro", () => {
+    let g = newTestGame(3);
+    let a: string, sg: string;
+    [g, a] = creature(g, "p1", bear("Ogre", { power: "3" }));
+    [g, sg] = creature(g, "p1", siege, 1);
+    expect(g.cards[sg]!.counters["défense"]).toBe(4);
+    expect(g.cards[sg]!.protectorId).toBe("p2");
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: sg }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[sg]!.counters["défense"]).toBe(1);
+    expect(g.players.p2!.life).toBe(40);
+  });
+
+  it("une bataille à zéro défense est vaincue", () => {
+    let g = newTestGame(3);
+    let a: string, sg: string;
+    [g, a] = creature(g, "p1", bear("Ogre", { power: "4" }));
+    [g, sg] = creature(g, "p1", siege, 1);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: sg }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[sg]!.zone).toBe("graveyard");
+  });
+
+  it("le contrôleur choisit le protecteur en lançant la bataille", () => {
+    let g = newTestGame(3);
+    g = structuredClone(g);
+    g.turn.step = "main1";
+    const id = g.players.p1!.zones.hand[0]!;
+    g.cardData[g.cards[id]!.cardId] = { ...siege, id: g.cards[id]!.cardId, manaCost: "", manaValue: 0 };
+    expect(refuse(g, "p1", { type: "castSpell", cardId: id, protector: "p1" })).toMatch(/adversaires/);
+    g = act(g, "p1", { type: "castSpell", cardId: id, protector: "p3" });
+    g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "passPriority" });
+    g = act(g, "p3", { type: "passPriority" });
+    expect(g.cards[id]!.zone).toBe("battlefield");
+    expect(g.cards[id]!.protectorId).toBe("p3");
+  });
+
+  it("un Siège vaincu est exilé : son contrôleur peut le lancer transformé sans payer", () => {
+    const faces = [
+      { name: "Siege", manaCost: "", typeLine: "Battle — Siege", oracleText: "" },
+      { name: "Fortress", manaCost: "", typeLine: "Creature — Construct", oracleText: "", power: "3", toughness: "3" },
+    ];
+    let g = newTestGame(3);
+    let a: string, sg: string;
+    [g, a] = creature(g, "p1", bear("Ogre", { power: "4" }));
+    [g, sg] = creature(g, "p1", { ...siege, faces }, 1);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: sg }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[sg]!.zone).toBe("exile");
+    expect(g.cards[sg]!.castPermission?.castFace).toBe(1);
+    g = act(g, "p1", { type: "castSpell", cardId: sg });
+    expect(g.cards[sg]!.faceIndex).toBe(1);
+  });
+
+  it("refuse une cible qui n'est ni planeswalker ni bataille, ou un mauvais défenseur", () => {
+    let g = newTestGame(3);
+    let a: string, pw: string, other: string;
+    [g, a] = creature(g, "p1", bear());
+    [g, pw] = creature(g, "p2", walker);
+    [g, other] = creature(g, "p2", bear("Autre"), 1);
+    g = toAttackers(g);
+    expect(refuse(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: other }] })).toMatch(/ni un planeswalker ni une bataille/);
+    expect(refuse(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p3", permanent: pw }] })).toMatch(/défendu/);
+  });
+});
+
+describe("Répartition des blessures (règle 510.1c, sans ordre des bloqueurs)", () => {
+  /** p1 attaque p2 avec `attacker`, bloqué par deux gardes 2/2 ; on arrive à l'étape des blessures. */
+  function doubleBlock(extra: Partial<CardData> = {}, power = "4") {
+    let g = newTestGame(3);
+    let a: string, b1: string, b2: string;
+    [g, a] = creature(g, "p1", bear("Brute", { power, toughness: "5", ...extra }));
+    [g, b1] = creature(g, "p2", bear("Garde 1"), 0);
+    [g, b2] = creature(g, "p2", bear("Garde 2"), 1);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p2", {
+      type: "declareBlockers",
+      blocks: [
+        { cardId: b1, attackerId: a },
+        { cardId: b2, attackerId: a },
+      ],
+    });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    return { g, a, b1, b2 };
+  }
+
+  it("à l'étape des blessures, les blessures attendent la répartition (proposée : létal au premier, reste au dernier)", () => {
+    const { g, a, b1, b2 } = doubleBlock();
+    expect(g.combat!.damagePending).toEqual([a]);
+    expect(g.combat!.damageSplit![a]).toEqual({ blockers: { [b1]: 2, [b2]: 2 }, defender: 0 });
+    expect(g.cards[b1]!.damage ?? 0).toBe(0);
+    expect(refuse(g, "p1", { type: "nextStep", to: "main2" })).toMatch(/répartition/);
+  });
+
+  it("valider la répartition proposée inflige les blessures", () => {
+    let { g, a, b1, b2 } = doubleBlock();
+    const split = g.combat!.damageSplit![a]!;
+    g = act(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: split.blockers, defender: split.defender });
+    expect(g.combat!.damagePending).toBeUndefined();
+    expect(g.cards[b1]?.zone).toBe("graveyard");
+    expect(g.cards[b2]?.zone).toBe("graveyard");
+  });
+
+  it("l'attaquant répartit librement : tout sur un bloqueur", () => {
+    let { g, a, b1, b2 } = doubleBlock();
+    g = act(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 0, [b2]: 4 } });
+    expect(g.cards[b1]!.zone).toBe("battlefield");
+    expect(g.cards[b1]!.damage ?? 0).toBe(0);
+    expect(g.cards[b2]!.zone).toBe("graveyard");
+  });
+
+  it("refuse un total faux, un autre joueur, et du piétinement sans piétinement", () => {
+    const { g, a, b1, b2 } = doubleBlock();
+    expect(refuse(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 1, [b2]: 1 } })).toMatch(/exactement 4/);
+    expect(refuse(g, "p2", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 2, [b2]: 2 } })).toMatch(/attaquant/);
+    expect(refuse(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 2, [b2]: 1 }, defender: 1 })).toMatch(/piétinement/);
+  });
+
+  it("piétinement : le létal à tous les bloqueurs avant le surplus au joueur", () => {
+    let { g, a, b1, b2 } = doubleBlock({ keywords: ["Trample"] }, "6");
+    expect(g.combat!.damageSplit![a]).toEqual({ blockers: { [b1]: 2, [b2]: 2 }, defender: 2 });
+    expect(refuse(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 1, [b2]: 3 }, defender: 2 })).toMatch(/mortelles/);
+    g = act(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 2, [b2]: 3 }, defender: 1 });
+    expect(g.players.p2!.life).toBe(39);
+  });
+
+  it("piétinement avec contact mortel : 1 blessure suffit par bloqueur", () => {
+    let { g, a, b1 } = doubleBlock({ keywords: ["Trample", "Deathtouch"] }, "4");
+    expect(g.combat!.damageSplit![a]!.defender).toBe(2);
+    const split = g.combat!.damageSplit![a]!;
+    g = act(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: split.blockers, defender: split.defender });
+    expect(g.players.p2!.life).toBe(38);
+    expect(g.cards[b1]?.zone).toBe("graveyard");
+  });
+
+  it("initiative : une répartition à chaque passage de blessures", () => {
+    let { g, a, b1, b2 } = doubleBlock({ keywords: ["Double strike"] }, "4");
+    expect(g.combat!.damagePending).toEqual([a]);
+    g = act(g, "p1", { type: "assignCombatDamage", attackerId: a, blockers: { [b1]: 2, [b2]: 2 } });
+    // Les deux gardes sont morts au premier passage : plus rien à répartir, le second passage ne blesse personne.
+    expect(g.cards[b1]?.zone).toBe("graveyard");
+    expect(g.combat!.damagePending).toBeUndefined();
   });
 });

@@ -4,7 +4,7 @@ import { cardSupport } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
 import { hasKeyword } from "../src/combat.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame } from "./helpers.js";
+import { fakeCard, newTestGame, keepTriggerOrder } from "./helpers.js";
 import deck from "./wakanda-oracle.json" with { type: "json" };
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
@@ -42,7 +42,7 @@ const waiting = (g: GameState) =>
   g.stack.some((id) => g.cards[id]!.ability?.awaitingDecision || g.cards[id]!.ability?.needsTargets || g.cards[id]!.cardChoice || g.cards[id]!.scry);
 
 function resolveAll(g: GameState, max = 100): GameState {
-  for (let i = 0; i < max && g.priority && g.stack.length > 0 && !waiting(g); i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+  for (let i = 0; i < max && g.priority && g.stack.length > 0 && !waiting(g); i++) g = act(keepTriggerOrder(g), g.priority!.playerId, { type: "passPriority" });
   return g;
 }
 

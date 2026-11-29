@@ -5,7 +5,7 @@ import { canBlock, creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, endTurn } from "./helpers.js";
+import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
 import deck from "./ashling-oracle.json" with { type: "json" };
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
@@ -56,8 +56,9 @@ function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameSta
 
 function resolveAll(g: GameState, max = 100): GameState {
   for (let i = 0; i < max && g.priority && g.stack.length > 0; i++) {
+    g = keepTriggerOrder(g);
     if (g.stack.some((id) => g.cards[id]!.ability?.awaitingDecision || g.cards[id]!.ability?.needsTargets || g.cards[id]!.cardChoice || (g.cards[id]!.modes && !g.cards[id]!.modes!.chosen))) break;
-    g = act(g, g.priority.playerId, { type: "passPriority" });
+    g = act(g, g.priority!.playerId, { type: "passPriority" });
   }
   return g;
 }
