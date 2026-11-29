@@ -2,6 +2,7 @@ import type { CardView, GameView, PlayerId, Target, VisibleCardView, Zone } from
 import {
   expandTargetSpecs,
   abilitiesOf,
+  abilitiesWithLayers,
   formatMana,
   hasX,
   parseSpellEffects,
@@ -350,7 +351,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
   const faceIndex = (card as VisibleCardView).faceIndex ?? 0;
   const name = cardName(view, card);
   const items: MenuItem[] = [];
-  abilitiesOf(data, faceIndex).activated.forEach((ability, index) => {
+  abilitiesWithLayers(data, faceIndex, (card as VisibleCardView).layered).activated.forEach((ability, index) => {
     const mine =
       ability.zone === "battlefield"
         ? card.zone === "battlefield" && card.controllerId === view.viewerId

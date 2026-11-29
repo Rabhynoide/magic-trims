@@ -6021,8 +6021,10 @@ function cardManaDetailed(g: GameState, card: CardInstance): { mana: ManaType[];
   const data = g.cardData[card.cardId];
   if (!data) return [];
   const face = data.faces?.[card.faceIndex];
-  const oracleText = face?.oracleText ?? data.oracleText;
-  let options: { mana: ManaType[]; only?: ManaRestriction }[] = manaOptionsDetailed(face?.typeLine ?? data.typeLine, oracleText).map((o) => ({
+  // Les couches (613) : un terrain qui devient un type de terrain de base en prend la capacité de mana (305.6) et perd les siennes (305.7).
+  const oracleText = lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data.oracleText);
+  const typeLine = cardTypeLine(g, card);
+  let options: { mana: ManaType[]; only?: ManaRestriction }[] = manaOptionsDetailed(typeLine, oracleText).map((o) => ({
     mana: o.mana,
     ...(o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}) } } : {}),
   }));
@@ -6031,7 +6033,6 @@ function cardManaDetailed(g: GameState, card: CardInstance): { mana: ManaType[];
     if (colors.length > 0) options.push({ mana: colors as ManaType[] });
   }
   // Capacités de mana données par d'autres permanents (Chromatic Lantern, Abundant Growth).
-  const typeLine = face?.typeLine ?? data.typeLine;
   for (const ability of grantedManaAbilities(g, card, typeLine)) {
     for (const o of manaOptionsDetailed("", ability)) {
       const only = o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}) } } : {};

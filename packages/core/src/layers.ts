@@ -87,8 +87,11 @@ const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "de
 
 /** Ces statiques jouent dans les couches 3 à 7 (une source qui en porte entre dans le monde). */
 function isLayerStatic(s: StaticAbility): boolean {
-  return s.kind === "anthem" || s.kind === "attached" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump";
+  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump";
 }
+
+const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+const isLandSubtype = (t: string) => BASIC_LAND_TYPES.includes(t) || /^(Desert|Gate|Locus|Cave|Sphere|Town|Lair|Mine|Power-Plant|Tower|Urza's)$/.test(t);
 
 const stamp = (c: CardInstance) => c.timestamp ?? 0;
 const MAX_STAMP = Number.MAX_SAFE_INTEGER;
@@ -107,6 +110,16 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
   const out: Eff[] = [];
   const self = card.instanceId;
   const target = [self];
+  const inWorld = new Set([self, ...sources.map((c) => c.instanceId)]);
+  /** Les objets du monde qui correspondent à l'un des filtres, dans l'état où les couches précédentes les ont laissés. */
+  const matching = (w: ReadonlyMap<string, CardState>, filters: Parameters<typeof matchesFilterState>[3][], src: CardInstance): string[] => {
+    const ids: string[] = [];
+    for (const [oid, st] of w) {
+      const real = g.cards[oid];
+      if (real && filters.some((f) => matchesFilterState(g, real, st, f, src))) ids.push(oid);
+    }
+    return ids;
+  };
   const notStripped = (id: string) => (w: ReadonlyMap<string, CardState>) => !(w.get(id)?.noPrinted ?? false);
 
   for (const src of sources) {
@@ -116,12 +129,15 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
       const id = `${src.instanceId}:${i}`;
       const group = id;
       if (s.kind === "attached") {
-        if (src.attachedTo !== self) return;
+        // L'hôte : le permanent évalué ou une autre source du monde (un seigneur enchanté, dont les capacités peuvent disparaître).
+        const host = src.attachedTo;
+        if (!host || !inWorld.has(host)) return;
+        const hostIds = [host];
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;
-          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
-        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(s.keywords) });
+        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: addKeywords(s.keywords) });
         if (s.power !== 0 || s.toughness !== 0) {
           out.push({
             id: `${id}:pt`,
@@ -129,7 +145,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
             layer: "7c",
             timestamp,
             exists,
-            affects: (w) => (!s.ifCreature || w.get(self)?.types.includes("Creature") ? target : []),
+            affects: (w) => (!s.ifCreature || w.get(host)?.types.includes("Creature") ? hostIds : []),
             apply: (o) => {
               const times = s.perCount ? countValue(g, s.perCount, src) : 1;
               return addPt(s.power * times, s.toughness * times)(o);
@@ -138,11 +154,8 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
         }
       } else if (s.kind === "anthem") {
         const applies = (w: ReadonlyMap<string, CardState>) => {
-          const st = w.get(self);
-          if (!st) return [];
-          if (!s.filters.some((f) => matchesFilterState(g, card, st, f, src))) return [];
           if (s.condition && countValue(g, s.condition.count, src) < s.condition.min) return [];
-          return target;
+          return matching(w, s.filters, src);
         };
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(s.keywords) });
         if (s.power !== 0 || s.toughness !== 0) {
@@ -159,10 +172,44 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
             },
           });
         }
+      } else if (s.kind === "layered") {
+        const applies = (w: ReadonlyMap<string, CardState>) => matching(w, s.filters, src);
+        const chosen = src.chosenType;
+        const addSubtypes = s.addSubtypes === "basicLandTypes" ? BASIC_LAND_TYPES : s.addSubtypes === "chosen" ? (chosen ? [chosen] : []) : (s.addSubtypes ?? []);
+        if (s.addTypes || addSubtypes.length > 0 || s.setSubtypes) {
+          out.push({
+            id: `${id}:types`,
+            group,
+            layer: 4,
+            timestamp,
+            exists,
+            affects: applies,
+            // Un terrain dont le sous-type devient un type de terrain de base perd ses capacités imprimées (305.7).
+            what: (o) => [o.types, s.setSubtypes],
+            apply: (o) => {
+              let out = o;
+              if (s.addTypes) out = { ...out, types: [...new Set([...out.types, ...s.addTypes])] };
+              if (addSubtypes.length > 0) out = { ...out, subtypes: [...new Set([...out.subtypes, ...addSubtypes])] };
+              if (s.setSubtypes) {
+                const landTypes = s.setSubtypes.filter((t) => BASIC_LAND_TYPES.includes(t));
+                out = { ...out, subtypes: [...out.subtypes.filter((t) => !isLandSubtype(t)), ...s.setSubtypes], noPrinted: out.noPrinted || (landTypes.length > 0 && out.types.includes("Land")) };
+              }
+              return out;
+            },
+          });
+        }
+        if (s.loseAbilities) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
+        if (s.basePT) {
+          const { power, toughness } = s.basePT;
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, apply: (o) => ({ ...o, power, toughness }) });
+        }
       } else if (s.kind === "becomes") {
-        if (src.attachedTo !== self) return;
+        const host = src.attachedTo;
+        if (!host || !inWorld.has(host)) return;
+        const target = [host];
         const parsed = parseTypeLine(s.typeLine);
-        out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, types: parsed.types, subtypes: parsed.subtypes }) });
+        // Lignify : seuls les types de créature sont remplacés ; les autres types de carte restent.
+        out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => target, apply: (o) => (s.keepTypes ? { ...o, subtypes: parsed.subtypes } : { ...o, types: parsed.types, subtypes: parsed.subtypes }) });
         if (s.colors) out.push({ id: `${id}:colors`, group, layer: 5, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, colors: s.colors! }) });
         if (s.vehicleCrew) {
           // Swift Reconfiguration : un Véhicule qui garde ses capacités et ses caractéristiques, avec cet équipage.

@@ -35,6 +35,8 @@ export function cardImage(
   const data = cardData(view, card);
   if (!data || card.hidden) return null;
   const index = (card as VisibleCardView).faceIndex;
+  const renamed = (card as VisibleCardView).layered?.name;
+  if (renamed) return renamed;
   const localized = data.localized;
   const images = localized
     ? (localized.faces?.[index]?.image ?? localized.image)
