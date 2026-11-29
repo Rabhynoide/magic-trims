@@ -2265,6 +2265,9 @@ function extraTriggers(g: GameState, permanents: CardInstance[], source: CardIns
     for (const st of staticsOf(g, doubler)) {
       if (st.kind !== "triggerDoubler") continue;
       if (st.entering && event.type === "enters") extra++;
+      // Un déclencheur « dies » / « leaves » se lit sur le permanent tel qu'il était sur le champ de bataille (603.10a) : il est déjà au cimetière.
+      const wasOnBattlefield = source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId);
+      if (st.legendaryCreature && wasOnBattlefield && isCreature(g, source) && /\bLegendary\b/.test(currentTypeLine(g, source))) extra++;
       if (st.subtype && doubler.instanceId !== source.instanceId) {
         const data = g.cardData[dataId];
         const face = data?.faces?.[faceIndex];
@@ -3997,13 +4000,30 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         // Ashling's Command : un jeton copie d'un permanent ciblé.
         const c = card(effect.target);
         if (!c || c.zone !== "battlefield") break;
-        const instance = newInstance(g, c.cardId, caster.id, "battlefield");
-        instance.faceIndex = c.faceIndex;
+        const copyId = effect.except ? copyDataWith(g, c.cardId, c.faceIndex, effect.except) : c.cardId;
+        const instance = newInstance(g, copyId, caster.id, "battlefield");
+        instance.faceIndex = copyId === c.cardId ? c.faceIndex : 0;
         instance.isToken = true;
         instance.summoningSick = true;
+        if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
         caster.zones.battlefield.push(instance.instanceId);
         emitEnters(g, instance);
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
+        break;
+      }
+      case "copySelf": {
+        // Council of Reeds : copie de la source (valeurs copiables conservées même si elle a quitté le champ de bataille).
+        const src = ability ? g.cards[ability.sourceId] : self;
+        if (!src || src.faceDown) break;
+        const copyId = effect.except ? copyDataWith(g, src.cardId, src.faceIndex, effect.except) : src.cardId;
+        const instance = newInstance(g, copyId, caster.id, "battlefield");
+        instance.faceIndex = copyId === src.cardId ? src.faceIndex : 0;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+        caster.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, src)}.`);
         break;
       }
       case "copySpell": {
@@ -5369,22 +5389,20 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     // The Eternal Wanderer −4 : une créature par joueur, choisie par le contrôleur de la capacité.
     if (effect.type === "keepOnePerPlayer") {
       const types = effect.types ?? ["creature"];
-      const already = new Set<CardInstanceId>();
+      // Un même permanent peut être choisi pour plusieurs types (Tragic Arrogance : une créature-artefact peut être l'artefact et la créature).
       for (const [ti, type] of types.entries()) {
         const key = keepKey(index, ti);
         if (card.choices?.[key]) {
-          for (const id of card.choices[key]!) already.add(id);
           continue;
         }
         const options = g.turnOrder
           .map((id) => g.players[id]!)
           .filter((p) => !p.hasConceded)
           .flatMap((p) => p.zones.battlefield)
-          .filter((id) => !already.has(id) && (type === "creature" ? isCreature(g, g.cards[id]!) : new RegExp(`\\b${type}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))));
+          .filter((id) => (type === "creature" ? isCreature(g, g.cards[id]!) : new RegExp(`\\b${type}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))));
         const owners = new Set(options.map((id) => g.cards[id]!.controllerId));
         if (options.length === owners.size) {
           card.choices = { ...(card.choices ?? {}), [key]: options };
-          for (const id of options) already.add(id);
           continue;
         }
         const noun = { artifact: "artefact", creature: "créature", enchantment: "enchantement", planeswalker: "planeswalker" }[type] ?? type;

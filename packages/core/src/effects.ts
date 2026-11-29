@@ -643,7 +643,9 @@ type EffectBase =
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
   | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who }
   /** « Create a token that's a copy of target Elemental you control. » */
-  | { type: "copyTarget"; target: number }
+  | { type: "copyTarget"; target: number; except?: CopyExcept }
+  /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
+  | { type: "copySelf"; except?: CopyExcept }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
   | { type: "fight"; a: number; b: number }
   /**
@@ -1705,10 +1707,10 @@ const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", black: "B",
 
 export function parseCopyExcept(text: string): CopyExcept | null {
   const out: CopyExcept = {};
-  for (const raw of text.split(/,? and (?=it(?:'s| has| gains) )|, (?=it's )/i)) {
+  for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains) )|, (?=it's )/i)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
-    if (/^it's not legendary$/i.test(part)) {
+    if (/^it(?:'s not| isn't) legendary$/i.test(part)) {
       out.nonLegendary = true;
     } else if (/^it (?:has|gains) haste$/i.test(part)) {
       out.haste = true;
@@ -2421,6 +2423,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Council of Reeds : « create a token that's a copy of ~ ».
+    if ((m = /^create a token that's a copy of ~(?:, except (.+))?$/i.exec(s))) {
+      const except = m[1] ? parseCopyExcept(m[1]) : {};
+      if (except) {
+        result.effects.push({ type: "copySelf", ...(m[1] ? { except } : {}) });
+        continue;
+      }
+    }
     if ((m = /^create a token that's a copy of equipped creature(, except the token isn't legendary)?$/i.exec(s))) {
       result.effects.push({ type: "copyEquipped", nonLegendary: !!m[1] });
       continue;
@@ -2957,9 +2967,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^target player creates ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(s))) {
       const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2], who: { target: target({ label: "joueur", player: true }) } });
-    } else if ((m = /^create a token that's a copy of target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    } else if ((m = /^create a token that's a copy of target (.+?)(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[1]!) && (!m[2] || parseCopyExcept(m[2]) !== null)) {
+      // Quantum Misalignment : « …, except it isn't legendary ».
       const filter = parsePermanentFilter(m[1]!)!;
-      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter }) });
+      const except = m[2] ? parseCopyExcept(m[2]) : undefined;
+      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter }), ...(except ? { except } : {}) });
     } else if (/^put a shield counter on a creature you control$/i.test(s)) {
       result.effects.push({ type: "shieldCounter" });
     } else if ((m = /^(?:you )?create (?:a|an|one) (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens? and (?:a|an) (.+? tokens?(?: with .+)?)$/i.exec(s)) && parseToken(m[3]!)) {

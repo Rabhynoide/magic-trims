@@ -108,7 +108,7 @@ export type StaticAbility =
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
-  | { kind: "triggerDoubler"; entering?: boolean; subtype?: string }
+  | { kind: "triggerDoubler"; entering?: boolean; subtype?: string; legendaryCreature?: boolean }
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
@@ -202,7 +202,7 @@ export type StaticAbility =
    * autre chose (types, force et endurance de base, mots-clés, couleurs, nom).
    */
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
-  | { kind: "noLegendRule"; tokensOnly: boolean }
+  | { kind: "noLegendRule"; tokensOnly: boolean; creaturesOnly?: boolean }
   /**
    * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
    * `yours` : « another creature you control » ; `keepOthers` : « except it has ~'s other abilities ».
@@ -668,7 +668,11 @@ export function parseStaticLine(line: string): StaticAbility | null {
     if (Number.isFinite(n)) return { kind: "exileAtCounters", counter: m[2]!.toLowerCase(), count: n };
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
-  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens) you control$/i.exec(l))) return { kind: "noLegendRule", tokensOnly: m[1]!.toLowerCase() === "tokens" };
+  // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
+  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures) you control$/i.exec(l))) {
+    const what = m[1]!.toLowerCase();
+    return { kind: "noLegendRule", tokensOnly: what === "tokens", ...(what === "creatures" ? { creaturesOnly: true } : {}) };
+  }
   if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control|a creature an opponent controls)(, except it has (?:~|[A-Z][\w-]*)'s other abilities|, except it's a vehicle artifact with crew (\d+) and it loses all other card types)?$/i.exec(l))) {
     return {
       kind: "enterAsCopy",
@@ -709,6 +713,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   if ((m = /^if a triggered ability of another (\w+) you control triggers, it triggers an additional time$/i.exec(l))) {
     return { kind: "triggerDoubler", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() };
+  }
+  // Annie Joins Up : « If a triggered ability of a legendary creature you control triggers, that ability triggers an additional time. »
+  if (/^if a triggered ability of a legendary creature you control triggers, that ability triggers an additional time$/i.test(l)) {
+    return { kind: "triggerDoubler", legendaryCreature: true };
   }
   if (/^if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", entering: true };
@@ -1112,7 +1120,7 @@ function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"])
 export function legendRuleApplies(g: GameState, card: CardInstance): boolean {
   for (const id of g.players[card.controllerId]!.zones.battlefield) {
     for (const s of staticsOf(g, g.cards[id]!)) {
-      if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken)) return false;
+      if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken) && (!s.creaturesOnly || isCreature(g, card))) return false;
     }
   }
   return true;
