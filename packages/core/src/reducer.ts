@@ -2115,8 +2115,13 @@ function extraTriggers(g: GameState, permanents: CardInstance[], source: CardIns
 /** Deux capacités déclenchées ont la même identité quand elles ont même source, même capacité et mêmes effets choisis. */
 function triggerIdentity(card: CardInstance): string {
   const a = card.ability;
+  // La carte à l'origine de l'événement ne compte que si le texte s'y réfère (« that creature », « it »…) :
+  // deux Fynn déclenchés par deux créatures différentes font la même chose (« that player gets two poison counters »).
+  const refersToEventCard = /\b(that (creature|permanent|card|spell|land|artifact|enchantment|token|planeswalker)|it|its|them|their)\b/i.test(
+    (a?.text ?? "").replace(/\bthat player(?:'s)?\b/gi, ""),
+  );
   return JSON.stringify([
-    a?.sourceId, a?.text, a?.eventCardId, a?.eventPlayerId, a?.eventAmount, a?.batch, card.targets, card.modes,
+    a?.sourceId, a?.text, refersToEventCard ? a?.eventCardId : undefined, a?.eventPlayerId, a?.eventAmount, refersToEventCard ? a?.batch : undefined, card.targets, card.modes,
   ]);
 }
 
