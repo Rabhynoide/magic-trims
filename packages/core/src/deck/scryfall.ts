@@ -92,11 +92,10 @@ export class ScryfallClient {
       const missKeys = new Set(misses.map(identifierKey));
       const requested = batch.filter((id) => !missKeys.has(identifierKey(id)));
       const remaining = [...data];
-      requested.forEach((id, index) => {
-        // On associe chaque carte reçue à l'identifiant demandé ; à défaut,
-        // on se fie à l'ordre (Scryfall répond dans l'ordre de la requête).
+      requested.forEach((id) => {
+        // On associe chaque carte reçue à l'identifiant demandé (accents, casse et
+        // face seule d'une carte double comprises).
         let pos = remaining.findIndex((raw) => matchesIdentifier(raw, id));
-        if (pos < 0 && remaining[0] === data[index]) pos = 0;
         if (pos < 0) {
           notFound.push(id);
           return;
@@ -236,9 +235,23 @@ export function matchesIdentifier(raw: ScryfallCard, id: CardIdentifier): boolea
     return raw.set.toLowerCase() === id.set.toLowerCase() && raw.collector_number.toLowerCase() === id.collector_number.toLowerCase();
   }
   if ("set" in id && raw.set.toLowerCase() !== id.set.toLowerCase()) return false;
-  const wanted = id.name.toLowerCase();
-  const names = [raw.name, ...(raw.card_faces ?? []).map((f) => f.name)].map((n) => n.toLowerCase());
+  const wanted = foldName(id.name);
+  const names = [raw.name, ...(raw.card_faces ?? []).map((f) => f.name)].map(foldName);
   return names.includes(wanted);
+}
+
+/**
+ * Forme comparable d'un nom de carte : sans accents (« Khârn » = « Kharn »),
+ * sans casse, apostrophes et espaces normalisés (« Dovin’s » = « Dovin's »).
+ */
+export function foldName(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u2018\u2019\u02bc]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 }
 
 // ---------------------------------------------------------------------------
