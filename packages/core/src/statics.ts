@@ -8,7 +8,7 @@
 import { areTeammates } from "./modes.js";
 import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
-import { creatureStats, isCreature, protectedFrom } from "./combat.js";
+import { creatureStats, isCreature, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 
 export type StaticAbility =
@@ -1243,7 +1243,11 @@ export interface DamageSource {
 export function modifyDamage(g: GameState, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }, amount: number): number {
   if (amount <= 0) return 0;
   // Protection contre une couleur : les blessures de cette couleur sont prévenues.
-  if (target.card && source.colors?.length && protectedFrom(g, target.card, source.colors)) return 0;
+  if (target.card) {
+    const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
+    if (srcPerm ? protectedFromObject(g, target.card, srcPerm) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return 0;
+  }
   let n = amount;
   // + 2 pour un éphémère ou un rituel (avant le double : l'ordre est au choix du joueur, on prend le plus fort).
   if (source.spell) {

@@ -94,7 +94,7 @@ import {
   crewPower,
   abilityCostReduction,
 } from "./statics.js";
-import { blockRestriction, protectedFrom, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
+import { blockRestriction, protectedFrom, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -6270,6 +6270,19 @@ function legendRule(g: GameState): void {
  */
 function illegalAttachments(g: GameState): void {
   for (const card of Object.values(g.cards)) {
+    // Aura attachée à un joueur (704.5m) : « Enchant player / opponent ». Elle va au cimetière si le joueur
+    // a quitté la partie ou ne correspond plus à la restriction (« Enchant opponent » dont le contrôleur change).
+    if (card.zone === "battlefield" && !card.faceDown && card.attachedPlayer && /\bAura\b/.test(currentTypeLine(g, card))) {
+      const hostPlayer = g.players[card.attachedPlayer];
+      const data = g.cardData[card.cardId];
+      const spec = auraTarget(currentTypeLine(g, card), data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "");
+      const illegal = !hostPlayer || hostPlayer.hasConceded || !spec?.player || (spec.opponent && (hostPlayer.id === card.controllerId || areTeammates(g, hostPlayer.id, card.controllerId)));
+      if (illegal) {
+        moveCardTo(g, card.instanceId, "graveyard", "top");
+        log(g, null, `${cardName(g, card)} est attachée à un joueur illégal et va au cimetière.`);
+      }
+      continue;
+    }
     if (card.zone !== "battlefield" || card.faceDown || !card.attachedTo) continue;
     const host = g.cards[card.attachedTo];
     if (!host || host.zone !== "battlefield") continue;
@@ -6279,7 +6292,7 @@ function illegalAttachments(g: GameState): void {
       const data = g.cardData[card.cardId];
       const oracle = data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "";
       const spec = auraTarget(typeLine, oracle);
-      const illegal = (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || protectedFrom(g, host, colorsOf(g, card));
+      const illegal = (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || protectedFromObject(g, host, card);
       if (illegal) {
         moveCardTo(g, card.instanceId, "graveyard", "top");
         log(g, null, `${name} est attachée à un objet illégal et va au cimetière.`);
@@ -6287,7 +6300,7 @@ function illegalAttachments(g: GameState): void {
     } else if (/\bEquipment\b/.test(typeLine) || /\bFortification\b/.test(typeLine)) {
       // Équipement : créature ; Fortification : terrain.
       const legalHost = /\bFortification\b/.test(typeLine) ? /\bLand\b/.test(currentTypeLine(g, host)) : isCreature(g, host);
-      if (!legalHost || protectedFrom(g, host, colorsOf(g, card))) {
+      if (!legalHost || protectedFromObject(g, host, card)) {
         delete card.attachedTo;
         log(g, null, `${name} n'est plus attaché à un permanent légal : il se détache.`);
       }

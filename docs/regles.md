@@ -36,7 +36,7 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 608.2b cible partiellement illégale | P | `legal` passé à `applySpellEffects` | OK pour les cas courants | |
 | 608.3b aura sans cible légale | R | `resolveTop` | | |
 | 707.10 copie de sort | R | `copySpellOnStack` | | |
-| 115 / 702.21 cibles, protection, garde | P | `isLegalTarget`, `emitTargeted` | protection : couleurs seulement (voir 702.16) | #179 |
+| 115 / 702.21 cibles, protection, garde | P | `isLegalTarget`, `emitTargeted` | protection par couleur, type, « everything » : ciblage et blessures ; « protection from [joueur] » non géré | #179 |
 
 ## Déclencheurs (603)
 
@@ -59,9 +59,9 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 |---|---|---|---|
 | 704.5a/b/c PV ≤ 0, pioche vide, 10 marqueurs poison | R | | |
 | 704.5f/g/h endurance ≤ 0, blessures létales, tueur au contact | R | endurance inconnue (`*`) ignorée volontairement | |
-| 704.5j règle des légendes | R | `legendRule`, `keepLegend`, `legendChoices` | le joueur choisit laquelle garder ; le bot et le chrono gardent la plus récente | #175 |
-| 704.5m aura sans hôte / hôte illégal | R | `illegalAttachments` (reducer) | hôte quitte le jeu, ne correspond plus à « Enchant … » ou protégé de la couleur de l'aura (hôte joueur non géré) | #175 |
-| 704.5n équipement / fortification mal attaché | R | `illegalAttachments` | Équipement attaché à un non-créature, Fortification à un non-terrain, ou hôte protégé : se détache | #175 |
+| 704.5j règle des légendes | R | `legendRule`, `keepLegend`, `legendChoices` | le joueur choisit laquelle garder ; le bot et le chrono gardent la plus récente | |
+| 704.5m aura sans hôte / hôte illégal | R | `illegalAttachments` (reducer) | hôte quitte le jeu, ne correspond plus à « Enchant … », est protégé de l'aura, ou joueur hôte parti / non conforme (« Enchant opponent ») | |
+| 704.5n équipement / fortification mal attaché | R | `illegalAttachments` | Équipement attaché à un non-créature, Fortification à un non-terrain, ou hôte protégé (toute qualité) : se détache | |
 | 704.5q marqueurs +1/+1 et −1/−1 | R | | |
 | 704.5i planeswalker sans loyauté | R | | |
 | 704.5s saga au dernier chapitre | R | | |
@@ -86,8 +86,8 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 702.2 contact mortel, 702.15 lien de vie, 702.90 infect/wither | R | `applyCombatHit` | | |
 | 903.10a 21 blessures de commandant (par commandant) | R | `commanderDamage`, `applyCombatHit` | comptent aussi avec Infect | #174 |
 | 702.9 vol, 702.17 portée | R | `canBlock`, `declareBlockers` | | |
-| 702.13 intimidation, 702.28 ombre, 702.31 cavalerie, 702.14 marche | A | `COMBAT_KEYWORDS` | | #179 |
-| 702.16 protection (couleur) | P | `protectionColors` | seulement par couleur : ni type de carte, ni joueur, ni « tout » ; pas d'effet sur l'équipement/aura attaché | #179 |
+| 702.13 intimidation, 702.28 ombre, 702.31 cavalerie, 702.14 marche | R | `COMBAT_KEYWORDS` | | |
+| 702.16 protection | P | `protectionColors`, `protectedFromObject` | blocage, ciblage, blessures, attachement (704.5m/n) pour couleurs, types, « everything » ; « protection from [joueur] » non géré | #179 |
 
 ## Mana et coûts (106, 107, 118, 202)
 

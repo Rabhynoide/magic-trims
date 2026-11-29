@@ -92,15 +92,16 @@ export function colorsOf(g: GameState, card: CardInstance): string[] {
 }
 
 /**
- * Le permanent est-il protégé de cette créature (702.16f : elle ne peut pas le bloquer s'il attaque) ?
- * Couleurs, « everything », « creatures », « monocolored » / « multicolored », « all colors », « artifacts »,
- * type de créature (« Vampires »).
+ * Le permanent est-il protégé de cette source (702.16) ? Couleurs, « everything », « creatures »,
+ * « monocolored » / « multicolored », « all colors », « artifacts », « Auras », type de créature
+ * (« Vampires »). Sert au blocage (702.16f), au ciblage, aux blessures et à l'attachement (702.16d).
  */
-export function protectedFromCreature(g: GameState, card: CardInstance, source: CardInstance): boolean {
+export function protectedFromObject(g: GameState, card: CardInstance, source: CardInstance): boolean {
   if (card.faceDown) return false;
   const colors = colorsOf(g, source);
   if (protectedFrom(g, card, colors)) return true;
   const typeLine = faceOf(g, source).typeLine;
+  const isCreatureSource = /\bCreature\b/.test(typeLine);
   const subtypes = typeLine.includes("—") ? typeLine.slice(typeLine.indexOf("—") + 1).split(/\s+/).filter(Boolean) : [];
   const texts = [...faceOf(g, card).oracleText.split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()), ...grantedTo(g, card).keywords];
   for (const line of texts) {
@@ -108,12 +109,14 @@ export function protectedFromCreature(g: GameState, card: CardInstance, source: 
     for (const part of line.replace(/^Protection from /i, "").split(/,? (?:and |or )?(?:from )?|, /i)) {
       const q = part.trim().toLowerCase();
       if (!q) continue;
-      if (q === "everything" || q === "creatures" || (q === "all colors" && colors.length > 0)) return true;
+      if (q === "everything" || (q === "creatures" && isCreatureSource) || (q === "all colors" && colors.length > 0)) return true;
       if (q === "monocolored" && colors.length === 1) return true;
       if (q === "multicolored" && colors.length >= 2) return true;
       if (q === "colorless" && colors.length === 0) return true;
-      if ((q === "artifacts" || q === "artifact creatures") && /\bArtifact\b/.test(typeLine)) return true;
+      if ((q === "artifacts" || q === "artifact creatures") && /\bArtifact\b/.test(typeLine) && (q === "artifacts" || isCreatureSource)) return true;
       if (q === "each color" && colors.length > 0) return true;
+      if (q === "auras" && /\bAura\b/.test(typeLine)) return true;
+      if (q === "equipment" && /\bEquipment\b/.test(typeLine)) return true;
       if (subtypes.some((t) => t.toLowerCase() === q || `${t.toLowerCase()}s` === q || (t.endsWith("f") && `${t.slice(0, -1).toLowerCase()}ves` === q))) return true;
     }
   }
@@ -323,7 +326,7 @@ export function blockRestriction(g: GameState, blocker: CardInstance, attacker: 
     });
     if (walks) return `${aName} ne peut pas être bloqué(e) : ${defender.name} contrôle un terrain ${landType}.`;
   }
-  if (protectedFromCreature(g, attacker, blocker)) return no("qui a la protection contre cette créature");
+  if (protectedFromObject(g, attacker, blocker)) return no("qui a la protection contre cette créature");
   return null;
 }
 
