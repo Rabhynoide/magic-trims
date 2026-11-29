@@ -5,6 +5,7 @@
  * envoyé sur le réseau, sauvegardé sur disque et rejoué.
  */
 
+import type { GameAction } from "./actions.js";
 import type { CombatState } from "./combat.js";
 import type { Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
@@ -560,6 +561,11 @@ export interface GameState {
    * Règle 704.5j : un joueur qui contrôle plusieurs permanents légendaires de même nom en garde un
    * (`keepLegend`) ; les autres vont au cimetière. Recalculé à chaque vérification des actions d'état.
    */
+  /**
+   * Règle 616.1 : le joueur concerné choisit lequel de plusieurs effets de remplacement appliquer en premier. L'action qui a
+   * déclenché la question (`envelope`) est rejouée avec les réponses (`answers`) quand il a choisi.
+   */
+  replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
   legendChoices?: { playerId: PlayerId; name: string; ids: CardInstanceId[] }[];
   /**
    * Règles 903.9a et 903.9b : un commandant qui vient d'arriver au cimetière, en exil, en main ou

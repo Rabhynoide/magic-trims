@@ -1250,6 +1250,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     if (srcPerm ? protectedFromObject(g, target.card, srcPerm) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return 0;
   }
   // Chaque effet qui modifie ces blessures est un remplacement (614, 615) ; le cadre applique 616.1.
+  const nm = (gg: GameState, c: CardInstance) => gg.cardData[c.cardId]?.name ?? c.cardId;
   const effects: Replacement<{ amount: number }>[] = [];
   const add = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) =>
     effects.push({ id, label, applies: (e) => e.amount > 0, apply: (e) => ({ amount: apply(e.amount) }), ...(commit ? { commit: (e) => commit(e.amount) } : {}) });
@@ -1257,7 +1258,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   if (source.spell) {
     for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
       staticsOf(g, c).forEach((s, i) => {
-        if (s.kind === "spellDamageBonus") add(`spellDamageBonus:${c.instanceId}:${i}`, `${c.cardId} : +${s.amount} blessures`, (n) => n + s.amount);
+        if (s.kind === "spellDamageBonus") add(`spellDamageBonus:${c.instanceId}:${i}`, `${nm(g, c)} : +${s.amount} blessures`, (n) => n + s.amount);
       });
     }
   }
@@ -1275,10 +1276,10 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "preventToYou") {
-          add(`preventToYou:${c.instanceId}:${i}`, `${c.cardId} : prévient les blessures`, () => 0, s.counter ? () => void (c.counters[s.counter!] = (c.counters[s.counter!] ?? 0) + 1) : undefined);
-        } else if (s.kind === "doubleDamage" && !s.self) add(`doubleDamage:${c.instanceId}:${i}`, `${c.cardId} : blessures doublées`, (n) => n * 2);
+          add(`preventToYou:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0, s.counter ? () => void (c.counters[s.counter!] = (c.counters[s.counter!] ?? 0) + 1) : undefined);
+        } else if (s.kind === "doubleDamage" && !s.self) add(`doubleDamage:${c.instanceId}:${i}`, `${nm(g, c)} : blessures doublées`, (n) => n * 2);
         // Heart-Shaped Herb : prévient une partie des blessures des sources adverses.
-        else if (s.kind === "preventSome" && source.controllerId !== target.player) add(`preventSome:${c.instanceId}:${i}`, `${c.cardId} : prévient ${s.amount} blessures`, (n) => Math.max(0, n - s.amount));
+        else if (s.kind === "preventSome" && source.controllerId !== target.player) add(`preventSome:${c.instanceId}:${i}`, `${nm(g, c)} : prévient ${s.amount} blessures`, (n) => Math.max(0, n - s.amount));
       });
     }
   }
@@ -1296,16 +1297,18 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     for (const c of battlefield(g).filter((c) => c.attachedTo === tc.instanceId)) {
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "damageToCounters" && /\bCreature\b/.test(typeLineOf(g, tc))) {
-          add(`damageToCounters:${c.instanceId}:${i}`, `${c.cardId} : marqueurs à la place des blessures`, () => 0, (n) => void (tc.counters["+1/+1"] = (tc.counters["+1/+1"] ?? 0) + n));
+          add(`damageToCounters:${c.instanceId}:${i}`, `${nm(g, c)} : marqueurs à la place des blessures`, () => 0, (n) => void (tc.counters["+1/+1"] = (tc.counters["+1/+1"] ?? 0) + n));
         }
       });
     }
     staticsOf(g, tc).forEach((s, i) => {
-      if (s.kind === "doubleDamage" && s.self) add(`doubleDamageSelf:${tc.instanceId}:${i}`, `${tc.cardId} : blessures doublées`, (n) => n * 2);
+      if (s.kind === "doubleDamage" && s.self) add(`doubleDamageSelf:${tc.instanceId}:${i}`, `${nm(g, tc)} : blessures doublées`, (n) => n * 2);
     });
   }
   // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.
-  return resolveReplacements({ amount }, effects, (e) => e.amount).event.amount;
+  const victim = target.card ? (g.cardData[target.card.cardId]?.name ?? "une carte") : (g.players[target.player!]?.name ?? "un joueur");
+  const chooserId = target.player ?? target.card!.controllerId;
+  return resolveReplacements({ amount }, effects, { score: (e) => e.amount, chooser: { playerId: chooserId, what: `${amount} blessure${amount > 1 ? "s" : ""} infligée${amount > 1 ? "s" : ""} à ${victim}` } }).event.amount;
 }
 
 /** Le joueur a-t-il le linceul (Solitary Confinement) ? */

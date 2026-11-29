@@ -95,7 +95,7 @@ import {
   abilityCostReduction,
 } from "./statics.js";
 import { nextTimestamp } from "./layers.js";
-import { resolveReplacements, type Replacement } from "./replacement.js";
+import { ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFrom, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
@@ -125,6 +125,34 @@ export class ActionError extends Error {}
  * nouvel état, ou une erreur si l'action est refusée.
  */
 export function applyAction(state: GameState, envelope: ActionEnvelope): ActionResult {
+  // Règle 616.1 : la réponse du joueur concerné relance l'action qui lui a posé la question, avec sa réponse.
+  if (envelope.action.type === "chooseReplacement") {
+    const pending = state.replacementChoice;
+    if (!pending) return { ok: false, error: "Aucun choix d'effet de remplacement n'est en attente." };
+    if (pending.playerId !== envelope.actorId) return { ok: false, error: `En attente du choix de ${state.players[pending.playerId]?.name ?? "un joueur"}.` };
+    const { optionId } = envelope.action;
+    if (!pending.options.some((o) => o.id === optionId)) return { ok: false, error: "Cet effet ne fait pas partie des choix possibles." };
+    const base = structuredClone(state);
+    delete base.replacementChoice;
+    return applyActionWithAnswers(base, pending.envelope, [...pending.answers, optionId]);
+  }
+  return applyActionWithAnswers(state, envelope, []);
+}
+
+/** Applique l'action ; si un effet de remplacement demande un choix (616.1), l'état garde la question et l'action attend. */
+function applyActionWithAnswers(state: GameState, envelope: ActionEnvelope, answers: string[]): ActionResult {
+  try {
+    return runWithReplacementAnswers(answers, () => applyActionBody(state, envelope));
+  } catch (err) {
+    if (!(err instanceof ReplacementChoiceNeeded)) throw err;
+    const waiting = structuredClone(state);
+    waiting.replacementChoice = { playerId: err.playerId, what: err.what, options: err.options, recommended: err.recommended, envelope, answers };
+    waiting.version += 1;
+    return { ok: true, state: waiting };
+  }
+}
+
+function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResult {
   const draft = structuredClone(state);
   try {
     const actor = getPlayer(draft, envelope.actorId);
@@ -146,6 +174,9 @@ export function applyAction(state: GameState, envelope: ActionEnvelope): ActionR
       const waiting = [...new Set(draft.commanderChoices.map((c) => draft.players[draft.cards[c.cardId]!.ownerId]!.name))].join(", ");
       throw new ActionError(`En attente du choix de ${waiting} pour son commandant (zone de commandement).`);
     }
+    if (draft.replacementChoice && !REPLACEMENT_CHOICE_ACTIONS.has(envelope.action.type)) {
+      throw new ActionError(`En attente du choix de ${draft.players[draft.replacementChoice.playerId]!.name} pour l'ordre des effets de remplacement.`);
+    }
     if (draft.legendChoices?.length && !LEGEND_CHOICE_ACTIONS.has(envelope.action.type)) {
       const waiting = [...new Set(draft.legendChoices.map((c) => draft.players[c.playerId]!.name))].join(", ");
       throw new ActionError(`En attente du choix de ${waiting} pour la règle des légendes.`);
@@ -166,6 +197,8 @@ export function applyAction(state: GameState, envelope: ActionEnvelope): ActionR
     if (choosingHands && playersChoosingOpeningHand(draft).length === 0) {
       log(draft, null, "Tout le monde a gardé sa main : la partie commence.");
     }
+    // Le joueur qui devait choisir l'ordre a abandonné : la question n'a plus d'objet.
+    if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
     checkStateBasedActions(draft);
     flushTriggers(draft);
     if (envelope.action.type !== "passPriority") updatePriority(state, draft, actor);
@@ -192,6 +225,7 @@ const OPENING_HAND_ACTIONS = new Set<GameAction["type"]>([
 
 /** Les actions permises tant que des capacités déclenchées attendent leur ordre (règle 603.3b). */
 const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "commanderZone", "concede", "setPriorityStops", "rollDie"]);
+const REPLACEMENT_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseReplacement", "concede", "setPriorityStops", "rollDie"]);
 const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 const COMMANDER_CHOICE_ACTIONS = new Set<GameAction["type"]>(["commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 
@@ -1159,6 +1193,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (g.triggerOrder!.length === 0) delete g.triggerOrder;
     const label = (id: CardInstanceId) => g.cards[id]?.ability?.sourceName ?? "?";
     log(g, actor.id, `${actor.name} ordonne ses capacités déclenchées : ${ids.map(label).join(", puis ")} (la première se résout en premier).`);
+  },
+
+  chooseReplacement() {
+    // Traité par `applyAction` : la réponse relance l'action qui a posé la question.
+    throw new ActionError("Aucun choix d'effet de remplacement n'est en attente.");
   },
 
   keepLegend(g, actor, { cardId }) {
@@ -2339,7 +2378,7 @@ function replaceDestruction(g: GameState, card: CardInstance): boolean {
     });
   }
   if (effects.length === 0) return false;
-  return !resolveReplacements({ destroyed: true }, effects, (e) => (e.destroyed ? 1 : 0)).event.destroyed;
+  return !resolveReplacements({ destroyed: true }, effects, { score: (e) => (e.destroyed ? 1 : 0), chooser: { playerId: card.controllerId, what: `Destruction de ${cardName(g, card)}` } }).event.destroyed;
 }
 
 function changeLife(g: GameState, playerId: PlayerId, delta: number): void {
@@ -6911,7 +6950,7 @@ function tokenReplacement(g: GameState, playerId: PlayerId): TokenSpec | undefin
       if (t) effects.push({ id: `tokenReplace:${id}:${i}`, label: s.token, applies: (e) => e.token === undefined, apply: () => ({ token: t }) });
     });
   }
-  return resolveReplacements<{ token: TokenSpec | undefined }>({ token: undefined }, effects).event.token;
+  return resolveReplacements<{ token: TokenSpec | undefined }>({ token: undefined }, effects, { chooser: { playerId, what: "Création de jetons" } }).event.token;
 }
 
 /** Pioche faite avant un choix (Growth Spiral : 1 ; Last March : la plus grande endurance parmi vos créatures). */

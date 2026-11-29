@@ -890,6 +890,34 @@ function TriggerOrderPanel(props: { view: GameView }) {
   );
 }
 
+/** Règle 616.1 : plusieurs effets de remplacement s'appliquent au même événement : le joueur concerné choisit lequel passe en premier. */
+function ReplacementChoicePanel(props: { view: GameView }) {
+  const { view } = props;
+  const pending = view.replacementChoice;
+  if (!pending) return null;
+  if (pending.playerId !== view.viewerId) {
+    return (
+      <div className="targeting-banner" role="status">
+        <span>{view.players[pending.playerId]?.name} choisit l'ordre des effets de remplacement ({pending.what}).</span>
+      </div>
+    );
+  }
+  return (
+    <Modal title="Effets de remplacement" onClose={() => {}}>
+      <p>
+        Plusieurs effets s'appliquent : <strong>{pending.what}</strong>. Choisis celui qui s'applique en premier (règle 616.1).
+      </p>
+      <div className="row">
+        {pending.options.map((o) => (
+          <button key={o.id} className={o.id === pending.recommended ? "primary" : ""} onClick={() => void act({ type: "chooseReplacement", optionId: o.id })}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
 /** Règle 704.5j : je contrôle plusieurs légendes de même nom : je choisis celle que je garde. */
 function LegendRulePanel(props: { view: GameView }) {
   const { view } = props;
@@ -1231,6 +1259,7 @@ export function Table() {
         <GraveyardTargetPicker view={view} />
         <TriggerOrderPanel view={view} />
         <CommanderZonePanel view={view} />
+        <ReplacementChoicePanel view={view} />
         <LegendRulePanel view={view} />
         <ModesPanel view={view} />
         <ModesPrompt />
