@@ -1024,7 +1024,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (kickCost) cast.kicked = true;
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
-    if (gyCast?.exile) cast.exileIfLeaves = true;
+    if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
     if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);
     if (permission?.suspend) cast.suspendCast = true;
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
@@ -2726,6 +2726,13 @@ function assignAbilityTargets(g: GameState, instance: CardInstance, specs: Targe
   }
   specs = expandTargetSpecs(specs, opponentsOf(g, instance.controllerId).length, anyNumberSlots(g));
   const choices = specs.map((spec) => legalTargets(g, spec, instance.controllerId, instance.instanceId));
+  // « Chosen at random » (Power Pack) : le moteur tire la cible, le joueur ne choisit pas.
+  for (const [i, spec] of specs.entries()) {
+    if (!spec.random || choices[i]!.length <= 1) continue;
+    const r = nextRandom(g.rngState);
+    g.rngState = r.state;
+    choices[i] = [choices[i]![Math.floor(r.value * choices[i]!.length)]!];
+  }
   const required = requiredTargets(specs);
   if (choices.slice(0, required).some((c) => c.length === 0)) {
     g.stack = g.stack.filter((id) => id !== instance.instanceId);
@@ -4921,6 +4928,37 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const lostNow = -changeLife(g, other, -eventAmount);
           if (lostNow > 0) log(g, null, `${g.players[other]!.name} perd aussi ${lostNow} PV (${sourceName}).`);
         }
+        break;
+      }
+      case "exileGraveyardCard": {
+        const c = legal[effect.target] ? card(effect.target) : undefined;
+        if (!c || c.zone !== "graveyard") break;
+        moveCardTo(g, c.instanceId, "exile", "top");
+        log(g, null, `${caster.name} exile ${cardName(g, c)} de son cimetière (${sourceName}).`);
+        break;
+      }
+      case "delayedCastExiled": {
+        const t = targets[effect.target];
+        const c = t?.kind === "card" && legal[effect.target] ? g.cards[t.id] : undefined;
+        if (!c || c.zone !== "exile") break;
+        (g.delayedTriggers ??= []).push({
+          text: `At the beginning of your upkeep, you may cast that card without paying its mana cost.${effect.exileInstead ? " If that spell would be put into your graveyard, exile it instead." : ""}`,
+          sourceId: ability?.sourceId ?? source.instanceId,
+          controllerId: caster.id,
+          cardId: c.instanceId,
+          step: "upkeep",
+          playerId: caster.id,
+        });
+        log(g, null, `${caster.name} pourra lancer ${cardName(g, c)} gratuitement au début de son prochain entretien (${sourceName}).`);
+        break;
+      }
+      case "castEventCardFree": {
+        // Capacité retardée : la carte exilée est lancée pendant la résolution (608.2g) ; refuser la laisse en exil.
+        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (!c || c.zone !== "exile" || c.ability || /\bLand\b/.test(c.faceDown ? "" : (g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) break;
+        c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
+        g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+        log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
         break;
       }
       case "castExiledFree": {

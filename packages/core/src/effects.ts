@@ -50,6 +50,8 @@ export interface TargetSpec {
   distinct?: boolean;
   /** « another target » : pas le permanent source de la capacité. */
   another?: boolean;
+  /** Power Pack : « target instant or sorcery card from your graveyard chosen at random » : la cible est tirée au hasard, sans choix du joueur. */
+  random?: boolean;
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
   perOpponent?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
@@ -601,6 +603,12 @@ type EffectBase =
   | { type: "returnEventCard"; tapped: boolean; owner: boolean }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }
+  /** Power Pack : « exile target … card from your graveyard chosen at random ». */
+  | { type: "exileGraveyardCard"; target: number }
+  /** Power Pack : « At the beginning of your next upkeep, you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent) ; `exileInstead` : « If that spell would be put into your graveyard, exile it instead ». */
+  | { type: "delayedCastExiled"; target: number; exileInstead?: boolean }
+  /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
+  | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Human Torch : « until end of turn, whenever he deals combat damage to an opponent, … » : la capacité est donnée à la source jusqu'à la fin du tour. */
   | { type: "grantTriggerSelf"; text: string }
   /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */
@@ -2259,6 +2267,28 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^target creature gains ([a-z ]+?) and "((?:When|Whenever) .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
       const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } });
       result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[1]!) }, { type: "grantTrigger", target: t, text: `${m[2]!}.` });
+      continue;
+    }
+    // Power Pack : « exile target instant or sorcery card from your graveyard chosen at random ».
+    if ((m = /^exile target (instant or sorcery|instant|sorcery) card from your graveyard chosen at random$/i.exec(s))) {
+      const types = m[1]!.toLowerCase().split(" or ");
+      const t = target({ label: `carte ${types.map((x) => (x === "instant" ? "d'éphémère" : "de rituel")).join(" ou ")} de ton cimetière (au hasard)`, graveyard: { types, whose: "you" }, random: true });
+      result.effects.push({ type: "exileGraveyardCard", target: t });
+      continue;
+    }
+    if (/^at the beginning of your next upkeep, you may cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "exileGraveyardCard") {
+      result.effects.push({ type: "delayedCastExiled", target: (result.effects.at(-1) as Extract<Effect, { type: "exileGraveyardCard" }>).target });
+      continue;
+    }
+    if (/^if that spell would be put into your graveyard, exile it instead$/i.test(s)) {
+      const last = result.effects.at(-1);
+      if (last?.type === "delayedCastExiled" || last?.type === "castEventCardFree") {
+        last.exileInstead = true;
+        continue;
+      }
+    }
+    if (/^(?:you may )?cast that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
+      result.effects.push({ type: "castEventCardFree" });
       continue;
     }
     // Human Torch : « until end of turn, whenever he deals combat damage to an opponent, he deals that much damage to each other opponent ».

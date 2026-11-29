@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { creatureStats } from "../src/combat.js";
 import { cardSupport, isLegalTarget } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
-import { fakeCard, newTestGame } from "./helpers.js";
+import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { cantBeCountered } from "../src/statics.js";
 import { abilityIndex, act, place, real, resolveAll, toMain } from "./mister-fantastic-helpers.js";
 
@@ -367,5 +367,42 @@ describe("Mister Fantastic, lot 6 : copies et légendes", () => {
     g = resolveAll(g);
     expect(g.players.p2!.life).toBe(37);
     expect(g.players.p3!.life).toBe(40);
+  });
+
+  it("Power Pack : exile au hasard un éphémère ou rituel du cimetière, à lancer gratuitement au prochain entretien, exilé s'il quitte la pile", () => {
+    let g = toMain(newTestGame(2));
+    let pack: string, a: string, b: string, creature: string;
+    [g, pack] = place(g, real("Power Pack"), "battlefield", "p1", 0);
+    [g, a] = place(g, fakeCard("Soin A", { typeLine: "Instant", manaCost: "", oracleText: "You gain 1 life." }), "hand", "p1", 0);
+    g = act(g, "p1", { type: "moveCard", cardId: a, to: "graveyard", force: true });
+    [g, b] = place(g, fakeCard("Soin B", { typeLine: "Sorcery", manaCost: "", oracleText: "You gain 1 life." }), "hand", "p1", 0);
+    g = act(g, "p1", { type: "moveCard", cardId: b, to: "graveyard", force: true });
+    [g, creature] = place(g, bear("Tricheur", { typeLine: "Creature — Bear" }), "graveyard" as never, "p1", 0);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: pack, defender: "p2" }] });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    g = resolveAll(g);
+    // Un seul des deux est exilé (au hasard) ; la créature du cimetière n'est pas concernée.
+    const exiled = [a, b].filter((id) => g.cards[id]!.zone === "exile");
+    expect(exiled.length).toBe(1);
+    expect(g.delayedTriggers?.length).toBe(1);
+    const card = exiled[0]!;
+    // Au prochain entretien de p1 : la capacité retardée propose de lancer la carte.
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    g = resolveAll(g);
+    const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    expect(trigger).toBeTruthy();
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger!.instanceId, accept: true });
+    g = resolveAll(g);
+    expect(g.pendingCast?.cardId).toBe(card);
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: card });
+    g = resolveAll(g);
+    expect(g.players.p1!.life).toBe(life + 1);
+    // Une fois résolu(e), un sort lancé ainsi qui va au cimetière est exilé à la place.
+    expect(g.cards[card]!.zone).toBe("exile");
+    expect(cardSupport(real("Power Pack")).level).toBe("full");
   });
 });
