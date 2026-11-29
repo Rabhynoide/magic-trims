@@ -67,6 +67,7 @@ export interface GameView {
   /** Joueurs qui doivent encore ordonner leurs capacités déclenchées simultanées (règle 603.3b). */
   triggerOrder?: GameState["triggerOrder"];
   commanderChoices?: GameState["commanderChoices"];
+  pendingCast?: GameState["pendingCast"];
   /** Règle 704.5j : légendes de même nom, le joueur choisit laquelle garder. */
   legendChoices?: GameState["legendChoices"];
   /** Règle 616.1 : le joueur concerné choisit quel effet de remplacement appliquer en premier. */
@@ -146,6 +147,7 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
   if (g.archenemyId) view.archenemyId = g.archenemyId;
   if (g.monarch) view.monarch = g.monarch;
   if (g.triggerOrder?.length) view.triggerOrder = structuredClone(g.triggerOrder);
+  if (g.pendingCast) view.pendingCast = { ...g.pendingCast };
   if (g.commanderChoices?.length) view.commanderChoices = structuredClone(g.commanderChoices);
   if (g.legendChoices?.length) view.legendChoices = structuredClone(g.legendChoices);
   if (g.replacementChoice) {

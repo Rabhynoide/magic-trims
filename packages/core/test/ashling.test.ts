@@ -738,11 +738,17 @@ describe("Deck Ashling : rebond, cascade, encore", () => {
     const three = g.players.p1!.zones.exile.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trois")!;
     expect(g.cards[three]!.castPermission?.reason).toBe("cascade");
     g = act(g, "p1", { type: "castSpell", cardId: three });
-    g = resolveAll(g);
+    g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "passPriority" });
     expect(g.cards[three]!.zone).toBe("battlefield");
     // Seconde cascade : « Deux » (le 9 passe dessous) ; on ne la lance pas.
-    const two = g.players.p1!.zones.exile.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Deux");
-    expect(two).toBeUndefined();
+    g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "passPriority" });
+    const two = g.players.p1!.zones.exile.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Deux")!;
+    expect(g.pendingCast?.cardId).toBe(two);
+    g = act(g, "p1", { type: "declineCast", cardId: two });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.exile.includes(two)).toBe(false);
     expect(g.cards[wanderer]!.zone).toBe("battlefield");
     // Les cartes non lancées sont dessous : la bibliothèque a perdu seulement « Trois ».
     expect(g.players.p1!.zones.library).toHaveLength(libSize - 1);

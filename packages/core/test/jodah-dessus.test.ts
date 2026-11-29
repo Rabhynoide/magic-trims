@@ -157,7 +157,9 @@ describe("Dessus de la bibliothèque et sorts gratuits depuis l'exil : en partie
     expect(g.stack).toEqual([queen]);
     const hero = top[3]!;
     expect(g.cards[hero]!.zone).toBe("exile");
-    expect(g.cards[hero]!.castPermission).toMatchObject({ free: true, reason: "Jodah, the Unifier", whileOnStack: queen });
+    expect(g.cards[hero]!.castPermission).toMatchObject({ free: true, reason: "Jodah, the Unifier" });
+    // Lancé pendant la résolution (608.2g) : personne d'autre n'agit avant sa réponse.
+    expect(g.pendingCast).toMatchObject({ cardId: hero, playerId: "p1", declined: "bottom" });
     // Les trois autres sont dessous.
     expect(g.players.p1!.zones.library).toHaveLength(libSize - 1);
     const names = g.players.p1!.zones.library.slice(-3).map((id) => g.cardData[g.cards[id]!.cardId]?.name).sort();
@@ -171,7 +173,7 @@ describe("Dessus de la bibliothèque et sorts gratuits depuis l'exil : en partie
     expect(g.players.p1!.manaPool).toMatchObject({ C: 0 });
   });
 
-  it("Jodah : rien pour un sort non légendaire ; la carte non lancée va dessous quand le sort quitte la pile", () => {
+  it("Jodah : rien pour un sort non légendaire ; la carte non lancée va dessous quand on renonce", () => {
     let g = toMain(newTestGame(2));
     [g] = put(g, "p1", real("Jodah, the Unifier"));
     const top = stackLibrary(g, "p1", [legendary("Héros", 1)]);
@@ -188,7 +190,9 @@ describe("Dessus de la bibliothèque et sorts gratuits depuis l'exil : en partie
     g = act(g, "p1", { type: "passPriority" });
     g = act(g, "p2", { type: "passPriority" });
     expect(g.cards[top[0]!]!.zone).toBe("exile");
-    // On ne le lance pas : la Reine se résout, le Héros part dessous.
+    // On ne le lance pas : le Héros part dessous tout de suite, puis la Reine se résout.
+    expect(refuse(g, "p1", { type: "passPriority" })).toMatch(/lancer gratuit/);
+    g = act(g, "p1", { type: "declineCast", cardId: top[0]! });
     g = resolveAll(g);
     // (une carte qui rejoint la bibliothèque change d'identifiant)
     expect(g.cards[top[0]!]).toBeUndefined();

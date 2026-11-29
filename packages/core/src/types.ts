@@ -290,7 +290,7 @@ export interface CardInstance {
   castFromHand?: boolean;
   /**
    * Peut être lancée depuis l'exil (rebond, cascade) : sans payer son coût si `free`,
-   * pendant ce tour (et cette étape si `step`), ou tant que le sort `whileOnStack` est sur la pile.
+   * pendant ce tour (et cette étape si `step`).
    */
   castPermission?: {
     free: boolean;
@@ -299,7 +299,6 @@ export interface CardInstance {
     ignoreTiming?: boolean;
     /** Suspension : lancé quand le dernier marqueur de temps est retiré (il gagne la célérité s'il arrive comme créature). */
     suspend?: boolean;
-    whileOnStack?: CardInstanceId;
     reason: string;
     /** Les terrains aussi peuvent être joués ainsi (« You may play this card from your graveyard », Kethis). */
     lands?: boolean;
@@ -634,6 +633,12 @@ export interface GameState {
    * Tant qu'il n'a pas répondu, la partie n'avance pas. `zone` : où se trouve la carte en attendant.
    */
   commanderChoices?: { cardId: CardInstanceId; zone: Zone; ownerId: PlayerId }[];
+  /**
+   * Règle 608.2g (cascade 702.85, suspension 702.62) : « cast it without paying its mana cost » pendant la résolution
+   * de la capacité. Tant que le joueur n'a ni lancé la carte (`castSpell`) ni renoncé (`declineCast`), personne d'autre
+   * n'agit : aucun joueur ne reçoit la priorité entre la résolution et le lancer. `declined` : où va la carte s'il renonce.
+   */
+  pendingCast?: { cardId: CardInstanceId; playerId: PlayerId; declined: "stay" | "bottom" };
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
   priority: PriorityState | null;
