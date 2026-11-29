@@ -4644,7 +4644,6 @@ function payMana(
   what: string,
   spell?: { typeLine: string; oracleText: string; ability?: boolean },
   payWith?: ManaSource[],
-  record?: ManaSource[],
 ): { spent: ManaType[]; life: number } {
   const cost = parseManaCost(costText);
   // Le mana réservé (Primal Beyond…) compte seulement pour les sorts du bon type.
@@ -4657,6 +4656,10 @@ function payMana(
   // Règles 601.2g-h : le joueur choisit lui-même les sources qu'il engage ; son choix n'est jamais complété
   // par le moteur (le mana en trop reste dans sa réserve jusqu'à la fin de l'étape).
   const manual = payWith !== undefined && payWith.length > 0;
+  if (paymentRecorder) {
+    const net = extraGeneric < 0 ? reduceGenericCost(costText, -extraGeneric) : extraGeneric > 0 ? `${costText}{${extraGeneric}}` : costText;
+    paymentRecorder.cost = net.replace(/\{X\}/gi, `{${x}}`);
+  }
   if (manual) {
     for (const src of payWith!) {
       const card = getCard(g, src.cardId);
@@ -4673,7 +4676,7 @@ function payMana(
   let payment = payFromPool(poolWith(), cost, x, extraGeneric);
   while (!payment.ok) {
     const source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell);
-    if (source) record?.push({ cardId: source.card.instanceId, choice: source.choice });
+    if (source) paymentRecorder?.sources.push({ cardId: source.card.instanceId, choice: source.choice });
     if (!source) {
       const missing = payment.need.kind === "color" ? payment.need.options.map((m) => `{${m}}`).join(" ou ") : "du mana";
       throw new ActionError(`Pas assez de mana pour ${what} : il manque ${missing}.`);
@@ -4703,27 +4706,29 @@ function payMana(
   return { spent: payment.spent, life: payment.life };
 }
 
+/** Enregistreur du paiement automatique, actif seulement pendant `suggestPayment`. */
+let paymentRecorder: { sources: ManaSource[]; cost: string } | null = null;
+
 /**
- * Les sources que le paiement automatique engagerait pour ce coût (proposition par défaut,
- * que le joueur peut modifier avant de payer). N'altère pas l'état ; `null` si le mana manque.
+ * Proposition de paiement pour une action `castSpell` ou `activateAbility` (sans `payWith`) : les sources que le
+ * paiement automatique engagerait, avec le coût réellement payé (réductions, taxes, X, coût alternatif ou
+ * d'évocation compris). Le moteur joue l'action sur une copie de l'état, qui n'est pas modifié. `null` si l'action
+ * est refusée (mana insuffisant, mauvaise cible…) ; `sources` vide quand la réserve suffit.
  */
-export function suggestManaPayment(
-  state: GameState,
-  playerId: PlayerId,
-  costText: string,
-  x = 0,
-  extraGeneric = 0,
-  excludeId?: CardInstanceId,
-  spell?: { typeLine: string; oracleText: string; ability?: boolean },
-): ManaSource[] | null {
-  const g = structuredClone(state);
-  const record: ManaSource[] = [];
+export function suggestPayment(state: GameState, playerId: PlayerId, action: GameAction): { sources: ManaSource[]; cost: string } | null {
+  const draft = structuredClone(state);
+  const recorder = { sources: [] as ManaSource[], cost: "" };
+  paymentRecorder = recorder;
   try {
-    payMana(g, getPlayer(g, playerId), costText, x, extraGeneric, excludeId, "payer", spell, undefined, record);
-    return record;
+    const actor = getPlayer(draft, playerId);
+    if (action.type !== "castSpell" && action.type !== "activateAbility") return null;
+    handlers[action.type](draft, actor, { ...action, payWith: undefined } as never);
+    return recorder;
   } catch (err) {
     if (err instanceof ActionError) return null;
     throw err;
+  } finally {
+    paymentRecorder = null;
   }
 }
 

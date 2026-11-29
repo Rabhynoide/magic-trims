@@ -17,7 +17,7 @@ import {
   modesMax,
   mostCommonCreatureType,
   stateFromView,
-  suggestManaPayment,
+  suggestPayment,
   sagaChapters,
   crewCost,
   crewPower,
@@ -26,6 +26,7 @@ import {
   permanentLabel,
   type ActivationCost,
   type CardData,
+  type GameAction,
   type ManaSource,
   type ManaType,
   type PermanentFilter,
@@ -386,16 +387,10 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         if (!chosen) return;
         targets = chosen;
       }
-      const abilityMana = ability.cost.mana;
-      const payWith = abilityMana
-        ? await chooseManaSources(view, `Payer ${name}`, abilityMana, 0, ability.cost.tap ? id : undefined, { typeLine: cardData(view, card)?.typeLine ?? "", oracleText: cardData(view, card)?.oracleText ?? "", ability: true })
-        : undefined;
-      if (payWith === null) return;
-      void act({
+      const activateAction: GameAction = {
         type: "activateAbility",
         cardId: id,
         index,
-        ...(payWith ? { payWith } : {}),
         ...(targets ? { targets } : {}),
         ...(sacrifice ? { sacrifice } : {}),
         ...(sacrifices.length > 0 ? { sacrifices } : {}),
@@ -404,7 +399,10 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         ...(tap ? { tap } : {}),
         ...(discard ? { discard } : {}),
         ...(color ? { color } : {}),
-      });
+      };
+      const payWith = await chooseManaSources(view, `Payer ${name}`, activateAction, ability.cost.tap ? id : undefined);
+      if (payWith === null) return;
+      void act(payWith ? { ...activateAction, payWith } : activateAction);
     };
     if (ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"))) {
       for (const color of COLOR_CHOICES) {
@@ -419,25 +417,16 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
  * Règles 601.2g-h : propose au joueur de choisir les sources de mana qu'il engage (proposition automatique
  * modifiable). `undefined` : paiement laissé au moteur ; `null` : annulé.
  */
-async function chooseManaSources(
-  view: GameView,
-  title: string,
-  costText: string,
-  x: number,
-  excludeId: string | undefined,
-  spell: { typeLine: string; oracleText: string; ability?: boolean },
-  tax = 0,
-): Promise<ManaSource[] | undefined | null> {
-  if (!view.settings.enforceRules || !storage.getManualMana() || !costText) return undefined;
-  const state = stateFromView(view);
-  const plan = suggestManaPayment(state, view.viewerId, costText, x, tax, excludeId, spell);
-  // Rien à engager (la réserve suffit) ou mana insuffisant (le moteur dira ce qui manque) : pas de choix à faire.
-  if (!plan || plan.length === 0) return undefined;
+async function chooseManaSources(view: GameView, title: string, action: GameAction, excludeId?: string): Promise<ManaSource[] | undefined | null> {
+  if (!view.settings.enforceRules || !storage.getManualMana()) return undefined;
+  const plan = suggestPayment(stateFromView(view), view.viewerId, action);
+  // Rien à engager (la réserve suffit) ou action refusée (le moteur dira pourquoi) : pas de choix à faire.
+  if (!plan || plan.sources.length === 0) return undefined;
   const sources = (view.players[view.viewerId]?.zones.battlefield ?? [])
     .filter((c) => !c.hidden && !c.tapped && c.instanceId && c.instanceId !== excludeId)
     .map((c) => ({ cardId: c.instanceId!, name: cardName(view, c), options: cardManaOptions(view, c) }))
     .filter((s) => s.options.length > 0);
-  const picked = await ui.chooseManaSources({ title, cost: costText, sources, initial: plan });
+  const picked = await ui.chooseManaSources({ title, cost: plan.cost, sources, initial: plan.sources });
   if (picked === null) return null;
   return picked.length > 0 ? picked : undefined;
 }
@@ -595,13 +584,9 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!chosen) return;
             targets = chosen;
           }
-          const tax = card.zone === "command" ? 2 * (stateFromView(view).players[view.viewerId]?.commanderCasts?.[id] ?? 0) : 0;
-          const payWith = alternative || evoke ? undefined : await chooseManaSources(view, `Payer ${f.name}`, f.manaCost, x ?? 0, id, { typeLine: f.typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, tax);
-          if (payWith === null) return;
-          void act({
+          const castAction: GameAction = {
             type: "castSpell",
             cardId: id,
-            ...(payWith ? { payWith } : {}),
             ...face,
             ...(x !== undefined ? { x } : {}),
             ...(targets ? { targets } : {}),
@@ -614,7 +599,10 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(protector ? { protector } : {}),
             ...(modes ? { modes } : {}),
             ...(improvise.length > 0 ? { improvise } : {}),
-          });
+          };
+          const payWith = await chooseManaSources(view, `Payer ${f.name}`, castAction, id);
+          if (payWith === null) return;
+          void act(payWith ? { ...castAction, payWith } : castAction);
       };
       const items: MenuItem[] = [{ label: `Lancer ${f.name}${f.manaCost ? ` ${f.manaCost}` : ""}`, onClick: cast(false) }];
       // Coût alternatif (Baleful Mastery) : une seconde entrée.

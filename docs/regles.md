@@ -28,7 +28,7 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 117.4 tous passent à la suite → résolution | R | `passPriority` | | |
 | 117.4 pile vide : tous passent → étape suivante | P | `openResponseWindow`, `priorityStops` | choix du user : l'étape avance sur action du joueur actif, les autres répondent seulement s'ils ont un arrêt ; jamais de passage auto selon la main | |
 | 601.2 lancement (ordre annonce, modes, cibles, coûts) | P | `red.castSpell` (~l. 560-740) | modes/cibles avant coûts : OK ; additional costs limités à sacrifice/PV/improvise | |
-| 601.2g/h paiement du mana par le joueur | P | `payMana` (`payWith`), `suggestManaPayment`, `mana.ts payFromPool`, `menus.ts chooseManaSources` | le joueur choisit ses sources (proposition automatique modifiable) ; le dialogue ignore taxes/réductions (le moteur les applique) ; hors coût alternatif et évocation, qui restent automatiques | |
+| 601.2g/h paiement du mana par le joueur | R | `payMana` (`payWith`), `suggestPayment`, `mana.ts payFromPool`, `menus.ts chooseManaSources` | | |
 | 601.2f hausses/baisses de coût | P | `costReductions`, `selfCostReduction`, taxe | un seul nombre générique net ; pas d'ordre hausses puis baisses pour le mana coloré | |
 | 118.9 un seul coût alternatif | R | `alternative`, `evoke` | | |
 | 307 / 304 / 117.1 timing (rituel, éclair) | R | `assertSorceryTiming`, `fast` | | |
