@@ -5,7 +5,7 @@
  *
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
-import { characteristics, parseTypeLine, printedState, stateTypeLine, type CardState } from "./layers.js";
+import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
@@ -896,6 +896,9 @@ export function staticsOfData(data: CardData | undefined, faceIndex = 0): Static
 /** Les statiques imprimés de la face visible d'un permanent, avant les couches (le moteur de couches les lit ici). */
 export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] {
   if (card.faceDown || card.zone !== "battlefield") return [];
+  // Un effet de texte (Exchange of Words, New Blood) a changé sa zone de texte : ce sont ses statiques qui comptent (612).
+  const box = textBoxOf(g, card);
+  if (box) return parseStatics(box.join("\n"), g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? "");
   return staticsOfData(g.cardData[card.cardId], card.faceIndex);
 }
 
@@ -919,7 +922,7 @@ export function lostPrintedAbilities(g: GameState, card: CardInstance): boolean 
 /** Effets statiques de la face visible d'un permanent : rien s'il a perdu ses capacités. */
 export function staticsOf(g: GameState, card: CardInstance): StaticAbility[] {
   if (card.faceDown || card.zone !== "battlefield" || lostPrintedAbilities(g, card)) return [];
-  return staticsOfData(g.cardData[card.cardId], card.faceIndex);
+  return rawStaticsOf(g, card);
 }
 
 function battlefield(g: GameState): CardInstance[] {

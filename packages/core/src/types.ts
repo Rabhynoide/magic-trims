@@ -172,6 +172,8 @@ export type EffectDuration =
   | { type: "endOfTurn" }
   /** Tant que la source reste sur le champ de bataille et attachée à l'objet touché (Control Magic). */
   | { type: "source" }
+  /** « For as long as this enchantment remains on the battlefield » : tant que la source est sur le champ de bataille (Exchange of Words). */
+  | { type: "sourceOnBattlefield" }
   /** Jusqu'au début du prochain tour de ce joueur (« until your next turn »). */
   | { type: "untilTurnOf"; playerId: PlayerId };
 
@@ -182,7 +184,11 @@ export type EffectMod =
   /** Couche 6 : gagne ces mots-clés (en minuscules : « haste », « flying »…), 613.1f. */
   | { kind: "keywords"; keywords: string[] }
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */
-  | { kind: "ability"; text: string };
+  | { kind: "ability"; text: string }
+  /** Couche 3 : échange les zones de texte de ces deux objets (Exchange of Words, 612.5). */
+  | { kind: "exchangeText"; pair: [CardInstanceId, CardInstanceId] }
+  /** Couche 3 : remplace toutes les occurrences d'un type de créature par un autre (New Blood, 612.2). */
+  | { kind: "replaceCreatureType"; from: string; to: string };
 
 /**
  * Un effet continu qui vient d'un sort ou d'une capacité résolus : l'ensemble des objets touchés est fixé à la
