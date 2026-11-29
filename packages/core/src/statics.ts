@@ -18,6 +18,12 @@ export type StaticAbility =
   | { kind: "noMaxHandSize" }
   /** « Your opponents can't gain life. » */
   | { kind: "opponentsCantGainLife" }
+  /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
+  | { kind: "noLoseAtZeroLife" }
+  /** Solemnity : « Players can't get counters. » */
+  | { kind: "playersNoCounters" }
+  /** Solemnity : « Counters can't be put on artifacts, creatures, enchantments, or lands. » */
+  | { kind: "noCountersOn"; types: string[] }
   /** Bloodletter of Aclazotz : « If an opponent would lose life during your turn, they lose twice that much life instead. » (614.1) */
   | { kind: "opponentsLoseDoubleLife" }
   /** Opposition Agent : vous contrôlez vos adversaires pendant leurs recherches ; ils exilent les cartes trouvées (jouables par vous, mana de toute couleur). */
@@ -645,6 +651,11 @@ export function parseStaticLine(line: string): StaticAbility | null {
     return { kind: "attackTax", amount: parseInt(m[1]!, 10) };
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
+  if (/^players can't get counters$/i.test(l)) return { kind: "playersNoCounters" };
+  if (/^you don't lose the game for having 0 or less life$/i.test(l)) return { kind: "noLoseAtZeroLife" };
+  if ((m = /^counters can't be put on ((?:(?:artifacts|creatures|enchantments|lands|planeswalkers|battles)(?:, (?:or )?| or )?)+)$/i.exec(l))) {
+    return { kind: "noCountersOn", types: m[1]!.split(/, or |, | or /).map((t) => t.toLowerCase().replace(/s$/, "")) };
+  }
   if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
   if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
   if (/^if an opponent would lose life during your turn, they lose twice that much life instead$/i.test(l)) return { kind: "opponentsLoseDoubleLife" };
@@ -1333,6 +1344,30 @@ export function flashAllowed(g: GameState, playerId: PlayerId, typeLine: string)
 
 export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {
   return controls(g, playerId, "landsFromGraveyard");
+}
+
+/** Transcendence : ce joueur ne perd pas la partie pour avoir 0 point de vie ou moins. */
+export function noLoseAtZeroLife(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "noLoseAtZeroLife");
+}
+
+/** Solemnity : un permanent sur le champ de bataille empêche-t-il les joueurs de recevoir des marqueurs ? */
+export function playersCantGetCounters(g: GameState): boolean {
+  return g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "playersNoCounters"));
+}
+
+/** Solemnity : des marqueurs peuvent-ils être mis sur ce permanent (artefact, créature, enchantement, terrain) ? */
+export function countersForbiddenOn(g: GameState, card: CardInstance): boolean {
+  if (card.zone !== "battlefield") return false;
+  const types = cardTypeLine(g, card).split("—")[0]!;
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]!.zones.battlefield) {
+      for (const s of staticsOf(g, g.cards[id]!)) {
+        if (s.kind === "noCountersOn" && s.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(types))) return true;
+      }
+    }
+  }
+  return false;
 }
 
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */

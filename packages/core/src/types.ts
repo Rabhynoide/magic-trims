@@ -370,7 +370,8 @@ export interface CardInstance {
   /** Opposition Agent : le joueur dont la recherche de ce sort ou de cette capacité est contrôlée. */
   searchedBy?: PlayerId;
   /** Sort ou capacité sur la pile qui commence par un regard : `done` une fois les cartes rangées. */
-  scry?: { count: number; done?: boolean };
+  /** `topOnly` / `mayShuffle` : Ponder (tout remettre au-dessus dans l'ordre voulu, puis mélanger si on veut). */
+  scry?: { count: number; done?: boolean; topOnly?: boolean; mayShuffle?: boolean };
   /**
    * Sort lancé par le moteur (et non posé à la main sur la pile) : ses cibles,
    * dans l'ordre des cibles du texte. Ses effets s'appliquent à la résolution.

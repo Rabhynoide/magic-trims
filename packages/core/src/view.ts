@@ -1,5 +1,5 @@
 import { characteristics } from "./layers.js";
-import { cardTypeLine } from "./statics.js";
+import { cardTypeLine, noLoseAtZeroLife } from "./statics.js";
 import { evaluateOutcome, type Outcome } from "./modes.js";
 import { canSee, handSizeDiscards } from "./reducer.js";
 import {
@@ -141,7 +141,7 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
     stack: g.stack.map(viewCard),
     planarDeck: g.planarDeck.map(viewCard),
     plane: g.plane.map(viewCard),
-    outcome: evaluateOutcome(g),
+    outcome: evaluateOutcome(g, (id) => noLoseAtZeroLife(g, id)),
     cardData,
     log: g.log.map((e) => ({ ...e })),
   };

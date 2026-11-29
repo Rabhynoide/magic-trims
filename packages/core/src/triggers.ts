@@ -79,6 +79,8 @@ export type TriggerEvent =
   | { type: "lore"; cardId: CardInstanceId; from: number; to: number }
   /** Le dernier marqueur de défense d'un Siège a été retiré (310.12b). */
   | { type: "defeated"; cardId: CardInstanceId }
+  /** Déclencheur d'état (603.8) : le contrôleur de la source a assez de points de vie (Transcendence). */
+  | { type: "lifeState"; cardId: CardInstanceId }
   /** `auras` : les auras attachées au permanent quand il est parti (Kaya's Ghostform). */
   | {
       type: "leaves";
@@ -171,7 +173,7 @@ export type TriggerCondition =
   /** « When the last time counter is removed from ~ » (suspension). */
   | { on: "timeCounter" }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
-  | { on: "tapped"; whose: Whose; types: string[] }
+  | { on: "tapped"; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
   | { on: "crewed"; first?: boolean }
   | { on: "classLevel"; level: number }
@@ -205,6 +207,8 @@ export type TriggerCondition =
   | { on: "chapter"; chapters: number[] }
   /** Capacité inhérente d'un Siège (310.12b) : « When the last defense counter is removed from this permanent ». */
   | { on: "defeated" }
+  /** Transcendence : « When you have 20 or more life » (déclencheur d'état, 603.8). */
+  | { on: "lifeAtLeast"; amount: number }
   /** « When ~ leaves the battlefield » ; `enchanted` : « When enchanted permanent dies or is put into exile » (`to` : zones visées). */
   | { on: "leaves"; enchanted?: boolean; to?: Zone[] };
 
@@ -537,6 +541,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
+  if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
+  if (/^~ becomes tapped$/i.test(t)) return { on: "tapped", whose: "any", types: [], self: true };
   if ((m = /^an? (artifact|creature|land|permanent) (you control|an opponent controls)?\s*becomes tapped$/i.exec(t))) {
     return { on: "tapped", whose: m[2] ? (/^you/i.test(m[2]) ? "you" : "opponent") : "any", types: m[1]!.toLowerCase() === "permanent" ? [] : [m[1]!.toLowerCase()] };
   }
@@ -1330,6 +1336,7 @@ export function conditionMatches(
       return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
     case "tapped": {
       if (c.on !== "tapped") return false;
+      if (c.self) return event.cardId === source.instanceId;
       const tapped = g.cards[event.cardId];
       if (!tapped || (c.types.length > 0 && !c.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLineOf(g, tapped))))) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
@@ -1360,6 +1367,8 @@ export function conditionMatches(
     }
     case "defeated":
       return c.on === "defeated" && event.cardId === source.instanceId;
+    case "lifeState":
+      return c.on === "lifeAtLeast" && event.cardId === source.instanceId;
     case "lore":
       return c.on === "chapter" && event.cardId === source.instanceId && c.chapters.some((n) => n > event.from && n <= event.to);
     case "draw":
