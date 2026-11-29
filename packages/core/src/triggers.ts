@@ -48,6 +48,8 @@ export type TriggerEvent =
   | { type: "untapped"; cardId: CardInstanceId }
   /** Un permanent est retourné face visible (702.37e) : Deathmist Raptor. */
   | { type: "turnedFaceUp"; cardId: CardInstanceId; controllerId: PlayerId }
+  /** Le dernier marqueur de temps d'une carte suspendue est retiré (702.62a). */
+  | { type: "lastTimeCounter"; cardId: CardInstanceId }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
   | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
@@ -144,6 +146,8 @@ export type TriggerCondition =
   | { on: "untapped" }
   /** « Whenever a permanent you control is turned face up » (`self` : « When ~ is turned face up »). */
   | { on: "turnedFaceUp"; whose: Whose; self?: boolean }
+  /** « When the last time counter is removed from ~ » (suspension). */
+  | { on: "timeCounter" }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
   | { on: "tapped"; whose: Whose; types: string[] }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
@@ -477,6 +481,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
+  if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
   if ((m = /^an? (artifact|creature|land|permanent) (you control|an opponent controls)?\s*becomes tapped$/i.exec(t))) {
@@ -1161,6 +1166,8 @@ export function conditionMatches(
       return c.on === "exploits" && event.cardId === source.instanceId;
     case "untapped":
       return c.on === "untapped" && event.cardId === source.instanceId;
+    case "lastTimeCounter":
+      return c.on === "timeCounter" && event.cardId === source.instanceId;
     case "turnedFaceUp":
       return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
     case "tapped": {

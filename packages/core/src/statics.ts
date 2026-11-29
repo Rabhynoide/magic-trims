@@ -982,11 +982,39 @@ export function entersWithCounters(data: CardData | undefined, faceIndex: number
   return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.condition ? { condition: s.condition } : {}) }] : []));
 }
 
-/** « Morph {3}{U} » / « Megamorph {4}{G} » : le coût pour retourner la créature face visible, ou `null` (702.37). */
-export function morphInfo(data: CardData | undefined, faceIndex = 0): { cost: string; mega: boolean } | null {
+/** Le coût pour retourner une créature face visible (702.37) : mana, points de vie, défausse ou révélation d'une carte de la main. */
+export interface MorphCost {
+  /** Texte du coût, tel qu'imprimé (« {4}{G} », « Pay 5 life »). */
+  cost: string;
+  /** Mégamorphe : un marqueur +1/+1 en plus (702.37b). */
+  mega: boolean;
+  mana: string;
+  life: number;
+  /** « Discard a card » : une carte de la main à défausser. */
+  discard: boolean;
+  /** « Reveal a green card in your hand » : la couleur de la carte à révéler (W, U, B, R, G). */
+  reveal?: string;
+}
+
+/** « Morph {3}{U} », « Megamorph {4}{G} », « Morph—Pay 5 life », « Morph—Discard a card » : le coût, ou `null` si non lu. */
+export function morphInfo(data: CardData | undefined, faceIndex = 0): MorphCost | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  const m = /^(Mega)?morph ((?:\{[^}]+\})+)/im.exec(text);
-  return m ? { cost: m[2]!, mega: !!m[1] } : null;
+  const m = /^(Mega)?morph\s*(?:[—–-]\s*)?(.+?)\s*(?:\(|$)/im.exec(text);
+  if (!m) return null;
+  const out: MorphCost = { cost: m[2]!, mega: !!m[1], mana: "", life: 0, discard: false };
+  const colors: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+  for (const part of m[2]!.split(/,\s*/)) {
+    const p = part.trim();
+    let x: RegExpExecArray | null;
+    if (/^(?:\{[^}]+\})+$/.test(p)) out.mana += p;
+    else if ((x = /^pay (\d+) life$/i.exec(p))) out.life += parseInt(x[1]!, 10);
+    else if (/^discard (?:a|one) card$/i.test(p) && !out.discard) out.discard = true;
+    else if ((x = /^reveal an? (white|blue|black|red|green) card in your hand$/i.exec(p)) && !out.reveal) out.reveal = colors[x[1]!.toLowerCase()];
+    else return null;
+  }
+  // Un seul choix de carte de la main par coût.
+  if (out.discard && out.reveal) return null;
+  return out;
 }
 
 /** « Suspend 2—{G} » : le nombre de marqueurs de temps et le coût de suspension, ou `null`. */

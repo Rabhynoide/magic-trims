@@ -695,14 +695,31 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} lance une carte face cachée (morph) en payant ${paid}.`);
   },
 
-  turnFaceUp(g, actor, { cardId, payWith }) {
+  turnFaceUp(g, actor, { cardId, payWith, choice }) {
     const card = getCard(g, cardId);
     if (card.zone !== "battlefield" || !card.faceDown || card.controllerId !== actor.id) throw new ActionError("Choisis une de tes créatures face cachée.");
     const info = morphInfo(g.cardData[card.cardId], card.faceIndex);
     if (!info) throw new ActionError("Cette créature ne peut pas être retournée face visible en payant un coût de morph.");
     // Action spéciale (116.2b) : quand on a la priorité, sans utiliser la pile.
     if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
-    payMana(g, actor, info.cost, 0, 0, card.instanceId, "retourner face visible", undefined, payWith);
+    // Coût de morph : une carte de la main à défausser ou à révéler, des PV, du mana.
+    let chosen: CardInstance | undefined;
+    if (info.discard || info.reveal) {
+      chosen = choice ? g.cards[choice] : undefined;
+      if (!chosen || chosen.zone !== "hand" || chosen.ownerId !== actor.id) throw new ActionError(info.discard ? "Choisis une carte de ta main à défausser." : "Choisis une carte de ta main à révéler.");
+      if (info.reveal && !g.cardData[chosen.cardId]?.colors.includes(info.reveal)) throw new ActionError("La carte révélée n'a pas la bonne couleur.");
+    }
+    if (info.life > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${info.life} à payer).`);
+    if (info.mana) payMana(g, actor, info.mana, 0, 0, card.instanceId, "retourner face visible", undefined, payWith);
+    if (info.life > 0) payLife(g, actor, info.life);
+    if (chosen && info.discard) {
+      const n = cardName(g, chosen);
+      moveCardTo(g, chosen.instanceId, "graveyard", "top");
+      log(g, actor.id, `${actor.name} défausse ${n}.`);
+    } else if (chosen) {
+      addRevealed(chosen, g.turnOrder);
+      log(g, actor.id, `${actor.name} révèle ${cardName(g, chosen)}.`);
+    }
     card.faceDown = false;
     card.revealedTo = [...g.turnOrder];
     // Mégamorphe : un marqueur +1/+1 de plus (702.37b).
@@ -2041,6 +2058,9 @@ const NAMED_TOKENS: Record<string, string> = {
 
 /** Index des capacités déclenchées données (Malakir Rebirth), pour les distinguer de celles de la carte. */
 const GRANTED_KEY = 2000;
+/** Les deux capacités déclenchées d'une carte suspendue (702.62a), lues comme des capacités données. */
+const SUSPEND_TICK = "At the beginning of your upkeep, remove a time counter from ~.";
+const SUSPEND_CAST = "When the last time counter is removed from ~, cast ~ without paying its mana cost.";
 
 /** Au plus autant de capacités déclenchées par action : garde-fou contre les boucles sans fin. */
 const MAX_TRIGGERS_PER_ACTION = 50;
@@ -2101,7 +2121,7 @@ function flushTriggers(g: GameState): boolean {
     .map((id) => g.cards[id]!)
     .filter((c) => !c.faceDown);
   for (const event of events) {
-    type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean };
+    type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean };
     const sources: Source[] = permanents.map((c) => ({
       card: c,
       dataId: c.cardId,
@@ -2117,6 +2137,17 @@ function flushTriggers(g: GameState): boolean {
         faceIndex: event.faceIndex,
         ...(event.granted ? { granted: event.granted } : {}),
       });
+    }
+    // Suspension (702.62a) : les cartes suspendues ont deux capacités déclenchées, qui fonctionnent depuis l'exil.
+    if (event.type === "step" && event.step === "upkeep") {
+      for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile)) {
+        const sus = g.cards[id]!;
+        if (sus.suspended && suspendInfo(g.cardData[sus.cardId])) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_TICK], suspendOnly: true });
+      }
+    }
+    if (event.type === "lastTimeCounter") {
+      const sus = g.cards[event.cardId];
+      if (sus?.zone === "exile") sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });
     }
     // Deathmist Raptor : une capacité qui fonctionne depuis le cimetière (113.6).
     for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard)) {
@@ -2137,8 +2168,8 @@ function flushTriggers(g: GameState): boolean {
         sources.push({ card: { ...aura, controllerId: a.controllerId }, dataId: a.dataId, faceIndex: a.faceIndex });
       }
     }
-    for (const { card, dataId, faceIndex, granted, spell, graveyard } of sources) {
-      const own = abilitiesOf(g.cardData[dataId], faceIndex).triggers.map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
+    for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly } of sources) {
+      const own = (suspendOnly ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
       const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
       const given = (granted ?? []).flatMap((text, i) => {
         const trigger = parsePermanentAbilities(text, sourceName).triggers[0];
@@ -2154,7 +2185,7 @@ function flushTriggers(g: GameState): boolean {
         if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined)) return;
         if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
         // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
-        if (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly) return;
+        if (!suspendOnly && (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly)) return;
         // « One or more … » et « only once each turn » : une seule fois pour cette action (et ce tour).
         // « One or more creatures you control deal combat damage » : une seule fois, avec toutes les créatures.
         if (trigger.condition.on === "combatDamage" && trigger.condition.batched && event.type === "combatDamage") {
@@ -4048,6 +4079,24 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId, faceDown });
         log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient du cimetière sur le champ de bataille.`);
         void back;
+        break;
+      }
+      case "suspendTick": {
+        // Condition « si elle est suspendue » vérifiée à la résolution (603.4).
+        if (!self || self.zone !== "exile" || !self.suspended || (self.counters["time"] ?? 0) <= 0) break;
+        const left = (self.counters["time"] ?? 0) - 1;
+        if (left > 0) self.counters["time"] = left;
+        else delete self.counters["time"];
+        log(g, null, `${cardName(g, self)} perd un marqueur de temps (${left} restant${left > 1 ? "s" : ""}).`);
+        if (left === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
+        break;
+      }
+      case "suspendCast": {
+        if (!self || self.zone !== "exile") break;
+        delete self.suspended;
+        // Elle se lance gratuitement tout de suite (avant la fin de l'étape) ou jamais : elle reste alors en exil.
+        self.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, suspend: true, reason: "suspension" };
+        log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} sans payer son coût (suspension) ; sinon elle reste exilée.`);
         break;
       }
       case "returnSelf": {
@@ -6746,25 +6795,6 @@ function enterStep(g: GameState, step: TurnStep): void {
         // Le moteur ne s'arrête pas forcément à l'entretien : la permission dure le tour.
         c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: "rebond" };
         log(g, null, `${p.name} peut relancer ${cardName(g, c)} depuis l'exil sans payer son coût (rebond).`);
-      }
-    }
-  }
-  // Suspension : à chaque entretien de son propriétaire, un marqueur de temps en moins ; au dernier, la carte se lance gratuitement (702.62a).
-  // Le moteur ne s'arrête pas forcément à l'entretien : la permission dure le tour (comme le rebond).
-  if (step === "upkeep" && (g.turn.upkeeps ?? 1) <= 1) {
-    for (const p of activePlayers(g)) {
-      for (const id of [...p.zones.exile]) {
-        const c = g.cards[id]!;
-        if (!c.suspended || c.ownerId !== p.id) continue;
-        const left = Math.max(0, (c.counters["time"] ?? 0) - 1);
-        if (left > 0) c.counters["time"] = left;
-        else delete c.counters["time"];
-        log(g, null, `${cardName(g, c)} perd un marqueur de temps (${left} restant${left > 1 ? "s" : ""}).`);
-        if (left === 0) {
-          delete c.suspended;
-          c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, suspend: true, reason: "suspension" };
-          log(g, null, `${p.name} peut lancer ${cardName(g, c)} depuis l'exil sans payer son coût (suspension).`);
-        }
       }
     }
   }

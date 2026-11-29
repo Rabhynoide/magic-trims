@@ -12,7 +12,7 @@ import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { parsePermanentAbilities, parseWard } from "./triggers.js";
 import { areTeammates } from "./modes.js";
 import { CANT_BE_BLOCKED, joinModes, keywordList, NUMBER_WORDS, selfToTilde } from "./text.js";
-import { addedCreatureTypes, isChangeling, isCreatureSubtype, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
+import { addedCreatureTypes, morphInfo, isChangeling, isCreatureSubtype, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
 
 export { selfToTilde };
 import type { CardData, CardFace, CardInstance, GameState, PlayerId } from "./types.js";
@@ -341,6 +341,10 @@ type EffectBase =
   | { type: "manaPer"; mana: string; amount: Amount }
   /** « Return ~ from your graveyard to your hand. » */
   | { type: "returnSelf" }
+  /** Suspension (702.62a) : « remove a time counter from ~ » (à l'entretien, si la carte est suspendue). */
+  | { type: "suspendTick" }
+  /** Suspension : « cast ~ without paying its mana cost » quand le dernier marqueur de temps est retiré. */
+  | { type: "suspendCast" }
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
   | { type: "returnSelfToBattlefield"; faceChoice: boolean }
   /** « ~ gets +1/+1 until end of turn. » */
@@ -1113,6 +1117,8 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     return [{ type: "manifest", who: "you" }];
   }
   if (/^return ~ from your graveyard to your hand$/i.test(s)) return [{ type: "returnSelf" }];
+  if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
+  if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
   if ((m = /^return ~ from your graveyard to the battlefield( face up or face down)?$/i.exec(s))) return [{ type: "returnSelfToBattlefield", faceChoice: !!m[1] }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
@@ -2832,7 +2838,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
-  if (/^(?:Mega)?morph (?:\{[^}]+\})+$/i.test(line)) return { title: "Morph", status: "auto" };
+  if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };

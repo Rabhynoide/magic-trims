@@ -97,7 +97,21 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
     // Morph, mégamorphe : retourner sa créature face cachée en payant le coût (action spéciale).
     const morph = card.faceDown && card.controllerId === me && view.settings.enforceRules && data ? morphInfo(data, (card as VisibleCardView).faceIndex ?? 0) : null;
     if (morph) {
-      items.push({ label: `Retourner face visible pour ${morph.cost}${morph.mega ? " (mégamorphe : +1/+1)" : ""}`, onClick: () => void act({ type: "turnFaceUp", cardId: id }) }, { separator: true, label: "" });
+      items.push(
+        {
+          label: `Retourner face visible pour ${morph.cost}${morph.mega ? " (mégamorphe : +1/+1)" : ""}`,
+          onClick: async () => {
+            let choice: string | undefined;
+            if (morph.discard || morph.reveal) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: morph.discard ? "carte de ta main à défausser" : "carte de ta main à révéler", hand: true, choice: true }]);
+              if (!chosen) return;
+              choice = chosen[0]!.id;
+            }
+            void act({ type: "turnFaceUp", cardId: id, ...(choice ? { choice } : {}) });
+          },
+        },
+        { separator: true, label: "" },
+      );
     }
     if (!card.tapped) items.push(...manaItems(view, card));
     if (!auto && creaturePT(view, card)) {

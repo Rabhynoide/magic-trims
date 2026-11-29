@@ -121,7 +121,7 @@ export type GameAction =
   /** Face cachée (« Morph », « Megamorph », règle 702.37) : lancer la carte face cachée comme une créature 2/2 pour {3}. */
   | { type: "castMorph"; cardId: CardInstanceId; payWith?: ManaSource[] }
   /** Retourner face visible une créature face cachée en payant son coût de morph (action spéciale, règle 702.37e). */
-  | { type: "turnFaceUp"; cardId: CardInstanceId; payWith?: ManaSource[] }
+  | { type: "turnFaceUp"; cardId: CardInstanceId; payWith?: ManaSource[]; /** La carte de la main à défausser ou à révéler pour le coût de morph. */ choice?: CardInstanceId }
   /**
    * Active la capacité n° `index` (parmi les capacités activées reconnues de
    * la face visible) d'un permanent, ou d'une carte de son cimetière.

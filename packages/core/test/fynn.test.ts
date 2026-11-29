@@ -365,21 +365,46 @@ describe("Suspension", () => {
     expect(g.players.p1!.manaPool.G).toBe(0);
     // Pas encore lançable depuis l'exil.
     expect(refuse(g, "p1", { type: "castSpell", cardId: spell })).toBeTruthy();
-    // Premier entretien : un marqueur de moins.
+    // Premier entretien : la capacité déclenchée est sur la pile, puis un marqueur de moins.
     g = endTurn(g, "p1");
     g = endTurn(g, "p2");
+    expect(g.stack.length).toBe(1);
+    expect(g.cards[spell]!.counters["time"]).toBe(2);
+    g = resolveAll(g);
     expect(g.cards[spell]!.counters["time"]).toBe(1);
     expect(g.cards[spell]!.zone).toBe("exile");
-    // Second entretien : le dernier marqueur est retiré, la carte se lance gratuitement.
+    expect(g.cards[spell]!.castPermission).toBeUndefined();
+    // Second entretien : le dernier marqueur est retiré, une seconde capacité se déclenche et donne le lancer gratuit.
     g = endTurn(g, "p1");
     g = endTurn(g, "p2");
+    g = resolveAll(g);
     expect(g.cards[spell]!.counters["time"] ?? 0).toBe(0);
-    expect(g.cards[spell]!.castPermission).toMatchObject({ free: true, suspend: true });
-    g = toMain(g);
+    expect(g.cards[spell]!.castPermission).toMatchObject({ free: true, suspend: true, step: "upkeep" });
     g = act(g, "p1", { type: "castSpell", cardId: spell });
     g = resolveAll(g);
     expect(g.cards[spell]!.zone).toBe("graveyard");
     expect(g.players.p1!.manaPool).toMatchObject({ G: 0 });
+  });
+
+  it("si on ne la lance pas pendant l'entretien, elle reste exilée pour toujours", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g, spell] = inHand(g, "p1", real("Search for Tomorrow"), 0);
+    g = mana(g, "p1", "G");
+    g = act(g, "p1", { type: "suspend", cardId: spell });
+    for (let i = 0; i < 2; i++) {
+      g = endTurn(g, "p1");
+      g = endTurn(g, "p2");
+      g = resolveAll(g);
+    }
+    g = toMain(g);
+    expect(refuse(g, "p1", { type: "castSpell", cardId: spell })).toBeTruthy();
+    expect(g.cards[spell]!.zone).toBe("exile");
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    g = resolveAll(g);
+    expect(g.cards[spell]!.counters["time"] ?? 0).toBe(0);
+    expect(g.cards[spell]!.zone).toBe("exile");
   });
 
   it("la suspension demande le bon moment et le bon coût", () => {
@@ -403,12 +428,45 @@ describe("Suspension", () => {
     g = act(g, "p1", { type: "suspend", cardId: c });
     g = endTurn(g, "p1");
     g = endTurn(g, "p2");
-    g = toMain(g);
+    g = resolveAll(g);
     g = act(g, "p1", { type: "castSpell", cardId: c });
     g = resolveAll(g);
     expect(g.cards[c]!.zone).toBe("battlefield");
     expect(hasKeyword(g, g.cards[c]!, "Haste")).toBe(true);
     expect(canAttack(g, g.cards[c]!)).toBe(true);
+  });
+});
+
+describe("Morph à coût simple autre que du mana", () => {
+  const cutthroat = fakeCard("Zombie Cutthroat", { typeLine: "Creature — Zombie", power: "2", toughness: "2", manaCost: "{3}{B}", colors: ["B"], oracleText: "Morph—Pay 5 life (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen ~ is turned face up, draw a card." });
+  const raider = fakeCard("Gathan Raider", { typeLine: "Creature — Human Wizard", power: "3", toughness: "3", manaCost: "{3}{R}", colors: ["R"], oracleText: "Hellbent — ~ gets +2/+2 as long as you have no cards in hand.\nMorph—Discard a card (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)" });
+
+  it("Morph—Pay 5 life : paie les PV, pas de marqueur sans mégamorphe", () => {
+    let g = toMain(newTestGame(2));
+    let c: string;
+    [g, c] = inHand(g, "p1", cutthroat, 0);
+    g = mana(g, "p1", "BBB");
+    g = act(g, "p1", { type: "castMorph", cardId: c });
+    g = resolveAll(g);
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "turnFaceUp", cardId: c });
+    expect(g.players.p1!.life).toBe(life - 5);
+    expect(g.cards[c]!.faceDown).toBe(false);
+    expect(g.cards[c]!.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("Morph—Discard a card : demande la carte à défausser", () => {
+    let g = toMain(newTestGame(2));
+    let c: string, other: string;
+    [g, c] = inHand(g, "p1", raider, 0);
+    g = mana(g, "p1", "BBB");
+    g = act(g, "p1", { type: "castMorph", cardId: c });
+    g = resolveAll(g);
+    other = g.players.p1!.zones.hand[0]!;
+    expect(refuse(g, "p1", { type: "turnFaceUp", cardId: c })).toMatch(/défausser/);
+    g = act(g, "p1", { type: "turnFaceUp", cardId: c, choice: other });
+    expect(g.cards[other]!.zone).toBe("graveyard");
+    expect(g.cards[c]!.faceDown).toBe(false);
   });
 });
 
