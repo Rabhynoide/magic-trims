@@ -97,6 +97,13 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   if (mustDeclareBlockers(g, botId)) return { type: "declareBlockers", blocks: chooseBlocks(g, botId) };
   if (!isActivePlayer(g, botId)) return null;
 
+  // Répartition des blessures de combat : le bot garde la répartition proposée par le moteur.
+  const pendingDamage = g.combat?.damagePending?.[0];
+  if (pendingDamage && g.turn.step === "combatDamage") {
+    const split = g.combat!.damageSplit?.[pendingDamage];
+    if (split) return { type: "assignCombatDamage", attackerId: pendingDamage, blockers: split.blockers, defender: split.defender };
+  }
+
   // Tant que d'autres joueurs doivent finir leur mulligan ou bloquer, on attend.
   if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return null;
   if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;

@@ -262,6 +262,8 @@ export interface CardInstance {
     alone?: boolean;
     /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
     lasting?: boolean;
+    /** Se lance par cette face (Siège vaincu : on le lance transformé, face 1). */
+    castFace?: number;
   };
   /** Lancé depuis l'exil après avoir été présagé (« If this spell was foretold »). */
   foretold?: boolean;

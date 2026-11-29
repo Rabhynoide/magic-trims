@@ -518,6 +518,17 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
           }
           const chosenType = await askType();
           if (chosenType === null) return;
+          // Bataille : son contrôleur choisit l'adversaire qui la protège.
+          let protector: string | undefined;
+          if (view.settings.enforceRules && /\bBattle\b/.test(f.typeLine)) {
+            const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
+            if (foes.length === 1) protector = foes[0]!.id;
+            else if (foes.length > 1) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: "adversaire qui protège la bataille", player: true, opponent: true, choice: true }]);
+              if (!chosen) return;
+              protector = chosen[0]!.id;
+            }
+          }
           // Saga avec lecture anticipée : le chapitre de départ.
           let chapter: number | undefined;
           const chapters = view.settings.enforceRules ? sagaChapters(data, f.face ?? 0) : 0;
@@ -560,6 +571,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(evoke ? { evoke } : {}),
             ...(evokeExile ? { evokeExile } : {}),
             ...(chosenType ? { chosenType } : {}),
+            ...(protector ? { protector } : {}),
             ...(modes ? { modes } : {}),
             ...(improvise.length > 0 ? { improvise } : {}),
           });

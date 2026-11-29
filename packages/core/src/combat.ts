@@ -18,6 +18,13 @@ export interface CombatState {
    * Proposée par le moteur à la déclaration des bloqueurs ; l'attaquant peut la modifier avant les blessures.
    */
   damageSplit?: Record<CardInstanceId, { blockers: Record<CardInstanceId, number>; defender: number }>;
+  /** Attaquants dont le contrôleur doit encore répartir les blessures (étape des blessures de combat) : les blessures attendent. */
+  damagePending?: CardInstanceId[];
+  /** Attaquants dont la répartition est faite pour le passage en cours. */
+  damageConfirmed?: CardInstanceId[];
+  /** Passages de blessures qui restent (initiative, puis normal). */
+  damagePasses?: ("first" | "regular")[];
+  damagePassTotal?: number;
   /** Bloqueur → attaquant bloqué. */
   blockers: Record<CardInstanceId, CardInstanceId>;
   /** Attaquants bloqués au moment de la déclaration (restent bloqués même si le bloqueur disparaît). */

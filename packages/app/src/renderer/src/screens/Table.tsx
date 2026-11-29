@@ -313,12 +313,15 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
 
 /**
  * Répartition des blessures d'un attaquant bloqué par plusieurs créatures (ou piétinant), règle 510.1c :
- * le moteur propose une répartition, son contrôleur la modifie avant de passer aux blessures.
+ * à l'étape des blessures, le moteur propose une répartition, son contrôleur la modifie puis la valide.
  */
 function DamageSplitPanel(props: { view: GameView }) {
   const { view } = props;
   const split = view.combat?.damageSplit;
-  const mine = split && view.turn.step === "declareBlockers" ? Object.entries(split).filter(([id]) => findCard(view, id)?.controllerId === view.viewerId) : [];
+  const pending = view.combat?.damagePending ?? [];
+  const mine = split && view.turn.step === "combatDamage" && sameSide(view, view.turn.activePlayerId, view.viewerId)
+    ? pending.filter((id) => split[id]).map((id) => [id, split[id]!] as const)
+    : [];
   const [edits, setEdits] = useState<Record<string, { blockers: Record<string, number>; defender: number }>>({});
   const key = JSON.stringify(split ?? {});
   useEffect(() => setEdits({}), [key]);
