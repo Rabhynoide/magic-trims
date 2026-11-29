@@ -222,3 +222,29 @@ export interface ActionEnvelope {
 }
 
 export type ActionType = GameAction["type"];
+
+/**
+ * Actions de jeu « à la main » : elles remplacent ce que le moteur fait seul.
+ * Refusées quand `settings.autoOnly` (tous les decks sont gérés à 100 %).
+ * Les actions d'information (regarder, révéler) et les lancers de dé restent permis.
+ */
+export const MANUAL_ACTIONS: ReadonlySet<GameAction["type"]> = new Set<GameAction["type"]>([
+  "draw",
+  "shuffleLibrary",
+  "moveTopOfLibrary",
+  "moveCard",
+  "setTapped",
+  "untapAll",
+  "boostCreature",
+  "adjustMana",
+  "setFaceDown",
+  "transform",
+  "adjustCardCounter",
+  "attach",
+  "changeControl",
+  "createToken",
+  "adjustLife",
+  "adjustPoison",
+  "setMonarch",
+  "adjustPlayerCounter",
+]);

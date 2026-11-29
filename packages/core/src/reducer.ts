@@ -1,4 +1,4 @@
-import type { ActionEnvelope, GameAction, ManaSource } from "./actions.js";
+import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { classLevelText, isClassText } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost } from "./activated.js";
@@ -128,6 +128,9 @@ export function applyAction(state: GameState, envelope: ActionEnvelope): ActionR
     const actor = getPlayer(draft, envelope.actorId);
     if (actor.hasConceded && envelope.action.type !== "concede") {
       throw new ActionError(actor.lostReason ? "Tu as perdu cette partie." : "Tu as abandonné cette partie.");
+    }
+    if (draft.settings.autoOnly && MANUAL_ACTIONS.has(envelope.action.type)) {
+      throw new ActionError("Tous les decks sont gérés automatiquement : le jeu manuel est désactivé pour cette partie.");
     }
     const choosingHands = playersChoosingOpeningHand(draft).length > 0;
     if (choosingHands && !OPENING_HAND_ACTIONS.has(envelope.action.type)) {

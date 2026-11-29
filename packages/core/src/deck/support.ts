@@ -57,3 +57,19 @@ export function cardsSupport(
 export function deckSupportPercent(s: DeckSupport): number | null {
   return s.total === 0 ? null : Math.floor((s.full / s.total) * 100);
 }
+
+/**
+ * Vrai quand chaque carte de chaque deck de la table est entièrement gérée :
+ * le jeu manuel est alors superflu (calculé par l'hôte au lancement, pour
+ * que tous les clients soient d'accord).
+ */
+export function allDecksFullySupported(decks: ResolvedDeck[]): boolean {
+  const levels = new Map<string, CardSupport["level"]>();
+  return (
+    decks.length > 0 &&
+    decks.every((deck) => {
+      const s = cardsSupport([...deck.commanders.map((card) => ({ card, quantity: 1 })), ...deck.cards], levels);
+      return s.total > 0 && s.full === s.total;
+    })
+  );
+}

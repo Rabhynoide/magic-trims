@@ -176,6 +176,14 @@ describe("partie", () => {
     expect(host.state!.players[welcomes[1]!.playerId]!.handKept).toBe(true);
   });
 
+  it("désactive le jeu manuel quand tous les decks sont gérés à 100 %", () => {
+    const { host, conns } = kept();
+    expect(host.state!.settings.autoOnly).toBe(true);
+    const active = host.state!.turn.activePlayerId;
+    conns[0]!.send({ type: "action", requestId: "m1", action: { type: "adjustLife", playerId: active, delta: 1 } });
+    expect(conns[0]!.last("actionResult").ok).toBe(false);
+  });
+
   it("envoie à chacun sa propre vue de la partie", () => {
     const { conns, welcomes } = started();
     const view = conns[1]!.last("state").view;
@@ -190,7 +198,7 @@ describe("partie", () => {
     const active = host.state!.turn.activePlayerId;
     const i = welcomes.findIndex((w) => w.playerId === active);
     const version = host.state!.version;
-    conns[i]!.send({ type: "action", requestId: "r1", action: { type: "draw", count: 1 } });
+    conns[i]!.send({ type: "action", requestId: "r1", action: { type: "rollDie", sides: 6 } });
     expect(conns[i]!.last("actionResult")).toEqual({ type: "actionResult", requestId: "r1", ok: true });
     for (const c of conns) expect(c.last("state").view.version).toBe(version + 1);
     const other = conns[(i + 1) % 3]!;

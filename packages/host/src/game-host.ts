@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
+  allDecksFullySupported,
   applyAction,
   chooseBotAction,
   isValidTurnTimer,
@@ -301,7 +302,11 @@ export class GameHost {
       };
       if (this.config.teams) options.teams = this.config.teams;
       if (this.config.archenemyId) options.archenemyId = this.config.archenemyId;
-      if (this.config.settings) options.settings = this.config.settings;
+      // Jeu manuel désactivé si les règles sont imposées et que tous les decks sont à 100 % en auto.
+      // Calculé ici, une fois, pour que tous les clients voient le même état.
+      const autoOnly =
+        this.config.settings?.enforceRules !== false && allDecksFullySupported(this.players.map((p) => p.deck!));
+      if (this.config.settings || autoOnly) options.settings = { ...this.config.settings, ...(autoOnly ? { autoOnly } : {}) };
       if (this.planarDeck.length > 0 && this.config.settings?.planechase !== false) {
         options.planarDeck = this.planarDeck;
       }
