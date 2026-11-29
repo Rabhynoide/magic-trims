@@ -42,6 +42,8 @@ export interface TargetSpec {
   notOwner?: boolean;
   /** « target creature that crewed it this turn » (Mindlink Mech) : parmi celles qui ont piloté la source ce tour. */
   crewedIt?: boolean;
+  /** Mister Fantastic : « target triggered ability you control » (une capacité déclenchée sur la pile, qu'on contrôle). */
+  triggeredAbility?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
@@ -399,7 +401,12 @@ type EffectBase =
    * qu'on veut) parmi celles qui sont légendaires si `legendary`, le reste dessous ou au cimetière ;
    * `treasurePerRest` : un Trésor par carte mise au cimetière ainsi.
    */
-  | { type: "digTop"; count: number; take: number | "any"; legendary?: boolean; reveal: boolean; rest: "bottom" | "graveyard"; treasurePerRest?: boolean }
+  /** Flow State : « If there is an instant card and a sorcery card in your graveyard, instead put two of them into your hand » (`takeIf` : types présents au cimetière, nombre de cartes prises alors). */
+  | { type: "digTop"; count: number; take: number | "any"; legendary?: boolean; reveal: boolean; rest: "bottom" | "graveyard"; treasurePerRest?: boolean; takeIf?: { types: string[]; take: number } }
+  /** Expressive Iteration : regarder les N cartes du dessus ; une en main, une dessous, le reste exilé (suivi de `playExiledThisTurn`). */
+  | { type: "lookSplit"; count: number }
+  /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
+  | { type: "playExiledThisTurn" }
   /** Etali : exiler la carte du dessus de chaque bibliothèque, ses sorts se lancent gratuitement (pendant cette étape). */
   | { type: "exileTopEachCastFree" }
   /** Gix : exiler les N cartes du dessus de la bibliothèque d'un joueur ; les phrases suivantes parlent de « cartes exilées ainsi ». */
@@ -650,7 +657,12 @@ type EffectBase =
    * `perCommanderCast` : une copie par lancement de votre commandant depuis la zone de commandement (Hatut Zeraze) ;
    * `newTargets` : « You may choose new targets for the copy ».
    */
-  | { type: "copySpell"; perCommanderCast?: boolean; newTargets?: boolean }
+  /** `once` : « Do this only once each turn » (Cosmic Crucible : une seule copie par tour). */
+  | { type: "copySpell"; perCommanderCast?: boolean; newTargets?: boolean; once?: boolean }
+  /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
+  | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
+  /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */
+  | { type: "delayedCopyCast"; types: string[]; newTargets?: boolean }
   /** « ~ deals 2 damage to each creature target player controls. » */
   | { type: "damageCreaturesOf"; target: number; amount: Amount }
   /** « Put a shield counter on a creature you control. » (choisie à la résolution) */
@@ -813,7 +825,7 @@ const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red:
 const CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
 
 /** Phrases sans effet de jeu à appliquer (rappels, précisions). */
-const HARMLESS = [/^bargain\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
+const HARMLESS = [/^bargain\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^convoke\.?$/i, /^flashback (?:\{[^}]+\})+\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
 
 
 /**
@@ -1147,6 +1159,11 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
   if (/^exile target (player|opponent)'s graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: { target: target(playerTarget(s.split(" ")[2]!)) } }];
+  // Jeska's Will : « Exile the top three cards of your library. You may play them this turn. »
+  if ((m = new RegExp(`^exile the top ${NUM} cards? of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    return [{ type: "exileTop", who: "you", count: amount(m[1]!) }];
+  }
+  if (/^you may play (?:them|the exiled cards?|that card) this turn$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   if ((m = new RegExp(`^exile the top ${NUM} cards? of (target opponent|target player)'s library$`, "i").exec(s))) {
     return [{ type: "exileTop", who: { target: target(playerTarget(m[2]!)) }, count: amount(m[1]!) }];
   }
@@ -2286,7 +2303,31 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // « When you cast this spell, copy it [for each time you've cast your commander from the command zone this game]. »
-    if ((m = /^copy (?:it|~|this spell)( for each time you've cast your commander from the command zone this game)?$/i.exec(s))) {
+    // Mister Fantastic : « Copy target triggered ability you control twice. »
+    if ((m = /^copy target triggered ability you control( twice| three times)?$/i.exec(s))) {
+      const times = /twice/i.test(m[1] ?? "") ? 2 : /three/i.test(m[1] ?? "") ? 3 : 1;
+      result.effects.push({ type: "copyTriggered", target: target({ label: "capacité déclenchée que tu contrôles", triggeredAbility: true }), times });
+      continue;
+    }
+    if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copyTriggered") {
+      prev.newTargets = true;
+      continue;
+    }
+    // Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell. »
+    if ((m = /^when you next cast an? (instant or sorcery) spell this turn, copy that spell$/i.exec(s))) {
+      result.effects.push({ type: "delayedCopyCast", types: ["instant", "sorcery"] });
+      continue;
+    }
+    if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "delayedCopyCast") {
+      prev.newTargets = true;
+      continue;
+    }
+    // Cosmic Crucible : « Do this only once each turn. »
+    if (/^do this only once each turn$/i.test(s) && prev?.type === "copySpell") {
+      prev.once = true;
+      continue;
+    }
+    if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game)?$/i.exec(s))) {
       result.effects.push({ type: "copySpell", ...(m[1] ? { perCommanderCast: true } : {}) });
       continue;
     }
@@ -2656,6 +2697,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const rest = /graveyard/i.test(dig[4]!) ? "graveyard" : "bottom";
       result.effects.push({ type: "digTop", count, take, reveal: /^reveal/i.test(m[1]!), rest, ...(/legendary/i.test(dig[3]!) ? { legendary: true } : {}) });
       followUps.push(/^put (?:.+) into your hand and the rest (?:on the bottom of your library in (?:any|a random) order|into your graveyard)$/i);
+    } else if (
+      (m = /^look at the top (three|\d+) cards of your library$/i.exec(s)) &&
+      /^put one of them into your hand, put one of them on the bottom of your library, and exile one of them\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      // Expressive Iteration : une carte en main, une dessous, une exilée.
+      result.effects.push({ type: "lookSplit", count: amount(m[1]!) as number });
+      followUps.push(/^put one of them into your hand, put one of them on the bottom of your library, and exile one of them$/i);
+    } else if (
+      (m = /^if there is an? (instant|sorcery|creature|land|artifact|enchantment) card and an? (instant|sorcery|creature|land|artifact|enchantment) card in your graveyard, instead put two of them into your hand and the rest on the bottom of your library in any order$/i.exec(s)) &&
+      result.effects.at(-1)?.type === "digTop"
+    ) {
+      (result.effects.at(-1) as Extract<Effect, { type: "digTop" }>).takeIf = { types: [m[1]!.toLowerCase(), m[2]!.toLowerCase()], take: 2 };
     } else if (/^create a treasure token for each card put into your graveyard this way$/i.test(s) && result.effects.at(-1)?.type === "digTop") {
       (result.effects.at(-1) as Extract<Effect, { type: "digTop" }>).treasurePerRest = true;
     } else if ((m = new RegExp(`^reveal the top ${NUM} cards of your library$`, "i").exec(s)) && /^put a land card from among them onto the battlefield and the rest into your graveyard\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
@@ -3080,6 +3133,8 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     return true;
   }
   if (card.zone === "stack") {
+    // Mister Fantastic : une capacité déclenchée (pas activée) que l'on contrôle.
+    if (spec.triggeredAbility) return !!card.ability && !card.ability.activated && card.controllerId === casterId;
     if (!spec.spell || card.ability) return false;
     return spellMatches(faceData(g, card).typeLine, spec.spell);
   }
@@ -3205,7 +3260,7 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Flashback", "Convoke", "Disturb"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {
@@ -3243,6 +3298,9 @@ const DECKBUILDING_LINES: [RegExp, string][] = [
 
 function permanentLineStatus(line: string, typeLine: string, name: string): LineStatus {
   for (const [re, title] of DECKBUILDING_LINES) if (re.test(line)) return { title, status: "auto" };
+  // Rétrospective, perturbation : lancées depuis le cimetière par `castSpell` (`graveyardCast`).
+  if (/^Flashback (?:\{[^}]+\})+$/i.test(line)) return { title: "Rétrospective", status: "auto" };
+  if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };
   // « Partner with X » : la paire est vérifiée, mais la recherche du partenaire à l'arrivée reste à faire.
   if (/^Partner with [^.]+$/i.test(line)) {
     return { title: "Partenaire avec", status: "partial", manual: ["À l'arrivée, un joueur ciblé peut chercher le partenaire dans sa bibliothèque."] };

@@ -14,6 +14,9 @@ import {
   exilePermissionHolds,
   foretellCost,
   kickerCost,
+  flashbackCost,
+  disturbCost,
+  escapeGranted,
   morphInfo,
   suspendInfo,
   flattenModes,
@@ -204,6 +207,12 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       const play = playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière)` }));
       if (play.length > 0) items.push(...play, { separator: true, label: "" });
     }
+  }
+
+  // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière.
+  if (zone === "graveyard" && card.ownerId === me && !card.hidden && view.settings.enforceRules) {
+    const gy = graveyardCastItems(view, card);
+    if (gy.length > 0) items.push(...gy, { separator: true, label: "" });
   }
 
   // Présage : {2} pendant son tour, la carte part en exil face cachée.
@@ -485,6 +494,48 @@ export function manaItems(view: GameView, card: CardView): MenuItem[] {
   }));
 }
 
+/** Rétrospective (flashback), perturbation (disturb) et échappée (escape) : lancer la carte depuis le cimetière. */
+function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
+  const id = card.instanceId;
+  const data = cardData(view, card);
+  if (!id || !data) return [];
+  const state = stateFromView(view);
+  const name = cardName(view, card);
+  const cast = (kind: "flashback" | "disturb" | "escape", face: number, n = 0) => async () => {
+    const faceData = data.faces?.[face] ?? data;
+    const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, name) : null;
+    let targets: Target[] | undefined;
+    if (parsed && parsed.targets.length > 0) {
+      const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(parsed.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length));
+      if (!chosen) return;
+      targets = chosen;
+    }
+    let escapeExile: string[] | undefined;
+    if (kind === "escape") {
+      escapeExile = [];
+      while (escapeExile.length < n) {
+        const chosen = await ui.chooseTargets(name, id, [{ label: `autre carte de ton cimetière à exiler (${escapeExile.length + 1}/${n})`, graveyard: { types: [], whose: "you" }, choice: true }]);
+        if (!chosen) return;
+        if (chosen[0]!.id !== id && !escapeExile.includes(chosen[0]!.id)) escapeExile.push(chosen[0]!.id);
+      }
+    }
+    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}) };
+    const payWith = await chooseManaSources(view, `Payer ${name}`, action, id);
+    if (payWith === null) return;
+    void act(payWith ? { ...action, payWith } : action);
+  };
+  const items: MenuItem[] = [];
+  const flashback = flashbackCost(data, 0);
+  if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
+  const disturb = disturbCost(data);
+  if (disturb) items.push({ label: `Lancer ${name} en perturbation ${disturb}`, onClick: cast("disturb", 1) });
+  const escape = escapeGranted(state, view.viewerId);
+  if (escape && !/\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) {
+    items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${escape} autres cartes exilées)`, onClick: cast("escape", 0, escape) });
+  }
+  return items;
+}
+
 /**
  * Jouer la carte avec les règles : « Jouer » pour un terrain, « Lancer » pour
  * un sort (une entrée par face jouable d'une carte scindée ou modale).
@@ -627,6 +678,21 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
               }
             }
           }
+          // Convoke : les créatures engagées pour payer {1} ou un mana de leur couleur.
+          const convoke: string[] = [];
+          if (view.settings.enforceRules && /^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+            const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bCreature\b/.test(cardData(view, c)?.typeLine ?? "")).length ?? 0;
+            if (mine > 0) {
+              const value = await ui.ask(`Convoke : combien de créatures engager (0 à ${mine}) ?`, "0", "number");
+              if (value === null) return;
+              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              while (convoke.length < n) {
+                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `créature à engager (${convoke.length + 1}/${n})`, permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }]);
+                if (!chosen) return;
+                if (!convoke.includes(chosen[0]!.id)) convoke.push(chosen[0]!.id);
+              }
+            }
+          }
           // Une aura : ce qu'elle va enchanter.
           const aura = view.settings.enforceRules && !effects ? auraTarget(f.typeLine, faceData?.oracleText ?? data.oracleText) : null;
           if (aura?.permanent || aura?.player) {
@@ -651,6 +717,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(protector ? { protector } : {}),
             ...(modes ? { modes } : {}),
             ...(improvise.length > 0 ? { improvise } : {}),
+            ...(convoke.length > 0 ? { convoke } : {}),
           };
           const payWith = await chooseManaSources(view, `Payer ${f.name}`, castAction, id);
           if (payWith === null) return;

@@ -110,6 +110,12 @@ export type GameAction =
       kicked?: boolean;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
+      /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
+      convoke?: CardInstanceId[];
+      /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */
+      graveyardCast?: "flashback" | "disturb" | "escape";
+      /** Échappée : les autres cartes du cimetière exilées pour le coût. */
+      escapeExile?: CardInstanceId[];
       /**
        * Règles 601.2g-h : les sources de mana que le joueur engage pour payer. Sans cette liste,
        * le moteur engage lui-même ce qui manque ; avec elle, rien n'est ajouté (le surplus reste en réserve).
