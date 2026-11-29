@@ -7,12 +7,12 @@
  * vie, créer des jetons, contrer un sort. Ce qu'il ne reconnaît pas reste à
  * appliquer à la main, et le journal le rappelle.
  */
-import { COMBAT_KEYWORDS, creatureStats, hasKeyword, playerProtectedFrom, protectedFrom, protectedFromObject, type CombatKeyword } from "./combat.js";
+import { COMBAT_KEYWORDS, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFrom, protectedFromObject, type CombatKeyword } from "./combat.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { parsePermanentAbilities, parseWard } from "./triggers.js";
 import { areTeammates } from "./modes.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes, keywordList, NUMBER_WORDS, selfToTilde } from "./text.js";
-import { cardTypeLine, morphInfo, isCreatureSubtype, stateOf, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, grantedTo, morphInfo, isCreatureSubtype, stateOf, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
 
 export { selfToTilde };
 import type { CardData, CardFace, CardInstance, GameState, PlayerId } from "./types.js";
@@ -50,6 +50,8 @@ export interface TargetSpec {
   distinct?: boolean;
   /** « another target » : pas le permanent source de la capacité. */
   another?: boolean;
+  /** Power Pack : « target instant or sorcery card from your graveyard chosen at random » : la cible est tirée au hasard, sans choix du joueur. */
+  random?: boolean;
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
   perOpponent?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
@@ -245,6 +247,8 @@ export type Effect = EffectBase & {
   ifMainPhase?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
+  /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
+  ifOpponentCast?: { colors: string[] };
   /** Return Upon the Tide : « If it's an Elf, … » : la cible (par son numéro) a ce sous-type. */
   ifTargetIs?: { target: number; subtype: string };
 };
@@ -351,7 +355,8 @@ type EffectBase =
   | { type: "bounceOwnChoose"; filter: PermanentFilter }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount }
-  | { type: "damageEach"; who: "opponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
+  /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
+  | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
   | { type: "manifest"; who: Who }
@@ -362,8 +367,10 @@ type EffectBase =
   /** Tezzeret : « You get an emblem with "…" » (une carte « Emblem » en zone de commandement, ses capacités se lisent comme celles d'un permanent). */
   | { type: "emblem"; text: string }
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
-  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; forOpponents?: boolean; attacking?: boolean; exileEndOfCombat?: boolean }
-  | { type: "counter"; target: number }
+  /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
+  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; attacking?: boolean; exileEndOfCombat?: boolean }
+  /** `unlessPay` : « unless its controller pays {3} » (Malevolent Hermit) : son contrôleur peut payer pour éviter la contre. */
+  | { type: "counter"; target: number; unlessPay?: string }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
   | { type: "counterTriggering" }
   /** `persist` : le mana reste jusqu'à la fin du tour (Colossal Plow). */
@@ -586,10 +593,32 @@ type EffectBase =
   | { type: "halfLibraryHalfLife"; who: Who }
   /** Teferi's Puzzle Box : mettre sa main au-dessous de sa bibliothèque, puis piocher autant de cartes. */
   | { type: "wheelHand"; who: Who }
+  /** Veil of Summer : « Spells you control can't be countered this turn. » */
+  | { type: "spellsUncounterable" }
+  /** Veil of Summer : « You and permanents you control gain hexproof from blue and from black until end of turn. » */
+  | { type: "hexproofFromColors"; colors: string[] }
+  /** Immortus : « Each player shuffles their hand and graveyard into their library » (la pioche suit, comme effet à part). */
+  | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
   | { type: "returnEventCard"; tapped: boolean; owner: boolean }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }
+  /** Improvisation Capstone : « Exile cards from the top of your library until you exile cards with total mana value 4 or greater. » */
+  | { type: "exileUntilTotalMv"; mv: number }
+  /** Improvisation Capstone : « You may cast any number of spells from among them without paying their mana costs. » (les cartes exilées par l'effet précédent) */
+  | { type: "castAmongExiled" }
+  /** Improvisation Capstone (paradigme) : « you may cast a copy of that card without paying its mana cost » (la carte exilée de l'événement). */
+  | { type: "castCopyEventCard" }
+  /** Hurkyl : « reveal the top five cards of your library. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order. » */
+  | { type: "revealPerType"; count: number }
+  /** Power Pack : « exile target … card from your graveyard chosen at random ». */
+  | { type: "exileGraveyardCard"; target: number }
+  /** Power Pack : « At the beginning of your next upkeep, you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent) ; `exileInstead` : « If that spell would be put into your graveyard, exile it instead ». */
+  | { type: "delayedCastExiled"; target: number; exileInstead?: boolean }
+  /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
+  | { type: "castEventCardFree"; exileInstead?: boolean }
+  /** Human Torch : « until end of turn, whenever he deals combat damage to an opponent, … » : la capacité est donnée à la source jusqu'à la fin du tour. */
+  | { type: "grantTriggerSelf"; text: string }
   /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */
   | { type: "manaBonus"; subtype: string; mana: string }
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
@@ -643,7 +672,9 @@ type EffectBase =
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
   | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who }
   /** « Create a token that's a copy of target Elemental you control. » */
-  | { type: "copyTarget"; target: number }
+  | { type: "copyTarget"; target: number; except?: CopyExcept }
+  /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
+  | { type: "copySelf"; except?: CopyExcept }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
   | { type: "fight"; a: number; b: number }
   /**
@@ -733,8 +764,12 @@ export interface SpellEffects {
    */
   /** `maxWithCommander` : le maximum si le lanceur contrôle un commandant (Akroma's Will). */
   /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
+  /** Escalade (702.120) : coût payé pour chaque mode choisi au-delà du premier ; `mana` (« Escalate {1} ») ou `tap` (« Escalate—Tap an untapped creature you control »). */
+  escalate?: { mana?: string; tap?: PermanentFilter };
   modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
+  /** Paradigme (Improvisation Capstone) : le sort est exilé en se résolvant ; la première fois, on pourra en lancer une copie au début de chacune de ses premières phases principales. */
+  paradigm?: boolean;
   /** « Exile ~. » : le sort va en exil et non au cimetière en se résolvant. */
   exileSelf?: boolean;
   /** Phrases que le moteur ne sait pas appliquer. */
@@ -1619,6 +1654,8 @@ function parseVariableSentence(s: string, target: (spec: TargetSpec) => number, 
     return q ? [{ type: "namedToken", name: named(m[2]!), count: q, tapped: !!m[1] }] : null;
   }
   // Blessures : « ~ deals damage equal to its power to target creature », « ~ deals 2 damage to each opponent for each … »
+  // Human Torch : « ~ deals that much damage to each other opponent » (« each other opponent » : sauf le joueur de l'événement).
+  if (/^~ deals that much damage to each other opponent$/i.test(s)) return [{ type: "damageEach", who: "otherOpponents", amount: "event" }];
   if ((m = /^~ deals damage equal to (.+?) to (.+)$/i.exec(s)) || (m = /^~ deals damage to (.+?) equal to (.+)$/i.exec(s))) {
     const [qText, who] = /^~ deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
     // « This creature deals damage equal to its power » : « its » est la source.
@@ -1705,10 +1742,10 @@ const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", black: "B",
 
 export function parseCopyExcept(text: string): CopyExcept | null {
   const out: CopyExcept = {};
-  for (const raw of text.split(/,? and (?=it(?:'s| has| gains) )|, (?=it's )/i)) {
+  for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains) )|, (?=it's )/i)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
-    if (/^it's not legendary$/i.test(part)) {
+    if (/^it(?:'s not| isn't) legendary$/i.test(part)) {
       out.nonLegendary = true;
     } else if (/^it (?:has|gains) haste$/i.test(part)) {
       out.haste = true;
@@ -1755,7 +1792,27 @@ export function overloadedText(oracleText: string): string {
     .replace(/\bTarget\b/g, "Each");
 }
 
+/** Escalade (702.120a) : « Escalate {1} », « Escalate—Tap an untapped creature you control. » (le texte de rappel est déjà retiré). */
+const ESCALATE_LINE = /^escalate\s*(?:—|-)?\s*(.+?)\.?$/i;
+function parseEscalate(line: string): NonNullable<SpellEffects["escalate"]> | null {
+  const m = ESCALATE_LINE.exec(line.trim());
+  if (!m) return null;
+  if (/^(?:\{[^}]+\})+$/.test(m[1]!)) return { mana: m[1]! };
+  const tap = /^tap an untapped (.+)$/i.exec(m[1]!);
+  const filter = tap && parsePermanentFilter(tap[1]!);
+  return filter ? { tap: { ...filter, controller: "you" } } : null;
+}
+
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
+  // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
+  const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
+  if (escalateLine) {
+    const escalate = parseEscalate(escalateLine);
+    if (escalate) {
+      const rest = oracleText.split("\n").filter((l) => !/^escalate\b/i.test(l.trim())).join("\n");
+      return { ...parseSpellEffects(rest, cardName, options), escalate };
+    }
+  }
   // Surcharge : le coût alternatif change le texte du sort, qui n'a alors plus de cible.
   const overload = overloadCost(oracleText);
   if (overload) {
@@ -2222,6 +2279,52 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[1]!) }, { type: "grantTrigger", target: t, text: `${m[2]!}.` });
       continue;
     }
+    // Improvisation Capstone.
+    if ((m = /^exile cards from the top of your library until you exile cards with total mana value (\d+) or greater$/i.exec(s))) {
+      result.effects.push({ type: "exileUntilTotalMv", mv: parseInt(m[1]!, 10) });
+      continue;
+    }
+    if (/^you may cast any number of spells from among them without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "exileUntilTotalMv") {
+      result.effects.push({ type: "castAmongExiled" });
+      continue;
+    }
+    // Paradigme : « Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile … » (texte de rappel retiré).
+    if (/^paradigm$/i.test(s)) {
+      result.paradigm = true;
+      result.exileSelf = true;
+      continue;
+    }
+    if (/^(?:you may )?cast a copy of that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
+      result.effects.push({ type: "castCopyEventCard" });
+      continue;
+    }
+    // Power Pack : « exile target instant or sorcery card from your graveyard chosen at random ».
+    if ((m = /^exile target (instant or sorcery|instant|sorcery) card from your graveyard chosen at random$/i.exec(s))) {
+      const types = m[1]!.toLowerCase().split(" or ");
+      const t = target({ label: `carte ${types.map((x) => (x === "instant" ? "d'éphémère" : "de rituel")).join(" ou ")} de ton cimetière (au hasard)`, graveyard: { types, whose: "you" }, random: true });
+      result.effects.push({ type: "exileGraveyardCard", target: t });
+      continue;
+    }
+    if (/^at the beginning of your next upkeep, you may cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "exileGraveyardCard") {
+      result.effects.push({ type: "delayedCastExiled", target: (result.effects.at(-1) as Extract<Effect, { type: "exileGraveyardCard" }>).target });
+      continue;
+    }
+    if (/^if that spell would be put into your graveyard, exile it instead$/i.test(s)) {
+      const last = result.effects.at(-1);
+      if (last?.type === "delayedCastExiled" || last?.type === "castEventCardFree") {
+        last.exileInstead = true;
+        continue;
+      }
+    }
+    if (/^(?:you may )?cast that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
+      result.effects.push({ type: "castEventCardFree" });
+      continue;
+    }
+    // Human Torch : « until end of turn, whenever he deals combat damage to an opponent, he deals that much damage to each other opponent ».
+    if (/^until end of turn, whenever (?:he|she|it|~) deals combat damage to an opponent, (?:he|she|it|~) deals that much damage to each other opponent$/i.test(s)) {
+      result.effects.push({ type: "grantTriggerSelf", text: "Whenever ~ deals combat damage to an opponent, ~ deals that much damage to each other opponent." });
+      continue;
+    }
     // Okoye : « Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn. »
     if ((m = /^whenever that creature attacks the monarch this turn, (?:it|that creature) (.+)$/i.exec(s)) && result.targets.length > 0) {
       result.effects.push({ type: "grantTrigger", target: result.targets.length - 1, text: `Whenever ~ attacks the monarch, ~ ${m[1]!}.` });
@@ -2257,6 +2360,33 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (result.effects.length === 0 && typeof n === "number") result.effects.push({ type: "scry", count: n });
       else if (result.effects.length === 1 && result.effects[0]!.type === "shuffleEventCard" && typeof n === "number") result.effects = [{ type: "scry", count: n, shuffleEventFirst: true }];
       else result.unknown.push(sentence);
+      continue;
+    }
+    // Veil of Summer.
+    if (/^spells you control can't be countered this turn$/i.test(s)) {
+      result.effects.push({ type: "spellsUncounterable" });
+      continue;
+    }
+    if ((m = /^you and permanents you control gain hexproof from (\w+)(?: and from (\w+))? until end of turn$/i.exec(s))) {
+      const colors = [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => COPY_COLORS[c.toLowerCase()]);
+      if (colors.every(Boolean)) {
+        result.effects.push({ type: "hexproofFromColors", colors: colors as string[] });
+        continue;
+      }
+    }
+    if ((m = /^draw a card if an opponent has cast an? (\w+)(?: or (\w+))? spell this turn$/i.exec(s))) {
+      const colors = [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => COPY_COLORS[c.toLowerCase()]);
+      if (colors.every(Boolean)) {
+        result.effects.push({ type: "draw", who: "you", count: 1, ifOpponentCast: { colors: colors as string[] } });
+        continue;
+      }
+    }
+    if ((m = /^(each player|you) shuffles? (?:their|your) hand and graveyard into (?:their|your) library$/i.exec(s))) {
+      result.effects.push({ type: "shuffleHandGraveyard", who: /^each/i.test(m[1]!) ? "all" : "you" });
+      continue;
+    }
+    if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(s)) && result.effects.at(-1)?.type === "shuffleHandGraveyard") {
+      result.effects.push({ type: "draw", who: (result.effects.at(-1) as Extract<Effect, { type: "shuffleHandGraveyard" }>).who, count: amount(m[1]!) });
       continue;
     }
     if (/^(?:that player|each player) puts the cards in (?:their|his or her) hand on the bottom of (?:their|his or her) library in any order$/i.test(s)) {
@@ -2418,6 +2548,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const except = m[1] ? parseCopyExcept(m[1]) : {};
       if (except) {
         result.effects.push({ type: "copyEventCard", ...(m[1] ? { except } : {}) });
+        continue;
+      }
+    }
+    // Council of Reeds : « create a token that's a copy of ~ ».
+    if ((m = /^create a token that's a copy of ~(?:, except (.+))?$/i.exec(s))) {
+      const except = m[1] ? parseCopyExcept(m[1]) : {};
+      if (except) {
+        result.effects.push({ type: "copySelf", ...(m[1] ? { except } : {}) });
         continue;
       }
     }
@@ -2957,9 +3095,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^target player creates ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(s))) {
       const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2], who: { target: target({ label: "joueur", player: true }) } });
-    } else if ((m = /^create a token that's a copy of target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    } else if ((m = /^create a token that's a copy of target (.+?)(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[1]!) && (!m[2] || parseCopyExcept(m[2]) !== null)) {
+      // Quantum Misalignment : « …, except it isn't legendary ».
       const filter = parsePermanentFilter(m[1]!)!;
-      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter }) });
+      const except = m[2] ? parseCopyExcept(m[2]) : undefined;
+      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter }), ...(except ? { except } : {}) });
     } else if (/^put a shield counter on a creature you control$/i.test(s)) {
       result.effects.push({ type: "shieldCounter" });
     } else if ((m = /^(?:you )?create (?:a|an|one) (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens? and (?:a|an) (.+? tokens?(?: with .+)?)$/i.exec(s)) && parseToken(m[3]!)) {
@@ -2969,6 +3109,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^(?:you )?create ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(s))) {
       const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2] });
+    } else if ((m = /^create (?:a|an|one) (tapped )?(X\/X .+? tokens?(?: with .+?)?), where X is (.+)$/i.exec(s)) && parseToken(m[2]!) && quantityOf(m[3]!, -1)) {
+      // Shark Typhoon : « create an X/X blue Shark creature token with flying, where X is that spell's mana value ».
+      result.effects.push({ type: "token", count: 1, token: parseToken(m[2]!)!, tapped: !!m[1], sizeX: quantityOf(m[3]!, -1)! });
     } else if ((m = /^create (?:a|an|one) (tapped )?(.+? tokens?) for each (.+)$/i.exec(s)) && parseToken(m[2]!) && parsePermanentFilter(m[3]!)) {
       result.effects.push({ type: "token", count: { perPermanent: parsePermanentFilter(m[3]!)! }, token: parseToken(m[2]!)!, tapped: !!m[1] });
     } else if ((m = /^(?:~|it) deals damage to (.+?) equal to (?:(twice|three times) )?the number of (.+)$/i.exec(s)) && damageTarget(m[1]!) && parsePermanentFilter(m[3]!)) {
@@ -3028,13 +3171,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}) });
-    } else if ((m = /^counter target (?:(.+) )?spell$/i.exec(s))) {
+    } else if ((m = /^counter target (?:(.+) )?spell( unless its controller pays ((?:\{[^}]+\})+))?$/i.exec(s))) {
       const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
       if (!spec) {
         result.unknown.push(sentence);
         continue;
       }
-      result.effects.push({ type: "counter", target: target({ label: spellLabel(spec), spell: spec }) });
+      result.effects.push({ type: "counter", target: target({ label: spellLabel(spec), spell: spec }), ...(m[3] ? { unlessPay: m[3] } : {}) });
     } else {
       result.unknown.push(sentence);
     }
@@ -3191,6 +3334,12 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     // Protection contre tout (Teferi's Protection) : ni ses propres sorts ni ceux des autres ne le ciblent.
     if (!spec.choice && playerProtectedFrom(g, p.id, casterId)) return false;
     if (!spec.choice && playerHasHexproof(g, p.id) && p.id !== casterId && !areTeammates(g, p.id, casterId)) return false;
+    // Veil of Summer : « hexproof from blue and from black » : pas ciblé par les sorts et capacités adverses de ces couleurs.
+    if (!spec.choice && p.hexproofFrom?.turn === g.turn.number && p.id !== casterId && !areTeammates(g, p.id, casterId)) {
+      const from = sourceId ? g.cards[sourceId] : undefined;
+      const fromPerm = from?.ability ? g.cards[from.ability.sourceId] : from;
+      if (fromPerm && colorsOf(g, fromPerm).some((c) => p.hexproofFrom!.colors.includes(c))) return false;
+    }
     if (spec.notOwner && sourceId) {
       const src = g.cards[sourceId];
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
@@ -3220,6 +3369,12 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     const src = sourceId ? g.cards[sourceId] : undefined;
     const srcPerm = src?.ability ? g.cards[src.ability.sourceId] : src;
     if (srcPerm && protectedFromObject(g, card, srcPerm, casterId)) return false;
+    // Veil of Summer : « hexproof from blue » : pas ciblé par un sort ou une capacité bleu(e) d'un adversaire.
+    if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
+      const names: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+      const kws = grantedTo(g, card).keywords;
+      if (colorsOf(g, srcPerm).some((c) => kws.includes(`hexproof from ${names[c]}`))) return false;
+    }
     return true;
   }
   if (card.zone === "stack") {
@@ -3261,12 +3416,13 @@ export function modesTargeted(effects: SpellEffects | null | undefined): boolean
  */
 export function modesAtCast(effects: SpellEffects | null | undefined): boolean {
   const modes = effects?.modes;
-  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost));
+  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost) || !!effects?.escalate);
 }
 
 /** Le coût supplémentaire des modes choisis (Spree), « {2}{1} ». */
 export function modesCost(effects: SpellEffects | null | undefined, chosen: number[] | undefined): string {
-  return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("");
+  const escalate = effects?.escalate?.mana ? effects.escalate.mana.repeat(Math.max(0, (chosen?.length ?? 0) - 1)) : "";
+  return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate;
 }
 
 const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf"];
@@ -3391,6 +3547,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // Rétrospective, perturbation : lancées depuis le cimetière par `castSpell` (`graveyardCast`).
   if (/^Flashback (?:\{[^}]+\})+$/i.test(line)) return { title: "Rétrospective", status: "auto" };
   if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };
+  if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en défaussant une carte", status: "auto" };
   // « Partner with X » : la paire est vérifiée, mais la recherche du partenaire à l'arrivée reste à faire.
   if (/^Partner with [^.]+$/i.test(line)) {
     return { title: "Partenaire avec", status: "partial", manual: ["À l'arrivée, un joueur ciblé peut chercher le partenaire dans sa bibliothèque."] };

@@ -1,7 +1,7 @@
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { classLevelText, isClassText, ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
-import { reduceGenericCost } from "./activated.js";
+import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
 import {
   MANA_LABELS,
@@ -83,6 +83,7 @@ import {
   modifyDamage,
   skipsDrawStep,
   staticsOf,
+  staticsOfData,
   cardTypeLine,
   lostPrintedAbilities,
   isCreatureSubtype,
@@ -103,6 +104,7 @@ import {
   greatestCommonTypeCount,
   typeLineHasCreatureType,
   sharesCreatureType,
+  cantBeCountered,
   legendRuleApplies,
   enterAsCopyOf,
   crewCost,
@@ -225,7 +227,11 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     }
     // Le joueur qui devait choisir l'ordre a abandonné : la question n'a plus d'objet.
     if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
-    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || draft.cards[draft.pendingCast.cardId]?.zone !== "exile")) delete draft.pendingCast;
+    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || draft.cards[draft.pendingCast.cardId]?.zone !== "exile")) {
+      const done = draft.pendingCast;
+      delete draft.pendingCast;
+      if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue);
+    }
     if (!draft.pendingCast) offerRebound(draft);
     checkStateBasedActions(draft);
     flushTriggers(draft);
@@ -772,7 +778,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, bargain, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, bargain, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -823,7 +829,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // leurs cibles s'ajoutent à celles du sort. Sans choix envoyé, un sort comme Akroma's Will les choisit à la résolution.
     const withCommander = controlsCommander(g, actor.id);
     const spec = parsedEffects?.modes;
-    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || (modesAtCast(parsedEffects) && modes !== undefined));
+    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || (modesAtCast(parsedEffects) && modes !== undefined));
     const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander) : undefined;
     const effects = parsedEffects && earlyModes ? flattenModes(parsedEffects, earlyModes) : parsedEffects;
     if (alternative && !effects?.alternativeCost) throw new ActionError("Ce sort n'a pas de coût alternatif.");
@@ -897,6 +903,20 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError(`Il faut engager un(e) ${permanentLabel(effects.tapCost)} dégagé(e).`);
       }
     }
+    // Escalade (702.120a) : un coût supplémentaire par mode choisi au-delà du premier ; ici, engager des créatures dégagées.
+    const escalateTapped: CardInstance[] = [];
+    if (parsedEffects?.escalate?.tap) {
+      const extra = Math.max(0, (earlyModes?.length ?? 0) - 1);
+      const ids = escalateTap ?? [];
+      if (ids.length !== extra || new Set(ids).size !== ids.length) throw new ActionError(`Escalade : engage ${extra} permanent(s) dégagé(s) (un par mode au-delà du premier).`);
+      for (const id of ids) {
+        const c = getCard(g, id);
+        if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.tapped || !matchesPermanent(g, c, parsedEffects.escalate.tap, actor.id)) {
+          throw new ActionError(`Escalade : il faut engager un(e) ${permanentLabel(parsedEffects.escalate.tap)} dégagé(e).`);
+        }
+        escalateTapped.push(c);
+      }
+    }
     // Réductions de coût (Jet Medallion…), seulement quand l'hôte applique les règles.
     const reductions = g.settings.enforceRules
       ? costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText })
@@ -934,6 +954,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     paidCost = convoked.cost;
     for (const c of convoked.cards) tapCard(g, c);
     if (convoked.cards.length > 0) log(g, actor.id, `${actor.name} engage ${convoked.cards.map((c) => cardName(g, c)).join(", ")} (convocation).`);
+    // Dragon Man : on défausse une carte de sa main en plus du coût de mana (601.2b, 601.2h).
+    let discardedForCost: CardInstance | undefined;
+    if (gyCast?.discard) {
+      const c = discardCost ? getCard(g, discardCost) : undefined;
+      if (!c || c.zone !== "hand" || c.ownerId !== actor.id) throw new ActionError(`Choisis une carte de ta main à défausser pour lancer ${name}.`);
+      discardedForCost = c;
+    }
     // Échappée : on exile d'autres cartes de son cimetière en plus du coût de mana.
     const escaped = gyCast?.escapeN ? escapeCards(g, actor, card, escapeExile ?? [], gyCast.escapeN) : [];
     // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
@@ -947,6 +974,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (tappedForCost) {
       tapCard(g, tappedForCost);
       log(g, actor.id, `${actor.name} engage ${cardName(g, tappedForCost)} pour lancer ${name}.`);
+    }
+    if (discardedForCost) {
+      log(g, actor.id, `${actor.name} défausse ${cardName(g, discardedForCost)} pour lancer ${name}.`);
+      discardCard(g, discardedForCost.instanceId);
+    }
+    for (const c of escalateTapped) {
+      tapCard(g, c);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);
     }
     if (bargained) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, bargained)} (Bargain).`);
@@ -993,7 +1028,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (kickCost) cast.kicked = true;
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
-    if (gyCast?.exile) cast.exileIfLeaves = true;
+    if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
     if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);
     if (permission?.suspend) cast.suspendCast = true;
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
@@ -1258,8 +1293,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);
   },
 
-  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap, payWith }) {
-    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap, payWith);
+  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap, payWith, x }) {
+    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap, payWith, x ?? 0);
   },
 
   decideOptional(g, actor, { cardId, accept, choice, x, faceDown }) {
@@ -1351,6 +1386,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (pending.perPlayer && new Set(chosen.map((id) => g.cards[id]!.controllerId)).size !== chosen.length) {
       throw new ActionError("Choisis une seule créature (ou un seul permanent) par joueur.");
     }
+    // « … unless its controller pays {3} » : répondre « oui » paie (un paiement impossible est refusé, la réponse reste à donner).
+    if (pending.payMana && chosen.length > 0) {
+      const paid = payMana(g, actor, pending.payMana, 0, 0, undefined, "payer ce coût");
+      log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : "rien"}.`);
+    }
     card.choices = { ...(card.choices ?? {}), [pending.index]: chosen };
     delete card.cardChoice;
     if (card.ability) resolveAbility(g, card);
@@ -1366,6 +1406,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     delete card.castPermission;
     log(g, actor.id, `${actor.name} ne lance pas ${cardName(g, card)}.`);
     if (pending.declined === "bottom") moveCardTo(g, cardId, "library", "bottom");
+    promoteCastQueue(g, pending.playerId, pending.queue);
   },
 
   commanderZone(g, actor, { cardId, accept }) {
@@ -1711,6 +1752,21 @@ export function moveCardTo(
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
   }
+  // Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead » (de n'importe quelle zone, pas seulement le champ de bataille).
+  if (to === "graveyard" && !card.ability && !card.isToken) {
+    const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
+    if (own.some((s) => s.kind === "exileInsteadOfGraveyard")) {
+      const selfExile: Replacement<{ to: Zone }> = {
+        id: "exil-à-la-place",
+        label: `${cardName(g, card)} : exilé(e) à la place`,
+        self: true,
+        applies: (e) => e.to === "graveyard",
+        apply: () => ({ to: "exile" }),
+        commit: () => log(g, null, `${cardName(g, card)} est exilé(e) à la place.`),
+      };
+      to = resolveReplacements({ to }, [selfExile]).event.to;
+    }
+  }
   // Marqueur de finalité : un permanent qui irait au cimetière est exilé à la place (remplacement, il ne « meurt » pas).
   if (from === "battlefield" && (card.counters[FINALITY] ?? 0) > 0) {
     const finality: Replacement<{ to: Zone }> = {
@@ -1778,6 +1834,8 @@ export function moveCardTo(
       card.cardId = options.copyDataId;
     }
     card.summoningSick = true;
+    card.enteredTurn = g.turn.number;
+    delete card.powerUpUsed;
     for (const text of options.grantAbilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
     // Un planeswalker arrive avec ses marqueurs de loyauté.
     const data = g.cardData[card.cardId];
@@ -2049,7 +2107,10 @@ export function newInstance(g: GameState, cardId: string, ownerId: PlayerId, zon
     isCommander: false,
     revealedTo: [],
   };
-  if (zone === "battlefield") instance.summoningSick = true;
+  if (zone === "battlefield") {
+    instance.summoningSick = true;
+    instance.enteredTurn = g.turn.number;
+  }
   g.cards[instance.instanceId] = instance;
   return instance;
 }
@@ -2265,6 +2326,9 @@ function extraTriggers(g: GameState, permanents: CardInstance[], source: CardIns
     for (const st of staticsOf(g, doubler)) {
       if (st.kind !== "triggerDoubler") continue;
       if (st.entering && event.type === "enters") extra++;
+      // Un déclencheur « dies » / « leaves » se lit sur le permanent tel qu'il était sur le champ de bataille (603.10a) : il est déjà au cimetière.
+      const wasOnBattlefield = source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId);
+      if (st.legendaryCreature && wasOnBattlefield && isCreature(g, source) && /\bLegendary\b/.test(currentTypeLine(g, source))) extra++;
       if (st.subtype && doubler.instanceId !== source.instanceId) {
         const data = g.cardData[dataId];
         const face = data?.faces?.[faceIndex];
@@ -2340,6 +2404,11 @@ function flushTriggers(g: GameState): boolean {
         faceIndex: event.faceIndex,
         ...(event.granted ? { granted: event.granted } : {}),
       });
+    }
+    // Recyclage : la carte recyclée regarde en arrière depuis le cimetière (« When you cycle this card »).
+    if (event.type === "cycled") {
+      const cycled = g.cards[event.cardId];
+      if (cycled) sources.push({ card: cycled, dataId: cycled.cardId, faceIndex: cycled.faceIndex });
     }
     // Suspension (702.62a) : les cartes suspendues ont deux capacités déclenchées, qui fonctionnent depuis l'exil.
     if (event.type === "step" && event.step === "upkeep") {
@@ -2436,7 +2505,8 @@ function flushTriggers(g: GameState): boolean {
       if (!events.some((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)) return;
       const src = g.cards[d.sourceId];
       const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
-      fired.add(i);
+      // Paradigme : la capacité revient à chaque tour, tant que la carte est exilée.
+      if (!d.repeat || !src || src.zone !== "exile") fired.add(i);
       if (!src || !trigger) return;
       const event = events.find((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)!;
       pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event, trigger, grantedText: d.text, delayedCardId: d.cardId });
@@ -2481,6 +2551,11 @@ function flushTriggers(g: GameState): boolean {
     } else if (ev.type === "discarded" || ev.type === "toGraveyard") {
       instance.ability.eventCardId = ev.cardId;
       instance.ability.eventZone = "graveyard";
+    } else if (ev.type === "cycled") {
+      // Le X du coût de recyclage (702.29d : « X in a cycling trigger is the value paid »).
+      instance.ability.eventCardId = ev.cardId;
+      instance.ability.eventZone = "graveyard";
+      instance.xValue = ev.x;
     } else if (ev.type === "attacks" || ev.type === "blocked" || ev.type === "enters" || ev.type === "combatDamage" || ev.type === "playerDamage" || ev.type === "cast") {
       instance.ability.eventCardId = ev.cardId;
       // « that player » d'une attaque : le joueur attaqué (The Spear of Bashenga).
@@ -2657,6 +2732,13 @@ function assignAbilityTargets(g: GameState, instance: CardInstance, specs: Targe
   }
   specs = expandTargetSpecs(specs, opponentsOf(g, instance.controllerId).length, anyNumberSlots(g));
   const choices = specs.map((spec) => legalTargets(g, spec, instance.controllerId, instance.instanceId));
+  // « Chosen at random » (Power Pack) : le moteur tire la cible, le joueur ne choisit pas.
+  for (const [i, spec] of specs.entries()) {
+    if (!spec.random || choices[i]!.length <= 1) continue;
+    const r = nextRandom(g.rngState);
+    g.rngState = r.state;
+    choices[i] = [choices[i]![Math.floor(r.value * choices[i]!.length)]!];
+  }
   const required = requiredTargets(specs);
   if (choices.slice(0, required).some((c) => c.length === 0)) {
     g.stack = g.stack.filter((id) => id !== instance.instanceId);
@@ -3129,7 +3211,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       .filter((c) => matchesPermanent(g, c, filter, caster.id));
 
   const created = new Set<CardInstanceId>();
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean; sizeX?: number } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -3138,8 +3220,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
     let token = original;
     const replacement = owners[0] ? tokenReplacement(g, owners[0].id) : undefined;
     if (replacement && n > 0) token = replacement;
-    const power = token.power === "X" ? String(x) : token.power;
-    const toughness = token.toughness === "X" ? String(x) : token.toughness;
+    const sizeX = combat.sizeX ?? x;
+    const power = token.power === "X" ? String(sizeX) : token.power;
+    const toughness = token.toughness === "X" ? String(sizeX) : token.toughness;
     const kind = token.subtypes.join(" ") || "Créature";
     const name = token.name ?? kind;
     const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.legendary ? ":l" : ""}`;
@@ -3195,6 +3278,11 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
     }
     if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
+    if (effect.ifOpponentCast) {
+      const wanted = effect.ifOpponentCast.colors;
+      const cast = opponentsOf(g, caster.id).some((o) => (o.castHistory?.turn === g.turn.number ? o.castHistory.spells : []).some((r) => r.colors.some((c) => wanted.includes(c))));
+      if (!cast) continue;
+    }
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     switch (effect.type) {
       case "draw":
@@ -3652,7 +3740,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
             dealt += dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
           }
         } else {
-          const players = effect.who === "opponents" ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+          const players = effect.who === "otherOpponents" ? opponentsOf(g, caster.id).filter((p) => p.id !== ability?.eventPlayerId) : effect.who === "opponents" ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
           for (const p of players) dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
         }
         break;
@@ -3667,6 +3755,29 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           // « that much » / « the life lost this way » : la perte réelle (doublée par Bloodletter, nulle si les PV sont bloqués).
           const applied = changeLife(g, p.id, n);
           if (applied < 0) lost += -applied;
+        }
+        break;
+      }
+      case "spellsUncounterable":
+        caster.uncounterableTurn = g.turn.number;
+        log(g, null, `Les sorts de ${caster.name} ne peuvent pas être contrés ce tour-ci.`);
+        break;
+      case "hexproofFromColors": {
+        const names: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
+        const en: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+        caster.hexproofFrom = { turn: g.turn.number, colors: [...new Set([...(caster.hexproofFrom?.turn === g.turn.number ? caster.hexproofFrom.colors : []), ...effect.colors])] };
+        // 611.2c : seulement les permanents qu'il contrôle maintenant.
+        for (const id of caster.zones.battlefield) grantKeywords(g, g.cards[id]!, effect.colors.map((c) => `hexproof from ${en[c]}`));
+        log(g, null, `${caster.name} et ses permanents ont la défense talismanique contre ${effect.colors.map((c) => names[c]).join(" et ")} jusqu'à la fin du tour.`);
+        break;
+      }
+      case "shuffleHandGraveyard": {
+        // Immortus : chaque joueur met sa main et son cimetière dans sa bibliothèque, puis la mélange.
+        for (const p of whoOf(effect.who)) {
+          const ids = [...p.zones.hand, ...p.zones.graveyard];
+          for (const id of ids) moveCardTo(g, id, "library", "top");
+          shuffleLibrary(g, p);
+          log(g, null, `${p.name} mélange sa main et son cimetière (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
         }
         break;
       }
@@ -3904,6 +4015,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
         break;
       }
+      case "grantTriggerSelf": {
+        const c = ability ? g.cards[ability.sourceId] : undefined;
+        if (!c || c.zone !== "battlefield") break;
+        grantAbilityText(g, c, effect.text);
+        log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+        break;
+      }
       case "keepOnePerPlayer": {
         const types = effect.types ?? ["creature"];
         const index = effects.indexOf(effect);
@@ -3997,13 +4115,30 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         // Ashling's Command : un jeton copie d'un permanent ciblé.
         const c = card(effect.target);
         if (!c || c.zone !== "battlefield") break;
-        const instance = newInstance(g, c.cardId, caster.id, "battlefield");
-        instance.faceIndex = c.faceIndex;
+        const copyId = effect.except ? copyDataWith(g, c.cardId, c.faceIndex, effect.except) : c.cardId;
+        const instance = newInstance(g, copyId, caster.id, "battlefield");
+        instance.faceIndex = copyId === c.cardId ? c.faceIndex : 0;
         instance.isToken = true;
         instance.summoningSick = true;
+        if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
         caster.zones.battlefield.push(instance.instanceId);
         emitEnters(g, instance);
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
+        break;
+      }
+      case "copySelf": {
+        // Council of Reeds : copie de la source (valeurs copiables conservées même si elle a quitté le champ de bataille).
+        const src = ability ? g.cards[ability.sourceId] : self;
+        if (!src || src.faceDown) break;
+        const copyId = effect.except ? copyDataWith(g, src.cardId, src.faceIndex, effect.except) : src.cardId;
+        const instance = newInstance(g, copyId, caster.id, "battlefield");
+        instance.faceIndex = copyId === src.cardId ? src.faceIndex : 0;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+        caster.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, src)}.`);
         break;
       }
       case "copySpell": {
@@ -4233,6 +4368,18 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           g.pendingCast = { cardId: hit.instanceId, playerId: caster.id, declined: "bottom" };
           log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : ${caster.name} exile ${cardName(g, hit)} (et ${plural(exiled.length, "autre carte", "autres cartes")} mises dessous) et peut la lancer sans payer son coût.`);
         } else log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : aucune carte trouvée.`);
+        break;
+      }
+      case "revealPerType": {
+        const index = effects.indexOf(effect);
+        const looked = caster.zones.library.slice(0, effect.count);
+        const types = noncreatureSpellTypes(caster, g.turn.number);
+        const picked = types.flatMap((_, ti) => source.choices?.[keepKey(index, ti)] ?? []).filter((id) => looked.includes(id));
+        for (const id of picked) moveCardTo(g, id, "hand", "top");
+        const rest = looked.filter((id) => !picked.includes(id));
+        g.rngState = shuffleInPlace(rest, g.rngState);
+        for (const id of rest) moveCardTo(g, id, "library", "bottom");
+        log(g, null, `${caster.name} révèle ${plural(looked.length, "carte")} : ${picked.length > 0 ? `${plural(picked.length, "carte")} en main` : "aucune en main"}, le reste au-dessous de sa bibliothèque dans un ordre aléatoire.`);
         break;
       }
       case "digTop": {
@@ -4789,6 +4936,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         makeTokens(effect.token, effect.forOpponents ? opponentsOf(g, caster.id) : [caster], amountOf(effect.count), effect.tapped, {
           ...(effect.attacking ? { attacking: true } : {}),
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
+          ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
         });
         break;
       case "otherChosenLoses": {
@@ -4798,6 +4946,80 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const lostNow = -changeLife(g, other, -eventAmount);
           if (lostNow > 0) log(g, null, `${g.players[other]!.name} perd aussi ${lostNow} PV (${sourceName}).`);
         }
+        break;
+      }
+      case "exileUntilTotalMv": {
+        exiledThisWay = [];
+        let total = 0;
+        while (total < effect.mv && caster.zones.library.length > 0) {
+          const c = moveCardTo(g, caster.zones.library[0]!, "exile", "top");
+          total += g.cardData[c.cardId]?.manaValue ?? 0;
+          exiledThisWay.push(c.instanceId);
+        }
+        log(g, null, `${caster.name} exile ${plural(exiledThisWay.length, "carte")} du dessus de sa bibliothèque (valeur de mana totale ${total}).`);
+        break;
+      }
+      case "castAmongExiled": {
+        // Les sorts (pas les terrains) parmi les cartes exilées se lancent gratuitement, un à la fois pendant la résolution (608.2g).
+        const spells = exiledThisWay.filter((id) => {
+          const c = g.cards[id];
+          return c && c.zone === "exile" && !/\bLand\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "");
+        });
+        for (const id of spells) g.cards[id]!.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, caster: caster.id };
+        if (spells.length > 0) {
+          g.pendingCast = { cardId: spells[0]!, playerId: caster.id, declined: "stay", ...(spells.length > 1 ? { queue: spells.slice(1) } : {}) };
+          log(g, null, `${caster.name} peut lancer ${plural(spells.length, "sort")} parmi les cartes exilées sans payer leur coût de mana (${sourceName}).`);
+        }
+        break;
+      }
+      case "castCopyEventCard": {
+        // Paradigme : une copie de la carte exilée est lancée (707.12) ; la carte reste en exil.
+        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (!c || c.zone !== "exile") break;
+        const data = g.cardData[c.cardId]!;
+        const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
+        const copy = newInstance(g, c.cardId, caster.id, "stack");
+        copy.faceIndex = c.faceIndex;
+        copy.isToken = true;
+        copy.spellCopy = true;
+        copy.targets = [];
+        g.stack.push(copy.instanceId);
+        const record: CastRecord = { cardId: copy.instanceId, typeLine, colors: data.colors ?? [], manaValue: data.manaValue, fromHand: false, hasX: false };
+        const history = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
+        caster.castHistory = { turn: g.turn.number, spells: [...history, record] };
+        emit(g, { type: "cast", playerId: caster.id, cardId: copy.instanceId, typeLine, spell: record });
+        log(g, null, `${caster.name} lance une copie de ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+        break;
+      }
+      case "exileGraveyardCard": {
+        const c = legal[effect.target] ? card(effect.target) : undefined;
+        if (!c || c.zone !== "graveyard") break;
+        moveCardTo(g, c.instanceId, "exile", "top");
+        log(g, null, `${caster.name} exile ${cardName(g, c)} de son cimetière (${sourceName}).`);
+        break;
+      }
+      case "delayedCastExiled": {
+        const t = targets[effect.target];
+        const c = t?.kind === "card" && legal[effect.target] ? g.cards[t.id] : undefined;
+        if (!c || c.zone !== "exile") break;
+        (g.delayedTriggers ??= []).push({
+          text: `At the beginning of your upkeep, you may cast that card without paying its mana cost.${effect.exileInstead ? " If that spell would be put into your graveyard, exile it instead." : ""}`,
+          sourceId: ability?.sourceId ?? source.instanceId,
+          controllerId: caster.id,
+          cardId: c.instanceId,
+          step: "upkeep",
+          playerId: caster.id,
+        });
+        log(g, null, `${caster.name} pourra lancer ${cardName(g, c)} gratuitement au début de son prochain entretien (${sourceName}).`);
+        break;
+      }
+      case "castEventCardFree": {
+        // Capacité retardée : la carte exilée est lancée pendant la résolution (608.2g) ; refuser la laisse en exil.
+        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (!c || c.zone !== "exile" || c.ability || /\bLand\b/.test(c.faceDown ? "" : (g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) break;
+        c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
+        g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+        log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
         break;
       }
       case "castExiledFree": {
@@ -4860,8 +5082,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = card(effect.target);
         if (!c || c.zone !== "stack") break;
         const name = cardName(g, c);
-        if (/can't be countered/i.test(g.cardData[c.cardId]?.oracleText ?? "")) {
+        if (cantBeCountered(g, c)) {
           log(g, null, `${name} ne peut pas être contré(e).`);
+          break;
+        }
+        // Malevolent Hermit : le contrôleur du sort a choisi de payer (le paiement a eu lieu en répondant).
+        if (effect.unlessPay && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
+          log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé ${effect.unlessPay}.`);
           break;
         }
         moveCardTo(g, c.instanceId, "graveyard", "top");
@@ -4873,7 +5100,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (!c || c.zone !== "stack") break;
         const name = c.ability ? `la capacité de ${c.ability.sourceName}` : cardName(g, c);
-        if (!c.ability && /can't be countered/i.test(g.cardData[c.cardId]?.oracleText ?? "")) {
+        if (!c.ability && cantBeCountered(g, c)) {
           log(g, null, `${name} ne peut pas être contré(e).`);
           break;
         }
@@ -5189,6 +5416,19 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
 /** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
+/** Hurkyl : les types de carte des sorts non-créature que le joueur a lancés ce tour (dans l'ordre où ils sont apparus). */
+function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
+  const spells = player.castHistory?.turn === turn ? player.castHistory.spells : [];
+  const found: string[] = [];
+  for (const r of spells) {
+    if (/\bCreature\b/i.test(r.typeLine)) continue;
+    for (const t of ["artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle", "kindred", "land"]) {
+      if (new RegExp(`\\b${t}\\b`, "i").test(r.typeLine) && !found.includes(t)) found.push(t);
+    }
+  }
+  return found;
+}
+
 const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
 
 const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
@@ -5366,25 +5606,41 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       continue;
     }
     if (card.choices?.[index]) continue;
+    // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.
+    if (effect.type === "counter" && effect.unlessPay) {
+      const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
+      if (t && t.zone === "stack" && !t.ability && !cantBeCountered(g, t)) {
+        card.cardChoice = {
+          index,
+          options: [card.instanceId],
+          min: 0,
+          max: 1,
+          label: `Payer ${effect.unlessPay} pour que ${cardName(g, t)} ne soit pas contré(e) ?`,
+          playerId: t.controllerId,
+          confirm: true,
+          payMana: effect.unlessPay,
+        };
+        log(g, null, `${g.players[t.controllerId]!.name} peut payer ${effect.unlessPay} pour éviter que ${cardName(g, t)} soit contré(e).`);
+        return true;
+      }
+    }
     // The Eternal Wanderer −4 : une créature par joueur, choisie par le contrôleur de la capacité.
     if (effect.type === "keepOnePerPlayer") {
       const types = effect.types ?? ["creature"];
-      const already = new Set<CardInstanceId>();
+      // Un même permanent peut être choisi pour plusieurs types (Tragic Arrogance : une créature-artefact peut être l'artefact et la créature).
       for (const [ti, type] of types.entries()) {
         const key = keepKey(index, ti);
         if (card.choices?.[key]) {
-          for (const id of card.choices[key]!) already.add(id);
           continue;
         }
         const options = g.turnOrder
           .map((id) => g.players[id]!)
           .filter((p) => !p.hasConceded)
           .flatMap((p) => p.zones.battlefield)
-          .filter((id) => !already.has(id) && (type === "creature" ? isCreature(g, g.cards[id]!) : new RegExp(`\\b${type}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))));
+          .filter((id) => (type === "creature" ? isCreature(g, g.cards[id]!) : new RegExp(`\\b${type}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))));
         const owners = new Set(options.map((id) => g.cards[id]!.controllerId));
         if (options.length === owners.size) {
           card.choices = { ...(card.choices ?? {}), [key]: options };
-          for (const id of options) already.add(id);
           continue;
         }
         const noun = { artifact: "artefact", creature: "créature", enchantment: "enchantement", planeswalker: "planeswalker" }[type] ?? type;
@@ -5720,6 +5976,29 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.cardChoice = { index, options, min, max, shown: looked, label: take === "any" ? `Choisis les ${what} à mettre dans ta main (le reste va ${rest})` : `Choisis ${what} à mettre dans ta main (le reste va ${rest})` };
       return true;
     }
+    // Hurkyl : cinq cartes révélées ; pour chaque type de sort non-créature lancé ce tour, une carte de ce type peut aller en main.
+    if (effect.type === "revealPerType") {
+      const looked = controller.zones.library.slice(0, effect.count);
+      for (const id of looked) addRevealed(g.cards[id]!, g.turnOrder);
+      const types = noncreatureSpellTypes(controller, g.turn.number);
+      const taken = new Set<CardInstanceId>();
+      for (const [ti, type] of types.entries()) {
+        const key = keepKey(index, ti);
+        if (card.choices?.[key]) {
+          for (const id of card.choices[key]!) taken.add(id);
+          continue;
+        }
+        const options = looked.filter((id) => !taken.has(id) && typeLineMatches(currentTypeLine(g, g.cards[id]!), [type]));
+        if (options.length === 0) {
+          card.choices = { ...(card.choices ?? {}), [key]: [] };
+          continue;
+        }
+        card.cardChoice = { index: key, options, min: 0, max: 1, shown: looked, label: `Tu peux mettre une carte de type ${typeFr(type)} (parmi les cartes révélées) dans ta main` };
+        return true;
+      }
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
+    }
     // Expressive Iteration : une carte en main, puis une dessous ; la dernière est exilée.
     if (effect.type === "lookSplit") {
       const looked = controller.zones.library.slice(0, effect.count);
@@ -5993,6 +6272,37 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   return true;
 }
 
+/** Improvisation Capstone : propose la carte suivante de la file (« any number of spells »), s'il en reste en exil. */
+function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceId[] | undefined): void {
+  const rest = [...(queue ?? [])];
+  while (rest.length > 0) {
+    const id = rest.shift()!;
+    const c = g.cards[id];
+    if (c && c.zone === "exile" && c.castPermission) {
+      g.pendingCast = { cardId: id, playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}) };
+      return;
+    }
+  }
+}
+
+/** Paradigme : la première fois qu'un joueur résout un sort de ce nom, il pourra en lancer une copie au début de chacune de ses premières phases principales. */
+function registerParadigm(g: GameState, card: CardInstance): void {
+  const owner = g.players[card.controllerId]!;
+  const name = cardName(g, card);
+  if (owner.paradigms?.includes(name)) return;
+  (owner.paradigms ??= []).push(name);
+  (g.delayedTriggers ??= []).push({
+    text: "At the beginning of your first main phase, you may cast a copy of that card without paying its mana cost.",
+    sourceId: card.instanceId,
+    controllerId: owner.id,
+    cardId: card.instanceId,
+    step: "main1",
+    playerId: owner.id,
+    repeat: true,
+  });
+  log(g, null, `${owner.name} met ${name} en paradigme : il pourra en lancer une copie gratuitement au début de chacune de ses premières phases principales.`);
+}
+
 /** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond. */
 function finishSpell(g: GameState, card: CardInstance): void {
   const data = g.cardData[card.cardId];
@@ -6007,8 +6317,10 @@ function finishSpell(g: GameState, card: CardInstance): void {
   // « Exile ~. » (Teferi's Protection).
   if (g.settings.enforceRules && !card.ability && spellEffectsOf(g, card)?.exileSelf) {
     const name = cardName(g, card);
+    const copy = card.spellCopy;
     moveCardTo(g, card.instanceId, "exile", "top");
     log(g, null, `${name} est exilé(e).`);
+    if (!copy && spellEffectsOf(g, card)?.paradigm) registerParadigm(g, card);
     return;
   }
   moveCardTo(g, card.instanceId, "graveyard", "top");
@@ -6490,6 +6802,7 @@ function activateAbility(
   discardIds: CardInstanceId[] = [],
   tapIds: CardInstanceId[] = [],
   payWith?: ManaSource[],
+  xPaid = 0,
 ): void {
   if (!g.settings.enforceRules) throw new ActionError("L'hôte n'applique pas les règles : gère cette capacité à la main.");
   const card = getCard(g, cardId);
@@ -6644,8 +6957,13 @@ function activateAbility(
   const reducedMana = cost.reduction
     ? reduceGenericCost(cost.mana, cost.reduction.amount * actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per, actor.id)).length)
     : cost.mana;
-  const manaCost = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
-  const paid = manaCost ? payMana(g, actor, manaCost, 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
+  const reducedAbility = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
+  // Power-up : une seule fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour.
+  if (ability.powerUp && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité power-up ne s'active qu'une seule fois.");
+  const manaCost = ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
+  const hasX = /\{X\}/.test(manaCost);
+  if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
+  const paid = manaCost ? payMana(g, actor, manaCost, hasX ? xPaid : 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
   {
     // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).
     const seen = actor.activatedTypes?.turn === g.turn.number ? actor.activatedTypes.types : [];
@@ -6659,6 +6977,7 @@ function activateAbility(
   if (cost.loyalty !== undefined) setCounter(card, "loyauté", (card.counters["loyauté"] ?? 0) + cost.loyalty);
   if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - cost.removeCounter.count);
   if (ability.oncePerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
+  if (ability.powerUp) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
   const costParts = [
     paid && paid.spent.length > 0 ? formatMana(paid.spent) : "",
     cost.tap ? "en l'engageant" : "",
@@ -6708,6 +7027,8 @@ function activateAbility(
   if (cost.discardSelf) {
     discardCard(g, card.instanceId);
     costParts.push("en le défaussant");
+    // Recyclage (702.29a) : défausser la carte est le coût ; « when you cycle this card » se déclenche (702.29d).
+    if (/^Cycling\b/i.test(ability.text)) emit(g, { type: "cycled", playerId: actor.id, cardId: card.instanceId, x: hasX ? xPaid : 0 });
   }
   if (toDiscard.length > 0) {
     const names = toDiscard.map((c) => cardName(g, c));
@@ -6729,6 +7050,7 @@ function activateAbility(
   instance.revealedTo = [...g.turnOrder];
   instance.ability = stackAbility;
   if (cost.discardX) instance.xValue = toDiscard.length;
+  if (hasX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   g.stack.push(instance.instanceId);
   emitTargeted(g, instance);
@@ -7686,9 +8008,9 @@ function graveyardCastOption(
   g: GameState,
   card: CardInstance,
   actor: PlayerState,
-  kind: "flashback" | "disturb" | "escape" | undefined,
+  kind: "flashback" | "disturb" | "escape" | "discard" | undefined,
   permission: CardInstance["castPermission"],
-): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number } | undefined {
+): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean } | undefined {
   if (!kind || permission) return undefined;
   if (card.zone !== "graveyard" || card.ownerId !== actor.id) throw new ActionError("Cette carte n'est pas dans ton cimetière.");
   const data = g.cardData[card.cardId]!;
@@ -7702,6 +8024,13 @@ function graveyardCastOption(
     const cost = disturbCost(data);
     if (!cost) throw new ActionError(`${name} n'a pas de perturbation (disturb).`);
     return { mana: cost, reason: "perturbation", face: 1, exile: true };
+  }
+  // Dragon Man : « You may cast this card from your graveyard by discarding a card in addition to paying its other costs. »
+  if (kind === "discard") {
+    if (!/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(data.faces?.[0]?.oracleText ?? data.oracleText)) {
+      throw new ActionError(`${name} ne se lance pas depuis le cimetière en défaussant une carte.`);
+    }
+    return { mana: data.faces?.[0]?.manaCost ?? data.manaCost, reason: "défausse d'une carte", exile: false, discard: true };
   }
   const n = escapeGranted(g, actor.id);
   const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
