@@ -199,6 +199,8 @@ export type TriggerCondition =
   | { on: "damaged" }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
   | { on: "targeted" }
+  /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
+  | { on: "reflexive" }
   /** Chapitre d'une saga (« I, II — … »). */
   | { on: "chapter"; chapters: number[] }
   /** Capacité inhérente d'un Siège (310.12b) : « When the last defense counter is removed from this permanent ». */
@@ -697,8 +699,17 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Well of Lost Dreams : X au plus égal à la quantité de l'événement.
   const payX = /^you may pay \{X\}, where X is less than or equal to the amount of life you (?:gained|lost)\. If you do, (.+)$/i.exec(text);
   if (payX) return { effects: parseSpellEffects(cap(payX[1]!), "~"), optional: true, payMana: "{X}" };
-  // « When you do » (réaction) : approché par « If you do » (Invisible Woman) ; la cible est choisie au déclenchement.
-  const pay = /^you may pay ((?:\{[^}]+\})+)\. (?:If|When) you do, (.+)$/i.exec(text);
+  const pay = /^you may pay ((?:\{[^}]+\})+)\. If you do, (.+)$/i.exec(text);
+  // Invisible Woman, The Thing : « you may pay {R}{G}{W}{U}. When you do, … » : capacité réflexe (603.12), cibles choisies après le paiement.
+  const payReflexive = /^you may pay ((?:\{[^}]+\})+)\. When you do, (.+)$/i.exec(text);
+  if (payReflexive) {
+    const body = parseSpellEffects(cap(payReflexive[2]!), "~");
+    return {
+      effects: { targets: [], effects: [{ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] } }], unknown: body.unknown },
+      optional: true,
+      payMana: payReflexive[1]!,
+    };
+  }
   if (pay) return { effects: parseSpellEffects(cap(pay[2]!), "~"), optional: true, payMana: pay[1]! };
   // Risen Reef, Cream of the Crop, Selvala : des « may » au milieu du texte.
   const fixed = (effect: Effect, optional = false) => ({ effects: { targets: [], effects: [effect], unknown: [] }, optional });
@@ -1176,6 +1187,7 @@ export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbil
 /** La capacité déclenchée d'un objet de la pile : celle de la carte source, ou celle qui lui a été donnée. */
 export function stackTrigger(data: CardData | undefined, ability: StackAbility): TriggeredAbility | undefined {
   if (ability.activated) return undefined;
+  if (ability.reflexive) return { text: ability.text, condition: { on: "reflexive" }, effects: ability.reflexive, ifUntapped: false, optional: false };
   if (ability.grantedText !== undefined) return parsePermanentAbilities(ability.grantedText, ability.sourceName).triggers[0];
   return abilitiesOf(data, ability.faceIndex).triggers[ability.index];
 }

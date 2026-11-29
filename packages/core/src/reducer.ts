@@ -841,13 +841,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     const chosen = targets ?? [];
     if (effects && effects.targets.length > 0) {
-      // « up to one target » (ou « Choose a Dwarf » sans Nain) : les dernières cibles facultatives peuvent manquer.
-      if (chosen.length !== effects.targets.length && !(chosen.length >= requiredTargets(effects.targets) && chosen.length < effects.targets.length)) {
+      // « up to one target » (ou « Choose a Dwarf » sans Nain) : les dernières cibles facultatives peuvent manquer ; « any number of target » : de zéro à autant que d'objets légaux (601.2c).
+      const capacity = expandTargetSpecs(effects.targets, 1, anyNumberSlots(g)).length;
+      if (chosen.length > capacity || chosen.length < requiredTargets(effects.targets)) {
         throw new ActionError(`Choisis ${effects.targets.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
       }
-      effects.targets.forEach((spec, i) => {
-        if (chosen[i] === undefined) return;
-        if (!isLegalTarget(g, spec, chosen[i]!, actor.id, card.instanceId)) {
+      chosen.forEach((tgt, i) => {
+        const spec = specAt(effects.targets, i)!;
+        if (!isLegalTarget(g, spec, tgt, actor.id, card.instanceId)) {
           throw new ActionError(`Cible invalide : il faut ${spec.label === "n'importe quelle cible" ? "une créature, un planeswalker ou un joueur" : `un(e) ${spec.label}`}.`);
         }
       });
@@ -1238,7 +1239,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
     const effects = abilityEffects(g, card);
-    const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length).length : 0;
+    const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)).length : 0;
     if (!effects || targets.length > maxTargets || targets.length < requiredTargets(effects.targets)) throw new ActionError("Nombre de cibles invalide.");
     // « Pour chaque adversaire » : une cible au plus par adversaire.
     if (effects.targets.some((s) => s.perOpponent)) {
@@ -2287,6 +2288,11 @@ function triggerIdentity(card: CardInstance): string {
   ]);
 }
 
+/** Nombre d'emplacements de cibles pour « any number of target » : autant que d'objets qui pourraient être visés. */
+function anyNumberSlots(g: GameState): number {
+  return Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack").length + g.turnOrder.length;
+}
+
 function flushTriggers(g: GameState): boolean {
   const events = g.events ?? [];
   delete g.events;
@@ -2649,7 +2655,7 @@ function assignAbilityTargets(g: GameState, instance: CardInstance, specs: Targe
     instance.targets = [];
     return true;
   }
-  specs = expandTargetSpecs(specs, opponentsOf(g, instance.controllerId).length);
+  specs = expandTargetSpecs(specs, opponentsOf(g, instance.controllerId).length, anyNumberSlots(g));
   const choices = specs.map((spec) => legalTargets(g, spec, instance.controllerId, instance.instanceId));
   const required = requiredTargets(specs);
   if (choices.slice(0, required).some((c) => c.length === 0)) {
@@ -3601,6 +3607,11 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         }
         break;
       case "phaseOut": {
+        if (effect.fromIndex) {
+          const list = targets.flatMap((tgt, i) => (i >= effect.target && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
+          if (list.length > 0) phaseOut(g, list);
+          break;
+        }
         const c = card(effect.target);
         if (c?.zone === "battlefield") phaseOut(g, [c]);
         break;
@@ -4410,14 +4421,41 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         break;
       }
       case "doubleCounters": {
-        // The Thing : chaque sorte de marqueur double sur les permanents choisis (le nombre de marqueurs est multiplié par deux).
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "battlefield");
-        for (const id of chosen) {
-          const c = g.cards[id]!;
+        // The Thing : chaque sorte de marqueur double sur les permanents visés (autant de cibles que voulu, choisies en mettant sur la pile).
+        for (const [i, tgt] of targets.entries()) {
+          if (i < effect.target || !legal[i] || tgt.kind !== "card") continue;
+          const c = g.cards[tgt.id];
+          if (!c || c.zone !== "battlefield") continue;
           const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
           for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) * 2;
           if (kinds.length > 0) log(g, null, `${caster.name} double les marqueurs de ${cardName(g, c)} (${kinds.join(", ")}).`);
         }
+        break;
+      }
+      case "reflexive": {
+        // 603.12 : la capacité réflexe est mise sur la pile maintenant ; son contrôleur choisit ses cibles à ce moment-là.
+        const origin = ability ? g.cards[ability.sourceId] : source;
+        const reflex = newInstance(g, source.cardId, source.controllerId, "stack");
+        reflex.faceIndex = source.faceIndex;
+        reflex.ownerId = source.controllerId;
+        reflex.revealedTo = [...g.turnOrder];
+        reflex.ability = {
+          sourceId: ability?.sourceId ?? source.instanceId,
+          sourceName,
+          text: "When you do, …",
+          index: -1,
+          faceIndex: source.faceIndex,
+          reflexive: effect.effects,
+          ...(ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
+          ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
+          ...(ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
+        };
+        if (!assignAbilityTargets(g, reflex, effect.effects.targets)) {
+          log(g, null, `La capacité réflexe de ${origin ? cardName(g, origin) : sourceName} n'a pas de cible valide.`);
+          break;
+        }
+        g.stack.push(reflex.instanceId);
+        log(g, null, `Capacité réflexe de ${sourceName} (${caster.name} choisit ses cibles).`);
         break;
       }
       case "sacrificeMany": {
@@ -5558,18 +5596,6 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       return true;
     }
     // Numa : les Elfes (ou autres cibles) qui se partagent les X marqueurs.
-    if (effect.type === "doubleCounters") {
-      if (!card.choices?.[index]) {
-        const options = controller.zones.battlefield.filter((id) => Object.values(g.cards[id]!.counters).some((n) => n > 0));
-        if (options.length === 0) {
-          card.choices = { ...(card.choices ?? {}), [index]: [] };
-          continue;
-        }
-        card.cardChoice = { index, options, min: 0, max: options.length, label: "Choisis les permanents dont tu doubles les marqueurs (autant que voulu)" };
-        return true;
-      }
-      continue;
-    }
     if (effect.type === "distributeCounters") {
       const n = card.xValue ?? 0;
       if (!card.choices?.[index]) {
@@ -6391,9 +6417,9 @@ const CARD_TYPE_WORDS = [...PERMANENT_TYPES, "instant", "sorcery", "kindred", "t
 
 /** Condition entre deux permanents échangés (Role Reversal, Daring Thief, Puca's Mischief, Modify Memory). */
 /** Nombre de cibles obligatoires : les dernières « up to one target » peuvent manquer. */
-function requiredTargets(specs: { upTo?: boolean }[]): number {
+function requiredTargets(specs: { upTo?: boolean; anyNumber?: boolean }[]): number {
   let n = specs.length;
-  while (n > 0 && specs[n - 1]!.upTo) n--;
+  while (n > 0 && (specs[n - 1]!.upTo || specs[n - 1]!.anyNumber)) n--;
   return n;
 }
 

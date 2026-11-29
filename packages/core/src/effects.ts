@@ -52,19 +52,28 @@ export interface TargetSpec {
   another?: boolean;
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
   perOpponent?: boolean;
+  /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
+  anyNumber?: boolean;
   /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga). */
   eventPlayer?: boolean;
 }
 
 /** Une cible « pour chaque adversaire » devient autant de cibles facultatives que d'adversaires (voir `perOpponent`). */
-export function expandTargetSpecs(specs: TargetSpec[], opponents: number): TargetSpec[] {
-  return specs.flatMap((s) => (s.perOpponent ? Array.from({ length: Math.max(1, opponents) }, () => s) : [s]));
+export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlots = 30): TargetSpec[] {
+  return specs.flatMap((s) =>
+    s.perOpponent
+      ? Array.from({ length: Math.max(1, opponents) }, () => s)
+      : s.anyNumber
+        ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
+          Array.from({ length: Math.max(1, anySlots) }, () => ({ ...s, upTo: true, distinct: true }))
+        : [s],
+  );
 }
 
 /** La spécification de la cible n° `i` : la dernière « pour chaque adversaire » vaut pour toutes les suivantes. */
 export function specAt(specs: TargetSpec[], i: number): TargetSpec | undefined {
   const last = specs[specs.length - 1];
-  return specs[i] ?? (last?.perOpponent ? last : undefined);
+  return specs[i] ?? (last?.perOpponent || last?.anyNumber ? last : undefined);
 }
 
 export interface GraveyardFilter {
@@ -326,7 +335,7 @@ type EffectBase =
   | { type: "keepOnePerPlayer" }
   | { type: "exileAll"; filter: PermanentFilter }
   /** Mise hors phase (règle 702.26) : « target creature phases out », « All permanents you control phase out ». */
-  | { type: "phaseOut"; target: number }
+  | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean }
   | { type: "phaseOutAll"; filter: PermanentFilter }
   /** Teferi's Protection : « Until your next turn, your life total can't change and you gain protection from everything. » */
   | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean; protectionFromOpponents?: boolean }
@@ -462,7 +471,9 @@ type EffectBase =
   /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */
   | { type: "distributeCounters"; filter: PermanentFilter; kind: string }
   /** The Thing : « double the number of each kind of counter on any number of target permanents you control » (cibles choisies à la résolution, comme Numa). */
-  | { type: "doubleCounters" }
+  | { type: "doubleCounters"; target: number }
+  /** Capacité réflexe (603.12) : « When you do, … » met une nouvelle capacité sur la pile ; ses cibles sont choisies à ce moment-là. */
+  | { type: "reflexive"; effects: SpellEffects }
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
   /** `untilNextTurn` : « until your next turn » (Dihada) au lieu de la fin du tour. */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
@@ -1894,9 +1905,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         s = `${m[1]!}${m[2]!}${pX ? 0 : m[3]!}/${m[4]!}${tX ? 0 : m[5]!}${m[6]!}`;
       }
     }
+    // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
+    if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
+      const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
+      result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] } });
+      result.unknown.push(...body.unknown);
+      continue;
+    }
     // The Thing : « Double the number of each kind of counter on any number of target permanents you control. »
     if (/^double the number of each kind of counter on any number of target permanents you control$/i.test(s)) {
-      result.effects.push({ type: "doubleCounters" });
+      const filter = parsePermanentFilter("permanent you control")!;
+      result.effects.push({ type: "doubleCounters", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }) });
       continue;
     }
     // Lockjaw : « When you do, ~ and up to one other target creature you control can't be blocked this turn. » (réaction approchée : à la suite).
@@ -2832,6 +2851,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "phaseOutAll", filter });
+    } else if ((m = /^any number of target (.+?) phase out$/i.exec(s))) {
+      // Clever Concealment : « Any number of target nonland permanents you control phase out. » (choisies en lançant le sort, 601.2c).
+      const filter = parsePermanentFilter(m[1]!.replace(/^(permanent|creature|artifact|enchantment)s\b/i, "$1").replace(/^(nonland permanent)s\b/i, "$1"));
+      if (!filter) {
+        result.unknown.push(sentence);
+        continue;
+      }
+      result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), fromIndex: true });
     } else if ((m = /^(up to one )?target (.+?) phases out$/i.exec(s))) {
       const filter = parsePermanentFilter(m[2]!);
       if (!filter) {
@@ -3127,7 +3154,7 @@ export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): st
   const seen = new Set<string>();
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i]!;
-    if (!specs[i]?.distinct) continue;
+    if (!specAt(specs, i)?.distinct) continue;
     const key = `${t.kind}:${t.id}`;
     if (seen.has(key)) return "Un même objet ne peut pas être choisi deux fois pour ce « jusqu'à ».";
     seen.add(key);
