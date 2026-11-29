@@ -1894,7 +1894,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const named = /^([^—.]+?) — (.+)$/s.exec(bullet);
       const parsed = parseSpellEffects(named ? named[2]! : bullet, cardName, options);
       if (parsed.unknown.length > 0 || parsed.effects.length === 0) result.unknown.push(bullet);
-      list.push({ label: bullet, effects: parsed.effects, ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
+      // Le libellé s'arrête à la fin de la ligne : les lignes de mots-clés qui suivent (« Rebound ») n'en font pas partie.
+      list.push({ label: bullet.split("\n")[0]!.trim(), effects: parsed.effects, ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
     const max = kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
     result.modes = { min, max, list, ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
