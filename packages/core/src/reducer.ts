@@ -94,6 +94,7 @@ import {
   crewPower,
   abilityCostReduction,
 } from "./statics.js";
+import { nextTimestamp } from "./layers.js";
 import { blockRestriction, protectedFrom, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
@@ -868,6 +869,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       throw new ActionError("Les deux cartes doivent être sur le champ de bataille.");
     }
     card.attachedTo = targetId;
+    card.timestamp = nextTimestamp(g);
     log(g, actor.id, `${actor.name} attache ${cardName(g, card)} à ${cardName(g, target)}.`);
   },
 
@@ -1539,6 +1541,7 @@ export function moveCardTo(
     delete card.damage;
     delete card.deathtouched;
     delete card.ptBoost;
+    delete card.ptSwitches;
     delete card.crewed;
     delete card.crewedBy;
     delete card.tempCopyRevert;
@@ -1612,6 +1615,7 @@ export function moveCardTo(
   card.controllerId = to === "battlefield" || to === "stack" ? (options.controllerId ?? card.controllerId) : card.ownerId;
   if (from === "battlefield" && to !== "battlefield") card.controllerId = card.ownerId;
   card.zone = to;
+  if (to === "battlefield" && from !== "battlefield") card.timestamp = nextTimestamp(g);
   card.faceDown = (to === "battlefield" || to === "exile") && (options.faceDown ?? false);
   if (to !== "battlefield") card.faceIndex = 0;
   if (to === "battlefield") card.tapped = options.tapped ?? false;
@@ -3707,11 +3711,19 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           if (!c || c.zone !== "battlefield" || c.faceDown) continue;
           const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
           const base = effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
-          c.animated = { ...c.animated, ...base, ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
+          c.animated = { ...c.animated, ...base, ...(base.power !== undefined ? { timestamp: nextTimestamp(g) } : {}), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
           grantKeywords(c, effect.keywords);
           const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
           log(g, null, `${cardName(g, c)} devient une créature-artefact${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
         }
+        break;
+      }
+      case "switchPT": {
+        // Twisted Image, Inside Out : la force et l'endurance sont échangées jusqu'à la fin du tour (couche 7e, 613.4e).
+        const c = card(effect.target);
+        if (!c || c.zone !== "battlefield") break;
+        c.ptSwitches = (c.ptSwitches ?? 0) + 1;
+        log(g, null, `La force et l'endurance de ${cardName(g, c)} sont échangées jusqu'à la fin du tour.`);
         break;
       }
       case "untapSelf":
@@ -3887,6 +3899,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = card(effect.target);
         if (!c || !equipment || c.zone !== "battlefield" || equipment.zone !== "battlefield") break;
         equipment.attachedTo = c.instanceId;
+        equipment.timestamp = nextTimestamp(g);
         log(g, null, `${cardName(g, equipment)} est attaché(e) à ${cardName(g, c)}.`);
         break;
       }
@@ -3895,6 +3908,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = effect.type === "attach" ? card(effect.target) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
         self.attachedTo = c.instanceId;
+        self.timestamp = nextTimestamp(g);
         log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
         break;
       }
@@ -3902,7 +3916,10 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = card(effect.target);
         if (!c || c.zone !== "battlefield") break;
         const equipment = allMatching({ types: [], notTypes: [], controller: "you", subtype: "Equipment" }).filter((e) => e.instanceId !== c.instanceId);
-        for (const e of equipment) e.attachedTo = c.instanceId;
+        for (const e of equipment) {
+          e.attachedTo = c.instanceId;
+          e.timestamp = nextTimestamp(g);
+        }
         if (equipment.length > 0) log(g, null, `${equipment.map((e) => cardName(g, e)).join(", ")} ${equipment.length > 1 ? "sont attachés" : "est attaché"} à ${cardName(g, c)}.`);
         break;
       }
@@ -4700,6 +4717,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: card.controllerId, copyDataId });
     if (host?.kind === "card") {
       entered.attachedTo = host.id;
+      entered.timestamp = nextTimestamp(g);
       log(g, null, `${name} enchante ${targetName(g, host)}.`);
     } else if (host?.kind === "player") {
       entered.attachedPlayer = host.id;
@@ -6509,6 +6527,7 @@ function enterStep(g: GameState, step: TurnStep): void {
         delete card.deathtouched;
         delete card.regenerationShield;
         delete card.ptBoost;
+        delete card.ptSwitches;
         delete card.crewed;
         delete card.crewedBy;
         if (card.tempCopyRevert) {

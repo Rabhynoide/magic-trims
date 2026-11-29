@@ -106,7 +106,8 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 614 effets de remplacement | P | cas isolés : `moveCardTo` (finalité), `useShield`, `useRegeneration`, `tokenReplacement`, `modifyDamage` | **pas de cadre général** : chaque remplacement est codé à l'endroit où il s'applique | #178 |
 | 616.1 ordre de plusieurs remplacements | A | | le joueur affecté ne choisit pas l'ordre | #178 |
 | 615 prévention | P | `modifyDamage` | | |
-| 613 couches, horodatage | A | `creatureStats`, `grantedTo`, `staticsOf` | force/endurance = base + marqueurs + bonus additionnés ; pas de couches ni d'horodatage ; « devient X/Y » (`animated`) remplace la base | #178 |
+| 613.4 couches de force et d'endurance (7a à 7e), 613.7 horodatage | R | `layers.ts` (`computePT`, `ptEffects`, `nextTimestamp`), `creatureStats` | caractéristique (7a) < « devient X/Y » (7b, horodaté face à l'aura qui impose ses valeurs) < bonus (7c) < marqueurs (7d) < échange (7e) ; face cachée 2/2 de base (708.2) | #178 |
+| 613 autres couches (1 copie, 2 contrôle, 4 types, 5 couleurs, 6 capacités), dépendances 613.8 | A | `grantedTo`, `staticsOf`, `applyTransformations` | pas de couches 1 à 6 : types, couleurs et capacités ne sont pas ordonnés par horodatage, pas de dépendances | #178 |
 | 611 durée des effets | P | `ptBoost`, `grants`, `grantsUntil` | « jusqu'à la fin du tour » et « jusqu'à votre prochain tour » seulement | |
 | 707 copies | P | `copyBaseId`, `enterCopyData` | valeurs copiables simplifiées | |
 

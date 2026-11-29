@@ -450,6 +450,8 @@ type EffectBase =
   /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
   | { type: "classLevel"; level: number }
   | { type: "becomeCopy"; target: number; except?: CopyExcept }
+  /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7e) */
+  | { type: "switchPT"; target: number }
   | { type: "animate"; target?: number; filter?: PermanentFilter; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
@@ -1858,6 +1860,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (filter && except !== null) {
         const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { crewedIt: true } : {}) });
         result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}) });
+        continue;
+      }
+    }
+    // Twisted Image, Inside Out : « Switch target creature's power and toughness until end of turn. »
+    if ((m = /^switch (?:~'s|target (.+?)'s) power and toughness until end of turn$/i.exec(s)) && m[1]) {
+      const filter = parsePermanentFilter(m[1]);
+      if (filter) {
+        result.effects.push({ type: "switchPT", target: target({ label: permanentLabel(filter), permanent: filter }) });
         continue;
       }
     }
