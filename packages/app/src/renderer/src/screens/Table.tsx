@@ -1311,6 +1311,32 @@ function CastPermissionBanner(props: { view: GameView }) {
   );
 }
 
+/** Règle 608.2g : cascade, suspension : la carte exilée se lance maintenant, sans payer son coût, ou pas du tout. */
+function PendingCastBanner(props: { view: GameView }) {
+  const { view } = props;
+  const pending = view.pendingCast;
+  if (!pending) return null;
+  const card = Object.values(view.players).flatMap((p) => p.zones.exile).find((c): c is VisibleCardView => !c.hidden && c.instanceId === pending.cardId);
+  if (!card) return null;
+  if (pending.playerId !== view.viewerId) {
+    return (
+      <div className="targeting-banner" role="status">
+        <span>{view.players[pending.playerId]?.name} décide s'il lance {cardName(view, card)} sans payer son coût.</span>
+      </div>
+    );
+  }
+  const item = playItems(view, card).find((i) => !i.separator);
+  return (
+    <div className="targeting-banner" role="status">
+      <span>
+        Tu peux lancer <strong>{cardName(view, card)}</strong> sans payer son coût, maintenant ou jamais.
+      </span>
+      {item?.onClick && <button className="primary" onClick={() => void item.onClick!()}>Lancer {cardName(view, card)}</button>}
+      <button onClick={() => void act({ type: "declineCast", cardId: pending.cardId })}>Ne pas la lancer</button>
+    </div>
+  );
+}
+
 export function Table() {
   const s = useSession();
   const view = s.view!;
@@ -1336,6 +1362,7 @@ export function Table() {
         {!targeting && <DecisionBanner view={view} />}
         {!targeting && <CopyTargetsBanner view={view} />}
         {!targeting && <CastPermissionBanner view={view} />}
+        {!targeting && <PendingCastBanner view={view} />}
         <ScryPanel view={view} />
         <CardChoicePanel view={view} />
         <GraveyardTargetPicker view={view} />

@@ -27,6 +27,10 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   if (mine) return { type: "commanderZone", cardId: mine.cardId, accept: true };
   if (g.commanderChoices?.length) return null;
 
+  // Lancer gratuit (cascade, suspension) : le bot ne sait pas lancer une carte de l'exil, il y renonce.
+  if (g.pendingCast?.playerId === botId) return { type: "declineCast", cardId: g.pendingCast.cardId };
+  if (g.pendingCast) return null;
+
   // Ordre des effets de remplacement : le bot prend l'ordre le plus favorable pour lui.
   if (g.replacementChoice?.playerId === botId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
   if (g.replacementChoice) return null;

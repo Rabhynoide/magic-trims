@@ -171,6 +171,8 @@ export type GameAction =
   | { type: "chooseReplacement"; optionId: string }
   /** Règles 903.9a-b : le propriétaire met (ou non) son commandant dans la zone de commandement. */
   | { type: "commanderZone"; cardId: CardInstanceId; accept: boolean }
+  /** Règle 608.2g : renonce au lancer gratuit offert pendant une résolution (cascade, suspension). */
+  | { type: "declineCast"; cardId: CardInstanceId }
   /** Choisit les cibles d'une capacité déclenchée qu'on contrôle, sur la pile. */
   | { type: "chooseTargets"; cardId: CardInstanceId; targets: Target[] }
   /** Déclare les attaquants (étape des attaquants), chacun vers un joueur adverse. Une liste vide : pas d'attaque. */

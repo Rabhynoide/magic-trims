@@ -397,6 +397,10 @@ describe("Suspension", () => {
       g = endTurn(g, "p2");
       g = resolveAll(g);
     }
+    // Le dernier marqueur retiré : la carte se lance pendant la résolution (702.62a), ou jamais.
+    expect(g.pendingCast?.cardId).toBe(spell);
+    g = act(g, "p1", { type: "declineCast", cardId: spell });
+    g = resolveAll(g);
     g = toMain(g);
     expect(refuse(g, "p1", { type: "castSpell", cardId: spell })).toBeTruthy();
     expect(g.cards[spell]!.zone).toBe("exile");
