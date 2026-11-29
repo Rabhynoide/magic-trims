@@ -12,7 +12,7 @@ import { canAttack, canBlock as canBlockAttacker, cantAttackPlayer, cantBlock, c
 import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf } from "./modes.js";
-import { applyAction, handSizeDiscards } from "./reducer.js";
+import { applyAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { crewCost, crewPower, hasNoMaxHandSize } from "./statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -326,13 +326,15 @@ function chooseBlocks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; 
     available.splice(available.indexOf(blocker), 1);
   };
 
-  // Exigences de blocage (Tangle Angler) : la créature bloque l'attaquant exigé si elle le peut.
-  for (const blocker of [...available]) {
-    const required = (blocker.blockRequirements ?? [])
-      .filter((r) => r.turn === g.turn.number)
-      .map((r) => attackers.find((a) => a.instanceId === r.attackerId))
-      .find((a): a is CardInstance => !!a && !hasKeyword(g, a, "Menace") && canBlock(blocker, a));
-    if (required) take(blocker, required);
+  // Exigences de blocage (509.1c : Tangle Angler, Lure…) : on respecte le maximum, et ces créatures ne bloquent rien d'autre.
+  const required = requiredBlocks(g, botId);
+  for (const { cardId, attackerId } of required.blocks) {
+    const blocker = available.find((c) => c.instanceId === cardId);
+    if (blocker) take(blocker, g.cards[attackerId]!);
+  }
+  for (const id of required.locked) {
+    const i = available.findIndex((c) => c.instanceId === id);
+    if (i >= 0) available.splice(i, 1);
   }
   let incoming = attackers.reduce((n, a) => n + Math.max(0, creatureStats(g, a).power), 0);
   for (const attacker of attackers) {

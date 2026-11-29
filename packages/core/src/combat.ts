@@ -4,6 +4,7 @@
  */
 import { becomesAuraTimestamp, computePT } from "./layers.js";
 import { CANT_BE_BLOCKED, canAttackAsThoughHaste, countValue, creaturesCantAttack, grantedTo, staticsOf } from "./statics.js";
+import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
 export interface CombatState {
@@ -97,7 +98,7 @@ export function colorsOf(g: GameState, card: CardInstance): string[] {
  * « monocolored » / « multicolored », « all colors », « artifacts », « Auras », type de créature
  * (« Vampires »). Sert au blocage (702.16f), au ciblage, aux blessures et à l'attachement (702.16d).
  */
-export function protectedFromObject(g: GameState, card: CardInstance, source: CardInstance): boolean {
+export function protectedFromObject(g: GameState, card: CardInstance, source: CardInstance, controllerId: PlayerId = source.controllerId): boolean {
   if (card.faceDown) return false;
   const colors = colorsOf(g, source);
   if (protectedFrom(g, card, colors)) return true;
@@ -107,7 +108,9 @@ export function protectedFromObject(g: GameState, card: CardInstance, source: Ca
   const texts = [...faceOf(g, card).oracleText.split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()), ...grantedTo(g, card).keywords];
   for (const line of texts) {
     if (!/^Protection from /i.test(line)) continue;
-    for (const part of line.replace(/^Protection from /i, "").split(/,? (?:and |or )?(?:from )?|, /i)) {
+    // Protection contre un joueur (702.16) : tout ce qu'il contrôle (sources, sorts, capacités, Auras, créatures qui bloquent).
+    if (/\b(?:each|all|every) opponents?\b|\bopponents\b/i.test(line) && isOpponent(g, card.controllerId, controllerId)) return true;
+    for (const part of line.replace(/^Protection from /i, "").split(/, (?:and |or )?(?:from )?|,? (?:and|or) (?:from )?/i)) {
       const q = part.trim().toLowerCase();
       if (!q) continue;
       if (q === "everything" || (q === "creatures" && isCreatureSource) || (q === "all colors" && colors.length > 0)) return true;
@@ -122,6 +125,22 @@ export function protectedFromObject(g: GameState, card: CardInstance, source: Ca
     }
   }
   return false;
+}
+
+/** Ce joueur est-il un adversaire de l'autre (ni lui-même, ni coéquipier) ? */
+function isOpponent(g: GameState, playerId: PlayerId, otherId: PlayerId): boolean {
+  return playerId !== otherId && !areTeammates(g, playerId, otherId);
+}
+
+/**
+ * Le joueur est-il protégé de ce que contrôle `controllerId` (702.16, Teferi's Protection) ? « Protection from everything » :
+ * de tout, y compris de ses propres sorts ; « protection from each opponent » : seulement de ce que contrôlent ses adversaires.
+ * Ni ciblé par ses sorts et capacités, ni blessé par ses sources.
+ */
+export function playerProtectedFrom(g: GameState, playerId: PlayerId, controllerId: PlayerId): boolean {
+  const shield = g.players[playerId]?.untilNextTurn;
+  if (!shield) return false;
+  return !!shield.protection || (!!shield.protectionFromOpponents && isOpponent(g, playerId, controllerId));
 }
 
 /** Le permanent est-il protégé de cette source ? */

@@ -76,3 +76,11 @@ export function keywordList(text: string): string[] {
 
 /** Pseudo-mot-clé donné par un équipement, une aura ou un effet : « can't be blocked ». */
 export const CANT_BE_BLOCKED = "can't be blocked";
+
+/**
+ * Pseudo-mots-clés d'obligation de blocage (509.1c), donnés par une aura, un équipement ou un effet jusqu'à la fin du tour :
+ * « All creatures able to block ~ do so » (Lure), « ~ must be blocked if able », « ~ blocks each combat if able ».
+ */
+export const ALL_MUST_BLOCK = "all creatures able to block this creature do so";
+export const MUST_BE_BLOCKED = "must be blocked if able";
+export const BLOCKS_EACH_COMBAT = "blocks each combat if able";

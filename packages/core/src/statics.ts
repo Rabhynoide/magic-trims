@@ -8,9 +8,9 @@
 import { becomesAuraTimestamp } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
-import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
-import { creatureStats, isCreature, protectedFrom, protectedFromObject } from "./combat.js";
+import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 
 export type StaticAbility =
@@ -23,6 +23,7 @@ export type StaticAbility =
    * attack or block unless you control three or more creatures ». Sans `attack` ni `block` : une phrase sans effet
    * (« This effect reduces only the amount of colored mana you pay »).
    */
+  | { kind: "combatDuty"; duty: typeof ALL_MUST_BLOCK | typeof MUST_BE_BLOCKED | typeof BLOCKS_EACH_COMBAT }
   | { kind: "restriction"; attack?: boolean; block?: boolean; unless?: { count: CountSpec; min: number } }
   /**
    * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
@@ -746,6 +747,13 @@ export function parseStaticLine(line: string): StaticAbility | null {
     };
   }
   if (/^(?:equipped|enchanted) creature can attack as though it had haste$/i.test(l)) return { kind: "attackAsHaste" };
+  // Obligations de blocage (509.1c) : Lure (« All creatures able to block enchanted creature do so »), « ~ must be blocked if able ».
+  if (/^all creatures able to block (?:equipped|enchanted) creature do so$/i.test(l)) return { kind: "attached", keywords: [ALL_MUST_BLOCK], power: 0, toughness: 0 };
+  if (/^(?:equipped|enchanted) creature must be blocked (?:each combat )?if able$/i.test(l)) return { kind: "attached", keywords: [MUST_BE_BLOCKED], power: 0, toughness: 0 };
+  if (/^(?:equipped|enchanted) creature blocks each combat if able$/i.test(l)) return { kind: "attached", keywords: [BLOCKS_EACH_COMBAT], power: 0, toughness: 0 };
+  if (/^all creatures able to block ~ do so$/i.test(l)) return { kind: "combatDuty", duty: ALL_MUST_BLOCK };
+  if (/^~ must be blocked (?:each combat )?if able$/i.test(l)) return { kind: "combatDuty", duty: MUST_BE_BLOCKED };
+  if (/^~ blocks each combat if able$/i.test(l)) return { kind: "combatDuty", duty: BLOCKS_EACH_COMBAT };
   if ((m = /^(?:equipped|enchanted) creature (.+)$/i.exec(l))) {
     // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
     const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
@@ -885,6 +893,14 @@ export function grantedTo(g: GameState, card: CardInstance): { keywords: string[
       out.toughness += s.toughness * times;
     }
   }
+  return out;
+}
+
+/** Les obligations de blocage (509.1c) qui pèsent sur cette créature : imprimées (statique) ou données (aura, équipement, effet). */
+export function combatDuties(g: GameState, card: CardInstance): Set<string> {
+  const out = new Set<string>();
+  for (const s of staticsOf(g, card)) if (s.kind === "combatDuty") out.add(s.duty);
+  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT) out.add(k);
   return out;
 }
 
@@ -1345,7 +1361,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   if (target.card) {
     const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
     const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
-    if (srcPerm ? protectedFromObject(g, target.card, srcPerm) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return 0;
+    if (srcPerm ? protectedFromObject(g, target.card, srcPerm, source.controllerId) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return 0;
   }
   // Chaque effet qui modifie ces blessures est un remplacement (614, 615) ; le cadre applique 616.1.
   const nm = (gg: GameState, c: CardInstance) => gg.cardData[c.cardId]?.name ?? c.cardId;
@@ -1370,7 +1386,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   if (target.player) {
     const owner = g.players[target.player]!;
     // Protection contre tout (Teferi's Protection) : toutes les blessures sont prévenues.
-    if (owner.untilNextTurn?.protection) add("protection", "Protection du joueur", () => 0);
+    if (playerProtectedFrom(g, target.player, source.controllerId)) add("protection", "Protection du joueur", () => 0);
     for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "preventToYou") {
