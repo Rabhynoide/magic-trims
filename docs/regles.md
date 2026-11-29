@@ -127,7 +127,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 613.1f couche 6 (capacités gagnées / perdues), 613.8 dépendances (Humility, Blood Moon, Urborg, Harmonious Archon) | R | `layerEffects` (layers.ts), `dependsOn` (layer-engine.ts), `abilitiesOfCard`, `grantedTo` | dépendance testée par application d'essai (existence, objets visés, effet) ; chaque permanent est évalué dans un monde réduit (lui-même et les sources d'effets de couches), garde de réentrance pour les conditions imbriquées | #178 |
 | 613.1a couche 1 (copie), 707.2 valeurs copiables, 707.8 | R | `copyBaseId`, `tempCopyRevert`, `copyDataWith`, `enterCopyData` (reducer.ts) | la copie remplace les valeurs copiables de la carte (échange de données), puis toutes les couches 2 à 7 s'appliquent par-dessus (testé : `couche-copie.test.ts`) ; elle redevient la carte d'origine hors du champ de bataille ; plusieurs copies : la dernière gagne (horodatage implicite) | #178 |
 | 613.1c couche 3 (effets de texte : Exchange of Words, New Blood), 612 | A | aucun | « échange les zones de texte » et « remplace toutes les occurrences d'un type de créature » ne sont pas lus (2 cartes des préconstruits) ; demande une capacité accordée de déclencheurs et de statiques lue depuis un texte, et un choix de type à la résolution | #178 |
-| 611 durée des effets | P | `ptBoost`, `grants`, `grantsUntil` | « jusqu'à la fin du tour » et « jusqu'à votre prochain tour » seulement | |
+| 611 durée des effets | P | `ContinuousEffect.duration` (`forever`, `endOfTurn`, `source`, `untilTurnOf`), `ptBoost` | durées stockées et levées par `endTurnEffects` / `endEffectsUntilTurnOf` / `forgetEffectsOn` ; ensemble d'objets fixé à la résolution (611.2c) pour les effets stockés ; « jusqu'à la fin du prochain combat » et autres durées rares non lues | #178 |
 | 707 copies | P | `copyBaseId`, `enterCopyData` | valeurs copiables simplifiées | |
 
 ## Zones (400 à 404, 110, 111, 400.7)
@@ -138,7 +138,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 401 bibliothèque cachée, 402 main, 403 champ | R | `view.ts`, `canSee` | |
 | 111 jetons | R | `createNamedTokens`, `tokenReplacement` | |
 | 702.26 hors phase | R | `phaseOut`, `phaseIn` | |
-| 712 faces doubles | P | `faceIndex`, `applyTransformations` | |
+| 712 faces doubles | P | `faceIndex` | |
 
 ## Commander (903) et multijoueur (800)
 
