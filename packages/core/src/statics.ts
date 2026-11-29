@@ -192,6 +192,8 @@ export type StaticAbility =
    */
   /** `opponents` : une créature d'un adversaire (Imposter Mech) ; `vehicleCrew` : « except it's a Vehicle artifact with crew 3 and it loses all other card types ». */
   | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number }
+  /** Control Magic : « You control enchanted creature. » (couche 2, 613.1b). */
+  | { kind: "controlAttached" }
   | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string; /** Swift Reconfiguration : un Véhicule (ses capacités et ses caractéristiques restent) avec cet équipage. */ vehicleCrew?: number };
 
 /** Quels permanents un effet statique touche ou compte (« other legendary creatures you control »). */
@@ -747,6 +749,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
     };
   }
   if (/^(?:equipped|enchanted) creature can attack as though it had haste$/i.test(l)) return { kind: "attackAsHaste" };
+  if (/^you control enchanted (?:creature|permanent|artifact|land|planeswalker)$/i.test(l)) return { kind: "controlAttached" };
   // Obligations de blocage (509.1c) : Lure (« All creatures able to block enchanted creature do so »), « ~ must be blocked if able ».
   if (/^all creatures able to block (?:equipped|enchanted) creature do so$/i.test(l)) return { kind: "attached", keywords: [ALL_MUST_BLOCK], power: 0, toughness: 0 };
   if (/^(?:equipped|enchanted) creature must be blocked (?:each combat )?if able$/i.test(l)) return { kind: "attached", keywords: [MUST_BE_BLOCKED], power: 0, toughness: 0 };

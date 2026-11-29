@@ -206,7 +206,7 @@ function toNumber(value: string | undefined): number {
 
 /** Force et endurance actuelles : la carte, ses marqueurs +1/+1 et -1/-1, et les bonus jusqu'à la fin du tour. */
 export function creatureStats(g: GameState, card: CardInstance): { power: number; toughness: number } {
-  // Face cachée : 2/2 de base (708.2) ; ensuite les effets passent par les couches 7a à 7e (règle 613.4).
+  // Face cachée : 2/2 de base (708.2) ; ensuite les effets passent par les couches 7a à 7d (règle 613.4).
   const printed = card.faceDown ? { power: 2, toughness: 2 } : { power: toNumber(faceOf(g, card).power), toughness: toNumber(faceOf(g, card).toughness) };
   return computePT(g, card, printed);
 }
