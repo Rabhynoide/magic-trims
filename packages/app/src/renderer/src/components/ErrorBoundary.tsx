@@ -5,18 +5,18 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
  * d'appels sont montrés (et copiables) pour pouvoir diagnostiquer un plantage du client.
  */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null; info: string }> {
-  state = { error: null as Error | null, info: "" };
+  override state = { error: null as Error | null, info: "" };
 
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
+  override componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Erreur d'affichage :", error, info.componentStack);
     this.setState({ info: info.componentStack ?? "" });
   }
 
-  render() {
+  override render() {
     const { error, info } = this.state;
     if (!error) return this.props.children;
     const report = `${error.name}: ${error.message}\n${error.stack ?? ""}\n${info}`;
