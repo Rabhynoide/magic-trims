@@ -1535,6 +1535,7 @@ export function moveCardTo(
     delete card.summoningSick;
     delete card.hasLoyalty;
     delete card.hasDefense;
+    delete card.defeatTriggered;
     delete card.protectorId;
     delete card.damage;
     delete card.deathtouched;
@@ -3053,6 +3054,21 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const name = cardName(g, c);
           moveCardTo(g, id, "graveyard", "top");
           log(g, null, `${g.players[c.ownerId]!.name} défausse ${name}.`);
+        }
+        break;
+      }
+      case "siegeDefeated": {
+        const siege = ability ? g.cards[ability.sourceId] : undefined;
+        if (siege?.zone === "battlefield") {
+          const name = cardName(g, siege);
+          const hasBack = Boolean(g.cardData[siege.cardId]?.faces?.[1]);
+          moveCardTo(g, siege.instanceId, "exile", "top");
+          if (hasBack && g.cards[siege.instanceId]?.zone === "exile") {
+            g.cards[siege.instanceId]!.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: `${name} vaincue`, caster: caster.id, castFace: 1 };
+            log(g, null, `${name} est vaincue : exilée, ${caster.name} peut la lancer transformée sans payer son coût.`);
+          } else {
+            log(g, null, `${name} est vaincue : exilée.`);
+          }
         }
         break;
       }
@@ -6077,22 +6093,27 @@ function checkStateBasedActions(g: GameState): void {
           log(g, null, `${name} n'a plus de loyauté et va au cimetière.`);
         }
       }
-      // Bataille sans marqueur de défense : vaincue, elle va au cimetière.
+      // Bataille sans marqueur de défense (704.5v, 704.5w). Un Siège dont la capacité inhérente s'est déclenchée
+      // (310.12b) reste jusqu'à ce qu'elle ait quitté la pile ; sinon il va au cimetière de son propriétaire.
       for (const card of Object.values(g.cards)) {
-        if (card.zone === "battlefield" && card.hasDefense && (card.counters["défense"] ?? 0) <= 0 && /\bBattle\b/.test(currentTypeLine(g, card))) {
-          const name = cardName(g, card);
-          const data = g.cardData[card.cardId];
-          const controller = card.controllerId;
-          if (/\bSiege\b/.test(currentTypeLine(g, card)) && data?.faces?.[1]) {
-            // Siège vaincu (règle 310.11b) : exilé, puis son contrôleur peut le lancer transformé sans payer son coût.
-            moveCardTo(g, card.instanceId, "exile", "top");
-            card.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: `${name} vaincue`, caster: controller, castFace: 1 };
-            log(g, null, `${name} est vaincue : exilée, ${g.players[controller]!.name} peut la lancer transformée sans payer son coût.`);
-          } else {
-            moveCardTo(g, card.instanceId, "graveyard", "top");
-            log(g, null, `${name} n'a plus de marqueurs de défense : elle est vaincue.`);
-          }
+        if (card.zone !== "battlefield" || !card.hasDefense || !/\bBattle\b/.test(currentTypeLine(g, card))) continue;
+        if ((card.counters["défense"] ?? 0) > 0) {
+          delete card.defeatTriggered;
+          continue;
         }
+        const name = cardName(g, card);
+        if (/\bSiege\b/.test(currentTypeLine(g, card))) {
+          if (!card.defeatTriggered) {
+            card.defeatTriggered = true;
+            emit(g, { type: "defeated", cardId: card.instanceId });
+            log(g, null, `${name} n'a plus de marqueurs de défense : sa capacité « vaincu » se déclenche.`);
+            continue;
+          }
+          const pending = (g.events ?? []).some((e) => e.type === "defeated" && e.cardId === card.instanceId);
+          if (pending || g.stack.some((id) => g.cards[id]?.ability?.sourceId === card.instanceId)) continue;
+        }
+        moveCardTo(g, card.instanceId, "graveyard", "top");
+        log(g, null, `${name} n'a plus de marqueurs de défense : elle est vaincue.`);
       }
       // Une saga à son dernier chapitre est sacrifiée une fois ce chapitre parti de la pile (règle 714.4).
       for (const card of Object.values(g.cards)) {

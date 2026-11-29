@@ -348,11 +348,11 @@ describe("Attaque de planeswalkers et de batailles", () => {
     expect(g.players.p2!.life).toBe(40);
   });
 
-  it("une bataille à zéro défense est vaincue", () => {
+  it("une bataille (non Siège) à zéro défense va au cimetière (704.5w)", () => {
     let g = newTestGame(3);
     let a: string, sg: string;
     [g, a] = creature(g, "p1", bear("Ogre", { power: "4" }));
-    [g, sg] = creature(g, "p1", siege, 1);
+    [g, sg] = creature(g, "p1", { ...siege, typeLine: "Battle — Test" }, 1);
     g = toAttackers(g);
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: sg }] });
     g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
@@ -374,6 +374,19 @@ describe("Attaque de planeswalkers et de batailles", () => {
     expect(g.cards[id]!.protectorId).toBe("p3");
   });
 
+  it("un Siège vaincu sans face arrière est exilé par sa capacité (310.12b)", () => {
+    let g = newTestGame(3);
+    let a: string, sg: string;
+    [g, a] = creature(g, "p1", bear("Ogre", { power: "4" }));
+    [g, sg] = creature(g, "p1", siege, 1);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: sg }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[sg]!.zone).toBe("battlefield");
+    for (const p of ["p1", "p2", "p3"]) g = act(g, p, { type: "passPriority" });
+    expect(g.cards[sg]!.zone).toBe("exile");
+  });
+
   it("un Siège vaincu est exilé : son contrôleur peut le lancer transformé sans payer", () => {
     const faces = [
       { name: "Siege", manaCost: "", typeLine: "Battle — Siege", oracleText: "" },
@@ -386,6 +399,10 @@ describe("Attaque de planeswalkers et de batailles", () => {
     g = toAttackers(g);
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: sg }] });
     g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    // 310.12b : le Siège reste en jeu tant que sa capacité déclenchée est sur la pile (704.5v).
+    expect(g.cards[sg]!.zone).toBe("battlefield");
+    expect(g.stack.some((id) => g.cards[id]!.ability?.sourceId === sg)).toBe(true);
+    for (const p of ["p1", "p2", "p3"]) g = act(g, p, { type: "passPriority" });
     expect(g.cards[sg]!.zone).toBe("exile");
     expect(g.cards[sg]!.castPermission?.castFace).toBe(1);
     g = act(g, "p1", { type: "castSpell", cardId: sg });
