@@ -198,6 +198,10 @@ export interface CardInstance {
   regenerationShield?: boolean;
   /** Blessée par une source avec contact mortel ce tour. */
   deathtouched?: boolean;
+  /** Les sources qui ont blessé cette créature ce tour-ci (Rot Wolf : « a creature dealt damage by ~ this turn dies »). */
+  damagedBy?: CardInstanceId[];
+  /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */
+  blockRequirements?: { attackerId: CardInstanceId; turn: number }[];
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */
   hasLoyalty?: boolean;
   /** Bataille arrivée avec ses marqueurs de défense : vaincue quand elle n'en a plus. */
@@ -235,7 +239,7 @@ export interface CardInstance {
   grantedTriggers?: string[];
   /** Choix de cartes en attente à la résolution (recherche, main révélée) : effet n° `index`. */
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
-  cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string };
+  cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */

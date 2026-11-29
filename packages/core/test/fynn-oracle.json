@@ -1,130 +1,287 @@
 [
  {
-  "name": "Wilt",
-  "typeLine": "Instant",
-  "oracleText": "Destroy target artifact or enchantment.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+  "name": "Fynn, the Fangbearer",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nWhenever a creature you control with deathtouch deals combat damage to a player, that player gets two poison counters. (A player with ten or more poison counters loses the game.)",
   "manaCost": "{1}{G}",
-  "manaValue": 2,
+  "manaValue": 2.0,
   "colors": [
    "G"
-  ]
+  ],
+  "keywords": [
+   "Deathtouch"
+  ],
+  "power": "1",
+  "toughness": "3"
  },
  {
-  "name": "Untamed Kavu",
-  "typeLine": "Creature \u2014 Kavu",
-  "oracleText": "Kicker {3} (You may pay an additional {3} as you cast this spell.)\nVigilance, trample\nIf this creature was kicked, it enters with three +1/+1 counters on it.",
-  "manaCost": "{1}{G}",
-  "manaValue": 2,
+  "name": "Pistus Strike",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target creature with flying. Its controller gets a poison counter.",
+  "manaCost": "{2}{G}",
+  "manaValue": 3.0,
   "colors": [
    "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Bloom Hulk",
+  "typeLine": "Creature — Plant Elemental",
+  "oracleText": "When this creature enters, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{3}{G}",
+  "manaValue": 4.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Proliferate"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Core Prowler",
+  "typeLine": "Artifact Creature — Phyrexian Horror",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhen this creature dies, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{4}",
+  "manaValue": 4.0,
+  "colors": [],
+  "keywords": [
+   "Proliferate",
+   "Infect"
   ],
   "power": "2",
   "toughness": "2"
  },
  {
-  "name": "Deathmist Raptor",
-  "typeLine": "Creature \u2014 Dinosaur Beast",
-  "oracleText": "Deathtouch\nWhenever a permanent you control is turned face up, you may return this card from your graveyard to the battlefield face up or face down.\nMegamorph {4}{G} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its megamorph cost and put a +1/+1 counter on it.)",
-  "manaCost": "{1}{G}{G}",
-  "manaValue": 3,
+  "name": "Evolution Sage",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "Landfall — Whenever a land you control enters, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{G}",
+  "manaValue": 3.0,
   "colors": [
    "G"
+  ],
+  "keywords": [
+   "Proliferate",
+   "Landfall"
   ],
   "power": "3",
-  "toughness": "3"
- },
- {
-  "name": "Search for Tomorrow",
-  "typeLine": "Sorcery",
-  "oracleText": "Search your library for a basic land card, put it onto the battlefield, then shuffle.\nSuspend 2\u2014{G} (Rather than cast this card from your hand, you may pay {G} and exile it with two time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.)",
-  "manaCost": "{2}{G}",
-  "manaValue": 3,
-  "colors": [
-   "G"
-  ]
- },
- {
-  "name": "Planewide Celebration",
-  "typeLine": "Sorcery",
-  "oracleText": "Choose four. You may choose the same mode more than once.\n\u2022 Create a 2/2 Citizen creature token that's all colors.\n\u2022 Return target permanent card from your graveyard to your hand.\n\u2022 Proliferate.\n\u2022 You gain 4 life.",
-  "manaCost": "{5}{G}{G}",
-  "manaValue": 7,
-  "colors": [
-   "G"
-  ]
- },
- {
-  "name": "Raven Wings",
-  "typeLine": "Artifact \u2014 Equipment",
-  "oracleText": "Equipped creature gets +1/+0, has flying, and is a Bird in addition to its other types.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
-  "manaCost": "{2}",
-  "manaValue": 2,
-  "colors": []
- },
- {
-  "name": "Wild Growth",
-  "typeLine": "Enchantment \u2014 Aura",
-  "oracleText": "Enchant land\nWhenever enchanted land is tapped for mana, its controller adds an additional {G}.",
-  "manaCost": "{G}",
-  "manaValue": 1,
-  "colors": [
-   "G"
-  ]
- },
- {
-  "name": "Wasteland Viper",
-  "typeLine": "Creature \u2014 Snake",
-  "oracleText": "Deathtouch\nBloodrush \u2014 {G}, Discard this card: Target attacking creature gets +1/+2 and gains deathtouch until end of turn.",
-  "manaCost": "{G}",
-  "manaValue": 1,
-  "colors": [
-   "G"
-  ],
-  "power": "1",
   "toughness": "2"
  },
  {
-  "name": "Instill Energy",
-  "typeLine": "Enchantment \u2014 Aura",
-  "oracleText": "Enchant creature\nEnchanted creature can attack as though it had haste.\n{0}: Untap enchanted creature. Activate only during your turn and only once each turn.",
-  "manaCost": "{G}",
-  "manaValue": 1,
-  "colors": [
-   "G"
-  ]
- },
- {
-  "name": "Regenesis",
-  "typeLine": "Instant",
-  "oracleText": "Return up to two target permanent cards from your graveyard to your hand.",
-  "manaCost": "{3}{G}{G}",
-  "manaValue": 5,
-  "colors": [
-   "G"
-  ]
- },
- {
-  "name": "Narnam Renegade",
-  "typeLine": "Creature \u2014 Elf Warrior",
-  "oracleText": "Deathtouch\nRevolt \u2014 This creature enters with a +1/+1 counter on it if a permanent left the battlefield under your control this turn.",
-  "manaCost": "{G}",
-  "manaValue": 1,
+  "name": "Pollenbright Druid",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "When this creature enters, choose one —\n• Put a +1/+1 counter on target creature.\n• Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
   "colors": [
    "G"
   ],
+  "keywords": [
+   "Proliferate"
+  ],
   "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Courage in Crisis",
+  "typeLine": "Sorcery",
+  "oracleText": "Put a +1/+1 counter on target creature, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{G}",
+  "manaValue": 3.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Proliferate"
+  ],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Smell Fear",
+  "typeLine": "Sorcery",
+  "oracleText": "Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)\nTarget creature you control fights up to one target creature you don't control.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Fight",
+   "Proliferate"
+  ],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Contagion Clasp",
+  "typeLine": "Artifact",
+  "oracleText": "When this artifact enters, put a -1/-1 counter on target creature.\n{4}, {T}: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}",
+  "manaValue": 2.0,
+  "colors": [],
+  "keywords": [
+   "Proliferate"
+  ],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Ichorclaw Myr",
+  "typeLine": "Artifact Creature — Phyrexian Myr",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhenever this creature becomes blocked, it gets +2/+2 until end of turn.",
+  "manaCost": "{2}",
+  "manaValue": 2.0,
+  "colors": [],
+  "keywords": [
+   "Infect"
+  ],
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Ornery Dilophosaur",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nWhenever this creature attacks, if you control a creature with power 4 or greater, this creature gets +2/+2 until end of turn.",
+  "manaCost": "{3}{G}",
+  "manaValue": 4.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Deathtouch"
+  ],
+  "power": "2",
   "toughness": "2"
  },
  {
   "name": "Tangle Angler",
-  "typeLine": "Creature \u2014 Phyrexian Horror",
+  "typeLine": "Creature — Phyrexian Horror",
   "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\n{G}: Target creature blocks this creature this turn if able.",
   "manaCost": "{3}{G}",
-  "manaValue": 4,
+  "manaValue": 4.0,
   "colors": [
    "G"
   ],
+  "keywords": [
+   "Infect"
+  ],
   "power": "1",
   "toughness": "5"
+ },
+ {
+  "name": "Snakeskin Veil",
+  "typeLine": "Instant",
+  "oracleText": "Put a +1/+1 counter on target creature you control. It gains hexproof until end of turn. (It can't be the target of spells or abilities your opponents control.)",
+  "manaCost": "{G}",
+  "manaValue": 1.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Ram Through",
+  "typeLine": "Instant",
+  "oracleText": "Target creature you control deals damage equal to its power to target creature you don't control. If the creature you control has trample, excess damage is dealt to that creature's controller instead.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Nature's Way",
+  "typeLine": "Sorcery",
+  "oracleText": "Target creature you control gains vigilance and trample until end of turn. It deals damage equal to its power to target creature you don't control.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Rabid Bite",
+  "typeLine": "Sorcery",
+  "oracleText": "Target creature you control deals damage equal to its power to target creature you don't control.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Nature's Claim",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target artifact or enchantment. Its controller gains 4 life.",
+  "manaCost": "{G}",
+  "manaValue": 1.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Putrefax",
+  "typeLine": "Creature — Phyrexian Horror",
+  "oracleText": "Trample, haste\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nAt the beginning of the end step, sacrifice this creature.",
+  "manaCost": "{3}{G}{G}",
+  "manaValue": 5.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Haste",
+   "Trample",
+   "Infect"
+  ],
+  "power": "5",
+  "toughness": "3"
+ },
+ {
+  "name": "Tribute to the Wild",
+  "typeLine": "Instant",
+  "oracleText": "Each opponent sacrifices an artifact or enchantment of their choice.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Rot Wolf",
+  "typeLine": "Creature — Phyrexian Wolf",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhenever a creature dealt damage by Rot Wolf this turn dies, you may draw a card.",
+  "manaCost": "{2}{G}",
+  "manaValue": 3.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Infect"
+  ],
+  "power": "2",
+  "toughness": "2"
  }
 ]

@@ -573,7 +573,25 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError(`${cardName(g, g.cards[attackerId]!)} a la menace : il faut au moins deux bloqueurs.`);
       }
     }
-    for (const { attackerId } of blocks) if (!combat.blocked.includes(attackerId)) combat.blocked.push(attackerId);
+    // Exigences de blocage (509.1c) : « Target creature blocks ~ this turn if able » (Tangle Angler).
+    // Une créature qui a plusieurs exigences en respecte une seule (elle ne bloque qu'un attaquant) ; un attaquant avec la menace demande un second bloqueur : exigence non appliquée.
+    for (const id of g.players[actor.id]!.zones.battlefield) {
+      const c = g.cards[id]!;
+      if (!c.blockRequirements?.length || !isCreature(g, c) || c.tapped || cantBlock(g, c)) continue;
+      const able = c.blockRequirements.filter((r) => {
+        const att = g.cards[r.attackerId];
+        const defender = combat.attackers[r.attackerId];
+        return r.turn === g.turn.number && !!att && att.zone === "battlefield" && defender !== undefined && defendingSide(g, defender).includes(actor.id) && !blockRestriction(g, c, att) && !hasKeyword(g, att, "Menace");
+      });
+      if (able.length > 0 && !able.some((r) => combat.blockers[id] === r.attackerId)) {
+        throw new ActionError(`${cardName(g, c)} doit bloquer ${cardName(g, g.cards[able[0]!.attackerId]!)} si elle le peut.`);
+      }
+    }
+    for (const { attackerId } of blocks) {
+      if (combat.blocked.includes(attackerId)) continue;
+      combat.blocked.push(attackerId);
+      emit(g, { type: "blocked", cardId: attackerId });
+    }
     markBlocksDeclared(g, actor.id);
     if (blocks.length === 0) {
       log(g, actor.id, `${actor.name} ne bloque pas.`);
@@ -1603,6 +1621,7 @@ export function moveCardTo(
           faceIndex: card.faceIndex,
           isToken: card.isToken,
           ...(card.grantedTriggers ? { granted: [...card.grantedTriggers] } : {}),
+          ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
         } as const)
       : null;
 
@@ -1698,6 +1717,8 @@ export function moveCardTo(
     delete card.protectorId;
     delete card.damage;
     delete card.deathtouched;
+    delete card.damagedBy;
+    delete card.blockRequirements;
     delete card.ptBoost;
     delete card.ptSwitches;
     delete card.crewed;
@@ -2183,6 +2204,7 @@ function flushTriggers(g: GameState): boolean {
         if (trigger.ifUntapped && card.tapped) return;
         if (trigger.ifTapped && !card.tapped) return;
         if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined)) return;
+        if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
         if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
         // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
         if (!suspendOnly && (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly)) return;
@@ -2245,7 +2267,7 @@ function flushTriggers(g: GameState): boolean {
         instance.ability.eventDataId = ev.dataId;
         instance.ability.eventFaceIndex = ev.faceIndex;
       }
-    } else if (ev.type === "attacks" || ev.type === "enters" || ev.type === "combatDamage" || ev.type === "playerDamage" || ev.type === "cast") {
+    } else if (ev.type === "attacks" || ev.type === "blocked" || ev.type === "enters" || ev.type === "combatDamage" || ev.type === "playerDamage" || ev.type === "cast") {
       instance.ability.eventCardId = ev.cardId;
       // « that player » d'une attaque : le joueur attaqué (The Spear of Bashenga).
       const attacked = ev.type === "attacks" ? g.combat?.attackers[ev.cardId] : undefined;
@@ -2443,6 +2465,9 @@ function targetName(g: GameState, t: Target): string {
 }
 
 /** Inflige des blessures non liées au combat à un joueur ou à un permanent. */
+/** Préfixe des joueurs proposés dans le choix d'une prolifération (les autres choix sont des identifiants de cartes). */
+export const PROLIFERATE_PLAYER = "joueur:";
+
 function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
   if (raw <= 0) return 0;
   const target = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
@@ -2451,7 +2476,19 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
     log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
     return 0;
   }
+  // Infection et flétrissure (120.3) valent aussi hors combat : marqueurs poison pour un joueur, marqueurs -1/-1 pour une créature.
+  const dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
+  const onBattlefield = dealer?.zone === "battlefield" && !dealer.faceDown;
+  const infect = onBattlefield && hasKeyword(g, dealer!, "Infect");
+  const wither = infect || (onBattlefield && hasKeyword(g, dealer!, "Wither"));
   if (t.kind === "player") {
+    if (infect) {
+      const sharers = lifeSharers(g, t.id).filter((p) => !p.hasConceded);
+      for (const p of sharers) p.poison += amount;
+      if (onBattlefield && sharers.length > 0 && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
+      log(g, null, `${sourceName} inflige ${plural(amount, "marqueur poison", "marqueurs poison")} à ${names(sharers)}.`);
+      return amount;
+    }
     if (lifeLocked(g, t.id)) {
       log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${g.players[t.id]!.name}, dont les points de vie ne peuvent pas changer.`);
       return amount;
@@ -2459,9 +2496,8 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
     const sharers = lifeSharers(g, t.id);
     for (const p of sharers) p.life -= amount;
     emit(g, { type: "lifeLoss", playerId: t.id, amount });
-    const dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
-    if (dealer?.zone === "battlefield" && !dealer.faceDown && isCreature(g, dealer)) {
-      emit(g, { type: "playerDamage", cardId: dealer.instanceId, controllerId: dealer.controllerId, playerId: t.id, amount });
+    if (onBattlefield && isCreature(g, dealer!)) {
+      emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
     }
     log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${names(sharers)} (${sharers[0]!.life} PV).`);
     return amount;
@@ -2470,10 +2506,36 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
   if (!card || card.zone !== "battlefield") return 0;
   if (card.hasLoyalty) card.counters["loyauté"] = Math.max(0, (card.counters["loyauté"] ?? 0) - amount);
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
-  if (isCreature(g, card)) card.damage = (card.damage ?? 0) + amount;
+  if (isCreature(g, card)) {
+    if (wither) card.counters["-1/-1"] = (card.counters["-1/-1"] ?? 0) + amount;
+    else card.damage = (card.damage ?? 0) + amount;
+    if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
+  }
   emit(g, { type: "damaged", cardId: card.instanceId, amount });
   log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${cardName(g, card)}.`);
   return amount;
+}
+
+/** Les blessures d'une créature (fight, morsure) : contact mortel retenu sur la créature blessée ; renvoie le montant infligé. */
+function creatureDamage(g: GameState, from: CardInstance, to: Target, power: number): number {
+  const source: DamageSource = { controllerId: from.controllerId, spell: false, combat: false, colors: g.cardData[from.cardId]?.colors ?? [], sourceId: from.instanceId };
+  const done = dealDamage(g, cardName(g, from), to, power, source);
+  const victim = to.kind === "card" ? g.cards[to.id] : undefined;
+  if (done > 0 && victim && hasKeyword(g, from, "Deathtouch")) victim.deathtouched = true;
+  return done;
+}
+
+/** Lien de vie : le contrôleur de la source gagne autant de points de vie que de blessures infligées. */
+function lifelinkGain(g: GameState, from: CardInstance, dealt: number): void {
+  if (dealt > 0 && hasKeyword(g, from, "Lifelink")) changeLife(g, from.controllerId, dealt);
+}
+
+/** Donne des marqueurs poison à un joueur (et à son équipe quand les coéquipiers partagent le poison). */
+function givePoison(g: GameState, playerId: PlayerId, count: number): void {
+  const sharers = lifeSharers(g, playerId).filter((p) => !p.hasConceded);
+  if (count <= 0 || sharers.length === 0) return;
+  for (const p of sharers) p.poison += count;
+  log(g, null, `${names(sharers)} ${sharers.length > 1 ? "reçoivent" : "reçoit"} ${plural(count, "marqueur poison", "marqueurs poison")} (${sharers[0]!.poison}).`);
 }
 
 /**
@@ -3858,15 +3920,78 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const a = legal[effect.a] ? card(effect.a) : undefined;
         const b = legal[effect.b] ? card(effect.b) : undefined;
         if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
-        const fromCreature = (c: CardInstance): DamageSource => ({ controllerId: c.controllerId, spell: false, combat: false, colors: g.cardData[c.cardId]?.colors ?? [], sourceId: c.instanceId });
         const pa = Math.max(0, creatureStats(g, a).power);
         const pb = Math.max(0, creatureStats(g, b).power);
         log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
-        for (const [from, to, power] of [[a, b, pa], [b, a, pb]] as const) {
-          const done = dealDamage(g, cardName(g, from), { kind: "card", id: to.instanceId }, power, fromCreature(from));
-          if (done > 0 && hasKeyword(g, from, "Deathtouch")) to.deathtouched = true;
-          if (done > 0 && hasKeyword(g, from, "Lifelink")) changeLife(g, from.controllerId, done);
+        // Les deux créatures s'infligent leurs blessures en même temps (701.12).
+        const doneA = creatureDamage(g, a, { kind: "card", id: b.instanceId }, pa);
+        const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, pb);
+        lifelinkGain(g, a, doneA);
+        lifelinkGain(g, b, doneB);
+        break;
+      }
+      case "bite": {
+        const a = legal[effect.a] ? card(effect.a) : undefined;
+        const b = legal[effect.b] ? card(effect.b) : undefined;
+        if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
+        const power = Math.max(0, creatureStats(g, a).power);
+        log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (${power}) à ${cardName(g, b)}.`);
+        let toCreature = power;
+        let excess = 0;
+        // Ram Through : avec le piétinement, seules les blessures létales vont à la créature, le surplus à son contrôleur (120.4a).
+        if (effect.trampleExcess && hasKeyword(g, a, "Trample") && power > 0) {
+          const lethal = hasKeyword(g, a, "Deathtouch") ? (b.deathtouched ? 0 : 1) : Math.max(0, creatureStats(g, b).toughness - (b.damage ?? 0));
+          toCreature = Math.min(power, lethal);
+          excess = power - toCreature;
         }
+        const controller = b.controllerId;
+        let dealtTotal = creatureDamage(g, a, { kind: "card", id: b.instanceId }, toCreature);
+        if (excess > 0 && !g.players[controller]?.hasConceded) dealtTotal += creatureDamage(g, a, { kind: "player", id: controller }, excess);
+        lifelinkGain(g, a, dealtTotal);
+        break;
+      }
+      case "forceBlock": {
+        const c = card(effect.target);
+        if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
+        (c.blockRequirements ??= []).push({ attackerId: self.instanceId, turn: g.turn.number });
+        log(g, null, `${cardName(g, c)} doit bloquer ${cardName(g, self)} ce tour-ci si elle le peut.`);
+        break;
+      }
+      case "poison": {
+        for (const p of whoOf(effect.who)) givePoison(g, p.id, effect.count);
+        break;
+      }
+      case "proliferate": {
+        // Prolifération (701.27) : chaque permanent ou joueur choisi qui a des marqueurs en reçoit un de plus de chaque type.
+        const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
+        const grown: string[] = [];
+        for (const id of chosen) {
+          if (id.startsWith(PROLIFERATE_PLAYER)) {
+            const p = g.players[id.slice(PROLIFERATE_PLAYER.length)];
+            if (!p || p.hasConceded) continue;
+            const sharers = lifeSharers(g, p.id).filter((q) => !q.hasConceded);
+            let any = false;
+            if (p.poison > 0) {
+              for (const q of sharers) q.poison += 1;
+              any = true;
+            }
+            for (const [kind, n] of Object.entries(p.counters)) {
+              if (n > 0) {
+                p.counters[kind] = n + 1;
+                any = true;
+              }
+            }
+            if (any) grown.push(p.name);
+            continue;
+          }
+          const c = g.cards[id];
+          if (!c || c.zone !== "battlefield") continue;
+          const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
+          if (kinds.length === 0) continue;
+          for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) + 1;
+          grown.push(cardName(g, c));
+        }
+        log(g, null, grown.length > 0 ? `${caster.name} prolifère : ${grown.join(", ")}.` : `${caster.name} prolifère (aucun marqueur de plus).`);
         break;
       }
       case "monarchIfDies": {
@@ -4395,6 +4520,33 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       card.cardChoice = { index, options, min: owners.size, max: owners.size, label: "Choisis une créature par joueur (les autres seront sacrifiées)", perPlayer: true };
       log(g, null, `${controller.name} choisit une créature par joueur pour ${cardName(g, card)}.`);
+      return true;
+    }
+    // Prolifération : les permanents et les joueurs qui ont au moins un marqueur (les joueurs sont proposés sous « joueur:<id> »).
+    if (effect.type === "proliferate") {
+      // Les marqueurs que les effets précédents du même sort ou de la même capacité posent avant la prolifération comptent déjà (Courage in Crisis).
+      const gaining = new Set<string>();
+      for (const earlier of effects.slice(0, index)) {
+        if (earlier.type === "counterTarget" && earlier.count > 0 && legal[earlier.target] && targets[earlier.target]?.kind === "card") gaining.add((targets[earlier.target] as { id: string }).id);
+        if (earlier.type === "counterAll" && earlier.count > 0) {
+          for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) if (matchesPermanent(g, g.cards[id]!, earlier.filter, controller.id)) gaining.add(id);
+        }
+        if (earlier.type === "counterSelf" && earlier.count > 0 && card.ability?.sourceId) gaining.add(card.ability.sourceId);
+      }
+      const hasCounter = (id: string) => g.cards[id]?.zone === "battlefield" && (gaining.has(id) || Object.values(g.cards[id]!.counters).some((n) => n > 0));
+      const options = [
+        ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).filter(hasCounter),
+        ...g.turnOrder
+          .map((id) => g.players[id]!)
+          .filter((p) => !p.hasConceded && (p.poison > 0 || Object.values(p.counters).some((n) => n > 0)))
+          .map((p) => `${PROLIFERATE_PLAYER}${p.id}`),
+      ];
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: options.length, label: "Prolifération : choisis les permanents et les joueurs qui reçoivent un marqueur de plus de chaque type déjà présent", proliferate: true };
+      log(g, null, `${controller.name} choisit quoi prolifèrer.`);
       return true;
     }
     // Sacrifice obligatoire (« sacrifice another artifact ») : le contrôleur choisit dans la fenêtre commune.
@@ -6257,6 +6409,7 @@ function applyCombatHit(
       } else {
         target.damage = (target.damage ?? 0) + hit.amount;
       }
+      if (isCreature(g, target) && !target.damagedBy?.includes(source.instanceId)) (target.damagedBy ??= []).push(source.instanceId);
     }
     if (hasKeyword(g, source, "Deathtouch")) target.deathtouched = true;
     emit(g, { type: "damaged", cardId: target.instanceId, amount: hit.amount });
@@ -6903,6 +7056,8 @@ function enterStep(g: GameState, step: TurnStep): void {
       for (const card of Object.values(g.cards)) {
         delete card.damage;
         delete card.deathtouched;
+        delete card.damagedBy;
+        delete card.blockRequirements;
         delete card.regenerationShield;
         delete card.ptBoost;
         delete card.ptSwitches;

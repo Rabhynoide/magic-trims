@@ -1,0 +1,130 @@
+[
+ {
+  "name": "Wilt",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target artifact or enchantment.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+  "manaCost": "{1}{G}",
+  "manaValue": 2,
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Untamed Kavu",
+  "typeLine": "Creature \u2014 Kavu",
+  "oracleText": "Kicker {3} (You may pay an additional {3} as you cast this spell.)\nVigilance, trample\nIf this creature was kicked, it enters with three +1/+1 counters on it.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2,
+  "colors": [
+   "G"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Deathmist Raptor",
+  "typeLine": "Creature \u2014 Dinosaur Beast",
+  "oracleText": "Deathtouch\nWhenever a permanent you control is turned face up, you may return this card from your graveyard to the battlefield face up or face down.\nMegamorph {4}{G} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its megamorph cost and put a +1/+1 counter on it.)",
+  "manaCost": "{1}{G}{G}",
+  "manaValue": 3,
+  "colors": [
+   "G"
+  ],
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Search for Tomorrow",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a basic land card, put it onto the battlefield, then shuffle.\nSuspend 2\u2014{G} (Rather than cast this card from your hand, you may pay {G} and exile it with two time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.)",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Planewide Celebration",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose four. You may choose the same mode more than once.\n\u2022 Create a 2/2 Citizen creature token that's all colors.\n\u2022 Return target permanent card from your graveyard to your hand.\n\u2022 Proliferate.\n\u2022 You gain 4 life.",
+  "manaCost": "{5}{G}{G}",
+  "manaValue": 7,
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Raven Wings",
+  "typeLine": "Artifact \u2014 Equipment",
+  "oracleText": "Equipped creature gets +1/+0, has flying, and is a Bird in addition to its other types.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+  "manaCost": "{2}",
+  "manaValue": 2,
+  "colors": []
+ },
+ {
+  "name": "Wild Growth",
+  "typeLine": "Enchantment \u2014 Aura",
+  "oracleText": "Enchant land\nWhenever enchanted land is tapped for mana, its controller adds an additional {G}.",
+  "manaCost": "{G}",
+  "manaValue": 1,
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Wasteland Viper",
+  "typeLine": "Creature \u2014 Snake",
+  "oracleText": "Deathtouch\nBloodrush \u2014 {G}, Discard this card: Target attacking creature gets +1/+2 and gains deathtouch until end of turn.",
+  "manaCost": "{G}",
+  "manaValue": 1,
+  "colors": [
+   "G"
+  ],
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Instill Energy",
+  "typeLine": "Enchantment \u2014 Aura",
+  "oracleText": "Enchant creature\nEnchanted creature can attack as though it had haste.\n{0}: Untap enchanted creature. Activate only during your turn and only once each turn.",
+  "manaCost": "{G}",
+  "manaValue": 1,
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Regenesis",
+  "typeLine": "Instant",
+  "oracleText": "Return up to two target permanent cards from your graveyard to your hand.",
+  "manaCost": "{3}{G}{G}",
+  "manaValue": 5,
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Narnam Renegade",
+  "typeLine": "Creature \u2014 Elf Warrior",
+  "oracleText": "Deathtouch\nRevolt \u2014 This creature enters with a +1/+1 counter on it if a permanent left the battlefield under your control this turn.",
+  "manaCost": "{G}",
+  "manaValue": 1,
+  "colors": [
+   "G"
+  ],
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Tangle Angler",
+  "typeLine": "Creature \u2014 Phyrexian Horror",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\n{G}: Target creature blocks this creature this turn if able.",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "colors": [
+   "G"
+  ],
+  "power": "1",
+  "toughness": "5"
+ }
+]

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
-import { canAttack, creatureStats, hasKeyword } from "../src/combat.js";
-import { cardSupport, matchesPermanent, parseSpellEffects } from "../src/effects.js";
+import { chooseBotAction } from "../src/bot.js";
+import { creatureStats, hasKeyword } from "../src/combat.js";
+import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
-import { hasCreatureType } from "../src/statics.js";
-import type { ManaType } from "../src/mana.js";
+import { parsePermanentAbilities } from "../src/triggers.js";
 import type { CardData, GameState } from "../src/types.js";
-import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { fakeCard, newTestGame } from "./helpers.js";
 import deck from "./fynn-oracle.json" with { type: "json" };
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
@@ -21,7 +21,7 @@ function refuse(g: GameState, actorId: string, action: GameAction): string {
   return r.error;
 }
 
-type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; manaValue?: number; power?: string; toughness?: string; colors?: string[] };
+type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string | null; toughness?: string | null; colors?: string[]; keywords?: string[] };
 
 /** Une carte du deck Fynn, avec son texte Oracle exact. */
 function real(name: string): CardData {
@@ -31,518 +31,610 @@ function real(name: string): CardData {
     typeLine: c.typeLine,
     oracleText: c.oracleText ?? "",
     manaCost: c.manaCost ?? "",
-    manaValue: c.manaValue ?? 0,
     colors: c.colors ?? [],
-    ...(c.power ? { power: c.power, toughness: c.toughness } : {}),
+    keywords: c.keywords ?? [],
+    ...(c.power ? { power: c.power, toughness: c.toughness ?? undefined } : {}),
   });
 }
 
-function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+/** Met une carte de la main du joueur sur le champ de bataille (sans mal d'invocation). */
+function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
   g = structuredClone(g);
   const id = g.players[playerId]!.zones.hand[n]!;
-  const cardId = g.cards[id]!.cardId;
-  g.cardData[cardId] = { ...card, id: cardId };
-  return [g, id];
-}
-
-function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
-  let id: string;
-  [g, id] = inHand(g, playerId, card, n);
+  g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
   g = act(g, playerId, { type: "moveCard", cardId: id, to: "battlefield", force: true });
   delete g.cards[id]!.summoningSick;
   return [g, id];
 }
 
-function toGraveyard(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
-  let id: string;
-  [g, id] = inHand(g, playerId, card, n);
-  g = act(g, playerId, { type: "moveCard", cardId: id, to: "graveyard" });
+/** Donne à une carte de la main les données voulues (elle reste en main). */
+function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+  g = structuredClone(g);
+  const id = g.players[playerId]!.zones.hand[n]!;
+  g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
   return [g, id];
 }
 
-function mana(g: GameState, playerId: string, pool: string): GameState {
-  for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
-  return g;
-}
-
+/** Passe la priorité jusqu'à vider la pile, en s'arrêtant sur un choix en attente. */
 function resolveAll(g: GameState, max = 100): GameState {
-  for (let i = 0; i < max && g.priority && g.stack.length > 0; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+  for (let i = 0; i < max && g.priority && g.stack.length > 0; i++) {
+    if (g.stack.some((id) => g.cards[id]!.ability?.awaitingDecision || (g.cards[id]!.modes && !g.cards[id]!.modes!.chosen) || g.cards[id]!.cardChoice)) break;
+    g = act(g, g.priority.playerId, { type: "passPriority" });
+  }
   return g;
 }
 
-/** Passe la priorité jusqu'à ce qu'une capacité facultative attende la réponse de son contrôleur. */
-function untilDecision(g: GameState): { g: GameState; id: string } {
-  for (let i = 0; i < 20; i++) {
-    const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
-    if (waiting) return { g, id: waiting.instanceId };
-    g = act(g, g.priority!.playerId, { type: "passPriority" });
-  }
-  throw new Error("Aucune capacité n'attend de réponse");
+function mana(g: GameState, playerId: string, pool: string): GameState {
+  for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as "G", delta: 1 });
+  return g;
 }
 
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
-const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", colors: ["G"] });
+const toAttackers = (g: GameState) => act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+const beast = (name: string, power: number, toughness: number, oracleText = "", extra: Partial<CardData> = {}) =>
+  fakeCard(name, { typeLine: "Creature — Beast", power: String(power), toughness: String(toughness), manaCost: "{1}{G}", oracleText, ...extra });
+const choiceOf = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
+const poison = (g: GameState, p: string) => g.players[p]!.poison;
 
-describe("Fynn : niveau de support", () => {
-  it("les cartes du lot sont entièrement gérées", () => {
-    for (const name of ["Wilt", "Untamed Kavu", "Deathmist Raptor", "Search for Tomorrow", "Raven Wings", "Wild Growth", "Wasteland Viper", "Instill Energy", "Regenesis", "Narnam Renegade"]) {
-      expect(cardSupport(real(name)), name).toMatchObject({ level: "full", unknown: [] });
+describe("Fynn : lecture des cartes", () => {
+  it("toutes les cartes de cette famille sont gérées en entier", () => {
+    for (const c of deck as OracleCard[]) {
+      const level = cardSupport({ name: c.name, typeLine: c.typeLine, oracleText: c.oracleText ?? "" }).level;
+      expect([c.name, level]).toEqual([c.name, "full"]);
     }
-    // Planewide Celebration : seule la prolifération (autre lot) reste à lire.
-    expect(cardSupport(real("Planewide Celebration")).unknown.filter((u) => u !== "Proliferate.")).toEqual([]);
+  });
+
+  it("les filtres « avec une force de N ou plus » se lisent et se vérifient", () => {
+    const parsed = parsePermanentAbilities(real("Ornery Dilophosaur").oracleText, "Ornery Dilophosaur", "Creature — Dinosaur");
+    expect(parsed.triggers[0]!.ifControls?.filter.minPower).toBe(4);
+    expect(parseSpellEffects("Proliferate.", "Test").effects).toEqual([{ type: "proliferate" }]);
   });
 });
 
-describe("Cyclage d'un éphémère", () => {
-  it("Wilt : se cycle depuis la main pour {2}", () => {
+describe("Fynn, the Fangbearer : poison", () => {
+  it("une créature avec le contact mortel qui blesse un joueur lui donne deux marqueurs poison", () => {
     let g = toMain(newTestGame(2));
-    let wilt: string;
-    [g, wilt] = inHand(g, "p1", real("Wilt"));
-    const handBefore = g.players.p1!.zones.hand.length;
-    g = mana(g, "p1", "GG");
-    g = act(g, "p1", { type: "activateAbility", cardId: wilt, index: 0 });
+    let fynn: string, bear: string;
+    [g, fynn] = put(g, "p1", real("Fynn, the Fangbearer"));
+    [g, bear] = put(g, "p1", beast("Ours", 2, 2));
+    g = toAttackers(g);
+    g = act(g, "p1", {
+      type: "declareAttackers",
+      attackers: [
+        { cardId: fynn, defender: "p2" },
+        { cardId: bear, defender: "p2" },
+      ],
+    });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
     g = resolveAll(g);
-    expect(g.cards[wilt]!.zone).toBe("graveyard");
-    expect(g.players.p1!.zones.hand.length).toBe(handBefore); // une carte défaussée, une piochée
-    expect(g.players.p1!.manaPool.G).toBe(0);
+    // Seule la créature avec le contact mortel donne du poison (une seule capacité).
+    expect(poison(g, "p2")).toBe(2);
+    expect(g.players.p2!.life).toBe(37);
+  });
+
+  it("une créature d'un adversaire avec le contact mortel ne le déclenche pas", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Fynn, the Fangbearer"), 0);
+    let killer: string;
+    [g, killer] = put(g, "p2", beast("Tueur", 2, 2, "Deathtouch", { keywords: ["Deathtouch"] }));
+    g = act(g, "p1", { type: "passTurn" });
+    expect(g.turn.activePlayerId).toBe("p2");
+    g = act(g, "p2", { type: "nextStep", to: "declareAttackers" });
+    delete g.cards[killer]!.summoningSick;
+    g = act(g, "p2", { type: "declareAttackers", attackers: [{ cardId: killer, defender: "p1" }] });
+    g = act(g, "p2", { type: "nextStep", to: "combatDamage" });
+    g = resolveAll(g);
+    expect(poison(g, "p1")).toBe(0);
+  });
+
+  it("Pistus Strike : détruit une créature volante, son contrôleur reçoit un marqueur poison", () => {
+    let g = toMain(newTestGame(2));
+    let flyer: string, spell: string;
+    [g, flyer] = put(g, "p2", beast("Oiseau", 1, 1, "Flying", { keywords: ["Flying"] }));
+    [g, spell] = inHand(g, "p1", real("Pistus Strike"), 1);
+    g = mana(g, "p1", "2G".replace("2", "C").concat("C"));
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: flyer }] });
+    g = resolveAll(g);
+    expect(g.cards[flyer]!.zone).toBe("graveyard");
+    expect(poison(g, "p2")).toBe(1);
+    expect(poison(g, "p1")).toBe(0);
   });
 });
 
-describe("Bloodrush", () => {
-  it("Wasteland Viper : se défausse pour donner +1/+2 et le contact mortel à un attaquant", () => {
-    let g = toMain(newTestGame(2));
-    let attacker: string, viper: string;
-    [g, attacker] = put(g, "p1", bear("Attaquant"), 0);
-    [g, viper] = inHand(g, "p1", real("Wasteland Viper"), 0);
-    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
-    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: attacker, defender: "p2" }] });
-    g = mana(g, "p1", "G");
-    g = act(g, "p1", { type: "activateAbility", cardId: viper, index: 0, targets: [{ kind: "card", id: attacker }] });
+describe("Prolifération (701.27)", () => {
+  it("Bloom Hulk : le contrôleur choisit permanents et joueurs, chacun reçoit un marqueur de plus de chaque type", () => {
+    let g = toMain(newTestGame(3));
+    let mine: string, theirs: string, plain: string;
+    [g, mine] = put(g, "p1", beast("À moi", 2, 2));
+    [g, theirs] = put(g, "p2", beast("À lui", 3, 3));
+    [g, plain] = put(g, "p3", beast("Sans marqueur", 2, 2));
+    g.cards[mine]!.counters["+1/+1"] = 1;
+    g.cards[theirs]!.counters["-1/-1"] = 1;
+    g.cards[theirs]!.counters.shield = 2;
+    g.players.p2!.poison = 3;
+    g.players.p3!.poison = 1;
+    [g] = put(g, "p1", real("Bloom Hulk"), 1);
     g = resolveAll(g);
-    expect(g.cards[viper]!.zone).toBe("graveyard");
-    expect(creatureStats(g, g.cards[attacker]!)).toEqual({ power: 3, toughness: 4 });
-    expect(hasKeyword(g, g.cards[attacker]!, "Deathtouch")).toBe(true);
+    const pending = choiceOf(g);
+    // Seuls les permanents et les joueurs qui ont des marqueurs sont proposés.
+    expect([...pending.cardChoice!.options].sort()).toEqual([mine, theirs, "joueur:p2", "joueur:p3"].sort());
+    expect(refuse(g, "p1", { type: "chooseCards", cardId: pending.instanceId, cardIds: [plain] })).toMatch(/parmi celles proposées/);
+    expect(refuse(g, "p2", { type: "chooseCards", cardId: pending.instanceId, cardIds: [mine] })).toMatch(/C'est à/);
+    g = act(g, "p1", { type: "chooseCards", cardId: pending.instanceId, cardIds: [mine, theirs, "joueur:p2"] });
+    g = resolveAll(g);
+    expect(g.cards[mine]!.counters["+1/+1"]).toBe(2);
+    expect(g.cards[theirs]!.counters["-1/-1"]).toBe(2);
+    expect(g.cards[theirs]!.counters.shield).toBe(3);
+    expect(poison(g, "p2")).toBe(4);
+    expect(poison(g, "p3")).toBe(1);
+    expect(g.stack).toHaveLength(0);
   });
 
-  it("Wasteland Viper : la cible doit être une créature attaquante", () => {
+  it("on peut ne rien choisir ; sans aucun marqueur en jeu, il n'y a rien à choisir", () => {
     let g = toMain(newTestGame(2));
-    let blank: string, viper: string;
-    [g, blank] = put(g, "p1", bear("Spectateur"), 0);
-    [g, viper] = inHand(g, "p1", real("Wasteland Viper"), 0);
-    g = mana(g, "p1", "G");
-    expect(refuse(g, "p1", { type: "activateAbility", cardId: viper, index: 0, targets: [{ kind: "card", id: blank }] })).toMatch(/Cible invalide/);
+    [g] = put(g, "p1", real("Bloom Hulk"));
+    g = resolveAll(g);
+    expect(g.stack).toHaveLength(0);
+    let h = toMain(newTestGame(2));
+    let c: string;
+    [h, c] = put(h, "p2", beast("Ours", 2, 2));
+    h.cards[c]!.counters["+1/+1"] = 1;
+    [h] = put(h, "p1", real("Bloom Hulk"));
+    h = resolveAll(h);
+    h = act(h, "p1", { type: "chooseCards", cardId: choiceOf(h).instanceId, cardIds: [] });
+    h = resolveAll(h);
+    expect(h.cards[c]!.counters["+1/+1"]).toBe(1);
+  });
+
+  it("Core Prowler : prolifère quand elle meurt", () => {
+    let g = toMain(newTestGame(2));
+    let prowler: string, ours: string;
+    [g, prowler] = put(g, "p1", real("Core Prowler"));
+    [g, ours] = put(g, "p1", beast("Ours", 2, 2));
+    g.cards[ours]!.counters["+1/+1"] = 1;
+    g = act(g, "p1", { type: "moveCard", cardId: prowler, to: "graveyard" });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "chooseCards", cardId: choiceOf(g).instanceId, cardIds: [ours] });
+    g = resolveAll(g);
+    expect(g.cards[ours]!.counters["+1/+1"]).toBe(2);
+  });
+
+  it("Evolution Sage : à chaque terrain qui arrive", () => {
+    let g = toMain(newTestGame(2));
+    let ours: string, land: string;
+    [g] = put(g, "p1", real("Evolution Sage"));
+    [g, ours] = put(g, "p1", beast("Ours", 2, 2));
+    g.cards[ours]!.counters["+1/+1"] = 1;
+    [g, land] = inHand(g, "p1", fakeCard("Forêt", { typeLine: "Basic Land — Forest", manaCost: "" }), 1);
+    g = act(g, "p1", { type: "playLand", cardId: land });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "chooseCards", cardId: choiceOf(g).instanceId, cardIds: [ours] });
+    g = resolveAll(g);
+    expect(g.cards[ours]!.counters["+1/+1"]).toBe(2);
+  });
+
+  it("Contagion Clasp : { 4 }, { T } : prolifère", () => {
+    let g = toMain(newTestGame(2));
+    let clasp: string;
+    g.players.p2!.poison = 2;
+    [g, clasp] = put(g, "p1", real("Contagion Clasp"));
+    // L'arrivée du Clasp pose un marqueur -1/-1 sur une créature s'il y en a une : ici aucune.
+    g = resolveAll(g);
+    g = mana(g, "p1", "CCCC");
+    g = act(g, "p1", { type: "activateAbility", cardId: clasp, index: 0 });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "chooseCards", cardId: choiceOf(g).instanceId, cardIds: ["joueur:p2"] });
+    g = resolveAll(g);
+    expect(poison(g, "p2")).toBe(3);
+    expect(g.cards[clasp]!.tapped).toBe(true);
+  });
+
+  it("Courage in Crisis : un marqueur +1/+1, puis prolifération (celui qu'on vient de poser compte)", () => {
+    let g = toMain(newTestGame(2));
+    let ours: string, spell: string;
+    [g, ours] = put(g, "p1", beast("Ours", 2, 2));
+    [g, spell] = inHand(g, "p1", real("Courage in Crisis"), 1);
+    g = mana(g, "p1", "CCG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: ours }] });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "chooseCards", cardId: choiceOf(g).instanceId, cardIds: [ours] });
+    g = resolveAll(g);
+    expect(g.cards[ours]!.counters["+1/+1"]).toBe(2);
+  });
+
+  it("Pollenbright Druid : au choix un marqueur +1/+1 ou la prolifération", () => {
+    const parsed = parsePermanentAbilities(real("Pollenbright Druid").oracleText, "Pollenbright Druid", "Creature — Elf Druid");
+    const modes = parsed.triggers[0]!.effects.modes!;
+    expect(modes.list.map((m) => m.effects.map((e) => e.type))).toEqual([["counterTarget"], ["proliferate"]]);
+  });
+
+  it("le bot ne prolifère que ses propres marqueurs « utiles »", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, theirs: string;
+    [g, mine] = put(g, "p2", beast("Bot", 2, 2));
+    [g, theirs] = put(g, "p1", beast("Humain", 2, 2));
+    g.cards[mine]!.counters["+1/+1"] = 1;
+    g.cards[theirs]!.counters["+1/+1"] = 1;
+    g.players.p1!.poison = 4;
+    [g] = put(g, "p2", real("Bloom Hulk"), 1);
+    g = resolveAll(g);
+    const waiting = choiceOf(g);
+    const action = chooseBotAction(g, "p2");
+    expect(action).toEqual({ type: "chooseCards", cardId: waiting.instanceId, cardIds: [mine] });
   });
 });
 
-describe("Wild Growth", () => {
-  it("le terrain enchanté produit un {G} de plus, pour son contrôleur", () => {
+describe("Morsures et combats", () => {
+  it("Rabid Bite : la créature inflige des blessures égales à sa force, sans riposte", () => {
     let g = toMain(newTestGame(2));
-    let forest: string, growth: string;
-    [g, forest] = put(g, "p1", fakeCard("Forest", { typeLine: "Basic Land — Forest", manaCost: "", oracleText: "({T}: Add {G}.)", manaValue: 0 }), 0);
-    [g, growth] = inHand(g, "p1", real("Wild Growth"), 0);
-    g = mana(g, "p1", "G");
-    g = act(g, "p1", { type: "castSpell", cardId: growth, targets: [{ kind: "card", id: forest }] });
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Gros", 3, 3));
+    [g, theirs] = put(g, "p2", beast("Petit", 2, 2));
+    [g, spell] = inHand(g, "p1", real("Rabid Bite"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
     g = resolveAll(g);
-    expect(g.cards[growth]!.attachedTo).toBe(forest);
-    g = act(g, "p1", { type: "tapForMana", cardId: forest });
-    expect(g.players.p1!.manaPool.G).toBe(2);
-  });
-});
-
-describe("Raven Wings", () => {
-  it("la créature équipée gagne +1/+0, le vol et le type Oiseau (couche 4)", () => {
-    let g = toMain(newTestGame(2));
-    let c: string, wings: string;
-    [g, c] = put(g, "p1", bear(), 0);
-    [g, wings] = put(g, "p1", real("Raven Wings"), 0);
-    expect(hasCreatureType(g, g.cards[c]!, "Bird")).toBe(false);
-    g = mana(g, "p1", "GG");
-    g = act(g, "p1", { type: "activateAbility", cardId: wings, index: 0, targets: [{ kind: "card", id: c }] });
-    g = resolveAll(g);
-    expect(g.cards[wings]!.attachedTo).toBe(c);
-    expect(creatureStats(g, g.cards[c]!)).toEqual({ power: 3, toughness: 2 });
-    expect(hasKeyword(g, g.cards[c]!, "Flying")).toBe(true);
-    expect(hasCreatureType(g, g.cards[c]!, "Bird")).toBe(true);
-    // Les filtres « Bird » du moteur le voient aussi.
-    const filter = { types: ["creature"], notTypes: [], controller: "you" as const, subtype: "Bird" };
-    expect(matchesPermanent(g, g.cards[c]!, filter, "p1")).toBe(true);
-    // Son type d'origine reste.
-    expect(hasCreatureType(g, g.cards[c]!, "Bear")).toBe(true);
-  });
-});
-
-describe("Instill Energy", () => {
-  it("la créature enchantée peut attaquer dès son arrivée, sans avoir la célérité", () => {
-    let g = toMain(newTestGame(2));
-    let c: string, aura: string;
-    [g, c] = put(g, "p1", bear(), 0);
-    g.cards[c]!.summoningSick = true;
-    expect(canAttack(g, g.cards[c]!)).toBe(false);
-    [g, aura] = inHand(g, "p1", real("Instill Energy"), 0);
-    g = mana(g, "p1", "G");
-    g = act(g, "p1", { type: "castSpell", cardId: aura, targets: [{ kind: "card", id: c }] });
-    g = resolveAll(g);
-    expect(g.cards[aura]!.attachedTo).toBe(c);
-    expect(canAttack(g, g.cards[c]!)).toBe(true);
-    expect(hasKeyword(g, g.cards[c]!, "Haste")).toBe(false);
-    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
-    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: c, defender: "p2" }] });
-    expect(g.combat!.attackers[c]).toBeDefined();
+    expect(g.cards[theirs]!.zone).toBe("graveyard");
+    expect(g.cards[mine]!.damage ?? 0).toBe(0);
   });
 
-  it("{0} : dégage la créature enchantée, une fois par tour et pendant son tour", () => {
+  it("Rabid Bite : on ne peut viser qu'une créature d'un adversaire pour la seconde cible", () => {
     let g = toMain(newTestGame(2));
-    let c: string, aura: string;
-    [g, c] = put(g, "p1", bear(), 0);
-    [g, aura] = put(g, "p1", real("Instill Energy"), 0);
-    g.cards[aura]!.attachedTo = c;
-    g.cards[c]!.tapped = true;
-    g = act(g, "p1", { type: "activateAbility", cardId: aura, index: 0 });
-    g = resolveAll(g);
-    expect(g.cards[c]!.tapped).toBe(false);
-    g.cards[c]!.tapped = true;
-    expect(refuse(g, "p1", { type: "activateAbility", cardId: aura, index: 0 })).toMatch(/une seule fois/);
+    let mine: string, other: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Gros", 3, 3));
+    [g, other] = put(g, "p1", beast("Autre", 1, 1));
+    [g, spell] = inHand(g, "p1", real("Rabid Bite"), 2);
+    g = mana(g, "p1", "CG");
+    expect(refuse(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: other }] })).toMatch(/Cible invalide/);
   });
-});
 
-describe("Kicker", () => {
-  it("Untamed Kavu : sans kicker, pas de marqueurs ; avec kicker {3}, trois marqueurs +1/+1", () => {
+  it("si la créature qui mord disparaît avant la résolution, il n'y a pas de blessures", () => {
     let g = toMain(newTestGame(2));
-    let kavu: string;
-    [g, kavu] = inHand(g, "p1", real("Untamed Kavu"), 0);
-    g = mana(g, "p1", "GGGGG");
-    g = act(g, "p1", { type: "castSpell", cardId: kavu, kicked: true });
-    expect(g.players.p1!.manaPool.G).toBe(0);
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Gros", 3, 3));
+    [g, theirs] = put(g, "p2", beast("Petit", 2, 2));
+    [g, spell] = inHand(g, "p1", real("Rabid Bite"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
+    g = act(g, "p1", { type: "moveCard", cardId: mine, to: "graveyard" });
     g = resolveAll(g);
-    expect(g.cards[kavu]!.counters["+1/+1"]).toBe(3);
-    expect(creatureStats(g, g.cards[kavu]!)).toEqual({ power: 5, toughness: 5 });
+    expect(g.cards[theirs]!.zone).toBe("battlefield");
+    expect(g.cards[theirs]!.damage ?? 0).toBe(0);
+  });
+
+  it("Nature's Way : vigilance et piétinement jusqu'à la fin du tour, puis les blessures", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Gros", 4, 4));
+    [g, theirs] = put(g, "p2", beast("Moyen", 3, 3));
+    [g, spell] = inHand(g, "p1", real("Nature's Way"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
+    g = resolveAll(g);
+    expect(hasKeyword(g, g.cards[mine]!, "Vigilance")).toBe(true);
+    expect(hasKeyword(g, g.cards[mine]!, "Trample")).toBe(true);
+    expect(g.cards[theirs]!.zone).toBe("graveyard");
+  });
+
+  it("Ram Through : avec le piétinement, le surplus va au contrôleur de la créature", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Piétineur", 5, 5, "Trample", { keywords: ["Trample"] }));
+    [g, theirs] = put(g, "p2", beast("Petit", 2, 2));
+    [g, spell] = inHand(g, "p1", real("Ram Through"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
+    g = resolveAll(g);
+    expect(g.cards[theirs]!.zone).toBe("graveyard");
+    expect(g.players.p2!.life).toBe(37);
+  });
+
+  it("Ram Through : sans piétinement, tout va à la créature ; avec contact mortel, 1 seule blessure suffit", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Gros", 5, 5));
+    [g, theirs] = put(g, "p2", beast("Mur", 1, 6));
+    [g, spell] = inHand(g, "p1", real("Ram Through"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
+    g = resolveAll(g);
+    expect(g.cards[theirs]!.damage).toBe(5);
+    expect(g.players.p2!.life).toBe(40);
 
     let h = toMain(newTestGame(2));
-    let kavu2: string;
-    [h, kavu2] = inHand(h, "p1", real("Untamed Kavu"), 0);
-    h = mana(h, "p1", "GG");
-    h = act(h, "p1", { type: "castSpell", cardId: kavu2 });
+    [h, mine] = put(h, "p1", beast("Mortel", 5, 5, "Deathtouch\nTrample", { keywords: ["Deathtouch", "Trample"] }));
+    [h, theirs] = put(h, "p2", beast("Mur", 1, 6));
+    [h, spell] = inHand(h, "p1", real("Ram Through"), 1);
+    h = mana(h, "p1", "CG");
+    h = act(h, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
     h = resolveAll(h);
-    expect(h.cards[kavu2]!.counters["+1/+1"] ?? 0).toBe(0);
-    expect(creatureStats(h, h.cards[kavu2]!)).toEqual({ power: 2, toughness: 2 });
+    expect(h.cards[theirs]!.zone).toBe("graveyard");
+    expect(h.players.p2!.life).toBe(36);
   });
 
-  it("le kicker se paie en plus, et une carte sans kicker le refuse", () => {
+  it("Ram Through : les blessures déjà subies comptent pour les blessures létales", () => {
     let g = toMain(newTestGame(2));
-    let kavu: string, b: string;
-    [g, kavu] = inHand(g, "p1", real("Untamed Kavu"), 0);
-    g = mana(g, "p1", "GG");
-    expect(refuse(g, "p1", { type: "castSpell", cardId: kavu, kicked: true })).toMatch(/mana/i);
-    [g, b] = inHand(g, "p1", bear(), 1);
-    expect(refuse(g, "p1", { type: "castSpell", cardId: b, kicked: true })).toMatch(/kicker/);
-  });
-});
-
-describe("Révolte", () => {
-  it("Narnam Renegade : un marqueur +1/+1 seulement si un permanent est parti ce tour", () => {
-    let g = toMain(newTestGame(2));
-    let victim: string, narnam: string;
-    [g, narnam] = inHand(g, "p1", real("Narnam Renegade"), 0);
-    g = mana(g, "p1", "GG");
-    g = act(g, "p1", { type: "castSpell", cardId: narnam });
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Piétineur", 5, 5, "Trample", { keywords: ["Trample"] }));
+    [g, theirs] = put(g, "p2", beast("Mur", 1, 4));
+    g.cards[theirs]!.damage = 3;
+    [g, spell] = inHand(g, "p1", real("Ram Through"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
     g = resolveAll(g);
-    expect(g.cards[narnam]!.counters["+1/+1"] ?? 0).toBe(0);
-
-    let h = toMain(newTestGame(2));
-    let narnam2: string;
-    [h, victim] = put(h, "p1", bear(), 0);
-    [h, narnam2] = inHand(h, "p1", real("Narnam Renegade"), 0);
-    h = act(h, "p1", { type: "moveCard", cardId: victim, to: "graveyard" });
-    h = mana(h, "p1", "G");
-    h = act(h, "p1", { type: "castSpell", cardId: narnam2 });
-    h = resolveAll(h);
-    expect(h.cards[narnam2]!.counters["+1/+1"]).toBe(1);
+    expect(g.players.p2!.life).toBe(36);
   });
 
-  it("un permanent d'un adversaire qui part ne compte pas, ni celui d'un tour précédent", () => {
+  it("une source avec l'infection mord avec des marqueurs -1/-1 (120.3)", () => {
     let g = toMain(newTestGame(2));
-    let foe: string, own: string;
-    [g, foe] = put(g, "p2", bear(), 0);
-    g = act(g, "p2", { type: "moveCard", cardId: foe, to: "graveyard" });
-    expect(g.players.p1!.leftBattlefieldTurn).toBeUndefined();
-    [g, own] = put(g, "p1", bear(), 0);
-    g = act(g, "p1", { type: "moveCard", cardId: own, to: "graveyard" });
-    g = endTurn(g, "p1");
-    g = endTurn(g, "p2");
-    let narnam: string;
-    [g, narnam] = inHand(g, "p1", real("Narnam Renegade"), 0);
-    g = toMain(g);
-    g = mana(g, "p1", "G");
-    g = act(g, "p1", { type: "castSpell", cardId: narnam });
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Infecté", 3, 3, "Infect", { keywords: ["Infect"] }));
+    [g, theirs] = put(g, "p2", beast("Gros", 5, 5));
+    [g, spell] = inHand(g, "p1", real("Rabid Bite"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
     g = resolveAll(g);
-    expect(g.cards[narnam]!.counters["+1/+1"] ?? 0).toBe(0);
+    expect(g.cards[theirs]!.counters["-1/-1"]).toBe(3);
+    expect(g.cards[theirs]!.damage ?? 0).toBe(0);
+    expect(creatureStats(g, g.cards[theirs]!)).toEqual({ power: 2, toughness: 2 });
   });
-});
 
-describe("Regenesis", () => {
-  it("retourne jusqu'à deux cartes de permanent du cimetière dans la main, toutes différentes", () => {
+  it("le lien de vie compte les blessures d'une morsure", () => {
     let g = toMain(newTestGame(2));
-    let a: string, b: string, spell: string, regen: string;
-    [g, a] = toGraveyard(g, "p1", bear("Ours A"), 0);
-    [g, b] = toGraveyard(g, "p1", bear("Ours B"), 0);
-    [g, spell] = toGraveyard(g, "p1", fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", colors: ["R"] }), 0);
-    [g, regen] = inHand(g, "p1", real("Regenesis"), 0);
-    g = mana(g, "p1", "GGGGG");
-    const targets = [{ kind: "card" as const, id: a }, { kind: "card" as const, id: a }];
-    expect(refuse(g, "p1", { type: "castSpell", cardId: regen, targets })).toMatch(/deux fois/);
-    expect(refuse(g, "p1", { type: "castSpell", cardId: regen, targets: [{ kind: "card", id: spell }] })).toMatch(/Cible invalide/);
-    g = act(g, "p1", { type: "castSpell", cardId: regen, targets: [{ kind: "card", id: a }, { kind: "card", id: b }] });
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Vampire", 3, 3, "Lifelink", { keywords: ["Lifelink"] }));
+    [g, theirs] = put(g, "p2", beast("Petit", 2, 2));
+    [g, spell] = inHand(g, "p1", real("Rabid Bite"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
     g = resolveAll(g);
-    expect(g.cards[a]!.zone).toBe("hand");
-    expect(g.cards[b]!.zone).toBe("hand");
+    expect(g.players.p1!.life).toBe(43);
+  });
+
+  it("Smell Fear : prolifération, puis la créature se bat contre la cible d'un adversaire", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Gros", 3, 4));
+    [g, theirs] = put(g, "p2", beast("Petit", 2, 2));
+    [g, spell] = inHand(g, "p1", real("Smell Fear"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
+    g = resolveAll(g);
+    // Rien n'a de marqueur : pas de choix de prolifération.
+    expect(g.cards[theirs]!.zone).toBe("graveyard");
+    expect(g.cards[mine]!.damage).toBe(2);
+  });
+
+  it("Smell Fear : « up to one » : sans seconde cible, il n'y a pas de combat", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Gros", 3, 4));
+    [g, spell] = inHand(g, "p1", real("Smell Fear"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }] });
+    g = resolveAll(g);
+    expect(g.cards[mine]!.damage ?? 0).toBe(0);
     expect(g.cards[spell]!.zone).toBe("graveyard");
   });
 
-  it("« jusqu'à deux » : une seule cible, ou aucune, est permise", () => {
+  it("le combat (fight) avec une créature à infection : -1/-1 en retour, et les deux frappent en même temps", () => {
     let g = toMain(newTestGame(2));
-    let a: string, regen: string;
-    [g, a] = toGraveyard(g, "p1", bear("Ours A"), 0);
-    [g, regen] = inHand(g, "p1", real("Regenesis"), 0);
-    g = mana(g, "p1", "GGGGG");
-    g = act(g, "p1", { type: "castSpell", cardId: regen, targets: [{ kind: "card", id: a }] });
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", beast("Infecté", 3, 3, "Infect", { keywords: ["Infect"] }));
+    [g, theirs] = put(g, "p2", beast("Gros", 4, 4));
+    [g, spell] = inHand(g, "p1", real("Smell Fear"), 1);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: mine }, { kind: "card", id: theirs }] });
     g = resolveAll(g);
-    expect(g.cards[a]!.zone).toBe("hand");
+    expect(g.cards[theirs]!.counters["-1/-1"]).toBe(3);
+    expect(g.cards[mine]!.zone).toBe("graveyard");
   });
 });
 
-describe("Planewide Celebration", () => {
-  it("lit « Choose four » avec le même mode plusieurs fois, un jeton de toutes les couleurs", () => {
-    const parsed = parseSpellEffects(real("Planewide Celebration").oracleText, "Planewide Celebration");
-    expect(parsed.modes).toMatchObject({ min: 4, max: 4, repeat: true });
-    expect(parsed.modes!.list).toHaveLength(4);
-    expect(parsed.modes!.list[0]!.effects[0]).toMatchObject({ type: "token", token: { power: "2", toughness: "2", allColors: true } });
-  });
-
-  it("jeton ×2, gain de vie ×2 : le même mode est joué deux fois", () => {
+describe("Combat : exigences de blocage et bonus temporaires", () => {
+  it("Tangle Angler : la cible doit bloquer l'Angler si elle le peut", () => {
     let g = toMain(newTestGame(2));
-    let spell: string;
-    [g, spell] = inHand(g, "p1", real("Planewide Celebration"), 0);
-    g = mana(g, "p1", "GGGGGGG");
-    const life = g.players.p1!.life;
-    const tokens = g.players.p1!.zones.battlefield.length;
-    expect(refuse(g, "p1", { type: "castSpell", cardId: spell, modes: [0, 0, 3] })).toMatch(/modes/);
-    g = act(g, "p1", { type: "castSpell", cardId: spell, modes: [0, 0, 3, 3] });
-    g = resolveAll(g);
-    expect(g.players.p1!.life).toBe(life + 8);
-    const made = g.players.p1!.zones.battlefield.slice(tokens).map((id) => g.cards[id]!);
-    expect(made).toHaveLength(2);
-    expect(made.every((c) => c.isToken)).toBe(true);
-  });
-
-  it("le mode « retourner une carte » avec deux exemplaires demande deux cibles", () => {
-    let g = toMain(newTestGame(2));
-    let a: string, b: string, spell: string;
-    [g, a] = toGraveyard(g, "p1", bear("Ours A"), 0);
-    [g, b] = toGraveyard(g, "p1", bear("Ours B"), 0);
-    [g, spell] = inHand(g, "p1", real("Planewide Celebration"), 0);
-    g = mana(g, "p1", "GGGGGGG");
+    let angler: string, blocker: string, other: string, decoy: string;
+    [g, angler] = put(g, "p1", real("Tangle Angler"));
+    [g, decoy] = put(g, "p1", beast("Leurre", 2, 2));
+    [g, blocker] = put(g, "p2", beast("Bloqueur", 2, 2));
+    [g, other] = put(g, "p2", beast("Autre", 2, 2));
+    g = toAttackers(g);
     g = act(g, "p1", {
-      type: "castSpell",
-      cardId: spell,
-      modes: [1, 1, 3, 3],
-      targets: [{ kind: "card", id: a }, { kind: "card", id: b }],
+      type: "declareAttackers",
+      attackers: [
+        { cardId: angler, defender: "p2" },
+        { cardId: decoy, defender: "p2" },
+      ],
     });
+    g = mana(g, "p1", "G");
+    g = act(g, "p1", { type: "activateAbility", cardId: angler, index: 0, targets: [{ kind: "card", id: blocker }] });
     g = resolveAll(g);
-    expect(g.cards[a]!.zone).toBe("hand");
-    expect(g.cards[b]!.zone).toBe("hand");
+    g = act(g, "p1", { type: "nextStep", to: "main2" });
+    expect(g.turn.step).toBe("declareBlockers");
+    expect(refuse(g, "p2", { type: "declareBlockers", blocks: [] })).toMatch(/doit bloquer/);
+    expect(refuse(g, "p2", { type: "declareBlockers", blocks: [{ cardId: blocker, attackerId: decoy }] })).toMatch(/doit bloquer/);
+    // Une autre créature, elle, bloque librement.
+    const ok = applyAction(g, { actorId: "p2", action: { type: "declareBlockers", blocks: [{ cardId: blocker, attackerId: angler }, { cardId: other, attackerId: decoy }] } });
+    expect(ok.ok).toBe(true);
+  });
+
+  it("l'exigence tombe si la créature est engagée ou ne peut pas bloquer l'attaquant", () => {
+    let g = toMain(newTestGame(2));
+    let angler: string, blocker: string;
+    [g, angler] = put(g, "p1", real("Tangle Angler"));
+    [g, blocker] = put(g, "p2", beast("Bloqueur", 2, 2));
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: angler, defender: "p2" }] });
+    g = mana(g, "p1", "G");
+    g = act(g, "p1", { type: "activateAbility", cardId: angler, index: 0, targets: [{ kind: "card", id: blocker }] });
+    g = resolveAll(g);
+    g = structuredClone(g);
+    g.cards[blocker]!.tapped = true;
+    // Aucune créature ne peut bloquer : l'étape est passée sans exigence, l'Angler n'est pas bloquée.
+    g = act(g, "p1", { type: "nextStep", to: "main2" });
+    expect(g.turn.step).toBe("main2");
+    expect(poison(g, "p2")).toBe(1);
+  });
+
+  it("le bot respecte l'exigence de blocage", () => {
+    let g = toMain(newTestGame(2));
+    let angler: string, blocker: string;
+    [g, angler] = put(g, "p1", real("Tangle Angler"));
+    [g, blocker] = put(g, "p2", beast("Bloqueur", 1, 1));
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: angler, defender: "p2" }] });
+    g = mana(g, "p1", "G");
+    g = act(g, "p1", { type: "activateAbility", cardId: angler, index: 0, targets: [{ kind: "card", id: blocker }] });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "nextStep", to: "main2" });
+    expect(chooseBotAction(g, "p2")).toEqual({ type: "declareBlockers", blocks: [{ cardId: blocker, attackerId: angler }] });
+  });
+
+  it("Ichorclaw Myr : devient bloquée, +2/+2 jusqu'à la fin du tour", () => {
+    let g = toMain(newTestGame(2));
+    let myr: string, blocker: string;
+    [g, myr] = put(g, "p1", real("Ichorclaw Myr"));
+    [g, blocker] = put(g, "p2", beast("Ours", 2, 2));
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: myr, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "main2" });
+    g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: blocker, attackerId: myr }] });
+    g = resolveAll(g);
+    expect(creatureStats(g, g.cards[myr]!)).toEqual({ power: 3, toughness: 3 });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    g = resolveAll(g);
+    // Infection : trois marqueurs -1/-1 sur l'ours ; la Myr (3/3) survit à 2 blessures.
+    expect(g.cards[blocker]!.zone).toBe("graveyard");
+    expect(g.cards[myr]!.zone).toBe("battlefield");
+  });
+
+  it("Ichorclaw Myr : non bloquée, elle ne reçoit rien", () => {
+    let g = toMain(newTestGame(2));
+    let myr: string;
+    [g, myr] = put(g, "p1", real("Ichorclaw Myr"));
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: myr, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "main2" });
+    g = resolveAll(g);
+    expect(creatureStats(g, g.cards[myr]!)).toEqual({ power: 1, toughness: 1 });
+  });
+
+  it("Ornery Dilophosaur : +2/+2 à l'attaque seulement si on contrôle une créature de force 4 ou plus", () => {
+    let g = toMain(newTestGame(2));
+    let dino: string;
+    [g, dino] = put(g, "p1", real("Ornery Dilophosaur"));
+    [g] = put(g, "p1", beast("Géant", 4, 4));
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: dino, defender: "p2" }] });
+    g = resolveAll(g);
+    expect(creatureStats(g, g.cards[dino]!)).toEqual({ power: 4, toughness: 4 });
+
+    let h = toMain(newTestGame(2));
+    [h, dino] = put(h, "p1", real("Ornery Dilophosaur"));
+    [h] = put(h, "p1", beast("Petit", 3, 3));
+    h = toAttackers(h);
+    h = act(h, "p1", { type: "declareAttackers", attackers: [{ cardId: dino, defender: "p2" }] });
+    // La condition est vérifiée au déclenchement : rien n'est mis sur la pile.
+    expect(h.stack).toHaveLength(0);
+    expect(creatureStats(h, h.cards[dino]!)).toEqual({ power: 2, toughness: 2 });
+  });
+
+  it("Snakeskin Veil : marqueur +1/+1 et défense talismanique jusqu'à la fin du tour", () => {
+    let g = toMain(newTestGame(2));
+    let ours: string, spell: string;
+    [g, ours] = put(g, "p1", beast("Ours", 2, 2));
+    [g, spell] = inHand(g, "p1", real("Snakeskin Veil"), 1);
+    g = mana(g, "p1", "G");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: ours }] });
+    g = resolveAll(g);
+    expect(g.cards[ours]!.counters["+1/+1"]).toBe(1);
+    expect(hasKeyword(g, g.cards[ours]!, "Hexproof")).toBe(true);
+    g = act(g, "p1", { type: "passTurn" });
+    expect(hasKeyword(g, g.cards[ours]!, "Hexproof")).toBe(false);
+    expect(g.cards[ours]!.counters["+1/+1"]).toBe(1);
   });
 });
 
-describe("Suspension", () => {
-  it("Search for Tomorrow : suspendue pour {G} avec deux marqueurs, lancée gratuitement au 2e entretien", () => {
+describe("Gain de vie, sacrifices imposés, pioche", () => {
+  it("Nature's Claim : le contrôleur de la cible détruite gagne 4 points de vie", () => {
     let g = toMain(newTestGame(2));
-    let spell: string;
-    [g, spell] = inHand(g, "p1", real("Search for Tomorrow"), 0);
+    let aura: string, spell: string;
+    [g, aura] = put(g, "p2", fakeCard("Idole", { typeLine: "Artifact" }));
+    [g, spell] = inHand(g, "p1", real("Nature's Claim"), 1);
     g = mana(g, "p1", "G");
-    g = act(g, "p1", { type: "suspend", cardId: spell });
-    expect(g.cards[spell]!.zone).toBe("exile");
-    expect(g.cards[spell]!.counters["time"]).toBe(2);
-    expect(g.players.p1!.manaPool.G).toBe(0);
-    // Pas encore lançable depuis l'exil.
-    expect(refuse(g, "p1", { type: "castSpell", cardId: spell })).toBeTruthy();
-    // Premier entretien : la capacité déclenchée est sur la pile, puis un marqueur de moins.
-    g = endTurn(g, "p1");
-    g = endTurn(g, "p2");
-    expect(g.stack.length).toBe(1);
-    expect(g.cards[spell]!.counters["time"]).toBe(2);
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: aura }] });
     g = resolveAll(g);
-    expect(g.cards[spell]!.counters["time"]).toBe(1);
-    expect(g.cards[spell]!.zone).toBe("exile");
-    expect(g.cards[spell]!.castPermission).toBeUndefined();
-    // Second entretien : le dernier marqueur est retiré, une seconde capacité se déclenche et donne le lancer gratuit.
-    g = endTurn(g, "p1");
-    g = endTurn(g, "p2");
+    expect(g.cards[aura]!.zone).toBe("graveyard");
+    expect(g.players.p2!.life).toBe(44);
+    expect(g.players.p1!.life).toBe(40);
+  });
+
+  it("Putrefax : sacrifié au début de l'étape de fin de chaque tour", () => {
+    let g = toMain(newTestGame(2));
+    let putrefax: string;
+    [g, putrefax] = put(g, "p1", real("Putrefax"));
+    g = act(g, "p1", { type: "nextStep", to: "end" });
     g = resolveAll(g);
-    expect(g.cards[spell]!.counters["time"] ?? 0).toBe(0);
-    expect(g.cards[spell]!.castPermission).toMatchObject({ free: true, suspend: true, step: "upkeep" });
+    expect(g.cards[putrefax]!.zone).toBe("graveyard");
+
+    // Aussi à l'étape de fin d'un adversaire.
+    let h = toMain(newTestGame(2));
+    [h, putrefax] = put(h, "p1", real("Putrefax"));
+    h = act(h, "p1", { type: "passTurn" });
+    h = resolveAll(h);
+    expect(h.cards[putrefax]!.zone).toBe("graveyard");
+  });
+
+  it("Tribute to the Wild : chaque adversaire sacrifie, à son choix, un artefact ou un enchantement", () => {
+    let g = toMain(newTestGame(3));
+    let a1: string, a2: string, e3: string, spell: string, keep: string;
+    [g, a1] = put(g, "p2", fakeCard("Anneau", { typeLine: "Artifact" }));
+    [g, a2] = put(g, "p2", fakeCard("Coupe", { typeLine: "Artifact" }));
+    [g, e3] = put(g, "p3", fakeCard("Rite", { typeLine: "Enchantment" }));
+    [g, keep] = put(g, "p3", beast("Ours", 2, 2));
+    [g, spell] = inHand(g, "p1", real("Tribute to the Wild"), 1);
+    g = mana(g, "p1", "CG");
     g = act(g, "p1", { type: "castSpell", cardId: spell });
     g = resolveAll(g);
-    expect(g.cards[spell]!.zone).toBe("graveyard");
-    expect(g.players.p1!.manaPool).toMatchObject({ G: 0 });
+    const pending = choiceOf(g);
+    expect(pending.cardChoice!.playerId).toBe("p2");
+    expect([...pending.cardChoice!.options].sort()).toEqual([a1, a2].sort());
+    g = act(g, "p2", { type: "chooseCards", cardId: pending.instanceId, cardIds: [a2] });
+    g = resolveAll(g);
+    expect(g.cards[a2]!.zone).toBe("graveyard");
+    expect(g.cards[a1]!.zone).toBe("battlefield");
+    expect(g.cards[e3]!.zone).toBe("graveyard");
+    expect(g.cards[keep]!.zone).toBe("battlefield");
   });
 
-  it("si on ne la lance pas pendant l'entretien, elle reste exilée pour toujours", () => {
+  it("Rot Wolf : quand une créature qu'il a blessée ce tour-ci meurt, son contrôleur peut piocher", () => {
     let g = toMain(newTestGame(2));
-    let spell: string;
-    [g, spell] = inHand(g, "p1", real("Search for Tomorrow"), 0);
-    g = mana(g, "p1", "G");
-    g = act(g, "p1", { type: "suspend", cardId: spell });
-    for (let i = 0; i < 2; i++) {
-      g = endTurn(g, "p1");
-      g = endTurn(g, "p2");
-      g = resolveAll(g);
-    }
-    g = toMain(g);
-    expect(refuse(g, "p1", { type: "castSpell", cardId: spell })).toBeTruthy();
-    expect(g.cards[spell]!.zone).toBe("exile");
-    g = endTurn(g, "p1");
-    g = endTurn(g, "p2");
+    let wolf: string, blocker: string;
+    [g, wolf] = put(g, "p1", real("Rot Wolf"));
+    [g, blocker] = put(g, "p2", beast("Ours", 1, 2));
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: wolf, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "main2" });
+    g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: blocker, attackerId: wolf }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
     g = resolveAll(g);
-    expect(g.cards[spell]!.counters["time"] ?? 0).toBe(0);
-    expect(g.cards[spell]!.zone).toBe("exile");
+    expect(g.cards[blocker]!.zone).toBe("graveyard");
+    const trigger = g.stack.at(-1)!;
+    expect(g.cards[trigger]!.ability?.awaitingDecision).toBe(true);
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger, accept: true });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
   });
 
-  it("la suspension demande le bon moment et le bon coût", () => {
+  it("Rot Wolf : une créature qu'il n'a pas blessée ne fait rien piocher", () => {
     let g = toMain(newTestGame(2));
-    let spell: string, b: string;
-    [g, spell] = inHand(g, "p1", real("Search for Tomorrow"), 0);
-    expect(refuse(g, "p1", { type: "suspend", cardId: spell })).toMatch(/mana/i);
-    [g, b] = inHand(g, "p1", bear(), 1);
-    g = mana(g, "p1", "G");
-    expect(refuse(g, "p1", { type: "suspend", cardId: b })).toMatch(/suspension/i);
-    g = act(g, "p1", { type: "nextStep", to: "beginCombat" });
-    expect(refuse(g, "p1", { type: "suspend", cardId: spell })).toBeTruthy();
-  });
-
-  it("une créature lancée par suspension a la célérité", () => {
-    let g = toMain(newTestGame(2));
-    let c: string;
-    const rhox = fakeCard("Rift Bolt Guy", { typeLine: "Creature — Elemental", power: "3", toughness: "3", manaCost: "{2}{R}", colors: ["R"], oracleText: "Suspend 1—{R}" });
-    [g, c] = inHand(g, "p1", rhox, 0);
-    g = mana(g, "p1", "R");
-    g = act(g, "p1", { type: "suspend", cardId: c });
-    g = endTurn(g, "p1");
-    g = endTurn(g, "p2");
+    let victim: string;
+    [g] = put(g, "p1", real("Rot Wolf"));
+    [g, victim] = put(g, "p2", beast("Ours", 2, 2));
+    g = act(g, "p1", { type: "moveCard", cardId: victim, to: "graveyard", force: true });
     g = resolveAll(g);
-    g = act(g, "p1", { type: "castSpell", cardId: c });
-    g = resolveAll(g);
-    expect(g.cards[c]!.zone).toBe("battlefield");
-    expect(hasKeyword(g, g.cards[c]!, "Haste")).toBe(true);
-    expect(canAttack(g, g.cards[c]!)).toBe(true);
-  });
-});
-
-describe("Morph à coût simple autre que du mana", () => {
-  const cutthroat = fakeCard("Zombie Cutthroat", { typeLine: "Creature — Zombie", power: "2", toughness: "2", manaCost: "{3}{B}", colors: ["B"], oracleText: "Morph—Pay 5 life (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen ~ is turned face up, draw a card." });
-  const raider = fakeCard("Gathan Raider", { typeLine: "Creature — Human Wizard", power: "3", toughness: "3", manaCost: "{3}{R}", colors: ["R"], oracleText: "Hellbent — ~ gets +2/+2 as long as you have no cards in hand.\nMorph—Discard a card (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)" });
-
-  it("Morph—Pay 5 life : paie les PV, pas de marqueur sans mégamorphe", () => {
-    let g = toMain(newTestGame(2));
-    let c: string;
-    [g, c] = inHand(g, "p1", cutthroat, 0);
-    g = mana(g, "p1", "BBB");
-    g = act(g, "p1", { type: "castMorph", cardId: c });
-    g = resolveAll(g);
-    const life = g.players.p1!.life;
-    g = act(g, "p1", { type: "turnFaceUp", cardId: c });
-    expect(g.players.p1!.life).toBe(life - 5);
-    expect(g.cards[c]!.faceDown).toBe(false);
-    expect(g.cards[c]!.counters["+1/+1"] ?? 0).toBe(0);
-  });
-
-  it("Morph—Discard a card : demande la carte à défausser", () => {
-    let g = toMain(newTestGame(2));
-    let c: string, other: string;
-    [g, c] = inHand(g, "p1", raider, 0);
-    g = mana(g, "p1", "BBB");
-    g = act(g, "p1", { type: "castMorph", cardId: c });
-    g = resolveAll(g);
-    other = g.players.p1!.zones.hand[0]!;
-    expect(refuse(g, "p1", { type: "turnFaceUp", cardId: c })).toMatch(/défausser/);
-    g = act(g, "p1", { type: "turnFaceUp", cardId: c, choice: other });
-    expect(g.cards[other]!.zone).toBe("graveyard");
-    expect(g.cards[c]!.faceDown).toBe(false);
-  });
-});
-
-describe("Mégamorphe et Deathmist Raptor", () => {
-  it("se lance face cachée pour {3}, est une 2/2 sans nom, et se retourne pour {4}{G} avec un marqueur", () => {
-    let g = toMain(newTestGame(2));
-    let raptor: string;
-    [g, raptor] = inHand(g, "p1", real("Deathmist Raptor"), 0);
-    g = mana(g, "p1", "GGG");
-    g = act(g, "p1", { type: "castMorph", cardId: raptor });
-    expect(g.cards[raptor]!.faceDown).toBe(true);
-    g = resolveAll(g);
-    const c = g.cards[raptor]!;
-    expect(c.zone).toBe("battlefield");
-    expect(c.faceDown).toBe(true);
-    expect(creatureStats(g, c)).toEqual({ power: 2, toughness: 2 });
-    expect(hasKeyword(g, c, "Deathtouch")).toBe(false);
-    // L'adversaire ne voit pas la carte.
-    expect(refuse(g, "p2", { type: "turnFaceUp", cardId: raptor })).toBeTruthy();
-    g = mana(g, "p1", "GGGGG");
-    g = act(g, "p1", { type: "turnFaceUp", cardId: raptor });
-    expect(g.cards[raptor]!.faceDown).toBe(false);
-    expect(g.cards[raptor]!.counters["+1/+1"]).toBe(1);
-    expect(creatureStats(g, g.cards[raptor]!)).toEqual({ power: 4, toughness: 4 });
-    expect(hasKeyword(g, g.cards[raptor]!, "Deathtouch")).toBe(true);
-  });
-
-  it("retourner une créature face visible coûte son coût de morph", () => {
-    let g = toMain(newTestGame(2));
-    let raptor: string;
-    [g, raptor] = inHand(g, "p1", real("Deathmist Raptor"), 0);
-    g = mana(g, "p1", "GGG");
-    g = act(g, "p1", { type: "castMorph", cardId: raptor });
-    g = resolveAll(g);
-    g = mana(g, "p1", "GG");
-    expect(refuse(g, "p1", { type: "turnFaceUp", cardId: raptor })).toMatch(/mana/i);
-  });
-
-  it("Deathmist Raptor revient du cimetière quand un permanent est retourné face visible, face visible ou cachée", () => {
-    for (const faceDown of [false, true]) {
-      let g = toMain(newTestGame(2));
-      let morph: string, raptor: string, dead: string;
-      [g, morph] = inHand(g, "p1", real("Deathmist Raptor"), 0);
-      g = mana(g, "p1", "GGG");
-      g = act(g, "p1", { type: "castMorph", cardId: morph });
-      g = resolveAll(g);
-      [g, raptor] = toGraveyard(g, "p1", real("Deathmist Raptor"), 0);
-      // Deux exemplaires distincts : le second est dans le cimetière.
-      [g, dead] = [g, raptor];
-      g = mana(g, "p1", "GGGGG");
-      g = act(g, "p1", { type: "turnFaceUp", cardId: morph });
-      expect(g.stack.length).toBe(1);
-      // Le joueur choisit : la capacité attend sa réponse.
-      const waiting = untilDecision(g);
-      g = waiting.g;
-      g = act(g, "p1", { type: "decideOptional", cardId: waiting.id, accept: true, faceDown });
-      g = resolveAll(g);
-      expect(g.cards[dead]!.zone).toBe("battlefield");
-      expect(g.cards[dead]!.faceDown).toBe(faceDown);
-    }
-  });
-
-  it("Deathmist Raptor ne revient pas si on refuse", () => {
-    let g = toMain(newTestGame(2));
-    let morph: string, raptor: string;
-    [g, morph] = inHand(g, "p1", real("Deathmist Raptor"), 0);
-    g = mana(g, "p1", "GGG");
-    g = act(g, "p1", { type: "castMorph", cardId: morph });
-    g = resolveAll(g);
-    [g, raptor] = toGraveyard(g, "p1", real("Deathmist Raptor"), 0);
-    g = mana(g, "p1", "GGGGG");
-    g = act(g, "p1", { type: "turnFaceUp", cardId: morph });
-    const waiting = untilDecision(g);
-    g = waiting.g;
-    g = act(g, "p1", { type: "decideOptional", cardId: waiting.id, accept: false });
-    g = resolveAll(g);
-    expect(g.cards[raptor]!.zone).toBe("graveyard");
+    expect(g.stack).toHaveLength(0);
   });
 });
