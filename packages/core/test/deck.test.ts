@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDeckList } from "../src/deck/parse.js";
 import { resolveDeck } from "../src/deck/resolve.js";
-import { ScryfallClient, toCardData, type ScryfallCard } from "../src/deck/scryfall.js";
+import { ScryfallClient, foldName, matchesIdentifier, toCardData, type ScryfallCard } from "../src/deck/scryfall.js";
 import { deckColorIdentity, deckLegalityByMode, validateCommanderDeck } from "../src/deck/validate.js";
 import type { CardData } from "../src/types.js";
 import { fakeCard, fakeDeck } from "./helpers.js";
@@ -315,5 +315,60 @@ describe("validation Commander", () => {
     ];
     expect(deckColorIdentity(deck)).toEqual(["W", "U", "R"]);
     expect(deckColorIdentity(fakeDeck("B"))).toEqual([]);
+  });
+});
+
+describe("tolérance des noms de cartes à l'import", () => {
+  it("ignore accents, casse, apostrophes typographiques et espaces", () => {
+    expect(foldName("Khârn the Betrayer")).toBe("kharn the betrayer");
+    expect(foldName("  Dovin’s  Veto ")).toBe("dovin's veto");
+    expect(foldName("Lim-Dûl's Vault")).toBe("lim-dul's vault");
+  });
+
+  it("associe un nom sans accent, ou une seule face d'une carte double, à la bonne carte", () => {
+    const kharn = scryfallCard("Khârn the Betrayer");
+    const pathway = scryfallCard("Hengegate Pathway // Mistgate Pathway", {
+      card_faces: [
+        { name: "Hengegate Pathway", type_line: "Land" },
+        { name: "Mistgate Pathway", type_line: "Land" },
+      ],
+    });
+    expect(matchesIdentifier(kharn, { name: "Kharn the Betrayer" })).toBe(true);
+    expect(matchesIdentifier(kharn, { name: "KHÂRN THE BETRAYER" })).toBe(true);
+    expect(matchesIdentifier(pathway, { name: "Hengegate Pathway" })).toBe(true);
+    expect(matchesIdentifier(pathway, { name: "mistgate pathway" })).toBe(true);
+    // Pas de fausse correspondance : un nom proche n'est pas le même nom.
+    expect(matchesIdentifier(kharn, { name: "Kharn the Betrayers" })).toBe(false);
+    expect(matchesIdentifier(pathway, { name: "Hengegate" })).toBe(false);
+  });
+
+  it("résout « Kharn the Betrayer » et une face seule de carte double via la collection", async () => {
+    const kharn = scryfallCard("Khârn the Betrayer");
+    const pathway = scryfallCard("Hengegate Pathway // Mistgate Pathway", {
+      card_faces: [
+        { name: "Hengegate Pathway", type_line: "Land" },
+        { name: "Mistgate Pathway", type_line: "Land" },
+      ],
+    });
+    const sol = scryfallCard("Sol Ring");
+    // Comme le vrai Scryfall : la collection accepte les noms sans accent et les faces seules.
+    const fetch = async (url: string, init?: RequestInit) => {
+      if (!url.endsWith("/cards/collection")) return new Response("{}", { status: 404 });
+      const { identifiers } = JSON.parse(String(init?.body)) as { identifiers: { name: string }[] };
+      const data = identifiers.flatMap((id) => {
+        const card = [kharn, pathway, sol].find((c) => matchesIdentifier(c, id));
+        return card ? [card] : [];
+      });
+      return new Response(JSON.stringify({ data, not_found: [] }));
+    };
+    const client = new ScryfallClient({ fetch, delayMs: 0 });
+    const parsed = parseDeckList("1 Sol Ring\n1 Kharn the Betrayer\n1 Hengegate Pathway");
+    const { deck, unresolved } = await resolveDeck(parsed, client);
+    expect(unresolved).toEqual([]);
+    expect(deck.cards.map((c) => c.card.name).sort()).toEqual([
+      "Hengegate Pathway // Mistgate Pathway",
+      "Sol Ring",
+      "Khârn the Betrayer",
+    ].sort());
   });
 });
