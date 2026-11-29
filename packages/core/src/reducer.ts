@@ -717,7 +717,6 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const payment = payMana(g, actor, "{3}", 0, -reductions.generic, card.instanceId, "lancer une carte face cachée", { typeLine: "Creature", oracleText: "" }, payWith);
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
     actor.castNames = [...(actor.castNames ?? []), ""];
-    if (g.pendingCast?.cardId === cardId) delete g.pendingCast;
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
     cast.castFromHand = true;
     cast.faceDown = true;
