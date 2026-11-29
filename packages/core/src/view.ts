@@ -1,5 +1,6 @@
 import { characteristics } from "./layers.js";
-import { cardTypeLine, noLoseAtZeroLife } from "./statics.js";
+import { creatureStats } from "./combat.js";
+import { cardTypeLine, morphInfo, noLoseAtZeroLife } from "./statics.js";
 import { evaluateOutcome, type Outcome } from "./modes.js";
 import { canSee, handSizeDiscards } from "./reducer.js";
 import {
@@ -35,6 +36,10 @@ export interface HiddenCardView {
   counters: Record<string, number>;
   attachedTo?: CardInstanceId;
   damage?: number;
+  /** Créature face cachée sur le champ de bataille : sa force et son endurance sont publiques (2/2 de base, 708.2). */
+  faceDownStats?: { power: number; toughness: number };
+  /** Face cachée par déguisement : la parade {2} est publique (702.168), donc on l'affiche comme la carte de rappel « Une créature mystérieuse ». */
+  disguise?: true;
 }
 
 export type CardView = VisibleCardView | HiddenCardView;
@@ -113,6 +118,10 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
       counters: { ...card.counters },
     };
     if (card.damage) hidden.damage = card.damage;
+    if (card.faceDown && card.zone === "battlefield") {
+      hidden.faceDownStats = creatureStats(g, card);
+      if (morphInfo(g.cardData[card.cardId], card.faceIndex)?.disguise) hidden.disguise = true;
+    }
     if (card.attachedTo) hidden.attachedTo = card.attachedTo;
     return hidden;
   };
