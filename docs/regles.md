@@ -77,7 +77,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 508.1 déclaration, engager, vigilance, taxes d'attaque | R | `red.declareAttackers` | | |
 | 508.1b attaquer un planeswalker ou une bataille | A | `combat.attackers` : `Record<id, PlayerId>` | seulement des joueurs ; fil « flèches d'attaque » (PR #168) en cours | #173 |
 | 508.1d obligations d'attaquer (goad) | P | `goadedBy` | | |
-| 509.1b restrictions de blocage | P | `red.declareBlockers` (~l. 440-480) | **vérifie Flying/Reach et « ne peut pas être bloqué » seulement ; Fear, Skulk et protection sont dans `combat.canBlock` mais non appliqués à la déclaration** | #172 |
+| 509.1b restrictions de blocage | R | `combat.blockRestriction` (appelée par `red.declareBlockers`, `canBlock`, bot) | vol/portée, imblocable, peur, intimidation, rôder, cavalerie, ombre, marcheurs de terrain, protection (couleurs, « creatures », « everything », monocolored/multicolored, sous-type). Absent : « can block only creatures with flying », protection de la couleur choisie | #172 |
 | 509.1b menace | R | `declareBlockers` | | |
 | 509.1c obligations de blocage | A | | | |
 | 510.1 répartition des blessures par l'attaquant | P | `red.dealCombatDamage` | règle actuelle (pas d'ordre des bloqueurs) : l'attaquant répartit librement ; le moteur assigne dans l'ordre d'entrée des bloqueurs, létal puis reste au dernier, **sans choix** | #173 |
