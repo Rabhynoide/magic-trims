@@ -40,6 +40,8 @@ export type TriggerEvent =
   | { type: "blocks"; cardId: CardInstanceId }
   /** Une créature attaquante devient bloquée (509.1h) : « Whenever ~ becomes blocked ». */
   | { type: "blocked"; cardId: CardInstanceId }
+  /** Une créature est déclarée bloqueur de `cardId` : « becomes blocked by a creature » (509.3d), une fois par bloqueur. */
+  | { type: "blockedBy"; cardId: CardInstanceId; blockerId: CardInstanceId }
   | { type: "exploits"; cardId: CardInstanceId }
   /** Un permanent est sacrifié (Ashling). */
   | { type: "sacrificed"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; typeLine: string }
@@ -129,6 +131,8 @@ export type TriggerCondition =
   | { on: "combat"; attacks: boolean; blocks: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch"; attached?: boolean; keyword?: string }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked" }
+  /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
+  | { on: "becomesBlockedBy" }
   /**
    * Une fois par déclaration des attaquants : « Whenever you attack » ; « Whenever an opponent attacks you
    * with two or more creatures » (`defender`, `min`).
@@ -469,7 +473,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (filter) return { on: "cast", whose: whose(m[1]!)!, ...filter };
   }
   if ((m = /^(you|an opponent|a player) plays? a legendary land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)!, legendary: true };
-  if (/^~ becomes blocked$/i.test(t)) return { on: "becomesBlocked" };
+  if (/^~ becomes blocked(?: by one or more creatures)?$/i.test(t)) return { on: "becomesBlocked" };
+  if (/^~ becomes blocked by an? (?:creature|[a-z]+ creature)$/i.test(t) && /by a creature$/i.test(t)) return { on: "becomesBlockedBy" };
   // Rot Wolf : « a creature dealt damage by ~ this turn dies ».
   if (/^a creature dealt damage by ~ this turn dies$/i.test(t)) return { on: "dies", self: false, others: true, whose: "any", damagedBySelf: true };
   if ((m = /^~ (attacks|blocks|attacks or blocks)$/i.exec(t))) {
@@ -1160,6 +1165,8 @@ export function conditionMatches(
       return c.anyCreature ? true : event.cardId === source.instanceId;
     case "blocked":
       return c.on === "becomesBlocked" && event.cardId === source.instanceId;
+    case "blockedBy":
+      return c.on === "becomesBlockedBy" && event.cardId === source.instanceId;
     case "attackDeclared": {
       if (c.on !== "attack" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (c.commander && !Object.keys(event.attackers).some((id) => g.cards[id]?.isCommander && g.cards[id]!.ownerId === source.controllerId)) return false;
