@@ -221,3 +221,63 @@ describe("Sower of Discord", () => {
     expect(g.players.p1!.life).toBe(l1 - 3);
   });
 });
+
+describe("Opposition Agent", () => {
+  it("est entièrement géré", () => {
+    expect(cardSupport(real("Opposition Agent") as never).level).toBe("full");
+  });
+  it("l'adversaire qui cherche : son adversaire choisit, la carte est exilée et jouable avec du mana de toute couleur", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Opposition Agent"));
+    g = resolveAll(g);
+    // p2 (hors de son tour) lance un tuteur : on passe la main à p2 en lui donnant la priorité de son propre tour.
+    g = endTurn(g, "p1");
+    g = resolveAll(g);
+    g = act(g, "p2", { type: "nextStep", to: "main1" });
+    const target = g.players.p2!.zones.library[0]!;
+    setData(g, target, { ...BEAR("Trouvaille"), manaCost: "{1}{G}", manaValue: 2 });
+    let tutor: string;
+    [g, tutor] = inHand(g, "p2", { ...BEAR("Tuteur"), typeLine: "Sorcery", manaCost: "{1}", manaValue: 1, oracleText: "Search your library for a creature card, reveal it, put it into your hand, then shuffle.", power: undefined, toughness: undefined } as never, 0);
+    g = mana(g, "p2", "C");
+    g = act(g, "p2", { type: "castSpell", cardId: tutor });
+    g = act(g, "p2", { type: "passPriority" });
+    g = act(g, "p1", { type: "passPriority" });
+    const top = g.stack.find((id) => g.cards[id]!.cardChoice);
+    expect(top).toBeDefined();
+    const choice = g.cards[top!]!.cardChoice!;
+    expect(choice.playerId).toBe("p1");
+    // p2 ne peut pas répondre : c'est p1 qui choisit.
+    g = act(g, "p1", { type: "chooseCards", cardId: top!, cardIds: [choice.options[0]!] });
+    g = resolveAll(g);
+    const exiled = g.players.p2!.zones.exile.map((id) => g.cards[id]!).find((c) => c.castPermission?.anyColor);
+    expect(exiled).toBeDefined();
+    expect(exiled!.castPermission!.caster).toBe("p1");
+    expect(g.players.p2!.zones.hand.some((id) => g.cardData[g.cards[id]!.cardId]?.name === g.cardData[exiled!.cardId]?.name)).toBe(false);
+  });
+  it("son contrôleur la lance en dépensant du mana noir pour {G}", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Opposition Agent"));
+    g = resolveAll(g);
+    g = endTurn(g, "p1");
+    g = resolveAll(g);
+    g = act(g, "p2", { type: "nextStep", to: "main1" });
+    const target = g.players.p2!.zones.library[0]!;
+    setData(g, target, { ...BEAR("Trouvaille"), manaCost: "{1}{G}", manaValue: 2 });
+    let tutor: string;
+    [g, tutor] = inHand(g, "p2", { ...BEAR("Tuteur"), typeLine: "Sorcery", manaCost: "{1}", manaValue: 1, oracleText: "Search your library for a creature card, reveal it, put it into your hand, then shuffle.", power: undefined, toughness: undefined } as never, 0);
+    g = mana(g, "p2", "C");
+    g = act(g, "p2", { type: "castSpell", cardId: tutor });
+    g = act(g, "p2", { type: "passPriority" });
+    g = act(g, "p1", { type: "passPriority" });
+    const top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [g.cards[top]!.cardChoice!.options[0]!] });
+    g = resolveAll(g);
+    const exiled = g.players.p2!.zones.exile.map((id) => g.cards[id]!).find((c) => c.castPermission?.anyColor)!;
+    g = endTurn(g, "p2");
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "nextStep", to: "main1" });
+    g = mana(g, "p1", "BB");
+    g = act(g, "p1", { type: "castSpell", cardId: exiled.instanceId });
+    expect(g.cards[exiled.instanceId]!.zone).toBe("stack");
+  });
+});

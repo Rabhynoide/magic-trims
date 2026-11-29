@@ -89,6 +89,7 @@ import {
   type EvokeCost,
   chooseTypeOf,
   choosePlayersOf,
+  searchHijacker,
   chooseOptionsOf,
   foretellCost,
   colorsAmongPermanents,
@@ -897,7 +898,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const improvised = improviseCards(g, actor, card, faceData?.oracleText ?? data.oracleText, improvise ?? [], paidCost, xValue);
     for (const c of improvised) tapCard(g, c);
     if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
-    const payment = payMana(g, actor, paidCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
+    // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
+    const payableCost = permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
     if (lifeX > 0) payLife(g, actor, lifeX);
     if (alternative && effects?.alternativeLife) {
       payLife(g, actor, effects.alternativeLife);
@@ -3587,6 +3590,15 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           if (!c || c.zone !== "library") continue;
           const name = cardName(g, c);
           const owner = g.players[c.ownerId]!;
+          if (source.searchedBy && c.ownerId === source.searchedBy && g.settings.enforceRules) {
+            // Opposition Agent : le joueur contrôlé exile chaque carte qu'il trouve ; son contrôleur peut la jouer (mana de toute couleur).
+            const boss = searchHijacker(g, source.searchedBy) ?? caster.id;
+            const exiled = moveCardTo(g, id, "exile", "top");
+            addRevealed(exiled, g.turnOrder);
+            exiled.castPermission = { free: false, turn: g.turn.number, lasting: true, ignoreTiming: false, lands: true, anyColor: true, caster: boss, reason: "Opposition Agent" };
+            log(g, null, `${g.players[boss]!.name} contrôle ${g.players[source.searchedBy]!.name} pendant sa recherche : ${name} est exilée, ${g.players[boss]!.name} peut la jouer en dépensant du mana comme s'il était de n'importe quelle couleur.`);
+            continue;
+          }
           if (effect.to === "libraryTop") {
             // Vampiric Tutor : on mélange la bibliothèque, puis la carte trouvée est mise dessus (701.19 : mélanger, puis la mettre sur le dessus).
             const rest = owner.zones.library.filter((x) => x !== id);
@@ -5490,7 +5502,11 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      options = (libraryOwner ?? chooser).zones.library.filter((id) => typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && (!effect.legendary || isLegendary(id)) && mvOk(id));
+      // Opposition Agent : un adversaire contrôle le joueur pendant sa recherche (il fait tous les choix) ; les cartes trouvées sont exilées.
+      const searcher = chooser;
+      const hijacker = g.settings.enforceRules && !libraryOwner ? searchHijacker(g, searcher.id) : undefined;
+      if (hijacker) chooser = g.players[hijacker]!;
+      options = (libraryOwner ?? searcher).zones.library.filter((id) => typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && (!effect.legendary || isLegendary(id)) && mvOk(id));
       const what = [
         effect.basic ? "terrain de base" : [effect.legendary ? "légendaire" : "", effect.types.join(", ")].filter(Boolean).join(" "),
         mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : "au plus"} ${bound}` : "",
@@ -5500,6 +5516,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const n = effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1);
       label = `Choisis ${n > 1 ? `jusqu'à ${n} cartes` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
       for (const id of options) addRevealed(g.cards[id]!, [chooser.id]);
+      if (hijacker) card.searchedBy = searcher.id;
     } else {
       const who = effect.who;
       const playerId = typeof who === "object" && "target" in who && legal[who.target] && targets[who.target]?.kind === "player" ? targets[who.target]!.id : undefined;

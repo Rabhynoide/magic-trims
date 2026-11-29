@@ -302,6 +302,8 @@ export interface CardInstance {
     /** Suspension : lancé quand le dernier marqueur de temps est retiré (il gagne la célérité s'il arrive comme créature). */
     suspend?: boolean;
     whileOnStack?: CardInstanceId;
+    /** Opposition Agent : le mana peut être dépensé comme s'il était de n'importe quelle couleur pour la lancer. */
+    anyColor?: boolean;
     reason: string;
     /** Les terrains aussi peuvent être joués ainsi (« You may play this card from your graveyard », Kethis). */
     lands?: boolean;
@@ -358,6 +360,8 @@ export interface CardInstance {
   chosenType?: string;
   /** Sower of Discord : les joueurs choisis en arrivant. */
   chosenPlayers?: PlayerId[];
+  /** Opposition Agent : le joueur dont la recherche de ce sort ou de cette capacité est contrôlée. */
+  searchedBy?: PlayerId;
   /** Sort ou capacité sur la pile qui commence par un regard : `done` une fois les cartes rangées. */
   scry?: { count: number; done?: boolean };
   /**

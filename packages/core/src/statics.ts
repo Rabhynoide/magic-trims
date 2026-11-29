@@ -20,6 +20,8 @@ export type StaticAbility =
   | { kind: "opponentsCantGainLife" }
   /** Bloodletter of Aclazotz : « If an opponent would lose life during your turn, they lose twice that much life instead. » (614.1) */
   | { kind: "opponentsLoseDoubleLife" }
+  /** Opposition Agent : vous contrôlez vos adversaires pendant leurs recherches ; ils exilent les cartes trouvées (jouables par vous, mana de toute couleur). */
+  | { kind: "searchHijack" }
   /**
    * « This creature can't block. », « ~ can't attack or block » (appliqué par le combat). `unless` : Bast, « ~ can't
    * attack or block unless you control three or more creatures ». Sans `attack` ni `block` : une phrase sans effet
@@ -635,6 +637,8 @@ export function parseStaticLine(line: string): StaticAbility | null {
     return { kind: "attackTax", amount: parseInt(m[1]!, 10) };
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
+  if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
+  if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
   if (/^if an opponent would lose life during your turn, they lose twice that much life instead$/i.test(l)) return { kind: "opponentsLoseDoubleLife" };
   if (/^if a source would deal damage to you, it deals double that damage to you instead$/i.test(l)) return { kind: "doubleDamage", self: false };
   if (/^if a source would deal damage to ~, it deals double that damage to ~ instead$/i.test(l)) return { kind: "doubleDamage", self: true };
@@ -1313,6 +1317,18 @@ export function lifeLossMultiplier(g: GameState, playerId: PlayerId): number {
     for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "opponentsLoseDoubleLife") n *= 2;
   }
   return n;
+}
+
+/** Opposition Agent : le joueur qui contrôle `searcherId` pendant sa recherche (un adversaire qui contrôle l'Agent), s'il y en a un. */
+export function searchHijacker(g: GameState, searcherId: PlayerId): PlayerId | undefined {
+  for (const pid of g.turnOrder) {
+    if (pid === searcherId || g.players[pid]!.hasConceded || areTeammates(g, pid, searcherId)) continue;
+    for (const id of g.players[pid]!.zones.battlefield) {
+      const c = g.cards[id]!;
+      if (!c.faceDown && staticsOf(g, c).some((s) => s.kind === "searchHijack")) return pid;
+    }
+  }
+  return undefined;
 }
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
