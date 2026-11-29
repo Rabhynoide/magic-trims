@@ -476,6 +476,10 @@ type EffectBase =
   | { type: "copyEventCard"; haste?: boolean; endStepUnless?: string; sacrificeAtEnd?: boolean; except?: CopyExcept }
   /** Paradox Haze : « that player gets an additional upkeep step after this step ». */
   | { type: "extraUpkeep" }
+  /** Time Warp : « target player takes an extra turn after this one » (500.7). */
+  | { type: "extraTurn"; who: Who }
+  /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
+  | { type: "extraPhases"; phases: ("combat" | "main")[]; during: "main" | "combat" | "any" }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
   | { type: "copyToken"; player: number }
   /** Approach of the Second Sun. */
@@ -1175,6 +1179,16 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     return [{ type: "copyToken", player: target(playerTarget(m[1]!)) }];
   }
   if (/^that player gets an additional upkeep step after this step$/i.test(s)) return [{ type: "extraUpkeep" }];
+  // Tours supplémentaires (500.7) : « Take an extra turn after this one », « Target player takes an extra turn after this one ».
+  if ((m = /^(?:(you) take|(target player|target opponent|that player|each player) takes?|take) an extra turn after this one$/i.exec(s))) {
+    const who = m[2] ? (/^target/i.test(m[2]) ? { target: target(playerTarget(m[2])) } : m[2].toLowerCase() === "each player" ? "all" : "event") : "you";
+    return [{ type: "extraTurn", who: who as Who }];
+  }
+  // Phases supplémentaires (500.8) : « After this main phase, there is an additional combat phase followed by an additional main phase ».
+  if ((m = /^after this (main phase|combat phase|phase), there is an additional (combat|main) phase(?: followed by an additional (main|combat) phase)?$/i.exec(s))) {
+    const during = m[1]!.startsWith("main") ? "main" : m[1]!.startsWith("combat") ? "combat" : "any";
+    return [{ type: "extraPhases", phases: [m[2]!.toLowerCase() as "combat" | "main", ...(m[3] ? [m[3].toLowerCase() as "combat" | "main"] : [])], during }];
+  }
   // Bronze Bombshell : « that player sacrifices it. »
   if (/^that player sacrifices (?:it|~)$/i.test(s)) return [{ type: "sacrificeSelf" }];
   return null;

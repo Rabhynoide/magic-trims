@@ -507,6 +507,8 @@ export type PriorityStops = TurnStep[];
 
 export interface GameState {
   id: string;
+  /** Tours supplémentaires à venir (500.7) : le dernier créé a lieu en premier. */
+  extraTurns?: PlayerId[];
   /** Incrémenté à chaque action appliquée. */
   version: number;
   settings: GameSettings;
@@ -577,6 +579,14 @@ export interface GameState {
     /** Étapes d'entretien supplémentaires à venir (Paradox Haze), et entretiens déjà commencés ce tour. */
     extraUpkeeps?: number;
     upkeeps?: number;
+    /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */
+    extraPhases?: ("combat" | "main")[];
+    /** Étape normale à reprendre quand les phases supplémentaires sont finies. */
+    resumeStep?: TurnStep;
+    /** Joueur dont c'est le tour « normal » (un tour supplémentaire ne change pas l'ordre du tour, 500.7). */
+    baseActiveId?: PlayerId;
+    /** Une capacité s'est déclenchée pendant le nettoyage : une nouvelle étape de nettoyage aura lieu (514.3a). */
+    cleanupAgain?: boolean;
   };
   /** État du générateur aléatoire (mélanges), pour des parties rejouables. */
   rngState: number;
