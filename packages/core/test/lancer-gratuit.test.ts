@@ -61,3 +61,22 @@ describe("Lancer gratuit pendant la résolution (608.2g)", () => {
     void endTurn;
   });
 });
+
+describe("Rebond (702.88a)", () => {
+  it("renoncer laisse la carte exilée pour toujours", () => {
+    let g = newTestGame(2);
+    const id = g.players.p1!.zones.library[0]!;
+    g.players.p1!.zones.library.shift();
+    g.cards[id]!.zone = "exile";
+    g.players.p1!.zones.exile.push(id);
+    g.cards[id]!.rebound = "p1";
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    expect(g.turn.activePlayerId).toBe("p1");
+    expect(g.pendingCast).toMatchObject({ cardId: id, declined: "stay" });
+    g = act(g, "p1", { type: "declineCast", cardId: id });
+    expect(g.cards[id]!.zone).toBe("exile");
+    expect(g.cards[id]!.castPermission).toBeUndefined();
+    expect(g.pendingCast).toBeUndefined();
+  });
+});
