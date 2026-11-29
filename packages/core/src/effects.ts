@@ -332,7 +332,12 @@ type EffectBase =
   /** « you become the monarch », « target opponent becomes the monarch » (règle 724). */
   | { type: "monarch"; who: "you" | { target: number } }
   /** The Eternal Wanderer −4 : chaque joueur garde la créature choisie et sacrifie les autres. */
-  | { type: "keepOnePerPlayer" }
+  /** The Eternal Wanderer : une créature par joueur ; Tragic Arrogance : un artefact, une créature, un enchantement et un planeswalker par joueur (`types`), puis on sacrifie tous les autres permanents non-terrain (`allNonland`). */
+  | { type: "keepOnePerPlayer"; types?: string[]; allNonland?: boolean }
+  /** Alicia Masters : chaque joueur reprend le contrôle des créatures dont il est propriétaire. */
+  | { type: "returnControlAll" }
+  /** Ultimate Nullification : le sort lui-même va au fond de la bibliothèque de son propriétaire au lieu du cimetière. */
+  | { type: "selfToLibraryBottom" }
   | { type: "exileAll"; filter: PermanentFilter }
   /** Mise hors phase (règle 702.26) : « target creature phases out », « All permanents you control phase out ». */
   | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean }
@@ -1171,6 +1176,11 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
+  // Ultimate Nullification : « Exile all creatures and graveyards. » ; le sort va ensuite au fond de la bibliothèque.
+  if (/^exile all creatures and graveyards$/i.test(s)) return [{ type: "exileAll", filter: { types: ["creature"], notTypes: [] } }, { type: "exileGraveyards" }];
+  if (/^put ~ on the bottom of its owner's library$/i.test(s)) return [{ type: "selfToLibraryBottom" }];
+  // Alicia Masters : « each player gains control of all creatures they own ».
+  if (/^each player gains control of all creatures they own$/i.test(s)) return [{ type: "returnControlAll" }];
   if (/^exile target (player|opponent)'s graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: { target: target(playerTarget(s.split(" ")[2]!)) } }];
   // Jeska's Will : « Exile the top three cards of your library. You may play them this turn. »
   if ((m = new RegExp(`^exile the top ${NUM} cards? of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
@@ -1828,6 +1838,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let revealing: Extract<Effect, { type: "shuffleIntoLibrary" }> | null = null;
   let approach = false;
   let keepOne = false;
+  let keepAll = false;
   // Torment of Hailfire : la phrase « Repeat the following process X times » s'applique à la suivante.
   let repeatProcessX = false;
   // Les phrases qui complètent un effet déjà lu (Living Death, Cavalier of Thorns, Tyrant of Discord).
@@ -2465,6 +2476,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (/^for each player, choose a creature that player controls$/i.test(s)) {
       keepOne = true;
+      continue;
+    }
+    // Tragic Arrogance : un artefact, une créature, un enchantement et un planeswalker par joueur, choisis par le lanceur ; les autres permanents non-terrain sont sacrifiés.
+    if (/^for each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker$/i.test(s)) {
+      keepAll = true;
+      continue;
+    }
+    if (keepAll && /^then each player sacrifices all other nonland permanents they control$/i.test(s)) {
+      result.effects.push({ type: "keepOnePerPlayer", types: ["artifact", "creature", "enchantment", "planeswalker"], allNonland: true });
+      keepAll = false;
       continue;
     }
     if (keepOne && /^each player sacrifices all creatures they control not chosen this way$/i.test(s)) {

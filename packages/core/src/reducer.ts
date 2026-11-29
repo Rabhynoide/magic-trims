@@ -1349,7 +1349,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (!types(chosen[0]!).some((t) => chosen.every((id) => types(id).includes(t)))) throw new ActionError("Les terrains choisis doivent partager un type de terrain.");
     }
     if (pending.perPlayer && new Set(chosen.map((id) => g.cards[id]!.controllerId)).size !== chosen.length) {
-      throw new ActionError("Choisis une seule créature par joueur.");
+      throw new ActionError("Choisis une seule créature (ou un seul permanent) par joueur.");
     }
     card.choices = { ...(card.choices ?? {}), [pending.index]: chosen };
     delete card.cardChoice;
@@ -3905,11 +3905,30 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         break;
       }
       case "keepOnePerPlayer": {
-        const kept = new Set(source.choices?.[effects.indexOf(effect)] ?? []);
+        const types = effect.types ?? ["creature"];
+        const index = effects.indexOf(effect);
+        const kept = new Set(types.flatMap((_, ti) => source.choices?.[keepKey(index, ti)] ?? []));
         for (const p of g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded)) {
-          const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && !kept.has(c.instanceId));
+          const doomed = p.zones.battlefield
+            .map((id) => g.cards[id]!)
+            .filter((c) => (effect.allNonland ? !/\bLand\b/.test(currentTypeLine(g, c)) : isCreature(g, c)) && !kept.has(c.instanceId));
           for (const c of doomed) sacrificePermanent(g, c);
           if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, c)).join(", ")}.`);
+        }
+        break;
+      }
+      case "returnControlAll": {
+        for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
+          if (c.controllerId !== c.ownerId && !g.players[c.ownerId]?.hasConceded) giveControl(g, c, c.ownerId);
+        }
+        log(g, null, "Chaque joueur reprend le contrôle des créatures dont il est propriétaire.");
+        break;
+      }
+      case "selfToLibraryBottom": {
+        if (source.zone === "stack" && !source.ability) {
+          const owner = g.players[source.ownerId]!;
+          moveCardTo(g, source.instanceId, "library", "bottom");
+          log(g, null, `${cardName(g, source)} va au fond de la bibliothèque de ${owner.name}.`);
         }
         break;
       }
@@ -5169,6 +5188,8 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
+/** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
+const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
 
 const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
 
@@ -5347,18 +5368,31 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     if (card.choices?.[index]) continue;
     // The Eternal Wanderer −4 : une créature par joueur, choisie par le contrôleur de la capacité.
     if (effect.type === "keepOnePerPlayer") {
-      const options = g.turnOrder
-        .map((id) => g.players[id]!)
-        .filter((p) => !p.hasConceded)
-        .flatMap((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)));
-      const owners = new Set(options.map((id) => g.cards[id]!.controllerId));
-      if (options.length === owners.size) {
-        card.choices = { ...(card.choices ?? {}), [index]: options };
-        continue;
+      const types = effect.types ?? ["creature"];
+      const already = new Set<CardInstanceId>();
+      for (const [ti, type] of types.entries()) {
+        const key = keepKey(index, ti);
+        if (card.choices?.[key]) {
+          for (const id of card.choices[key]!) already.add(id);
+          continue;
+        }
+        const options = g.turnOrder
+          .map((id) => g.players[id]!)
+          .filter((p) => !p.hasConceded)
+          .flatMap((p) => p.zones.battlefield)
+          .filter((id) => !already.has(id) && (type === "creature" ? isCreature(g, g.cards[id]!) : new RegExp(`\\b${type}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))));
+        const owners = new Set(options.map((id) => g.cards[id]!.controllerId));
+        if (options.length === owners.size) {
+          card.choices = { ...(card.choices ?? {}), [key]: options };
+          for (const id of options) already.add(id);
+          continue;
+        }
+        const noun = { artifact: "artefact", creature: "créature", enchantment: "enchantement", planeswalker: "planeswalker" }[type] ?? type;
+        card.cardChoice = { index: key, options, min: owners.size, max: owners.size, label: `Choisis un(e) ${noun} par joueur${effect.allNonland ? " (les autres permanents non-terrain seront sacrifiés)" : " (les autres seront sacrifiées)"}`, perPlayer: true };
+        log(g, null, `${controller.name} choisit un(e) ${noun} par joueur pour ${cardName(g, card)}.`);
+        return true;
       }
-      card.cardChoice = { index, options, min: owners.size, max: owners.size, label: "Choisis une créature par joueur (les autres seront sacrifiées)", perPlayer: true };
-      log(g, null, `${controller.name} choisit une créature par joueur pour ${cardName(g, card)}.`);
-      return true;
+      continue;
     }
     // New Blood : le type de créature à remplacer se choisit à la résolution (612.2) ; les types sont proposés sous « type:<Nom> ».
     if (effect.type === "replaceCreatureType") {
