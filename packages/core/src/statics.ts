@@ -202,6 +202,10 @@ export type StaticAbility =
    * autre chose (types, force et endurance de base, mots-clés, couleurs, nom).
    */
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
+  /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
+  | { kind: "uncounterable"; noncreature: boolean }
+  /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
+  | { kind: "exileInsteadOfGraveyard" }
   | { kind: "noLegendRule"; tokensOnly: boolean; creaturesOnly?: boolean }
   /**
    * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
@@ -668,6 +672,8 @@ export function parseStaticLine(line: string): StaticAbility | null {
     if (Number.isFinite(n)) return { kind: "exileAtCounters", counter: m[2]!.toLowerCase(), count: n };
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
+  if (/^if ~ would be put into a graveyard from anywhere, exile it instead$/i.test(l)) return { kind: "exileInsteadOfGraveyard" };
+  if ((m = /^(noncreature )?spells you control can't be countered$/i.exec(l))) return { kind: "uncounterable", noncreature: !!m[1] };
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
   if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures) you control$/i.exec(l))) {
     const what = m[1]!.toLowerCase();
@@ -1111,6 +1117,19 @@ export function playerKeywords(g: GameState, playerId: PlayerId): string[] {
 /** Un permanent de ce joueur a-t-il cet effet ? */
 function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"]): boolean {
   return g.players[playerId]!.zones.battlefield.some((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === kind));
+}
+
+/** Un sort sur la pile ne peut pas être contré : son propre texte, un permanent de son contrôleur (Benevolent Geist) ou un effet du tour (Veil of Summer). */
+export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
+  const data = g.cardData[spell.cardId];
+  if (/can't be countered/i.test(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "")) return true;
+  const owner = g.players[spell.controllerId];
+  if (owner?.uncounterableTurn === g.turn.number) return true;
+  const creature = /\bCreature\b/.test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? "");
+  for (const id of owner?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "uncounterable" && (!s.noncreature || !creature)) return true;
+  }
+  return false;
 }
 
 /**

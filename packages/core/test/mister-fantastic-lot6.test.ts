@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
+import { cantBeCountered } from "../src/statics.js";
 import { abilityIndex, act, place, real, resolveAll, toMain } from "./mister-fantastic-helpers.js";
 
 const mana = (g: GameState, pool: string): GameState => {
@@ -150,5 +151,66 @@ describe("Mister Fantastic, lot 6 : copies et légendes", () => {
     g = resolveAll(g);
     expect(g.cards[a]!.tapped).toBeFalsy();
     expect(g.cards[big]!.zone).not.toBe("battlefield");
+  });
+
+  const manaFor = (g: GameState, player: string, pool: string): GameState => {
+    for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, player, { type: "adjustMana", mana: m as "B", delta: 1 });
+    return g;
+  };
+  /** p1 lance un sort non-créature ; p2 (avec le Hermit) y répond en sacrifiant le Hermit. */
+  const hermitCounters = (): { g: GameState; spell: string; hermit: string } => {
+    let g = toMain(newTestGame(2));
+    let hermit: string, spell: string;
+    [g, hermit] = place(g, real("Malevolent Hermit // Benevolent Geist"), "battlefield", "p2", 0);
+    [g, spell] = place(g, fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", oracleText: "You gain 1 life.", colors: ["R"] }), "hand", "p1", 0);
+    g = manaFor(g, "p1", "R");
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    g = act(g, "p1", { type: "passPriority" });
+    g = manaFor(g, "p2", "U");
+    const index = abilityIndex(g, hermit, /Counter target noncreature spell/);
+    g = act(g, "p2", { type: "activateAbility", cardId: hermit, index, targets: [{ kind: "card", id: spell }] });
+    return { g, spell, hermit };
+  };
+
+  it("Malevolent Hermit : le sort est contré si son contrôleur ne paie pas {3}", () => {
+    let { g, spell, hermit } = hermitCounters();
+    expect(g.cards[hermit]!.zone).not.toBe("battlefield");
+    g = resolveAll(g);
+    const w = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
+    expect(w?.cardChoice?.playerId).toBe("p1");
+    g = act(g, "p1", { type: "chooseCards", cardId: w!.instanceId, cardIds: [] });
+    g = resolveAll(g);
+    expect(g.cards[spell]!.zone).toBe("graveyard");
+    expect(g.players.p1!.life).toBe(40);
+  });
+
+  it("Malevolent Hermit : si son contrôleur paie {3}, le sort se résout ; sans le mana, le paiement est refusé", () => {
+    let { g, spell } = hermitCounters();
+    g = resolveAll(g);
+    const w = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
+    expect(() => act(g, "p1", { type: "chooseCards", cardId: w.instanceId, cardIds: [w.instanceId] })).toThrow();
+    g = manaFor(g, "p1", "RRR");
+    g = act(g, "p1", { type: "chooseCards", cardId: w.instanceId, cardIds: [w.instanceId] });
+    g = resolveAll(g);
+    expect(g.cards[spell]!.zone).toBe("graveyard");
+    // Le sort s'est résolu (il a fait gagner 1 PV) : il n'a pas été contré.
+    expect(g.players.p1!.life).toBe(41);
+  });
+
+  it("Benevolent Geist : les sorts non-créature de son contrôleur ne peuvent pas être contrés, et il est exilé au lieu d'aller au cimetière", () => {
+    let g = toMain(newTestGame(2));
+    let geist: string;
+    [g, geist] = place(g, real("Malevolent Hermit // Benevolent Geist"), "hand", "p1", 0);
+    g.cards[geist]!.faceIndex = 1;
+    g = act(g, "p1", { type: "moveCard", cardId: geist, to: "battlefield", force: true });
+    g.cards[geist]!.faceIndex = 1;
+    let spell: string;
+    [g, spell] = place(g, fakeCard("Sort", { typeLine: "Instant", manaCost: "", oracleText: "You gain 1 life." }), "hand", "p1", 0);
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    expect(cantBeCountered(g, g.cards[spell]!)).toBe(true);
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "moveCard", cardId: geist, to: "graveyard", force: true });
+    expect(g.cards[geist]!.zone).toBe("exile");
+    expect(cardSupport(real("Malevolent Hermit // Benevolent Geist")).level).toBe("full");
   });
 });

@@ -83,6 +83,7 @@ import {
   modifyDamage,
   skipsDrawStep,
   staticsOf,
+  staticsOfData,
   cardTypeLine,
   lostPrintedAbilities,
   isCreatureSubtype,
@@ -103,6 +104,7 @@ import {
   greatestCommonTypeCount,
   typeLineHasCreatureType,
   sharesCreatureType,
+  cantBeCountered,
   legendRuleApplies,
   enterAsCopyOf,
   crewCost,
@@ -1369,6 +1371,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (pending.perPlayer && new Set(chosen.map((id) => g.cards[id]!.controllerId)).size !== chosen.length) {
       throw new ActionError("Choisis une seule créature (ou un seul permanent) par joueur.");
     }
+    // « … unless its controller pays {3} » : répondre « oui » paie (un paiement impossible est refusé, la réponse reste à donner).
+    if (pending.payMana && chosen.length > 0) {
+      const paid = payMana(g, actor, pending.payMana, 0, 0, undefined, "payer ce coût");
+      log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : "rien"}.`);
+    }
     card.choices = { ...(card.choices ?? {}), [pending.index]: chosen };
     delete card.cardChoice;
     if (card.ability) resolveAbility(g, card);
@@ -1728,6 +1735,21 @@ export function moveCardTo(
   if (from === "stack" && card.exileIfLeaves && to === "graveyard") {
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
+  }
+  // Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead » (de n'importe quelle zone, pas seulement le champ de bataille).
+  if (to === "graveyard" && !card.ability && !card.isToken) {
+    const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
+    if (own.some((s) => s.kind === "exileInsteadOfGraveyard")) {
+      const selfExile: Replacement<{ to: Zone }> = {
+        id: "exil-à-la-place",
+        label: `${cardName(g, card)} : exilé(e) à la place`,
+        self: true,
+        applies: (e) => e.to === "graveyard",
+        apply: () => ({ to: "exile" }),
+        commit: () => log(g, null, `${cardName(g, card)} est exilé(e) à la place.`),
+      };
+      to = resolveReplacements({ to }, [selfExile]).event.to;
+    }
   }
   // Marqueur de finalité : un permanent qui irait au cimetière est exilé à la place (remplacement, il ne « meurt » pas).
   if (from === "battlefield" && (card.counters[FINALITY] ?? 0) > 0) {
@@ -4910,8 +4932,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = card(effect.target);
         if (!c || c.zone !== "stack") break;
         const name = cardName(g, c);
-        if (/can't be countered/i.test(g.cardData[c.cardId]?.oracleText ?? "")) {
+        if (cantBeCountered(g, c)) {
           log(g, null, `${name} ne peut pas être contré(e).`);
+          break;
+        }
+        // Malevolent Hermit : le contrôleur du sort a choisi de payer (le paiement a eu lieu en répondant).
+        if (effect.unlessPay && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
+          log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé ${effect.unlessPay}.`);
           break;
         }
         moveCardTo(g, c.instanceId, "graveyard", "top");
@@ -4923,7 +4950,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (!c || c.zone !== "stack") break;
         const name = c.ability ? `la capacité de ${c.ability.sourceName}` : cardName(g, c);
-        if (!c.ability && /can't be countered/i.test(g.cardData[c.cardId]?.oracleText ?? "")) {
+        if (!c.ability && cantBeCountered(g, c)) {
           log(g, null, `${name} ne peut pas être contré(e).`);
           break;
         }
@@ -5416,6 +5443,24 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       continue;
     }
     if (card.choices?.[index]) continue;
+    // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.
+    if (effect.type === "counter" && effect.unlessPay) {
+      const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
+      if (t && t.zone === "stack" && !t.ability && !cantBeCountered(g, t)) {
+        card.cardChoice = {
+          index,
+          options: [card.instanceId],
+          min: 0,
+          max: 1,
+          label: `Payer ${effect.unlessPay} pour que ${cardName(g, t)} ne soit pas contré(e) ?`,
+          playerId: t.controllerId,
+          confirm: true,
+          payMana: effect.unlessPay,
+        };
+        log(g, null, `${g.players[t.controllerId]!.name} peut payer ${effect.unlessPay} pour éviter que ${cardName(g, t)} soit contré(e).`);
+        return true;
+      }
+    }
     // The Eternal Wanderer −4 : une créature par joueur, choisie par le contrôleur de la capacité.
     if (effect.type === "keepOnePerPlayer") {
       const types = effect.types ?? ["creature"];

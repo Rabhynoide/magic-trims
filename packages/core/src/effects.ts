@@ -364,7 +364,8 @@ type EffectBase =
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
   /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
   | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; attacking?: boolean; exileEndOfCombat?: boolean }
-  | { type: "counter"; target: number }
+  /** `unlessPay` : « unless its controller pays {3} » (Malevolent Hermit) : son contrôleur peut payer pour éviter la contre. */
+  | { type: "counter"; target: number; unlessPay?: string }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
   | { type: "counterTriggering" }
   /** `persist` : le mana reste jusqu'à la fin du tour (Colossal Plow). */
@@ -3066,13 +3067,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}) });
-    } else if ((m = /^counter target (?:(.+) )?spell$/i.exec(s))) {
+    } else if ((m = /^counter target (?:(.+) )?spell( unless its controller pays ((?:\{[^}]+\})+))?$/i.exec(s))) {
       const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
       if (!spec) {
         result.unknown.push(sentence);
         continue;
       }
-      result.effects.push({ type: "counter", target: target({ label: spellLabel(spec), spell: spec }) });
+      result.effects.push({ type: "counter", target: target({ label: spellLabel(spec), spell: spec }), ...(m[3] ? { unlessPay: m[3] } : {}) });
     } else {
       result.unknown.push(sentence);
     }
