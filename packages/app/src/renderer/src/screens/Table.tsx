@@ -752,7 +752,14 @@ function DecisionBanner(props: { view: GameView }) {
           : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : `« ${ability.text} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`}
       </span>
       <span className="decision-buttons">
-        <button onClick={() => void accept()}>Oui</button>
+        {trigger?.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.faceChoice) ? (
+          <>
+            <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: true })}>Oui, face visible</button>
+            <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: true, faceDown: true })}>Oui, face cachée</button>
+          </>
+        ) : (
+          <button onClick={() => void accept()}>Oui</button>
+        )}
         <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: false })}>Non</button>
       </span>
     </div>
@@ -1036,16 +1043,29 @@ function ModesPanel(props: { view: GameView }) {
   const min = Math.max(1, spec.min);
   const ok = picked.length >= min && picked.length <= max;
   const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : max === 1 ? [i] : p.length < max ? [...p, i] : p));
+  // Planewide Celebration : le même mode peut être choisi plusieurs fois.
+  const count = (i: number) => picked.filter((x) => x === i).length;
+  const add = (i: number) => setPicked((p) => (p.length < max ? [...p, i] : p));
+  const remove = (i: number) => setPicked((p) => (p.includes(i) ? [...p.slice(0, p.lastIndexOf(i)), ...p.slice(p.lastIndexOf(i) + 1)] : p));
   return (
     <Modal title={`Modes de ${ability?.sourceName ?? name}`} onClose={() => {}}>
-      <p className="hint">{min === max ? `Choisis ${min} mode${min > 1 ? "s" : ""}.` : `Choisis de ${min} à ${max} modes.`}</p>
+      <p className="hint">{min === max ? `Choisis ${min} mode${min > 1 ? "s" : ""}${spec.repeat ? " (le même mode peut être choisi plusieurs fois)" : ""}.` : `Choisis de ${min} à ${max} modes.`}</p>
       <div className="modes-list">
-        {spec.list.map((mode, i) => (
-          <label key={i} className="mode-option">
-            <input type={max === 1 ? "radio" : "checkbox"} checked={picked.includes(i)} onChange={() => toggle(i)} />
-            <span>{mode.label}</span>
-          </label>
-        ))}
+        {spec.list.map((mode, i) =>
+          spec.repeat ? (
+            <div key={i} className="mode-option">
+              <button onClick={() => remove(i)} disabled={count(i) === 0}>−</button>
+              <strong>{count(i)}</strong>
+              <button onClick={() => add(i)} disabled={picked.length >= max}>+</button>
+              <span>{mode.label}</span>
+            </div>
+          ) : (
+            <label key={i} className="mode-option">
+              <input type={max === 1 ? "radio" : "checkbox"} checked={picked.includes(i)} onChange={() => toggle(i)} />
+              <span>{mode.label}</span>
+            </label>
+          ),
+        )}
       </div>
       <div className="row">
         <button className="primary" disabled={!ok} onClick={() => void act({ type: "chooseModes", cardId: choosing.instanceId!, modes: picked })}>
@@ -1066,16 +1086,29 @@ function ModesPrompt() {
   const ok = picked.length >= min && picked.length <= modes.max;
   const toggle = (i: number) =>
     setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : modes.max === 1 ? [i] : p.length < modes.max ? [...p, i] : p));
+  // Planewide Celebration : le même mode peut être choisi plusieurs fois.
+  const count = (i: number) => picked.filter((x) => x === i).length;
+  const add = (i: number) => setPicked((p) => (p.length < modes.max ? [...p, i] : p));
+  const remove = (i: number) => setPicked((p) => (p.includes(i) ? [...p.slice(0, p.lastIndexOf(i)), ...p.slice(p.lastIndexOf(i) + 1)] : p));
   return (
     <Modal title={modes.title} onClose={() => ui.closeModes(null)}>
-      <p className="hint">{min === modes.max ? `Choisis ${min} mode${min > 1 ? "s" : ""}.` : `Choisis de ${min} à ${modes.max} modes.`}</p>
+      <p className="hint">{min === modes.max ? `Choisis ${min} mode${min > 1 ? "s" : ""}${modes.repeat ? " (le même mode peut être choisi plusieurs fois)" : ""}.` : `Choisis de ${min} à ${modes.max} modes.`}</p>
       <div className="modes-list">
-        {modes.labels.map((label, i) => (
-          <label key={i} className="mode-option">
-            <input type={modes.max === 1 ? "radio" : "checkbox"} checked={picked.includes(i)} onChange={() => toggle(i)} />
-            <span>{label}</span>
-          </label>
-        ))}
+        {modes.labels.map((label, i) =>
+          modes.repeat ? (
+            <div key={i} className="mode-option">
+              <button onClick={() => remove(i)} disabled={count(i) === 0}>−</button>
+              <strong>{count(i)}</strong>
+              <button onClick={() => add(i)} disabled={picked.length >= modes.max}>+</button>
+              <span>{label}</span>
+            </div>
+          ) : (
+            <label key={i} className="mode-option">
+              <input type={modes.max === 1 ? "radio" : "checkbox"} checked={picked.includes(i)} onChange={() => toggle(i)} />
+              <span>{label}</span>
+            </label>
+          ),
+        )}
       </div>
       <div className="row">
         <button onClick={() => ui.closeModes(null)}>Annuler</button>

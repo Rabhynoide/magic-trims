@@ -27,7 +27,7 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 117.3 priorité au joueur actif, puis après lancement/résolution | R | `updatePriority`, `passPriority` | | |
 | 117.4 tous passent à la suite → résolution | R | `passPriority` | | |
 | 117.4 pile vide : tous passent → étape suivante | P | `openResponseWindow`, `priorityStops` | choix du user : l'étape avance sur action du joueur actif, les autres répondent seulement s'ils ont un arrêt ; jamais de passage auto selon la main | |
-| 601.2 lancement (ordre annonce, modes, cibles, coûts) | P | `red.castSpell` (~l. 560-740) | modes/cibles avant coûts : OK ; additional costs limités à sacrifice/PV/improvise | |
+| 601.2 lancement (ordre annonce, modes, cibles, coûts) | P | `red.castSpell` (~l. 560-740) | modes/cibles avant coûts : OK ; additional costs limités à sacrifice/PV/improvise/kicker | |
 | 601.2g/h paiement du mana par le joueur | R | `payMana` (`payWith`), `suggestPayment`, `mana.ts payFromPool`, `menus.ts chooseManaSources` | | |
 | 601.2f hausses/baisses de coût | P | `costReductions`, `selfCostReduction`, taxe | un seul nombre générique net ; pas d'ordre hausses puis baisses pour le mana coloré | |
 | 118.9 un seul coût alternatif | R | `alternative`, `evoke` | | |
@@ -36,6 +36,12 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 608.2b cible partiellement illégale | P | `legal` passé à `applySpellEffects` | OK pour les cas courants | |
 | 608.3b aura sans cible légale | R | `resolveTop` | | |
 | 707.10 copie de sort | R | `copySpellOnStack` | | |
+| 702.33 kicker (coût supplémentaire facultatif, « if it was kicked ») | P | `castSpell` (`kicked`), `kickerCost`, `entersWithCounters` (`condition: "kicked"`) | seulement un kicker en mana ; « kicked » lu pour l'arrivée avec des marqueurs ; ni multikicker ni « if kicked » dans les effets d'un sort | |
+| 702.62 suspension (action spéciale, marqueurs de temps, deux capacités déclenchées, lancer gratuit, célérité) | P | `red.suspend`, `suspendInfo`, `SUSPEND_TICK` / `SUSPEND_CAST` (`flushTriggers`), `suspendTick`, `suspendCast`, `suspendCast` sur l'instance | les deux capacités passent par la pile ; le lancer gratuit se fait juste après la résolution de la seconde, avant la fin de l'étape (comme la cascade), et non pendant sa résolution | |
+| 702.37 morph / mégamorphe (face cachée pour {3}, retournement, marqueur de mégamorphe) | P | `red.castMorph`, `red.turnFaceUp`, `morphInfo`, événement `turnedFaceUp` | coûts lus : mana, PV, défausser une carte, révéler une carte d'une couleur de sa main ; pas de morph « sacrifier » ni à plusieurs cartes ; pas de révélation de la carte face cachée en fin de partie | |
+| 702.29 cyclage, bloodrush (ligne « Bloodrush — »), canalisation : capacités activées depuis la main | R | `parseActivatedLine` (`zone: "hand"`) | ne couvre pas le cyclage à coût autre que du mana | |
+| 700.2d même mode plusieurs fois (« You may choose the same mode more than once ») | R | `SpellEffects.modes.repeat`, `checkModes`, `flattenModes` | | |
+| 115.3 un même objet ne peut être choisi deux fois pour un même « target » | P | `TargetSpec.distinct`, `duplicateTargetError` | seulement pour « jusqu'à N » lus par le moteur (Regenesis) | |
 | 115 / 702.21 cibles, protection, garde | P | `isLegalTarget`, `emitTargeted` | protection par couleur, type, « everything » : ciblage et blessures ; « protection from [joueur] » non géré | #179 |
 
 ## Déclencheurs (603)
@@ -50,6 +56,8 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 603.6 « quitte le champ de bataille » (regarde en arrière) | R | `flushTriggers` (`dies`, `leaves`) | | |
 | 603.7 déclencheurs retardés | P | `delayedReturns`, `endOfCombatExile` | seulement quelques formes | |
 | 603.2c « une ou plusieurs » | R | `batched`, `oncePerTurn` | | |
+| 113.6 capacité qui fonctionne depuis le cimetière (Deathmist Raptor) | P | `TriggeredAbility.fromGraveyard`, `flushTriggers` | seulement « return this card from your graveyard to the battlefield » ; la face (visible ou cachée) est choisie à la réponse (`decideOptional.faceDown`) | |
+| 207.2 révolte (« a permanent left the battlefield under your control this turn ») | R | `PlayerState.leftBattlefieldTurn`, `entersWithCounters` (`condition: "revolt"`) | lu pour l'arrivée avec des marqueurs seulement | |
 
 ## Actions d'état (704)
 
@@ -113,6 +121,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 615 prévention | P | `modifyDamage` | | |
 | 613.4 couches de force et d'endurance (7a à 7e), 613.7 horodatage | R | `layers.ts` (`computePT`, `ptEffects`, `nextTimestamp`), `creatureStats` | caractéristique (7a) < « devient X/Y » (7b, horodaté face à l'aura qui impose ses valeurs) < bonus (7c) < marqueurs (7d) < échange (7e) ; face cachée 2/2 de base (708.2) | #178 |
 | 613.7 horodatage des couches 4, 5, 6 (aura qui retire les capacités et les types) | P | `becomesAuraTimestamp` (layers.ts), `grantedTo`, `isCreature`, `applyTransformations` | l'aura (Darksteel Mutation) ne retire que les mots-clés, statiques et « devient créature » plus anciens qu'elle ; ceux d'après restent | #178 |
+| 613.1d couche 4, types ajoutés par une aura ou un équipement (« is a Bird in addition to its other types ») | P | `addedCreatureTypes`, `hasCreatureType`, `matchesPermanent` | seulement un sous-type de créature ajouté par un permanent attaché | |
 | 613 couches 1 (copie), 2 (contrôle), 4 à 6 en général, dépendances 613.8 | A | `copyBaseId`, `controlReturnsTo`, `grantedTo` | pas de moteur de couches générique : chaque source d'effet est branchée à la main ; aucune règle de dépendance 613.8 (aucune carte des préconstruits gérés ne les met en jeu) | #178 |
 | 611 durée des effets | P | `ptBoost`, `grants`, `grantsUntil` | « jusqu'à la fin du tour » et « jusqu'à votre prochain tour » seulement | |
 | 707 copies | P | `copyBaseId`, `enterCopyData` | valeurs copiables simplifiées | |

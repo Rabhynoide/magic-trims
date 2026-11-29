@@ -12,7 +12,7 @@ import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { parsePermanentAbilities, parseWard } from "./triggers.js";
 import { areTeammates } from "./modes.js";
 import { CANT_BE_BLOCKED, joinModes, keywordList, NUMBER_WORDS, selfToTilde } from "./text.js";
-import { isChangeling, isCreatureSubtype, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
+import { addedCreatureTypes, morphInfo, isChangeling, isCreatureSubtype, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
 
 export { selfToTilde };
 import type { CardData, CardFace, CardInstance, GameState, PlayerId } from "./types.js";
@@ -44,6 +44,8 @@ export interface TargetSpec {
   crewedIt?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
+  /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
+  distinct?: boolean;
   /** « another target » : pas le permanent source de la capacité. */
   another?: boolean;
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
@@ -342,6 +344,12 @@ type EffectBase =
   | { type: "manaPer"; mana: string; amount: Amount }
   /** « Return ~ from your graveyard to your hand. » */
   | { type: "returnSelf" }
+  /** Suspension (702.62a) : « remove a time counter from ~ » (à l'entretien, si la carte est suspendue). */
+  | { type: "suspendTick" }
+  /** Suspension : « cast ~ without paying its mana cost » quand le dernier marqueur de temps est retiré. */
+  | { type: "suspendCast" }
+  /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
+  | { type: "returnSelfToBattlefield"; faceChoice: boolean }
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
   | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[] }
@@ -430,6 +438,8 @@ type EffectBase =
   /** « Tap target creature » (Dispatch). */
   | { type: "tap"; target: number }
   | { type: "untapSelf" }
+  /** Instill Energy : « Untap enchanted creature » (la créature à laquelle la source est attachée). */
+  | { type: "untapAttached" }
   /** Équipage (« Crew N ») : le Véhicule devient une créature-artefact jusqu'à la fin du tour. */
   | { type: "crewed" }
   /**
@@ -620,7 +630,7 @@ export interface SpellEffects {
    */
   /** `maxWithCommander` : le maximum si le lanceur contrôle un commandant (Akroma's Will). */
   /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
-  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
+  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
   /** « Exile ~. » : le sort va en exil et non au cimetière en se résolvant. */
   exileSelf?: boolean;
@@ -730,7 +740,7 @@ const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red:
 const CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
 
 /** Phrases sans effet de jeu à appliquer (rappels, précisions). */
-const HARMLESS = [/^rebound\.?$/i, /^improvise\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
+const HARMLESS = [/^rebound\.?$/i, /^improvise\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
 
 
 /**
@@ -986,6 +996,14 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
       { type: "gainControl", permanent: "self", player: "event" },
     ];
   }
+  // Regenesis : « Return up to two target permanent cards from your graveyard to your hand. »
+  if ((m = /^return up to (one|two|three) target (.+?) cards? from your graveyard to your hand$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[2]!} card from your graveyard`);
+    const n = { one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
+    if (filter) {
+      return Array.from({ length: n }, () => ({ type: "fromGraveyard" as const, target: target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, distinct: true }), to: "hand" as const }));
+    }
+  }
   // Shuri's Fabricator : « … to the battlefield with a finality counter on it ».
   if ((m = /^(?:return|put) (.+? from (?:your|a) graveyard) (?:to|onto|on top of) (the battlefield|your hand|your library)(?: under your control)?( with a finality counter on it)?$/i.exec(s))) {
     const filter = parseGraveyardTarget(m[1]!);
@@ -1152,6 +1170,9 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     return [{ type: "manifest", who: "you" }];
   }
   if (/^return ~ from your graveyard to your hand$/i.test(s)) return [{ type: "returnSelf" }];
+  if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
+  if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
+  if ((m = /^return ~ from your graveyard to the battlefield( face up or face down)?$/i.exec(s))) return [{ type: "returnSelfToBattlefield", faceChoice: !!m[1] }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
   }
@@ -1231,6 +1252,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if (/^you become the monarch$/i.test(s)) return [{ type: "monarch", who: "you" }];
   if ((m = /^(target opponent|target player) becomes the monarch$/i.exec(s))) return [{ type: "monarch", who: { target: target(playerTarget(m[1]!)) } }];
   if (/^untap ~$/i.test(s)) return [{ type: "untapSelf" }];
+  if (/^untap (?:enchanted|equipped) (?:creature|permanent)$/i.test(s)) return [{ type: "untapAttached" }];
   if ((m = /^(target opponent|target player) creates a token that's a copy of (?:it|~)$/i.exec(s))) {
     return [{ type: "copyToken", player: target(playerTarget(m[1]!)) }];
   }
@@ -1555,16 +1577,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|one or more|one or both|any number)(?: that hasn't been chosen)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.))\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number)(?: that hasn't been chosen)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
     const before = modal[1]!.trim();
     const result = before ? parseSpellEffects(before, cardName, options) : { targets: [], effects: [], unknown: [] };
     const kind = modal[2]!.toLowerCase();
-    const min = kind === "two" ? 2 : kind === "three" ? 3 : kind === "any number" ? 0 : 1;
+    const min = kind === "two" ? 2 : kind === "three" ? 3 : kind === "four" ? 4 : kind === "five" ? 5 : kind === "any number" ? 0 : 1;
     const list: { label: string; effects: Effect[]; targets?: TargetSpec[] }[] = [];
-    const bullets = modal[4]!.split("•").map((b) => b.trim()).filter(Boolean);
+    const bullets = modal[5]!.split("•").map((b) => b.trim()).filter(Boolean);
     for (const bullet of bullets) {
       const named = /^([^—.]+?) — (.+)$/s.exec(bullet);
       const parsed = parseSpellEffects(named ? named[2]! : bullet, cardName, options);
@@ -1572,7 +1594,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       list.push({ label: bullet, effects: parsed.effects, ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
     const max = kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
-    result.modes = { min, max, list, ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
+    result.modes = { min, max, list, ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
     return result;
   }
   const result: SpellEffects = { targets: [], effects: [], unknown: [] };
@@ -2493,6 +2515,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const count = amount(m[1]!) as number;
       if (m[3]!.toLowerCase() === "each") result.effects.push({ type: "counterAll", filter, kind: m[2]!, count });
       else result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[2]!, count });
+    } else if ((m = /^[Cc]reate (?:a|an|one) (\d+\/\d+) ([A-Z][a-z]+) creature token that's all colors$/.exec(s)) && parseToken(`${m[1]!} white ${m[2]!} creature token`)) {
+      // Planewide Celebration : « Create a 2/2 Citizen creature token that's all colors. »
+      result.effects.push({ type: "token", count: 1, token: { ...parseToken(`${m[1]!} white ${m[2]!} creature token`)!, allColors: true, colors: ["W", "U", "B", "R", "G"] }, tapped: false });
     } else if ((m = /^[Cc]reate ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*), an? (legendary )?(.+ creature token(?: with .+)?) that's all colors$/.exec(s)) && parseToken(m[3]!)) {
       // Mechtitan Core : « create Mechtitan, a legendary 10/10 Construct artifact creature token with flying, … that's all colors ».
       result.effects.push({ type: "token", count: 1, token: { ...parseToken(m[3]!)!, name: m[1]!, allColors: true, colors: ["W", "U", "B", "R", "G"], ...(m[2] ? { legendary: true } : {}) }, tapped: false });
@@ -2635,6 +2660,12 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   return true;
 }
 
+/** La ligne de type avec les types de créature qu'un équipement ou une aura ajoute (Raven Wings). */
+function withAddedTypes(typeLine: string, added: string[]): string {
+  if (added.length === 0) return typeLine;
+  return typeLine.includes("—") ? `${typeLine} ${added.join(" ")}` : `${typeLine} — ${added.join(" ")}`;
+}
+
 export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
   return hasTypes(typeLine, filter.types, filter.notTypes);
 }
@@ -2647,7 +2678,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   return permanentMatches(
     {
       ...(stats ?? {}),
-      typeLine: card.faceDown ? "Creature" : crewedTypeLine(faceData(g, card).typeLine, card),
+      typeLine: card.faceDown ? "Creature" : withAddedTypes(crewedTypeLine(faceData(g, card).typeLine, card), addedCreatureTypes(g, card)),
       changeling: !card.faceDown && isChangeling(g, card),
       colors: card.faceDown ? [] : (g.cardData[card.cardId]?.colors ?? []),
       manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0),
@@ -2666,6 +2697,19 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
  * La cible est-elle valable ? Une carte doit correspondre au filtre et ne
  * pas avoir la défense talismanique (ou la défense d'un adversaire).
  */
+/** Un même objet ne peut pas être choisi deux fois pour un même « target » (115.3) : le message d'erreur, ou `null`. */
+export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): string | null {
+  const seen = new Set<string>();
+  for (let i = 0; i < targets.length; i++) {
+    const t = targets[i]!;
+    if (!specs[i]?.distinct) continue;
+    const key = `${t.kind}:${t.id}`;
+    if (seen.has(key)) return "Un même objet ne peut pas être choisi deux fois pour ce « jusqu'à ».";
+    seen.add(key);
+  }
+  return null;
+}
+
 export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, casterId: PlayerId, sourceId?: string): boolean {
   if (target.kind === "player") {
     const p = g.players[target.id];
@@ -2874,6 +2918,9 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   }
   if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
+  if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
+  if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
+  if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
