@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckSupport, deckSupportPercent } from "../src/deck/support.js";
+import { cardTypeGroup, deckSupport, deckSupportPercent } from "../src/deck/support.js";
 import { cardSupport } from "../src/effects.js";
 import { fakeCard } from "./helpers.js";
 import ashling from "./ashling-oracle.json" with { type: "json" };
@@ -56,5 +56,18 @@ describe("capacités de construction de deck", () => {
   it("« Partner with » reste partielle (recherche du partenaire à l'arrivée)", () => {
     const card = fakeCard("Pir", { ...creature, oracleText: "Partner with Toothy, Imaginary Friend (When this creature enters, target player may put Toothy into their hand from their library, then shuffle.)" });
     expect(cardSupport(card).level).toBe("partial");
+  });
+});
+
+describe("cardTypeGroup", () => {
+  it("range les cartes par type pour la liste d'un deck", () => {
+    expect(cardTypeGroup("Legendary Artifact Creature — Golem")).toBe("creature");
+    expect(cardTypeGroup("Artifact Land")).toBe("land");
+    expect(cardTypeGroup("Basic Land — Swamp")).toBe("land");
+    expect(cardTypeGroup("Legendary Enchantment — Saga")).toBe("enchantment");
+    expect(cardTypeGroup("Instant")).toBe("instant");
+    expect(cardTypeGroup("Sorcery // Land")).toBe("sorcery");
+    expect(cardTypeGroup("Legendary Planeswalker — Jace")).toBe("planeswalker");
+    expect(cardTypeGroup("")).toBe("other");
   });
 });
