@@ -510,14 +510,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       }
     }
     // « Attacks each combat if able » (508.1d) : la créature attaque si elle le peut ; une taxe d'attaque n'est jamais obligatoire.
-    if (g.settings.enforceRules && !(attackers.length > 0 && maxOneCreature(g, true))) {
-      const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
-      for (const id of actor.zones.battlefield) {
-        const c = g.cards[id]!;
-        if (!combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || !canAttack(g, c) || attackers.some((a) => a.cardId === id)) continue;
-        if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0)) continue;
-        throw new ActionError(`${cardName(g, c)} attaque à chaque combat si elle le peut.`);
-      }
+    if (g.settings.enforceRules) {
+      const breach = attackDutyBreach(g, actor, attackers.map((a) => a.cardId));
+      if (breach) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut.`);
     }
     // Taxes d'attaque (Ghostly Prison, Propaganda…) : payées d'office, en engageant des terrains au besoin.
     if (g.settings.enforceRules) {
@@ -7476,6 +7471,23 @@ function openResponseWindow(g: GameState, request: PendingAdvance): boolean {
 }
 
 /**
+ * Obligation d'attaquer non respectée (508.1d) : une créature de `actor` qui doit attaquer, qui le peut (sans payer de taxe,
+ * jamais obligatoire) et qui ne fait pas partie des attaquants déclarés. Rien si une seule créature peut attaquer et qu'une
+ * attaque a déjà lieu.
+ */
+function attackDutyBreach(g: GameState, actor: PlayerState, declared: CardInstanceId[]): CardInstance | null {
+  if (declared.length > 0 && maxOneCreature(g, true)) return null;
+  const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
+  for (const id of actor.zones.battlefield) {
+    const c = g.cards[id]!;
+    if (!(combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || c.goadedBy?.length) || !canAttack(g, c) || declared.includes(id)) continue;
+    if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0)) continue;
+    return c;
+  }
+  return null;
+}
+
+/**
  * Fait avancer le tour comme le demande le joueur actif. Avant de quitter
  * chaque étape clé, les autres joueurs qui le veulent peuvent répondre :
  * l'avancée reprend quand ils ont tous passé (`resumed` : la fenêtre de
@@ -7489,6 +7501,14 @@ function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, 
   let moved = false;
   while (wrapped ? !(moved && g.turn.step === target) : stepIndex(g.turn.step) < stepIndex(target)) {
     const first = !moved;
+    if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared && g.settings.enforceRules) {
+      const breach = attackDutyBreach(g, g.players[g.turn.activePlayerId] ?? actor, []);
+      if (breach) {
+        if (first) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut : déclarez les attaquants.`);
+        log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+        return;
+      }
+    }
     if (g.turn.step === "declareBlockers" && pendingBlockers(g).length > 0) {
       if (first) throw new ActionError(`En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
       log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
