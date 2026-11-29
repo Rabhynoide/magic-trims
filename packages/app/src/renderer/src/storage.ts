@@ -36,6 +36,7 @@ const KEYS = {
   selectedDeck: "magic-trims.selectedDeck",
   cardLang: "magic-trims.cardLang",
   central: "magic-trims.central",
+  manualMana: "magic-trims.manualMana",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -70,6 +71,9 @@ export const storage = {
   /** Langue des cartes (code Scryfall), le français par défaut. */
   getCardLang: () => read<string>(KEYS.cardLang, "fr"),
   setCardLang: (lang: string) => write(KEYS.cardLang, lang),
+  /** Choisir soi-même les sources de mana en lançant un sort (activé par défaut). */
+  getManualMana: () => read<boolean>(KEYS.manualMana, true),
+  setManualMana: (on: boolean) => write(KEYS.manualMana, on),
   getCentral: () => read<CentralSettings | null>(KEYS.central, null),
   setCentral: (central: CentralSettings | null) => write(KEYS.central, central),
 };

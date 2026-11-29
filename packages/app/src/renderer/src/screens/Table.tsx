@@ -39,10 +39,12 @@ import {
 import { Card, DRAG_TYPE } from "../components/Card";
 import { Chat } from "../components/Chat";
 import { Modal } from "../components/Modal";
+import { ManaText } from "../components/ManaText";
 import { Overlays } from "../components/Overlays";
 import { battlefieldRow, cardData, cardImage, cardManaOptions, cardName, cardText, manaSymbolUrl, translateOracleLine } from "../cards";
 import { CardLanguageSelect } from "../components/CardLanguage";
 import { SoundSettings } from "../components/SoundSettings";
+import { storage } from "../storage";
 import { prioritySound } from "../sound";
 import { CardZoom } from "../components/CardZoom";
 import { cardMenu, libraryMenu, manaItems, playItems } from "../menus";
@@ -964,6 +966,72 @@ function ModesPrompt() {
   );
 }
 
+/** Préférence : choisir soi-même les sources de mana en payant un sort ou une capacité. */
+function ManualManaToggle() {
+  const [on, setOn] = useState(storage.getManualMana());
+  return (
+    <label className="inline" title="Quand tu lances un sort, choisis les terrains et artefacts engagés (proposition automatique modifiable)">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) => {
+          setOn(e.target.checked);
+          storage.setManualMana(e.target.checked);
+        }}
+      />
+      Choisir mes sources de mana
+    </label>
+  );
+}
+
+/** Règles 601.2g-h : le joueur choisit les sources de mana qu'il engage pour payer. */
+function ManaPickPrompt() {
+  const { manaPick } = useUi();
+  const [picked, setPicked] = useState<Record<string, number>>({});
+  useEffect(() => {
+    setPicked(Object.fromEntries((manaPick?.initial ?? []).map((s) => [s.cardId, s.choice ?? 0])));
+  }, [manaPick]);
+  if (!manaPick) return null;
+  const toggle = (cardId: string, choice: number) =>
+    setPicked((p) => {
+      const next = { ...p };
+      if (next[cardId] === choice) delete next[cardId];
+      else next[cardId] = choice;
+      return next;
+    });
+  const produced = manaPick.sources.flatMap((s) => (picked[s.cardId] === undefined ? [] : (s.options[picked[s.cardId]!] ?? [])));
+  const confirm = () => ui.closeManaPick(Object.entries(picked).map(([cardId, choice]) => ({ cardId, choice })));
+  return (
+    <Modal title={manaPick.title} onClose={() => ui.closeManaPick(null)}>
+      <p className="hint">
+        Coût : <ManaText text={manaPick.cost || "{0}"} />. Choisis les sources à engager (les réductions et taxes éventuelles sont appliquées par le moteur ; le mana en trop reste dans ta réserve).
+      </p>
+      <div className="modes-list">
+        {manaPick.sources.map((s) => (
+          <div key={s.cardId} className="row">
+            <strong>{s.name}</strong>
+            {s.options.map((o, i) => (
+              <button key={i} className={picked[s.cardId] === i ? "primary" : ""} onClick={() => toggle(s.cardId, i)}>
+                <ManaText text={o.map((m) => `{${m}}`).join("")} />
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p className="hint">
+        Mana choisi : {produced.length > 0 ? <ManaText text={produced.map((m) => `{${m}}`).join("")} /> : "aucun"}
+      </p>
+      <div className="row">
+        <button onClick={() => ui.closeManaPick(null)}>Annuler</button>
+        <button onClick={() => ui.closeManaPick([])}>Automatique</button>
+        <button className="primary" onClick={confirm}>
+          Payer
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Bandeau du choix des cibles, avec Annuler (ou Échap). */
 function TargetingBanner() {
   const { targeting } = useUi();
@@ -1091,6 +1159,7 @@ export function Table() {
         <TriggerOrderPanel view={view} />
         <ModesPanel view={view} />
         <ModesPrompt />
+        <ManaPickPrompt />
         <OpeningHandPanel view={view} />
         {trigger.waitingName && !targeting && (
           <div className="targeting-banner" role="status">
@@ -1842,6 +1911,7 @@ function Toolbar(props: { view: GameView; isActive: boolean; onTokens: () => voi
         <button onClick={() => void act({ type: "setSchemeInMotion" })}>Machination ({me.zones.schemes.length})</button>
       )}
       <span className="spacer" />
+      <ManualManaToggle />
       <SoundSettings />
       <CardLanguageSelect />
       <button
