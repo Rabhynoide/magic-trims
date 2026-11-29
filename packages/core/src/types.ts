@@ -27,6 +27,8 @@ export interface CardData {
   power?: string;
   toughness?: string;
   loyalty?: string;
+  /** Valeur de défense d'une bataille (Scryfall `defense`). */
+  defense?: string;
   colors: string[];
   colorIdentity: string[];
   keywords: string[];
@@ -69,6 +71,7 @@ export interface CardFace {
   power?: string;
   toughness?: string;
   loyalty?: string;
+  defense?: string;
   image?: CardImages;
 }
 
@@ -196,6 +199,10 @@ export interface CardInstance {
   deathtouched?: boolean;
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */
   hasLoyalty?: boolean;
+  /** Bataille arrivée avec ses marqueurs de défense : vaincue quand elle n'en a plus. */
+  hasDefense?: boolean;
+  /** Le protecteur d'une bataille (l'adversaire choisi à son arrivée) : c'est lui qui la défend. */
+  protectorId?: PlayerId;
   /** Véhicule piloté (« Crew N ») : une créature-artefact jusqu'à la fin du tour. */
   crewed?: boolean;
   /** Les créatures qui l'ont piloté ce tour (Mindlink Mech : « target nonlegendary creature that crewed it this turn »). */

@@ -59,6 +59,23 @@ function opponents(view: GameView): PlayerId[] {
   );
 }
 
+/** Planeswalkers et batailles que le joueur actif peut attaquer (cibles `perm:<id>` du panneau d'attaque). */
+function attackableCards(view: GameView): { key: string; defender: PlayerId; permanent: string; name: string }[] {
+  const foes = new Set(opponents(view));
+  const found: { key: string; defender: PlayerId; permanent: string; name: string }[] = [];
+  for (const pid of view.turnOrder) {
+    for (const card of view.players[pid]!.zones.battlefield) {
+      if (card.hidden || !card.instanceId || card.faceDown) continue;
+      const data = view.cardData[card.cardId];
+      const type = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+      const defender = /\bBattle\b/.test(type) ? card.protectorId : /\bPlaneswalker\b/.test(type) ? card.controllerId : undefined;
+      if (!defender || !foes.has(defender)) continue;
+      found.push({ key: `perm:${card.instanceId}`, defender, permanent: card.instanceId, name: cardName(view, card) });
+    }
+  }
+  return found;
+}
+
 /** Joueurs attaqués (ou leurs coéquipiers en tours partagés) qui doivent encore déclarer leurs bloqueurs. */
 function pendingBlockers(view: GameView): PlayerId[] {
   const combat = view.combat;
@@ -70,9 +87,9 @@ function pendingBlockers(view: GameView): PlayerId[] {
 
 interface CombatUi {
   mode: "attack" | "block" | null;
-  target: PlayerId | null;
-  setTarget: (id: PlayerId) => void;
-  attackPlan: Record<string, PlayerId>;
+  target: string | null;
+  setTarget: (key: string) => void;
+  attackPlan: Record<string, string>;
   blockPlan: Record<string, string>;
   blocker: string | null;
   clear: () => void;
@@ -91,8 +108,8 @@ function useCombatUi(view: GameView, isActive: boolean): CombatUi {
       : pendingBlockers(view).includes(me)
         ? "block"
         : null;
-  const [target, setTarget] = useState<PlayerId | null>(null);
-  const [attackPlan, setAttackPlan] = useState<Record<string, PlayerId>>({});
+  const [target, setTarget] = useState<string | null>(null);
+  const [attackPlan, setAttackPlan] = useState<Record<string, string>>({});
   const [blockPlan, setBlockPlan] = useState<Record<string, string>>({});
   const [blocker, setBlocker] = useState<string | null>(null);
   const clear = () => {
@@ -102,7 +119,9 @@ function useCombatUi(view: GameView, isActive: boolean): CombatUi {
   };
   useEffect(clear, [view.turn.number, view.turn.step]);
   const foes = opponents(view);
-  const currentTarget = target && foes.includes(target) ? target : (foes[0] ?? null);
+  const walkers = mode === "attack" ? attackableCards(view) : [];
+  const currentTarget = target && (foes.includes(target) || walkers.some((w) => w.key === target)) ? target : (foes[0] ?? null);
+  const planLabel = (key: string) => (key.startsWith("perm:") ? name(key.slice(5)) : view.players[key]!.name);
   const name = (id: string) => {
     const card = findCard(view, id);
     return card ? cardName(view, card) : "?";
@@ -113,9 +132,12 @@ function useCombatUi(view: GameView, isActive: boolean): CombatUi {
     if (!id || card.zone !== "battlefield") return {};
     const props: Partial<Parameters<typeof Card>[0]> = {};
     // Étiquettes : ce qui est déclaré, sinon ce qui est prévu.
-    if (combat?.attackers[id]) props.combat = { kind: "attacking", label: `attaque ${view.players[combat.attackers[id]]!.name}` };
+    if (combat?.attackers[id]) {
+      const permanent = combat.attackTargets?.[id];
+      props.combat = { kind: "attacking", label: `attaque ${permanent ? name(permanent) : view.players[combat.attackers[id]]!.name}` };
+    }
     else if (combat?.blockers[id]) props.combat = { kind: "blocking", label: `bloque ${name(combat.blockers[id])}` };
-    else if (attackPlan[id]) props.combat = { kind: "attacking", label: `→ ${view.players[attackPlan[id]]!.name}` };
+    else if (attackPlan[id]) props.combat = { kind: "attacking", label: `→ ${planLabel(attackPlan[id]!)}` };
     else if (blockPlan[id]) props.combat = { kind: "blocking", label: `bloquera ${name(blockPlan[id])}` };
 
     const mine = card.controllerId === me || (mode === "attack" && sameSide(view, card.controllerId, me));
@@ -186,7 +208,7 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
     return (
       <div className="combat-panel">
         <span className="combat-title">Attaque</span>
-        <span className="attack-targets" role="radiogroup" aria-label="Joueur attaqué">
+        <span className="attack-targets" role="radiogroup" aria-label="Cible de l'attaque">
           {opponents(view).map((id) => {
             const count = planned.filter(([, d]) => d === id).length;
             return (
@@ -202,10 +224,26 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
               </button>
             );
           })}
+          {attackableCards(view).map((w) => {
+            const count = planned.filter(([, d]) => d === w.key).length;
+            return (
+              <button
+                key={w.key}
+                role="radio"
+                aria-checked={ui.target === w.key}
+                className={`attack-target${ui.target === w.key ? " active" : ""}`}
+                title={`Attaquer ${w.name} (${view.players[w.defender]!.name})`}
+                onClick={() => ui.setTarget(w.key)}
+              >
+                {w.name}
+                {count > 0 && <span className="attack-target-count">{count}</span>}
+              </button>
+            );
+          })}
         </span>
         <span className="hint">
-          {opponents(view).length > 1
-            ? `Clique sur tes créatures pour qu'elles attaquent ${ui.target ? view.players[ui.target]!.name : "le joueur choisi"}. Change de joueur pour envoyer les suivantes ailleurs.`
+          {opponents(view).length > 1 || attackableCards(view).length > 0
+            ? `Clique sur tes créatures pour qu'elles attaquent ${ui.target ? (ui.target.startsWith("perm:") ? attackableCards(view).find((w) => w.key === ui.target)?.name : view.players[ui.target]!.name) : "la cible choisie"}. Change de cible (joueur, planeswalker, bataille) pour envoyer les suivantes ailleurs.`
             : "Clique sur tes créatures pour les faire attaquer."}
         </span>
         <button
@@ -214,7 +252,11 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
           onClick={() =>
             void act({
               type: "declareAttackers",
-              attackers: planned.map(([cardId, defender]) => ({ cardId, defender })),
+              attackers: planned.map(([cardId, key]) => {
+                if (!key.startsWith("perm:")) return { cardId, defender: key };
+                const w = attackableCards(view).find((x) => x.key === key)!;
+                return { cardId, defender: w.defender, permanent: w.permanent };
+              }),
             })
           }
         >

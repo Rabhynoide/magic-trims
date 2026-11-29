@@ -267,3 +267,83 @@ describe("Combat", () => {
     void b;
   });
 });
+
+describe("Attaque de planeswalkers et de batailles", () => {
+  const walker = fakeCard("Walker", { typeLine: "Legendary Planeswalker — Test", loyalty: "3" });
+  const siege = fakeCard("Siege", { typeLine: "Battle — Siege", defense: "4" });
+
+  it("un planeswalker attaqué perd de la loyauté et pas le joueur", () => {
+    let g = newTestGame(3);
+    let a: string, pw: string;
+    [g, a] = creature(g, "p1", bear());
+    [g, pw] = creature(g, "p2", walker);
+    expect(g.cards[pw]!.counters["loyauté"]).toBe(3);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: pw }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[pw]!.counters["loyauté"]).toBe(1);
+    expect(g.players.p2!.life).toBe(40);
+    expect(g.cards[pw]!.zone).toBe("battlefield");
+  });
+
+  it("un planeswalker sans loyauté va au cimetière", () => {
+    let g = newTestGame(3);
+    let a: string, pw: string;
+    [g, a] = creature(g, "p1", bear("Ogre", { power: "4" }));
+    [g, pw] = creature(g, "p2", walker);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: pw }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[pw]!.zone).toBe("graveyard");
+  });
+
+  it("un attaquant bloqué ne blesse pas le planeswalker", () => {
+    let g = newTestGame(3);
+    let a: string, pw: string, b: string;
+    [g, a] = creature(g, "p1", bear());
+    [g, pw] = creature(g, "p2", walker);
+    [g, b] = creature(g, "p2", bear("Garde"), 1);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: pw }] });
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: b, attackerId: a }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[pw]!.counters["loyauté"]).toBe(3);
+  });
+
+  it("une bataille : le protecteur la défend, ses marqueurs de défense baissent, vaincue à zéro", () => {
+    let g = newTestGame(3);
+    let a: string, sg: string;
+    [g, a] = creature(g, "p1", bear("Ogre", { power: "3" }));
+    [g, sg] = creature(g, "p1", siege, 1);
+    expect(g.cards[sg]!.counters["défense"]).toBe(4);
+    expect(g.cards[sg]!.protectorId).toBe("p2");
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: sg }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[sg]!.counters["défense"]).toBe(1);
+    expect(g.players.p2!.life).toBe(40);
+  });
+
+  it("une bataille à zéro défense est vaincue", () => {
+    let g = newTestGame(3);
+    let a: string, sg: string;
+    [g, a] = creature(g, "p1", bear("Ogre", { power: "4" }));
+    [g, sg] = creature(g, "p1", siege, 1);
+    g = toAttackers(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: sg }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    expect(g.cards[sg]!.zone).toBe("graveyard");
+  });
+
+  it("refuse une cible qui n'est ni planeswalker ni bataille, ou un mauvais défenseur", () => {
+    let g = newTestGame(3);
+    let a: string, pw: string, other: string;
+    [g, a] = creature(g, "p1", bear());
+    [g, pw] = creature(g, "p2", walker);
+    [g, other] = creature(g, "p2", bear("Autre"), 1);
+    g = toAttackers(g);
+    expect(refuse(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: other }] })).toMatch(/ni un planeswalker ni une bataille/);
+    expect(refuse(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p3", permanent: pw }] })).toMatch(/défendu/);
+  });
+});

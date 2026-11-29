@@ -137,7 +137,7 @@ export type GameAction =
   /** Choisit les cibles d'une capacité déclenchée qu'on contrôle, sur la pile. */
   | { type: "chooseTargets"; cardId: CardInstanceId; targets: Target[] }
   /** Déclare les attaquants (étape des attaquants), chacun vers un joueur adverse. Une liste vide : pas d'attaque. */
-  | { type: "declareAttackers"; attackers: { cardId: CardInstanceId; defender: PlayerId }[] }
+  | { type: "declareAttackers"; attackers: { cardId: CardInstanceId; defender: PlayerId; /** Planeswalker ou bataille attaqué (son contrôleur / protecteur est `defender`). */ permanent?: CardInstanceId }[] }
   /** Déclare ses bloqueurs (étape des bloqueurs), chacun contre un attaquant. Une liste vide : pas de blocage. */
   | { type: "declareBlockers"; blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] }
   /** Bonus de force/endurance jusqu'à la fin du tour, à la main (Croissance gigantesque…). */

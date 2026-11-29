@@ -139,7 +139,13 @@ function combatArrowSpecs(view: GameView): { key: string; from: string; to: { ki
     if (blockers && blockers.length > 0) {
       for (const b of blockers) specs.push({ key: `${attacker}>${b}`, from: attacker, to: { kind: "card", id: b }, blocked: true });
     } else if (!combat.blocked.includes(attacker)) {
-      specs.push({ key: `${attacker}>${defender}`, from: attacker, to: { kind: "player", id: defender }, blocked: false });
+      const permanent = combat.attackTargets?.[attacker];
+      specs.push({
+        key: `${attacker}>${permanent ?? defender}`,
+        from: attacker,
+        to: permanent ? { kind: "card", id: permanent } : { kind: "player", id: defender },
+        blocked: false,
+      });
     }
   }
   return specs;

@@ -10,6 +10,8 @@ export interface CombatState {
   attackersDeclared: boolean;
   /** Attaquant → joueur attaqué. */
   attackers: Record<CardInstanceId, PlayerId>;
+  /** Attaquant → planeswalker ou bataille attaqué (le joueur dans `attackers` est alors son contrôleur ou son protecteur). */
+  attackTargets?: Record<CardInstanceId, CardInstanceId>;
   /** Bloqueur → attaquant bloqué. */
   blockers: Record<CardInstanceId, CardInstanceId>;
   /** Attaquants bloqués au moment de la déclaration (restent bloqués même si le bloqueur disparaît). */
