@@ -123,6 +123,9 @@ describe("Règle des légendes", () => {
     g = resolveAll(g);
     g = decide(g, false);
     [g] = put(g, "p1", LEGEND);
+    // Cadric ne protège pas les cartes : le joueur doit en garder une (704.5j).
+    const second = g.legendChoices![0]!.ids[1]!;
+    g = act(g, "p1", { type: "keepLegend", cardId: second });
     g = resolveAll(g);
     g = decide(g, false);
     expect(named(g, "p1", "Grizzly Legend")).toHaveLength(1);
@@ -137,6 +140,9 @@ describe("Règle des légendes", () => {
     expect(named(g, "p1", "Grizzly Legend")).toHaveLength(2);
     [g] = put(g, "p2", LEGEND);
     [g] = put(g, "p2", LEGEND);
+    expect(g.legendChoices).toHaveLength(1);
+    expect(g.legendChoices![0]!.playerId).toBe("p2");
+    g = act(g, "p2", { type: "keepLegend", cardId: g.legendChoices![0]!.ids[0]! });
     expect(named(g, "p2", "Grizzly Legend")).toHaveLength(1);
   });
 });

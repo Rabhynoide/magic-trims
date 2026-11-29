@@ -57,14 +57,22 @@ describe("Actions d'état", () => {
     expect(g.players.p2!.lostReason).toBe("bibliothèque vide");
   });
 
-  it("règle des légendes : on garde le plus récent", () => {
+  it("règle des légendes : le joueur choisit laquelle garder (704.5j)", () => {
     let g = newTestGame(2);
     const legend = fakeCard("Hero", { typeLine: "Legendary Creature — Human", power: "1", toughness: "1" });
     let first: string, second: string;
     [g, first] = put(g, "p1", legend, 0);
     [g, second] = put(g, "p1", legend, 0);
-    expect(g.cards[first]!.zone).toBe("graveyard");
+    // Rien ne part tout seul : p1 choisit, et les autres actions attendent.
+    expect(g.cards[first]!.zone).toBe("battlefield");
     expect(g.cards[second]!.zone).toBe("battlefield");
+    expect(g.legendChoices).toEqual([{ playerId: "p1", name: "Hero", ids: [first, second] }]);
+    expect(applyAction(g, { actorId: "p2", action: { type: "keepLegend", cardId: first } }).ok).toBe(false);
+    expect(applyAction(g, { actorId: "p1", action: { type: "passPriority" } }).ok).toBe(false);
+    g = act(g, "p1", { type: "keepLegend", cardId: first });
+    expect(g.legendChoices).toBeUndefined();
+    expect(g.cards[first]!.zone).toBe("battlefield");
+    expect(g.cards[second]!.zone).toBe("graveyard");
     // Un autre joueur peut avoir le même légendaire.
     let theirs: string;
     [g, theirs] = put(g, "p2", legend);

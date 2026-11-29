@@ -890,6 +890,40 @@ function TriggerOrderPanel(props: { view: GameView }) {
   );
 }
 
+/** Règle 704.5j : je contrôle plusieurs légendes de même nom : je choisis celle que je garde. */
+function LegendRulePanel(props: { view: GameView }) {
+  const { view } = props;
+  const pending = view.legendChoices ?? [];
+  const mine = pending.find((c) => c.playerId === view.viewerId);
+  if (!mine) {
+    if (pending.length === 0) return null;
+    return (
+      <div className="targeting-banner" role="status">
+        <span>{[...new Set(pending.map((c) => view.players[c.playerId]?.name))].join(", ")} choisit quelle légende garder (règle des légendes).</span>
+      </div>
+    );
+  }
+  return (
+    <Modal title="Règle des légendes" onClose={() => {}}>
+      <p>
+        Tu contrôles plusieurs exemplaires de <strong>{mine.name}</strong>. Choisis celui que tu gardes : les autres vont au cimetière.
+      </p>
+      <div className="row">
+        {mine.ids.map((id, i) => {
+          const card = findCard(view, id) as VisibleCardView | undefined;
+          const counters = card && !card.hidden ? Object.entries(card.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(", ") : "";
+          return (
+            <button key={id} className={i === mine.ids.length - 1 ? "primary" : ""} onClick={() => void act({ type: "keepLegend", cardId: id })}>
+              Garder {i === 0 ? "le plus ancien" : i === mine.ids.length - 1 ? "le plus récent" : `le n° ${i + 1}`}
+              {counters ? ` (${counters})` : ""}
+            </button>
+          );
+        })}
+      </div>
+    </Modal>
+  );
+}
+
 /** Règles 903.9a-b : mon commandant est au cimetière, en exil, en main ou en bibliothèque : je peux le mettre en zone de commandement. */
 function CommanderZonePanel(props: { view: GameView }) {
   const { view } = props;
@@ -1197,6 +1231,7 @@ export function Table() {
         <GraveyardTargetPicker view={view} />
         <TriggerOrderPanel view={view} />
         <CommanderZonePanel view={view} />
+        <LegendRulePanel view={view} />
         <ModesPanel view={view} />
         <ModesPrompt />
         <ManaPickPrompt />
