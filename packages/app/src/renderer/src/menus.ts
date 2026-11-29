@@ -506,7 +506,7 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (!id || !data) return [];
   const state = stateFromView(view);
   const name = cardName(view, card);
-  const cast = (kind: "flashback" | "disturb" | "escape", face: number, n = 0) => async () => {
+  const cast = (kind: "flashback" | "disturb" | "escape" | "discard", face: number, n = 0) => async () => {
     const faceData = data.faces?.[face] ?? data;
     const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, name) : null;
     let targets: Target[] | undefined;
@@ -524,7 +524,14 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
         if (chosen[0]!.id !== id && !escapeExile.includes(chosen[0]!.id)) escapeExile.push(chosen[0]!.id);
       }
     }
-    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}) };
+    // Dragon Man : la carte de la main défaussée en coût supplémentaire.
+    let discardCost: string | undefined;
+    if (kind === "discard") {
+      const chosen = await ui.chooseTargets(name, id, [{ label: "carte de ta main à défausser", hand: true, choice: true }]);
+      if (!chosen) return;
+      discardCost = chosen[0]!.id;
+    }
+    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}), ...(discardCost ? { discardCost } : {}) };
     const payWith = await chooseManaSources(view, `Payer ${name}`, action, id);
     if (payWith === null) return;
     void act(payWith ? { ...action, payWith } : action);
@@ -534,6 +541,9 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
   const disturb = disturbCost(data);
   if (disturb) items.push({ label: `Lancer ${name} en perturbation ${disturb}`, onClick: cast("disturb", 1) });
+  if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(data.faces?.[0]?.oracleText ?? data.oracleText)) {
+    items.push({ label: `Lancer ${name} depuis le cimetière (défausser une carte)`, onClick: cast("discard", 0) });
+  }
   const escape = escapeGranted(state, view.viewerId);
   if (escape && !/\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) {
     items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${escape} autres cartes exilées)`, onClick: cast("escape", 0, escape) });
@@ -634,6 +644,16 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!chosen) return;
             tapCost = chosen;
           }
+          // Escalade (702.120) : une créature dégagée à engager par mode choisi au-delà du premier.
+          const escalateTap: string[] = [];
+          if (parsed?.escalate?.tap && modes && modes.length > 1) {
+            const need = modes.length - 1;
+            while (escalateTap.length < need) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `${permanentLabel(parsed.escalate.tap)} dégagé(e) à engager (${escalateTap.length + 1}/${need})`, permanent: { ...parsed.escalate.tap, state: "untapped" }, choice: true }]);
+              if (!chosen) return;
+              if (!escalateTap.includes(chosen[0]!.id)) escalateTap.push(chosen[0]!.id);
+            }
+          }
           let targets: Target[] | undefined;
           if (effects && effects.targets.length > 0) {
             const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
@@ -713,6 +733,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(targets ? { targets } : {}),
             ...(sacrifice ? { sacrifice } : {}),
             ...(tapCost ? { tapCost } : {}),
+            ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),

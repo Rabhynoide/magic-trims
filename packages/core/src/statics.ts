@@ -110,11 +110,12 @@ export type StaticAbility =
   /** Jeton Pilote : « This token crews Vehicles as though its power were 2 greater ». */
   | { kind: "crewBonus"; amount: number }
   /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
-  | { kind: "ptEquals"; count: CountSpec }
+  /** `only` : seulement la force (Dragon Man : « ~'s power is equal to … »), sinon force et endurance. */
+  | { kind: "ptEquals"; count: CountSpec; only?: "power" }
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
-  | { kind: "triggerDoubler"; entering?: boolean; subtype?: string }
+  | { kind: "triggerDoubler"; entering?: boolean; subtype?: string; legendaryCreature?: boolean }
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
@@ -208,7 +209,11 @@ export type StaticAbility =
    * autre chose (types, force et endurance de base, mots-clés, couleurs, nom).
    */
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
-  | { kind: "noLegendRule"; tokensOnly: boolean }
+  /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
+  | { kind: "uncounterable"; noncreature: boolean }
+  /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
+  | { kind: "exileInsteadOfGraveyard" }
+  | { kind: "noLegendRule"; tokensOnly: boolean; creaturesOnly?: boolean }
   /**
    * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
    * `yours` : « another creature you control » ; `keepOthers` : « except it has ~'s other abilities ».
@@ -275,7 +280,9 @@ export type CountSpec =
   /** « cards exiled with it » (Unlicensed Hearse) */
   | { kind: "exiledWith" }
   /** « the total mana value of noncreature artifacts you control » (Metalwork Colossus) */
-  | { kind: "manaValue"; filter: PermFilter };
+  | { kind: "manaValue"; filter: PermFilter }
+  /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
+  | { kind: "greatestManaValue"; permanents: PermFilter; graveyardNotTypes: string[] };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -679,7 +686,13 @@ export function parseStaticLine(line: string): StaticAbility | null {
     if (Number.isFinite(n)) return { kind: "exileAtCounters", counter: m[2]!.toLowerCase(), count: n };
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
-  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens) you control$/i.exec(l))) return { kind: "noLegendRule", tokensOnly: m[1]!.toLowerCase() === "tokens" };
+  if (/^if ~ would be put into a graveyard from anywhere, exile it instead$/i.test(l)) return { kind: "exileInsteadOfGraveyard" };
+  if ((m = /^(noncreature )?spells you control can't be countered$/i.exec(l))) return { kind: "uncounterable", noncreature: !!m[1] };
+  // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
+  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures) you control$/i.exec(l))) {
+    const what = m[1]!.toLowerCase();
+    return { kind: "noLegendRule", tokensOnly: what === "tokens", ...(what === "creatures" ? { creaturesOnly: true } : {}) };
+  }
   if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control|a creature an opponent controls)(, except it has (?:~|[A-Z][\w-]*)'s other abilities|, except it's a vehicle artifact with crew (\d+) and it loses all other card types)?$/i.exec(l))) {
     return {
       kind: "enterAsCopy",
@@ -710,6 +723,11 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const count = parseCount(m[1]!);
     return count ? { kind: "ptEquals", count } : null;
   }
+  // Dragon Man : « ~'s power is equal to the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ».
+  if ((m = /^~'s power is equal to the greatest mana value among (.+ permanents you control) and non(creature|land|artifact|enchantment) cards in your graveyard$/i.exec(l))) {
+    const permanents = parsePermanentSubject(m[1]!);
+    if (permanents) return { kind: "ptEquals", only: "power", count: { kind: "greatestManaValue", permanents, graveyardNotTypes: [m[2]!.toLowerCase()] } };
+  }
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) for each (.+)$/i.exec(l))) {
     const count = parseCount(m[3]!);
     return count ? { kind: "selfPump", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), count } : null;
@@ -720,6 +738,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   if ((m = /^if a triggered ability of another (\w+) you control triggers, it triggers an additional time$/i.exec(l))) {
     return { kind: "triggerDoubler", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() };
+  }
+  // Annie Joins Up : « If a triggered ability of a legendary creature you control triggers, that ability triggers an additional time. »
+  if (/^if a triggered ability of a legendary creature you control triggers, that ability triggers an additional time$/i.test(l)) {
+    return { kind: "triggerDoubler", legendaryCreature: true };
   }
   if (/^if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", entering: true };
@@ -1047,6 +1069,16 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       const powers = permanentsMatching(g, spec.filter, source).map((c) => creatureStats(g, c).power);
       return spec.total ? powers.reduce((a, b) => a + Math.max(0, b), 0) : Math.max(0, ...powers);
     }
+    case "greatestManaValue": {
+      // 202.3 : la valeur de mana d'un permanent (jeton copie compris) est celle de ses valeurs copiables ; un jeton sans coût vaut 0.
+      const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
+      const fromBattlefield = permanentsMatching(g, spec.permanents, source).map(mv);
+      const fromGraveyard = me.zones.graveyard
+        .map((id) => g.cards[id]!)
+        .filter((c) => !spec.graveyardNotTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")))
+        .map(mv);
+      return Math.max(0, ...fromBattlefield, ...fromGraveyard);
+    }
     case "manaValue":
       // Un jeton (sans coût de mana) vaut 0, comme une carte double se compte par sa face visible.
       return permanentsMatching(g, spec.filter, source).reduce((sum, c) => sum + (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)), 0);
@@ -1116,6 +1148,19 @@ function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"])
   return g.players[playerId]!.zones.battlefield.some((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === kind));
 }
 
+/** Un sort sur la pile ne peut pas être contré : son propre texte, un permanent de son contrôleur (Benevolent Geist) ou un effet du tour (Veil of Summer). */
+export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
+  const data = g.cardData[spell.cardId];
+  if (/can't be countered/i.test(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "")) return true;
+  const owner = g.players[spell.controllerId];
+  if (owner?.uncounterableTurn === g.turn.number) return true;
+  const creature = /\bCreature\b/.test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? "");
+  for (const id of owner?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "uncounterable" && (!s.noncreature || !creature)) return true;
+  }
+  return false;
+}
+
 /**
  * La règle des légendes s'applique-t-elle à ce permanent ? Non si son
  * contrôleur a Sakashima (tous ses permanents) ou Cadric (ses jetons).
@@ -1123,7 +1168,7 @@ function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"])
 export function legendRuleApplies(g: GameState, card: CardInstance): boolean {
   for (const id of g.players[card.controllerId]!.zones.battlefield) {
     for (const s of staticsOf(g, g.cards[id]!)) {
-      if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken)) return false;
+      if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken) && (!s.creaturesOnly || isCreature(g, card))) return false;
     }
   }
   return true;
