@@ -89,7 +89,7 @@ describe("Véhicules et équipage", () => {
     expect(g.stack.length).toBe(1);
     g = resolveAll(g);
     const vehicle = g.cards[mech]!;
-    expect(vehicle.crewed).toBe(true);
+    expect(vehicle.crewed).toBeTruthy();
     expect(isCreature(g, vehicle)).toBe(true);
     expect(creatureStats(g, vehicle)).toEqual({ power: 6, toughness: 6 });
     g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
@@ -112,7 +112,7 @@ describe("Véhicules et équipage", () => {
     expect(fails(tapped, "p1", crew(g, mech, [bear]))).toMatch(/engagé/);
     // Plusieurs créatures : 1 + 2 ≥ 2.
     const ok = resolveAll(act(g, "p1", crew(g, mech, [bear, cub])));
-    expect(ok.cards[mech]!.crewed).toBe(true);
+    expect(ok.cards[mech]!.crewed).toBeTruthy();
   });
 
   it("un Véhicule piloté peut piloter un autre Véhicule", () => {
@@ -122,7 +122,7 @@ describe("Véhicules et équipage", () => {
     g = resolveAll(act(g, "p1", crew(g, mech, [bear])));
     expect(fails(g, "p1", crew(g, ship, [bear]))).toMatch(/engagé/);
     g = resolveAll(act(g, "p1", crew(g, ship, [mech])));
-    expect(g.cards[ship]!.crewed).toBe(true);
+    expect(g.cards[ship]!.crewed).toBeTruthy();
     expect(creatureStats(g, g.cards[ship]!)).toEqual({ power: 5, toughness: 7 });
   });
 

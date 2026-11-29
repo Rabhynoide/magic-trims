@@ -15,7 +15,6 @@ import {
   exilePermissionHolds,
   flattenModes,
   creatureStats,
-  crewedTypeLine,
   hasKeyword,
   stateFromView,
   permanentLabel,
@@ -457,7 +456,7 @@ function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, sourceI
   if (!id || id === sourceId) return false;
   const data = card.hidden ? undefined : cardData(view, card);
   const typeLine =
-    card.hidden || card.faceDown ? "Creature" : crewedTypeLine(data?.faces?.[(card as VisibleCardView).faceIndex]?.typeLine ?? data?.typeLine ?? "", card as VisibleCardView);
+    card.hidden || card.faceDown ? "Creature" : ((card as VisibleCardView).layered?.typeLine ?? data?.faces?.[(card as VisibleCardView).faceIndex]?.typeLine ?? data?.typeLine ?? "");
   if (card.zone === "battlefield") {
     if (!spec.permanent) return false;
     const g = stateFromView(view);

@@ -7,12 +7,12 @@
  * vie, créer des jetons, contrer un sort. Ce qu'il ne reconnaît pas reste à
  * appliquer à la main, et le journal le rappelle.
  */
-import { COMBAT_KEYWORDS, creatureStats, crewedTypeLine, hasKeyword, playerProtectedFrom, protectedFrom, protectedFromObject, type CombatKeyword } from "./combat.js";
+import { COMBAT_KEYWORDS, creatureStats, hasKeyword, playerProtectedFrom, protectedFrom, protectedFromObject, type CombatKeyword } from "./combat.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { parsePermanentAbilities, parseWard } from "./triggers.js";
 import { areTeammates } from "./modes.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes, keywordList, NUMBER_WORDS, selfToTilde } from "./text.js";
-import { addedCreatureTypes, morphInfo, isChangeling, isCreatureSubtype, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, morphInfo, isCreatureSubtype, stateOf, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
 
 export { selfToTilde };
 import type { CardData, CardFace, CardInstance, GameState, PlayerId } from "./types.js";
@@ -2677,12 +2677,6 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   return true;
 }
 
-/** La ligne de type avec les types de créature qu'un équipement ou une aura ajoute (Raven Wings). */
-function withAddedTypes(typeLine: string, added: string[]): string {
-  if (added.length === 0) return typeLine;
-  return typeLine.includes("—") ? `${typeLine} ${added.join(" ")}` : `${typeLine} — ${added.join(" ")}`;
-}
-
 export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
   return hasTypes(typeLine, filter.types, filter.notTypes);
 }
@@ -2691,13 +2685,14 @@ export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
 export function matchesPermanent(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
   if (filter.withKeyword && !hasKeyword(g, card, (filter.withKeyword.charAt(0).toUpperCase() + filter.withKeyword.slice(1)) as CombatKeyword)) return false;
+  const st = stateOf(g, card);
   const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
   return permanentMatches(
     {
       ...(stats ?? {}),
-      typeLine: card.faceDown ? "Creature" : withAddedTypes(crewedTypeLine(faceData(g, card).typeLine, card), addedCreatureTypes(g, card)),
-      changeling: !card.faceDown && isChangeling(g, card),
-      colors: card.faceDown ? [] : (g.cardData[card.cardId]?.colors ?? []),
+      typeLine: card.faceDown ? "Creature" : cardTypeLine(g, card),
+      changeling: !card.faceDown && ((st.changeling && !st.noPrinted) || st.keywords.includes("changeling")),
+      colors: card.faceDown ? [] : st.colors,
       manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0),
       isToken: card.isToken,
       controllerId: card.controllerId,

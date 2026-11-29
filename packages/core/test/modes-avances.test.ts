@@ -3,6 +3,7 @@ import type { GameAction } from "../src/actions.js";
 import { hasKeyword } from "../src/combat.js";
 import { abilityReport, cardSupport, modesAtCast, parseSpellEffects } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
+import { characteristics } from "../src/layers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import deck from "./jodah-oracle.json" with { type: "json" };
@@ -98,7 +99,7 @@ describe("Spree (Trash the Town)", () => {
     expect(g.players.p2!.life).toBe(36);
     expect(g.players.p1!.zones.hand.length).toBe(before + 2);
     g = endTurn(g, "p1");
-    expect(g.cards[a]!.grantedTriggers ?? []).toEqual([]);
+    expect(characteristics(g, g.cards[a]!).abilities).toEqual([]);
   });
 
   it("un seul mode : seulement son coût", () => {

@@ -4,6 +4,7 @@ import { chooseBotAction } from "../src/bot.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "../src/reducer.js";
+import { characteristics } from "../src/layers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn } from "./helpers.js";
 import deck from "./sheoldred-oracle.json" with { type: "json" };
@@ -467,12 +468,12 @@ describe("Coût alternatif, retours sur le champ de bataille, auras", () => {
     g = act(g, "p1", { type: "castSpell", cardId: rebirth, targets: [{ kind: "card", id: bear0 }] });
     g = resolveAll(g);
     expect(g.players.p1!.life).toBe(38);
-    expect(g.cards[bear0]!.grantedTriggers).toHaveLength(1);
+    expect(characteristics(g, g.cards[bear0]!).abilities).toHaveLength(1);
     g = act(g, "p1", { type: "moveCard", cardId: bear0, to: "graveyard" });
     g = resolveAll(g);
     expect(g.cards[bear0]!.zone).toBe("battlefield");
     expect(g.cards[bear0]!.tapped).toBe(true);
-    expect(g.cards[bear0]!.grantedTriggers).toBeUndefined();
+    expect(characteristics(g, g.cards[bear0]!).abilities).toEqual([]);
     // Elle n'a plus la capacité : une seconde mort est définitive.
     g = act(g, "p1", { type: "moveCard", cardId: bear0, to: "graveyard" });
     g = resolveAll(g);

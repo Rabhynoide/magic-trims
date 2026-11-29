@@ -74,12 +74,13 @@ describe("Couches de force et d'endurance (613.4)", () => {
   });
 
   it("les effets d'une même sous-couche passent dans l'ordre des horodatages", () => {
-    const g = toMain(newTestGame(2));
-    const card = structuredClone(Object.values(g.cards)[0]!);
-    card.counters = {};
-    // computePT lit les effets ; ici seuls deux « fixer » successifs comptent (le plus récent gagne).
-    card.animated = { power: 3, toughness: 3, timestamp: 5 };
-    expect(computePT(g, card, { power: 1, toughness: 1 })).toEqual({ power: 3, toughness: 3 });
+    let g = toMain(newTestGame(2));
+    let c: string;
+    [g, c] = put(g, "p1", bear("Ours", "1", "1"));
+    g = structuredClone(g);
+    // Deux « fixer » en 7b : le plus récent gagne.
+    g.cards[c]!.animated = { power: 3, toughness: 3, timestamp: 5 };
+    expect(computePT(g, g.cards[c]!, { power: 1, toughness: 1 })).toEqual({ power: 3, toughness: 3 });
   });
 });
 

@@ -1,16 +1,17 @@
 /**
- * Couches (règle 613) : la force et l'endurance d'une créature se calculent sous-couche par sous-couche,
- * 7a à 7d, et à l'intérieur d'une sous-couche dans l'ordre des horodatages (613.7).
+ * Couches (règle 613) : les caractéristiques d'un permanent sont calculées par le moteur de couches générique
+ * (`layer-engine.ts`) à partir de ce que dit la carte (613.1), puis de tous les effets continus, couche par couche :
  *
- *  - 7a : effets caractéristiques (CDA : « sa force est égale au nombre de … »), 613.4a ;
- *  - 7b : effets qui fixent la force et l'endurance de base (« devient 4/4 », aura qui l'impose), 613.4b ;
- *  - 7c : effets et marqueurs qui modifient (+N/+M, « pour chaque », +1/+1 et −1/−1), 613.4c ;
- *  - 7d : échange de la force et de l'endurance, 613.4d.
+ *  - 1 : copie (voir `reducer.ts`, `copyBaseId`) ; 2 : contrôle ; 3 : texte ;
+ *  - 4 : types, sous-types, supertypes ; 5 : couleurs ; 6 : capacités (gagnées, perdues) ;
+ *  - 7a : caractéristiques (CDA) ; 7b : fixe la valeur ; 7c : modifie (bonus, marqueurs) ; 7d : échange (613.4).
  *
- * Fonctions pures.
+ * Les effets viennent des capacités statiques des permanents (seigneurs, Auras, Équipements : horodatage du
+ * permanent, 613.7a), des effets stockés par les sorts et capacités résolus (`GameState.continuousEffects`), des
+ * marqueurs de mot-clé et des champs d'état `animated`, `crewed`, `ptBoost`, `ptSwitches`.
  */
-import { grantedTo, selfStats, staticsOf } from "./statics.js";
 import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
+import { countValue, matchesFilterState, rawStaticsOf, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
 /** Attribue un nouvel horodatage (613.7). */
@@ -19,80 +20,325 @@ export function nextTimestamp(g: GameState): number {
   return g.timestampCounter;
 }
 
-export type PtLayer = Extract<Layer, "7a" | "7b" | "7c" | "7d">;
-
-/** Un effet sur la force et l'endurance, avec sa sous-couche et son horodatage. */
-export interface PtEffect {
-  layer: PtLayer;
-  timestamp: number;
-  /** 7a et 7b : fixe la valeur. 7c : s'ajoute. 7d : échange. */
-  kind: "set" | "add" | "switch";
-  power?: number;
-  toughness?: number;
-  /** D'où vient l'effet (pour le débogage). */
-  source: string;
+/** Les caractéristiques d'un objet au fil des couches. */
+export interface CardState {
+  supertypes: string[];
+  types: string[];
+  subtypes: string[];
+  colors: string[];
+  /** Mots-clés gagnés (minuscules). Les capacités imprimées restent dans le texte de la carte. */
+  keywords: string[];
+  /** Capacités déclenchées gagnées (texte). */
+  abilities: string[];
+  /** Les capacités imprimées sont perdues (couche 6, « loses all abilities »). */
+  noPrinted: boolean;
+  /** Changelin imprimé (capacité qui définit une caractéristique, 604.3) : tous les types de créature. */
+  changeling: boolean;
+  name?: string;
+  power: number;
+  toughness: number;
 }
 
-/**
- * L'horodatage de l'aura qui impose ses caractéristiques (Darksteel Mutation : « loses all abilities », types et couleurs
- * remplacés), s'il y en a une. Ses effets des couches 4, 5, 6 et 7b ne retirent que ce qui est plus ancien (613.7) : un effet
- * plus récent (équipement attaché après, mot-clé donné après, créature animée après) s'applique par-dessus.
- */
-export function becomesAuraTimestamp(g: GameState, card: CardInstance): number | undefined {
-  if (!card.originalCardId) return undefined;
-  let best: number | undefined;
-  for (const other of Object.values(g.cards)) {
-    if (other.zone !== "battlefield" || other.attachedTo !== card.instanceId) continue;
-    if (!staticsOf(g, other).some((s) => s.kind === "becomes")) continue;
-    best = Math.max(best ?? 0, other.timestamp ?? 0);
+const SUPERTYPES = new Set(["Basic", "Legendary", "Snow", "World", "Ongoing", "Elite", "Host"]);
+
+/** Découpe une ligne de type (205) : supertypes, types de carte et sous-types. */
+export function parseTypeLine(typeLine: string): { supertypes: string[]; types: string[]; subtypes: string[] } {
+  const [left = "", right = ""] = typeLine.split("—");
+  const words = left.split(/\s+/).filter(Boolean);
+  return { supertypes: words.filter((w) => SUPERTYPES.has(w)), types: words.filter((w) => !SUPERTYPES.has(w)), subtypes: right.split(/\s+/).filter(Boolean) };
+}
+
+/** La ligne de type d'un état (205.1). */
+export function stateTypeLine(st: Pick<CardState, "supertypes" | "types" | "subtypes">): string {
+  const left = [...st.supertypes, ...st.types].join(" ");
+  return st.subtypes.length > 0 ? `${left} — ${st.subtypes.join(" ")}` : left;
+}
+
+function faceOfCard(g: GameState, card: CardInstance) {
+  const data = g.cardData[card.cardId];
+  const face = data?.faces?.[card.faceIndex];
+  return {
+    typeLine: face?.typeLine ?? data?.typeLine ?? "",
+    oracleText: face?.oracleText ?? data?.oracleText ?? "",
+    power: face?.power ?? data?.power,
+    toughness: face?.toughness ?? data?.toughness,
+    colors: data?.colors ?? [],
+  };
+}
+
+function toNumber(value: string | undefined): number {
+  const n = parseInt(value ?? "0", 10);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Ce que la carte dit (613.1) : ses valeurs imprimées, ou celles d'une carte face cachée (708.2). */
+export function printedState(g: GameState, card: CardInstance): CardState {
+  if (card.faceDown) return { supertypes: [], types: ["Creature"], subtypes: [], colors: [], keywords: [], abilities: [], noPrinted: true, changeling: false, power: 2, toughness: 2 };
+  const face = faceOfCard(g, card);
+  const parsed = parseTypeLine(face.typeLine);
+  const changeling = /\b(Creature|Kindred|Tribal)\b/.test(face.typeLine) && /^Changeling\b/m.test(face.oracleText);
+  return { ...parsed, colors: [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
+}
+
+const lower = (keywords: string[]) => keywords.map((k) => k.toLowerCase());
+
+/** Les marqueurs qui donnent leur mot-clé (règle 122.1b). */
+const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance"]);
+
+/** Ces statiques jouent dans les couches 3 à 7 (une source qui en porte entre dans le monde). */
+function isLayerStatic(s: StaticAbility): boolean {
+  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump";
+}
+
+const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+const isLandSubtype = (t: string) => BASIC_LAND_TYPES.includes(t) || /^(Desert|Gate|Locus|Cave|Sphere|Town|Lair|Mine|Power-Plant|Tower|Urza's)$/.test(t);
+
+const stamp = (c: CardInstance) => c.timestamp ?? 0;
+const MAX_STAMP = Number.MAX_SAFE_INTEGER;
+
+/** Évite les boucles : un permanent dont l'évaluation redemande ses propres caractéristiques les voit imprimées. */
+const evaluating = new Set<string>();
+
+type Eff = LayerEffect<CardState>;
+
+const addKeywords = (keywords: string[]) => (o: CardState): CardState => ({ ...o, keywords: [...o.keywords, ...lower(keywords)] });
+const addPt = (power: number, toughness: number) => (o: CardState): CardState => ({ ...o, power: o.power + power, toughness: o.toughness + toughness });
+const addCreature = (o: CardState): CardState => (o.types.includes("Creature") ? o : { ...o, types: [...o.types, "Creature"] });
+
+/** Tous les effets des couches 3 à 7 qui jouent sur ce permanent. */
+function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[]): Eff[] {
+  const out: Eff[] = [];
+  const self = card.instanceId;
+  const target = [self];
+  const inWorld = new Set([self, ...sources.map((c) => c.instanceId)]);
+  /** Les objets du monde qui correspondent à l'un des filtres, dans l'état où les couches précédentes les ont laissés. */
+  const matching = (w: ReadonlyMap<string, CardState>, filters: Parameters<typeof matchesFilterState>[3][], src: CardInstance): string[] => {
+    const ids: string[] = [];
+    for (const [oid, st] of w) {
+      const real = g.cards[oid];
+      if (real && filters.some((f) => matchesFilterState(g, real, st, f, src))) ids.push(oid);
+    }
+    return ids;
+  };
+  const notStripped = (id: string) => (w: ReadonlyMap<string, CardState>) => !(w.get(id)?.noPrinted ?? false);
+
+  for (const src of sources) {
+    const exists = notStripped(src.instanceId);
+    const timestamp = stamp(src);
+    rawStaticsOf(g, src).forEach((s, i) => {
+      const id = `${src.instanceId}:${i}`;
+      const group = id;
+      if (s.kind === "attached") {
+        // L'hôte : le permanent évalué ou une autre source du monde (un seigneur enchanté, dont les capacités peuvent disparaître).
+        const host = src.attachedTo;
+        if (!host || !inWorld.has(host)) return;
+        const hostIds = [host];
+        if (s.addTypes && s.addTypes.length > 0) {
+          const add = s.addTypes;
+          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+        }
+        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: addKeywords(s.keywords) });
+        if (s.power !== 0 || s.toughness !== 0) {
+          out.push({
+            id: `${id}:pt`,
+            group,
+            layer: "7c",
+            timestamp,
+            exists,
+            affects: (w) => (!s.ifCreature || w.get(host)?.types.includes("Creature") ? hostIds : []),
+            apply: (o) => {
+              const times = s.perCount ? countValue(g, s.perCount, src) : 1;
+              return addPt(s.power * times, s.toughness * times)(o);
+            },
+          });
+        }
+      } else if (s.kind === "anthem") {
+        const applies = (w: ReadonlyMap<string, CardState>) => {
+          if (s.condition && countValue(g, s.condition.count, src) < s.condition.min) return [];
+          return matching(w, s.filters, src);
+        };
+        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(s.keywords) });
+        if (s.power !== 0 || s.toughness !== 0) {
+          out.push({
+            id: `${id}:pt`,
+            group,
+            layer: "7c",
+            timestamp,
+            exists,
+            affects: applies,
+            apply: (o) => {
+              const times = s.perCount ? countValue(g, s.perCount, src) : 1;
+              return addPt(s.power * times, s.toughness * times)(o);
+            },
+          });
+        }
+      } else if (s.kind === "layered") {
+        const applies = (w: ReadonlyMap<string, CardState>) => matching(w, s.filters, src);
+        const chosen = src.chosenType;
+        const addSubtypes = s.addSubtypes === "basicLandTypes" ? BASIC_LAND_TYPES : s.addSubtypes === "chosen" ? (chosen ? [chosen] : []) : (s.addSubtypes ?? []);
+        if (s.addTypes || addSubtypes.length > 0 || s.setSubtypes) {
+          out.push({
+            id: `${id}:types`,
+            group,
+            layer: 4,
+            timestamp,
+            exists,
+            affects: applies,
+            // Un terrain dont le sous-type devient un type de terrain de base perd ses capacités imprimées (305.7).
+            what: (o) => [o.types, s.setSubtypes],
+            apply: (o) => {
+              let out = o;
+              if (s.addTypes) out = { ...out, types: [...new Set([...out.types, ...s.addTypes])] };
+              if (addSubtypes.length > 0) out = { ...out, subtypes: [...new Set([...out.subtypes, ...addSubtypes])] };
+              if (s.setSubtypes) {
+                const landTypes = s.setSubtypes.filter((t) => BASIC_LAND_TYPES.includes(t));
+                out = { ...out, subtypes: [...out.subtypes.filter((t) => !isLandSubtype(t)), ...s.setSubtypes], noPrinted: out.noPrinted || (landTypes.length > 0 && out.types.includes("Land")) };
+              }
+              return out;
+            },
+          });
+        }
+        if (s.loseAbilities) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
+        if (s.basePT) {
+          const { power, toughness } = s.basePT;
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, apply: (o) => ({ ...o, power, toughness }) });
+        }
+      } else if (s.kind === "becomes") {
+        const host = src.attachedTo;
+        if (!host || !inWorld.has(host)) return;
+        const target = [host];
+        const parsed = parseTypeLine(s.typeLine);
+        // Lignify : seuls les types de créature sont remplacés ; les autres types de carte restent.
+        out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => target, apply: (o) => (s.keepTypes ? { ...o, subtypes: parsed.subtypes } : { ...o, types: parsed.types, subtypes: parsed.subtypes }) });
+        if (s.colors) out.push({ id: `${id}:colors`, group, layer: 5, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, colors: s.colors! }) });
+        if (s.vehicleCrew) {
+          // Swift Reconfiguration : un Véhicule qui garde ses capacités et ses caractéristiques, avec cet équipage.
+          out.push({ id: `${id}:crew`, group, layer: 6, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, `Crew ${s.vehicleCrew}`] }) });
+        } else {
+          // « Loses all abilities » : les capacités imprimées et celles gagnées avant (horodatage plus ancien) disparaissent ; ce qui vient après reste (613.7).
+          out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
+          if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(s.keywords) });
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => target, apply: (o) => ({ ...o, power: toNumber(s.power), toughness: toNumber(s.toughness) }) });
+        }
+        if (s.name) out.push({ id: `${id}:name`, group, layer: 3, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, name: s.name }) });
+      } else if (s.kind === "monstrousKeywords") {
+        if (src.instanceId === self && src.monstrous) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(s.keywords) });
+      } else if (s.kind === "ptEquals") {
+        if (src.instanceId === self) out.push({ id: `${id}:cda`, layer: "7a", timestamp, cda: true, exists, affects: () => target, apply: (o) => ({ ...o, power: countValue(g, s.count, src), toughness: countValue(g, s.count, src) }) });
+      } else if (s.kind === "selfPump") {
+        if (src.instanceId === self) {
+          out.push({
+            id: `${id}:pump`,
+            layer: "7c",
+            timestamp,
+            exists,
+            affects: () => target,
+            apply: (o) => {
+              const n = countValue(g, s.count, src);
+              return addPt(s.power * n, s.toughness * n)(o);
+            },
+          });
+        }
+      }
+    });
   }
-  return best;
-}
 
-/**
- * Tous les effets qui jouent sur la force et l'endurance de la carte. Les valeurs imprimées (ou 2/2 face
- * cachée, 708.2) sont la valeur de base avant toute couche, voir `computePT`.
- */
-export function ptEffects(g: GameState, card: CardInstance): PtEffect[] {
-  const out: PtEffect[] = [];
-  const self = selfStats(g, card);
-  const stamp = card.timestamp ?? 0;
-  // Face cachée : 2/2 sans capacités (708.2), donc pas de caractéristique.
-  if (self.base !== undefined && !card.faceDown) out.push({ layer: "7a", timestamp: stamp, kind: "set", power: self.base, toughness: self.base, source: "caractéristique" });
+  // Marqueurs de mot-clé (122.1b) : couche 6.
+  for (const [kind, n] of Object.entries(card.counters ?? {})) {
+    if (n > 0 && KEYWORD_COUNTERS.has(kind)) out.push({ id: `marqueur:${kind}`, layer: 6, timestamp: stamp(card), affects: () => target, apply: addKeywords([kind]) });
+  }
+
+  // « Devient une créature » (animate) et pilotage d'un Véhicule : couche 4 ; force et endurance de base en 7b.
   const animated = card.animated;
-  if (animated && animated.power !== undefined && animated.toughness !== undefined) {
-    // Une aura posée après l'effet « devient X/Y » fixe la valeur : l'effet de l'aura est plus récent.
-    const aura = becomesAuraTimestamp(g, card);
-    if (aura === undefined || (animated.timestamp ?? 0) > aura) out.push({ layer: "7b", timestamp: animated.timestamp ?? 0, kind: "set", power: animated.power, toughness: animated.toughness, source: "devient" });
+  if (animated) {
+    const at = animated.timestamp ?? 0;
+    out.push({ id: "animé:types", group: "animé", layer: 4, timestamp: at, affects: () => target, apply: addCreature });
+    if (animated.power !== undefined && animated.toughness !== undefined) {
+      const { power, toughness } = animated;
+      out.push({ id: "animé:pt", group: "animé", layer: "7b", timestamp: at, affects: () => target, apply: (o) => ({ ...o, power, toughness }) });
+    }
   }
-  const granted = grantedTo(g, card);
+  if (card.crewed) out.push({ id: "pilotage", layer: 4, timestamp: typeof card.crewed === "number" ? card.crewed : MAX_STAMP, affects: () => target, apply: addCreature });
+
+  // Bonus jusqu'à la fin du tour, marqueurs +1/+1 et −1/−1 (7c), échanges (7d).
   const boost = card.ptBoost;
-  if (boost) out.push({ layer: "7c", timestamp: stamp, kind: "add", power: boost.power, toughness: boost.toughness, source: "bonus jusqu'à la fin du tour" });
-  if (granted.power !== 0 || granted.toughness !== 0) out.push({ layer: "7c", timestamp: stamp, kind: "add", power: granted.power, toughness: granted.toughness, source: "statique" });
-  if (self.power !== 0 || self.toughness !== 0) out.push({ layer: "7c", timestamp: stamp, kind: "add", power: self.power, toughness: self.toughness, source: "pour chaque" });
+  if (boost) out.push({ id: "bonus", layer: "7c", timestamp: stamp(card), affects: () => target, apply: addPt(boost.power, boost.toughness) });
   const plus = card.counters["+1/+1"] ?? 0;
   const minus = card.counters["-1/-1"] ?? 0;
-  if (plus || minus) out.push({ layer: "7c", timestamp: stamp, kind: "add", power: plus - minus, toughness: plus - minus, source: "marqueurs" });
-  for (let i = 0; i < (card.ptSwitches ?? 0); i++) out.push({ layer: "7d", timestamp: stamp, kind: "switch", source: "échange" });
+  if (plus || minus) out.push({ id: "marqueurs", layer: "7c", timestamp: stamp(card), affects: () => target, apply: addPt(plus - minus, plus - minus) });
+  for (let i = 0; i < (card.ptSwitches ?? 0); i++) out.push({ id: `échange:${i}`, layer: "7d", timestamp: stamp(card), affects: () => target, apply: (o) => ({ ...o, power: o.toughness, toughness: o.power }) });
+
+  // Effets stockés par les sorts et capacités résolus (611.2) : couche 6.
+  for (const e of g.continuousEffects ?? []) {
+    if (!e.affected.includes(self)) continue;
+    if (e.mod.kind === "keywords") out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: addKeywords(e.mod.kind === "keywords" ? e.mod.keywords : []) });
+    else if (e.mod.kind === "ability") {
+      const text = e.mod.text;
+      out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, text] }) });
+    }
+  }
   return out;
+}
+
+/** Les permanents dont les statiques jouent dans les couches (ils entrent dans le monde avec le permanent évalué). */
+function layerSources(g: GameState, card: CardInstance): CardInstance[] {
+  const out: CardInstance[] = [];
+  for (const other of Object.values(g.cards)) {
+    if (other.zone !== "battlefield" || other.faceDown) continue;
+    if (rawStaticsOf(g, other).some(isLayerStatic)) out.push(other);
+  }
+  return out.some((c) => c.instanceId === card.instanceId) ? out : [card, ...out];
+}
+
+/** Rien ne joue dans les couches : l'état est l'état imprimé (chemin rapide). */
+function layerActive(g: GameState, card: CardInstance): boolean {
+  if (card.animated || card.crewed || card.ptBoost || card.ptSwitches) return true;
+  if ((g.continuousEffects?.length ?? 0) > 0) return true;
+  for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && (kind === "+1/+1" || kind === "-1/-1" || KEYWORD_COUNTERS.has(kind))) return true;
+  for (const other of Object.values(g.cards)) {
+    if (other.zone === "battlefield" && !other.faceDown && rawStaticsOf(g, other).some(isLayerStatic)) return true;
+  }
+  return false;
+}
+
+/**
+ * Les caractéristiques d'un permanent après toutes les couches. Hors du champ de bataille, ce sont les valeurs
+ * imprimées. Fonction pure.
+ */
+export function evaluateCard(g: GameState, card: CardInstance, printed: CardState = printedState(g, card)): CardState {
+  if (card.zone !== "battlefield" || evaluating.has(card.instanceId) || !layerActive(g, card)) return printed;
+  evaluating.add(card.instanceId);
+  try {
+    const sources = layerSources(g, card);
+    const world = new Map<string, CardState>();
+    for (const s of sources) world.set(s.instanceId, printedState(g, s));
+    world.set(card.instanceId, printed);
+    return evaluateLayers(world, layerEffects(g, card, sources)).get(card.instanceId) ?? printed;
+  } finally {
+    evaluating.delete(card.instanceId);
+  }
+}
+
+/** Les types, couleurs et capacités gagnées d'un permanent (couches 1 à 6). */
+export function characteristics(g: GameState, card: CardInstance): CardState {
+  return evaluateCard(g, card);
 }
 
 /** Force et endurance : on part des valeurs imprimées, puis le moteur de couches applique les effets (7a à 7d, 613.4). */
 export function computePT(g: GameState, card: CardInstance, printed: { power: number; toughness: number }): { power: number; toughness: number } {
-  type Pt = { power: number; toughness: number };
-  const effects: LayerEffect<Pt>[] = ptEffects(g, card).map((e, i) => ({
-    id: `${e.source}#${i}`,
-    layer: e.layer,
-    timestamp: e.timestamp,
-    cda: e.layer === "7a",
-    affects: () => [card.instanceId],
-    apply: (o: Pt): Pt => (e.kind === "set" ? { power: e.power!, toughness: e.toughness! } : e.kind === "add" ? { power: o.power + e.power!, toughness: o.toughness + e.toughness! } : { power: o.toughness, toughness: o.power }),
-  }));
-  return evaluateLayers(new Map([[card.instanceId, printed]]), effects).get(card.instanceId)!;
+  const st = evaluateCard(g, card, { ...printedState(g, card), ...printed });
+  return { power: st.power, toughness: st.toughness };
 }
 
+/** Les capacités déclenchées gagnées (texte) : « When this creature dies, … ». */
+export function grantedAbilityTexts(g: GameState, card: CardInstance): string[] {
+  return card.zone === "battlefield" ? evaluateCard(g, card).abilities : [];
+}
+
+export type { Layer };
+
 // ---------------------------------------------------------------------------------------------------------------
-// Couche 2 : changement de contrôle (613.1b)
+// Effets continus stockés et couche 2 : changement de contrôle (613.1b)
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Ajoute un effet continu stocké (611.2) ; renvoie l'effet. */
@@ -126,6 +372,13 @@ export function endTurnEffects(g: GameState): void {
   if (g.continuousEffects.length === 0) delete g.continuousEffects;
 }
 
+/** Fin des effets « jusqu'à votre prochain tour » quand ce tour commence. */
+export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
+  if (!g.continuousEffects) return;
+  g.continuousEffects = g.continuousEffects.filter((e) => !(e.duration.type === "untilTurnOf" && e.duration.playerId === playerId));
+  if (g.continuousEffects.length === 0) delete g.continuousEffects;
+}
+
 /** Plus aucun effet ne touche ce permanent (il quitte le champ de bataille : c'est un nouvel objet, 400.7). */
 export function forgetEffectsOn(g: GameState, cardId: string): void {
   if (!g.continuousEffects) return;
@@ -146,7 +399,7 @@ export function controlLayerEffects(g: GameState): LayerEffect<string>[] {
   }
   for (const aura of Object.values(g.cards)) {
     if (aura.zone !== "battlefield" || !aura.attachedTo || aura.faceDown) continue;
-    if (!staticsOf(g, aura).some((s) => s.kind === "controlAttached")) continue;
+    if (!rawStaticsOf(g, aura).some((s) => s.kind === "controlAttached")) continue;
     const host = aura.attachedTo;
     out.push({ id: `statique:${aura.instanceId}`, layer: 2, timestamp: aura.timestamp ?? 0, affects: () => [host], apply: () => aura.controllerId });
   }

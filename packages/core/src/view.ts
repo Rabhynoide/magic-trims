@@ -1,3 +1,5 @@
+import { characteristics } from "./layers.js";
+import { cardTypeLine } from "./statics.js";
 import { evaluateOutcome, type Outcome } from "./modes.js";
 import { canSee, handSizeDiscards } from "./reducer.js";
 import {
@@ -16,6 +18,8 @@ import {
 /** Une carte que le joueur voit. */
 export interface VisibleCardView extends CardInstance {
   hidden: false;
+  /** Ce que les couches (613) changent aux capacités et au nom d'un permanent : capacités imprimées perdues, capacités activées gagnées, nom. */
+  layered?: { noPrinted: boolean; abilities: string[]; name?: string; typeLine?: string };
 }
 
 /** Une carte dont le joueur ne connaît pas l'identité. */
@@ -85,7 +89,16 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
     if (canSee(g, card, viewerId)) {
       const data = g.cardData[card.cardId];
       if (data) cardData[data.id] = data;
-      return { ...structuredClone(card), hidden: false };
+      const view: VisibleCardView = { ...structuredClone(card), hidden: false };
+      if (card.zone === "battlefield" && !card.faceDown) {
+        const st = characteristics(g, card);
+        const printedLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+        const typeLine = cardTypeLine(g, card);
+        if (st.noPrinted || st.abilities.length > 0 || st.name || typeLine !== printedLine) {
+          view.layered = { noPrinted: st.noPrinted, abilities: [...st.abilities], ...(st.name ? { name: st.name } : {}), ...(typeLine !== printedLine ? { typeLine } : {}) };
+        }
+      }
+      return view;
     }
     const hidden: HiddenCardView = {
       hidden: true,
