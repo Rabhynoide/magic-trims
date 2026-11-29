@@ -95,6 +95,7 @@ import {
   abilityCostReduction,
 } from "./statics.js";
 import { nextTimestamp } from "./layers.js";
+import { resolveReplacements, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFrom, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, crewedTypeLine, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
@@ -1410,9 +1411,16 @@ export function moveCardTo(
   const card = getCard(g, cardId);
   const from = card.zone;
   // Marqueur de finalité : un permanent qui irait au cimetière est exilé à la place (remplacement, il ne « meurt » pas).
-  if (from === "battlefield" && to === "graveyard" && (card.counters[FINALITY] ?? 0) > 0) {
-    to = "exile";
-    log(g, null, `${cardName(g, card)} est exilé à la place (marqueur de finalité).`);
+  if (from === "battlefield" && (card.counters[FINALITY] ?? 0) > 0) {
+    const finality: Replacement<{ to: Zone }> = {
+      id: "finalité",
+      label: "Marqueur de finalité",
+      self: true,
+      applies: (e) => e.to === "graveyard",
+      apply: () => ({ to: "exile" }),
+      commit: () => log(g, null, `${cardName(g, card)} est exilé à la place (marqueur de finalité).`),
+    };
+    to = resolveReplacements({ to }, [finality]).event.to;
   }
   // Ses valeurs copiables au moment où il part (une copie reste une copie : Ratadrabik).
   const lastDataId = card.originalCardId ?? card.cardId;
@@ -2282,7 +2290,6 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
   }
   const card = g.cards[t.id];
   if (!card || card.zone !== "battlefield") return 0;
-  if (useShield(g, card)) return 0;
   if (card.hasLoyalty) card.counters["loyauté"] = Math.max(0, (card.counters["loyauté"] ?? 0) - amount);
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
   if (isCreature(g, card)) card.damage = (card.damage ?? 0) + amount;
@@ -2291,29 +2298,48 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
   return amount;
 }
 
-/** Marqueur bouclier : il est retiré à la place des blessures ou de la destruction. */
-function useShield(g: GameState, card: CardInstance): boolean {
+/**
+ * Destruction (« destroy », blessures mortelles) : les marqueurs bouclier et la régénération la remplacent (614, 615).
+ * Quand les deux sont possibles, le contrôleur choisit lequel est utilisé (616.1) : tant que le choix n'est pas posé, le marqueur
+ * bouclier passe d'abord. Renvoie vrai si la destruction n'a pas lieu.
+ */
+function replaceDestruction(g: GameState, card: CardInstance): boolean {
+  const effects: Replacement<{ destroyed: boolean }>[] = [];
   const shields = card.counters.shield ?? 0;
-  if (shields <= 0) return false;
-  if (shields > 1) card.counters.shield = shields - 1;
-  else delete card.counters.shield;
-  log(g, null, `${cardName(g, card)} perd un marqueur bouclier à la place.`);
-  return true;
-}
-
-/** Régénération : à la place de la destruction, la créature s'engage, perd ses blessures et quitte le combat. */
-function useRegeneration(g: GameState, card: CardInstance): boolean {
-  if (!card.regenerationShield) return false;
-  delete card.regenerationShield;
-  delete card.damage;
-  delete card.deathtouched;
-  card.tapped = true;
-  if (g.combat) {
-    removeAttacker(g.combat, card.instanceId);
-    delete g.combat.blockers[card.instanceId];
+  if (shields > 0) {
+    effects.push({
+      id: "shield",
+      label: "Marqueur bouclier",
+      applies: (e) => e.destroyed,
+      apply: () => ({ destroyed: false }),
+      commit: () => {
+        if (shields > 1) card.counters.shield = shields - 1;
+        else delete card.counters.shield;
+        log(g, null, `${cardName(g, card)} perd un marqueur bouclier à la place.`);
+      },
+    });
   }
-  log(g, null, `${cardName(g, card)} se régénère.`);
-  return true;
+  if (card.regenerationShield) {
+    effects.push({
+      id: "regeneration",
+      label: "Régénération",
+      applies: (e) => e.destroyed,
+      apply: () => ({ destroyed: false }),
+      commit: () => {
+        delete card.regenerationShield;
+        delete card.damage;
+        delete card.deathtouched;
+        card.tapped = true;
+        if (g.combat) {
+          removeAttacker(g.combat, card.instanceId);
+          delete g.combat.blockers[card.instanceId];
+        }
+        log(g, null, `${cardName(g, card)} se régénère.`);
+      },
+    });
+  }
+  if (effects.length === 0) return false;
+  return !resolveReplacements({ destroyed: true }, effects, (e) => (e.destroyed ? 1 : 0)).event.destroyed;
 }
 
 function changeLife(g: GameState, playerId: PlayerId, delta: number): void {
@@ -2465,8 +2491,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       log(g, null, `${cardName(g, c)} est indestructible.`);
       return false;
     }
-    if (useShield(g, c)) return false;
-    if (useRegeneration(g, c)) return false;
+    if (replaceDestruction(g, c)) return false;
     const name = cardName(g, c);
     moveCardTo(g, c.instanceId, "graveyard", "top");
     log(g, null, `${name} est détruit(e).`);
@@ -6001,7 +6026,6 @@ function applyCombatHit(
     log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
     return;
   }
-  if (hit.card && useShield(g, g.cards[hit.card]!)) return;
   hit = { ...hit, amount: modified };
   if (hit.card) {
     const target = g.cards[hit.card]!;
@@ -6433,7 +6457,8 @@ function destroyLethal(g: GameState): void {
     const card = g.cards[id];
     if (!card || card.zone !== "battlefield" || !isCreature(g, card)) continue;
     if (!hasLethalDamage(g, card)) continue;
-    if (useRegeneration(g, card)) continue;
+    // Des blessures mortelles détruisent la créature (704.5g) ; une endurance nulle ou négative ne la détruit pas (704.5f) : aucun remplacement de destruction.
+    if (creatureStats(g, card).toughness > 0 && replaceDestruction(g, card)) continue;
     const name = cardName(g, card);
     moveCardTo(g, id, "graveyard", "top");
     log(g, null, `${name} meurt.`);
@@ -6877,15 +6902,16 @@ function attackDefender(g: GameState, sourceId: CardInstanceId | undefined, play
 
 /** Divine Visitation : le jeton qui remplace les jetons de créature que ce joueur crée. */
 function tokenReplacement(g: GameState, playerId: PlayerId): TokenSpec | undefined {
+  // Chaque effet « that many … are created instead » est un remplacement ; il ne s'applique qu'une fois (614.5).
+  const effects: Replacement<{ token: TokenSpec | undefined }>[] = [];
   for (const id of g.players[playerId]!.zones.battlefield) {
-    for (const s of staticsOf(g, g.cards[id]!)) {
-      if (s.kind === "tokenReplace") {
-        const t = parseToken(s.token);
-        if (t) return t;
-      }
-    }
+    staticsOf(g, g.cards[id]!).forEach((s, i) => {
+      if (s.kind !== "tokenReplace") return;
+      const t = parseToken(s.token);
+      if (t) effects.push({ id: `tokenReplace:${id}:${i}`, label: s.token, applies: (e) => e.token === undefined, apply: () => ({ token: t }) });
+    });
   }
-  return undefined;
+  return resolveReplacements<{ token: TokenSpec | undefined }>({ token: undefined }, effects).event.token;
 }
 
 /** Pioche faite avant un choix (Growth Spiral : 1 ; Last March : la plus grande endurance parmi vos créatures). */
