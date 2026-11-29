@@ -84,7 +84,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 510.1c piétinement, 702.19 | P | idem | excédent toujours au joueur, jamais au planeswalker/bataille attaqués | #173 |
 | 702.7 / 702.4 initiative, double initiative | R | passes `first` / `regular` | | |
 | 702.2 contact mortel, 702.15 lien de vie, 702.90 infect/wither | R | `applyCombatHit` | | |
-| 903.10a blessures de commandant (combat, 21) | P | `applyCombatHit` | **non comptées si la source a Infect** (règle : comptent) | #174 |
+| 903.10a 21 blessures de commandant (par commandant) | R | `commanderDamage`, `applyCombatHit` | comptent aussi avec Infect | #174 |
 | 702.9 vol, 702.17 portée | R | `canBlock`, `declareBlockers` | | |
 | 702.13 intimidation, 702.28 ombre, 702.31 cavalerie, 702.14 marche | A | `COMBAT_KEYWORDS` | | #179 |
 | 702.16 protection (couleur) | P | `protectionColors` | seulement par couleur : ni type de carte, ni joueur, ni « tout » ; pas d'effet sur l'équipement/aura attaché | #179 |
@@ -127,10 +127,10 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 903.5 deck 100 cartes, singleton, identité de couleur | R | `deck/validate.ts` | | |
 | 903.7 40 PV | R | `setup.ts` `startingLife` | | |
 | 903.6 / 903.8 commandant en zone de commandement, lancable de là | R | `red.castSpell` (`fromCommand`) | | |
-| 903.8 taxe de commandant {2} par lancement depuis la zone | P | `moveCardTo` (`commanderCasts`) | **incrémentée aussi quand le commandant va de la zone de commandement directement sur le champ de bataille** (hors lancement) | #174 |
-| 903.9a cimetière/exil → zone de commandement (« peut ») | P | `checkStateBasedActions` | **automatique, sans choix** du propriétaire ; devrait être une action d'état optionnelle | #174 |
-| 903.9b main/bibliothèque → remplacement optionnel | A | | le commandant reste en main ou en bibliothèque | #174 |
-| 903.10a 21 blessures de commandant (par commandant) | P | `commanderDamage` | voir Infect | #174 |
+| 903.8 taxe de commandant {2} par lancement depuis la zone | R | `moveCardTo` (`commanderCasts`, seulement command → pile) | | #174 |
+| 903.9a cimetière/exil → zone de commandement (« peut ») | R | `checkStateBasedActions`, `askCommanderZone`, action `commanderZone` | choix du propriétaire, la partie attend sa réponse | #174 |
+| 903.9b main/bibliothèque → remplacement optionnel | P | `moveCardTo`, `askCommanderZone` | la carte passe d'abord en main/bibliothèque puis revient si le propriétaire accepte (les déclencheurs « arrive en main » / pioche ne sont pas évités) | #174 |
+| 903.10a 21 blessures de commandant (par commandant) | R | `commanderDamage`, `applyCombatHit` | comptent aussi avec Infect | #174 |
 | 903.3 partenaires, arrière-plans | R | `validate.ts` (`Pairing`) | | |
 | 800.4 / 801 portée d'influence | A | | portée illimitée seulement (Commander standard) | |
 | 103.1 ordre du tour aléatoire | R | `setup.ts` | | |

@@ -50,6 +50,11 @@ export function timeoutAction(g: GameState, playerId: PlayerId): GameAction | nu
   if (me.handKept === false) return { type: "keepHand" };
   if (playersChoosingOpeningHand(g).length > 0) return null;
 
+  // Commandant : à défaut de réponse, il retourne dans la zone de commandement.
+  const choice = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === playerId);
+  if (choice) return { type: "commanderZone", cardId: choice.cardId, accept: true };
+  if (g.commanderChoices?.length) return null;
+
   const decision = stackDecision(g, playerId);
   if (decision) return decision;
 

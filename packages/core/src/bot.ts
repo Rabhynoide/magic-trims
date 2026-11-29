@@ -22,6 +22,11 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   const me = g.players[botId];
   if (!me || me.hasConceded) return null;
 
+  // Commandant : le bot le remet toujours dans la zone de commandement (903.9).
+  const mine = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === botId);
+  if (mine) return { type: "commanderZone", cardId: mine.cardId, accept: true };
+  if (g.commanderChoices?.length) return null;
+
   // Capacités déclenchées simultanées : le bot garde l'ordre actuel ; les autres actions attendent.
   const order = g.triggerOrder?.find((o) => o.playerId === botId);
   if (order) return { type: "orderTriggers", ids: [...order.ids] };

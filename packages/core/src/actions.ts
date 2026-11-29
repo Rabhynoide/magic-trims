@@ -141,6 +141,8 @@ export type GameAction =
    * (la première de la liste se résout en premier, donc se met sur la pile en dernier).
    */
   | { type: "orderTriggers"; ids: CardInstanceId[] }
+  /** Règles 903.9a-b : le propriétaire met (ou non) son commandant dans la zone de commandement. */
+  | { type: "commanderZone"; cardId: CardInstanceId; accept: boolean }
   /** Choisit les cibles d'une capacité déclenchée qu'on contrôle, sur la pile. */
   | { type: "chooseTargets"; cardId: CardInstanceId; targets: Target[] }
   /** Déclare les attaquants (étape des attaquants), chacun vers un joueur adverse. Une liste vide : pas d'attaque. */
