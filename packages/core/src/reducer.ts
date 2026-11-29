@@ -560,6 +560,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     for (const { cardId, attackerId } of blocks) {
       combat.blockers[cardId] = attackerId;
       emit(g, { type: "blocks", cardId });
+      // 509.3d : « becomes blocked by a creature » se déclenche une fois par bloqueur.
+      emit(g, { type: "blockedBy", cardId: attackerId, blockerId: cardId });
     }
     // La menace : bloquée par deux créatures ou plus, ou pas du tout.
     for (const attackerId of Object.keys(combat.attackers)) {
@@ -568,18 +570,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError(`${cardName(g, g.cards[attackerId]!)} a la menace : il faut au moins deux bloqueurs.`);
       }
     }
-    // Exigences de blocage (509.1c) : « Target creature blocks ~ this turn if able » (Tangle Angler).
-    // Une créature qui a plusieurs exigences en respecte une seule (elle ne bloque qu'un attaquant) ; un attaquant avec la menace demande un second bloqueur : exigence non appliquée.
-    for (const id of g.players[actor.id]!.zones.battlefield) {
-      const c = g.cards[id]!;
-      if (!c.blockRequirements?.length || !isCreature(g, c) || c.tapped || cantBlock(g, c)) continue;
-      const able = c.blockRequirements.filter((r) => {
-        const att = g.cards[r.attackerId];
-        const defender = combat.attackers[r.attackerId];
-        return r.turn === g.turn.number && !!att && att.zone === "battlefield" && defender !== undefined && defendingSide(g, defender).includes(actor.id) && !blockRestriction(g, c, att) && !hasKeyword(g, att, "Menace");
-      });
-      if (able.length > 0 && !able.some((r) => combat.blockers[id] === r.attackerId)) {
-        throw new ActionError(`${cardName(g, c)} doit bloquer ${cardName(g, g.cards[able[0]!.attackerId]!)} si elle le peut.`);
+    // Exigences de blocage (509.1c) : la déclaration est illégale si elle en respecte moins que le maximum possible sans enfreindre de restriction.
+    const requirements = blockRequirementsOf(g, actor.id);
+    if (requirements.length > 0) {
+      const obeyed = requirements.filter((r) => combat.blockers[r.blockerId] === r.attackerId).length;
+      const best = maxBlockRequirements(g, actor.id, requirements, g.settings.enforceRules && maxOneCreature(g, false));
+      if (obeyed < best) {
+        const missing = requirements.find((r) => combat.blockers[r.blockerId] !== r.attackerId)!;
+        throw new ActionError(`${cardName(g, g.cards[missing.blockerId]!)} doit bloquer ${cardName(g, g.cards[missing.attackerId]!)} si elle le peut (${best} exigence${best > 1 ? "s" : ""} à respecter, ${obeyed} respectée${obeyed > 1 ? "s" : ""}).`);
       }
     }
     for (const { attackerId } of blocks) {
@@ -2133,6 +2131,9 @@ function flushTriggers(g: GameState): boolean {
       // « that player » d'une attaque : le joueur attaqué (The Spear of Bashenga).
       const attacked = ev.type === "attacks" ? g.combat?.attackers[ev.cardId] : undefined;
       if (attacked) instance.ability.eventPlayerId = attacked;
+    } else if (ev.type === "blockedBy") {
+      // « that creature » : le bloqueur.
+      instance.ability.eventCardId = ev.blockerId;
     } else if (ev.type === "targeted") {
       instance.ability.eventCardId = ev.spellId;
     } else if (ev.type === "sacrificed") {
@@ -2326,6 +2327,74 @@ function targetName(g: GameState, t: Target): string {
 }
 
 /** Inflige des blessures non liées au combat à un joueur ou à un permanent. */
+/** Une exigence de blocage en cours : cette créature doit bloquer cet attaquant si elle le peut (509.1c). */
+interface BlockRequirement {
+  blockerId: CardInstanceId;
+  attackerId: CardInstanceId;
+}
+
+/** Les exigences de blocage des créatures du joueur qui défendent ce combat (sans doublon). */
+function blockRequirementsOf(g: GameState, playerId: PlayerId): BlockRequirement[] {
+  const combat = g.combat;
+  if (!combat) return [];
+  const out: BlockRequirement[] = [];
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    const c = g.cards[id]!;
+    if (!c.blockRequirements?.length || !isCreature(g, c) || c.tapped || cantBlock(g, c)) continue;
+    for (const r of c.blockRequirements) {
+      const att = g.cards[r.attackerId];
+      const defender = combat.attackers[r.attackerId];
+      if (r.turn !== g.turn.number || !att || att.zone !== "battlefield" || defender === undefined) continue;
+      if (!defendingSide(g, defender).includes(playerId) || blockRestriction(g, c, att)) continue;
+      if (!out.some((o) => o.blockerId === id && o.attackerId === r.attackerId)) out.push({ blockerId: id, attackerId: r.attackerId });
+    }
+  }
+  return out;
+}
+
+/**
+ * Le nombre maximal d'exigences de blocage qu'une déclaration légale peut respecter (509.1c). Une déclaration est légale si
+ * chaque bloqueur peut bloquer son attaquant, si un attaquant avec la menace a zéro ou au moins deux bloqueurs, et (`oneOnly`) si une seule créature bloque.
+ * Les créatures sans exigence peuvent compléter un blocage de menace. Recherche exhaustive : peu de créatures ont une exigence.
+ */
+function maxBlockRequirements(g: GameState, playerId: PlayerId, requirements: BlockRequirement[], oneOnly: boolean): number {
+  const combat = g.combat!;
+  const bearers = [...new Set(requirements.map((r) => r.blockerId))];
+  const attackers = Object.entries(combat.attackers)
+    .filter(([id, defender]) => g.cards[id]?.zone === "battlefield" && defendingSide(g, defender).includes(playerId))
+    .map(([id]) => g.cards[id]!);
+  const free = g.players[playerId]!.zones.battlefield
+    .map((id) => g.cards[id]!)
+    .filter((c) => !bearers.includes(c.instanceId) && isCreature(g, c) && !c.tapped && !cantBlock(g, c));
+  const options = bearers.map((id) => attackers.filter((a) => !blockRestriction(g, g.cards[id]!, a)));
+  const menace = (a: CardInstance) => hasKeyword(g, a, "Menace");
+  // Les attaquants avec la menace qui n'ont qu'un bloqueur : il leur faut un bloqueur libre de plus (un chacun).
+  const helpable = (needy: CardInstance[], used: Set<CardInstanceId>): boolean => {
+    if (needy.length === 0) return true;
+    const [first, ...rest] = needy;
+    return free.some((c) => !used.has(c.instanceId) && !blockRestriction(g, c, first!) && helpable(rest, new Set([...used, c.instanceId])));
+  };
+  let best = 0;
+  const choice: (CardInstance | null)[] = [];
+  const walk = (i: number): void => {
+    if (i < bearers.length) {
+      for (const pick of [null, ...options[i]!]) {
+        choice[i] = pick;
+        walk(i + 1);
+      }
+      return;
+    }
+    const blockers = choice.filter((c): c is CardInstance => c !== null);
+    if (oneOnly && blockers.length > 1) return;
+    const needy = attackers.filter((a) => menace(a) && choice.filter((c) => c?.instanceId === a.instanceId).length === 1);
+    if (oneOnly ? needy.length > 0 : !helpable(needy, new Set())) return;
+    const obeyed = requirements.filter((r) => choice[bearers.indexOf(r.blockerId)]?.instanceId === r.attackerId).length;
+    if (obeyed > best) best = obeyed;
+  };
+  walk(0);
+  return best;
+}
+
 /** Préfixe des joueurs proposés dans le choix d'une prolifération (les autres choix sont des identifiants de cartes). */
 export const PROLIFERATE_PLAYER = "joueur:";
 
