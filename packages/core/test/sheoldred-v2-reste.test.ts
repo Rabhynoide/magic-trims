@@ -281,3 +281,81 @@ describe("Opposition Agent", () => {
     expect(g.cards[exiled.instanceId]!.zone).toBe("stack");
   });
 });
+
+describe("Beseech the Mirror", () => {
+  const setup = (mv: number) => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", { ...BEAR("Gadget"), typeLine: "Artifact", power: undefined, toughness: undefined } as never, 1);
+    const gadget = g.players.p1!.zones.battlefield.at(-1)!;
+    const target = g.players.p1!.zones.library[0]!;
+    setData(g, target, { ...BEAR("Trouvaille"), manaCost: "{G}".repeat(mv) || "", manaValue: mv });
+    let spell: string;
+    [g, spell] = inHand(g, "p1", real("Beseech the Mirror"));
+    return { g, gadget, target, spell };
+  };
+  it("est entièrement géré", () => {
+    expect(cardSupport(real("Beseech the Mirror") as never).level).toBe("full");
+  });
+  it("sans Bargain : la carte trouvée va dans la main", () => {
+    let { g, spell } = setup(2);
+    g = mana(g, "p1", "CBBB");
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    const lib = g.players.p1!.zones.library.length;
+    g = resolveAll(g);
+    const top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [g.cards[top]!.cardChoice!.options.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")!] });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")).toBe(true);
+    expect(g.players.p1!.zones.library.length).toBe(lib - 1);
+  });
+  it("avec Bargain : lancer gratuitement la carte trouvée (valeur ≤ 4)", () => {
+    let { g, gadget, spell } = setup(2);
+    g = mana(g, "p1", "CBBB");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, bargain: gadget });
+    expect(g.cards[gadget]!.zone).toBe("graveyard");
+    g = resolveAll(g);
+    let top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [g.cards[top]!.cardChoice!.options.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")!] });
+    top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    expect(g.cards[top]!.cardChoice!.confirm).toBe(true);
+    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [top] });
+    g = resolveAll(g);
+    const exiled = g.players.p1!.zones.exile.map((id) => g.cards[id]!).find((c) => g.cardData[c.cardId]?.name === "Trouvaille")!;
+    expect(exiled.castPermission?.free).toBe(true);
+    g = act(g, "p1", { type: "castSpell", cardId: exiled.instanceId });
+    expect(g.cards[exiled.instanceId]!.zone).toBe("stack");
+  });
+  it("avec Bargain mais en refusant : la carte va dans la main", () => {
+    let { g, gadget, spell } = setup(2);
+    g = mana(g, "p1", "CBBB");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, bargain: gadget });
+    g = resolveAll(g);
+    let top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [g.cards[top]!.cardChoice!.options.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")!] });
+    top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [] });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")).toBe(true);
+  });
+  it("la carte exilée non lancée à la fin de l'étape va dans la main", () => {
+    let { g, gadget, spell } = setup(3);
+    g = mana(g, "p1", "CBBB");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, bargain: gadget });
+    g = resolveAll(g);
+    let top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [g.cards[top]!.cardChoice!.options.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")!] });
+    top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [top] });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" } as never);
+    expect(g.players.p1!.zones.hand.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")).toBe(true);
+  });
+});
+
+describe("Deck Sheoldred v2", () => {
+  it("toutes les cartes du deck sont entièrement gérées", async () => {
+    const deck = (await import("./sheoldred-v2-oracle.json", { with: { type: "json" } })).default as { name: string }[];
+    const notFull = deck.filter((c) => cardSupport(real(c.name) as never).level !== "full").map((c) => c.name);
+    expect(notFull).toEqual([]);
+  });
+});

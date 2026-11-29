@@ -286,6 +286,8 @@ export interface CardInstance {
   commanderDeclined?: boolean;
   /** Saga avec lecture anticipée : le chapitre de départ choisi en la lançant. */
   chapter?: number;
+  /** Sort lancé avec Bargain : un permanent a été sacrifié en coût supplémentaire. */
+  bargained?: boolean;
   /** Sort lancé pour son coût alternatif (Baleful Mastery). */
   alternative?: boolean;
   /** Lancé depuis la main (Approach of the Second Sun). */
@@ -302,6 +304,8 @@ export interface CardInstance {
     /** Suspension : lancé quand le dernier marqueur de temps est retiré (il gagne la célérité s'il arrive comme créature). */
     suspend?: boolean;
     whileOnStack?: CardInstanceId;
+    /** Beseech the Mirror : si la carte n'est pas lancée avant la fin de l'étape, elle va dans la main de son propriétaire. */
+    toHandIfNotCast?: boolean;
     /** Opposition Agent : le mana peut être dépensé comme s'il était de n'importe quelle couleur pour la lancer. */
     anyColor?: boolean;
     reason: string;

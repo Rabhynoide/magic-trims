@@ -756,7 +756,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, kicked, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, kicked, bargain, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -885,6 +885,15 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
     let paidCost = costText + modesCost(parsedEffects, earlyModes);
+    // Bargain (702.166) : sacrifier un artefact, un enchantement ou un jeton en coût supplémentaire facultatif.
+    let bargained: CardInstance | undefined;
+    if (bargain) {
+      if (!/^Bargain\b/m.test(faceData?.oracleText ?? data.oracleText)) throw new ActionError("Cette carte n'a pas la capacité Bargain.");
+      bargained = getCard(g, bargain);
+      if (bargained.zone !== "battlefield" || bargained.controllerId !== actor.id || !(bargained.isToken || /\b(Artifact|Enchantment)\b/.test(currentTypeLine(g, bargained)))) {
+        throw new ActionError("Bargain : il faut sacrifier un artefact, un enchantement ou un jeton que tu contrôles.");
+      }
+    }
     // Kicker : coût supplémentaire facultatif, payé en même temps que le coût du sort (601.2b, 601.2f).
     const kickCost = kicked ? kickerCost(data, faceIndex) : null;
     if (kicked && !kickCost) throw new ActionError("Cette carte n'a pas de kicker.");
@@ -909,6 +918,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (tappedForCost) {
       tapCard(g, tappedForCost);
       log(g, actor.id, `${actor.name} engage ${cardName(g, tappedForCost)} pour lancer ${name}.`);
+    }
+    if (bargained) {
+      log(g, actor.id, `${actor.name} sacrifie ${cardName(g, bargained)} (Bargain).`);
+      sacrificePermanent(g, bargained);
     }
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
@@ -945,6 +958,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (alternative) cast.alternative = true;
     if (evokeCost) cast.evoked = true;
     if (kickCost) cast.kicked = true;
+    if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
     if (permission?.suspend) cast.suspendCast = true;
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
@@ -1843,6 +1857,7 @@ export function moveCardTo(
     delete card.castWithCommander;
     delete card.alternative;
     delete card.castFromHand;
+    delete card.bargained;
     delete card.foretold;
     delete card.suspendCast;
     if (to !== "battlefield") {
@@ -4514,6 +4529,27 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         }
         break;
       }
+      case "castExiledFree": {
+        // Le choix (« lancer ? ») a été posé avant la résolution ; la carte garde la permission jusqu'à la fin de l'étape.
+        const yes = (source.choices?.[effects.indexOf(effect)] ?? []).length > 0;
+        if (!yes || !source.bargained) break;
+        for (const id of exiledThisWay) {
+          const c = g.cards[id];
+          if (!c || c.zone !== "exile") continue;
+          c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, toHandIfNotCast: true, reason: sourceName };
+          log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+        }
+        break;
+      }
+      case "exiledToHandUnlessCast": {
+        for (const id of exiledThisWay) {
+          const c = g.cards[id];
+          if (!c || c.zone !== "exile" || c.castPermission?.toHandIfNotCast) continue;
+          moveCardTo(g, id, "hand", "top");
+          log(g, null, `${caster.name} met ${cardName(g, c)} dans sa main.`);
+        }
+        break;
+      }
       case "amass": {
         // 701.47a : sans Armée, on en crée une 0/0 noire ; on choisit une Armée, on y met les marqueurs, elle devient du sous-type donné.
         const armies = () => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && /\bArmy\b/.test(currentTypeLine(g, c)));
@@ -5429,6 +5465,18 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées à remettre dans ta main` };
+      return true;
+    }
+    // Beseech the Mirror : lancer la carte trouvée gratuitement ? (la question se pose une fois la carte connue)
+    if (effect.type === "castExiledFree") {
+      const found = effects[index - 2]?.type === "search" ? card.choices?.[index - 2] : effects[index - 1]?.type === "search" ? card.choices?.[index - 1] : undefined;
+      const id = found?.[0];
+      const data = id ? g.cardData[g.cards[id]?.cardId ?? ""] : undefined;
+      if (!card.bargained || !id || !data || data.manaValue > effect.maxMv || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options: [card.instanceId], min: 0, max: 1, label: `Lancer ${data.name} sans payer son coût de mana ? (sinon elle va dans ta main)`, confirm: true };
       return true;
     }
     // Amass : s'il y a plusieurs Armées, on choisit laquelle reçoit les marqueurs.
@@ -7478,6 +7526,14 @@ function enterStep(g: GameState, step: TurnStep): void {
       log(g, null, "Étape d'entretien supplémentaire.");
     }
     g.turn.upkeeps = (g.turn.upkeeps ?? 0) + 1;
+  }
+  // Beseech the Mirror : la carte exilée qu'on pouvait lancer gratuitement et qui ne l'a pas été va dans la main.
+  for (const c of Object.values(g.cards)) {
+    if (c.zone === "exile" && c.castPermission?.toHandIfNotCast && g.stack.length === 0) {
+      const name = cardName(g, c);
+      moveCardTo(g, c.instanceId, "hand", "top");
+      log(g, null, `${name} n'a pas été lancée : elle va dans la main de ${g.players[c.ownerId]!.name}.`);
+    }
   }
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).

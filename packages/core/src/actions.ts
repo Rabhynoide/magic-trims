@@ -104,6 +104,8 @@ export type GameAction =
       chosenType?: string;
       /** Bataille : l'adversaire choisi pour la protéger (« choose an opponent to protect it »). */
       protector?: PlayerId;
+      /** Bargain (702.166) : l'artefact, l'enchantement ou le jeton sacrifié en lançant le sort. */
+      bargain?: CardInstanceId;
       /** Kicker : payer le coût supplémentaire facultatif (« Kicker {3} », règle 702.33). */
       kicked?: boolean;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
