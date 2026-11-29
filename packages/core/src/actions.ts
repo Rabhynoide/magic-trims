@@ -156,6 +156,8 @@ export type GameAction =
   | { type: "orderTriggers"; ids: CardInstanceId[] }
   /** Règle 704.5j : le permanent légendaire que le joueur garde (les autres de même nom vont au cimetière). */
   | { type: "keepLegend"; cardId: CardInstanceId }
+  /** Règle 616.1 : l'effet de remplacement que le joueur concerné applique en premier. */
+  | { type: "chooseReplacement"; optionId: string }
   /** Règles 903.9a-b : le propriétaire met (ou non) son commandant dans la zone de commandement. */
   | { type: "commanderZone"; cardId: CardInstanceId; accept: boolean }
   /** Choisit les cibles d'une capacité déclenchée qu'on contrôle, sur la pile. */

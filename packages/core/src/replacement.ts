@@ -9,9 +9,47 @@
  *  - on recommence avec les effets devenus applicables, jusqu'à ce qu'il n'en reste plus (616.1f, 616.2) ;
  *  - un événement entièrement remplacé n'a pas lieu (614.6) : un effet qui n'a plus rien à remplacer ne fait rien (614.7).
  *
- * C'est le joueur concerné qui choisit l'ordre (616.1). Tant que le choix n'est pas posé au joueur, `resolveReplacements`
- * signale l'ambiguïté (`ambiguous`) et choisit l'ordre le plus favorable au joueur concerné d'après `score`.
+ * C'est le joueur concerné qui choisit l'ordre (616.1). Quand l'ordre change le résultat, `resolveReplacements` lui pose la question :
+ * il lève `ReplacementChoiceNeeded`, l'action en cours est abandonnée et mémorisée dans `GameState.replacementChoice`, puis elle est
+ * rejouée avec la réponse (le moteur est déterministe : même état, mêmes choix, même résultat). Hors d'une action du moteur
+ * (tests, simulation) ou sans joueur désigné, on prend l'ordre le plus favorable au joueur concerné d'après `score`.
  */
+
+/** Une question à poser au joueur concerné : quel effet appliquer en premier (616.1). */
+export class ReplacementChoiceNeeded extends Error {
+  constructor(
+    public readonly playerId: string,
+    /** Ce qui arrive (« Blessures infligées à Ours »). */
+    public readonly what: string,
+    public readonly options: { id: string; label: string }[],
+    /** L'option la plus favorable au joueur : choix des bots et du chrono. */
+    public readonly recommended: string,
+  ) {
+    super("Choix de l'ordre des effets de remplacement");
+  }
+}
+
+let session: { answers: string[]; cursor: number } | null = null;
+
+/** Exécute `fn` en donnant les réponses déjà connues du joueur ; les questions sans réponse lèvent `ReplacementChoiceNeeded`. */
+export function runWithReplacementAnswers<T>(answers: string[], fn: () => T): T {
+  const previous = session;
+  session = { answers, cursor: 0 };
+  try {
+    return fn();
+  } finally {
+    session = previous;
+  }
+}
+
+export interface ResolveOptions<E> {
+  /** Plus il est petit, plus l'événement est favorable au joueur concerné. */
+  score?: (e: E) => number;
+  /** Ordre voulu (identifiants), s'il est déjà connu. */
+  order?: string[];
+  /** Le joueur concerné, qui choisit l'ordre ; avec `what`, le texte de la question. */
+  chooser?: { playerId: string; what: string };
+}
 
 export interface Replacement<E> {
   /** Identifiant stable (permanent source et sorte d'effet), pour le journal et pour le choix du joueur. */
@@ -47,7 +85,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Tous les événements finals possibles, selon l'ordre choisi (petit nombre d'effets : on énumère). */
 function reachable<E>(event: E, all: Replacement<E>[], used: Set<string>): { event: E; used: string[] }[] {
   const options = choosable(all.filter((r) => !used.has(r.id) && r.applies(event)));
-  if (options.length === 0) return [{ event, used: [...used].sort() }];
+  // Seuls les effets qui ont un effet de bord distinguent deux chemins qui donnent le même événement.
+  if (options.length === 0) return [{ event, used: all.filter((r) => used.has(r.id) && r.commit).map((r) => r.id).sort() }];
   return options.flatMap((r) => reachable(r.apply(event), all, new Set([...used, r.id])));
 }
 
@@ -56,7 +95,9 @@ function reachable<E>(event: E, all: Replacement<E>[], used: Set<string>): { eve
  * concerné (par exemple le nombre de blessures qu'il reçoit) ; il sert à choisir l'ordre tant qu'il n'est pas demandé au joueur.
  * `order` : ordre voulu par le joueur (identifiants), quand il a choisi.
  */
-export function resolveReplacements<E>(event: E, all: Replacement<E>[], score: (e: E) => number = () => 0, order: string[] = []): ReplacementOutcome<E> {
+export function resolveReplacements<E>(event: E, all: Replacement<E>[], opts: ResolveOptions<E> = {}): ReplacementOutcome<E> {
+  const score = opts.score ?? (() => 0);
+  const order = opts.order ?? [];
   const used = new Set<string>();
   const applied: string[] = [];
   let ambiguous = false;
@@ -67,21 +108,28 @@ export function resolveReplacements<E>(event: E, all: Replacement<E>[], score: (
     if (options.length === 0) break;
     let pick = options[0]!;
     if (options.length > 1) {
-      const wanted = options.find((r) => order.includes(r.id));
       const finals = options.map((r) => reachable(r.apply(current), all, new Set([...used, r.id])));
       // Même événement final, mais pas les mêmes effets consommés (bouclier ou régénération) : c'est aussi un vrai choix.
-      const all0 = finals.flat();
-      if (!all0.every((f) => same(f, all0[0]))) ambiguous = true;
+      const flat = finals.flat();
+      const stepAmbiguous = !flat.every((f) => same(f, flat[0]));
+      if (stepAmbiguous) ambiguous = true;
+      // L'option la plus favorable au joueur concerné.
+      let best = Infinity;
+      options.forEach((r, i) => {
+        const s = Math.min(...finals[i]!.map((f) => score(f.event)));
+        if (s < best) {
+          best = s;
+          pick = r;
+        }
+      });
+      const wanted = options.find((r) => order.includes(r.id));
       if (wanted) pick = wanted;
-      else {
-        let best = Infinity;
-        options.forEach((r, i) => {
-          const s = Math.min(...finals[i]!.map((f) => score(f.event)));
-          if (s < best) {
-            best = s;
-            pick = r;
-          }
-        });
+      else if (stepAmbiguous && opts.chooser && session) {
+        // 616.1 : c'est au joueur concerné de choisir ; sans réponse connue, on lui pose la question.
+        const answer = session.answers[session.cursor++];
+        const chosen = options.find((r) => r.id === answer);
+        if (!chosen) throw new ReplacementChoiceNeeded(opts.chooser.playerId, opts.chooser.what, options.map((r) => ({ id: r.id, label: r.label })), pick.id);
+        pick = chosen;
       }
     }
     const before = current;

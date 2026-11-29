@@ -27,6 +27,10 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   if (mine) return { type: "commanderZone", cardId: mine.cardId, accept: true };
   if (g.commanderChoices?.length) return null;
 
+  // Ordre des effets de remplacement : le bot prend l'ordre le plus favorable pour lui.
+  if (g.replacementChoice?.playerId === botId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
+  if (g.replacementChoice) return null;
+
   // Règle des légendes : le bot garde le plus récent.
   const legend = g.legendChoices?.find((c) => c.playerId === botId);
   if (legend) return { type: "keepLegend", cardId: legend.ids[legend.ids.length - 1]! };
