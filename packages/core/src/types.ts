@@ -273,13 +273,17 @@ export interface CardInstance {
   baseControllerId?: PlayerId;
   /** Capacités activées « une fois par tour » déjà utilisées (loyauté comprise) : le tour et leurs index. */
   usedAbilities?: { turn: number; indices: number[] };
+  /** Tour où ce permanent est arrivé sur le champ de bataille (Power-up : « if he entered this turn »). */
+  enteredTurn?: number;
+  /** Power-up : les capacités déjà activées (une seule fois chacune tant que le permanent reste). */
+  powerUpUsed?: number[];
   /** Lancée depuis le cimetière avec rétrospective ou perturbation : exilée au lieu d'aller au cimetière en quittant la pile (702.34a). */
   exileIfLeaves?: boolean;
   /** Cosmic Crucible : dernier tour où ce permanent a copié un sort (« Do this only once each turn »). */
   copiedTurn?: number;
   /** Choix de cartes en attente à la résolution (recherche, main révélée) : effet n° `index`. */
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
-  cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean };
+  cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean; /** Répondre « oui » paie ce coût de mana (« unless its controller pays {3} ») ; un paiement impossible est refusé. */ payMana?: string };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */
@@ -309,6 +313,8 @@ export interface CardInstance {
     suspend?: boolean;
     /** Beseech the Mirror : si la carte n'est pas lancée avant la fin de l'étape, elle va dans la main de son propriétaire. */
     toHandIfNotCast?: boolean;
+    /** Power Pack : si le sort lancé ainsi allait au cimetière, il est exilé à la place. */
+    exileInstead?: boolean;
     /** Opposition Agent : le mana peut être dépensé comme s'il était de n'importe quelle couleur pour la lancer. */
     anyColor?: boolean;
     reason: string;
@@ -487,6 +493,12 @@ export interface PlayerState {
   leftBattlefieldTurn?: number;
   /** Types des permanents dont ce joueur a activé une capacité ce tour (« the first activated ability of an artifact you activate each turn », Tezzeret). */
   activatedTypes?: { turn: number; types: string[] };
+  /** Veil of Summer : « Spells you control can't be countered this turn » (numéro du tour). */
+  uncounterableTurn?: number;
+  /** Paradigme : les noms de sorts dont ce joueur a déjà mis la capacité en place (« After you first resolve a spell with this name »). */
+  paradigms?: string[];
+  /** Veil of Summer : le joueur a la défense talismanique contre ces couleurs (lettres) jusqu'à la fin de ce tour. */
+  hexproofFrom?: { turn: number; colors: string[] };
   /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */
   noMoreSpellsTurn?: number;
   /** Sorts lancés ce tour, dans l'ordre (« your first noncreature spell each turn », Esper Sentinel). */
@@ -611,7 +623,7 @@ export interface GameState {
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
    */
-  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast"; playerId: PlayerId; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[] }[];
+  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1"; playerId: PlayerId; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[] }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
   /**
@@ -663,7 +675,7 @@ export interface GameState {
    * de la capacité. Tant que le joueur n'a ni lancé la carte (`castSpell`) ni renoncé (`declineCast`), personne d'autre
    * n'agit : aucun joueur ne reçoit la priorité entre la résolution et le lancer. `declined` : où va la carte s'il renonce.
    */
-  pendingCast?: { cardId: CardInstanceId; playerId: PlayerId; declined: "stay" | "bottom" };
+  pendingCast?: { cardId: CardInstanceId; playerId: PlayerId; declined: "stay" | "bottom"; /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */ queue?: CardInstanceId[] };
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
   priority: PriorityState | null;

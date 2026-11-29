@@ -92,6 +92,8 @@ export type GameAction =
       sacrifice?: CardInstanceId;
       /** Le permanent engagé pour un coût supplémentaire (« As an additional cost… tap an untapped Vampire you control »). */
       tapCost?: CardInstanceId;
+      /** Escalade (702.120) : les créatures engagées pour le coût, une par mode choisi au-delà du premier (« Escalate—Tap an untapped creature you control »). */
+      escalateTap?: CardInstanceId[];
       /** Saga avec lecture anticipée (« Read ahead ») : le chapitre de départ. */
       chapter?: number;
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
@@ -113,7 +115,9 @@ export type GameAction =
       /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
       convoke?: CardInstanceId[];
       /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */
-      graveyardCast?: "flashback" | "disturb" | "escape";
+      graveyardCast?: "flashback" | "disturb" | "escape" | "discard";
+      /** « You may cast this card from your graveyard by discarding a card in addition to paying its other costs » (Dragon Man) : la carte de la main défaussée. */
+      discardCost?: CardInstanceId;
       /** Échappée : les autres cartes du cimetière exilées pour le coût. */
       escapeExile?: CardInstanceId[];
       /**
@@ -157,6 +161,8 @@ export type GameAction =
       tap?: CardInstanceId[];
       /** La couleur pour « Add one mana of any color ». */
       color?: ManaType;
+      /** La valeur de X quand le coût de mana de la capacité en contient (Shark Typhoon : « Cycling {X}{1}{U} »). */
+      x?: number;
     }
   /** Répond à une capacité facultative (« you may ») sur la pile ; `choice` : le permanent choisi (sacrifice). */
   /** `x` : la valeur payée pour « you may pay {X} » (Well of Lost Dreams). */
