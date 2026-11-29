@@ -547,6 +547,11 @@ export interface GameState {
    */
   triggerOrder?: { playerId: PlayerId; ids: CardInstanceId[] }[];
   /**
+   * Règle 704.5j : un joueur qui contrôle plusieurs permanents légendaires de même nom en garde un
+   * (`keepLegend`) ; les autres vont au cimetière. Recalculé à chaque vérification des actions d'état.
+   */
+  legendChoices?: { playerId: PlayerId; name: string; ids: CardInstanceId[] }[];
+  /**
    * Règles 903.9a et 903.9b : un commandant qui vient d'arriver au cimetière, en exil, en main ou
    * en bibliothèque : son propriétaire peut le mettre dans la zone de commandement (`commanderZone`).
    * Tant qu'il n'a pas répondu, la partie n'avance pas. `zone` : où se trouve la carte en attendant.

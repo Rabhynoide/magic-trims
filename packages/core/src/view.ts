@@ -63,6 +63,8 @@ export interface GameView {
   /** Joueurs qui doivent encore ordonner leurs capacités déclenchées simultanées (règle 603.3b). */
   triggerOrder?: GameState["triggerOrder"];
   commanderChoices?: GameState["commanderChoices"];
+  /** Règle 704.5j : légendes de même nom, le joueur choisit laquelle garder. */
+  legendChoices?: GameState["legendChoices"];
   /** Variante Planechase. */
   planarDeck: CardView[];
   plane: CardView[];
@@ -130,6 +132,7 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
   if (g.monarch) view.monarch = g.monarch;
   if (g.triggerOrder?.length) view.triggerOrder = structuredClone(g.triggerOrder);
   if (g.commanderChoices?.length) view.commanderChoices = structuredClone(g.commanderChoices);
+  if (g.legendChoices?.length) view.legendChoices = structuredClone(g.legendChoices);
   return view;
 }
 

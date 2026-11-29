@@ -588,10 +588,31 @@ describe("Elven Empire : Lys Alana Scarblade et Numa", () => {
     expect(choosing(g)?.cardChoice?.options).toEqual(expect.arrayContaining([numa, elfA, elfB]));
     expect(choosing(g)?.cardChoice?.options).not.toContain(bear);
     g = act(g, "p1", { type: "chooseCards", cardId: choosing(g)!.instanceId, cardIds: [elfA, elfB] });
+    // Chaque cible reçoit au moins un marqueur ; le joueur attribue le marqueur en trop (601.2d).
+    expect(choosing(g)?.cardChoice?.options).toEqual([elfA, elfB]);
+    g = act(g, "p1", { type: "chooseCards", cardId: choosing(g)!.instanceId, cardIds: [elfA] });
     g = resolveAll(g);
     expect(g.cards[elfA]!.counters["+1/+1"]).toBe(2);
     expect(g.cards[elfB]!.counters["+1/+1"]).toBe(1);
     expect(g.cards[bear]!.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("Numa : le joueur peut donner tous les marqueurs en trop à la même cible", () => {
+    let g = toMain(newTestGame(2));
+    let elfA: string;
+    let elfB: string;
+    [g] = put(g, "p1", real("Numa, Joraga Chieftain"));
+    [g, elfA] = put(g, "p1", elf("Elfe A"), 0);
+    [g, elfB] = put(g, "p1", elf("Elfe B"), 0);
+    g = resolveAll(act(g, "p1", { type: "nextStep", to: "beginCombat" }));
+    g = mana(g, "p1", "GGGGGGGG");
+    g = act(g, "p1", { type: "decideOptional", cardId: g.stack.at(-1)!, accept: true, x: 4 });
+    g = act(g, "p1", { type: "chooseCards", cardId: choosing(g)!.instanceId, cardIds: [elfA, elfB] });
+    g = act(g, "p1", { type: "chooseCards", cardId: choosing(g)!.instanceId, cardIds: [elfB] });
+    g = act(g, "p1", { type: "chooseCards", cardId: choosing(g)!.instanceId, cardIds: [elfB] });
+    g = resolveAll(g);
+    expect(g.cards[elfA]!.counters["+1/+1"]).toBe(1);
+    expect(g.cards[elfB]!.counters["+1/+1"]).toBe(3);
   });
 
   it("Numa : refuser de payer ne change rien", () => {

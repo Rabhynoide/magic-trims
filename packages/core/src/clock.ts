@@ -55,6 +55,11 @@ export function timeoutAction(g: GameState, playerId: PlayerId): GameAction | nu
   if (choice) return { type: "commanderZone", cardId: choice.cardId, accept: true };
   if (g.commanderChoices?.length) return null;
 
+  // Règle des légendes : à défaut de réponse, la plus récente est gardée.
+  const legend = g.legendChoices?.find((c) => c.playerId === playerId);
+  if (legend) return { type: "keepLegend", cardId: legend.ids[legend.ids.length - 1]! };
+  if (g.legendChoices?.length) return null;
+
   const decision = stackDecision(g, playerId);
   if (decision) return decision;
 

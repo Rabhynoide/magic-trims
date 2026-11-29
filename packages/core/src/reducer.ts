@@ -144,6 +144,10 @@ export function applyAction(state: GameState, envelope: ActionEnvelope): ActionR
       const waiting = [...new Set(draft.commanderChoices.map((c) => draft.players[draft.cards[c.cardId]!.ownerId]!.name))].join(", ");
       throw new ActionError(`En attente du choix de ${waiting} pour son commandant (zone de commandement).`);
     }
+    if (draft.legendChoices?.length && !LEGEND_CHOICE_ACTIONS.has(envelope.action.type)) {
+      const waiting = [...new Set(draft.legendChoices.map((c) => draft.players[c.playerId]!.name))].join(", ");
+      throw new ActionError(`En attente du choix de ${waiting} pour la règle des légendes.`);
+    }
     handlers[envelope.action.type](draft, actor, envelope.action as never);
     if (draft.commanderChoices) {
       // Un choix devient sans objet si la carte a changé de zone entre-temps, ou si son propriétaire a abandonné.
@@ -186,6 +190,7 @@ const OPENING_HAND_ACTIONS = new Set<GameAction["type"]>([
 
 /** Les actions permises tant que des capacités déclenchées attendent leur ordre (règle 603.3b). */
 const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "commanderZone", "concede", "setPriorityStops", "rollDie"]);
+const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 const COMMANDER_CHOICE_ACTIONS = new Set<GameAction["type"]>(["commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 
 type Handler<T extends GameAction["type"]> = (
@@ -1149,6 +1154,18 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (g.triggerOrder!.length === 0) delete g.triggerOrder;
     const label = (id: CardInstanceId) => g.cards[id]?.ability?.sourceName ?? "?";
     log(g, actor.id, `${actor.name} ordonne ses capacités déclenchées : ${ids.map(label).join(", puis ")} (la première se résout en premier).`);
+  },
+
+  keepLegend(g, actor, { cardId }) {
+    const choice = g.legendChoices?.find((c) => c.playerId === actor.id && c.ids.includes(cardId));
+    if (!choice) throw new ActionError("Ce permanent n'est pas à choisir pour la règle des légendes.");
+    // Les autres vont au cimetière en même temps (règle 704.5j).
+    for (const id of choice.ids) {
+      if (id !== cardId) moveCardTo(g, id, "graveyard", "top");
+    }
+    log(g, actor.id, `Règle des légendes : ${actor.name} garde ${choice.name} ; les autres vont au cimetière.`);
+    g.legendChoices = g.legendChoices!.filter((c) => c !== choice);
+    if (g.legendChoices.length === 0) delete g.legendChoices;
   },
 
   chooseModes(g, actor, { cardId, modes }) {
@@ -3503,21 +3520,23 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         break;
       }
       case "distributeCounters": {
-        // Numa : X marqueurs répartis équitablement entre les Elfes choisis (le reste, aux premiers choisis).
+        // Numa : X marqueurs répartis entre les cibles choisies (au moins un chacune, règle 601.2d) ;
+        // chaque marqueur en plus est attribué par le contrôleur (`distributeKey`).
         const n = source.xValue ?? 0;
         const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "battlefield");
         if (n <= 0 || chosen.length === 0) break;
-        const share = Math.floor(n / chosen.length);
-        const rest = n % chosen.length;
+        const given = new Map<CardInstanceId, number>(chosen.map((id) => [id, 1]));
+        for (let j = 0; j < n - chosen.length; j++) {
+          const pick = source.choices?.[distributeKey(effects.indexOf(effect), j)]?.[0] ?? chosen[0]!;
+          given.set(pick, (given.get(pick) ?? 0) + 1);
+        }
         const parts: string[] = [];
-        chosen.forEach((id, i) => {
+        for (const [id, k] of given) {
           const c = g.cards[id]!;
-          const k = share + (i < rest ? 1 : 0);
-          if (k <= 0) return;
           c.counters[effect.kind] = (c.counters[effect.kind] ?? 0) + k;
           parts.push(`${cardName(g, c)} (${k})`);
-        });
-        if (parts.length > 0) log(g, null, `${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} répartis : ${parts.join(", ")}.`);
+        }
+        log(g, null, `${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} répartis : ${parts.join(", ")}.`);
         break;
       }
       case "sacrificeMany": {
@@ -4000,6 +4019,9 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
 }
 
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
+/** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
+const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
+
 const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
 
 /** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
@@ -4049,6 +4071,20 @@ function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
 function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): boolean {
   const controller = g.players[card.controllerId]!;
   for (const [index, effect] of effects.entries()) {
+    // Numa : une fois les cibles choisies, le joueur attribue chaque marqueur au-delà du premier de chaque cible.
+    if (effect.type === "distributeCounters" && card.choices?.[index]) {
+      const n = card.xValue ?? 0;
+      const targets = card.choices[index]!.filter((id) => g.cards[id]?.zone === "battlefield");
+      if (targets.length > 1) {
+        for (let j = 0; j < n - targets.length; j++) {
+          const key = distributeKey(index, j);
+          if (card.choices[key]) continue;
+          card.cardChoice = { index: key, options: targets, min: 1, max: 1, label: `Choisis la cible du marqueur supplémentaire ${j + 1} sur ${n - targets.length}` };
+          return true;
+        }
+      }
+      continue;
+    }
     if (card.choices?.[index]) continue;
     // The Eternal Wanderer −4 : une créature par joueur, choisie par le contrôleur de la capacité.
     if (effect.type === "keepOnePerPlayer") {
@@ -4264,13 +4300,16 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     // Numa : les Elfes (ou autres cibles) qui se partagent les X marqueurs.
     if (effect.type === "distributeCounters") {
       const n = card.xValue ?? 0;
-      const options = g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
-      if (n <= 0 || options.length <= 1) {
-        card.choices = { ...(card.choices ?? {}), [index]: options };
-        continue;
+      if (!card.choices?.[index]) {
+        const options = g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+        if (n <= 0 || options.length <= 1) {
+          card.choices = { ...(card.choices ?? {}), [index]: options };
+          continue;
+        }
+        card.cardChoice = { index, options, min: 1, max: Math.min(n, options.length), label: `Choisis les cibles qui se partagent ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} (au moins un chacune)` };
+        return true;
       }
-      card.cardChoice = { index, options, min: 1, max: Math.min(n, options.length), label: `Choisis les cibles qui se partagent ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} (répartis équitablement)` };
-      return true;
+      continue;
     }
     // Annihilateur : le joueur défenseur choisit ses permanents à sacrifier.
     // Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné choisit ses sacrifices, dans l'ordre du tour.
@@ -6199,27 +6238,29 @@ function enterCopyData(g: GameState, selfDataId: string, copiedId: string, copie
 }
 
 /**
- * Règle des légendes : un joueur qui contrôle deux permanents légendaires du
- * même nom garde le plus récent ; les autres vont au cimetière.
+ * Règle des légendes (704.5j) : un joueur qui contrôle plusieurs permanents légendaires de même nom
+ * en garde un de son choix (`keepLegend`) ; les autres vont au cimetière. Le choix attendu est
+ * recalculé à chaque vérification (`legendChoices`).
  */
 function legendRule(g: GameState): void {
+  const groups: NonNullable<GameState["legendChoices"]> = [];
   for (const player of Object.values(g.players)) {
-    const seen = new Map<string, CardInstanceId>();
-    // Le champ de bataille est dans l'ordre d'arrivée : on part du plus récent.
-    for (const id of [...player.zones.battlefield].reverse()) {
+    const byName = new Map<string, CardInstanceId[]>();
+    for (const id of player.zones.battlefield) {
       const card = g.cards[id]!;
       if (card.faceDown || !/\bLegendary\b/.test(currentTypeLine(g, card))) continue;
       // Sakashima (tous ses permanents), Cadric (ses jetons) : la règle ne s'applique pas.
       if (!legendRuleApplies(g, card)) continue;
       const name = cardName(g, card);
-      if (seen.has(name)) {
-        moveCardTo(g, id, "graveyard", "top");
-        log(g, null, `Règle des légendes : ${name} (le plus ancien) va au cimetière.`);
-      } else {
-        seen.set(name, id);
-      }
+      byName.set(name, [...(byName.get(name) ?? []), id]);
+    }
+    for (const [name, ids] of byName) {
+      if (ids.length < 2 || player.hasConceded) continue;
+      groups.push({ playerId: player.id, name, ids });
     }
   }
+  if (groups.length > 0) g.legendChoices = groups;
+  else delete g.legendChoices;
 }
 
 /**
@@ -6243,8 +6284,10 @@ function illegalAttachments(g: GameState): void {
         moveCardTo(g, card.instanceId, "graveyard", "top");
         log(g, null, `${name} est attachée à un objet illégal et va au cimetière.`);
       }
-    } else if (/\bEquipment\b/.test(typeLine)) {
-      if (!isCreature(g, host) || protectedFrom(g, host, colorsOf(g, card))) {
+    } else if (/\bEquipment\b/.test(typeLine) || /\bFortification\b/.test(typeLine)) {
+      // Équipement : créature ; Fortification : terrain.
+      const legalHost = /\bFortification\b/.test(typeLine) ? /\bLand\b/.test(currentTypeLine(g, host)) : isCreature(g, host);
+      if (!legalHost || protectedFrom(g, host, colorsOf(g, card))) {
         delete card.attachedTo;
         log(g, null, `${name} n'est plus attaché à un permanent légal : il se détache.`);
       }

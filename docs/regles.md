@@ -59,9 +59,9 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 |---|---|---|---|
 | 704.5a/b/c PV ≤ 0, pioche vide, 10 marqueurs poison | R | | |
 | 704.5f/g/h endurance ≤ 0, blessures létales, tueur au contact | R | endurance inconnue (`*`) ignorée volontairement | |
-| 704.5j règle des légendes | P | garde le plus récent, **sans choix du joueur** | #175 |
-| 704.5m aura sans hôte / hôte illégal | OK | `illegalAttachments` (reducer) | hôte quitte le jeu, ne correspond plus à « Enchant … » ou protégé de la couleur de l'aura (hôte joueur non géré) | #175 |
-| 704.5n équipement mal attaché | P | `illegalAttachments` | Équipement attaché à un non-créature ou protégé : se détache ; Fortification non gérée | #175 |
+| 704.5j règle des légendes | R | `legendRule`, `keepLegend`, `legendChoices` | le joueur choisit laquelle garder ; le bot et le chrono gardent la plus récente | #175 |
+| 704.5m aura sans hôte / hôte illégal | R | `illegalAttachments` (reducer) | hôte quitte le jeu, ne correspond plus à « Enchant … » ou protégé de la couleur de l'aura (hôte joueur non géré) | #175 |
+| 704.5n équipement / fortification mal attaché | R | `illegalAttachments` | Équipement attaché à un non-créature, Fortification à un non-terrain, ou hôte protégé : se détache | #175 |
 | 704.5q marqueurs +1/+1 et −1/−1 | R | | |
 | 704.5i planeswalker sans loyauté | R | | |
 | 704.5s saga au dernier chapitre | R | | |
@@ -140,7 +140,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 
 | Écart | Règle | Où | Issue |
 |---|---|---|---|
-| Numa répartit les marqueurs équitablement au lieu d'un choix du joueur | 601.2d (répartition à l'annonce) | `red.applySpellEffects` case `distributeCounters` | #180 |
+| ~~Numa répartit les marqueurs équitablement~~ : corrigé, chaque cible reçoit un marqueur et le joueur attribue les autres | 601.2d | `distributeKey` | #180 |
 | Le Siège vaincu ne passe pas par la capacité déclenchée « défait » | 310.11 | absent de `red.checkStateBasedActions` | #181 |
 
 ## Comment s'en servir

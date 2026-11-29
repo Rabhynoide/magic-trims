@@ -154,6 +154,8 @@ export type GameAction =
    * (la première de la liste se résout en premier, donc se met sur la pile en dernier).
    */
   | { type: "orderTriggers"; ids: CardInstanceId[] }
+  /** Règle 704.5j : le permanent légendaire que le joueur garde (les autres de même nom vont au cimetière). */
+  | { type: "keepLegend"; cardId: CardInstanceId }
   /** Règles 903.9a-b : le propriétaire met (ou non) son commandant dans la zone de commandement. */
   | { type: "commanderZone"; cardId: CardInstanceId; accept: boolean }
   /** Choisit les cibles d'une capacité déclenchée qu'on contrôle, sur la pile. */
