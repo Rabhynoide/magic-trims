@@ -57,6 +57,9 @@ import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerCon
 import {
   attackTaxPerCreature,
   cantGainLife,
+  countersForbiddenOn,
+  playersCantGetCounters,
+  noLoseAtZeroLife,
   lifeLossMultiplier,
   cantPlayLands,
   landsFromGraveyard,
@@ -430,7 +433,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       const card = getCard(g, id);
       assertCanHandle(g, actor, card);
       if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents s'engagent.");
-      if (tapped) card.tapped = true;
+      if (tapped) tapCard(g, card);
       else untap(g, card);
       names.push(cardName(g, card));
     }
@@ -773,7 +776,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     card.faceDown = false;
     card.revealedTo = [...g.turnOrder];
     // Mégamorphe : un marqueur +1/+1 de plus (702.37b).
-    if (info.mega) card.counters["+1/+1"] = (card.counters["+1/+1"] ?? 0) + 1;
+    if (info.mega) addCounters(g, card, "+1/+1", 1);
     log(g, actor.id, `${actor.name} retourne ${cardName(g, card)} face visible pour ${info.cost}${info.mega ? " (mégamorphe : un marqueur +1/+1)" : ""}.`);
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
@@ -1495,7 +1498,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     else resolveTop(g, card.instanceId);
   },
 
-  scry(g, actor, { cardId, top, bottom }) {
+  scry(g, actor, { cardId, top, bottom, shuffle }) {
     const card = getCard(g, cardId);
     if (!card.scry || card.scry.done || card.zone !== "stack") throw new ActionError("Aucun regard n'est en attente pour ce sort.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul son contrôleur range les cartes du regard.");
@@ -1505,11 +1508,18 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (chosen.length !== looked.length || new Set(chosen).size !== chosen.length || chosen.some((id) => !looked.includes(id))) {
       throw new ActionError(`Range exactement les ${plural(looked.length, "carte")} du dessus de ta bibliothèque.`);
     }
+    if (card.scry.topOnly && bottom.length > 0) throw new ActionError("Les cartes regardées retournent toutes au-dessus de ta bibliothèque.");
+    if (shuffle && !card.scry.mayShuffle) throw new ActionError("Ce sort ne permet pas de mélanger.");
     library.splice(0, looked.length);
     library.unshift(...top);
     library.push(...bottom);
     card.scry.done = true;
-    log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au-dessous.`);
+    if (card.scry.topOnly) log(g, actor.id, `${actor.name} remet ${plural(top.length, "carte")} au-dessus de sa bibliothèque dans l'ordre de son choix.`);
+    else log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au-dessous.`);
+    if (shuffle) {
+      shuffleLibrary(g, actor);
+      log(g, actor.id, `${actor.name} mélange sa bibliothèque.`);
+    }
     if (card.ability) resolveAbility(g, card);
     else resolveTop(g, card.instanceId);
   },
@@ -1861,7 +1871,7 @@ export function moveCardTo(
     // Une saga arrive avec un marqueur de savoir (ou au chapitre choisi avec la lecture anticipée).
     if (!card.faceDown && g.settings.enforceRules && sagaChapters(data, card.faceIndex) > 0) {
       const start = card.chapter ?? 1;
-      card.counters["savoir"] = start;
+      if (!countersForbiddenOn(g, card)) card.counters["savoir"] = start;
       emit(g, { type: "lore", cardId: card.instanceId, from: start - 1, to: start });
     }
     delete card.chapter;
@@ -1873,7 +1883,7 @@ export function moveCardTo(
         if (condition === "kicked" && !(from === "stack" && card.kicked)) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
         const n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) : 0) : count;
-        if (n > 0) card.counters[counter] = (card.counters[counter] ?? 0) + n;
+        addCounters(g, card, counter, n);
       }
     }
     // Suspension : une créature lancée ainsi a la célérité tant que son contrôleur la contrôle (702.62a).
@@ -2665,7 +2675,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
   if (trigger?.unless && ability.unlessPaid === undefined) {
     const source = g.cards[ability.sourceId];
     if (trigger.unless.perAge && !ability.aged && source?.zone === "battlefield") {
-      source.counters["âge"] = (source.counters["âge"] ?? 0) + 1;
+      addCounters(g, source, "âge", 1);
       ability.aged = true;
     }
     const payerId = trigger.unless.payer === "event" ? ability.eventPlayerId : card.controllerId;
@@ -2921,7 +2931,7 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
   if (t.kind === "player") {
     if (infect) {
       const sharers = lifeSharers(g, t.id).filter((p) => !p.hasConceded);
-      for (const p of sharers) p.poison += amount;
+      addPoison(g, sharers, amount);
       if (onBattlefield && sharers.length > 0 && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
       log(g, null, `${sourceName} inflige ${plural(amount, "marqueur poison", "marqueurs poison")} à ${names(sharers)}.`);
       emit(g, { type: "playerDamaged", playerId: t.id, amount });
@@ -2948,7 +2958,7 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
   if (card.hasLoyalty) card.counters["loyauté"] = Math.max(0, (card.counters["loyauté"] ?? 0) - amount);
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
   if (isCreature(g, card)) {
-    if (wither) card.counters["-1/-1"] = (card.counters["-1/-1"] ?? 0) + amount;
+    if (wither) addCounters(g, card, "-1/-1", amount);
     else card.damage = (card.damage ?? 0) + amount;
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
   }
@@ -2975,7 +2985,8 @@ function lifelinkGain(g: GameState, from: CardInstance, dealt: number): void {
 function givePoison(g: GameState, playerId: PlayerId, count: number): void {
   const sharers = lifeSharers(g, playerId).filter((p) => !p.hasConceded);
   if (count <= 0 || sharers.length === 0) return;
-  for (const p of sharers) p.poison += count;
+  if (playersCantGetCounters(g)) return;
+  addPoison(g, sharers, count);
   log(g, null, `${names(sharers)} ${sharers.length > 1 ? "reçoivent" : "reçoit"} ${plural(count, "marqueur poison", "marqueurs poison")} (${sharers[0]!.poison}).`);
 }
 
@@ -3010,7 +3021,7 @@ function replaceDestruction(g: GameState, card: CardInstance): boolean {
         delete card.regenerationShield;
         delete card.damage;
         delete card.deathtouched;
-        card.tapped = true;
+        tapCard(g, card);
         if (g.combat) {
           removeAttacker(g.combat, card.instanceId);
           delete g.combat.blockers[card.instanceId];
@@ -3131,6 +3142,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
+        if ("eventAmount" in q) return eventAmount;
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
         if ("eventSpell" in q) {
@@ -3211,7 +3223,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       .filter((c) => matchesPermanent(g, c, filter, caster.id));
 
   const created = new Set<CardInstanceId>();
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean; sizeX?: number } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -3255,6 +3267,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const defender = combat.attacking ? attackDefender(g, self?.instanceId, owner.id) : undefined;
         if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
+        if (combat.hasteEOT) grantKeywords(g, instance, ["haste"]);
         created.add(instance.instanceId);
         emitEnters(g, instance);
       }
@@ -3263,6 +3276,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
   };
   // Ephemerate : « Exile target creature you control, then return it… » (la carte exilée par ce sort).
   let lastExiled: { id: CardInstanceId; zone: Zone } | undefined;
+  // Fractured Identity : ses valeurs copiables et son contrôleur juste avant l'exil (dernières informations connues, 608.2h).
+  let lastExiledInfo: { values: { dataId: string; faceIndex: number }; controllerId: PlayerId; name: string } | undefined;
   let exiledWithSource = false;
   for (const effect of effects) {
     if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
@@ -3296,8 +3311,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       case "destroyAll": {
         let destroyed = 0;
         for (const c of allMatching(effect.filter)) if (!(effect.exceptCreated && created.has(c.instanceId)) && destroy(c)) destroyed++;
-        if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0) {
-          self.counters["+1/+1"] = (self.counters["+1/+1"] ?? 0) + destroyed;
+        if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
           log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
         }
         break;
@@ -3398,7 +3412,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${caster.name} sacrifie ${name}.`);
         const back = !isToken && g.cards[chosen.instanceId]?.zone === "graveyard" ? moveCardTo(g, chosen.instanceId, "battlefield", "top", { controllerId: ownerId }) : undefined;
         if (back && back.cardId === cardId) {
-          back.counters["+1/+1"] = (back.counters["+1/+1"] ?? 0) + effect.counters;
+          addCounters(g, back, "+1/+1", effect.counters);
           log(g, null, `${name} revient avec ${plural(effect.counters, "marqueur +1/+1", "marqueurs +1/+1")}.`);
         }
         if (effect.monarch && (back || isToken)) setMonarch(g, caster.id);
@@ -3578,6 +3592,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const c = card(effect.target);
         if (!c) break;
         const name = cardName(g, c);
+        if (effect.type === "exile" && c.zone === "battlefield") lastExiledInfo = { values: copiable(g, c), controllerId: c.controllerId, name };
         const moved = moveCardTo(g, c.instanceId, effect.type === "exile" ? "exile" : "hand", "top");
         if (effect.type === "exile") lastExiled = { id: moved.instanceId, zone: "exile" };
         if (effect.type === "exile" && effect.untilMonarch && !moved.isToken && moved.zone === "exile") {
@@ -3619,7 +3634,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const x = self.voyage;
         delete self.voyage;
         const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId });
-        if (x > 0) back.counters["+1/+1"] = (back.counters["+1/+1"] ?? 0) + x;
+        addCounters(g, back, "+1/+1", x);
         log(g, null, `${cardName(g, back)} revient du voyage avec ${plural(x, "marqueur +1/+1", "marqueurs +1/+1")}.`);
         drawCards(g, g.players[back.controllerId]!, x);
         break;
@@ -4213,6 +4228,25 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, `${cardName(g, c)} reçoit un marqueur bouclier.`);
         break;
       }
+      case "copyExiledForOthers": {
+        const info = lastExiledInfo;
+        if (!info) break;
+        // 101.4 : dans l'ordre du tour en partant du joueur actif ; chaque autre joueur crée sa copie.
+        const active = g.turnOrder.indexOf(g.turn.activePlayerId);
+        const order = [...g.turnOrder.slice(active), ...g.turnOrder.slice(0, active)];
+        for (const pid of order) {
+          const p = g.players[pid];
+          if (!p || p.hasConceded || pid === info.controllerId) continue;
+          const instance = newInstance(g, info.values.dataId, pid, "battlefield");
+          instance.faceIndex = info.values.faceIndex;
+          instance.isToken = true;
+          instance.summoningSick = true;
+          p.zones.battlefield.push(instance.instanceId);
+          emitEnters(g, instance);
+          log(g, null, `${p.name} crée un jeton copie de ${info.name}.`);
+        }
+        break;
+      }
       case "copyToken": {
         const t = targets[effect.player];
         const self3 = ability ? g.cards[ability.sourceId] : undefined;
@@ -4302,8 +4336,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           power += Math.max(0, creatureStats(g, c).power);
           log(g, null, `${cardName(g, c)} est provoqué(e) par ${caster.name}.`);
         }
-        if (effect.countersFromPower && self?.zone === "battlefield" && power > 0) {
-          self.counters["+1/+1"] = (self.counters["+1/+1"] ?? 0) + power;
+        if (effect.countersFromPower && self?.zone === "battlefield" && power > 0 && addCounters(g, self, "+1/+1", power) > 0) {
           log(g, null, `${cardName(g, self)} reçoit ${plural(power, "marqueur +1/+1", "marqueurs +1/+1")}.`);
         }
         break;
@@ -4438,7 +4471,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
               log(g, null, `${caster.name} met ${name} dans sa main.`);
             } else {
               const c = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, tapped: !!pick.tapped });
-              if (pick.counter) c.counters[pick.counter] = (c.counters[pick.counter] ?? 0) + 1;
+              if (pick.counter) addCounters(g, c, pick.counter, 1);
               log(g, null, `${caster.name} met ${name} sur le champ de bataille${pick.tapped ? " engagé(e)" : ""}${pick.counter ? ` avec un marqueur ${pick.counter}` : ""}.`);
             }
           }
@@ -4580,7 +4613,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const parts: string[] = [];
         for (const [id, k] of given) {
           const c = g.cards[id]!;
-          c.counters[effect.kind] = (c.counters[effect.kind] ?? 0) + k;
+          if (addCounters(g, c, effect.kind, k) === 0) continue;
           parts.push(`${cardName(g, c)} (${k})`);
         }
         log(g, null, `${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} répartis : ${parts.join(", ")}.`);
@@ -4593,6 +4626,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const c = g.cards[tgt.id];
           if (!c || c.zone !== "battlefield") continue;
           const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
+          if (countersForbiddenOn(g, c)) continue;
           for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) * 2;
           if (kinds.length > 0) log(g, null, `${caster.name} double les marqueurs de ${cardName(g, c)} (${kinds.join(", ")}).`);
         }
@@ -4698,8 +4732,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
               : allMatching(effect.filter);
         // Flame On! : « where X is … », lu maintenant.
         const nCounters = effect.type === "counterTarget" && effect.x ? amountOf(effect.x) : amountOf(effect.count);
-        for (const c of list) c.counters[effect.kind] = (c.counters[effect.kind] ?? 0) + nCounters;
-        if (list.length > 0 && nCounters > 0) log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+        const got = list.filter((c) => addCounters(g, c, effect.kind, nCounters) > 0);
+        if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
         break;
       }
       case "fight": {
@@ -4771,6 +4805,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
             if (!p || p.hasConceded) continue;
             const sharers = lifeSharers(g, p.id).filter((q) => !q.hasConceded);
             let any = false;
+            if (playersCantGetCounters(g)) continue;
             if (p.poison > 0) {
               for (const q of sharers) q.poison += 1;
               any = true;
@@ -4787,7 +4822,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const c = g.cards[id];
           if (!c || c.zone !== "battlefield") continue;
           const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
-          if (kinds.length === 0) continue;
+          if (kinds.length === 0 || countersForbiddenOn(g, c)) continue;
           for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) + 1;
           grown.push(cardName(g, c));
         }
@@ -4824,7 +4859,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       case "monstrosity": {
         if (!self || self.zone !== "battlefield" || self.monstrous) break;
         self.monstrous = true;
-        self.counters["+1/+1"] = (self.counters["+1/+1"] ?? 0) + effect.count;
+        addCounters(g, self, "+1/+1", effect.count);
         log(g, null, `${cardName(g, self)} devient monstrueux (${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}).`);
         break;
       }
@@ -4936,6 +4971,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         makeTokens(effect.token, effect.forOpponents ? opponentsOf(g, caster.id) : [caster], amountOf(effect.count), effect.tapped, {
           ...(effect.attacking ? { attacking: true } : {}),
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
+          ...(effect.hasteEOT ? { hasteEOT: true } : {}),
           ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
         });
         break;
@@ -5054,7 +5090,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((c) => c && options.some((o) => o.instanceId === c.instanceId));
         const army = picked ?? options[0];
         if (!army) break;
-        army.counters["+1/+1"] = (army.counters["+1/+1"] ?? 0) + effect.count;
+        addCounters(g, army, "+1/+1", effect.count);
         if (!new RegExp(`\\b${effect.subtype}\\b`).test(currentTypeLine(g, army))) {
           addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [army.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.subtype] } });
         }
@@ -5063,8 +5099,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       }
       case "fabricate": {
         if (ability?.accepted) {
-          if (self?.zone === "battlefield") {
-            self.counters["+1/+1"] = (self.counters["+1/+1"] ?? 0) + effect.count;
+          if (self?.zone === "battlefield" && addCounters(g, self, "+1/+1", effect.count) > 0) {
             log(g, null, `${cardName(g, self)} reçoit ${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}.`);
           }
         } else {
@@ -5184,7 +5219,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       case "counterEvent": {
         const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (!c || c.zone !== "battlefield") break;
-        c.counters[effect.kind] = (c.counters[effect.kind] ?? 0) + effect.count;
+        if (addCounters(g, c, effect.kind, effect.count) === 0) break;
         log(g, null, `${cardName(g, c)} reçoit ${plural(effect.count, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
         break;
       }
@@ -5406,9 +5441,9 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
   }
   const count = Math.min(first.count, player.zones.library.length);
   if (count === 0) return false;
-  card.scry = { count };
+  card.scry = { count, ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}) };
   for (const id of player.zones.library.slice(0, count)) addRevealed(g.cards[id]!, [player.id]);
-  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque (regard ${first.count}).`);
+  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque${first.topOnly ? "" : ` (regard ${first.count})`}.`);
   return true;
 }
 
@@ -7152,12 +7187,12 @@ function cardManaRestrictions(g: GameState, card: CardInstance): (ManaRestrictio
  * color among permanents you control » (Faeburrow Elder, Bloom Tender), et le
  * mana en plus des auras (Utopia Sprawl, Fertile Ground : un choix par couleur).
  */
-function cardManaDetailed(g: GameState, card: CardInstance): { mana: ManaType[]; only?: ManaRestriction }[] {
+function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: string): { mana: ManaType[]; only?: ManaRestriction }[] {
   const data = g.cardData[card.cardId];
   if (!data) return [];
   const face = data.faces?.[card.faceIndex];
   // Les couches (613) : un terrain qui devient un type de terrain de base en prend la capacité de mana (305.6) et perd les siennes (305.7).
-  const oracleText = lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data.oracleText);
+  const oracleText = textOverride ?? (lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data.oracleText));
   const typeLine = cardTypeLine(g, card);
   let options: { mana: ManaType[]; only?: ManaRestriction }[] = manaOptionsDetailed(typeLine, oracleText).map((o) => ({
     mana: o.mana,
@@ -7168,6 +7203,13 @@ function cardManaDetailed(g: GameState, card: CardInstance): { mana: ManaType[];
     const imprinted = card.imprinted ? g.cards[card.imprinted] : undefined;
     const colors = imprinted ? (g.cardData[imprinted.cardId]?.colors ?? []).filter((c): c is ManaType => ["W", "U", "B", "R", "G"].includes(c)) : [];
     for (const c of colors) options.push({ mana: [c] });
+  }
+  // Reflecting Pool : « one mana of any type that a land you control could produce » (106.7 : ce que ces terrains pourraient produire maintenant).
+  const could = /^\{T\}: Add one mana of any (type|color) that a land (you control|an opponent controls) could produce\.?$/im.exec(oracleText);
+  if (could) {
+    for (const m of landsCouldProduce(g, card.controllerId, /opponent/i.test(could[2]!))) {
+      if (could[1]!.toLowerCase() === "type" || m !== "C") options.push({ mana: [m] });
+    }
   }
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/m.test(oracleText)) {
     const colors = colorsAmongPermanents(g, card.controllerId);
@@ -7259,6 +7301,34 @@ function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleTe
   // « Spend this mana only to cast creature spells » : un type de carte, lu avant le tiret.
   if (RESTRICTION_TYPE_WORDS.test(r.subtype)) return new RegExp(`\\b${r.subtype}\\b`, "i").test(spell.typeLine.split("—")[0]!);
   return typeLineHasCreatureType(spell.typeLine, spell.oracleText, r.subtype);
+}
+
+/**
+ * Les types de mana que les terrains d'un joueur (ou de ses adversaires) pourraient produire (106.7), pour Reflecting Pool.
+ * Toutes leurs capacités de mana comptent, coûts compris ; celles qui dépendent elles-mêmes de ce que d'autres terrains
+ * pourraient produire sont ignorées (106.7), ce qui évite aussi de tourner en rond entre deux Reflecting Pool.
+ */
+function landsCouldProduce(g: GameState, playerId: PlayerId, opponents: boolean): ManaType[] {
+  const found = new Set<ManaType>();
+  const players = opponents ? opponentsOf(g, playerId) : [g.players[playerId]!];
+  for (const p of players) {
+    for (const id of p.zones.battlefield) {
+      const land = g.cards[id]!;
+      if (!/\bLand\b/.test(cardTypeLine(g, land))) continue;
+      const data = g.cardData[land.cardId];
+      const text = lostPrintedAbilities(g, land) ? "" : (data?.faces?.[land.faceIndex]?.oracleText ?? data?.oracleText ?? "");
+      const filtered = text.split("\n").filter((l) => !/could produce/i.test(l)).join("\n");
+      for (const o of cardManaDetailed(g, land, filtered)) for (const m of o.mana) found.add(m);
+      // Capacités de mana avec un autre coût (« {1}, {T}: Add {W}{U} ») : les symboles qu'elles ajoutent.
+      for (const line of filtered.split("\n")) {
+        const add = /^[^:"]*: Add ([^.]+)\./.exec(line);
+        if (!add) continue;
+        if (/any color/i.test(add[1]!)) for (const m of ["W", "U", "B", "R", "G"] as const) found.add(m);
+        for (const sym of add[1]!.matchAll(/\{([WUBRGC])\}/g)) found.add(sym[1] as ManaType);
+      }
+    }
+  }
+  return (["W", "U", "B", "R", "G", "C"] as const).filter((m) => found.has(m));
 }
 
 export function cardManaOptions(g: GameState, card: CardInstance): ManaType[][] {
@@ -7722,7 +7792,7 @@ function applyCombatHit(
     if (target.hasDefense) target.counters["défense"] = Math.max(0, (target.counters["défense"] ?? 0) - hit.amount);
     if (isCreature(g, target) || (!target.hasLoyalty && !target.hasDefense)) {
       if (infect || hasKeyword(g, source, "Wither")) {
-        target.counters["-1/-1"] = (target.counters["-1/-1"] ?? 0) + hit.amount;
+        addCounters(g, target, "-1/-1", hit.amount);
       } else {
         target.damage = (target.damage ?? 0) + hit.amount;
       }
@@ -7736,7 +7806,7 @@ function applyCombatHit(
     const locked = lifeLocked(g, hit.player);
     const loss = hit.amount * lifeLossMultiplier(g, hit.player);
     for (const p of sharers) {
-      if (infect) p.poison += hit.amount;
+      if (infect) addPoison(g, [p], hit.amount);
       else if (!locked) p.life -= loss;
       if (source.isCommander) {
         p.commanderDamage[source.instanceId] = (p.commanderDamage[source.instanceId] ?? 0) + hit.amount;
@@ -7854,7 +7924,7 @@ function checkStateBasedActions(g: GameState): void {
       const losers = g.turnOrder
         .map((id) => g.players[id]!)
         .filter((p) => !p.hasConceded)
-        .map((p) => [p, eliminationReason(g, p)] as const)
+        .map((p) => [p, eliminationReason(g, p, noLoseAtZeroLife(g, p.id))] as const)
         .filter(([, reason]) => reason !== null);
       if (losers.length > 0 && !evaluateOutcomeOver(g)) {
         for (const [p, reason] of losers) {
@@ -7902,6 +7972,18 @@ function checkStateBasedActions(g: GameState): void {
         moveCardTo(g, card.instanceId, "graveyard", "top");
         log(g, null, `${name} n'a plus de marqueurs de défense : elle est vaincue.`);
       }
+      // Déclencheurs d'état (603.8) : « When you have 20 or more life » (Transcendence) ; pas de nouveau déclenchement
+      // tant que la capacité est encore sur la pile (ou en attente d'y être mise).
+      for (const card of Object.values(g.cards)) {
+        if (card.zone !== "battlefield" || card.faceDown) continue;
+        for (const t of abilitiesOfCard(g, card).triggers) {
+          if (t.condition.on !== "lifeAtLeast" || (g.players[card.controllerId]?.life ?? 0) < t.condition.amount) continue;
+          if ((g.events ?? []).some((e) => e.type === "lifeState" && e.cardId === card.instanceId)) continue;
+          if (g.stack.some((id) => g.cards[id]!.ability?.sourceId === card.instanceId && g.cards[id]!.ability?.text === t.text)) continue;
+          if (g.triggerOrder?.some((o) => o.ids.some((id) => g.cards[id]?.ability?.sourceId === card.instanceId))) continue;
+          emit(g, { type: "lifeState", cardId: card.instanceId });
+        }
+      }
       // Une saga à son dernier chapitre est sacrifiée une fois ce chapitre parti de la pile (règle 714.4).
       for (const card of Object.values(g.cards)) {
         if (card.zone !== "battlefield" || card.faceDown) continue;
@@ -7935,6 +8017,19 @@ function checkStateBasedActions(g: GameState): void {
     }
     if (g.log.length === before) return;
   }
+}
+
+/** Met des marqueurs sur un permanent (rien si Solemnity l'interdit) ; rend le nombre de marqueurs mis. */
+function addCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
+  if (n <= 0 || countersForbiddenOn(g, card)) return 0;
+  card.counters[kind] = (card.counters[kind] ?? 0) + n;
+  return n;
+}
+
+/** Donne des marqueurs poison (rien si Solemnity l'interdit : « Players can't get counters »). */
+function addPoison(g: GameState, players: PlayerState[], n: number): void {
+  if (n <= 0 || playersCantGetCounters(g)) return;
+  for (const p of players) p.poison += n;
 }
 
 function setCounter(card: CardInstance, kind: string, value: number): void {
@@ -8360,7 +8455,7 @@ function enterStep(g: GameState, step: TurnStep): void {
         const card = g.cards[id]!;
         if (card.faceDown || sagaChapters(g.cardData[card.cardId], card.faceIndex) === 0) continue;
         const from = card.counters["savoir"] ?? 0;
-        card.counters["savoir"] = from + 1;
+        if (addCounters(g, card, "savoir", 1) === 0) continue;
         log(g, null, `${cardName(g, card)} reçoit un marqueur de savoir (${from + 1}).`);
         emit(g, { type: "lore", cardId: id, from, to: from + 1 });
       }

@@ -813,6 +813,8 @@ function ScryPanel(props: { view: GameView }) {
     );
   }
   const byId = new Map(looked.map((c) => [c.instanceId ?? "", c]));
+  // Ponder : tout revient au-dessus, dans l'ordre choisi ; mélanger ensuite si on veut.
+  const topOnly = !!scrying.scry!.topOnly;
   const move = (id: string, to: "top" | "bottom") => {
     setTop((t) => (to === "top" ? [...t.filter((x) => x !== id), id] : t.filter((x) => x !== id)));
     setBottom((b) => (to === "bottom" ? [...b.filter((x) => x !== id), id] : b.filter((x) => x !== id)));
@@ -835,7 +837,7 @@ function ScryPanel(props: { view: GameView }) {
             <button onClick={() => shift(list, set, i, -1)} disabled={i === 0} aria-label="Plus haut">
               ◀
             </button>
-            <button onClick={() => move(id, where === "top" ? "bottom" : "top")}>{where === "top" ? "Dessous" : "Dessus"}</button>
+            {!topOnly && <button onClick={() => move(id, where === "top" ? "bottom" : "top")}>{where === "top" ? "Dessous" : "Dessus"}</button>}
             <button onClick={() => shift(list, set, i, 1)} disabled={i === list.length - 1} aria-label="Plus bas">
               ▶
             </button>
@@ -844,16 +846,27 @@ function ScryPanel(props: { view: GameView }) {
       );
     });
   return (
-    <Modal title={`Regard ${scrying.scry!.count} (${name})`} onClose={() => {}} wide>
-      <p className="hint">Range chaque carte au-dessus ou au-dessous de ta bibliothèque. À gauche, la carte la plus haute.</p>
+    <Modal title={topOnly ? `Dessus de la bibliothèque (${name})` : `Regard ${scrying.scry!.count} (${name})`} onClose={() => {}} wide>
+      <p className="hint">
+        {topOnly
+          ? "Remets les cartes au-dessus de ta bibliothèque dans l'ordre de ton choix. À gauche, la carte la plus haute."
+          : "Range chaque carte au-dessus ou au-dessous de ta bibliothèque. À gauche, la carte la plus haute."}
+      </p>
       <h3>Au-dessus</h3>
       <div className="zone-grid">{top.length > 0 ? row(top, setTop, "top") : <p className="hint">Aucune carte.</p>}</div>
-      <h3>Au-dessous</h3>
-      <div className="zone-grid">{bottom.length > 0 ? row(bottom, setBottom, "bottom") : <p className="hint">Aucune carte.</p>}</div>
+      {!topOnly && (
+        <>
+          <h3>Au-dessous</h3>
+          <div className="zone-grid">{bottom.length > 0 ? row(bottom, setBottom, "bottom") : <p className="hint">Aucune carte.</p>}</div>
+        </>
+      )}
       <div className="row">
         <button className="primary" onClick={() => void act({ type: "scry", cardId: scrying.instanceId!, top, bottom })}>
           Valider
         </button>
+        {scrying.scry!.mayShuffle && (
+          <button onClick={() => void act({ type: "scry", cardId: scrying.instanceId!, top, bottom, shuffle: true })}>Valider et mélanger</button>
+        )}
       </div>
     </Modal>
   );

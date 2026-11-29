@@ -137,7 +137,8 @@ export interface PermanentFilter {
   /** Tous ces types en plus (« artifact creature » : types [artifact], alsoTypes [creature]). */
   alsoTypes?: string[];
   controller?: "you" | "notYou";
-  state?: "attacking" | "blocking" | "tapped" | "untapped";
+  /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */
+  state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped";
   /** « with total power and toughness 5 or less » (Cut Down). */
   maxTotalPT?: number;
   /** Un sous-type (« Enchant Forest »). */
@@ -226,6 +227,8 @@ export type Quantity =
   | { eventSpell: "colors" | "manaValue" }
   /** Immortus : « for each card you've drawn this turn ». */
   | { drawnThisTurn: true }
+  /** Transcendence : « for each 1 life you lost » (la quantité de l'événement déclencheur). */
+  | { eventAmount: true }
   /** Jeska's Will : « for each card in target opponent's hand » (n° de la cible joueur). */
   | { handOf: number }
   /** First Family : « the number of colors among permanents you control and spells you've cast this turn ». */
@@ -368,7 +371,7 @@ type EffectBase =
   | { type: "emblem"; text: string }
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
   /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
-  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; attacking?: boolean; exileEndOfCombat?: boolean }
+  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; attacking?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean }
   /** `unlessPay` : « unless its controller pays {3} » (Malevolent Hermit) : son contrôleur peut payer pour éviter la contre. */
   | { type: "counter"; target: number; unlessPay?: string }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
@@ -577,6 +580,8 @@ type EffectBase =
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
   | { type: "extraPhases"; phases: ("combat" | "main")[]; during: "main" | "combat" | "any" }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
+  /** Fractured Identity : « Each player other than its controller creates a token that's a copy of it. » (le permanent exilé juste avant). */
+  | { type: "copyExiledForOthers" }
   | { type: "copyToken"; player: number }
   /** Approach of the Second Sun. */
   | { type: "approach"; position: number; life: number }
@@ -718,7 +723,16 @@ type EffectBase =
   | { type: "shieldCounter" }
   /** « Scry 2 » : le contrôleur range les cartes du dessus avant le reste de la résolution (seulement en premier effet). */
   /** `shuffleEventFirst` : Cavalier of Gales, la carte morte est d'abord mélangée dans la bibliothèque. */
-  | { type: "scry"; count: number; shuffleEventFirst?: boolean; ifForetold?: boolean };
+  | {
+      type: "scry";
+      count: number;
+      shuffleEventFirst?: boolean;
+      ifForetold?: boolean;
+      /** Ponder : « Look at the top three cards of your library, then put them back in any order » (rien au-dessous). */
+      topOnly?: boolean;
+      /** Ponder : « You may shuffle. » (choisi en rangeant les cartes). */
+      mayShuffle?: boolean;
+    };
 
 export interface TokenSpec {
   power: string;
@@ -993,9 +1007,9 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
   }
   const basic = /^(plains|island|swamp|mountain|forest)$/.exec(t);
   if (basic) return { ...filter, types: ["land"], subtype: basic[1]!.charAt(0).toUpperCase() + basic[1]!.slice(1) };
-  const state = /^(attacking|blocking|tapped|untapped) /.exec(t);
+  const state = /^(attacking or blocking|attacking|blocking|tapped|untapped) /.exec(t);
   if (state) {
-    filter.state = state[1] as PermanentFilter["state"];
+    filter.state = (state[1] === "attacking or blocking" ? "attackingOrBlocking" : state[1]) as PermanentFilter["state"];
     t = t.slice(state[0].length);
   }
   if (/^legendary [a-z]/.test(t)) {
@@ -1067,7 +1081,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
-  if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)" }[f.state];
+  if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)" }[f.state];
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";
   if (f.controller === "notYou") label += " d'un adversaire";
@@ -1266,6 +1280,10 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   if (/^you gain life equal to the damage dealt this way$/i.test(s)) return [{ type: "life", who: "you", amount: "dealt" }];
   if (/^you gain life equal to the life lost this way$/i.test(s)) return [{ type: "life", who: "you", amount: "lost" }];
+  // Transcendence : « you gain 2 life for each 1 life you lost » (après « Whenever you lose life »).
+  if ((m = /^you gain (\d+|two|three) life for each 1 life you lost$/i.exec(s))) {
+    return [{ type: "life", who: "you", amount: { q: { eventAmount: true }, times: NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) } }];
+  }
   if (/^each opponent loses life equal to the life they lost this turn$/i.test(s)) return [{ type: "life", who: "opponents", amount: "-lostThisTurn" }];
   if (/^each opponent loses X life, where X is your devotion to black$/i.test(s)) return [{ type: "life", who: "opponents", amount: "-devotion" }];
   if (/^you lose life equal to that (?:permanent|card)'s mana value$/i.test(s) && lastTarget() >= 0) return [{ type: "loseLifeManaValue", target: lastTarget() }];
@@ -1278,7 +1296,8 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
       { type: "draw", who: "you", count: "given" },
     ];
   }
-  if ((m = new RegExp(`^~ deals ${NUM} damage to you$`, "i").exec(s))) return [{ type: "damage", target: "you", amount: amount(m[1]!) }];
+  // City of Brass : « it deals 1 damage to you » (« it » : la source de la capacité).
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to you$`, "i").exec(s))) return [{ type: "damage", target: "you", amount: amount(m[1]!) }];
   if ((m = /^(target opponent|target player other than ~'s owner|target player|an opponent) gains control of (~|it|target (.+?))(?: and puts an? (\w+) counter on it)?$/i.exec(s))) {
     const who = m[1]!.toLowerCase();
     const player =
@@ -2354,6 +2373,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.unshift({ type: "scry", count: amount(m[1]!) as number, ifForetold: true });
       continue;
     }
+    // Ponder : « Look at the top three cards of your library, then put them back in any order. You may shuffle. »
+    if (
+      (m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) &&
+      result.effects.length === 0 &&
+      typeof amount(m[1]!) === "number" &&
+      /^put them back in any order\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      result.effects.push({ type: "scry", count: amount(m[1]!) as number, topOnly: true });
+      followUps.push(/^put them back in any order$/i);
+      continue;
+    }
+    const looked = result.effects.at(-1);
+    if (/^you may shuffle$/i.test(s) && looked?.type === "scry" && looked.topOnly && !looked.mayShuffle) {
+      looked.mayShuffle = true;
+      continue;
+    }
     if ((m = new RegExp(`^scry ${NUM}$`, "i").exec(s))) {
       // Le regard n'est géré qu'avant les autres effets (la résolution attend le choix du joueur).
       const n = amount(m[1]!);
@@ -2551,6 +2586,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    if (/^each player other than its controller creates a token that's a copy of it$/i.test(s) && prev?.type === "exile") {
+      result.effects.push({ type: "copyExiledForOthers" });
+      continue;
+    }
     // Council of Reeds : « create a token that's a copy of ~ ».
     if ((m = /^create a token that's a copy of ~(?:, except (.+))?$/i.exec(s))) {
       const except = m[1] ? parseCopyExcept(m[1]) : {};
@@ -2561,6 +2600,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if ((m = /^create a token that's a copy of equipped creature(, except the token isn't legendary)?$/i.exec(s))) {
       result.effects.push({ type: "copyEquipped", nonLegendary: !!m[1] });
+      continue;
+    }
+    // Sokenzan : « Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. »
+    if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste until end of turn$/i.test(s) && prev?.type === "token" && !prev.hasteEOT) {
+      prev.hasteEOT = true;
       continue;
     }
     if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEquipped") {
@@ -3070,7 +3114,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         m[2]!.toLowerCase() as "opponent" | "player" | "creature"
       ];
       result.effects.push({ type: "damageEach", who, amount: amount(m[1]!) });
-    } else if ((m = new RegExp(`^~ deals ${NUM} damage to (.+?)(?: and you gain ${NUM} life)?$`, "i").exec(s))) {
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?)(?: and you gain ${NUM} life)?$`, "i").exec(s))) {
+      // Eiganjo (canalisation) : « It deals 4 damage to target attacking or blocking creature » (« it » : la carte défaussée).
       const spec = damageTarget(m[2]!);
       if (!spec) {
         result.unknown.push(sentence);
@@ -3262,6 +3307,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.state === "untapped" && facts.tapped) return false;
   if (filter.state === "attacking" && !facts.attacking) return false;
   if (filter.state === "blocking" && !facts.blocking) return false;
+  if (filter.state === "attackingOrBlocking" && !facts.attacking && !facts.blocking) return false;
   if (filter.maxTotalPT !== undefined && (facts.power ?? 0) + (facts.toughness ?? 0) > filter.maxTotalPT) return false;
   if (filter.notColors?.some((c) => facts.colors?.includes(c))) return false;
   if (filter.minPower !== undefined && (facts.power ?? 0) < filter.minPower) return false;
@@ -3560,6 +3606,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
+  // Reflecting Pool : le mana dépend de ce que les terrains du joueur pourraient produire.
+  if (/^\{T\}: Add one mana of any (?:type|color) that a land (?:you control|an opponent controls) could produce\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Chrome Mox : le mana dépend de la carte exilée avec l'empreinte.
   if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   if (grantedManaAbility(line)) return { title: "Capacité de mana donnée", status: "auto" };

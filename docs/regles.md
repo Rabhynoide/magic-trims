@@ -60,6 +60,8 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 603.6 « quitte le champ de bataille » (regarde en arrière) | R | `flushTriggers` (`dies`, `leaves`) | | |
 | 603.7 déclencheurs retardés | P | `delayedReturns`, `endOfCombatExile` | seulement quelques formes | |
 | 603.2c « une ou plusieurs » | R | `batched`, `oncePerTurn` | | |
+| 603.8 déclencheurs d'état (« When you have 20 or more life », Transcendence) | R | condition `lifeAtLeast`, événement `lifeState` émis dans `checkStateBasedActions` | ne se redéclenche pas tant que la capacité est sur la pile ; seule la forme « you have N or more life » est lue | |
+| 603.2 « devient engagé » pour la source elle-même (City of Brass) | R | condition `tapped.self`, `tapCard` (aussi pour l'engagement manuel et la régénération) | | |
 | 113.6 capacité qui fonctionne depuis le cimetière (Deathmist Raptor) | P | `TriggeredAbility.fromGraveyard`, `flushTriggers` | seulement « return this card from your graveyard to the battlefield » ; la face (visible ou cachée) est choisie à la réponse (`decideOptional.faceDown`) | |
 | 207.2 révolte (« a permanent left the battlefield under your control this turn ») | R | `PlayerState.leftBattlefieldTurn`, `entersWithCounters` (`condition: "revolt"`) | lu pour l'arrivée avec des marqueurs seulement | |
 
@@ -69,7 +71,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 
 | Règle | St. | Écart | Issue |
 |---|---|---|---|
-| 704.5a/b/c PV ≤ 0, pioche vide, 10 marqueurs poison | R | | |
+| 704.5a/b/c PV ≤ 0, pioche vide, 10 marqueurs poison | R | « You don't lose the game for having 0 or less life » (Transcendence) : statique `noLoseAtZeroLife`, `eliminationReason(…, lifeIgnored)` | |
 | 704.5f/g/h endurance ≤ 0, blessures létales, tueur au contact | R | endurance inconnue (`*`) ignorée volontairement | |
 | 704.5j règle des légendes | R | `legendRule`, `keepLegend`, `legendChoices` | le joueur choisit laquelle garder ; le bot et le chrono gardent la plus récente ; `noLegendRule.creaturesOnly` (Council of Reeds : seulement les créatures légendaires) | |
 | 704.5m aura sans hôte / hôte illégal | R | `illegalAttachments` (reducer) | hôte quitte le jeu, ne correspond plus à « Enchant … », est protégé de l'aura, ou joueur hôte parti / non conforme (« Enchant opponent ») | |
@@ -144,6 +146,8 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 903.4 identité de couleur de ses commandants (War Room : PV égaux au nombre de couleurs) | R | `commanderColorCount`, `ActivationCost.lifeCommanderColors` | | |
 | 202.3 valeur de mana | R | `manaValueOfCost` | |
 | 106.1a / 106.4 « any combination of colors » : le joueur répartit les mana lui-même | R | effet `manaCombo`, `GameState.pendingMana`, action `chooseMana` (bot et chrono : première couleur permise) | | |
+| 106.7 « one mana of any type that a land you control could produce » (Reflecting Pool) | R | `cardManaDetailed`, `landsCouldProduce` | toutes les capacités de mana des terrains comptent (coûts compris) ; celles qui dépendent elles-mêmes de ce que d'autres terrains pourraient produire sont ignorées | |
+| 122.1 / 614 « Players can't get counters », « Counters can't be put on artifacts, creatures, enchantments, or lands » (Solemnity) | R | statiques `playersNoCounters` / `noCountersOn`, `addCounters`, `addPoison` | les ajustements manuels de marqueurs restent permis (contournement) ; les marqueurs de savoir ne sont pas mis, la saga reste donc au chapitre où elle est | |
 | 106.12 « Spend this mana only to cast … » (Immortus : sorts non-créature) | P | `manaPer.restrict`, `PlayerState.restrictedMana`, `restrictionFits` | seulement les restrictions de type de carte et « non-type » ; le mana réservé reste en réserve distincte | |
 
 ## Remplacement, prévention, couches (613 à 616)

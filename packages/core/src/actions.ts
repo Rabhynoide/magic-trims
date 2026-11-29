@@ -173,7 +173,8 @@ export type GameAction =
   /** Les modes choisis d'un sort ou d'une capacité modale (index dans l'ordre imprimé). */
   | { type: "chooseModes"; cardId: CardInstanceId; modes: number[] }
   /** Regard : les cartes gardées au-dessus (dans l'ordre, la première en haut) et celles mises au-dessous. */
-  | { type: "scry"; cardId: CardInstanceId; top: CardInstanceId[]; bottom: CardInstanceId[] }
+  /** `shuffle` : Ponder, « You may shuffle » (après avoir rangé les cartes). */
+  | { type: "scry"; cardId: CardInstanceId; top: CardInstanceId[]; bottom: CardInstanceId[]; shuffle?: boolean }
   /**
    * Règle 603.3b : l'ordre dans lequel les capacités déclenchées simultanées du joueur se résolvent
    * (la première de la liste se résout en premier, donc se met sur la pile en dernier).
