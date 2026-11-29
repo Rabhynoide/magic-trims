@@ -60,6 +60,8 @@ export type TriggerEvent =
   | { type: "playerDamage"; cardId: CardInstanceId; controllerId: PlayerId; playerId: PlayerId; amount: number }
   /** Des marqueurs de savoir arrivent sur une saga : de `from` à `to`. */
   | { type: "lore"; cardId: CardInstanceId; from: number; to: number }
+  /** Le dernier marqueur de défense d'un Siège a été retiré (310.12b). */
+  | { type: "defeated"; cardId: CardInstanceId }
   /** `auras` : les auras attachées au permanent quand il est parti (Kaya's Ghostform). */
   | {
       type: "leaves";
@@ -167,6 +169,8 @@ export type TriggerCondition =
   | { on: "targeted" }
   /** Chapitre d'une saga (« I, II — … »). */
   | { on: "chapter"; chapters: number[] }
+  /** Capacité inhérente d'un Siège (310.12b) : « When the last defense counter is removed from this permanent ». */
+  | { on: "defeated" }
   /** « When ~ leaves the battlefield » ; `enchanted` : « When enchanted permanent dies or is put into exile » (`to` : zones visées). */
   | { on: "leaves"; enchanted?: boolean; to?: Zone[] };
 
@@ -986,6 +990,17 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     const option = chosenLines.get(t.text);
     if (option) t.onlyChosen = option;
   }
+  // Siège (310.12b) : capacité inhérente « When the last defense counter is removed from this permanent, exile it.
+  // If you do, you may cast it transformed without paying its mana cost. »
+  if (/\bBattle\b/.test(typeLine) && /\bSiege\b/.test(typeLine)) {
+    result.triggers.push({
+      text: "When the last defense counter is removed from this permanent, exile it. If you do, you may cast it transformed without paying its mana cost.",
+      condition: { on: "defeated" },
+      effects: { targets: [], effects: [{ type: "siegeDefeated" }], unknown: [] },
+      ifUntapped: false,
+      optional: false,
+    });
+  }
   cache.set(key, result);
   return result;
 }
@@ -1163,6 +1178,8 @@ export function conditionMatches(
       const creatureOk = c.attached || whoseMatches(g, c.creature, source.controllerId, event.controllerId);
       return creatureOk && whoseMatches(g, c.player, source.controllerId, event.playerId);
     }
+    case "defeated":
+      return c.on === "defeated" && event.cardId === source.instanceId;
     case "lore":
       return c.on === "chapter" && event.cardId === source.instanceId && c.chapters.some((n) => n > event.from && n <= event.to);
     case "draw":

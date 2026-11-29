@@ -517,6 +517,8 @@ type EffectBase =
   | { type: "discardHand"; who: Who }
   /** « Sacrifice ~. » */
   | { type: "sacrificeSelf"; thenDamage?: number }
+  /** Siège vaincu (310.12b) : il est exilé, puis son contrôleur peut le lancer transformé sans payer son coût. */
+  | { type: "siegeDefeated" }
   /** « Flip a coin. If you lose the flip, ~ deals 3 damage to you. » */
   | { type: "coinFlipDamage"; amount: number }
   /** « Shuffle ~ and your graveyard into their owner's library. » */

@@ -201,6 +201,8 @@ export interface CardInstance {
   hasLoyalty?: boolean;
   /** Bataille arrivée avec ses marqueurs de défense : vaincue quand elle n'en a plus. */
   hasDefense?: boolean;
+  /** Siège dont la capacité « défait » s'est déclenchée (310.12b) : il reste jusqu'à ce qu'elle quitte la pile (704.5v). */
+  defeatTriggered?: boolean;
   /** Le protecteur d'une bataille (l'adversaire choisi à son arrivée) : c'est lui qui la défend. */
   protectorId?: PlayerId;
   /** Véhicule piloté (« Crew N ») : une créature-artefact jusqu'à la fin du tour. */
