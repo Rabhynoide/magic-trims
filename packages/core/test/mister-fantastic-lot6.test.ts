@@ -331,4 +331,41 @@ describe("Mister Fantastic, lot 6 : copies et légendes", () => {
     expect(isLegalTarget(g, pspec, { kind: "player", id: "p1" }, "p2", redId)).toBe(true);
     expect(cardSupport(real("Veil of Summer")).level).toBe("full");
   });
+
+  it("Human Torch : en payant {R}{G}{W}{U} à l'attaque, ses blessures de combat à un adversaire sont infligées aussi à chaque autre adversaire", () => {
+    let g = toMain(newTestGame(3));
+    let torch: string;
+    [g, torch] = place(g, real("Human Torch"), "battlefield", "p1", 0);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = mana(g, "RGWU");
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: torch, defender: "p2" }] });
+    g = resolveAll(g);
+    const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision)!;
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger.instanceId, accept: true });
+    g = resolveAll(g);
+    const before = { p2: g.players.p2!.life, p3: g.players.p3!.life };
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    g = resolveAll(g);
+    // 3 blessures de combat à p2 ; la capacité en inflige 3 à p3 (pas une seconde fois à p2).
+    expect(g.players.p2!.life).toBe(before.p2 - 3);
+    expect(g.players.p3!.life).toBe(before.p3 - 3);
+    expect(g.players.p1!.life).toBe(40);
+    expect(cardSupport(real("Human Torch")).level).toBe("full");
+  });
+
+  it("Human Torch : sans paiement, seul le joueur attaqué subit les blessures", () => {
+    let g = toMain(newTestGame(3));
+    let torch: string;
+    [g, torch] = place(g, real("Human Torch"), "battlefield", "p1", 0);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: torch, defender: "p2" }] });
+    g = resolveAll(g);
+    const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    if (trigger) g = act(g, "p1", { type: "decideOptional", cardId: trigger.instanceId, accept: false });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    g = resolveAll(g);
+    expect(g.players.p2!.life).toBe(37);
+    expect(g.players.p3!.life).toBe(40);
+  });
 });

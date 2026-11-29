@@ -3727,7 +3727,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
             dealt += dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
           }
         } else {
-          const players = effect.who === "opponents" ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+          const players = effect.who === "otherOpponents" ? opponentsOf(g, caster.id).filter((p) => p.id !== ability?.eventPlayerId) : effect.who === "opponents" ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
           for (const p of players) dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
         }
         break;
@@ -3997,6 +3997,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       }
       case "grantTrigger": {
         const c = card(effect.target);
+        if (!c || c.zone !== "battlefield") break;
+        grantAbilityText(g, c, effect.text);
+        log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+        break;
+      }
+      case "grantTriggerSelf": {
+        const c = ability ? g.cards[ability.sourceId] : undefined;
         if (!c || c.zone !== "battlefield") break;
         grantAbilityText(g, c, effect.text);
         log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);

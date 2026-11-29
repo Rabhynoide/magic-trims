@@ -353,7 +353,8 @@ type EffectBase =
   | { type: "bounceOwnChoose"; filter: PermanentFilter }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount }
-  | { type: "damageEach"; who: "opponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
+  /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
+  | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
   | { type: "manifest"; who: Who }
@@ -600,6 +601,8 @@ type EffectBase =
   | { type: "returnEventCard"; tapped: boolean; owner: boolean }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }
+  /** Human Torch : « until end of turn, whenever he deals combat damage to an opponent, … » : la capacité est donnée à la source jusqu'à la fin du tour. */
+  | { type: "grantTriggerSelf"; text: string }
   /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */
   | { type: "manaBonus"; subtype: string; mana: string }
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
@@ -1633,6 +1636,8 @@ function parseVariableSentence(s: string, target: (spec: TargetSpec) => number, 
     return q ? [{ type: "namedToken", name: named(m[2]!), count: q, tapped: !!m[1] }] : null;
   }
   // Blessures : « ~ deals damage equal to its power to target creature », « ~ deals 2 damage to each opponent for each … »
+  // Human Torch : « ~ deals that much damage to each other opponent » (« each other opponent » : sauf le joueur de l'événement).
+  if (/^~ deals that much damage to each other opponent$/i.test(s)) return [{ type: "damageEach", who: "otherOpponents", amount: "event" }];
   if ((m = /^~ deals damage equal to (.+?) to (.+)$/i.exec(s)) || (m = /^~ deals damage to (.+?) equal to (.+)$/i.exec(s))) {
     const [qText, who] = /^~ deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
     // « This creature deals damage equal to its power » : « its » est la source.
@@ -2254,6 +2259,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^target creature gains ([a-z ]+?) and "((?:When|Whenever) .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
       const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } });
       result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[1]!) }, { type: "grantTrigger", target: t, text: `${m[2]!}.` });
+      continue;
+    }
+    // Human Torch : « until end of turn, whenever he deals combat damage to an opponent, he deals that much damage to each other opponent ».
+    if (/^until end of turn, whenever (?:he|she|it|~) deals combat damage to an opponent, (?:he|she|it|~) deals that much damage to each other opponent$/i.test(s)) {
+      result.effects.push({ type: "grantTriggerSelf", text: "Whenever ~ deals combat damage to an opponent, ~ deals that much damage to each other opponent." });
       continue;
     }
     // Okoye : « Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn. »
