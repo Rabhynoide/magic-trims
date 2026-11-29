@@ -974,6 +974,49 @@ function ReplacementChoicePanel(props: { view: GameView }) {
   );
 }
 
+/** « Add four mana in any combination of colors » : je répartis les mana entre les couleurs permises. */
+function ManaChoicePanel(props: { view: GameView }) {
+  const { view } = props;
+  const pending = view.pendingMana;
+  const [picked, setPicked] = useState<string[]>([]);
+  if (!pending) return null;
+  if (pending.playerId !== view.viewerId) {
+    return (
+      <div className="targeting-banner" role="status">
+        <span>{view.players[pending.playerId]?.name} choisit les couleurs de son mana ({pending.sourceName}).</span>
+      </div>
+    );
+  }
+  const done = picked.length === pending.count;
+  return (
+    <Modal title={pending.sourceName} onClose={() => {}}>
+      <p>
+        Choisis la couleur de chaque mana ({picked.length}/{pending.count}) : <ManaText text={picked.map((m) => `{${m}}`).join("")} />
+      </p>
+      <div className="row">
+        {pending.allowed.map((m) => (
+          <button key={m} disabled={done} onClick={() => setPicked([...picked, m])}>
+            <ManaText text={`{${m}}`} />
+          </button>
+        ))}
+        <button onClick={() => setPicked([])} disabled={picked.length === 0}>
+          Effacer
+        </button>
+        <button
+          className="primary"
+          disabled={!done}
+          onClick={() => {
+            void act({ type: "chooseMana", mana: picked as never });
+            setPicked([]);
+          }}
+        >
+          Valider
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Règle 704.5j : je contrôle plusieurs légendes de même nom : je choisis celle que je garde. */
 function LegendRulePanel(props: { view: GameView }) {
   const { view } = props;
@@ -1370,6 +1413,7 @@ export function Table() {
         <CommanderZonePanel view={view} />
         <ReplacementChoicePanel view={view} />
         <LegendRulePanel view={view} />
+        <ManaChoicePanel view={view} />
         <ModesPanel view={view} />
         <ModesPrompt />
         <ManaPickPrompt />

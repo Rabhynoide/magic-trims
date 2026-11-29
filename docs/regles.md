@@ -124,6 +124,8 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 702.101 extort (une capacité par exemplaire, {W/B} payé à la résolution du déclencheur) | R | `triggers.ts` (ligne « Extort »), `changeLife` pour « that much » | | |
 | 903.4 identité de couleur de ses commandants (War Room : PV égaux au nombre de couleurs) | R | `commanderColorCount`, `ActivationCost.lifeCommanderColors` | | |
 | 202.3 valeur de mana | R | `manaValueOfCost` | |
+| 106.1a / 106.4 « any combination of colors » : le joueur répartit les mana lui-même | R | effet `manaCombo`, `GameState.pendingMana`, action `chooseMana` (bot et chrono : première couleur permise) | | |
+| 106.12 « Spend this mana only to cast … » (Immortus : sorts non-créature) | P | `manaPer.restrict`, `PlayerState.restrictedMana`, `restrictionFits` | seulement les restrictions de type de carte et « non-type » ; le mana réservé reste en réserve distincte | |
 
 ## Remplacement, prévention, couches (613 à 616)
 
