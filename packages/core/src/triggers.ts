@@ -791,6 +791,9 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "digPicks" || e.type === "takeMilled")) return { effects: parsed, optional: false };
   }
+  // Hurkyl : révéler, puis une carte de chaque type de sort non-créature lancé ce tour.
+  const hurkyl = /^reveal the top (\w+) cards of your library\. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand\. Put the rest on the bottom of your library in a random order\.?$/i.exec(text);
+  if (hurkyl && NUMBER_WORDS[hurkyl[1]!.toLowerCase()]) return { effects: { targets: [], effects: [{ type: "revealPerType", count: NUMBER_WORDS[hurkyl[1]!.toLowerCase()]! }], unknown: [] }, optional: false };
   // Power Pack (capacité retardée) : « you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead. »
   if (/^you may cast that card without paying its mana cost(?:\. If that spell would be put into your graveyard, exile it instead)?\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.

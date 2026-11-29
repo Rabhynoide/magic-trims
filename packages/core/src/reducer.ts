@@ -4364,6 +4364,18 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         } else log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : aucune carte trouvée.`);
         break;
       }
+      case "revealPerType": {
+        const index = effects.indexOf(effect);
+        const looked = caster.zones.library.slice(0, effect.count);
+        const types = noncreatureSpellTypes(caster, g.turn.number);
+        const picked = types.flatMap((_, ti) => source.choices?.[keepKey(index, ti)] ?? []).filter((id) => looked.includes(id));
+        for (const id of picked) moveCardTo(g, id, "hand", "top");
+        const rest = looked.filter((id) => !picked.includes(id));
+        g.rngState = shuffleInPlace(rest, g.rngState);
+        for (const id of rest) moveCardTo(g, id, "library", "bottom");
+        log(g, null, `${caster.name} révèle ${plural(looked.length, "carte")} : ${picked.length > 0 ? `${plural(picked.length, "carte")} en main` : "aucune en main"}, le reste au-dessous de sa bibliothèque dans un ordre aléatoire.`);
+        break;
+      }
       case "digTop": {
         const looked = caster.zones.library.slice(0, effect.count);
         const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => looked.includes(id));
@@ -5355,6 +5367,19 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
 /** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
+/** Hurkyl : les types de carte des sorts non-créature que le joueur a lancés ce tour (dans l'ordre où ils sont apparus). */
+function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
+  const spells = player.castHistory?.turn === turn ? player.castHistory.spells : [];
+  const found: string[] = [];
+  for (const r of spells) {
+    if (/\bCreature\b/i.test(r.typeLine)) continue;
+    for (const t of ["artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle", "kindred", "land"]) {
+      if (new RegExp(`\\b${t}\\b`, "i").test(r.typeLine) && !found.includes(t)) found.push(t);
+    }
+  }
+  return found;
+}
+
 const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
 
 const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
@@ -5901,6 +5926,29 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const rest = effect.rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière";
       card.cardChoice = { index, options, min, max, shown: looked, label: take === "any" ? `Choisis les ${what} à mettre dans ta main (le reste va ${rest})` : `Choisis ${what} à mettre dans ta main (le reste va ${rest})` };
       return true;
+    }
+    // Hurkyl : cinq cartes révélées ; pour chaque type de sort non-créature lancé ce tour, une carte de ce type peut aller en main.
+    if (effect.type === "revealPerType") {
+      const looked = controller.zones.library.slice(0, effect.count);
+      for (const id of looked) addRevealed(g.cards[id]!, g.turnOrder);
+      const types = noncreatureSpellTypes(controller, g.turn.number);
+      const taken = new Set<CardInstanceId>();
+      for (const [ti, type] of types.entries()) {
+        const key = keepKey(index, ti);
+        if (card.choices?.[key]) {
+          for (const id of card.choices[key]!) taken.add(id);
+          continue;
+        }
+        const options = looked.filter((id) => !taken.has(id) && typeLineMatches(currentTypeLine(g, g.cards[id]!), [type]));
+        if (options.length === 0) {
+          card.choices = { ...(card.choices ?? {}), [key]: [] };
+          continue;
+        }
+        card.cardChoice = { index: key, options, min: 0, max: 1, shown: looked, label: `Tu peux mettre une carte de type ${typeFr(type)} (parmi les cartes révélées) dans ta main` };
+        return true;
+      }
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
     }
     // Expressive Iteration : une carte en main, puis une dessous ; la dernière est exilée.
     if (effect.type === "lookSplit") {

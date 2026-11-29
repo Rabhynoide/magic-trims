@@ -405,4 +405,50 @@ describe("Mister Fantastic, lot 6 : copies et légendes", () => {
     expect(g.cards[card]!.zone).toBe("exile");
     expect(cardSupport(real("Power Pack")).level).toBe("full");
   });
+
+  it("Hurkyl : à la fin du tour, une carte de chaque type de sort non-créature lancé peut aller en main, le reste dessous", () => {
+    let g = toMain(newTestGame(2));
+    [g] = place(g, real("Hurkyl, Master Wizard"), "battlefield");
+    // Les cinq cartes du dessus de la bibliothèque : éphémère, rituel, artefact, deux autres éphémères.
+    const top = g.players.p1!.zones.library.slice(0, 5);
+    const kinds: [string, string][] = [["Instant", "Éclair"], ["Sorcery", "Rituel"], ["Artifact", "Relique"], ["Instant", "Contresort"], ["Land", "Forêt"]];
+    top.forEach((id, i) => {
+      g.cardData[g.cards[id]!.cardId] = { ...g.cardData[g.cards[id]!.cardId]!, typeLine: kinds[i]![0], name: kinds[i]![1], manaCost: "", manaValue: 0 };
+    });
+    // Un éphémère et un artefact lancés ce tour (pas de rituel).
+    let a: string, b: string;
+    [g, a] = place(g, free(), "hand", "p1", 0);
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: a }));
+    [g, b] = place(g, fakeCard("Bibelot", { typeLine: "Artifact", manaCost: "" }), "hand", "p1", 0);
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: b }));
+    const handBefore = g.players.p1!.zones.hand.length;
+    const lib = g.players.p1!.zones.library.length;
+    g = act(g, "p1", { type: "nextStep", to: "end" });
+    g = resolveAll(g);
+    // Premier choix : un éphémère (deux possibles), second : un artefact.
+    let w = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
+    expect(w?.cardChoice?.options.length).toBe(2);
+    g = act(g, "p1", { type: "chooseCards", cardId: w!.instanceId, cardIds: [top[3]!] });
+    g = resolveAll(g);
+    w = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
+    expect(w?.cardChoice?.options).toEqual([top[2]]);
+    g = act(g, "p1", { type: "chooseCards", cardId: w!.instanceId, cardIds: [top[2]!] });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.length).toBe(handBefore + 2);
+    expect(g.cards[top[3]!]!.zone).toBe("hand");
+    expect(g.cards[top[2]!]!.zone).toBe("hand");
+    // Les trois autres sont au fond de la bibliothèque.
+    expect(g.players.p1!.zones.library.length).toBe(lib - 2);
+    expect(cardSupport(real("Hurkyl, Master Wizard")).level).toBe("full");
+  });
+
+  it("Hurkyl : rien sans sort non-créature lancé ce tour", () => {
+    let g = toMain(newTestGame(2));
+    [g] = place(g, real("Hurkyl, Master Wizard"), "battlefield");
+    const lib = g.players.p1!.zones.library.length;
+    g = act(g, "p1", { type: "nextStep", to: "end" });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.library.length).toBe(lib);
+    expect(g.stack.length).toBe(0);
+  });
 });
