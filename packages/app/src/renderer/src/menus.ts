@@ -83,6 +83,8 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   const me = view.viewerId;
   const items: MenuItem[] = [];
   const zone = card.zone;
+  // Jeu manuel désactivé (tous les decks sont gérés à 100 %) : plus d'action « à la main ».
+  const auto = Boolean(view.settings.autoOnly);
 
   const activated = abilityItems(view, card);
   if (activated.length > 0) items.push(...activated, { separator: true, label: "" });
@@ -90,7 +92,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   if (zone === "battlefield") {
     const data = cardData(view, card);
     if (!card.tapped) items.push(...manaItems(view, card));
-    if (creaturePT(view, card)) {
+    if (!auto && creaturePT(view, card)) {
       items.push({
         label: "Bonus jusqu'à la fin du tour…",
         onClick: async () => {
@@ -101,7 +103,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
         },
       });
     }
-    items.push(
+    if (!auto) items.push(
       {
         label: card.tapped ? "Dégager" : "Engager",
         onClick: () => void act({ type: "setTapped", cardIds: [id], tapped: !card.tapped }),
@@ -111,10 +113,10 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
         onClick: () => void act({ type: "setFaceDown", cardId: id, faceDown: !card.faceDown }),
       },
     );
-    if ((data?.faces?.length ?? 0) > 1) {
+    if (!auto && (data?.faces?.length ?? 0) > 1) {
       items.push({ label: "Transformer", onClick: () => void act({ type: "transform", cardId: id }) });
     }
-    items.push(
+    if (!auto) items.push(
       { separator: true, label: "" },
       {
         label: "Ajouter un marqueur +1/+1",
@@ -143,10 +145,10 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
         })),
       { separator: true, label: "" },
     );
-    if (card.attachedTo) {
+    if (!auto && card.attachedTo) {
       items.push({ label: "Détacher", onClick: () => void act({ type: "attach", cardId: id, targetId: null }) });
     }
-    for (const pid of view.turnOrder) {
+    for (const pid of auto ? [] : view.turnOrder) {
       if (pid !== card.controllerId) {
         items.push({
           label: `Donner le contrôle à ${view.players[pid]!.name}`,
@@ -189,23 +191,28 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
 
   if (zone === "hand" && card.ownerId === me) {
     items.push(
-      {
-        label: "Jouer face cachée",
-        onClick: () => void act({ type: "moveCard", cardId: id, to: "battlefield", faceDown: true, force: true }),
-      },
+      ...(auto
+        ? []
+        : [
+            {
+              label: "Jouer face cachée",
+              onClick: () => void act({ type: "moveCard", cardId: id, to: "battlefield", faceDown: true, force: true }),
+            },
+          ]),
       { label: "Révéler à tous", onClick: () => void act({ type: "revealCards", cardIds: [id], to: "all" }) },
       { separator: true, label: "" },
     );
   }
 
-  items.push(...moveItems(view, card, zone));
+  if (!auto) items.push(...moveItems(view, card, zone));
   return items;
 }
 
 /** Menu de la bibliothèque d'un joueur (le sien seulement). */
 export function libraryMenu(view: GameView, ownerId: PlayerId): MenuItem[] {
   if (ownerId !== view.viewerId) return [];
-  return [
+  const manual = !view.settings.autoOnly;
+  const manualItems: MenuItem[] = [
     { label: "Piocher une carte", onClick: () => void act({ type: "draw", count: 1 }) },
     {
       label: "Piocher X cartes…",
@@ -216,6 +223,8 @@ export function libraryMenu(view: GameView, ownerId: PlayerId): MenuItem[] {
     },
     { label: "Mélanger", onClick: () => void act({ type: "shuffleLibrary" }) },
     { separator: true, label: "" },
+  ];
+  const infoItems: MenuItem[] = [
     {
       label: "Regarder les X cartes du dessus…",
       onClick: async () => {
@@ -224,6 +233,11 @@ export function libraryMenu(view: GameView, ownerId: PlayerId): MenuItem[] {
       },
     },
     { label: "Révéler la carte du dessus", onClick: () => void act({ type: "revealLibraryTop", count: 1 }) },
+  ];
+  if (!manual) return infoItems;
+  return [
+    ...manualItems,
+    ...infoItems,
     {
       label: "Meuler X cartes…",
       onClick: async () => {

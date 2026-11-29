@@ -471,6 +471,14 @@ export interface GameSettings {
    * reste possible pour les effets que le moteur ne connaît pas.
    */
   enforceRules: boolean;
+  /**
+   * Jeu manuel désactivé : posé par l'hôte au lancement quand les règles sont
+   * imposées et que tous les decks de la table sont gérés à 100 % en
+   * automatique. Le moteur refuse alors les actions « à la main » (ajuster
+   * la vie, des marqueurs, déplacer une carte, etc.) et les clients masquent
+   * les boutons correspondants.
+   */
+  autoOnly?: boolean;
 }
 
 export interface PriorityState {

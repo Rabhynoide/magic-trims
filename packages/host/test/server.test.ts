@@ -64,7 +64,7 @@ describe("serveur de partie", () => {
     for (const c of [alice, bruno, chloe]) expect(await c.act({ type: "keepHand" })).toEqual({ ok: true });
     const activeClient = [alice, bruno, chloe].find((c) => c.playerId === view.turn.activePlayerId)!;
     const update = next<GameView>(chloe, "state", (v) => v.version === 4);
-    expect(await activeClient.act({ type: "draw", count: 1 })).toEqual({ ok: true });
+    expect(await activeClient.act({ type: "rollDie", sides: 6 })).toEqual({ ok: true });
     await update;
     // Le cache du client garde les données de cartes reçues plus tôt.
     expect(Object.keys(chloe.view!.cardData).length).toBeGreaterThan(0);
@@ -123,7 +123,7 @@ describe("serveur de partie", () => {
     alice.start();
     await started;
     expect(await alice.act({ type: "keepHand" })).toEqual({ ok: true });
-    expect(await alice.act({ type: "adjustLife", playerId: alice.playerId!, delta: -3 })).toEqual({ ok: true });
+    expect(await alice.act({ type: "rollDie", sides: 6 })).toEqual({ ok: true });
     alice.close();
     await server.close();
     servers.splice(servers.indexOf(server), 1);
@@ -135,7 +135,7 @@ describe("serveur de partie", () => {
     const again = client(resumed, "Alice", { hostKey: resumed.hostKey });
     const state = next<GameView>(again, "state", () => true);
     await again.connect();
-    expect((await state).players[again.playerId!]!.life).toBe(37);
+    expect((await state).players[again.playerId!]!.life).toBe(40);
   });
 
   it("donne des codes de connexion qui redonnent l'adresse", async () => {

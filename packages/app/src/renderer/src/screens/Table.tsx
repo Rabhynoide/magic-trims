@@ -397,6 +397,12 @@ function useDrop(target: ZoneTarget, view: GameView) {
         const sameZone =
           card.zone === target.zone && (target.zone !== "battlefield" || card.controllerId === target.playerId);
         if (sameZone) return;
+        if (view.settings.autoOnly) {
+          // Seul jouer une carte (main, commandement) reste possible : glisser ailleurs est un déplacement manuel.
+          const dropOnPlay = target.zone === "stack" || (target.zone === "battlefield" && target.playerId === view.viewerId);
+          if ((card.zone === "hand" || card.zone === "command") && card.ownerId === view.viewerId && dropOnPlay) return playCard(e, view, card);
+          return;
+        }
         if (target.zone === "battlefield" && card.zone === "battlefield") {
           void act({ type: "changeControl", cardId, controllerId: target.playerId });
           return;
@@ -440,6 +446,7 @@ function tapOrProduce(e: React.MouseEvent, view: GameView, card: CardView) {
   const options = card.tapped || card.controllerId !== view.viewerId ? [] : cardManaOptions(view, card);
   if (options.length === 1) return void act({ type: "tapForMana", cardId: id });
   if (options.length > 1) return ui.openMenu(e.clientX, e.clientY, manaItems(view, card));
+  if (view.settings.autoOnly) return;
   void act({ type: "setTapped", cardIds: [id], tapped: !card.tapped });
 }
 
@@ -1283,6 +1290,7 @@ function PlayerArea(props: {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
   const isMe = playerId === view.viewerId;
+  const manual = !view.settings.autoOnly;
   const battlefieldDrop = useDrop({ zone: "battlefield", playerId }, view);
   const commandDrop = useDrop({ zone: "command", playerId }, view);
   const graveDrop = useDrop({ zone: "graveyard", playerId }, view);
@@ -1339,7 +1347,11 @@ function PlayerArea(props: {
         {priority && <span className="badge badge-priority">priorité</span>}
         <PlayerTags view={view} playerId={playerId} />
         {eliminated && <span className="badge badge-warn">éliminé ({eliminated})</span>}
-        {view.monarch === playerId ? (
+        {view.monarch === playerId && !manual ? (
+          <span className="badge badge-ok" title="Monarque : pioche une carte au début de son étape de fin.">
+            ♛ monarque
+          </span>
+        ) : view.monarch === playerId ? (
           <button
             className="badge badge-ok"
             title="Monarque : pioche une carte au début de son étape de fin. Une créature qui lui inflige des blessures de combat donne le titre à son contrôleur. (Cliquer : plus de monarque)"
@@ -1348,7 +1360,7 @@ function PlayerArea(props: {
             ♛ monarque
           </button>
         ) : (
-          isMe && (
+          isMe && manual && (
             <button className="link small" title="Devenir le monarque (effet que le moteur ne gère pas)" onClick={() => void act({ type: "setMonarch", playerId })}>
               ♛
             </button>
@@ -1368,12 +1380,12 @@ function PlayerArea(props: {
           label="PV"
           value={p.life}
           className="life"
-          onChange={(delta) => void act({ type: "adjustLife", playerId, delta })}
+          onChange={manual ? (delta) => void act({ type: "adjustLife", playerId, delta }) : undefined}
         />
         <Stepper
           label="Poison"
           value={p.poison}
-          onChange={(delta) => void act({ type: "adjustPoison", playerId, delta })}
+          onChange={manual ? (delta) => void act({ type: "adjustPoison", playerId, delta }) : undefined}
         />
         {!isMe && (
           <span className="hand-count" title={`${p.zones.hand.length} carte(s) en main`}>
@@ -1388,10 +1400,10 @@ function PlayerArea(props: {
             key={kind}
             label={kind}
             value={n}
-            onChange={(delta) => void act({ type: "adjustPlayerCounter", playerId, kind, delta })}
+            onChange={manual ? (delta) => void act({ type: "adjustPlayerCounter", playerId, kind, delta }) : undefined}
           />
         ))}
-        {isMe && (
+        {isMe && manual && (
           <button
             className="link small"
             onClick={async () => {
@@ -1520,15 +1532,16 @@ function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
   if (!pool) return null;
   const reserved = view.players[playerId]!.restrictedMana ?? [];
   const isMe = playerId === view.viewerId;
+  const manual = !view.settings.autoOnly;
   const shown = MANA_TYPES.filter((m) => isMe || pool[m] > 0);
   if (shown.length === 0) return null;
   return (
-    <span className="mana-pool" title={isMe ? "Réserve de mana : clic pour ajouter, clic droit pour dépenser" : "Réserve de mana"}>
+    <span className="mana-pool" title={isMe && manual ? "Réserve de mana : clic pour ajouter, clic droit pour dépenser" : "Réserve de mana"}>
       {shown.map((m) => (
         <button
           key={m}
           className={`mana ${pool[m] > 0 ? "has" : ""}`}
-          disabled={!isMe}
+          disabled={!isMe || !manual}
           aria-label={`Mana ${MANA_LABELS[m]} : ${pool[m]}`}
           onClick={(e) => void act({ type: "adjustMana", mana: m, delta: e.shiftKey ? 5 : 1 })}
           onContextMenu={(e) => {
@@ -1549,17 +1562,29 @@ function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
   );
 }
 
-function Stepper(props: { label: string; value: number; onChange: (delta: number) => void; className?: string }) {
+function Stepper(props: { label: string; value: number; onChange?: (delta: number) => void; className?: string }) {
+  const { onChange } = props;
+  // Sans `onChange` (jeu manuel désactivé) : simple affichage de la valeur.
+  if (!onChange) {
+    return (
+      <span className={`stepper ${props.className ?? ""}`}>
+        <span className="stepper-value">
+          {props.value}
+          <small>{props.label}</small>
+        </span>
+      </span>
+    );
+  }
   return (
     <span className={`stepper ${props.className ?? ""}`} title="Maj+clic : ±5">
-      <button onClick={(e) => props.onChange(e.shiftKey ? -5 : -1)} aria-label={`${props.label} moins`}>
+      <button onClick={(e) => onChange(e.shiftKey ? -5 : -1)} aria-label={`${props.label} moins`}>
         −
       </button>
       <span className="stepper-value">
         {props.value}
         <small>{props.label}</small>
       </span>
-      <button onClick={(e) => props.onChange(e.shiftKey ? 5 : 1)} aria-label={`${props.label} plus`}>
+      <button onClick={(e) => onChange(e.shiftKey ? 5 : 1)} aria-label={`${props.label} plus`}>
         +
       </button>
     </span>
@@ -1919,10 +1944,14 @@ function Toolbar(props: { view: GameView; isActive: boolean; onTokens: () => voi
         Finir le tour
       </button>
       {view.settings.enforceRules && <StopsMenu view={view} />}
-      <button onClick={() => void act({ type: "untapAll" })}>Tout dégager</button>
-      <button onClick={() => void act({ type: "draw", count: 1 })}>Piocher</button>
+      {!view.settings.autoOnly && (
+        <>
+          <button onClick={() => void act({ type: "untapAll" })}>Tout dégager</button>
+          <button onClick={() => void act({ type: "draw", count: 1 })}>Piocher</button>
+        </>
+      )}
       {/* Après les mains de départ, le mulligan ne reste que sans règles imposées (contournement). */}
-      {!choosing && !view.settings.enforceRules && (
+      {!choosing && !view.settings.enforceRules && !view.settings.autoOnly && (
         <button
           onClick={() => {
             if (confirm("Prendre un mulligan ? Ta main repart dans la bibliothèque.")) void act({ type: "mulligan" });
@@ -1931,7 +1960,7 @@ function Toolbar(props: { view: GameView; isActive: boolean; onTokens: () => voi
           Mulligan{me.mulligans > 0 ? ` (${me.mulligans})` : ""}
         </button>
       )}
-      <button onClick={props.onTokens}>Jeton…</button>
+      {!view.settings.autoOnly && <button onClick={props.onTokens}>Jeton…</button>}
       <button onClick={() => void act({ type: "rollDie", sides: 6 })}>Dé 6</button>
       <button onClick={() => void act({ type: "rollDie", sides: 20 })}>Dé 20</button>
       {view.settings.planechase && (
