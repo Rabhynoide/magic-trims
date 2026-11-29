@@ -1,0 +1,150 @@
+# Règles officielles (Comprehensive Rules) : état du moteur
+
+Audit du 2026-11-29, `packages/core` sur `main` (après PR #167). **Exigence du user : tout ce qui est implémenté doit respecter les règles complètes actuelles.** Avant d'ajouter un effet, lire la ligne de la section concernée : elle dit où est le code et quel écart connu éviter d'aggraver.
+
+Statut : **R** respectée · **P** partielle · **A** absente. Une issue GitHub (`bug`, `area: engine`) existe pour chaque écart important (colonne Issue). Fichiers dans `packages/core/src/` ; `red.` = `reducer.ts`.
+
+Principe de conception à garder en tête : les règles ne sont imposées que si `settings.enforceRules` (sinon contournement manuel voulu par le user). Les choix du joueur sont parfois remplacés par un automatisme : c'est la source de la plupart des écarts ci-dessous.
+
+## Tours, phases, étapes (500 à 514)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 500.1 / 501–505 structure du tour | R | `turn.ts`, `red.enterStep`, `startTurn` | | |
+| 500.4 mana vidé à chaque fin d'étape | R | `red.enterStep` (hors mana « gardé ») | | |
+| 500.7 / 500.8 tours et phases supplémentaires | A | seulement `extraUpkeep` | aucun tour, combat ou phase principale supplémentaire | #177 |
+| 502 dégagement, 502.1 retour de hors phase | R | `enterStep("untap")`, `phaseIn` | | |
+| 504 pioche, 103.8 premier joueur | R | `skipsFirstDraw` | | |
+| 508.8 combat sans attaquant | R | `followingStep` | | |
+| 514.1 défausse à la taille de main | R | `handSizeDiscards` | la défausse passe après la fin des effets « jusqu'à la fin du tour » (514.2 devrait être après) : sans effet visible | |
+| 514.3a nettoyage avec déclencheur / action d'état → nouvelle étape de nettoyage | A | `enterStep("cleanup")` | une capacité qui se déclenche pendant le nettoyage n'ouvre pas de priorité | #177 |
+| 103.5 mulligan (Londres, premier gratuit) | R | `red.mulligan` | | |
+
+## Priorité et pile (117, 405, 601 à 608)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 117.3 priorité au joueur actif, puis après lancement/résolution | R | `updatePriority`, `passPriority` | | |
+| 117.4 tous passent à la suite → résolution | R | `passPriority` | | |
+| 117.4 pile vide : tous passent → étape suivante | P | `openResponseWindow`, `priorityStops` | choix du user : l'étape avance sur action du joueur actif, les autres répondent seulement s'ils ont un arrêt ; jamais de passage auto selon la main | |
+| 601.2 lancement (ordre annonce, modes, cibles, coûts) | P | `red.castSpell` (~l. 560-740) | modes/cibles avant coûts : OK ; additional costs limités à sacrifice/PV/improvise | |
+| 601.2g/h paiement du mana par le joueur | P | `payMana`, `mana.ts payFromPool` | choix des sources de mana automatique quand le mana manque | |
+| 601.2f hausses/baisses de coût | P | `costReductions`, `selfCostReduction`, taxe | un seul nombre générique net ; pas d'ordre hausses puis baisses pour le mana coloré | |
+| 118.9 un seul coût alternatif | R | `alternative`, `evoke` | | |
+| 307 / 304 / 117.1 timing (rituel, éclair) | R | `assertSorceryTiming`, `fast` | | |
+| 608.2b cibles toutes illégales → pas de résolution | R | `red.resolveTop` | | |
+| 608.2b cible partiellement illégale | P | `legal` passé à `applySpellEffects` | OK pour les cas courants | |
+| 608.3b aura sans cible légale | R | `resolveTop` | | |
+| 707.10 copie de sort | R | `copySpellOnStack` | | |
+| 115 / 702.21 cibles, protection, garde | P | `isLegalTarget`, `emitTargeted` | protection : couleurs seulement (voir 702.16) | #179 |
+
+## Déclencheurs (603)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 603.2 / 603.3 mise sur la pile à la prochaine priorité | R | `red.flushTriggers` | | |
+| 603.3b ordre APNAP entre contrôleurs | R | `flushTriggers` (tri par `priorityUnits`) | | |
+| 603.3b ordre choisi par un même contrôleur | P | idem | l'ordre est celui des permanents ; PR #170 en cours pour demander l'ordre quand des déclencheurs identiques viennent de sources différentes | #176 |
+| 603.3d cibles choisies à la mise sur la pile | P | `assignAbilityTargets` | choisies d'office quand un seul choix ; sinon `needsTargets` | |
+| 603.4 « si » intervenant (au déclenchement et à la résolution) | P | `trigger.onlyIf`, `resolveAbility` | vérifié aux deux moments pour les conditions courantes | |
+| 603.6 « quitte le champ de bataille » (regarde en arrière) | R | `flushTriggers` (`dies`, `leaves`) | | |
+| 603.7 déclencheurs retardés | P | `delayedReturns`, `endOfCombatExile` | seulement quelques formes | |
+| 603.2c « une ou plusieurs » | R | `batched`, `oncePerTurn` | | |
+
+## Actions d'état (704)
+
+Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle jusqu'à stabilité (704.3).
+
+| Règle | St. | Écart | Issue |
+|---|---|---|---|
+| 704.5a/b/c PV ≤ 0, pioche vide, 10 marqueurs poison | R | | |
+| 704.5f/g/h endurance ≤ 0, blessures létales, tueur au contact | R | endurance inconnue (`*`) ignorée volontairement | |
+| 704.5j règle des légendes | P | garde le plus récent, **sans choix du joueur** | #175 |
+| 704.5m aura sans hôte / hôte illégal | P | seulement quand l'hôte quitte ; pas si l'hôte devient illégal (protection, perd un type) | #175 |
+| 704.5n équipement / fortification mal attaché | A | | #175 |
+| 704.5q marqueurs +1/+1 et −1/−1 | R | | |
+| 704.5i planeswalker sans loyauté | R | | |
+| 704.5s saga au dernier chapitre | R | | |
+| 704.5d jeton hors du champ de bataille | R | supprimé à la sortie (`moveCardTo`) | |
+| 704.5 batailles (défense 0, protecteur illégal) | A | pas de batailles | #173 |
+| 800.4 joueur qui quitte la partie | P | `leaveGame` : cartes exilées, permanents rendus ; objets de pile et effets du joueur non retirés | |
+| 104.3 défaites simultanées = match nul | R | `checkStateBasedActions` | |
+
+## Combat (506 à 511)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 508.1 déclaration, engager, vigilance, taxes d'attaque | R | `red.declareAttackers` | | |
+| 508.1b attaquer un planeswalker ou une bataille | A | `combat.attackers` : `Record<id, PlayerId>` | seulement des joueurs ; fil « flèches d'attaque » (PR #168) en cours | #173 |
+| 508.1d obligations d'attaquer (goad) | P | `goadedBy` | | |
+| 509.1b restrictions de blocage | P | `red.declareBlockers` (~l. 440-480) | **vérifie Flying/Reach et « ne peut pas être bloqué » seulement ; Fear, Skulk et protection sont dans `combat.canBlock` mais non appliqués à la déclaration** | #172 |
+| 509.1b menace | R | `declareBlockers` | | |
+| 509.1c obligations de blocage | A | | | |
+| 510.1 répartition des blessures par l'attaquant | P | `red.dealCombatDamage` | règle actuelle (pas d'ordre des bloqueurs) : l'attaquant répartit librement ; le moteur assigne dans l'ordre d'entrée des bloqueurs, létal puis reste au dernier, **sans choix** | #173 |
+| 510.1c piétinement, 702.19 | P | idem | excédent toujours au joueur, jamais au planeswalker/bataille attaqués | #173 |
+| 702.7 / 702.4 initiative, double initiative | R | passes `first` / `regular` | | |
+| 702.2 contact mortel, 702.15 lien de vie, 702.90 infect/wither | R | `applyCombatHit` | | |
+| 903.10a blessures de commandant (combat, 21) | P | `applyCombatHit` | **non comptées si la source a Infect** (règle : comptent) | #174 |
+| 702.9 vol, 702.17 portée | R | `canBlock`, `declareBlockers` | | |
+| 702.13 intimidation, 702.28 ombre, 702.31 cavalerie, 702.14 marche | A | `COMBAT_KEYWORDS` | | #179 |
+| 702.16 protection (couleur) | P | `protectionColors` | seulement par couleur : ni type de carte, ni joueur, ni « tout » ; pas d'effet sur l'équipement/aura attaché | #179 |
+
+## Mana et coûts (106, 107, 118, 202)
+
+| Règle | St. | Où | Écart |
+|---|---|---|---|
+| 106 mana, types, réserve | R | `mana.ts` | |
+| 107.4 hybride, phyrexien | R | `parseManaCost`, `payFromPool` | {S} neige absent |
+| 605 capacités de mana sans pile | R | `tapForMana` | |
+| 118.3 / 119 payer des PV, ne pas pouvoir | R | `payLife` | |
+| 202.3 valeur de mana | R | `manaValueOfCost` | |
+
+## Remplacement, prévention, couches (613 à 616)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 614 effets de remplacement | P | cas isolés : `moveCardTo` (finalité), `useShield`, `useRegeneration`, `tokenReplacement`, `modifyDamage` | **pas de cadre général** : chaque remplacement est codé à l'endroit où il s'applique | #178 |
+| 616.1 ordre de plusieurs remplacements | A | | le joueur affecté ne choisit pas l'ordre | #178 |
+| 615 prévention | P | `modifyDamage` | | |
+| 613 couches, horodatage | A | `creatureStats`, `grantedTo`, `staticsOf` | force/endurance = base + marqueurs + bonus additionnés ; pas de couches ni d'horodatage ; « devient X/Y » (`animated`) remplace la base | #178 |
+| 611 durée des effets | P | `ptBoost`, `grants`, `grantsUntil` | « jusqu'à la fin du tour » et « jusqu'à votre prochain tour » seulement | |
+| 707 copies | P | `copyBaseId`, `enterCopyData` | valeurs copiables simplifiées | |
+
+## Zones (400 à 404, 110, 111, 400.7)
+
+| Règle | St. | Où | Écart |
+|---|---|---|---|
+| 400.7 nouvel objet à chaque changement de zone | R | `moveCardTo`, `renameInstance` (zones cachées) | |
+| 401 bibliothèque cachée, 402 main, 403 champ | R | `view.ts`, `canSee` | |
+| 111 jetons | R | `createNamedTokens`, `tokenReplacement` | |
+| 702.26 hors phase | R | `phaseOut`, `phaseIn` | |
+| 712 faces doubles | P | `faceIndex`, `applyTransformations` | |
+
+## Commander (903) et multijoueur (800)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 903.5 deck 100 cartes, singleton, identité de couleur | R | `deck/validate.ts` | | |
+| 903.7 40 PV | R | `setup.ts` `startingLife` | | |
+| 903.6 / 903.8 commandant en zone de commandement, lancable de là | R | `red.castSpell` (`fromCommand`) | | |
+| 903.8 taxe de commandant {2} par lancement depuis la zone | P | `moveCardTo` (`commanderCasts`) | **incrémentée aussi quand le commandant va de la zone de commandement directement sur le champ de bataille** (hors lancement) | #174 |
+| 903.9a cimetière/exil → zone de commandement (« peut ») | P | `checkStateBasedActions` | **automatique, sans choix** du propriétaire ; devrait être une action d'état optionnelle | #174 |
+| 903.9b main/bibliothèque → remplacement optionnel | A | | le commandant reste en main ou en bibliothèque | #174 |
+| 903.10a 21 blessures de commandant (par commandant) | P | `commanderDamage` | voir Infect | #174 |
+| 903.3 partenaires, arrière-plans | R | `validate.ts` (`Pairing`) | | |
+| 800.4 / 801 portée d'influence | A | | portée illimitée seulement (Commander standard) | |
+| 103.1 ordre du tour aléatoire | R | `setup.ts` | | |
+| 724 monarque | R | `setMonarch` | | |
+
+## Écarts connus hors tableau
+
+| Écart | Règle | Où | Issue |
+|---|---|---|---|
+| Numa répartit les marqueurs équitablement au lieu d'un choix du joueur | 601.2d (répartition à l'annonce) | `red.applySpellEffects` case `distributeCounters` | #180 |
+| Le Siège vaincu ne passe pas par la capacité déclenchée « défait » | 310.11 | absent de `red.checkStateBasedActions` | #181 |
+
+## Comment s'en servir
+
+1. Avant d'ajouter un effet qui touche une section : lire sa ligne, ne pas copier un automatisme (légende, commandant, répartition de blessures) dans un nouveau code.
+2. Si un travail comble un écart : changer le statut ici dans la même PR et citer l'issue (« Closes #N »).
+3. Après avoir lu une règle dans les Comprehensive Rules, vérifier le **numéro** ici avant de le citer dans un commentaire de code.

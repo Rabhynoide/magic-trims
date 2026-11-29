@@ -13,6 +13,10 @@ Jeu Windows de Magic: The Gathering Commander entre amis (2 à 5 joueurs, usage 
 
 Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core` : `npx vitest run test/<fichier>.test.ts`, `npx tsc --noEmit -p .`. La CI (`.github/workflows/build.yml`) lance typecheck + tests, puis publie une release `0.1.<run>` à chaque fusion sur `main`.
 
+## Règles officielles : exigence du user
+
+Tout ce qui est implémenté doit respecter les Comprehensive Rules actuelles. **Lire `docs/regles.md`** (tableau règle / statut / où dans le code / écart / issue) avant de toucher une section du moteur ; mettre à jour la ligne concernée dans la même PR quand un écart est comblé. Ne pas copier un automatisme existant qui remplace un choix du joueur.
+
 ## Le moteur : le texte Oracle est lu par motifs
 
 **Aucune carte n'est codée à la main** : le moteur lit le texte Oracle avec des expressions régulières et produit des structures typées. Une carte est « gérée » si toutes ses lignes sont reconnues. Ne jamais tester le nom d'une carte dans le moteur.
