@@ -35,8 +35,12 @@ export interface PtEffect {
 
 const ORDER: PtLayer[] = ["7a", "7b", "7c", "7d", "7e"];
 
-/** L'horodatage de l'aura qui impose ses caractéristiques (Darksteel Mutation), s'il y en a une. */
-function becomesAuraTimestamp(g: GameState, card: CardInstance): number | undefined {
+/**
+ * L'horodatage de l'aura qui impose ses caractéristiques (Darksteel Mutation : « loses all abilities », types et couleurs
+ * remplacés), s'il y en a une. Ses effets des couches 4, 5, 6 et 7b ne retirent que ce qui est plus ancien (613.7) : un effet
+ * plus récent (équipement attaché après, mot-clé donné après, créature animée après) s'applique par-dessus.
+ */
+export function becomesAuraTimestamp(g: GameState, card: CardInstance): number | undefined {
   if (!card.originalCardId) return undefined;
   let best: number | undefined;
   for (const other of Object.values(g.cards)) {
