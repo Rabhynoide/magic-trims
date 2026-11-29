@@ -246,4 +246,42 @@ describe("Mister Fantastic, lot 6 : copies et légendes", () => {
     expect(g.cards[fodder]!.zone).toBe("graveyard");
     expect(cardSupport(real("Dragon Man, Reformed Robot")).level).toBe("full");
   });
+
+  it("Immortus, Power-up : coût réduit de son coût de mana s'il vient d'arriver, une seule fois, chaque joueur mélange main et cimetière puis pioche sept cartes", () => {
+    let g = toMain(newTestGame(2));
+    let immortus: string, junk: string;
+    [g, immortus] = place(g, real("Immortus, Master of Eternity"), "battlefield");
+    g.cards[immortus]!.enteredTurn = g.turn.number;
+    [g, junk] = place(g, free(), "hand", "p2", 0);
+    g = act(g, "p2", { type: "moveCard", cardId: junk, to: "graveyard", force: true });
+    const gyBefore = g.players.p2!.zones.graveyard.length;
+    expect(gyBefore).toBe(1);
+    const index = abilityIndex(g, immortus, /^Power-up/);
+    // {5}{U}{U} moins {2}{U}{U} = {3} : deux mana ne suffisent pas.
+    g = mana(g, "UU");
+    expect(() => act(g, "p1", { type: "activateAbility", cardId: immortus, index })).toThrow();
+    g = mana(g, "U");
+    g = act(g, "p1", { type: "activateAbility", cardId: immortus, index });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.length).toBe(7);
+    expect(g.players.p2!.zones.hand.length).toBe(7);
+    expect(g.players.p2!.zones.graveyard.length).toBe(0);
+    expect(g.cards[immortus]!.counters["+1/+1"]).toBe(1);
+    // Une seule fois.
+    g = mana(g, "UUUUUUU");
+    expect(() => act(g, "p1", { type: "activateAbility", cardId: immortus, index })).toThrow(/qu'une seule fois/);
+  });
+
+  it("Immortus, Power-up : plein tarif {5}{U}{U} s'il n'est pas arrivé ce tour", () => {
+    let g = toMain(newTestGame(2));
+    let immortus: string;
+    [g, immortus] = place(g, real("Immortus, Master of Eternity"), "battlefield");
+    g.cards[immortus]!.enteredTurn = g.turn.number - 1;
+    const index = abilityIndex(g, immortus, /^Power-up/);
+    g = mana(g, "UUUUUU");
+    expect(() => act(g, "p1", { type: "activateAbility", cardId: immortus, index })).toThrow();
+    g = mana(g, "U");
+    g = act(g, "p1", { type: "activateAbility", cardId: immortus, index });
+    expect(g.stack.length).toBe(1);
+  });
 });

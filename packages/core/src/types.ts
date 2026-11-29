@@ -273,6 +273,10 @@ export interface CardInstance {
   baseControllerId?: PlayerId;
   /** Capacités activées « une fois par tour » déjà utilisées (loyauté comprise) : le tour et leurs index. */
   usedAbilities?: { turn: number; indices: number[] };
+  /** Tour où ce permanent est arrivé sur le champ de bataille (Power-up : « if he entered this turn »). */
+  enteredTurn?: number;
+  /** Power-up : les capacités déjà activées (une seule fois chacune tant que le permanent reste). */
+  powerUpUsed?: number[];
   /** Lancée depuis le cimetière avec rétrospective ou perturbation : exilée au lieu d'aller au cimetière en quittant la pile (702.34a). */
   exileIfLeaves?: boolean;
   /** Cosmic Crucible : dernier tour où ce permanent a copié un sort (« Do this only once each turn »). */

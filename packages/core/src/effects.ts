@@ -588,6 +588,8 @@ type EffectBase =
   | { type: "halfLibraryHalfLife"; who: Who }
   /** Teferi's Puzzle Box : mettre sa main au-dessous de sa bibliothèque, puis piocher autant de cartes. */
   | { type: "wheelHand"; who: Who }
+  /** Immortus : « Each player shuffles their hand and graveyard into their library » (la pioche suit, comme effet à part). */
+  | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
   | { type: "returnEventCard"; tapped: boolean; owner: boolean }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
@@ -2283,6 +2285,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (result.effects.length === 0 && typeof n === "number") result.effects.push({ type: "scry", count: n });
       else if (result.effects.length === 1 && result.effects[0]!.type === "shuffleEventCard" && typeof n === "number") result.effects = [{ type: "scry", count: n, shuffleEventFirst: true }];
       else result.unknown.push(sentence);
+      continue;
+    }
+    if ((m = /^(each player|you) shuffles? (?:their|your) hand and graveyard into (?:their|your) library$/i.exec(s))) {
+      result.effects.push({ type: "shuffleHandGraveyard", who: /^each/i.test(m[1]!) ? "all" : "you" });
+      continue;
+    }
+    if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(s)) && result.effects.at(-1)?.type === "shuffleHandGraveyard") {
+      result.effects.push({ type: "draw", who: (result.effects.at(-1) as Extract<Effect, { type: "shuffleHandGraveyard" }>).who, count: amount(m[1]!) });
       continue;
     }
     if (/^(?:that player|each player) puts the cards in (?:their|his or her) hand on the bottom of (?:their|his or her) library in any order$/i.test(s)) {

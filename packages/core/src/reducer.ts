@@ -1,7 +1,7 @@
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { classLevelText, isClassText, ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
-import { reduceGenericCost } from "./activated.js";
+import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
 import {
   MANA_LABELS,
@@ -1829,6 +1829,8 @@ export function moveCardTo(
       card.cardId = options.copyDataId;
     }
     card.summoningSick = true;
+    card.enteredTurn = g.turn.number;
+    delete card.powerUpUsed;
     for (const text of options.grantAbilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
     // Un planeswalker arrive avec ses marqueurs de loyauté.
     const data = g.cardData[card.cardId];
@@ -2100,7 +2102,10 @@ export function newInstance(g: GameState, cardId: string, ownerId: PlayerId, zon
     isCommander: false,
     revealedTo: [],
   };
-  if (zone === "battlefield") instance.summoningSick = true;
+  if (zone === "battlefield") {
+    instance.summoningSick = true;
+    instance.enteredTurn = g.turn.number;
+  }
   g.cards[instance.instanceId] = instance;
   return instance;
 }
@@ -3732,6 +3737,16 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           // « that much » / « the life lost this way » : la perte réelle (doublée par Bloodletter, nulle si les PV sont bloqués).
           const applied = changeLife(g, p.id, n);
           if (applied < 0) lost += -applied;
+        }
+        break;
+      }
+      case "shuffleHandGraveyard": {
+        // Immortus : chaque joueur met sa main et son cimetière dans sa bibliothèque, puis la mélange.
+        for (const p of whoOf(effect.who)) {
+          const ids = [...p.zones.hand, ...p.zones.graveyard];
+          for (const id of ids) moveCardTo(g, id, "library", "top");
+          shuffleLibrary(g, p);
+          log(g, null, `${p.name} mélange sa main et son cimetière (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
         }
         break;
       }
@@ -6749,7 +6764,10 @@ function activateAbility(
   const reducedMana = cost.reduction
     ? reduceGenericCost(cost.mana, cost.reduction.amount * actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per, actor.id)).length)
     : cost.mana;
-  const manaCost = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
+  const reducedAbility = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
+  // Power-up : une seule fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour.
+  if (ability.powerUp && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité power-up ne s'active qu'une seule fois.");
+  const manaCost = ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
   const hasX = /\{X\}/.test(manaCost);
   if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
   const paid = manaCost ? payMana(g, actor, manaCost, hasX ? xPaid : 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
@@ -6766,6 +6784,7 @@ function activateAbility(
   if (cost.loyalty !== undefined) setCounter(card, "loyauté", (card.counters["loyauté"] ?? 0) + cost.loyalty);
   if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - cost.removeCounter.count);
   if (ability.oncePerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
+  if (ability.powerUp) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
   const costParts = [
     paid && paid.spent.length > 0 ? formatMana(paid.spent) : "",
     cost.tap ? "en l'engageant" : "",
