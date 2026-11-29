@@ -1452,6 +1452,7 @@ export function moveCardTo(
         faceIndex: card.faceIndex,
         to,
         ...(card.grantedTriggers ? { granted: [...card.grantedTriggers] } : {}),
+        ...(card.exileLink ? { exileLink: card.exileLink } : {}),
         ...(auras.length > 0 ? { auras } : {}),
       });
     }
@@ -1943,6 +1944,7 @@ function flushTriggers(g: GameState): boolean {
     if (ev.type === "dies" || ev.type === "leaves") {
       instance.ability.eventCardId = ev.cardId;
       instance.ability.eventZone = ev.type === "dies" ? "graveyard" : ev.to;
+      if (ev.type === "leaves" && ev.exileLink) instance.ability.exileLink = ev.exileLink;
       // Ce qu'était la créature (Ratadrabik copie aussi un jeton ou une copie disparus).
       if (ev.type === "dies") {
         instance.ability.eventDataId = ev.dataId;
@@ -2387,6 +2389,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       for (let i = 0; i < n; i++) {
         const instance = newInstance(g, id, owner.id, "battlefield");
         instance.isToken = true;
+        if (token.linkExile && ability) instance.exileLink = ability.sourceId;
         instance.tapped = tapped;
         instance.summoningSick = true;
         owner.zones.battlefield.push(instance.instanceId);
@@ -2631,6 +2634,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const names: string[] = [];
         for (const id of chosen) {
           const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+          if (effect.bigX && (source.xValue ?? 0) >= 6) entered.animated = { power: 4, toughness: 4, forever: true };
           if (effect.sacrificeAtEnd) entered.grantedTriggers = [...(entered.grantedTriggers ?? []), "At the beginning of each end step, sacrifice this permanent."];
           names.push(cardName(g, entered));
         }
@@ -2781,6 +2785,18 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const moved = moveCardTo(g, top, "battlefield", "top", { controllerId: p.id, faceDown: true });
           moved.revealedTo = [p.id];
           log(g, null, `${p.name} manifeste la carte du dessus de sa bibliothèque (créature 2/2 face cachée).`);
+        }
+        break;
+      }
+      case "returnLinkedExile": {
+        // Mechtitan : les cartes exilées avec la Véhicule (hors elle-même) reviennent engagées sous le contrôle de leur propriétaire.
+        const link = ability?.exileLink ?? self?.exileLink;
+        if (!link) break;
+        for (const other of Object.values(g.cards)) {
+          if (other.zone !== "exile" || other.exiledWith !== link || other.instanceId === link) continue;
+          const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
+          back.tapped = true;
+          log(g, null, `${cardName(g, back)} revient sur le champ de bataille engagé(e), sous le contrôle de son propriétaire.`);
         }
         break;
       }
@@ -4078,16 +4094,20 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const options = controller.zones.graveyard.filter((id) => {
         const d = g.cardData[g.cards[id]!.cardId];
         const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+        if (effect.permanents) {
+          const mv = manaValueOfCost(d?.faces?.[0]?.manaCost ?? d?.manaCost ?? "");
+          return (/\bArtifact\b/.test(t) || (/\bEnchantment\b/.test(t) && !/\bAura\b/.test(t))) && mv <= (card.xValue ?? 0);
+        }
         return /\bCreature\b/.test(t) && (!effect.chosenType || (!!type && typeLineHasCreatureType(t, d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", type)));
       });
       const count = effect.allIfForetold && card.foretold ? options.length : effect.count === "X" ? (card.xValue ?? 0) : effect.count;
-      if (options.length <= count) {
+      if (options.length === 0 || (options.length <= count && !effect.upTo)) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      const what = type ? `carte${count > 1 ? "s" : ""} de créature ${type}` : `carte${count > 1 ? "s" : ""} de créature`;
-      card.cardChoice = { index, options, min: effect.count === "X" ? count : 0, max: count, label: `Choisis jusqu'à ${count} ${what} de ton cimetière à mettre sur le champ de bataille` };
-      if (effect.count === "X") card.cardChoice.label = `Choisis ${count} ${what} de ton cimetière à mettre sur le champ de bataille`;
+      const what = effect.permanents ? `carte${count > 1 ? "s" : ""} d'artefact ou d'enchantement non-Aura de valeur de mana ${count} ou moins` : type ? `carte${count > 1 ? "s" : ""} de créature ${type}` : `carte${count > 1 ? "s" : ""} de créature`;
+      card.cardChoice = { index, options, min: effect.count === "X" && !effect.upTo ? count : 0, max: count, label: `Choisis jusqu'à ${count} ${what} de ton cimetière à mettre sur le champ de bataille` };
+      if (effect.count === "X" && !effect.upTo) card.cardChoice.label = `Choisis ${count} ${what} de ton cimetière à mettre sur le champ de bataille`;
       return true;
     }
     // Incandescent Soulstoke : une créature du type de sa main ; Growth Spiral : un terrain (facultatif).
@@ -4908,7 +4928,7 @@ function activateAbility(
     if (ids.length !== count || moreSacrificeIds.length !== count - 1) throw new ActionError(`Choisis ${count} permanents différents (${label}) à sacrifier.`);
     const chosen = ids.map((id) => getCard(g, id));
     for (const c of chosen) {
-      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.instanceId === card.instanceId || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
         throw new ActionError(`Il faut sacrifier ${count > 1 ? `${count} permanents (${label})` : `un(e) ${label}`} que tu contrôles.`);
       }
     }
@@ -5037,8 +5057,13 @@ function activateAbility(
   };
   if (sacrificed) {
     const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));
-    for (const c of [sacrificed, ...alsoSacrificed]) sacrificePermanent(g, c);
-    costParts.push(`en sacrifiant ${sacNames.join(" et ")}`);
+    for (const c of [sacrificed, ...alsoSacrificed]) {
+      if (cost.sacrificeExile) {
+        moveCardTo(g, c.instanceId, "exile", "top");
+        c.exiledWith = card.instanceId;
+      } else sacrificePermanent(g, c);
+    }
+    costParts.push(`en ${cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
   }
   const how = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   if (ability.mana) {

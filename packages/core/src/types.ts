@@ -269,6 +269,8 @@ export interface CardInstance {
   foretold?: boolean;
   /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
   exiledWith?: CardInstanceId;
+  /** Jeton créé par une capacité qui a exilé des cartes (Mechtitan Core) : la source à laquelle il est lié. */
+  exileLink?: CardInstanceId;
   /** Palace Jailer : exilée jusqu'à ce qu'un adversaire de ce joueur devienne le monarque. */
   exiledUntilMonarch?: PlayerId;
   /** Cosima exilée en voyage : nombre de marqueurs voyage. */
@@ -334,6 +336,8 @@ export interface StackAbility {
   crewIds?: CardInstanceId[];
   eventFaceIndex?: number;
   eventZone?: Zone;
+  /** Mechtitan : la source liée au jeton qui part (cartes exilées avec elle). */
+  exileLink?: CardInstanceId;
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */
   grantedText?: string;
   eventAmount?: number;

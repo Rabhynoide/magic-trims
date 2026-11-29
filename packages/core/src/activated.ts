@@ -29,6 +29,8 @@ export interface ActivationCost {
   sacrifice?: PermanentFilter;
   /** Combien de permanents du filtre `sacrifice` (« Sacrifice two artifacts », Metalwork Colossus) ; 1 si absent. */
   sacrificeCount?: number;
+  /** « Exile this Vehicle and four other artifact creatures… » (Mechtitan Core) : les permanents choisis (`sacrifice`) sont exilés, pas sacrifiés, et liés à la source. */
+  sacrificeExile?: boolean;
   /** « Discard a card » : des cartes de sa main à défausser, choisies à l'activation (Trading Post). */
   discardCards?: number;
   /** « Discard an Elf card » (Lys Alana Scarblade) : seules les cartes de la main de ce type de créature conviennent. */
@@ -99,6 +101,15 @@ export function parseActivationCost(text: string): ActivationCost | null {
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
     // Plaza of Heroes : « {3}, {T}, Exile this land: … ».
     else if (/^exile ~$/i.test(part)) cost.exileSelf = true;
+    // Mechtitan Core : « Exile this Vehicle and four other artifact creatures and/or Vehicles you control ».
+    else if ((m = /^exile ~ and (one|two|three|four|five) other (.+?)( and\/or Vehicles)? you control$/i.exec(part))) {
+      const filter = parsePermanentFilterText(`${m[2]!.replace(/ creatures$/, " creature")} you control`) ?? null;
+      if (!filter) return null;
+      cost.exileSelf = true;
+      cost.sacrificeExile = true;
+      cost.sacrifice = { ...filter, controller: "you", ...(m[3] ? { orVehicle: true } : {}) };
+      cost.sacrificeCount = { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!;
+    }
     else if (/^exile ~ from your graveyard$/i.test(part)) {
       cost.exileSelf = true;
       cost.fromGraveyard = true;

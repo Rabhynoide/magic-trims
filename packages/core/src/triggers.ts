@@ -69,6 +69,8 @@ export type TriggerEvent =
       faceIndex: number;
       to: Zone;
       granted?: string[];
+      /** Mechtitan : la source qui a exilé des cartes avant de créer ce jeton. */
+      exileLink?: CardInstanceId;
       auras?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[];
     };
 

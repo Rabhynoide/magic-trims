@@ -265,8 +265,8 @@ async function chooseCrew(view: GameView, sourceName: string, sourceId: string, 
 }
 
 /** Demande le permanent à sacrifier pour un coût. `null` si le joueur annule. */
-async function chooseSacrifice(sourceName: string, sourceId: string, filter: PermanentFilter): Promise<string | null> {
-  const chosen = await ui.chooseTargets(sourceName, sourceId, [{ label: `${permanentLabel(filter)} à sacrifier`, permanent: filter, choice: true }]);
+async function chooseSacrifice(sourceName: string, sourceId: string, filter: PermanentFilter, verb = "sacrifier"): Promise<string | null> {
+  const chosen = await ui.chooseTargets(sourceName, sourceId, [{ label: `${permanentLabel(filter)} à ${verb}`, permanent: filter, choice: true }]);
   return chosen?.[0]?.id ?? null;
 }
 
@@ -282,7 +282,7 @@ function costLabel(cost: ActivationCost): string {
     cost.sacrificeSelf ? "la sacrifier" : "",
     cost.exileSelf ? (cost.fromGraveyard ? "l'exiler du cimetière" : "l'exiler") : "",
     cost.discardSelf ? "la défausser" : "",
-    cost.sacrifice ? `sacrifier ${(cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}` : "",
+    cost.sacrifice ? `${cost.sacrificeExile ? "exiler" : "sacrifier"} ${(cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}` : "",
     cost.exileFromGraveyard ? `exiler ${cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
     cost.discardX ? "défausser X cartes" : "",
@@ -322,12 +322,12 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       let sacrifice: string | undefined;
       const sacrifices: string[] = [];
       if (ability.cost.sacrifice) {
-        const chosen = await chooseSacrifice(name, id, ability.cost.sacrifice);
+        const chosen = await chooseSacrifice(name, id, ability.cost.sacrifice, ability.cost.sacrificeExile ? "exiler" : "sacrifier");
         if (!chosen) return;
         sacrifice = chosen;
         // Metalwork Colossus : « Sacrifice two artifacts », un par un.
         while (sacrifices.length + 1 < (ability.cost.sacrificeCount ?? 1)) {
-          const more = await chooseSacrifice(name, id, ability.cost.sacrifice);
+          const more = await chooseSacrifice(name, id, ability.cost.sacrifice, ability.cost.sacrificeExile ? "exiler" : "sacrifier");
           if (!more) return;
           if (more !== sacrifice && !sacrifices.includes(more)) sacrifices.push(more);
         }
