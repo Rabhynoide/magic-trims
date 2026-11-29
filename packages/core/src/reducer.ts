@@ -2993,6 +2993,24 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
+        if ("eventSpell" in q) {
+          const record = ability?.eventCardId ? caster.castHistory?.spells.find((r) => r.cardId === ability.eventCardId) : undefined;
+          return record ? (q.eventSpell === "colors" ? record.colors.length : record.manaValue) : 0;
+        }
+        if ("colorsAmong" in q) {
+          const found = new Set<string>(colorsAmongPermanents(g, caster.id));
+          const spells = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
+          for (const r of spells) for (const c of r.colors) found.add(c);
+          return found.size;
+        }
+        if ("graveyard" in q) {
+          return caster.zones.graveyard.filter((id) => {
+            const data = g.cardData[g.cards[id]!.cardId];
+            const typeLine = data?.typeLine ?? "";
+            const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
+            return (q.graveyard.types.length === 0 || q.graveyard.types.some(has)) && !q.graveyard.notTypes.some(has);
+          }).length;
+        }
         if ("chosenTypeOf" in q) {
           const who = player(q.chosenTypeOf);
           const type = source.chosenType;
@@ -4317,9 +4335,20 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       }
       case "counterTarget":
       case "counterAll": {
-        const list = effect.type === "counterTarget" ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter);
-        for (const c of list) c.counters[effect.kind] = (c.counters[effect.kind] ?? 0) + effect.count;
-        if (list.length > 0) log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "reçoivent" : "reçoit"} ${plural(effect.count, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+        // Collective Effort : « each creature target player controls » (la cible joueur choisie, encore légale).
+        const owner = effect.type === "counterAll" && effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
+        const list =
+          effect.type === "counterTarget"
+            ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield")
+            : effect.player !== undefined
+              ? owner
+                ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)
+                : []
+              : allMatching(effect.filter);
+        // Flame On! : « where X is … », lu maintenant.
+        const nCounters = effect.type === "counterTarget" && effect.x ? amountOf(effect.x) : amountOf(effect.count);
+        for (const c of list) c.counters[effect.kind] = (c.counters[effect.kind] ?? 0) + nCounters;
+        if (list.length > 0 && nCounters > 0) log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
         break;
       }
       case "fight": {
@@ -4334,6 +4363,20 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, pb);
         lifelinkGain(g, a, doneA);
         lifelinkGain(g, b, doneB);
+        break;
+      }
+      case "biteAll": {
+        // Nova Flame : la créature ciblée inflige des blessures égales à sa force (après les marqueurs) à chaque autre créature.
+        const a = legal[effect.source] ? card(effect.source) : undefined;
+        if (!a || a.zone !== "battlefield" || !isCreature(g, a)) break;
+        const power = Math.max(0, creatureStats(g, a).power);
+        log(g, null, `${cardName(g, a)} inflige ${power} blessures à chaque autre créature.`);
+        let total = 0;
+        for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
+          if (c.instanceId === a.instanceId) continue;
+          total += creatureDamage(g, a, { kind: "card", id: c.instanceId }, power);
+        }
+        lifelinkGain(g, a, total);
         break;
       }
       case "bite": {
@@ -4507,6 +4550,14 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (host?.zone === "battlefield" && host.tapped) {
           untap(g, host);
           log(g, null, `${cardName(g, host)} se dégage.`);
+        }
+        break;
+      }
+      case "untapTarget": {
+        const c = card(effect.target);
+        if (c && c.zone === "battlefield" && c.tapped) {
+          untap(g, c);
+          log(g, null, `${cardName(g, c)} se dégage.`);
         }
         break;
       }
@@ -4744,6 +4795,10 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
             c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
           }
           grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
+          if (effect.untap && c.tapped) {
+            untap(g, c);
+            log(g, null, `${cardName(g, c)} se dégage.`);
+          }
         }
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [

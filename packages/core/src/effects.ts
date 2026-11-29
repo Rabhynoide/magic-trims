@@ -208,7 +208,13 @@ export type Quantity =
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
   | { counters: string }
   /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
-  | { chosenTypeOf: number };
+  | { chosenTypeOf: number }
+  /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
+  | { eventSpell: "colors" | "manaValue" }
+  /** First Family : « the number of colors among permanents you control and spells you've cast this turn ». */
+  | { colorsAmong: "permanentsAndSpells" }
+  /** Flame On! : « the number of noncreature, nonland cards in your graveyard » (cartes de ces types, aucun des types exclus). */
+  | { graveyard: { types: string[]; notTypes: string[] } };
 
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 export type Who = "you" | "opponents" | "all" | "event" | { target: number } | { controllerOf: number };
@@ -430,9 +436,15 @@ type EffectBase =
   /** Selvala : le contrôleur de la créature arrivée pioche si sa force est la plus grande. */
   | { type: "drawIfGreatestPower" }
   /** « Put a +1/+1 counter on target Elemental you control. » */
-  | { type: "counterTarget"; target: number; kind: string; count: number }
+  /** `x` : « Put X +1/+1 counters on target creature, where X is … » (Flame On!) : lu à la résolution. */
+  | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount }
+  /** Nova Flame : « It deals damage equal to its power to each other creature » (la créature ciblée `source` inflige, après les marqueurs). */
+  | { type: "biteAll"; source: number }
   /** « Put a +1/+1 counter on each Plant creature you control. » */
-  | { type: "counterAll"; filter: PermanentFilter; kind: string; count: number }
+  /** `player` : « each creature target player controls » (Collective Effort) : numéro de la cible joueur. */
+  | { type: "counterAll"; filter: PermanentFilter; kind: string; count: number; player?: number }
+  /** Seize the Day : « Untap target creature. » */
+  | { type: "untapTarget"; target: number }
   /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */
   | { type: "distributeCounters"; filter: PermanentFilter; kind: string }
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
@@ -442,7 +454,8 @@ type EffectBase =
   /** « Creatures you control gain lifelink until end of turn. » */
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
-  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount }
+  /** `untap` : « … get +1/+1 until end of turn. Untap those creatures. » (Jeskai Ascendancy). */
+  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean }
   /** Équiper : attache la source à la cible. */
   | { type: "attach"; target: number }
   /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
@@ -809,6 +822,11 @@ function singularSubtypeName(word: string): string {
 }
 
 function parsePermanentFilter(text: string): PermanentFilter | null {
+  // Valley Floodcaller : « Birds, Frogs, Otters, and Rats you control » (liste de types de créature au pluriel).
+  const list = /^([A-Z][a-z]+s(?:, (?:and )?[A-Z][a-z]+s)+|[A-Z][a-z]+s,? and [A-Z][a-z]+s)( you control)?$/.exec(text.trim());
+  if (list) {
+    return { types: ["creature"], notTypes: [], ...(list[2] ? { controller: "you" as const } : {}), anySubtype: list[1]!.split(/,\s*(?:and )?|\s+and\s+/).map(singularSubtypeName) };
+  }
   // Un type de créature (« Elemental you control », « Plant creatures you control », « Elves you control », « attacking Elf you control », « nontoken Elf »).
   const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)([A-Z][a-z]+)( creatures?)?( you control| an opponent controls| you don't control)?$/.exec(text.trim());
   if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)s?$/.test(sub[2]!)) {
@@ -1090,6 +1108,11 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     }
   }
   if (/^attach ~ to (?:it|that creature)$/i.test(s) && lastTarget() < 0) return [{ type: "attachEvent" }];
+  // Seize the Day : « Untap target creature. »
+  if ((m = /^untap target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) return [{ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter }) }];
+  }
   // Dispatch : « Tap target creature. … exile that creature. » (la cible déjà choisie).
   if ((m = /^tap target (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
@@ -1389,6 +1412,20 @@ function quantityOf(text: string, lastTarget: number): Amount | null {
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
   if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
+  if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
+  if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
+  if (/^the number of colors among permanents you control and spells you've cast this turn$/i.test(t)) return { q: { colorsAmong: "permanentsAndSpells" } };
+  // Flame On! : « the number of noncreature, nonland cards in your graveyard ».
+  if ((m = /^the number of ((?:non)?[a-z]+(?:, (?:non)?[a-z]+)*)? ?cards? in your graveyard$/i.exec(t))) {
+    const types: string[] = [];
+    const notTypes: string[] = [];
+    for (const w of (m[1] ?? "").toLowerCase().split(/,\s*/).filter(Boolean)) {
+      const base = w.replace(/^non/, "");
+      if (![...CARD_TYPES, "instant", "sorcery"].includes(base)) return null;
+      (w.startsWith("non") ? notTypes : types).push(base);
+    }
+    return { q: { graveyard: { types, notTypes } } };
+  }
   if (/^your devotion to that color$/i.test(t)) return { q: { devotionToChosen: true } };
   if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };
   if ((m = /^the greatest (power|toughness) among (.+)$/i.exec(t))) {
@@ -1413,6 +1450,22 @@ const negate = (a: Amount): Amount | null => (typeof a === "object" ? { ...a, ne
  */
 function parseVariableSentence(s: string, target: (spec: TargetSpec) => number, lastTarget: () => number): Effect[] | null {
   let m: RegExpExecArray | null;
+  // Crystal : « ~ deals X damage to each opponent, where X is the number of colors that spell is » = « ~ deals damage to each opponent equal to … ».
+  if ((m = /^~ deals X damage to (.+?), where X is (.+)$/i.exec(s))) return parseVariableSentence(`~ deals damage to ${m[1]!} equal to ${m[2]!}`, target, lastTarget);
+  // Flame On! : « Put X +1/+1 counters on target creature, where X is the number of … cards in your graveyard ».
+  if ((m = /^put X (\+1\/\+1|-1\/-1) counters on target (.+?), where X is (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    const q = quantityOf(m[3]!, lastTarget());
+    if (!filter || !q) return null;
+    return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[1]!, count: 0, x: q }];
+  }
+  // Nova Flame : « It deals damage equal to its power to each other creature. » (la créature ciblée par les marqueurs).
+  if (/^it deals damage equal to its power to each other creature$/i.test(s) && lastTarget() >= 0) return [{ type: "biteAll", source: lastTarget() }];
+  // First Family : « You draw X cards and gain X life, where X is … ».
+  if ((m = /^you draw X cards and gain X life, where X is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[1]!, lastTarget());
+    return q ? [{ type: "draw", who: "you", count: q }, { type: "life", who: "you", amount: q }] : null;
+  }
   const NAMED = "(Treasure|Food|Clue|Blood|Vibranium)";
   const named = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
   // Points de vie : « Its controller gains life equal to its power. », « You gain life equal to the greatest power among… »
@@ -1701,6 +1754,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     .flatMap((line) => line.split(/(?<=\.)\s+/))
     // « Scry 2, then draw two cards. »
     .flatMap((s) => s.split(/,\s*then\s+/i))
+    // Vivi Ornitier : « put a +1/+1 counter on ~ and it deals 1 damage to each opponent » : deux phrases (la source inflige).
+    .flatMap((s) => {
+      const both = /^(put .+? counters? on ~) and it (deals .+)$/i.exec(s);
+      return both ? [both[1]!, `~ ${both[2]!}`] : [s];
+    })
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -1742,6 +1800,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     let m: RegExpExecArray | null;
     let dig: RegExpExecArray | null;
     let picked: ReturnType<typeof parseDigPicks>;
+    // Jeskai Ascendancy, Valley Floodcaller : « … get +1/+1 until end of turn. Untap those creatures. » / « Untap them. »
+    if (/^untap (?:those creatures|them)$/i.test(s)) {
+      const last = result.effects.at(-1);
+      if (last?.type === "grantAll") {
+        last.untap = true;
+        continue;
+      }
+    }
     // Métal (« Metalcraft — If you control three or more artifacts, … ») : la condition est lue juste après.
     s = s.replace(/^metalcraft — (?=if you control )/i, "");
     // Shuri : « Then if you control six or more artifacts, … » ; « draw a card if you control three or more artifacts ».
@@ -2357,6 +2423,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         const t = target({ label: "carte d'un cimetière", graveyard: { types: [], whose: "any" }, upTo: true });
         result.effects.push({ type: "exile", target: t, withSource: true });
       }
+    } else if ((m = /^destroy target (.+?) and target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
+      // Hull Breach : « Destroy target artifact and target enchantment. » (deux cibles distinctes, toutes deux détruites).
+      for (const part of [m[1]!, m[2]!]) {
+        const filter = parsePermanentFilter(part)!;
+        result.effects.push({ type: "destroy", target: target({ label: permanentLabel(filter), permanent: filter }) });
+      }
     } else if ((m = /^(destroy|exile) (up to one )?(other )?target (.+)$/i.exec(s))) {
       // Palace Jailer : « exile target creature an opponent controls until an opponent becomes the monarch ».
       const untilMonarch = /^exile/i.test(m[1]!) && / until an opponent becomes the monarch$/i.test(m[4]!);
@@ -2374,6 +2446,19 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if (/^if a creature is put into exile this way, return each other card exiled with ~ to the battlefield under its owner's control$/i.test(s)) {
       // Mysterious Limousine : les autres cartes exilées par cette source reviennent si une créature vient d'être exilée.
       result.effects.push({ type: "returnExiledWith" });
+    } else if (
+      (m = new RegExp(`^up to ${NUM} target (.+?) gains? (.+?) until end of turn$`, "i").exec(s)) &&
+      typeof amount(m[1]!) === "number" &&
+      parsePermanentFilter(m[2]!) &&
+      keywordList(m[3]!).length > 0 &&
+      keywordList(m[3]!).every((k) => KEYWORD_HELP[k])
+    ) {
+      // Invisible Force Field : « Up to four target permanents you control gain indestructible until end of turn. » (autant de cibles facultatives, toutes différentes).
+      const filter = parsePermanentFilter(m[2]!.replace(/^(permanent|creature|artifact|enchantment|land)s\b/i, "$1"))!;
+      for (let i = 0; i < (amount(m[1]!) as number); i++) {
+        const t = target({ label: permanentLabel(filter), permanent: filter, upTo: true, distinct: true });
+        result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[3]!) });
+      }
     } else if (
       (m = /^(up to one |another )?target (.+?) (?:gets ([+-]\d+)\/([+-]\d+)(?: and gains (.+?))?|gains (.+?)) until (end of turn|your next turn)$/i.exec(s)) &&
       keywordList(m[5] ?? m[6] ?? "").every((k) => KEYWORD_HELP[k]) &&
@@ -2722,6 +2807,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       for (let i = 0; i < (amount(m[3]!) as number); i++) {
         result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true }), kind: m[2]!, count: amount(m[1]!) as number });
       }
+    } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on each (.+?) (target (?:player|opponent)) controls$`, "i").exec(s)) && parsePermanentFilter(m[3]!) && typeof amount(m[1]!) === "number") {
+      // Collective Effort : « Put a +1/+1 counter on each creature target player controls. »
+      const filter = parsePermanentFilter(m[3]!)!;
+      result.effects.push({ type: "counterAll", filter, kind: m[2]!, count: amount(m[1]!) as number, player: target(playerTarget(m[4]!)) });
     } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on (target|each) (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!)) {
       const filter = parsePermanentFilter(m[4]!)!;
       const count = amount(m[1]!) as number;
