@@ -32,6 +32,8 @@ export type TriggerEvent =
   | { type: "lifeLoss"; playerId: PlayerId; amount: number }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
+  /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
+  | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
   /** Des blessures sont infligées à un joueur (toute source, combat compris) : Sower of Discord. */
@@ -135,6 +137,8 @@ export type TriggerCondition =
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
   | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
+  /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
+  | { on: "cycled"; whose: Whose; self: boolean }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
@@ -500,6 +504,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|an opponent|a player) loses? life$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)! };
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
+  // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
+  if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
@@ -1381,6 +1387,10 @@ export function conditionMatches(
       }
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     }
+    case "cycled":
+      if (c.on !== "cycled") return false;
+      if (c.self) return event.cardId === source.instanceId;
+      return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     default:
       return c.on === event.type && whoseMatches(g, c.whose, source.controllerId, event.playerId);
   }

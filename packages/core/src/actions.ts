@@ -92,6 +92,8 @@ export type GameAction =
       sacrifice?: CardInstanceId;
       /** Le permanent engagé pour un coût supplémentaire (« As an additional cost… tap an untapped Vampire you control »). */
       tapCost?: CardInstanceId;
+      /** Escalade (702.120) : les créatures engagées pour le coût, une par mode choisi au-delà du premier (« Escalate—Tap an untapped creature you control »). */
+      escalateTap?: CardInstanceId[];
       /** Saga avec lecture anticipée (« Read ahead ») : le chapitre de départ. */
       chapter?: number;
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
@@ -157,6 +159,8 @@ export type GameAction =
       tap?: CardInstanceId[];
       /** La couleur pour « Add one mana of any color ». */
       color?: ManaType;
+      /** La valeur de X quand le coût de mana de la capacité en contient (Shark Typhoon : « Cycling {X}{1}{U} »). */
+      x?: number;
     }
   /** Répond à une capacité facultative (« you may ») sur la pile ; `choice` : le permanent choisi (sacrifice). */
   /** `x` : la valeur payée pour « you may pay {X} » (Well of Lost Dreams). */

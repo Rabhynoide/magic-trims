@@ -362,7 +362,8 @@ type EffectBase =
   /** Tezzeret : « You get an emblem with "…" » (une carte « Emblem » en zone de commandement, ses capacités se lisent comme celles d'un permanent). */
   | { type: "emblem"; text: string }
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
-  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; forOpponents?: boolean; attacking?: boolean; exileEndOfCombat?: boolean }
+  /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
+  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; attacking?: boolean; exileEndOfCombat?: boolean }
   | { type: "counter"; target: number }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
   | { type: "counterTriggering" }
@@ -735,6 +736,8 @@ export interface SpellEffects {
    */
   /** `maxWithCommander` : le maximum si le lanceur contrôle un commandant (Akroma's Will). */
   /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
+  /** Escalade (702.120) : coût payé pour chaque mode choisi au-delà du premier ; `mana` (« Escalate {1} ») ou `tap` (« Escalate—Tap an untapped creature you control »). */
+  escalate?: { mana?: string; tap?: PermanentFilter };
   modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
   /** « Exile ~. » : le sort va en exil et non au cimetière en se résolvant. */
@@ -1757,7 +1760,27 @@ export function overloadedText(oracleText: string): string {
     .replace(/\bTarget\b/g, "Each");
 }
 
+/** Escalade (702.120a) : « Escalate {1} », « Escalate—Tap an untapped creature you control. » (le texte de rappel est déjà retiré). */
+const ESCALATE_LINE = /^escalate\s*(?:—|-)?\s*(.+?)\.?$/i;
+function parseEscalate(line: string): NonNullable<SpellEffects["escalate"]> | null {
+  const m = ESCALATE_LINE.exec(line.trim());
+  if (!m) return null;
+  if (/^(?:\{[^}]+\})+$/.test(m[1]!)) return { mana: m[1]! };
+  const tap = /^tap an untapped (.+)$/i.exec(m[1]!);
+  const filter = tap && parsePermanentFilter(tap[1]!);
+  return filter ? { tap: { ...filter, controller: "you" } } : null;
+}
+
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
+  // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
+  const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
+  if (escalateLine) {
+    const escalate = parseEscalate(escalateLine);
+    if (escalate) {
+      const rest = oracleText.split("\n").filter((l) => !/^escalate\b/i.test(l.trim())).join("\n");
+      return { ...parseSpellEffects(rest, cardName, options), escalate };
+    }
+  }
   // Surcharge : le coût alternatif change le texte du sort, qui n'a alors plus de cible.
   const overload = overloadCost(oracleText);
   if (overload) {
@@ -2981,6 +3004,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^(?:you )?create ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(s))) {
       const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2] });
+    } else if ((m = /^create (?:a|an|one) (tapped )?(X\/X .+? tokens?(?: with .+?)?), where X is (.+)$/i.exec(s)) && parseToken(m[2]!) && quantityOf(m[3]!, -1)) {
+      // Shark Typhoon : « create an X/X blue Shark creature token with flying, where X is that spell's mana value ».
+      result.effects.push({ type: "token", count: 1, token: parseToken(m[2]!)!, tapped: !!m[1], sizeX: quantityOf(m[3]!, -1)! });
     } else if ((m = /^create (?:a|an|one) (tapped )?(.+? tokens?) for each (.+)$/i.exec(s)) && parseToken(m[2]!) && parsePermanentFilter(m[3]!)) {
       result.effects.push({ type: "token", count: { perPermanent: parsePermanentFilter(m[3]!)! }, token: parseToken(m[2]!)!, tapped: !!m[1] });
     } else if ((m = /^(?:~|it) deals damage to (.+?) equal to (?:(twice|three times) )?the number of (.+)$/i.exec(s)) && damageTarget(m[1]!) && parsePermanentFilter(m[3]!)) {
@@ -3273,12 +3299,13 @@ export function modesTargeted(effects: SpellEffects | null | undefined): boolean
  */
 export function modesAtCast(effects: SpellEffects | null | undefined): boolean {
   const modes = effects?.modes;
-  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost));
+  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost) || !!effects?.escalate);
 }
 
 /** Le coût supplémentaire des modes choisis (Spree), « {2}{1} ». */
 export function modesCost(effects: SpellEffects | null | undefined, chosen: number[] | undefined): string {
-  return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("");
+  const escalate = effects?.escalate?.mana ? effects.escalate.mana.repeat(Math.max(0, (chosen?.length ?? 0) - 1)) : "";
+  return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate;
 }
 
 const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf"];

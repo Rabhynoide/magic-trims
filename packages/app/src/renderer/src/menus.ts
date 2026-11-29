@@ -634,6 +634,16 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!chosen) return;
             tapCost = chosen;
           }
+          // Escalade (702.120) : une créature dégagée à engager par mode choisi au-delà du premier.
+          const escalateTap: string[] = [];
+          if (parsed?.escalate?.tap && modes && modes.length > 1) {
+            const need = modes.length - 1;
+            while (escalateTap.length < need) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `${permanentLabel(parsed.escalate.tap)} dégagé(e) à engager (${escalateTap.length + 1}/${need})`, permanent: { ...parsed.escalate.tap, state: "untapped" }, choice: true }]);
+              if (!chosen) return;
+              if (!escalateTap.includes(chosen[0]!.id)) escalateTap.push(chosen[0]!.id);
+            }
+          }
           let targets: Target[] | undefined;
           if (effects && effects.targets.length > 0) {
             const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
@@ -713,6 +723,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(targets ? { targets } : {}),
             ...(sacrifice ? { sacrifice } : {}),
             ...(tapCost ? { tapCost } : {}),
+            ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),

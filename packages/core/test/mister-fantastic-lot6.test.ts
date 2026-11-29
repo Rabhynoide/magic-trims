@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
-import { act, place, real, resolveAll, toMain } from "./mister-fantastic-helpers.js";
+import { abilityIndex, act, place, real, resolveAll, toMain } from "./mister-fantastic-helpers.js";
 
 const mana = (g: GameState, pool: string): GameState => {
   for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, "p1", { type: "adjustMana", mana: m as "B", delta: 1 });
@@ -83,5 +83,72 @@ describe("Mister Fantastic, lot 6 : copies et légendes", () => {
     g = resolveAll(g);
     expect(g.cards[both]!.zone).toBe("battlefield");
     expect(g.cards[other]!.zone).not.toBe("battlefield");
+  });
+
+  it("Shark Typhoon : recyclage avec X, le requin a la taille du X payé ; le déclencheur à l'incantation lit la valeur de mana du sort", () => {
+    let g = toMain(newTestGame(2));
+    let shark: string;
+    [g, shark] = place(g, real("Shark Typhoon"), "hand", "p1", 0);
+    g = mana(g, "UUUU");
+    const index = g.cards[shark]!.zone === "hand" ? 0 : 0;
+    g = act(g, "p1", { type: "activateAbility", cardId: shark, index: abilityIndex(g, shark, /^Cycling/), x: 2 } as never);
+    g = resolveAll(g);
+    expect(g.cards[shark]!.zone).toBe("graveyard");
+    const sharks = named(g, "Shark");
+    expect(sharks.length).toBe(1);
+    const stats = g.cardData[g.cards[sharks[0]!]!.cardId]!;
+    expect(stats.power).toBe("2");
+    expect(stats.toughness).toBe("2");
+    expect(index).toBe(0);
+    expect(cardSupport(real("Shark Typhoon")).level).toBe("full");
+  });
+
+  it("Shark Typhoon sur le champ de bataille : un requin X/X pour chaque sort non-créature lancé, X = sa valeur de mana", () => {
+    let g = toMain(newTestGame(2));
+    [g] = place(g, real("Shark Typhoon"), "battlefield");
+    let spell: string;
+    [g, spell] = place(g, fakeCard("Sort à 3", { typeLine: "Instant", manaCost: "{2}{R}", manaValue: 3, oracleText: "You gain 1 life.", colors: ["R"] }), "hand", "p1", 0);
+    g = mana(g, "RRR");
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    g = resolveAll(g);
+    const sharks = named(g, "Shark");
+    expect(sharks.length).toBe(1);
+    expect(g.cardData[g.cards[sharks[0]!]!.cardId]!.power).toBe("3");
+    expect(g.cardData[g.cards[sharks[0]!]!.cardId]!.keywords).toEqual(["Flying"]);
+  });
+
+  it("Collective Effort : l'escalade engage une créature dégagée par mode au-delà du premier", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, big: string, ench: string, spell: string;
+    [g, a] = place(g, bear("Ours A"), "battlefield", "p1", 0);
+    [g, b] = place(g, bear("Ours B"), "battlefield", "p1", 0);
+    [g, big] = place(g, bear("Géant", { power: "5", toughness: "5" }), "battlefield", "p2", 0);
+    [g, ench] = place(g, fakeCard("Aura", { typeLine: "Enchantment" }), "battlefield", "p2", 0);
+    [g, spell] = place(g, real("Collective Effort"), "hand", "p1", 0);
+    g = mana(g, "WWW");
+    const targets = [{ kind: "card", id: big }, { kind: "card", id: ench }] as never;
+    // Deux modes sans engager de créature : refusé.
+    expect(() => act(g, "p1", { type: "castSpell", cardId: spell, modes: [0, 1], targets })).toThrow(/Escalade/);
+    // Une créature engagée pour le second mode.
+    g = act(g, "p1", { type: "castSpell", cardId: spell, modes: [0, 1], targets, escalateTap: [a] });
+    g = resolveAll(g);
+    expect(g.cards[a]!.tapped).toBe(true);
+    expect(g.cards[b]!.tapped).toBeFalsy();
+    expect(g.cards[big]!.zone).not.toBe("battlefield");
+    expect(g.cards[ench]!.zone).not.toBe("battlefield");
+    expect(cardSupport(real("Collective Effort")).level).toBe("full");
+  });
+
+  it("Collective Effort : un seul mode, aucune créature engagée", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, big: string, spell: string;
+    [g, a] = place(g, bear("Ours A"), "battlefield", "p1", 0);
+    [g, big] = place(g, bear("Géant", { power: "5", toughness: "5" }), "battlefield", "p2", 0);
+    [g, spell] = place(g, real("Collective Effort"), "hand", "p1", 0);
+    g = mana(g, "WWW");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, modes: [0], targets: [{ kind: "card", id: big }] });
+    g = resolveAll(g);
+    expect(g.cards[a]!.tapped).toBeFalsy();
+    expect(g.cards[big]!.zone).not.toBe("battlefield");
   });
 });

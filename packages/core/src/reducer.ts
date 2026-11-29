@@ -772,7 +772,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, bargain, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, bargain, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -823,7 +823,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // leurs cibles s'ajoutent à celles du sort. Sans choix envoyé, un sort comme Akroma's Will les choisit à la résolution.
     const withCommander = controlsCommander(g, actor.id);
     const spec = parsedEffects?.modes;
-    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || (modesAtCast(parsedEffects) && modes !== undefined));
+    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || (modesAtCast(parsedEffects) && modes !== undefined));
     const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander) : undefined;
     const effects = parsedEffects && earlyModes ? flattenModes(parsedEffects, earlyModes) : parsedEffects;
     if (alternative && !effects?.alternativeCost) throw new ActionError("Ce sort n'a pas de coût alternatif.");
@@ -897,6 +897,20 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError(`Il faut engager un(e) ${permanentLabel(effects.tapCost)} dégagé(e).`);
       }
     }
+    // Escalade (702.120a) : un coût supplémentaire par mode choisi au-delà du premier ; ici, engager des créatures dégagées.
+    const escalateTapped: CardInstance[] = [];
+    if (parsedEffects?.escalate?.tap) {
+      const extra = Math.max(0, (earlyModes?.length ?? 0) - 1);
+      const ids = escalateTap ?? [];
+      if (ids.length !== extra || new Set(ids).size !== ids.length) throw new ActionError(`Escalade : engage ${extra} permanent(s) dégagé(s) (un par mode au-delà du premier).`);
+      for (const id of ids) {
+        const c = getCard(g, id);
+        if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.tapped || !matchesPermanent(g, c, parsedEffects.escalate.tap, actor.id)) {
+          throw new ActionError(`Escalade : il faut engager un(e) ${permanentLabel(parsedEffects.escalate.tap)} dégagé(e).`);
+        }
+        escalateTapped.push(c);
+      }
+    }
     // Réductions de coût (Jet Medallion…), seulement quand l'hôte applique les règles.
     const reductions = g.settings.enforceRules
       ? costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText })
@@ -947,6 +961,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (tappedForCost) {
       tapCard(g, tappedForCost);
       log(g, actor.id, `${actor.name} engage ${cardName(g, tappedForCost)} pour lancer ${name}.`);
+    }
+    for (const c of escalateTapped) {
+      tapCard(g, c);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);
     }
     if (bargained) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, bargained)} (Bargain).`);
@@ -1258,8 +1276,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);
   },
 
-  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap, payWith }) {
-    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap, payWith);
+  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap, payWith, x }) {
+    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap, payWith, x ?? 0);
   },
 
   decideOptional(g, actor, { cardId, accept, choice, x, faceDown }) {
@@ -2344,6 +2362,11 @@ function flushTriggers(g: GameState): boolean {
         ...(event.granted ? { granted: event.granted } : {}),
       });
     }
+    // Recyclage : la carte recyclée regarde en arrière depuis le cimetière (« When you cycle this card »).
+    if (event.type === "cycled") {
+      const cycled = g.cards[event.cardId];
+      if (cycled) sources.push({ card: cycled, dataId: cycled.cardId, faceIndex: cycled.faceIndex });
+    }
     // Suspension (702.62a) : les cartes suspendues ont deux capacités déclenchées, qui fonctionnent depuis l'exil.
     if (event.type === "step" && event.step === "upkeep") {
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile)) {
@@ -2484,6 +2507,11 @@ function flushTriggers(g: GameState): boolean {
     } else if (ev.type === "discarded" || ev.type === "toGraveyard") {
       instance.ability.eventCardId = ev.cardId;
       instance.ability.eventZone = "graveyard";
+    } else if (ev.type === "cycled") {
+      // Le X du coût de recyclage (702.29d : « X in a cycling trigger is the value paid »).
+      instance.ability.eventCardId = ev.cardId;
+      instance.ability.eventZone = "graveyard";
+      instance.xValue = ev.x;
     } else if (ev.type === "attacks" || ev.type === "blocked" || ev.type === "enters" || ev.type === "combatDamage" || ev.type === "playerDamage" || ev.type === "cast") {
       instance.ability.eventCardId = ev.cardId;
       // « that player » d'une attaque : le joueur attaqué (The Spear of Bashenga).
@@ -3132,7 +3160,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       .filter((c) => matchesPermanent(g, c, filter, caster.id));
 
   const created = new Set<CardInstanceId>();
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean; sizeX?: number } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -3141,8 +3169,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
     let token = original;
     const replacement = owners[0] ? tokenReplacement(g, owners[0].id) : undefined;
     if (replacement && n > 0) token = replacement;
-    const power = token.power === "X" ? String(x) : token.power;
-    const toughness = token.toughness === "X" ? String(x) : token.toughness;
+    const sizeX = combat.sizeX ?? x;
+    const power = token.power === "X" ? String(sizeX) : token.power;
+    const toughness = token.toughness === "X" ? String(sizeX) : token.toughness;
     const kind = token.subtypes.join(" ") || "Créature";
     const name = token.name ?? kind;
     const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.legendary ? ":l" : ""}`;
@@ -4809,6 +4838,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         makeTokens(effect.token, effect.forOpponents ? opponentsOf(g, caster.id) : [caster], amountOf(effect.count), effect.tapped, {
           ...(effect.attacking ? { attacking: true } : {}),
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
+          ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
         });
         break;
       case "otherChosenLoses": {
@@ -6508,6 +6538,7 @@ function activateAbility(
   discardIds: CardInstanceId[] = [],
   tapIds: CardInstanceId[] = [],
   payWith?: ManaSource[],
+  xPaid = 0,
 ): void {
   if (!g.settings.enforceRules) throw new ActionError("L'hôte n'applique pas les règles : gère cette capacité à la main.");
   const card = getCard(g, cardId);
@@ -6663,7 +6694,9 @@ function activateAbility(
     ? reduceGenericCost(cost.mana, cost.reduction.amount * actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per, actor.id)).length)
     : cost.mana;
   const manaCost = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
-  const paid = manaCost ? payMana(g, actor, manaCost, 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
+  const hasX = /\{X\}/.test(manaCost);
+  if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
+  const paid = manaCost ? payMana(g, actor, manaCost, hasX ? xPaid : 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
   {
     // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).
     const seen = actor.activatedTypes?.turn === g.turn.number ? actor.activatedTypes.types : [];
@@ -6726,6 +6759,8 @@ function activateAbility(
   if (cost.discardSelf) {
     discardCard(g, card.instanceId);
     costParts.push("en le défaussant");
+    // Recyclage (702.29a) : défausser la carte est le coût ; « when you cycle this card » se déclenche (702.29d).
+    if (/^Cycling\b/i.test(ability.text)) emit(g, { type: "cycled", playerId: actor.id, cardId: card.instanceId, x: hasX ? xPaid : 0 });
   }
   if (toDiscard.length > 0) {
     const names = toDiscard.map((c) => cardName(g, c));
@@ -6747,6 +6782,7 @@ function activateAbility(
   instance.revealedTo = [...g.turnOrder];
   instance.ability = stackAbility;
   if (cost.discardX) instance.xValue = toDiscard.length;
+  if (hasX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   g.stack.push(instance.instanceId);
   emitTargeted(g, instance);
