@@ -53,7 +53,7 @@ import {
   type DigPick,
   typeLineMatches,
 } from "./effects.js";
-import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
+import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import {
   attackTaxPerCreature,
   cantGainLife,
@@ -1899,6 +1899,8 @@ export function moveCardTo(
     id = renameInstance(g, id);
   }
   insertAt(zoneList(g, card), id, to, position);
+  // Une carte (pas un jeton) est mise dans un cimetière, de n'importe où (Bloodchief Ascension).
+  if (to === "graveyard" && from !== "graveyard") emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: id });
   if (dies) {
     g.creatureDiedTurn = g.turn.number;
     emit(g, dies);
@@ -2290,6 +2292,7 @@ function flushTriggers(g: GameState): boolean {
         if (trigger.ifUntapped && card.tapped) return;
         if (trigger.ifTapped && !card.tapped) return;
         if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined)) return;
+        if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId)) return;
         if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
         if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
         // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
@@ -2368,7 +2371,7 @@ function flushTriggers(g: GameState): boolean {
         instance.ability.eventDataId = ev.dataId;
         instance.ability.eventFaceIndex = ev.faceIndex;
       }
-    } else if (ev.type === "discarded") {
+    } else if (ev.type === "discarded" || ev.type === "toGraveyard") {
       instance.ability.eventCardId = ev.cardId;
       instance.ability.eventZone = "graveyard";
     } else if (ev.type === "attacks" || ev.type === "blocked" || ev.type === "enters" || ev.type === "combatDamage" || ev.type === "playerDamage" || ev.type === "cast") {
@@ -2464,6 +2467,12 @@ function resolveAbility(g: GameState, card: CardInstance): void {
     return;
   }
   const trigger = stackTrigger(g.cardData[card.cardId], ability);
+  // Bloodchief Ascension : condition d'état revérifiée à la résolution (603.4).
+  if (trigger?.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId)) {
+    log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
   // « if an opponent controls more lands than you » : revérifié à la résolution (règle 603.4).
   if (trigger?.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, ability.eventCardId)) {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
@@ -2902,15 +2911,16 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
     Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.ownerId === caster.id && opponentsOf(g, caster.id).some((p) => p.id === c.controllerId)).length;
   let lost = 0;
   // Dévotion au noir : les {B} des coûts des permanents qu'on contrôle (hybrides compris).
-  const devotion = () =>
+  const devotionTo = (color: string) =>
     caster.zones.battlefield
       .map((id) => g.cards[id]!)
       .filter((c) => !c.faceDown)
       .reduce((n, c) => {
         const data = g.cardData[c.cardId];
         const cost = data?.faces?.[c.faceIndex]?.manaCost || data?.manaCost || "";
-        return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").includes("B")).length;
+        return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").includes(color)).length;
       }, 0);
+  const devotion = () => devotionTo("B");
   const amountOf = (a: Parameters<typeof resolveAmount>[0]) =>
     resolveAmount(a, x, eventAmount, {
       dealt,
@@ -2921,6 +2931,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       count: (filter, all) => (all ? allMatching(filter) : controlledMatching(filter)).length,
       quantity: (q) => {
         if ("counters" in q) return self?.counters[q.counters] ?? 0;
+        if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
         if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
         if ("sacrificed" in q) return Math.max(0, ability?.sacrificedStats?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);

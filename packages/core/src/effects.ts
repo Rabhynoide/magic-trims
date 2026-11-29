@@ -186,7 +186,7 @@ export type Amount =
   /** « for each creature you control » ; `all` : « for each creature on the battlefield » (tous les joueurs). */
   | { perPermanent: PermanentFilter; all?: boolean; times?: number; negative?: boolean }
   /** « equal to its power », « equal to the greatest toughness among creatures you control »… */
-  | { q: Quantity; negative?: boolean };
+  | { q: Quantity; times?: number; negative?: boolean };
 
 /**
  * Une quantité lue sur le jeu à la résolution : la force ou l'endurance d'une
@@ -198,6 +198,8 @@ export type Quantity =
   | { stat: "power" | "toughness"; of: number | "self" | "event" }
   /** Skemfar Shadowsage : « the greatest number of creatures you control that have a creature type in common ». */
   | { commonType: true }
+  /** Nykthos : « your devotion to that color » (la couleur choisie en activant la capacité). */
+  | { devotionToChosen: true }
   /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
   | { opponentsFewerCreatures: true }
   | { greatest: "power" | "toughness"; filter: PermanentFilter }
@@ -1345,6 +1347,9 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
 function countOf(text: string): Amount | null {
   const t = text.trim();
   if (/^cards? in your hand$/i.test(t)) return "hand";
+  // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
+  let mc: RegExpExecArray | null;
+  if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
   const onBattlefield = /^(.+?) on the battlefield$/i.exec(t);
   const filter = parsePermanentFilter(onBattlefield ? onBattlefield[1]! : t);
   if (!filter) return null;
@@ -1368,6 +1373,7 @@ function quantityOf(text: string, lastTarget: number): Amount | null {
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
   if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
+  if (/^your devotion to that color$/i.test(t)) return { q: { devotionToChosen: true } };
   if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };
   if ((m = /^the greatest (power|toughness) among (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[2]!.replace(/ on the battlefield$/i, ""));
@@ -1725,6 +1731,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Shuri : « Then if you control six or more artifacts, … » ; « draw a card if you control three or more artifacts ».
     s = s.replace(/^then (?=if )/i, "");
     if ((m = /^(draw (?:a|an|one|two|three) cards?) if you control (\w+ or more .+)$/i.exec(s))) s = `If you control ${m[2]!}, ${m[1]!}`;
+    // The One Ring : « you gain protection from everything until your next turn » (même effet que la forme « Until your next turn, … »).
+    if ((m = /^(you gain protection from everything) until your next turn$/i.exec(s))) s = `Until your next turn, ${m[1]!}`;
     // Storm : « until end of turn, another target attacking creature gains flying and gets +X/+0 » : l'ordre habituel.
     if ((m = /^until end of turn, ((?:another |up to one )?target .+?) gains ([a-z ]+?) and gets ([+-]\w+\/[+-]\w+)(, where X is .+)?$/i.exec(s))) {
       s = `${m[1]!} gets ${m[3]!} and gains ${m[2]!} until end of turn${m[4] ?? ""}`;
@@ -2075,7 +2083,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Roots of Wisdom : « return a land card or Elf card from your graveyard to your hand » (au choix, sans cible).
     if ((m = /^return an? (.+?) card from your graveyard to your hand$/i.exec(s))) {
-      const kinds = m[1]!.split(/ card or (?:an? )?/i).map((w) => (CARD_TYPES.includes(w.toLowerCase()) ? { type: w.toLowerCase() } : { subtype: w.charAt(0).toUpperCase() + w.slice(1) }));
+      const kinds = m[1]!.split(/ card or (?:an? )?| or /i).map((w) => (CARD_TYPES.includes(w.toLowerCase()) ? { type: w.toLowerCase() } : { subtype: w.charAt(0).toUpperCase() + w.slice(1) }));
       if (kinds.every((k) => k.type || /^[A-Za-z]+$/.test(k.subtype!))) {
         result.effects.push({ type: "returnChoose", kinds });
         continue;
@@ -2573,6 +2581,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       followUps.push(/^return it to the battlefield under its owner's control$/i);
     } else if (/^exile ~$/i.test(s)) {
       result.exileSelf = true;
+    } else if (
+      // Nykthos : « Choose a color. Add an amount of mana of that color equal to your devotion to that color. » (la couleur est choisie à l'activation).
+      /^choose a color$/i.test(s) &&
+      /^add an amount of mana of that color equal to your devotion to that color\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      result.effects.push({ type: "manaPer", mana: "any", amount: { q: { devotionToChosen: true } } });
+      followUps.push(/^add an amount of mana of that color equal to your devotion to that color$/i);
     } else if ((m = /^until your next turn, (.+)$/i.exec(s)) && m[1]!.split(/,? and |, /).every((p) => /^(your life total can't change|you gain protection from (?:everything|each opponent))$/i.test(p.trim()))) {
       result.effects.push({
         type: "playerUntilNextTurn",
@@ -3025,7 +3040,7 @@ export function resolveAmount(
   } = {},
 ): number {
   if (typeof a === "object") {
-    const v = "q" in a ? (context.quantity?.(a.q) ?? 0) : (context.count?.(a.perPermanent, !!a.all) ?? 0) * (a.times ?? 1);
+    const v = "q" in a ? (context.quantity?.(a.q) ?? 0) * (a.times ?? 1) : (context.count?.(a.perPermanent, !!a.all) ?? 0) * (a.times ?? 1);
     return a.negative ? -v : v;
   }
   if (a === "dealt") return context.dealt ?? 0;
