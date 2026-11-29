@@ -5,6 +5,7 @@
  *
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
+import { becomesAuraTimestamp } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
@@ -838,6 +839,9 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
 const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "deathtouch", "haste", "hexproof", "indestructible", "lifelink", "menace", "reach", "trample", "vigilance"]);
 
 export function grantedTo(g: GameState, card: CardInstance): { keywords: string[]; power: number; toughness: number } {
+  // Une aura qui retire toutes les capacités (couche 6) ne retire que les mots-clés donnés avant elle (613.7) :
+  // `card.grants` est vidé quand l'aura s'applique, et les statiques d'une source plus ancienne ne donnent plus de mot-clé.
+  const lostAt = card.zone === "battlefield" ? becomesAuraTimestamp(g, card) : undefined;
   const out = { keywords: [...(card.grants ?? []), ...(card.grantsUntil ?? []).flatMap((x) => x.keywords)], power: 0, toughness: 0 };
   if (card.zone !== "battlefield") return out;
   // Marqueurs de mot-clé (« with an indestructible counter on it ») : la créature a ce mot-clé.
@@ -849,7 +853,7 @@ export function grantedTo(g: GameState, card: CardInstance): { keywords: string[
         (s.kind === "attached" && card.instanceId === other.attachedTo && (!s.ifCreature || isCreature(g, card))) ||
         (s.kind === "anthem" && s.filters.some((f) => matchesFilter(g, card, f, other)) && (!s.condition || countValue(g, s.condition.count, other) >= s.condition.min));
       if (!applies || (s.kind !== "attached" && s.kind !== "anthem")) continue;
-      out.keywords.push(...s.keywords);
+      if (lostAt === undefined || (other.timestamp ?? 0) > lostAt) out.keywords.push(...s.keywords);
       const times = s.perCount ? countValue(g, s.perCount, other) : 1;
       out.power += s.power * times;
       out.toughness += s.toughness * times;

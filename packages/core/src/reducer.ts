@@ -3816,7 +3816,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           if (!c || c.zone !== "battlefield" || c.faceDown) continue;
           const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
           const base = effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
-          c.animated = { ...c.animated, ...base, ...(base.power !== undefined ? { timestamp: nextTimestamp(g) } : {}), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
+          c.animated = { ...c.animated, ...base, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
           grantKeywords(c, effect.keywords);
           const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
           log(g, null, `${cardName(g, c)} devient une créature-artefact${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
@@ -6209,6 +6209,10 @@ function applyTransformations(g: GameState): void {
       if (want) {
         card.originalCardId = original;
         card.cardId = targetId;
+        // Elle perd toutes ses capacités (couche 6) : les mots-clés donnés avant l'aura disparaissent, ceux d'après resteront.
+        delete card.grants;
+        delete card.grantsUntil;
+        delete card.grantedTriggers;
       } else {
         card.cardId = original;
         delete card.originalCardId;

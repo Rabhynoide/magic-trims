@@ -2,7 +2,7 @@
  * Combat : caractéristiques des créatures et mots-clés reconnus par le moteur.
  * Fonctions pures, sans modification de la partie.
  */
-import { computePT } from "./layers.js";
+import { becomesAuraTimestamp, computePT } from "./layers.js";
 import { CANT_BE_BLOCKED, countValue, creaturesCantAttack, grantedTo, staticsOf } from "./statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
@@ -143,7 +143,11 @@ function faceOf(g: GameState, card: CardInstance) {
 }
 
 export function isCreature(g: GameState, card: CardInstance): boolean {
-  return !card.faceDown ? !!card.crewed || !!card.animated || /\bCreature\b/.test(faceOf(g, card).typeLine) : true;
+  if (card.faceDown) return true;
+  if (/\bCreature\b/.test(faceOf(g, card).typeLine)) return true;
+  // Un effet « devient une créature » plus ancien que l'aura qui retire les autres types (couche 4) est perdu (613.7).
+  const aura = becomesAuraTimestamp(g, card);
+  return !!card.crewed || (!!card.animated && (aura === undefined || (card.animated.timestamp ?? 0) > aura));
 }
 
 /**
