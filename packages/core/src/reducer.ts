@@ -7960,6 +7960,11 @@ function offerRebound(g: GameState): void {
 
 function leaveGame(g: GameState, leaving: PlayerState[]): void {
   for (const p of leaving) p.hasConceded = true;
+  // Dernière équipe en lice : la victoire est dite dans le journal (le joueur n'a pas à la deviner).
+  if (evaluateOutcomeOver(g)) {
+    const alive = g.turnOrder.filter((id) => !g.players[id]!.hasConceded).map((id) => g.players[id]!);
+    if (alive.length > 0) log(g, null, `${names(alive)} ${alive.length > 1 ? "gagnent" : "gagne"} la partie.`);
+  }
   // Le monarque quitte la partie : le joueur actif le devient, ou le suivant dans l'ordre du tour si c'est lui qui part (règle 724.4).
   if (g.monarch && leaving.some((p) => p.id === g.monarch)) {
     const from = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
