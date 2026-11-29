@@ -326,6 +326,28 @@ export function Lobby() {
             />
           </label>
 
+          <label className="field">
+            Chrono de réflexion (par décision)
+            <select
+              value={config.turnTimerSeconds ?? 0}
+              disabled={!s.isHost}
+              onChange={(e) => configure({ turnTimerSeconds: Number(e.target.value) })}
+            >
+              <option value={0}>Désactivé</option>
+              <option value={15}>15 secondes</option>
+              <option value={30}>30 secondes</option>
+              <option value={60}>1 minute</option>
+              <option value={120}>2 minutes</option>
+              <option value={300}>5 minutes</option>
+            </select>
+            {(config.turnTimerSeconds ?? 0) > 0 && (
+              <span className="hint">
+                Quand le temps est écoulé, la partie joue à la place du joueur attendu : il passe la priorité, ne
+                bloque ni n'attaque, garde sa main.
+              </span>
+            )}
+          </label>
+
           <label className="check">
             <input
               type="checkbox"

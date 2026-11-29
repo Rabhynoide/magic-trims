@@ -21,6 +21,7 @@ import {
   permanentLabel,
   permanentMatches,
   priorityStopsOf,
+  TURN_TIMER_WARNING_SECONDS,
   playersChoosingOpeningHand,
   spellMatches,
   type TargetSpec,
@@ -1133,10 +1134,40 @@ export function Table() {
       )}
       {zoneViewer && <ZoneViewer view={view} target={zoneViewer} onClose={() => setZoneViewer(null)} />}
       {tokens && <TokenPicker onClose={() => setTokens(false)} />}
+      <TurnClock view={view} />
       <CardZoom view={view} />
       <Overlays />
     </div>
     </StackTargetsProvider>
+  );
+}
+
+/**
+ * Chrono de réflexion (option de la partie) : une pastille flottante, qui ne touche pas à la mise en
+ * page. Elle prévient quand il reste peu de temps ; c'est l'hôte qui décide de l'échéance.
+ */
+function TurnClock(props: { view: GameView }) {
+  const { view } = props;
+  const clock = useSession().clock;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!clock) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [clock]);
+  if (!clock || view.outcome.winners) return null;
+  const remaining = Math.max(0, clock.remainingMs - (now - clock.receivedAt));
+  const seconds = Math.ceil(remaining / 1000);
+  const mine = clock.waiting.includes(view.viewerId);
+  const names = clock.waiting.map((id) => view.players[id]?.name ?? "?").join(", ");
+  const level = seconds <= 3 ? "urgent" : seconds <= TURN_TIMER_WARNING_SECONDS ? "warning" : "";
+  const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return (
+    <div className={`turn-clock ${level} ${mine ? "mine" : ""}`} role="timer" aria-live={level ? "polite" : "off"}>
+      <span className="turn-clock-time">{text}</span>
+      <span className="turn-clock-who">{mine ? "À toi de jouer" : `Attend ${names}`}</span>
+    </div>
   );
 }
 

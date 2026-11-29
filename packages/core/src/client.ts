@@ -1,4 +1,5 @@
 import type { GameAction } from "./actions.js";
+import type { ClockState } from "./clock.js";
 import type { ResolvedDeck } from "./deck/resolve.js";
 import {
   PROTOCOL_VERSION,
@@ -45,6 +46,8 @@ export interface ClientEvents {
   welcome: { playerId: PlayerId; token: string; isHost: boolean };
   lobby: LobbyState;
   state: GameView;
+  /** Chrono de réflexion : `remainingMs` est compté à partir de `receivedAt` (heure locale). */
+  clock: (ClockState & { receivedAt: number }) | null;
   chat: { fromId: PlayerId; fromName: string; text: string; at: number };
   error: { message: string; fatal: boolean };
   disconnected: { willReconnect: boolean };
@@ -63,6 +66,7 @@ export class GameClient {
   isHost = false;
   lobby: LobbyState | null = null;
   view: GameView | null = null;
+  clock: (ClockState & { receivedAt: number }) | null = null;
 
   private socket: WebSocketLike | null = null;
   private readonly listeners = new Map<keyof ClientEvents, Set<Listener<never>>>();
@@ -225,6 +229,10 @@ export class GameClient {
         this.emit("state", this.view);
         break;
       }
+      case "clock":
+        this.clock = msg.clock ? { ...msg.clock, receivedAt: Date.now() } : null;
+        this.emit("clock", this.clock);
+        break;
       case "actionResult": {
         const resolve = msg.requestId ? this.pending.get(msg.requestId) : undefined;
         if (resolve) {

@@ -21,6 +21,7 @@ export * from "./triggers.js";
 export * from "./activated.js";
 export * from "./statics.js";
 export * from "./bot.js";
+export * from "./clock.js";
 export * from "./view.js";
 export * from "./rng.js";
 export * from "./deck/parse.js";

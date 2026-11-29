@@ -36,58 +36,8 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
   if (me.handKept === false) return { type: "keepHand" };
   if (playersChoosingOpeningHand(g).length > 0) return null;
 
-  // Ses capacités déclenchées qui attendent des cibles : un adversaire de préférence.
-  const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && c.controllerId === botId);
-  if (waiting) {
-    const specs = stackTrigger(g.cardData[waiting.cardId], waiting.ability!)?.effects.targets ?? [];
-    const players = [...g.turnOrder].sort((a, b) => Number(areTeammates(g, a, botId) || a === botId) - Number(areTeammates(g, b, botId) || b === botId));
-    const candidates = [
-      ...players.map((id) => ({ kind: "player", id }) as Target),
-      ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),
-    ];
-    const targets = specs.map((spec) => candidates.find((t) => isLegalTarget(g, spec, t, botId, waiting.instanceId)));
-    if (targets.every((t) => t)) return { type: "chooseTargets", cardId: waiting.instanceId, targets: targets as Target[] };
-  }
-
-  // Ses copies de sorts dont il peut changer les cibles : il garde les mêmes.
-  const copy = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets && c.controllerId === botId);
-  if (copy) return { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] };
-
-  // Ses capacités facultatives : oui, sauf s'il faut sacrifier (ou payer sans le pouvoir).
-  const deciding = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision && (c.ability.decider ?? c.controllerId) === botId);
-  if (deciding) {
-    const trigger = stackTrigger(g.cardData[deciding.cardId], deciding.ability!);
-    const sacrifice = trigger?.effects.effects.some((e) => e.type === "sacrifice");
-    const x = trigger?.payMana && /\{X\}/i.test(trigger.payMana) ? (deciding.ability!.eventAmount ?? 0) : undefined;
-    const yes: GameAction = { type: "decideOptional", cardId: deciding.instanceId, accept: true, ...(x !== undefined ? { x } : {}) };
-    if (!sacrifice && applyAction(g, { actorId: botId, action: yes }).ok) return yes;
-    return { type: "decideOptional", cardId: deciding.instanceId, accept: false };
-  }
-
-  // La fenêtre de choix : la première carte proposée.
-  const picking = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice && (c.cardChoice.playerId ?? c.controllerId) === botId);
-  if (picking) {
-    const choice = picking.cardChoice!;
-    // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
-    const ids = choice.perPlayer
-      ? choice.options.filter((id, i) => choice.options.findIndex((o) => g.cards[o]!.controllerId === g.cards[id]!.controllerId) === i)
-      : choice.options.slice(0, Math.max(1, choice.min));
-    return { type: "chooseCards", cardId: picking.instanceId, cardIds: ids };
-  }
-
-  // Ses modes : le premier (ou le nombre minimum).
-  const choosing = g.stack.map((id) => g.cards[id]!).find((c) => c.modes && !c.modes.chosen && c.controllerId === botId);
-  if (choosing) {
-    const effects = choosing.ability ? stackTrigger(g.cardData[choosing.cardId], choosing.ability)?.effects : spellEffectsOf(g, choosing);
-    const n = Math.max(1, effects?.modes?.min ?? 1);
-    return { type: "chooseModes", cardId: choosing.instanceId, modes: Array.from({ length: n }, (_, i) => i) };
-  }
-
-  // Son regard : il garde tout au-dessus.
-  const scrying = g.stack.map((id) => g.cards[id]!).find((c) => c.scry && !c.scry.done && c.controllerId === botId);
-  if (scrying) {
-    return { type: "scry", cardId: scrying.instanceId, top: g.players[botId]!.zones.library.slice(0, scrying.scry!.count), bottom: [] };
-  }
+  const decision = stackDecision(g, botId);
+  if (decision) return decision;
 
   // Le bot ne répond jamais : il passe la priorité (pile non vide, ou avant
   // qu'un autre joueur avance dans son tour) et attend sinon.
@@ -144,6 +94,67 @@ export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | nul
     default:
       return { type: "nextStep" };
   }
+}
+
+/**
+ * Les choix en attente sur la pile pour ce joueur (cibles, « peut », cartes à
+ * choisir, modes, regard) : la réponse la plus simple. Sert au bot et au chrono
+ * de réflexion (réponse par défaut quand le temps est écoulé).
+ */
+export function stackDecision(g: GameState, botId: PlayerId): GameAction | null {
+  // Ses capacités déclenchées qui attendent des cibles : un adversaire de préférence.
+  const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && c.controllerId === botId);
+  if (waiting) {
+    const specs = stackTrigger(g.cardData[waiting.cardId], waiting.ability!)?.effects.targets ?? [];
+    const players = [...g.turnOrder].sort((a, b) => Number(areTeammates(g, a, botId) || a === botId) - Number(areTeammates(g, b, botId) || b === botId));
+    const candidates = [
+      ...players.map((id) => ({ kind: "player", id }) as Target),
+      ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),
+    ];
+    const targets = specs.map((spec) => candidates.find((t) => isLegalTarget(g, spec, t, botId, waiting.instanceId)));
+    if (targets.every((t) => t)) return { type: "chooseTargets", cardId: waiting.instanceId, targets: targets as Target[] };
+  }
+
+  // Ses copies de sorts dont il peut changer les cibles : il garde les mêmes.
+  const copy = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets && c.controllerId === botId);
+  if (copy) return { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] };
+
+  // Ses capacités facultatives : oui, sauf s'il faut sacrifier (ou payer sans le pouvoir).
+  const deciding = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision && (c.ability.decider ?? c.controllerId) === botId);
+  if (deciding) {
+    const trigger = stackTrigger(g.cardData[deciding.cardId], deciding.ability!);
+    const sacrifice = trigger?.effects.effects.some((e) => e.type === "sacrifice");
+    const x = trigger?.payMana && /\{X\}/i.test(trigger.payMana) ? (deciding.ability!.eventAmount ?? 0) : undefined;
+    const yes: GameAction = { type: "decideOptional", cardId: deciding.instanceId, accept: true, ...(x !== undefined ? { x } : {}) };
+    if (!sacrifice && applyAction(g, { actorId: botId, action: yes }).ok) return yes;
+    return { type: "decideOptional", cardId: deciding.instanceId, accept: false };
+  }
+
+  // La fenêtre de choix : la première carte proposée.
+  const picking = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice && (c.cardChoice.playerId ?? c.controllerId) === botId);
+  if (picking) {
+    const choice = picking.cardChoice!;
+    // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
+    const ids = choice.perPlayer
+      ? choice.options.filter((id, i) => choice.options.findIndex((o) => g.cards[o]!.controllerId === g.cards[id]!.controllerId) === i)
+      : choice.options.slice(0, Math.max(1, choice.min));
+    return { type: "chooseCards", cardId: picking.instanceId, cardIds: ids };
+  }
+
+  // Ses modes : le premier (ou le nombre minimum).
+  const choosing = g.stack.map((id) => g.cards[id]!).find((c) => c.modes && !c.modes.chosen && c.controllerId === botId);
+  if (choosing) {
+    const effects = choosing.ability ? stackTrigger(g.cardData[choosing.cardId], choosing.ability)?.effects : spellEffectsOf(g, choosing);
+    const n = Math.max(1, effects?.modes?.min ?? 1);
+    return { type: "chooseModes", cardId: choosing.instanceId, modes: Array.from({ length: n }, (_, i) => i) };
+  }
+
+  // Son regard : il garde tout au-dessus.
+  const scrying = g.stack.map((id) => g.cards[id]!).find((c) => c.scry && !c.scry.done && c.controllerId === botId);
+  if (scrying) {
+    return { type: "scry", cardId: scrying.instanceId, top: g.players[botId]!.zones.library.slice(0, scrying.scry!.count), bottom: [] };
+  }
+  return null;
 }
 
 /**
@@ -258,7 +269,7 @@ function defendingSide(g: GameState, playerId: PlayerId): PlayerId[] {
   return g.settings.sharedTurns ? teamOf(g, playerId) : [playerId];
 }
 
-function mustDeclareBlockers(g: GameState, botId: PlayerId): boolean {
+export function mustDeclareBlockers(g: GameState, botId: PlayerId): boolean {
   const combat = g.combat;
   if (!combat || g.turn.step !== "declareBlockers" || combat.blocksDeclared.includes(botId)) return false;
   return Object.entries(combat.attackers).some(
@@ -266,7 +277,7 @@ function mustDeclareBlockers(g: GameState, botId: PlayerId): boolean {
   );
 }
 
-function waitingForBlockers(g: GameState): boolean {
+export function waitingForBlockers(g: GameState): boolean {
   const combat = g.combat;
   if (!combat) return false;
   return Object.entries(combat.attackers).some(
