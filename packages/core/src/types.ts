@@ -259,6 +259,8 @@ export interface CardInstance {
     turn: number;
     step?: TurnStep;
     ignoreTiming?: boolean;
+    /** Suspension : lancé quand le dernier marqueur de temps est retiré (il gagne la célérité s'il arrive comme créature). */
+    suspend?: boolean;
     whileOnStack?: CardInstanceId;
     reason: string;
     /** Les terrains aussi peuvent être joués ainsi (« You may play this card from your graveyard », Kethis). */
@@ -302,6 +304,12 @@ export interface CardInstance {
   rebound?: PlayerId;
   /** Lancé pour son coût d'évocation : sacrifié en arrivant. */
   evoked?: boolean;
+  /** Suspension : exilée avec des marqueurs de temps, elle attend son entretien. */
+  suspended?: boolean;
+  /** Lancé grâce à la suspension : la créature arrive avec la célérité (702.62a). */
+  suspendCast?: boolean;
+  /** Lancé avec son coût de kicker (« If this creature was kicked »). */
+  kicked?: boolean;
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */
   chosenType?: string;
   /** Sort ou capacité sur la pile qui commence par un regard : `done` une fois les cartes rangées. */
@@ -356,6 +364,8 @@ export interface StackAbility {
   activated?: boolean;
   /** Capacité facultative (« you may ») : le contrôleur doit dire oui ou non avant qu'elle se résolve. */
   awaitingDecision?: boolean;
+  /** Deathmist Raptor : le joueur a choisi de revenir face cachée. */
+  faceDown?: boolean;
   /** Qui doit répondre, si ce n'est pas le contrôleur (« unless that player pays {1} »). */
   decider?: PlayerId;
   /** Le payeur a payé pour empêcher l'effet (`false` : il a refusé). */
@@ -409,6 +419,8 @@ export interface PlayerState {
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
   /** Sorts lancés ce tour (Moderation…). */
   spellsCast?: { turn: number; count: number };
+  /** Dernier tour pendant lequel un permanent de ce joueur a quitté le champ de bataille (révolte, règle 207.2). */
+  leftBattlefieldTurn?: number;
   /** Types des permanents dont ce joueur a activé une capacité ce tour (« the first activated ability of an artifact you activate each turn », Tezzeret). */
   activatedTypes?: { turn: number; types: string[] };
   /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */

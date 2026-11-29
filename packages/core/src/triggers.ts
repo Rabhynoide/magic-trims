@@ -46,6 +46,8 @@ export type TriggerEvent =
   | { type: "targeted"; cardId: CardInstanceId; playerId: PlayerId; spellId: CardInstanceId }
   /** Un permanent engagé se dégage. */
   | { type: "untapped"; cardId: CardInstanceId }
+  /** Un permanent est retourné face visible (702.37e) : Deathmist Raptor. */
+  | { type: "turnedFaceUp"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
   | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
@@ -140,6 +142,8 @@ export type TriggerCondition =
   | { on: "exploits" }
   /** « Whenever ~ becomes untapped ». */
   | { on: "untapped" }
+  /** « Whenever a permanent you control is turned face up » (`self` : « When ~ is turned face up »). */
+  | { on: "turnedFaceUp"; whose: Whose; self?: boolean }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
   | { on: "tapped"; whose: Whose; types: string[] }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
@@ -328,6 +332,8 @@ export interface TriggeredAbility {
   unless?: Unless;
   /** « This ability triggers only once each turn. » */
   oncePerTurn?: boolean;
+  /** Deathmist Raptor : la capacité fonctionne depuis le cimetière (113.6) et non depuis le champ de bataille. */
+  fromGraveyard?: boolean;
   /** Cosima : cette capacité ne se déclenche que si la source est exilée (et les autres, que si elle est sur le champ de bataille). */
   exiledOnly?: boolean;
   /** Mirrodin Besieged : seulement si ce choix nommé a été fait en arrivant (`chosenType` de la source). */
@@ -471,6 +477,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
+  if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
+  if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
   if ((m = /^an? (artifact|creature|land|permanent) (you control|an opponent controls)?\s*becomes tapped$/i.exec(t))) {
     return { on: "tapped", whose: m[2] ? (/^you/i.test(m[2]) ? "you" : "opponent") : "any", types: m[1]!.toLowerCase() === "permanent" ? [] : [m[1]!.toLowerCase()] };
   }
@@ -971,6 +979,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(parsed.unless ? { unless: parsed.unless } : {}),
         ...(oncePerTurn ? { oncePerTurn } : {}),
         ...(onlyIf ? { onlyIf } : {}),
+        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield") ? { fromGraveyard: true } : {}),
       });
       continue;
     }
@@ -1152,6 +1161,8 @@ export function conditionMatches(
       return c.on === "exploits" && event.cardId === source.instanceId;
     case "untapped":
       return c.on === "untapped" && event.cardId === source.instanceId;
+    case "turnedFaceUp":
+      return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
     case "tapped": {
       if (c.on !== "tapped") return false;
       const tapped = g.cards[event.cardId];

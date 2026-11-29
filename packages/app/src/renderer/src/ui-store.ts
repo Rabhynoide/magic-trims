@@ -32,6 +32,8 @@ export interface ModesRequest {
   labels: string[];
   min: number;
   max: number;
+  /** Le même mode peut être choisi plusieurs fois (Planewide Celebration). */
+  repeat?: boolean;
   resolve: (modes: number[] | null) => void;
 }
 
@@ -111,9 +113,9 @@ export const ui = {
     set({ prompt: null });
   },
   /** Demande les modes d'un sort modal. `null` si le joueur annule. */
-  chooseModes(title: string, labels: string[], min: number, max: number): Promise<number[] | null> {
+  chooseModes(title: string, labels: string[], min: number, max: number, repeat = false): Promise<number[] | null> {
     state.modes?.resolve(null);
-    return new Promise((resolve) => set({ modes: { title, labels, min, max, resolve } }));
+    return new Promise((resolve) => set({ modes: { title, labels, min, max, repeat, resolve } }));
   },
   closeModes(modes: number[] | null) {
     state.modes?.resolve(modes);

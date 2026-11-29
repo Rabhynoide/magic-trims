@@ -240,8 +240,8 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     };
   }
   // « Coût : effet ». Le coût ne contient pas de guillemets (sinon c'est une capacité donnée à une autre carte).
-  // Un mot de capacité (« Channel — ») est retiré : il n'a pas d'effet sur les règles.
-  const m = /^(?:Channel — )?([^:"]+): (.+)$/.exec(line);
+  // Un mot de capacité (« Channel — », « Bloodrush — ») est retiré : il n'a pas d'effet sur les règles.
+  const m = /^(?:(?:Channel|Bloodrush) — )?([^:"]+): (.+)$/.exec(line);
   if (!m) return null;
   const costText = m[1]!.trim();
   if (/^(When|Whenever|At|As|If)\b/i.test(costText)) return null;
@@ -255,6 +255,13 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     sorcery = true;
     body = body.replace(/\s*Activate only as a sorcery\.?$/i, "");
   }
+  // Instill Energy : « Activate only during your turn and only once each turn. »
+  let ownTurnAndOnce = false;
+  if (/\s*Activate only during your turn and only once each turn\.?$/i.test(body)) {
+    ownTurnAndOnce = true;
+    oncePerTurn = true;
+    body = body.replace(/\s*Activate only during your turn and only once each turn\.?$/i, "");
+  }
   if (/\s*Activate only once each turn\.?$/i.test(body)) {
     oncePerTurn = true;
     body = body.replace(/\s*Activate only once each turn\.?$/i, "");
@@ -266,7 +273,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     cost.reduction = { amount: parseInt(reduction[1]!, 10), per };
     body = body.slice(0, reduction.index);
   }
-  let ownTurn = false;
+  let ownTurn = ownTurnAndOnce;
   let beforeAttackers = false;
   if (/\s*Activate only during your turn, before attackers are declared\.?$/i.test(body)) {
     ownTurn = true;

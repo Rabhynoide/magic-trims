@@ -71,14 +71,16 @@ export type StaticAbility =
   /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
   | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[] }
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
-  | { kind: "auraManaBonus"; color: "chosen" | "any" }
+  | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G" }
+  /** Instill Energy : « Enchanted creature can attack as though it had haste » (elle n'a pas la célérité : ses capacités avec {T} restent soumises au mal d'invocation, règle 702.10). */
+  | { kind: "attackAsHaste" }
   /** Herald's Horn : à l'entretien, la carte du dessus en main si c'est une créature du type choisi. */
   | { kind: "heraldsHorn" }
   /**
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean }
+  | { kind: "attached"; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -103,7 +105,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; counter: string; count: number | "X" }
+  | { kind: "entersWithCounters"; counter: string; count: number | "X"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";
@@ -371,12 +373,19 @@ function ptValue(v: string): number {
  * « gets +1/+1 », « has flying », « gets +1/+1 and has flying », « gets +1/+1 for each artifact you control »,
  * « get +X/+X, where X is the number of legendary creatures you control ».
  */
-function grant(text: string): { keywords: string[]; power: number; toughness: number; perCount?: CountSpec } | null {
+function grant(text: string): { keywords: string[]; power: number; toughness: number; perCount?: CountSpec; addTypes?: string[] } | null {
   let power = 0;
   let toughness = 0;
   let keywords: string[] = [];
   let perCount: CountSpec | undefined;
   let rest = text.trim();
+  // Raven Wings : « …, has flying, and is a Bird in addition to its other types » (couche 4 : un type de créature en plus).
+  let addTypes: string[] | undefined;
+  const addType = /,?(?: and)? (?:is|are) an? ([A-Z][a-z]+) in addition to its other types$/.exec(rest);
+  if (addType) {
+    addTypes = [addType[1]!];
+    rest = rest.slice(0, addType.index).replace(/^(gets? [+-][^,]*), (ha(?:s|ve) )/i, "$1 and $2");
+  }
   // « …, where X is the number of … » : à la fin de la phrase.
   const where = /^(.*), where X is the number of (.+)$/i.exec(rest);
   if (where) {
@@ -411,7 +420,7 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     keywords = [...keywords, ...keywordList(has[1]!)];
     if (keywords.some((k) => k !== CANT_BE_BLOCKED && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
   }
-  return { keywords, power, toughness, ...(perCount ? { perCount } : {}) };
+  return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}) };
 }
 
 /**
@@ -513,6 +522,18 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: m[2]!.toLowerCase(), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
+  }
+  // Untamed Kavu : « If ~ was kicked, it enters with three +1/+1 counters on it. »
+  if ((m = /^if ~ was kicked, it enters with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1|-1\/-1) counters? on it$/i.exec(l))) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+    const w = m[1]!.toLowerCase();
+    return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "kicked" };
+  }
+  // Narnam Renegade : « Revolt — ~ enters with a +1/+1 counter on it if a permanent left the battlefield under your control this turn. »
+  if ((m = /^revolt\s*[—–-]\s*~ enters with (a|an|one|two|three|\d+) (\+1\/\+1|-1\/-1) counters? on it if a permanent left the battlefield under your control this turn$/i.exec(l))) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+    const w = m[1]!.toLowerCase();
+    return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "revolt" };
   }
   if ((m = /^untap all (.+?) during each other player's untap step$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
@@ -644,6 +665,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional one mana of (the chosen color|any color)$/i.exec(l))) {
     return { kind: "auraManaBonus", color: /chosen/i.test(m[1]!) ? "chosen" : "any" };
   }
+  // Wild Growth : « …adds an additional {G} » (un mana de couleur précise).
+  if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional \{([WUBRG])\}$/i.exec(l))) {
+    return { kind: "auraManaBonus", color: m[1]!.toUpperCase() as "W" | "U" | "B" | "R" | "G" };
+  }
   // Herald's Horn, Urza's Incubator, Cloud Key, Morophon : le type choisi.
   if ((m = /^(creature )?spells (?:you cast )?of the chosen type (?:you cast )?cost (\{\d+\}|(?:\{[WUBRG]\})+) less to cast$/i.exec(l))) {
     const everyone = !/you cast/i.test(l);
@@ -720,6 +745,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
       ...(m[7] ? { name: m[7] } : {}),
     };
   }
+  if (/^(?:equipped|enchanted) creature can attack as though it had haste$/i.test(l)) return { kind: "attackAsHaste" };
   if ((m = /^(?:equipped|enchanted) creature (.+)$/i.exec(l))) {
     // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
     const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
@@ -952,8 +978,28 @@ export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" }[] {
-  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count }] : []));
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X"; condition?: "kicked" | "revolt" }[] {
+  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.condition ? { condition: s.condition } : {}) }] : []));
+}
+
+/** « Morph {3}{U} » / « Megamorph {4}{G} » : le coût pour retourner la créature face visible, ou `null` (702.37). */
+export function morphInfo(data: CardData | undefined, faceIndex = 0): { cost: string; mega: boolean } | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^(Mega)?morph ((?:\{[^}]+\})+)/im.exec(text);
+  return m ? { cost: m[2]!, mega: !!m[1] } : null;
+}
+
+/** « Suspend 2—{G} » : le nombre de marqueurs de temps et le coût de suspension, ou `null`. */
+export function suspendInfo(data: CardData | undefined, faceIndex = 0): { count: number; cost: string } | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Suspend (\d+)\s*[—–-]\s*((?:\{[^}]+\})+)/m.exec(text);
+  return m ? { count: parseInt(m[1]!, 10), cost: m[2]! } : null;
+}
+
+/** Le coût de kicker (« Kicker {3} »), ou `null`. Le kicker à coût autre que du mana n'est pas lu. */
+export function kickerCost(data: CardData | undefined, faceIndex = 0): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text)?.[1] ?? null;
 }
 
 export function entersTapped(data: CardData | undefined, faceIndex: number): boolean {
@@ -1181,7 +1227,27 @@ export function sharesCreatureType(a: { typeLine: string; oracleText: string }, 
 export function hasCreatureType(g: GameState, card: CardInstance, subtype: string): boolean {
   const data = g.cardData[card.cardId];
   const face = data?.faces?.[card.faceIndex];
-  return typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", subtype);
+  if (typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", subtype)) return true;
+  return card.zone === "battlefield" && !card.faceDown && addedCreatureTypes(g, card).some((t) => t.toLowerCase() === subtype.toLowerCase());
+}
+
+/** Une aura ou un équipement permet-il à cette créature d'attaquer comme si elle avait la célérité (Instill Energy) ? */
+export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolean {
+  for (const other of Object.values(g.cards)) {
+    if (other.zone !== "battlefield" || other.attachedTo !== card.instanceId) continue;
+    if (staticsOf(g, other).some((s) => s.kind === "attackAsHaste")) return true;
+  }
+  return false;
+}
+
+/** Les types de créature qu'un équipement ou une aura ajoute (couche 4, règle 613.1d : Raven Wings, « is a Bird in addition »). */
+export function addedCreatureTypes(g: GameState, card: CardInstance): string[] {
+  const out: string[] = [];
+  for (const other of Object.values(g.cards)) {
+    if (other.zone !== "battlefield" || other.attachedTo !== card.instanceId) continue;
+    for (const s of staticsOf(g, other)) if (s.kind === "attached" && s.addTypes) out.push(...s.addTypes);
+  }
+  return out;
 }
 
 /** Skemfar Shadowsage : le plus grand nombre de créatures du joueur qui ont un type de créature en commun. */

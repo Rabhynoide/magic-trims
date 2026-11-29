@@ -102,6 +102,8 @@ export type GameAction =
       chosenType?: string;
       /** Bataille : l'adversaire choisi pour la protéger (« choose an opponent to protect it »). */
       protector?: PlayerId;
+      /** Kicker : payer le coût supplémentaire facultatif (« Kicker {3} », règle 702.33). */
+      kicked?: boolean;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
       /**
@@ -114,6 +116,12 @@ export type GameAction =
     }
   /** Présage : payer {2} pendant son tour pour exiler la carte de sa main face cachée. */
   | { type: "foretell"; cardId: CardInstanceId }
+  /** Suspension (« Suspend 2—{G} », règle 702.62) : action spéciale, la carte de la main part en exil avec des marqueurs de temps. */
+  | { type: "suspend"; cardId: CardInstanceId }
+  /** Face cachée (« Morph », « Megamorph », règle 702.37) : lancer la carte face cachée comme une créature 2/2 pour {3}. */
+  | { type: "castMorph"; cardId: CardInstanceId; payWith?: ManaSource[] }
+  /** Retourner face visible une créature face cachée en payant son coût de morph (action spéciale, règle 702.37e). */
+  | { type: "turnFaceUp"; cardId: CardInstanceId; payWith?: ManaSource[] }
   /**
    * Active la capacité n° `index` (parmi les capacités activées reconnues de
    * la face visible) d'un permanent, ou d'une carte de son cimetière.
@@ -142,7 +150,8 @@ export type GameAction =
     }
   /** Répond à une capacité facultative (« you may ») sur la pile ; `choice` : le permanent choisi (sacrifice). */
   /** `x` : la valeur payée pour « you may pay {X} » (Well of Lost Dreams). */
-  | { type: "decideOptional"; cardId: CardInstanceId; accept: boolean; choice?: CardInstanceId; x?: number }
+  /** `faceDown` : Deathmist Raptor, le retour du cimetière se fait face cachée. */
+  | { type: "decideOptional"; cardId: CardInstanceId; accept: boolean; choice?: CardInstanceId; x?: number; faceDown?: boolean }
   /** Les cartes choisies dans la fenêtre de choix (recherche, main révélée). */
   | { type: "chooseCards"; cardId: CardInstanceId; cardIds: CardInstanceId[] }
   /** Les modes choisis d'un sort ou d'une capacité modale (index dans l'ordre imprimé). */

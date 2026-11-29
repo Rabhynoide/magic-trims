@@ -12,6 +12,9 @@ import {
   entersUntappedChoice,
   exilePermissionHolds,
   foretellCost,
+  kickerCost,
+  morphInfo,
+  suspendInfo,
   flattenModes,
   modesAtCast,
   modesMax,
@@ -91,6 +94,11 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
 
   if (zone === "battlefield") {
     const data = cardData(view, card);
+    // Morph, mégamorphe : retourner sa créature face cachée en payant le coût (action spéciale).
+    const morph = card.faceDown && card.controllerId === me && view.settings.enforceRules && data ? morphInfo(data, (card as VisibleCardView).faceIndex ?? 0) : null;
+    if (morph) {
+      items.push({ label: `Retourner face visible pour ${morph.cost}${morph.mega ? " (mégamorphe : +1/+1)" : ""}`, onClick: () => void act({ type: "turnFaceUp", cardId: id }) }, { separator: true, label: "" });
+    }
     if (!card.tapped) items.push(...manaItems(view, card));
     if (!auto && creaturePT(view, card)) {
       items.push({
@@ -187,6 +195,12 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   const foretell = zone === "hand" && card.ownerId === me && view.settings.enforceRules ? foretellCost(cardData(view, card)) : null;
   if (foretell) {
     items.push({ label: `Présager pour {2} (à lancer plus tard pour ${foretell})`, onClick: () => void act({ type: "foretell", cardId: id }) }, { separator: true, label: "" });
+  }
+
+  // Suspension : action spéciale, la carte part en exil avec des marqueurs de temps.
+  const suspend = zone === "hand" && card.ownerId === me && view.settings.enforceRules ? suspendInfo(cardData(view, card)) : null;
+  if (suspend) {
+    items.push({ label: `Suspendre pour ${suspend.cost} (${suspend.count} marqueur${suspend.count > 1 ? "s" : ""} de temps)`, onClick: () => void act({ type: "suspend", cardId: id }) }, { separator: true, label: "" });
   }
 
   if (zone === "hand" && card.ownerId === me) {
@@ -507,7 +521,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string) => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean) => async () => {
           let x: number | undefined;
           if (hasX(f.manaCost)) {
             const value = await ui.ask("Valeur de X", "1", "number");
@@ -530,7 +544,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
           let modes: number[] | undefined;
           if (parsed?.modes && modesAtCast(parsed)) {
             const withCommander = view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false;
-            const picked = await ui.chooseModes(`Modes de ${f.name}`, parsed.modes.list.map((m) => m.label), parsed.modes.min, modesMax(parsed.modes, withCommander));
+            const picked = await ui.chooseModes(`Modes de ${f.name}`, parsed.modes.list.map((m) => m.label), parsed.modes.min, modesMax(parsed.modes, withCommander), parsed.modes.repeat);
             if (!picked) return;
             modes = picked;
           }
@@ -608,6 +622,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(alternative ? { alternative } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),
+            ...(kicked ? { kicked } : {}),
             ...(evokeExile ? { evokeExile } : {}),
             ...(chosenType ? { chosenType } : {}),
             ...(protector ? { protector } : {}),
@@ -627,6 +642,13 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       // Surcharge (Cyclonic Rift) : « target » devient « each », sans cible à choisir.
       else if (alt && altEffects?.overload) items.push({ label: `Lancer ${f.name} avec surcharge ${alt}`, onClick: cast(true) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
+      // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
+      const kicker = view.settings.enforceRules ? kickerCost(data, f.face ?? 0) : null;
+      if (kicker) items.push({ label: `Lancer ${f.name} avec kicker ${kicker}`, onClick: cast(false, undefined, undefined, true) });
+      // Morph, mégamorphe : lancée face cachée pour {3}.
+      if (view.settings.enforceRules && card.zone === "hand" && morphInfo(data, f.face ?? 0)) {
+        items.push({ label: `Lancer ${f.name} face cachée pour {3} (${morphInfo(data, f.face ?? 0)!.mega ? "mégamorphe" : "morph"})`, onClick: () => void act({ type: "castMorph", cardId: id }) });
+      }
       // Évocation : la sienne, et celle que donne Ashling (sacrifiée en arrivant).
       if (view.settings.enforceRules && card.zone === "hand") {
         const evoke = evokeOptions(stateFromView(view), view.viewerId, data, f.face ?? 0, true);

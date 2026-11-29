@@ -3,7 +3,7 @@
  * Fonctions pures, sans modification de la partie.
  */
 import { becomesAuraTimestamp, computePT } from "./layers.js";
-import { CANT_BE_BLOCKED, countValue, creaturesCantAttack, grantedTo, staticsOf } from "./statics.js";
+import { CANT_BE_BLOCKED, canAttackAsThoughHaste, countValue, creaturesCantAttack, grantedTo, staticsOf } from "./statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
 export interface CombatState {
@@ -277,7 +277,7 @@ export function canAttack(g: GameState, card: CardInstance): boolean {
     card.zone === "battlefield" &&
     isCreature(g, card) &&
     !card.tapped &&
-    (!card.summoningSick || hasKeyword(g, card, "Haste")) &&
+    (!card.summoningSick || hasKeyword(g, card, "Haste") || canAttackAsThoughHaste(g, card)) &&
     !hasKeyword(g, card, "Defender") &&
     !cantAttack(g, card)
   );
