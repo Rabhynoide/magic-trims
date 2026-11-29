@@ -477,6 +477,10 @@ type EffectBase =
   /** « Target opponent gains control of target permanent you control » ; `permanent` : une cible, ou la source. */
   /** `player` : une cible, ou le joueur de l'événement (Coveted Jewel : « that player … gains control of ~ »). */
   | { type: "gainControl"; permanent: number | "self"; player: number | "event" }
+  /** Exchange of Words : « choose two target creatures. For as long as … remains on the battlefield, exchange the text boxes of those creatures » (612.5). */
+  | { type: "exchangeText"; a: number; b: number }
+  /** New Blood : « change the text of that creature by replacing all instances of one creature type with Vampire » (612.2), le type est choisi à la résolution. */
+  | { type: "replaceCreatureType"; target: number; to: string }
   /** « Exchange control of target land you control and target land an opponent controls. » */
   | { type: "exchangeControl"; a: number; b: number; relation?: ExchangeRelation }
   /**
@@ -614,6 +618,8 @@ export interface SpellEffects {
   targets: TargetSpec[];
   /** Coût supplémentaire : sacrifier un permanent (« As an additional cost to cast this spell, sacrifice a creature »). */
   sacrifice?: PermanentFilter;
+  /** Coût supplémentaire : engager un permanent dégagé (New Blood : « tap an untapped Vampire you control »). */
+  tapCost?: PermanentFilter;
   /** Coût alternatif (« You may pay {1}{B} rather than pay this spell's mana cost »). */
   alternativeCost?: string;
   /** Le coût alternatif est une surcharge : « target » devient « each » (Cyclonic Rift). */
@@ -1834,6 +1840,33 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     if (/^that player discards that card$/i.test(s) && result.effects.at(-1)?.type === "chooseDiscard") continue;
+    // Exchange of Words : deux créatures choisies, puis leurs zones de texte échangées tant que la source reste sur le champ de bataille.
+    if ((m = /^choose two target (.+)$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!);
+      if (filter) {
+        target({ label: permanentLabel(filter), permanent: filter, distinct: true });
+        target({ label: permanentLabel(filter), permanent: filter, distinct: true });
+        continue;
+      }
+    }
+    if (/^for as long as ~ remains on the battlefield, exchange the text boxes of those creatures$/i.test(s) && result.targets.length >= 2) {
+      result.effects.push({ type: "exchangeText", a: result.targets.length - 2, b: result.targets.length - 1 });
+      continue;
+    }
+    // New Blood : « Change the text of that creature by replacing all instances of one creature type with Vampire. »
+    if ((m = /^change the text of that creature by replacing all instances of one creature type with ([A-Z][A-Za-z']+)$/i.exec(s))) {
+      const take = result.effects.at(-1);
+      if (take?.type === "takeControl" && take.target !== undefined) {
+        result.effects.push({ type: "replaceCreatureType", target: take.target, to: m[1]! });
+        continue;
+      }
+    }
+    const tapped = /^as an additional cost to cast ~, tap an untapped (.+)$/i.exec(s);
+    const tapFilter = tapped && parsePermanentFilter(tapped[1]!);
+    if (tapFilter) {
+      result.tapCost = { ...tapFilter, controller: "you" };
+      continue;
+    }
     if ((m = /^choose target (.+)$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
       if (filter) {
@@ -2958,7 +2991,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     // Surcharge : le sort doit être géré avec et sans.
     const normal = parsed.overload ? parseSpellEffects(oracleText, name) : null;
     return {
-      known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
+      known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
       unknown: normal ? [...new Set([...normal.unknown, ...parsed.unknown])] : parsed.unknown,
     };
   }
@@ -3111,7 +3144,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
       // Surcharge : la ligne doit aussi marcher avec « each » à la place de « target ».
       const over = overload ? parseSpellEffects(overloadedText(line), name) : null;
       const unknown = over ? [...new Set([...parsed.unknown, ...over.unknown])] : parsed.unknown;
-      const known = parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0);
+      const known = parsed.effects.length + (parsed.tapCost ? 1 : 0) + (parsed.sacrifice ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0);
       const status = known === 0 ? "manual" : unknown.length === 0 ? "auto" : "partial";
       const title = parsed.alternativeCost && parsed.effects.length === 0 ? "Coût alternatif" : parsed.sacrifice && parsed.effects.length === 0 ? "Coût supplémentaire" : "Effet du sort";
       items.push({ title, text: line, status, ...(status === "partial" ? { manual: unknown } : {}) });

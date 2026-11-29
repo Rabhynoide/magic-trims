@@ -14,7 +14,7 @@ import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde,
 import { joinModes, keywordList, NUMBER_WORDS } from "./text.js";
 import { hasCreatureType, isCreatureSubtype, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
-import { characteristics } from "./layers.js";
+import { characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { TurnStep } from "./turn.js";
 import type { CardData, CardInstance, CardInstanceId, CastRecord, GameState, PlayerId, StackAbility, Zone } from "./types.js";
@@ -1071,7 +1071,10 @@ const NO_ABILITIES: PermanentAbilities = { triggers: [], activated: [], statics:
 export interface LayeredAbilities {
   noPrinted: boolean;
   abilities: string[];
+  /** La zone de texte changée par un effet de texte (couche 3) : elle remplace les capacités imprimées. */
+  textBox?: string[];
 }
+
 
 /**
  * Les capacités d'une carte vues à travers les couches (613.1f) : les imprimées (sauf si elles sont perdues), puis les
@@ -1079,17 +1082,18 @@ export interface LayeredAbilities {
  */
 export function abilitiesWithLayers(data: CardData | undefined, faceIndex = 0, layered?: LayeredAbilities): PermanentAbilities {
   if (!data) return NO_ABILITIES;
-  const printed = layered?.noPrinted ? NO_ABILITIES : abilitiesOf(data, faceIndex);
-  if (!layered || layered.abilities.length === 0) return printed;
+  const printed = layered?.noPrinted || layered?.textBox ? NO_ABILITIES : abilitiesOf(data, faceIndex);
+  const lines = layered ? layeredAbilityLines(layered) : [];
+  if (lines.length === 0) return printed;
   const face = data.faces?.[faceIndex];
-  const extra = parsePermanentAbilities(layered.abilities.join("\n"), face?.name ?? data.name, face?.typeLine ?? data.typeLine);
+  const extra = parsePermanentAbilities(lines.join("\n"), face?.name ?? data.name, face?.typeLine ?? data.typeLine);
   return { ...printed, activated: [...printed.activated, ...extra.activated] };
 }
 
 /** Les capacités d'un permanent après les couches (voir `abilitiesWithLayers`). */
 export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbilities {
   const st = card.zone === "battlefield" && !card.faceDown ? characteristics(g, card) : undefined;
-  return abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, st && { noPrinted: st.noPrinted, abilities: st.abilities });
+  return abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, st && { noPrinted: st.noPrinted, abilities: st.abilities, ...(st.textBox ? { textBox: st.textBox } : {}) });
 }
 
 /** La capacité déclenchée d'un objet de la pile : celle de la carte source, ou celle qui lui a été donnée. */

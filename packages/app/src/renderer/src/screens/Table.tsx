@@ -576,13 +576,17 @@ function CardChoicePanel(props: { view: GameView }) {
   const options = choice.options.map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
   const shown = (choice.shown ?? []).map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
   // Prolifération : les joueurs qui ont des marqueurs se choisissent dans la même fenêtre.
-  const players = choice.options
-    .filter((id) => id.startsWith("joueur:"))
-    .map((id) => {
-      const p = view.players[id.slice("joueur:".length)];
-      const counters = [p && p.poison > 0 ? `${p.poison} poison` : "", ...Object.entries(p?.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`)].filter(Boolean);
-      return { id, label: `${p?.name ?? "?"} (${counters.join(", ")})` };
-    });
+  const players = [
+    ...choice.options
+      .filter((id) => id.startsWith("joueur:"))
+      .map((id) => {
+        const p = view.players[id.slice("joueur:".length)];
+        const counters = [p && p.poison > 0 ? `${p.poison} poison` : "", ...Object.entries(p?.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`)].filter(Boolean);
+        return { id, label: `${p?.name ?? "?"} (${counters.join(", ")})` };
+      }),
+    // Effet de texte (New Blood) : un type de créature à choisir.
+    ...choice.options.filter((id) => id.startsWith("type:")).map((id) => ({ id, label: id.slice("type:".length) })),
+  ];
   return (
     <CardPicker
       view={view}
