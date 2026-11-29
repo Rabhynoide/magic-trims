@@ -50,7 +50,7 @@ export function resolveAll(g: GameState): GameState {
     g = keepTriggerOrder(g);
     // Une décision en attente (choix de carte, cibles) : on s'arrête, le test la prend.
     if (g.stack.some((id) => g.cards[id]!.cardChoice || g.cards[id]!.ability?.needsTargets || g.cards[id]!.ability?.awaitingDecision)) break;
-    g = act(g, g.priority.playerId, { type: "passPriority" });
+    g = act(g, g.priority!.playerId, { type: "passPriority" });
   }
   return g;
 }
