@@ -90,6 +90,8 @@ export type GameAction =
       targets?: Target[];
       /** Le permanent sacrifié pour un coût supplémentaire (« As an additional cost… sacrifice a creature »). */
       sacrifice?: CardInstanceId;
+      /** Le permanent engagé pour un coût supplémentaire (« As an additional cost… tap an untapped Vampire you control »). */
+      tapCost?: CardInstanceId;
       /** Saga avec lecture anticipée (« Read ahead ») : le chapitre de départ. */
       chapter?: number;
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */

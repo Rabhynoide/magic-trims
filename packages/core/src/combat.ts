@@ -2,7 +2,7 @@
  * Combat : caractéristiques des créatures et mots-clés reconnus par le moteur.
  * Fonctions pures, sans modification de la partie.
  */
-import { computePT } from "./layers.js";
+import { computePT, textBoxOf } from "./layers.js";
 import { CANT_BE_BLOCKED, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -176,11 +176,18 @@ export function hasKeyword(g: GameState, card: CardInstance, keyword: CombatKeyw
   if (grantedTo(g, card).keywords.includes(keyword.toLowerCase())) return true;
   // Les capacités imprimées sont perdues (Darksteel Mutation) : il ne reste que celles qu'on lui a données.
   if (lostPrintedAbilities(g, card)) return false;
+  // Un effet de texte a remplacé la zone de texte (Exchange of Words) : ses lignes remplacent aussi la liste de mots-clés de la carte.
+  const box = textBoxOf(g, card);
+  if (box) return textHasKeyword(box.join("\n"), keyword);
   const data = g.cardData[card.cardId];
   const listed = (data?.keywords ?? []).some((k) => k.toLowerCase() === keyword.toLowerCase());
   // Pour une carte double face, la liste de Scryfall couvre les deux faces : on vérifie le texte de la face visible.
   if (listed && !(data?.faces && data.faces.length > 1)) return true;
-  const text = faceOf(g, card).oracleText;
+  return textHasKeyword(faceOf(g, card).oracleText, keyword);
+}
+
+/** Le texte a-t-il une ligne de mots-clés qui cite ce mot-clé ? */
+function textHasKeyword(text: string, keyword: string): boolean {
   return text.split("\n").some((line) => {
     const clean = line.replace(/\([^)]*\)/g, "").trim();
     // Une ligne de mots-clés n'est pas une phrase (Odric cite « trample » dans une phrase).

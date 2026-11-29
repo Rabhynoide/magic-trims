@@ -571,6 +571,13 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!chosen) return;
             sacrifice = chosen;
           }
+          // Coût supplémentaire : le permanent dégagé à engager (New Blood).
+          let tapCost: string | undefined;
+          if (effects?.tapCost) {
+            const chosen = await chooseSacrifice(cardName(view, card), id, effects.tapCost, "engager");
+            if (!chosen) return;
+            tapCost = chosen;
+          }
           let targets: Target[] | undefined;
           if (effects && effects.targets.length > 0) {
             const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length));
@@ -634,6 +641,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(x !== undefined ? { x } : {}),
             ...(targets ? { targets } : {}),
             ...(sacrifice ? { sacrifice } : {}),
+            ...(tapCost ? { tapCost } : {}),
             ...(alternative ? { alternative } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),

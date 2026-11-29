@@ -19,7 +19,7 @@ import {
 export interface VisibleCardView extends CardInstance {
   hidden: false;
   /** Ce que les couches (613) changent aux capacités et au nom d'un permanent : capacités imprimées perdues, capacités activées gagnées, nom. */
-  layered?: { noPrinted: boolean; abilities: string[]; name?: string; typeLine?: string };
+  layered?: { noPrinted: boolean; abilities: string[]; textBox?: string[]; name?: string; typeLine?: string };
 }
 
 /** Une carte dont le joueur ne connaît pas l'identité. */
@@ -94,8 +94,8 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
         const st = characteristics(g, card);
         const printedLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
         const typeLine = cardTypeLine(g, card);
-        if (st.noPrinted || st.abilities.length > 0 || st.name || typeLine !== printedLine) {
-          view.layered = { noPrinted: st.noPrinted, abilities: [...st.abilities], ...(st.name ? { name: st.name } : {}), ...(typeLine !== printedLine ? { typeLine } : {}) };
+        if (st.noPrinted || st.abilities.length > 0 || st.textBox || st.name || typeLine !== printedLine) {
+          view.layered = { noPrinted: st.noPrinted, abilities: [...st.abilities], ...(st.textBox ? { textBox: [...st.textBox] } : {}), ...(st.name ? { name: st.name } : {}), ...(typeLine !== printedLine ? { typeLine } : {}) };
         }
       }
       return view;

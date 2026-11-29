@@ -5,6 +5,7 @@ import { creatureStats } from "../src/combat.js";
 import { applyAction } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn } from "./helpers.js";
+import { abilityIndex, act as act2, place, real, resolveAll as resolve2 } from "./kotori-oracle-helpers.js";
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
@@ -92,5 +93,56 @@ describe("Couche 1 (613.1a) : la copie fournit les valeurs copiables, les autres
     g = act(g, "p1", { type: "moveCard", cardId: clone, to: "graveyard" });
     expect(data(g, clone).name).toBe("Clone");
     expect(g.cards[clone]!.zone).toBe("graveyard");
+  });
+});
+
+describe("Copie (707) : valeurs copiables", () => {
+  const crewOf = (g: GameState, id: string) => abilityIndex(g, id, /^Crew/);
+
+  it("707.2 : copier une créature face cachée donne une créature 2/2 sans nom ni capacités", () => {
+    let g = toMain(newTestGame(2));
+    let hidden: string, mirror: string;
+    [g, hidden] = place(g, bear("Morphe", { power: "5", toughness: "5", oracleText: "Flying" }), "battlefield", "p2");
+    g.cards[hidden]!.faceDown = true;
+    [g, mirror] = place(g, real("Mirage Mirror"), "battlefield");
+    g = act2(g, "p1", { type: "adjustMana", mana: "C", delta: 2 });
+    g = resolve2(act2(g, "p1", { type: "activateAbility", cardId: mirror, index: abilityIndex(g, mirror, "becomes a copy"), targets: [{ kind: "card", id: hidden }] }));
+    const d = data(g, mirror);
+    expect(d.name).toBe("");
+    expect(creatureStats(g, g.cards[mirror]!)).toEqual({ power: 2, toughness: 2 });
+    expect(d.oracleText).toBe("");
+    expect(g.cards[mirror]!.faceDown).toBeFalsy();
+  });
+
+  it("707.2 : le niveau d'une Classe n'est pas une valeur copiable (le niveau n'est pas copié)", () => {
+    let g = toMain(newTestGame(2));
+    let cls: string, mirror: string;
+    [g, cls] = place(g, real("Artificer Class"), "hand");
+    g = act2(g, "p1", { type: "adjustMana", mana: "U", delta: 4 });
+    g = resolve2(act2(g, "p1", { type: "castSpell", cardId: cls }));
+    g = resolve2(act2(g, "p1", { type: "activateAbility", cardId: cls, index: abilityIndex(g, cls, "Level 2") }));
+    expect(g.cards[cls]!.counters["niveau"]).toBe(2);
+    [g, mirror] = place(g, real("Mirage Mirror"), "battlefield");
+    g = act2(g, "p1", { type: "adjustMana", mana: "C", delta: 2 });
+    g = resolve2(act2(g, "p1", { type: "activateAbility", cardId: mirror, index: abilityIndex(g, mirror, "becomes a copy"), targets: [{ kind: "card", id: cls }] }));
+    expect(data(g, mirror).id).not.toContain("#niveau");
+    expect(data(g, mirror).name).toBe("Artificer Class");
+  });
+
+  it("707.9d : une exception qui fixe la force et l'endurance retire la capacité qui les définissait", () => {
+    let g = toMain(newTestGame(2));
+    let mech: string, beast: string;
+    [g, mech] = place(g, real("Mindlink Mech"), "battlefield");
+    for (let i = 0; i < 3; i++) [g] = place(g, fakeCard("Forêt", { typeLine: "Basic Land — Forest", colors: [], oracleText: "" }), "battlefield");
+    [g, beast] = place(g, bear("Bête", { power: "*", toughness: "*", oracleText: "Bête's power and toughness are each equal to the number of lands you control." }), "battlefield");
+    g = act2(g, "p1", { type: "activateAbility", cardId: mech, index: crewOf(g, mech), crew: [beast] });
+    g = resolve2(g);
+    const pending = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
+    if (pending) g = act2(g, "p1", { type: "chooseTargets", cardId: pending.instanceId, targets: [{ kind: "card", id: beast }] });
+    g = resolve2(g);
+    expect(data(g, mech).name).toBe("Bête");
+    // 4/3 (l'exception), pas « autant que de terrains » (3 force, 3 endurance).
+    expect(creatureStats(g, g.cards[mech]!)).toEqual({ power: 4, toughness: 3 });
+    expect(data(g, mech).oracleText).not.toContain("equal to");
   });
 });

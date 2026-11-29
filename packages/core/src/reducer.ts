@@ -80,6 +80,7 @@ import {
   staticsOf,
   cardTypeLine,
   lostPrintedAbilities,
+  isCreatureSubtype,
   type StaticAbility,
   type DamageSource,
   evokeOptions,
@@ -102,7 +103,7 @@ import {
   abilityCostReduction,
   combatDuties,
 } from "./statics.js";
-import { addContinuousEffect, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, nextTimestamp, pruneContinuousEffects } from "./layers.js";
+import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFrom, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
@@ -751,7 +752,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, kicked, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, kicked, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -856,6 +857,15 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError(`Il faut sacrifier un(e) ${permanentLabel(effects.sacrifice)}.`);
       }
     }
+    // Coût supplémentaire : engager un permanent dégagé (New Blood : « tap an untapped Vampire you control »). Ce n'est pas le symbole {T} : le mal d'invocation ne compte pas.
+    let tappedForCost: CardInstance | undefined;
+    if (effects?.tapCost) {
+      if (!tapCost) throw new ActionError(`Choisis un(e) ${permanentLabel(effects.tapCost)} dégagé(e) à engager pour lancer ${name}.`);
+      tappedForCost = getCard(g, tapCost);
+      if (tappedForCost.zone !== "battlefield" || tappedForCost.controllerId !== actor.id || tappedForCost.tapped || !matchesPermanent(g, tappedForCost, effects.tapCost, actor.id)) {
+        throw new ActionError(`Il faut engager un(e) ${permanentLabel(effects.tapCost)} dégagé(e).`);
+      }
+    }
     // Réductions de coût (Jet Medallion…), seulement quand l'hôte applique les règles.
     const reductions = g.settings.enforceRules
       ? costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText })
@@ -881,6 +891,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
     const payment = payMana(g, actor, paidCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
     if (lifeX > 0) payLife(g, actor, lifeX);
+    if (tappedForCost) {
+      tapCard(g, tappedForCost);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, tappedForCost)} pour lancer ${name}.`);
+    }
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
       sacrificePermanent(g, sacrificed);
@@ -2157,7 +2171,8 @@ function flushTriggers(g: GameState): boolean {
       faceIndex: c.faceIndex,
       ...(() => {
         const st = characteristics(g, c);
-        return st.abilities.length > 0 || st.keywords.includes("myriad") ? { granted: [...st.abilities, ...(st.keywords.includes("myriad") ? ["Myriad"] : [])] } : {};
+        const lines = layeredAbilityLines(st);
+        return lines.length > 0 || st.keywords.includes("myriad") ? { granted: [...lines, ...(st.keywords.includes("myriad") ? ["Myriad"] : [])] } : {};
       })(),
     }));
     // « Quand ~ meurt » : la carte regarde en arrière, depuis le cimetière (ou disparue si c'est un jeton).
@@ -2202,7 +2217,7 @@ function flushTriggers(g: GameState): boolean {
     }
     for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly } of sources) {
       // Un permanent qui a perdu ses capacités (Darksteel Mutation) n'a plus ses capacités déclenchées imprimées.
-      const own = (suspendOnly || lostPrintedAbilities(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
+      const own = (suspendOnly || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
       const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
       const given = (granted ?? []).flatMap((text, i) => {
         const trigger = parsePermanentAbilities(text, sourceName).triggers[0];
@@ -3708,8 +3723,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const self3 = ability ? g.cards[ability.sourceId] : undefined;
         if (!t || t.kind !== "player" || !self3) break;
         const owner = g.players[t.id]!;
-        const instance = newInstance(g, self3.cardId, owner.id, "battlefield");
-        instance.faceIndex = self3.faceIndex;
+        const values = copiable(g, self3);
+        const instance = newInstance(g, values.dataId, owner.id, "battlefield");
+        instance.faceIndex = values.faceIndex;
         instance.isToken = true;
         instance.summoningSick = true;
         owner.zones.battlefield.push(instance.instanceId);
@@ -4212,8 +4228,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       case "becomeCopy": {
         // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
         const src = card(effect.target);
-        if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield" || src.faceDown) break;
-        const copyId = copyDataWith(g, src.cardId, src.faceIndex, effect.except ?? {});
+        if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield") break;
+        const values = copiable(g, src);
+        const copyId = copyDataWith(g, values.dataId, values.faceIndex, effect.except ?? {});
         const before = cardName(g, self);
         self.tempCopyRevert ??= self.cardId;
         self.copyBaseId ??= self.cardId;
@@ -4494,6 +4511,24 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         }
         break;
       }
+      case "exchangeText": {
+        // Exchange of Words (612.5) : les deux zones de texte sont échangées tant que la source reste sur le champ de bataille.
+        const a = card(effect.a);
+        const b = card(effect.b);
+        if (!self || !a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || a === b) break;
+        addContinuousEffect(g, { layer: 3, duration: { type: "sourceOnBattlefield" }, sourceId: self.instanceId, affected: [a.instanceId, b.instanceId], mod: { kind: "exchangeText", pair: [a.instanceId, b.instanceId] } });
+        log(g, null, `Les zones de texte de ${cardName(g, a)} et de ${cardName(g, b)} sont échangées tant que ${cardName(g, self)} reste sur le champ de bataille.`);
+        break;
+      }
+      case "replaceCreatureType": {
+        // New Blood (612.2) : toutes les occurrences du type choisi deviennent le nouveau type, sans limite de durée.
+        const t = card(effect.target);
+        const chosen = (source.choices?.[effects.indexOf(effect)] ?? [])[0]?.slice(CREATURE_TYPE_OPTION.length);
+        if (!t || t.zone !== "battlefield" || !chosen) break;
+        addContinuousEffect(g, { layer: 3, duration: { type: "forever" }, affected: [t.instanceId], mod: { kind: "replaceCreatureType", from: chosen, to: effect.to } });
+        log(g, null, `${cardName(g, t)} : chaque ${chosen} devient ${effect.to} dans son texte et sa ligne de type.`);
+        break;
+      }
       case "exchangeControl": {
         const a = card(effect.a);
         const b = card(effect.b);
@@ -4600,6 +4635,21 @@ function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer
   return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && (who !== "opponents" || player.id !== caster.id));
 }
 
+/** Préfixe des options de choix qui sont des types de créature (choix à la résolution d'un effet de texte). */
+const CREATURE_TYPE_OPTION = "type:";
+
+/** Tous les types de créature des cartes de la partie, par ordre alphabétique (ceux qui n'y figurent pas ne changent rien). */
+function creatureTypesInGame(g: GameState): string[] {
+  const out = new Set<string>();
+  for (const data of Object.values(g.cardData)) {
+    for (const face of data.faces?.length ? data.faces : [data]) {
+      const parsed = parseTypeLine(face.typeLine);
+      if (parsed.types.some((t) => t === "Creature" || t === "Kindred" || t === "Tribal")) for (const sub of parsed.subtypes) if (isCreatureSubtype(sub)) out.add(sub);
+    }
+  }
+  return [...out].sort((a, b) => a.localeCompare(b));
+}
+
 const digPickKey = (index: number, k: number) => -(1000 + index * 10 + k);
 /** La clé qui marque « les cartes regardées ont été montrées » pour un effet « digPicks ». */
 const digSeenKey = (index: number) => -(3000 + index);
@@ -4666,6 +4716,18 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       card.cardChoice = { index, options, min: owners.size, max: owners.size, label: "Choisis une créature par joueur (les autres seront sacrifiées)", perPlayer: true };
       log(g, null, `${controller.name} choisit une créature par joueur pour ${cardName(g, card)}.`);
+      return true;
+    }
+    // New Blood : le type de créature à remplacer se choisit à la résolution (612.2) ; les types sont proposés sous « type:<Nom> ».
+    if (effect.type === "replaceCreatureType") {
+      const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
+      if (!t || t.zone !== "battlefield") {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      const options = creatureTypesInGame(g).map((name) => `${CREATURE_TYPE_OPTION}${name}`);
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis le type de créature à remplacer par ${effect.to} sur ${cardName(g, t)}`, playerId: controller.id };
+      log(g, null, `${controller.name} choisit le type de créature à remplacer pour ${cardName(g, card)}.`);
       return true;
     }
     // Prolifération : les permanents et les joueurs qui ont au moins un marqueur (les joueurs sont proposés sous « joueur:<id> »).
@@ -5278,7 +5340,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
         const options = Object.values(g.cards)
-          .filter((c) => c.zone === "battlefield" && !c.faceDown && isCreature(g, c) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
+          .filter((c) => c.zone === "battlefield" && isCreature(g, c) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
           .map((c) => c.instanceId);
         if (options.length > 0) {
           card.cardChoice = { index: COPY_CHOICE, options, min: 0, max: 1, label: `Choisis la créature que ${name} copie en arrivant (ou aucune)` };
@@ -5287,8 +5349,9 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
         }
       } else if (chosen[0]) {
         const copied = g.cards[chosen[0]];
-        if (copied && copied.zone === "battlefield" && !copied.faceDown) {
-          copyDataId = enterCopyData(g, card.cardId, copied.cardId, copied.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
+        if (copied && copied.zone === "battlefield") {
+          const values = copiable(g, copied);
+          copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
         }
       }
@@ -5685,7 +5748,7 @@ function activateAbility(
   const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
   if (!ability) throw new ActionError("Capacité inconnue.");
   // Au-delà des capacités imprimées : une capacité activée gagnée (couche 6), dont le texte suit la capacité sur la pile.
-  const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) ? ability.text : undefined;
+  const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? ability.text : undefined;
   const name = cardName(g, card);
   if (ability.zone === "battlefield") {
     if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError(`Tu ne contrôles pas ${name}.`);
@@ -6782,6 +6845,15 @@ function setCounter(card: CardInstance, kind: string, value: number): void {
  * and it's a 2/2 black Zombie in addition to its other colors and types »),
  * ajoutées une fois pour toutes à `g.cardData` ; rend leur identifiant.
  */
+function stripPTDefinition(text: string, name: string, strip: boolean): string {
+  if (!strip) return text;
+  const short = name.split(",")[0]!;
+  return text
+    .split("\n")
+    .filter((line) => !((line.startsWith(name) || line.startsWith(short) || /^~/.test(line)) && /\bpower (?:and toughness )?(?:is|are)(?: each)? equal to\b/i.test(line)))
+    .join("\n");
+}
+
 function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: CopyExcept): string {
   const id = `${dataId}#copie:${faceIndex}:${JSON.stringify(except)}`;
   if (g.cardData[id]) return id;
@@ -6802,7 +6874,8 @@ function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: C
     name: face?.name ?? base.name,
     manaCost: face?.manaCost ?? base.manaCost,
     typeLine,
-    oracleText: [face?.oracleText ?? base.oracleText, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))].filter(Boolean).join("\n"),
+    // 707.9d : une exception qui fixe la force et l'endurance retire la capacité caractéristique de l'original qui les définit.
+    oracleText: [stripPTDefinition(face?.oracleText ?? base.oracleText, face?.name ?? base.name, except.power !== undefined), ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))].filter(Boolean).join("\n"),
     keywords: [...new Set([...base.keywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,
@@ -6842,6 +6915,22 @@ function improviseCards(g: GameState, actor: PlayerState, spell: CardInstance, o
   const generic = [...cost.matchAll(/\{(\d+)\}/g)].reduce((n, m) => n + parseInt(m[1]!, 10), 0) + x * (cost.match(/\{X\}/g)?.length ?? 0);
   if (cards.length > generic) throw new ActionError(`Improvise : seulement ${generic} mana générique à payer.`);
   return cards;
+}
+
+/** Les valeurs copiables d'une créature face cachée (707.2, 708.2) : une créature 2/2 incolore, sans nom, sans capacités. */
+function faceDownCopyData(g: GameState): string {
+  const id = "#face-cachee";
+  g.cardData[id] ??= { id, oracleId: id, name: "", manaCost: "", manaValue: 0, typeLine: "Creature", oracleText: "", power: "2", toughness: "2", colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "", collectorNumber: "" };
+  return id;
+}
+
+/**
+ * Les valeurs copiables d'un permanent (707.2) : ses données, modifiées par les effets de copie seulement. Le niveau
+ * d'une Classe n'en fait pas partie (la copie arrive au niveau 1), et face cachée le permanent est la créature 2/2 sans nom.
+ */
+function copiable(g: GameState, card: CardInstance): { dataId: string; faceIndex: number } {
+  if (card.faceDown) return { dataId: faceDownCopyData(g), faceIndex: 0 };
+  return { dataId: card.cardId.replace(/#niveau:\d+$/, ""), faceIndex: card.faceIndex };
 }
 
 /**

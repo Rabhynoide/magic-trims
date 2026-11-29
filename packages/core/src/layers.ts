@@ -11,6 +11,7 @@
  * marqueurs de mot-clé et des champs d'état `animated`, `crewed`, `ptBoost`, `ptSwitches`.
  */
 import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
+import { oracleLines, selfToTilde } from "./text.js";
 import { countValue, matchesFilterState, rawStaticsOf, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
@@ -37,6 +38,11 @@ export interface CardState {
   name?: string;
   power: number;
   toughness: number;
+  /**
+   * La zone de texte après les effets de texte (couche 3, 612) : les lignes de règles, le nom de l'objet écrit « ~ ».
+   * Absent : le texte imprimé.
+   */
+  textBox?: string[];
 }
 
 const SUPERTYPES = new Set(["Basic", "Legendary", "Snow", "World", "Ongoing", "Elite", "Host"]);
@@ -58,6 +64,7 @@ function faceOfCard(g: GameState, card: CardInstance) {
   const data = g.cardData[card.cardId];
   const face = data?.faces?.[card.faceIndex];
   return {
+    name: face?.name ?? data?.name ?? "",
     typeLine: face?.typeLine ?? data?.typeLine ?? "",
     oracleText: face?.oracleText ?? data?.oracleText ?? "",
     power: face?.power ?? data?.power,
@@ -71,13 +78,69 @@ function toNumber(value: string | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** Les lignes de la zone de texte imprimée de la face visible (le nom de la carte devient « ~ »). */
+export function printedTextLines(g: GameState, card: CardInstance): string[] {
+  const face = faceOfCard(g, card);
+  return oracleLines(selfToTilde(face.oracleText, face.name));
+}
+
+/** Ce que les couches 3 changent : les sous-types de la ligne de type et la zone de texte (612). */
+interface TextState {
+  subtypes: string[];
+  textBox?: string[];
+}
+
+/** « Elf » pris comme mot entier (612.2 : seulement les mots employés comme type de créature, jamais un nom, déjà remplacé par « ~ »). */
+function replaceTypeWord(text: string, from: string, to: string): string {
+  const esc = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`\\b${esc}(s?)\\b`, "g"), (_m, plural: string) => to + plural);
+}
+
+/**
+ * Les effets de texte (couche 3, 613.1c) sur cet objet : échange de zones de texte (612.5) et remplacement d'un type de
+ * créature (612.2), dans l'ordre des horodatages. Le moteur de couches les évalue seul : ils ne dépendent que des effets
+ * stockés. Les capacités gagnées par un effet n'en font pas partie et ne sont pas touchées (612.3).
+ */
+function textEffects(g: GameState, card: CardInstance, subtypes: string[]): TextState {
+  const mine = (g.continuousEffects ?? []).filter((e) => (e.mod.kind === "exchangeText" || e.mod.kind === "replaceCreatureType") && e.affected.includes(card.instanceId));
+  if (mine.length === 0) return { subtypes };
+  const self = card.instanceId;
+  const effects: LayerEffect<TextState>[] = mine.map((e) => ({
+    id: e.id,
+    layer: 3,
+    timestamp: e.timestamp,
+    affects: () => [self],
+    apply: (o) => {
+      const mod = e.mod;
+      if (mod.kind === "exchangeText") {
+        const other = g.cards[mod.pair[0] === self ? mod.pair[1] : mod.pair[0]];
+        return other ? { ...o, textBox: printedTextLines(g, other) } : o;
+      }
+      if (mod.kind !== "replaceCreatureType") return o;
+      const lines = o.textBox ?? printedTextLines(g, card);
+      const next = lines.map((l) => replaceTypeWord(l, mod.from, mod.to));
+      const changed = next.some((l, i) => l !== lines[i]);
+      const renamed = o.subtypes.map((t) => (t.toLowerCase() === mod.from.toLowerCase() ? mod.to : t));
+      return { subtypes: [...new Set(renamed)], ...(changed || o.textBox ? { textBox: next } : {}) };
+    },
+  }));
+  return evaluateLayers(new Map([[self, { subtypes }]]), effects).get(self) ?? { subtypes };
+}
+
+/** La zone de texte actuelle d'un permanent si un effet de texte l'a changée (les couches 6 ne la touchent pas, 612.3). */
+export function textBoxOf(g: GameState, card: CardInstance): string[] | undefined {
+  if (card.zone !== "battlefield" || card.faceDown || !g.continuousEffects) return undefined;
+  return textEffects(g, card, []).textBox;
+}
+
 /** Ce que la carte dit (613.1) : ses valeurs imprimées, ou celles d'une carte face cachée (708.2). */
 export function printedState(g: GameState, card: CardInstance): CardState {
   if (card.faceDown) return { supertypes: [], types: ["Creature"], subtypes: [], colors: [], keywords: [], abilities: [], noPrinted: true, changeling: false, power: 2, toughness: 2 };
   const face = faceOfCard(g, card);
   const parsed = parseTypeLine(face.typeLine);
   const changeling = /\b(Creature|Kindred|Tribal)\b/.test(face.typeLine) && /^Changeling\b/m.test(face.oracleText);
-  return { ...parsed, colors: [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
+  const text = card.zone === "battlefield" ? textEffects(g, card, parsed.subtypes) : { subtypes: parsed.subtypes };
+  return { ...parsed, subtypes: text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
 }
 
 const lower = (keywords: string[]) => keywords.map((k) => k.toLowerCase());
@@ -330,9 +393,14 @@ export function computePT(g: GameState, card: CardInstance, printed: { power: nu
   return { power: st.power, toughness: st.toughness };
 }
 
-/** Les capacités déclenchées gagnées (texte) : « When this creature dies, … ». */
+/** Les lignes qui jouent comme capacités « données » : la zone de texte changée (couche 3), puis les capacités gagnées (couche 6). */
+export function layeredAbilityLines(st: Pick<CardState, "noPrinted" | "abilities" | "textBox">): string[] {
+  return [...(st.textBox && !st.noPrinted ? st.textBox : []), ...st.abilities];
+}
+
+/** Les capacités « données » (texte) : « When this creature dies, … », et la zone de texte changée. */
 export function grantedAbilityTexts(g: GameState, card: CardInstance): string[] {
-  return card.zone === "battlefield" ? evaluateCard(g, card).abilities : [];
+  return card.zone === "battlefield" ? layeredAbilityLines(evaluateCard(g, card)) : [];
 }
 
 export type { Layer };
@@ -356,6 +424,9 @@ export function pruneContinuousEffects(g: GameState): void {
     .map((e) => ({ ...e, affected: e.affected.filter((id) => g.cards[id]?.zone === "battlefield") }))
     .filter((e) => {
       if (e.affected.length === 0) return false;
+      // Un échange de zones de texte n'a plus lieu si l'un des deux objets est parti.
+      if (e.mod.kind === "exchangeText" && e.affected.length < 2) return false;
+      if (e.duration.type === "sourceOnBattlefield") return !!e.sourceId && g.cards[e.sourceId]?.zone === "battlefield";
       if (e.duration.type === "source") {
         const src = e.sourceId ? g.cards[e.sourceId] : undefined;
         return !!src && src.zone === "battlefield" && !!src.attachedTo && e.affected.includes(src.attachedTo);
@@ -383,7 +454,7 @@ export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
 export function forgetEffectsOn(g: GameState, cardId: string): void {
   if (!g.continuousEffects) return;
   g.continuousEffects = g.continuousEffects
-    .filter((e) => e.sourceId !== cardId || e.duration.type !== "source")
+    .filter((e) => e.sourceId !== cardId || (e.duration.type !== "source" && e.duration.type !== "sourceOnBattlefield"))
     .map((e) => (e.affected.includes(cardId) ? { ...e, affected: e.affected.filter((id) => id !== cardId) } : e))
     .filter((e) => e.affected.length > 0);
   if (g.continuousEffects.length === 0) delete g.continuousEffects;
