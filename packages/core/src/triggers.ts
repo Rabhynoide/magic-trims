@@ -144,7 +144,7 @@ export type TriggerCondition =
    * (« attacks you », « attacks one of your opponents », « attacks the monarch ») ; `attached` : « equipped creature attacks » ;
    * `keyword` : « a creature with flying attacks you ».
    */
-  | { on: "combat"; attacks: boolean; blocks: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch"; attached?: boolean; keyword?: string }
+  | { on: "combat"; attacks: boolean; blocks: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife"; attached?: boolean; keyword?: string }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked" }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -512,6 +512,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (filter) return { on: "cast", whose: whose(m[1]!)!, ...filter };
   }
   if ((m = /^(you|an opponent|a player) plays? a legendary land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)!, legendary: true };
+  // Black Bolt : « ~ becomes the target of a spell or ability an opponent controls ».
+  if (/^~ becomes the target of a spell or ability an opponent controls$/i.test(t)) return { on: "targeted" };
   if (/^~ becomes blocked(?: by one or more creatures)?$/i.test(t)) return { on: "becomesBlocked" };
   if (/^~ becomes blocked by an? (?:creature|[a-z]+ creature)$/i.test(t) && /by a creature$/i.test(t)) return { on: "becomesBlockedBy" };
   // Rot Wolf : « a creature dealt damage by ~ this turn dies ».
@@ -525,6 +527,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(~|equipped creature) attacks the monarch$/i.exec(t))) {
     return { on: "combat", attacks: true, blocks: false, defender: "monarch", ...(m[1] === "~" ? {} : { anyCreature: true, attached: true }) };
   }
+  // Namor : « ~ attacks a player who has more life than you ».
+  if (/^~ attacks a player who has more life than you$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "moreLife" };
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
@@ -693,7 +697,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Well of Lost Dreams : X au plus égal à la quantité de l'événement.
   const payX = /^you may pay \{X\}, where X is less than or equal to the amount of life you (?:gained|lost)\. If you do, (.+)$/i.exec(text);
   if (payX) return { effects: parseSpellEffects(cap(payX[1]!), "~"), optional: true, payMana: "{X}" };
-  const pay = /^you may pay ((?:\{[^}]+\})+)\. If you do, (.+)$/i.exec(text);
+  // « When you do » (réaction) : approché par « If you do » (Invisible Woman) ; la cible est choisie au déclenchement.
+  const pay = /^you may pay ((?:\{[^}]+\})+)\. (?:If|When) you do, (.+)$/i.exec(text);
   if (pay) return { effects: parseSpellEffects(cap(pay[2]!), "~"), optional: true, payMana: pay[1]! };
   // Risen Reef, Cream of the Crop, Selvala : des « may » au milieu du texte.
   const fixed = (effect: Effect, optional = false) => ({ effects: { targets: [], effects: [effect], unknown: [] }, optional });
@@ -811,7 +816,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     if (tag) chosenLines.set(line, tag[1]!);
     let tilde = selfToTilde(line, cardName).trim();
     // Mot de capacité (« Inspired — … », « Landfall — … ») : sans effet de jeu.
-    const abilityWord = /^\s*[A-Z][a-z]+(?: [a-z]+)* — (?=(?:When|Whenever|At)\b)/.exec(tilde);
+    const abilityWord = /^\s*[A-Z][a-z]+(?: [A-Za-z]+)* — (?=(?:When|Whenever|At)\b)/.exec(tilde);
     if (abilityWord) tilde = tilde.slice(abilityWord[0].length);
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);
@@ -1276,6 +1281,7 @@ export function conditionMatches(
         if (c.defender === "you" && attacked !== source.controllerId) return false;
         if (c.defender === "opponent" && !whoseMatches(g, "opponent", source.controllerId, attacked)) return false;
         if (c.defender === "monarch" && attacked !== g.monarch) return false;
+        if (c.defender === "moreLife" && !((g.players[attacked]?.life ?? 0) > (g.players[source.controllerId]?.life ?? 0))) return false;
       }
       if (c.keyword) {
         const attacker = g.cards[event.cardId];

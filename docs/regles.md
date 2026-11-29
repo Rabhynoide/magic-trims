@@ -88,6 +88,10 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 |---|---|---|---|---|
 | 508.1 déclaration, engager, vigilance, taxes d'attaque | R | `red.declareAttackers` | | |
 | 508.1b attaquer un planeswalker ou une bataille | R | `combat.attackers` (joueur) + `combat.attackTargets` (permanent attaqué), `red.declareAttackers`, `combat.ts` | le protecteur d'une bataille et le contrôleur d'un planeswalker défendent | |
+| 508.1 déclencheur « attaque un joueur qui a plus de vie que vous » (Namor), « les autres créatures qui attaquent ce joueur » | R | `defender: "moreLife"` (`conditionMatches`), `grantAll.sameDefender` | la comparaison se fait à la déclaration d'attaque | |
+| 614.1 / 120.3 blessures non liées au combat +N d'une source du contrôleur vers un adversaire ou son permanent (Artist's Talent, niveau 3) | R | `noncombatDamageBonus` dans `modifyDamage` | | |
+| 603.7 / 608.2k « When you do » (déclencheur réflexe) après un paiement ou un effet (Invisible Woman, Lockjaw, The Thing) | P | `parseTriggerBody` (`pay`), `doubleCounters`, `pumpSelf` + `pumpTarget` | approché : la cible est choisie au déclenchement (avant le paiement) et non à la résolution de la réaction ; « any number of target » est un choix à la résolution | |
+| 701.19 / 614.6 Fabled Passage : « then if you control four or more lands, untap that land » | R | `search.untapIfLands` | | |
 | 508.1d obligations d'attaquer (goad) | P | `goadedBy` | | |
 | 509.1b restrictions de blocage | R | `combat.blockRestriction` (appelée par `red.declareBlockers`, `canBlock`, bot) | vol/portée, imblocable, peur, intimidation, rôder, cavalerie, ombre, marcheurs de terrain, protection (couleurs, « creatures », « everything », monocolored/multicolored, sous-type). Absent : « can block only creatures with flying », protection de la couleur choisie | #172 |
 | 509.1b menace | R | `declareBlockers` | | |
