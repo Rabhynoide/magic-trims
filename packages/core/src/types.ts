@@ -7,7 +7,7 @@
 
 import type { GameAction } from "./actions.js";
 import type { CombatState } from "./combat.js";
-import type { Target } from "./effects.js";
+import type { SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
 import type { ManaPool, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
@@ -417,6 +417,8 @@ export interface StackAbility {
   eventAmount?: number;
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
+  /** Capacité réflexe (603.12) : ses effets, créés par l'effet « When you do » d'une autre capacité. */
+  reflexive?: SpellEffects;
   /** Capacité activée (et non déclenchée) : `index` désigne alors une capacité activée de la source. */
   activated?: boolean;
   /** Capacité facultative (« you may ») : le contrôleur doit dire oui ou non avant qu'elle se résolve. */

@@ -46,7 +46,7 @@ import { SoundSettings } from "../components/SoundSettings";
 import { storage } from "../storage";
 import { prioritySound } from "../sound";
 import { CardZoom } from "../components/CardZoom";
-import { cardMenu, libraryMenu, manaItems, playItems } from "../menus";
+import { cardMenu, libraryMenu, manaItems, playItems, targetSlots } from "../menus";
 import { session, useSession } from "../session";
 import { ui, useUi, type Targeting } from "../ui-store";
 
@@ -662,7 +662,7 @@ function useTriggerTargets(view: GameView): { waitingName: string | null; reopen
     const triggerEffects = stackTrigger(view.cardData[waiting.cardId], ability)?.effects;
     // Modes ciblés (Titan of Industry) : les cibles des modes choisis s'ajoutent.
     const opponents = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length;
-    const specs = triggerEffects ? expandTargetSpecs(flattenModes(triggerEffects, waiting.modes?.chosen).targets, opponents) : [];
+    const specs = triggerEffects ? expandTargetSpecs(flattenModes(triggerEffects, waiting.modes?.chosen).targets, opponents, targetSlots(view)) : [];
     if (specs.length === 0) return;
     asking.current = waiting.instanceId;
     const id = waiting.instanceId;
@@ -1278,9 +1278,9 @@ function TargetingBanner() {
       <span>
         <strong>{targeting.sourceName}</strong> : choisis{" "}
         {spec.choice ? `un(e) ${spec.label}` : spec.label === "n'importe quelle cible" ? "n'importe quelle cible" : `une cible (${spec.label})`}
-        {targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. Clique sur {where}.
+        {spec.anyNumber ? `, autant de cibles que tu veux (${index} choisie${index > 1 ? "s" : ""})` : targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. Clique sur {where}.
       </span>
-      {targeting.specs.slice(index).every((s) => s.upTo) && <button onClick={() => ui.skipTargets()}>Sans cible</button>}
+      {targeting.specs.slice(index).every((s) => s.upTo) && <button onClick={() => ui.skipTargets()}>{spec.anyNumber && index > 0 ? "Terminé" : "Sans cible"}</button>}
       <button onClick={() => ui.cancelTargeting()}>Annuler</button>
     </div>
   );

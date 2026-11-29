@@ -139,23 +139,71 @@ describe("Mister Fantastic, lot 4 : terrains, attaques, remplacements", () => {
     expect(g.players.p1!.manaPool.R).toBe(0);
   });
 
-  it("The Thing : double les marqueurs des permanents choisis", () => {
+  it("The Thing : capacité réflexe, les cibles (autant que voulu) sont choisies après le paiement", () => {
+    let g = toMain(newTestGame(2));
+    let thing: string, ally: string;
+    [g, thing] = place(g, real("The Thing"), "battlefield", "p1", 0);
+    [g, ally] = place(g, bear("Allié"), "battlefield", "p1", 0);
+    g.cards[thing]!.counters["+1/+1"] = 3;
+    g.cards[ally]!.counters["+1/+1"] = 1;
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = addMana(g, "RGWU");
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: thing, defender: "p2" }] });
+    g = resolveAll(g);
+    // Au déclenchement : aucune cible n'est choisie, il faut d'abord payer (603.12).
+    const trigger = waiting(g)!;
+    expect(trigger.ability!.awaitingDecision).toBe(true);
+    expect(trigger.ability!.needsTargets).toBeFalsy();
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger.instanceId, accept: true });
+    g = resolveAll(g);
+    // Après le paiement, la capacité réflexe est sur la pile et attend ses cibles.
+    const reflex = waiting(g)!;
+    expect(reflex.ability!.needsTargets).toBe(true);
+    expect(g.players.p1!.manaPool.R).toBe(0);
+    g = act(g, "p1", { type: "chooseTargets", cardId: reflex.instanceId, targets: [{ kind: "card", id: thing }, { kind: "card", id: ally }] });
+    g = resolveAll(g);
+    expect(g.cards[thing]!.counters["+1/+1"]).toBe(6);
+    expect(g.cards[ally]!.counters["+1/+1"]).toBe(2);
+  });
+
+  it("The Thing : sans paiement, pas de capacité réflexe ni de cible", () => {
     let g = toMain(newTestGame(2));
     let thing: string;
     [g, thing] = place(g, real("The Thing"), "battlefield", "p1", 0);
     g.cards[thing]!.counters["+1/+1"] = 3;
     g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
-    g = addMana(g, "RGWU");
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: thing, defender: "p2" }] });
     g = resolveAll(g);
-    let w = waiting(g)!;
-    if (w.ability?.awaitingDecision) {
-      g = act(g, "p1", { type: "decideOptional", cardId: w.instanceId, accept: true });
-      g = resolveAll(g);
-      w = waiting(g)!;
-    }
-    g = act(g, "p1", { type: "chooseCards", cardId: w.instanceId, cardIds: [thing] });
+    const trigger = waiting(g)!;
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger.instanceId, accept: false });
     g = resolveAll(g);
-    expect(g.cards[thing]!.counters["+1/+1"]).toBe(6);
+    expect(g.stack.length).toBe(0);
+    expect(g.cards[thing]!.counters["+1/+1"]).toBe(3);
+  });
+
+  it("Clever Concealment : « any number of target » choisis en lançant le sort (601.2c)", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, c: string, spell: string;
+    [g, a] = place(g, bear("A"), "battlefield", "p1", 0);
+    [g, b] = place(g, bear("B"), "battlefield", "p1", 0);
+    [g, c] = place(g, bear("C"), "battlefield", "p1", 0);
+    [g, spell] = place(g, real("Clever Concealment"), "hand", "p1", 0);
+    g = addMana(g, "WWWW");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: a }, { kind: "card", id: c }] });
+    g = resolveAll(g);
+    expect(g.cards[a]!.zone).toBe("phasedOut");
+    expect(g.cards[b]!.zone).toBe("battlefield");
+    expect(g.cards[c]!.zone).toBe("phasedOut");
+    expect(cardSupport(real("Clever Concealment")).level).toBe("full");
+  });
+
+  it("Clever Concealment : zéro cible est permis", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g, spell] = place(g, real("Clever Concealment"), "hand", "p1", 0);
+    g = addMana(g, "WWWW");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [] });
+    g = resolveAll(g);
+    expect(g.cards[spell]!.zone).not.toBe("stack");
   });
 });

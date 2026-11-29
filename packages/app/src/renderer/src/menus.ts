@@ -84,6 +84,11 @@ async function askCounter(cardId: string) {
 }
 
 /** Menu d'une carte, selon sa zone et qui la regarde. */
+/** Nombre d'emplacements de cibles pour « any number of target » : autant que d'objets qui pourraient être visés. */
+export function targetSlots(view: GameView): number {
+  return Object.values(view.players).reduce((n, p) => n + p.zones.battlefield.length, 0) + view.stack.length + Object.keys(view.players).length;
+}
+
 export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   const id = card.instanceId;
   if (!id) return [];
@@ -435,7 +440,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       }
       let targets;
       if (ability.effects.targets.length > 0) {
-        const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(ability.effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length));
+        const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(ability.effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
         if (!chosen) return;
         targets = chosen;
       }
@@ -506,7 +511,7 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
     const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, name) : null;
     let targets: Target[] | undefined;
     if (parsed && parsed.targets.length > 0) {
-      const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(parsed.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length));
+      const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(parsed.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
       if (!chosen) return;
       targets = chosen;
     }
@@ -631,7 +636,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
           }
           let targets: Target[] | undefined;
           if (effects && effects.targets.length > 0) {
-            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length));
+            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
             if (!chosen) return;
             targets = chosen;
           }

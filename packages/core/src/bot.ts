@@ -134,7 +134,15 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),
     ];
     const targets = specs.map((spec) => candidates.find((t) => isLegalTarget(g, spec, t, botId, waiting.instanceId)));
-    if (targets.every((t) => t)) return { type: "chooseTargets", cardId: waiting.instanceId, targets: targets as Target[] };
+    // Les cibles facultatives qui manquent ne bloquent pas (« up to », « any number of » : le bot n'en choisit aucune de plus).
+    const picked: Target[] = [];
+    let ok = true;
+    for (const [i, spec] of specs.entries()) {
+      const t = targets[i];
+      if (t && !spec.anyNumber && !(spec.distinct && picked.some((p) => p.kind === t.kind && p.id === t.id))) picked.push(t);
+      else if (!spec.upTo && !spec.anyNumber) ok = false;
+    }
+    if (ok) return { type: "chooseTargets", cardId: waiting.instanceId, targets: picked };
   }
 
   // Ses copies de sorts dont il peut changer les cibles : il garde les mêmes.
