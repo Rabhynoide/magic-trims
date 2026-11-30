@@ -290,6 +290,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
       for (const id of chosen) {
         const name = cardName(g, g.cards[id]!);
+        if (effect.to === "battlefield") {
+          moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+          log(g, null, `${caster.name} remet ${name} de son cimetière sur le champ de bataille.`);
+          continue;
+        }
         moveCardTo(g, id, "hand", "top");
         log(g, null, `${caster.name} reprend ${name} de son cimetière.`);
       }
@@ -300,8 +305,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "regenerate": {
-      const src = self && self.zone === "battlefield" ? self : undefined;
-      if (!src) break;
+      const src = effect.target !== undefined ? card(effect.target) : self && self.zone === "battlefield" ? self : undefined;
+      if (!src || src.zone !== "battlefield") break;
       src.regenerationShield = true;
       log(g, null, `${cardName(g, src)} recevra un bouclier de régénération jusqu'à la fin du tour.`);
       break;

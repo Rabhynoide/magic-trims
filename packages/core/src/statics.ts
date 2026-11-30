@@ -218,7 +218,17 @@ export type StaticAbility =
    */
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
   /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
-  | { kind: "uncounterable"; noncreature: boolean }
+  | { kind: "uncounterable"; noncreature: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string }
+  /** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
+  | { kind: "abilitiesAsHaste" }
+  /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */
+  | { kind: "lookTop" }
+  /**
+   * Bolas's Citadel : « You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life
+   * equal to its mana value rather than pay its mana cost. » ; Realmwalker : « You may cast creature spells of the chosen type
+   * from the top of your library. » (`chosenType`, sans terrains).
+   */
+  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; lifeForMv?: boolean }
   /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
   | { kind: "exileInsteadOfGraveyard" }
   | { kind: "noLegendRule"; tokensOnly: boolean; creaturesOnly?: boolean }
@@ -702,7 +712,17 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
   if (/^if ~ would be put into a graveyard from anywhere, exile it instead$/i.test(l)) return { kind: "exileInsteadOfGraveyard" };
-  if ((m = /^(noncreature )?spells you control can't be countered$/i.exec(l))) return { kind: "uncounterable", noncreature: !!m[1] };
+  if ((m = /^(noncreature |white |blue |black |red |green )?spells you control can't be countered$/i.exec(l))) {
+    const color = /^(white|blue|black|red|green) $/i.test(m[1] ?? "") ? { W: "white", U: "blue", B: "black", R: "red", G: "green" } : null;
+    const letter = color ? Object.entries(color).find(([, w]) => w === m![1]!.trim().toLowerCase())![0] : undefined;
+    return { kind: "uncounterable", noncreature: /^noncreature/i.test(m[1] ?? ""), ...(letter ? { color: letter } : {}) };
+  }
+  if (/^you may activate abilities of creatures you control as though those creatures had haste$/i.test(l)) return { kind: "abilitiesAsHaste" };
+  if (/^you may look at the top card of your library any time$/i.test(l)) return { kind: "lookTop" };
+  if (/^you may play lands and cast spells from the top of your library\. if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i.test(l)) {
+    return { kind: "playFromTop", lands: true, lifeForMv: true };
+  }
+  if (/^you may cast creature spells of the chosen type from the top of your library$/i.test(l)) return { kind: "playFromTop", lands: false, chosenType: true };
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
   if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures) you control$/i.exec(l))) {
     const what = m[1]!.toLowerCase();
@@ -1183,7 +1203,11 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
   if (owner?.uncounterableTurn === g.turn.number) return true;
   const creature = /\bCreature\b/.test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? "");
   for (const id of owner?.zones.battlefield ?? []) {
-    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "uncounterable" && (!s.noncreature || !creature)) return true;
+    for (const s of staticsOf(g, g.cards[id]!)) {
+      if (s.kind !== "uncounterable" || (s.noncreature && creature)) continue;
+      if (s.color && !(data?.colors ?? []).includes(s.color)) continue;
+      return true;
+    }
   }
   return false;
 }
@@ -1580,6 +1604,42 @@ export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolea
     if (staticsOf(g, other).some((s) => s.kind === "attackAsHaste")) return true;
   }
   return false;
+}
+
+/** Le joueur peut-il regarder la carte du dessus de sa bibliothèque à tout moment (Realmwalker, Bolas's Citadel) ? */
+export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "lookTop");
+}
+
+/**
+ * La carte du dessus de la bibliothèque peut-elle être jouée par ce joueur (Bolas's Citadel, Realmwalker) ? `lifeForMv` : le sort
+ * se paie en PV égaux à sa valeur de mana. Quand deux effets conviennent, celui qui se paie en mana est préféré (approximation : le
+ * joueur ne peut pas choisir de payer en PV avec Realmwalker en jeu).
+ */
+export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean } | null {
+  if (card.zone !== "library" || card.ownerId !== playerId || g.players[playerId]?.zones.library[0] !== card.instanceId) return null;
+  const data = g.cardData[card.cardId];
+  const typeLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  const oracle = data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const land = /\bLand\b/.test(typeLine);
+  let found: { lifeForMv: boolean } | null = null;
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    const source = g.cards[id]!;
+    for (const s of staticsOf(g, source)) {
+      if (s.kind !== "playFromTop") continue;
+      if (land && !s.lands) continue;
+      if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
+      const option = { lifeForMv: !!s.lifeForMv };
+      if (!option.lifeForMv) return option;
+      found = option;
+    }
+  }
+  return found;
+}
+
+/** Thousand-Year Elixir, Tyvar : les capacités activées de ses créatures ignorent le mal d'invocation (pas pour attaquer). */
+export function abilitiesAsThoughHaste(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "abilitiesAsHaste");
 }
 
 /** Skemfar Shadowsage : le plus grand nombre de créatures du joueur qui ont un type de créature en commun. */

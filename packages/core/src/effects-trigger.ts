@@ -370,6 +370,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter && typeof count === "number") return [{ type: "sacrificeMany", who, count, filter: { ...filter, controller: "you" } }];
   }
   if (/^regenerate ~$/i.test(s)) return [{ type: "regenerate" }];
+  // Ezuri, Renegade Leader : « Regenerate another target Elf. »
+  if ((m = /^regenerate (another )?target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) return [{ type: "regenerate", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) }];
+  }
   if ((m = /^sacrifice (?:a|an) (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) return [{ type: "sacrifice", filter: { ...filter, controller: "you" } }];
@@ -401,6 +406,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^(target opponent|target player) becomes the monarch$/i.exec(s))) return [{ type: "monarch", who: { target: target(playerTarget(m[1]!)) } }];
   if (/^untap ~$/i.test(s)) return [{ type: "untapSelf" }];
   if (/^untap (?:enchanted|equipped) (?:creature|permanent)$/i.test(s)) return [{ type: "untapAttached" }];
+  if ((m = /^equipped creature gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) return [{ type: "pumpAttached", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
   if ((m = /^(target opponent|target player) creates a token that's a copy of (?:it|~)$/i.exec(s))) {
     return [{ type: "copyToken", player: target(playerTarget(m[1]!)) }];
   }

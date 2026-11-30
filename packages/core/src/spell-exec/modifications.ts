@@ -85,6 +85,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `La force et l'endurance de ${cardName(g, c)} sont échangées jusqu'à la fin du tour.`);
       break;
     }
+    case "pumpAttached": {
+      const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
+      if (!host || host.zone !== "battlefield") break;
+      const boost = host.ptBoost ?? { power: 0, toughness: 0 };
+      host.ptBoost = { power: boost.power + effect.power, toughness: boost.toughness + effect.toughness };
+      const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+      log(g, null, `${cardName(g, host)} gagne ${sign(effect.power)}/${sign(effect.toughness)} jusqu'à la fin du tour.`);
+      break;
+    }
     case "untapAttached": {
       const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
       if (host?.zone === "battlefield" && host.tapped) {
