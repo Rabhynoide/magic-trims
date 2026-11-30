@@ -1963,6 +1963,16 @@ export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Elemental";
 }
 
+/**
+ * Coûts alternatifs de mot-clé (« Dash {2}{B} », « Blitz {2}{R}{R} », « Spectacle {R} », « Surge {1}{R} ») :
+ * le coût de mana à payer à la place du coût de mana du sort (702.109, 702.152, 702.137, 702.117).
+ */
+export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge"): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge" }[kind];
+  return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
+}
+
 /** Le coût de folie (« Madness {1}{R} », 702.35), ou `null`. */
 export function madnessCost(data: CardData | undefined, faceIndex = 0): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";

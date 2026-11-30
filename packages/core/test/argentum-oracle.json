@@ -383,6 +383,21 @@
     ]
   },
   {
+    "name": "Crush of Tentacles",
+    "typeLine": "Sorcery",
+    "oracleText": "Surge {3}{U}{U} (You may cast this spell for its surge cost if you or a teammate has cast another spell this turn.)\nReturn all nonland permanents to their owners' hands. If this spell's surge cost was paid, create an 8/8 blue Octopus creature token.",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Surge"
+    ]
+  },
+  {
     "name": "Curious Forager",
     "typeLine": "Creature — Squirrel Druid",
     "oracleText": "When this creature enters, you may forage. When you do, return target permanent card from your graveyard to your hand. (To forage, exile three cards from your graveyard or sacrifice a Food.)",
@@ -928,6 +943,21 @@
     ]
   },
   {
+    "name": "Mardu Scout",
+    "typeLine": "Creature — Goblin Scout",
+    "oracleText": "Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+    "manaCost": "{R}{R}",
+    "manaValue": 2.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Dash"
+    ]
+  },
+  {
     "name": "Merciless Eternal",
     "typeLine": "Creature — Zombie Cleric",
     "oracleText": "Afflict 2 (Whenever this creature becomes blocked, defending player loses 2 life.)\n{2}{B}, Discard a card: This creature gets +2/+2 until end of turn.",
@@ -1314,6 +1344,21 @@
     ]
   },
   {
+    "name": "Riveteers Decoy",
+    "typeLine": "Creature — Human Warrior",
+    "oracleText": "This creature must be blocked if able.\nBlitz {3}{G} (If you cast this spell for its blitz cost, it gains haste and \"When this creature dies, draw a card.\" Sacrifice it at the beginning of the next end step.)",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Blitz"
+    ]
+  },
+  {
     "name": "Rootborn Defenses",
     "typeLine": "Instant",
     "oracleText": "Populate. Creatures you control gain indestructible until end of turn. (To populate, create a token that's a copy of a creature token you control.)",
@@ -1420,6 +1465,21 @@
     "keywords": [
       "Clash",
       "Defender"
+    ]
+  },
+  {
+    "name": "Skewer the Critics",
+    "typeLine": "Sorcery",
+    "oracleText": "Spectacle {R} (You may cast this spell for its spectacle cost rather than its mana cost if an opponent lost life this turn.)\nSkewer the Critics deals 3 damage to any target.",
+    "manaCost": "{2}{R}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Spectacle"
     ]
   },
   {

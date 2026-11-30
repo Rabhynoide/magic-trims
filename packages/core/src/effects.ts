@@ -131,6 +131,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
   let pendingKicked: number | null = null;
+  let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" } | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
   let pendingClash: { from: number; result: "win" | "lose" } | null = null;
   let pendingVote: { from: number; option: string; tie: boolean } | null = null;
@@ -154,6 +155,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingMainPhase = null;
     if (pendingKicked !== null) for (const e of result.effects.slice(pendingKicked)) e.ifKicked = true;
     pendingKicked = null;
+    if (pendingCastAlt) for (const e of result.effects.slice(pendingCastAlt.from)) e.ifCastAlt = pendingCastAlt.kind;
+    pendingCastAlt = null;
     if (pendingFlip) for (const e of result.effects.slice(pendingFlip.from)) e.ifFlip = pendingFlip.result;
     pendingFlip = null;
     if (pendingClash) for (const e of result.effects.slice(pendingClash.from)) e.ifClash = pendingClash.result;
@@ -397,6 +400,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.alternativeCost = "{0}";
       result.alternativeIf = "commander";
       continue;
+    }
+    // Déferlement, spectacle : « If ~'s surge cost was paid, … » ; « … instead … » : la phrase précédente n'a lieu que sans ce coût.
+    if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash) cost was paid, (.+)$/i.exec(s))) {
+      const kind = m[1]!.toLowerCase() as "surge";
+      pendingCastAlt = { from: result.effects.length, kind };
+      s = m[2]!;
+      const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
+      if (instead) {
+        s = instead[1]!;
+        for (const e of result.effects.slice(previousStart, sentenceStart)) e.ifNotCastAlt = kind;
+      }
+      s = s.charAt(0).toUpperCase() + s.slice(1);
     }
     // Vines of Vastwood : « If ~ was kicked, that creature gets +4/+4 until end of turn. »
     if ((m = /^if (?:~|this spell|it) was kicked, (.+)$/i.exec(s))) {

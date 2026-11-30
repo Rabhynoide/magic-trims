@@ -317,6 +317,8 @@ export interface CardInstance {
   bargained?: boolean;
   /** Sort lancé pour son coût alternatif (Baleful Mastery). */
   alternative?: boolean;
+  /** Lancé pour son coût de précipitation, de blitz, de spectacle ou de déferlement. */
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge";
   /** Lancé depuis la main (Approach of the Second Sun). */
   castFromHand?: boolean;
   /**

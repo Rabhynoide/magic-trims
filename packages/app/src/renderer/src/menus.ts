@@ -19,6 +19,7 @@ import {
   disturbCost,
   escapeGranted,
   escapeCost,
+  keywordAltCost,
   morphInfo,
   suspendInfo,
   flattenModes,
@@ -626,7 +627,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi") => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi", castAlt?: "dash" | "blitz" | "spectacle" | "surge") => async () => {
           let x: number | undefined;
           if (hasX(f.manaCost)) {
             const value = await ui.ask("Valeur de X", "1", "number");
@@ -800,6 +801,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(tapCost ? { tapCost } : {}),
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
+            ...(castAlt ? { castAlt } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),
             ...(kicked ? { kicked: true } : {}),
@@ -839,6 +841,14 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       else if (kicker?.mana) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.sacrifice) items.push({ label: `Lancer ${f.name} avec kicker (sacrifier un(e) ${kicker.sacrifice})`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
+      // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
+      if (view.settings.enforceRules) {
+        const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)" } as const;
+        for (const kind of ["dash", "blitz", "spectacle", "surge"] as const) {
+          const cost = keywordAltCost(data, f.face ?? 0, kind);
+          if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
+        }
+      }
       // Morph, mégamorphe : lancée face cachée pour {3}.
       if (view.settings.enforceRules && card.zone === "hand" && morphInfo(data, f.face ?? 0)) {
         items.push({ label: `Lancer ${f.name} face cachée pour {3} (${morphInfo(data, f.face ?? 0)!.disguise ? "déguisement" : morphInfo(data, f.face ?? 0)!.mega ? "mégamorphe" : "morph"})`, onClick: () => void act({ type: "castMorph", cardId: id }) });
