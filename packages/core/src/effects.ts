@@ -96,7 +96,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Texte de rappel entre parenthèses, nom de la carte remplacé par « ~ ».
   // Nom complet, faces d'une carte double, et nom court d'un légendaire (« Vito » pour « Vito, Thorn of the Dusk Rose »).
   // « When you cast this spell, … » (Ancestral Communion) : une capacité déclenchée du sort, lue par triggers.ts.
+  // Tempête (702.40) : « Storm » est la capacité déclenchée du sort, lue par triggers.ts.
   const isCastTrigger = (line: string) =>
+    /^storm$/i.test(line.trim()) ||
     /^When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self);
   const text = selfToTilde(oracleText, cardName)
     .split("\n")
@@ -950,8 +952,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.once = true;
       continue;
     }
-    if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game)?$/i.exec(s))) {
-      result.effects.push({ type: "copySpell", ...(m[1] ? { perCommanderCast: true } : {}) });
+    if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game| for each spell cast before it this turn)?$/i.exec(s))) {
+      result.effects.push({ type: "copySpell", ...(m[1] ? (/commander/.test(m[1]) ? { perCommanderCast: true } : { perSpellCast: true }) : {}) });
       continue;
     }
     if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copySpell") {

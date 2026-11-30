@@ -140,7 +140,7 @@ export function printedState(g: GameState, card: CardInstance): CardState {
   const parsed = parseTypeLine(face.typeLine);
   const changeling = /\b(Creature|Kindred|Tribal)\b/.test(face.typeLine) && /^Changeling\b/m.test(face.oracleText);
   const text = card.zone === "battlefield" ? textEffects(g, card, parsed.subtypes) : { subtypes: parsed.subtypes };
-  return { ...parsed, subtypes: text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
+  return { ...parsed, subtypes: text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: /^Devoid\b/m.test(face.oracleText) ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
 }
 
 const lower = (keywords: string[]) => keywords.map((k) => k.toLowerCase());

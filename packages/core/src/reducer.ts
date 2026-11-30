@@ -646,9 +646,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Le sort face cachée est une créature sans nom ni couleur, de valeur de mana 0 ; il coûte {3}.
     const reductions = g.settings.enforceRules ? costReductions(g, actor.id, { typeLine: "Creature", colors: [], oracleText: "" }) : { generic: 0, colored: [] as string[] };
     const payment = payMana(g, actor, "{3}", 0, -reductions.generic, card.instanceId, "lancer une carte face cachée", { typeLine: "Creature", oracleText: "" }, payWith);
+    const stormCount = spellsCastThisTurn(g);
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
     actor.castNames = [...(actor.castNames ?? []), ""];
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
+    cast.stormCount = stormCount;
     cast.castFromHand = true;
     cast.faceDown = true;
     cast.revealedTo = [actor.id];
@@ -956,10 +958,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     // Conduit of Worlds : plus aucun autre sort ce tour.
     if (permission?.alone) actor.noMoreSpellsTurn = g.turn.number;
+    const stormCount = spellsCastThisTurn(g);
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
     actor.castNames = [...(actor.castNames ?? []), faceData?.name ?? data.name];
     const fromHand = card.zone === "hand";
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
+    cast.stormCount = stormCount;
     if (fromHand) cast.castFromHand = true;
     const castCost = faceData?.manaCost ?? data.manaCost;
     const record: CastRecord = {
@@ -1290,6 +1294,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         log(g, actor.id, `${actor.name} ne paie pas pour « ${ability.text} ».`);
       }
       ability.unlessPaid = accept;
+      if (u.echo && g.cards[ability.sourceId]) delete g.cards[ability.sourceId]!.echoDue;
       delete ability.awaitingDecision;
       delete ability.decider;
       resolveAbility(g, card);
@@ -1832,6 +1837,7 @@ export function moveCardTo(
     }
     card.summoningSick = true;
     card.enteredTurn = g.turn.number;
+    card.echoDue = true;
     delete card.powerUpUsed;
     for (const text of options.grantAbilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
     // Un planeswalker arrive avec ses marqueurs de loyauté.
@@ -2591,6 +2597,10 @@ function flushTriggers(g: GameState): boolean {
       // « that player » d'une attaque : le joueur attaqué (The Spear of Bashenga).
       const attacked = ev.type === "attacks" ? g.combat?.attackers[ev.cardId] : undefined;
       if (attacked) instance.ability.eventPlayerId = attacked;
+    } else if (ev.type === "attackDeclared") {
+      // Exalted : « that creature » est l'unique attaquant.
+      const only = Object.keys(ev.attackers);
+      if (only.length === 1) instance.ability.eventCardId = only[0];
     } else if (ev.type === "unattached") {
       // « that permanent » : celui dont l'Équipement s'est détaché.
       instance.ability.eventCardId = ev.hostId;
@@ -2689,7 +2699,8 @@ function resolveAbility(g: GameState, card: CardInstance): void {
   }
   const trigger = stackTrigger(g.cardData[card.cardId], ability);
   // Bloodchief Ascension : condition d'état revérifiée à la résolution (603.4).
-  if (trigger?.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId)) {
+  // Écho : la condition a été vérifiée avant la réponse du joueur (le drapeau est retiré à sa réponse).
+  if (trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId)) {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
@@ -2715,6 +2726,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
       return;
     }
     ability.unlessPaid = false;
+    if (trigger.unless.echo && g.cards[ability.sourceId]) delete g.cards[ability.sourceId]!.echoDue;
   }
   if (ability.unlessPaid) {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien (le coût a été payé).`);
@@ -4423,6 +4435,11 @@ export function giveControl(g: GameState, card: CardInstance, playerId: PlayerId
   syncControl(g);
 }
 
+/** Tempête (702.40) : nombre de sorts lancés ce tour-ci par tous les joueurs. */
+function spellsCastThisTurn(g: GameState): number {
+  return Object.values(g.players).reduce((n, p) => n + (p.spellsCast?.turn === g.turn.number ? p.spellsCast.count : 0), 0);
+}
+
 /** Le permanent passe sous le contrôle d'un autre joueur (il a de nouveau le mal d'invocation). */
 function setController(g: GameState, card: CardInstance, playerId: PlayerId): void {
   if (card.controllerId === playerId) return;
@@ -4430,6 +4447,7 @@ function setController(g: GameState, card: CardInstance, playerId: PlayerId): vo
   const previous = card.controllerId;
   card.controllerId = playerId;
   card.summoningSick = true;
+  card.echoDue = true;
   if (g.combat) {
     removeAttacker(g.combat, card.instanceId);
     delete g.combat.blockers[card.instanceId];
