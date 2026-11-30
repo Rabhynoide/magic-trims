@@ -78,13 +78,15 @@ export type StaticAbility =
       colorless?: boolean;
       /** « The first artifact spell you cast each turn costs {1} less » (Artificer Class) : seulement tant que le joueur n'a lancé aucun sort de ce genre ce tour. */
       firstEachTurn?: boolean;
+      /** Dualcast : « The second spell you cast each turn costs {2} less to cast » (2 : le deuxième, 3 : le troisième). */
+      nthEachTurn?: number;
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
    * battlefield » (`per`), « costs {X} less to cast, where X is the greatest power among creatures you control » (`x`).
    * `amount` négatif : le sort coûte plus.
    */
-  | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec }
+  | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition }
   /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
   /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
   | { kind: "choosePlayers"; count: number }
@@ -283,6 +285,8 @@ export interface PermFilter {
   nonbasic?: boolean;
   /** « Non-Archon creatures » : sans ce type de créature. */
   notSubtype?: string;
+  /** « creature you control with a +1/+1 counter on it » (Hamza) : au moins un marqueur de ce genre. */
+  withCounter?: string;
   /** À qui sont les permanents (par rapport au contrôleur de la source). */
   whose: "you" | "opponents" | "all";
 }
@@ -295,11 +299,17 @@ export type CountSpec =
   /** « cards in your hand » */
   | { kind: "hand" }
   /** « (creature) cards in your graveyard » */
-  | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string }
+  | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[] }
+  /** Oskar : « different mana value among cards in your graveyard ». */
+  | { kind: "graveyardManaValues" }
+  /** Domaine : « basic land type among lands you control ». */
+  | { kind: "domain" }
+  /** Avatar of Growth : « opponent you have » (adversaires encore dans la partie). */
+  | { kind: "opponents" }
   /** « the number of Elves you control plus the number of Elf cards in your graveyard » (Abomination of Llanowar) */
   | { kind: "sum"; parts: CountSpec[] }
   /** « the greatest power among creatures you control », « the total power of creatures you control » */
-  | { kind: "power"; filter: PermFilter; total: boolean }
+  | { kind: "power"; filter: PermFilter; total: boolean; /** Ghalta the Immovable : « the greatest toughness among creatures you control ». */ toughness?: boolean }
   /** « cards exiled with it » (Unlicensed Hearse) */
   | { kind: "exiledWith" }
   /** « the total mana value of noncreature artifacts you control » (Metalwork Colossus) */
@@ -387,7 +397,13 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
 /** « creatures you control », « Zombies your opponents control », « creatures on the battlefield », « all creatures ». */
 function parsePermanentSubject(text: string): PermFilter | null {
   let m: RegExpExecArray | null;
-  const t = text.trim();
+  let t = text.trim();
+  // « creatures you control with a +1/+1 counter on it ».
+  const withCounter = / with an? (\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|them)$/i.exec(t);
+  if (withCounter) {
+    const base = parsePermanentSubject(t.slice(0, withCounter.index));
+    return base ? { ...base, withCounter: withCounter[1]!.toLowerCase() } : null;
+  }
   if ((m = /^(.+?) you control( of the chosen type)?$/i.exec(t))) {
     const f = parsePermanentGroup(m[1]!, "you");
     if (f && m[2]) f.chosenType = true;
@@ -409,10 +425,10 @@ export function parseXValue(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
   if ((m = /^the number of (.+)$/i.exec(t))) return parseCount(m[1]!);
-  if ((m = /^the (greatest|total) power (?:among|of) (.+)$/i.exec(t))) {
-    const f = parsePermanentSubject(m[2]!);
+  if ((m = /^the (greatest|total) (power|toughness) (?:among|of) (.+)$/i.exec(t))) {
+    const f = parsePermanentSubject(m[3]!);
     if (!f || f.types.join() !== "creature") return null;
-    return { kind: "power", filter: f, total: m[1]!.toLowerCase() === "total" };
+    return { kind: "power", filter: f, total: m[1]!.toLowerCase() === "total", ...(m[2]!.toLowerCase() === "toughness" ? { toughness: true } : {}) };
   }
   if ((m = /^the total mana value of (.+)$/i.exec(t))) {
     const f = parsePermanentSubject(m[1]!);
@@ -441,6 +457,17 @@ export function parseCount(text: string): CountSpec | null {
   if ((m = /^([A-Z][a-z]+) cards? in (your|all) graveyards?$/.exec(t)) && !/^(Creature|Artifact|Enchantment|Land|Instant|Sorcery|Planeswalker)$/.test(m[1]!)) {
     return { kind: "graveyard", types: [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all", subtype: m[1]! };
   }
+  // Bedlam Reveler : « instant and sorcery cards in your graveyard » ; Ghalta-like : « noncreature, nonland cards in your graveyard ».
+  if ((m = /^(instant|sorcery|creature|artifact|enchantment|land|planeswalker) (?:and|or|and\/or) (instant|sorcery|creature|artifact|enchantment|land|planeswalker) cards? in your graveyard$/i.exec(t))) {
+    return { kind: "graveyard", types: [m[1]!.toLowerCase(), m[2]!.toLowerCase()], whose: "you", anyOf: true };
+  }
+  if ((m = /^non(creature|land|artifact|enchantment)(?:, | and )non(creature|land|artifact|enchantment) cards? in your graveyard$/i.exec(t))) {
+    return { kind: "graveyard", types: [], whose: "you", notTypes: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] };
+  }
+  if (/^different mana values? among cards in your graveyard$/i.test(t)) return { kind: "graveyardManaValues" };
+  if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
+  if (/^opponents? you have$/i.test(t)) return { kind: "opponents" };
+  if (/^attacking creatures?$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } };
   if ((m = /^((?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?cards? in (your|all) graveyards?$/i.exec(t))) {
     return { kind: "graveyard", types: m[1] ? [m[1].trim().toLowerCase()] : [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all" };
   }
@@ -867,6 +894,12 @@ export function parseStaticLine(line: string): StaticAbility | null {
     if (!per) return null;
     return { kind: "selfCost", amount: parseInt(m[1]!, 10) * (m[2]!.toLowerCase() === "more" ? -1 : 1), per };
   }
+  // Cactarantula, Avatar of Will : « This spell costs {1} less to cast if you control a Desert. », « If an opponent has no cards in hand, this spell costs {6} less to cast. »
+  if ((m = /^(?:~|this spell) costs \{(\d+)\} (less|more) to cast if (.+)$/i.exec(l)) || (m = /^if (.+), (?:~|this spell) costs \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    const [n, dir, cond] = /^if /i.test(l) ? [m[2]!, m[3]!, m[1]!] : [m[1]!, m[2]!, m[3]!];
+    const when = parseStaticCondition(cond);
+    return when ? { kind: "selfCost", amount: parseInt(n, 10) * (dir.toLowerCase() === "more" ? -1 : 1), when } : null;
+  }
   if ((m = /^(?:~|this spell) costs \{X\} less to cast, where X is (.+)$/i.exec(l))) {
     const x = parseXValue(m[1]!);
     return x ? { kind: "selfCost", amount: 1, x } : null;
@@ -875,6 +908,12 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const filter = parseSpellClass(m[1]!.trim());
     if (!filter) return null;
     return { kind: "costReduction", amount: parseInt(m[2]!, 10) * (m[3]!.toLowerCase() === "more" ? -1 : 1), ...filter, firstEachTurn: true };
+  }
+  // Dualcast, Primal Wellspring : « The second spell you cast each turn costs {2} less to cast. »
+  if ((m = /^the (second|third)(?: (.+?))? spell you cast each turn costs \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    const filter = parseSpellClass((m[2] ?? "").trim());
+    if (!filter) return null;
+    return { kind: "costReduction", amount: parseInt(m[3]!, 10) * (m[4]!.toLowerCase() === "more" ? -1 : 1), ...filter, nthEachTurn: m[1]!.toLowerCase() === "second" ? 2 : 3 };
   }
   if ((m = /^(.*?)spells (you cast |your opponents cast )?cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const filter = parseSpellClass(m[1]!.trim());
@@ -1104,6 +1143,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.subtype && !stateHasCreatureType(st, filter.subtype)) return false;
   if (filter.chosenType && (!source.chosenType || !stateHasCreatureType(st, source.chosenType))) return false;
   if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
+  if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
   return true;
 }
 
@@ -1130,7 +1170,11 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       const players = spec.whose === "you" ? [me] : g.turnOrder.map((id) => g.players[id]!);
       return players
         .flatMap((p) => p.zones.graveyard)
-        .filter((id) => spec.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))
+        .filter((id) => {
+          const tl = g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
+          const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(tl);
+          return (spec.anyOf ? spec.types.some(has) : spec.types.every(has)) && !(spec.notTypes ?? []).some(has);
+        })
         .filter((id) => !spec.subtype || hasCreatureType(g, g.cards[id]!, spec.subtype)).length;
     }
     case "exiledWith":
@@ -1142,7 +1186,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     case "colors":
       return colorsAmongPermanents(g, source.controllerId, spec.filter, source).length;
     case "power": {
-      const powers = permanentsMatching(g, spec.filter, source).map((c) => creatureStats(g, c).power);
+      const powers = permanentsMatching(g, spec.filter, source).map((c) => (spec.toughness ? creatureStats(g, c).toughness : creatureStats(g, c).power));
       return spec.total ? powers.reduce((a, b) => a + Math.max(0, b), 0) : Math.max(0, ...powers);
     }
     case "greatestManaValue": {
@@ -1155,6 +1199,14 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         .map(mv);
       return Math.max(0, ...fromBattlefield, ...fromGraveyard);
     }
+    case "graveyardManaValues":
+      return new Set(me.zones.graveyard.map((id) => g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0)).size;
+    case "domain": {
+      const basics = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+      return basics.filter((t) => battlefield(g).some((c) => c.controllerId === source.controllerId && stateTypeLine(stateOf(g, c)).includes("Land") && stateOf(g, c).subtypes.includes(t))).length;
+    }
+    case "opponents":
+      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId)).length;
     case "graveyardTypes": {
       const types = new Set<string>();
       for (const id of me.zones.graveyard) {
@@ -1715,6 +1767,14 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
       for (const s of staticsOf(g, source)) {
         if (s.kind !== "costReduction") continue;
         if (pid !== playerId && !s.everyone) continue;
+        if (s.nthEachTurn) {
+          const history = g.players[playerId]?.castHistory;
+          const before = (history?.turn === g.turn.number ? history.spells : []).filter((r) => {
+            const t = r.typeLine.toLowerCase();
+            return (s.types.length === 0 || s.types.some((x) => new RegExp(`\\b${x}\\b`).test(t))) && !s.notTypes.some((x) => new RegExp(`\\b${x}\\b`).test(t));
+          }).length;
+          if (before !== s.nthEachTurn - 1) continue;
+        }
         if (s.firstEachTurn) {
           const history = g.players[playerId]?.castHistory;
           const already = (history?.turn === g.turn.number ? history.spells : []).some((r) => {
@@ -1768,6 +1828,7 @@ export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardIn
   let total = 0;
   for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
     if (s.kind !== "selfCost") continue;
+    if (s.when && !staticConditionHolds(g, s.when, source)) continue;
     total += s.amount * (s.per ? countValue(g, s.per, source) : s.x ? countValue(g, s.x, source) : 1);
   }
   return total;

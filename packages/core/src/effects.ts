@@ -25,7 +25,7 @@ export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./eff
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
 export { duplicateTargetError, flattenModes, isLegalTarget, matchesPermanent, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
-export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport } from "./effects-support.js";
+export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
 
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {

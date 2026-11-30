@@ -4,7 +4,7 @@ import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
-import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches } from "./effects.js";
+import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
@@ -827,8 +827,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const kickSacrifice = kickInfo?.sacrifice ? parsePermanentFilter(kickInfo.sacrifice) : null;
     const kickTap = kickInfo?.tap ? parsePermanentFilter(kickInfo.tap) : null;
     if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
-    const sacrificeFilter = effects?.sacrifice ?? (kickSacrifice ? { ...kickSacrifice, controller: "you" as const } : undefined);
-    const tapFilter = effects?.tapCost ?? (kickTap ? { ...kickTap, controller: "you" as const } : undefined);
+    // Permanent : coût supplémentaire imprimé (« As an additional cost to cast this spell, sacrifice a creature »).
+    const printedCost = printedAdditionalCost(faceData?.oracleText ?? data.oracleText);
+    const sacrificeFilter = effects?.sacrifice ?? printedCost?.sacrifice ?? (kickSacrifice ? { ...kickSacrifice, controller: "you" as const } : undefined);
+    const tapFilter = effects?.tapCost ?? printedCost?.tapCost ?? (kickTap ? { ...kickTap, controller: "you" as const } : undefined);
     // Coût supplémentaire : sacrifier un permanent (Village Rites, Kicker—Sacrifice a creature…).
     let sacrificed: CardInstance | undefined;
     if (sacrificeFilter) {
@@ -898,9 +900,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (convoked.cards.length > 0) log(g, actor.id, `${actor.name} engage ${convoked.cards.map((c) => cardName(g, c)).join(", ")} (convocation).`);
     // Dragon Man : on défausse une carte de sa main en plus du coût de mana (601.2b, 601.2h).
     let discardedForCost: CardInstance | undefined;
-    if (gyCast?.discard) {
+    if (gyCast?.discard || printedCost?.discard) {
       const c = discardCost ? getCard(g, discardCost) : undefined;
-      if (!c || c.zone !== "hand" || c.ownerId !== actor.id) throw new ActionError(`Choisis une carte de ta main à défausser pour lancer ${name}.`);
+      if (!c || c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId) throw new ActionError(`Choisis une carte de ta main à défausser pour lancer ${name}.`);
       discardedForCost = c;
     }
     // Échappée : on exile d'autres cartes de son cimetière en plus du coût de mana.
