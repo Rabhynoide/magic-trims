@@ -207,6 +207,19 @@
     ]
   },
   {
+    "name": "Burglar Rat",
+    "typeLine": "Creature — Rat",
+    "oracleText": "When this creature enters, each opponent discards a card.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Cached Defenses",
     "typeLine": "Sorcery",
     "oracleText": "Bolster 3. (Choose a creature with the least toughness among creatures you control and put three +1/+1 counters on it.)",
@@ -747,6 +760,21 @@
     ]
   },
   {
+    "name": "Hypnotic Specter",
+    "typeLine": "Creature — Specter",
+    "oracleText": "Flying\nWhenever this creature deals damage to an opponent, that player discards a card at random.",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
     "name": "Innocuous Rat",
     "typeLine": "Creature — Rat",
     "oracleText": "When this creature dies, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
@@ -944,6 +972,19 @@
       "Flying",
       "Council's dilemma"
     ]
+  },
+  {
+    "name": "Mind Rot",
+    "typeLine": "Sorcery",
+    "oracleText": "Target player discards two cards.",
+    "manaCost": "{2}{B}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": []
   },
   {
     "name": "Ministrant of Obligation",
@@ -1166,6 +1207,22 @@
     ]
   },
   {
+    "name": "Radical Idea",
+    "typeLine": "Instant",
+    "oracleText": "Draw a card.\nJump-start (You may cast this card from your graveyard by discarding a card in addition to paying its other costs. Then exile this card.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Jump",
+      "Jump-start"
+    ]
+  },
+  {
     "name": "Raffine's Silencer",
     "typeLine": "Creature — Human Assassin",
     "oracleText": "When this creature enters, it connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)\nWhen this creature dies, target creature an opponent controls gets -X/-X until end of turn, where X is this creature's power.",
@@ -1178,6 +1235,21 @@
     ],
     "keywords": [
       "Connive"
+    ]
+  },
+  {
+    "name": "Raven's Crime",
+    "typeLine": "Sorcery",
+    "oracleText": "Target player discards a card.\nRetrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)",
+    "manaCost": "{B}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Retrace"
     ]
   },
   {

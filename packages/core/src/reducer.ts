@@ -909,6 +909,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (gyCast?.discard || printedCost?.discard) {
       const c = discardCost ? getCard(g, discardCost) : undefined;
       if (!c || c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId) throw new ActionError(`Choisis une carte de ta main à défausser pour lancer ${name}.`);
+      if (gyCast?.discardLand && !/\bLand\b/.test(currentTypeLine(g, c))) throw new ActionError(`Retracer : choisis une carte de terrain de ta main à défausser pour lancer ${name}.`);
       discardedForCost = c;
     }
     // Échappée : on exile d'autres cartes de son cimetière en plus du coût de mana.
@@ -3328,6 +3329,8 @@ export const clashResultKey = (index: number) => -(23000 + index);
 const clashBottomKey = (index: number, seat: number) => -(24000 + index * 10 + seat);
 /** Vote : le choix du votant de rang `seat` (en partant du contrôleur, dans l'ordre du tour). */
 export const voteKey = (index: number, seat: number) => -(25000 + index * 10 + seat);
+/** Défausse imposée (« Each opponent discards a card ») : la clé du choix de chaque joueur concerné. */
+export const discardPlayerKey = (index: number, seat: number) => -(29000 + index * 10 + seat);
 /** Préfixe des options de choix qui sont des mots (options d'un vote). */
 export const WORD_OPTION = "choix:";
 /** Les votants : en partant du contrôleur (« starting with you »), dans l'ordre du tour. */
@@ -3689,6 +3692,35 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       continue;
     }
     // Vote (701.38) : chacun vote à son tour, en partant du contrôleur ; les votes sont publics.
+    // « Target player discards a card » : chaque joueur concerné choisit dans sa main, dans l'ordre APNAP (101.4).
+    if (effect.type === "discardPlayers") {
+      if (card.choices?.[index] || effect.random) continue;
+      const w = effect.who;
+      const players =
+        w === "you" ? [controller]
+        : w === "opponents" ? opponentsOf(g, controller.id)
+        : w === "all" ? g.turnOrder.map((id) => g.players[id]!)
+        : w === "event" ? (card.ability?.eventPlayerId ? [g.players[card.ability.eventPlayerId]!] : [])
+        : typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? [g.players[targets[w.target]!.id]!]
+        : [];
+      const asked = players.filter((p) => p && !p.hasConceded).sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id));
+      let waiting = false;
+      for (const [seat, p] of asked.entries()) {
+        const key = discardPlayerKey(index, seat);
+        if (card.choices?.[key]) continue;
+        // Pas plus de cartes en main que demandé : toute la main, sans choix.
+        if (p.zones.hand.length <= effect.count) {
+          card.choices = { ...(card.choices ?? {}), [key]: [...p.zones.hand] };
+          continue;
+        }
+        card.cardChoice = { index: key, options: [...p.zones.hand], min: effect.count, max: effect.count, label: `${p.name}, choisis ${plural(effect.count, "carte")} de ta main à défausser`, playerId: p.id };
+        waiting = true;
+        break;
+      }
+      if (waiting) return true;
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
+    }
     if (effect.type === "vote") {
       if (card.choices?.[index]) continue;
       for (const [seat, p] of votersFrom(g, controller.id).entries()) {
@@ -6467,7 +6499,7 @@ function graveyardCastOption(
   actor: PlayerState,
   kind: "flashback" | "disturb" | "escape" | "discard" | undefined,
   permission: CardInstance["castPermission"],
-): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean } | undefined {
+): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean; discardLand?: boolean } | undefined {
   if (!kind || permission) return undefined;
   if (card.zone !== "graveyard" || card.ownerId !== actor.id) throw new ActionError("Cette carte n'est pas dans ton cimetière.");
   const data = g.cardData[card.cardId]!;
@@ -6484,6 +6516,12 @@ function graveyardCastOption(
   }
   // Dragon Man : « You may cast this card from your graveyard by discarding a card in addition to paying its other costs. »
   if (kind === "discard") {
+    const text = data.faces?.[0]?.oracleText ?? data.oracleText;
+    const mana = data.faces?.[0]?.manaCost ?? data.manaCost;
+    // Saut (jump-start, 702.133a) : défausser une carte en plus ; exilée ensuite si elle devait quitter la pile.
+    if (/^Jump-start\b/m.test(text)) return { mana, reason: "saut (jump-start)", exile: true, discard: true };
+    // Retracer (retrace, 702.81a) : défausser une carte de terrain en plus.
+    if (/^Retrace\b/m.test(text)) return { mana, reason: "retracer (retrace)", exile: false, discard: true, discardLand: true };
     if (!/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(data.faces?.[0]?.oracleText ?? data.oracleText)) {
       throw new ActionError(`${name} ne se lance pas depuis le cimetière en défaussant une carte.`);
     }

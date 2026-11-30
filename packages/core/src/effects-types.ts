@@ -293,6 +293,11 @@ type EffectBase =
   /** « discard three cards » : les cartes de sa main sont choisies à la résolution. */
   /** `unlessType` : « discard two cards unless you discard an artifact card » (Tezzeret) : une seule carte de ce type suffit. */
   /** `optional` : « you may discard a card » lu comme action (apprendre, 701.48 : sans réserve en Commander, on peut défausser puis piocher, ou ne rien faire). */
+  /**
+   * « Target player discards a card », « Each opponent discards two cards », « that player discards a card at random » :
+   * chaque joueur concerné choisit dans sa main (701.9b), sauf au hasard.
+   */
+  | { type: "discardPlayers"; who: Who; count: number; random?: boolean }
   | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }

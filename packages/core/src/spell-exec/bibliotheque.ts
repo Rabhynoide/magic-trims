@@ -1,8 +1,8 @@
 import { addContinuousEffect } from "../layers.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
-import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, drawCards, faceTypeLine, grantAbilityText, grantKeywords, keepKey, log, moveCardTo, noncreatureSpellTypes, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
-import { shuffleInPlace } from "../rng.js";
+import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, grantKeywords, keepKey, log, moveCardTo, noncreatureSpellTypes, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { nextRandom, shuffleInPlace } from "../rng.js";
 import { searchHijacker } from "../statics.js";
 import type { CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -45,6 +45,28 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       moveCardTo(g, c.instanceId, "library", "top");
       shuffleLibrary(g, owner);
       log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
+      break;
+    }
+    case "discardPlayers": {
+      const index = effects.indexOf(effect);
+      const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();
+      for (const p of whoOf(effect.who)) {
+        let chosen = picked.filter((id) => g.cards[id]?.zone === "hand" && g.cards[id]!.ownerId === p.id);
+        if (effect.random) {
+          const hand = [...p.zones.hand];
+          chosen = [];
+          while (chosen.length < effect.count && hand.length > 0) {
+            const r = nextRandom(g.rngState);
+            g.rngState = r.state;
+            chosen.push(hand.splice(Math.floor(r.value * hand.length), 1)[0]!);
+          }
+        } else if (chosen.length === 0 && p.zones.hand.length <= effect.count) chosen = [...p.zones.hand];
+        if (chosen.length === 0) continue;
+        const names = chosen.map((id) => cardName(g, g.cards[id]!));
+        for (const id of chosen) discardCard(g, id);
+        state.paid = true;
+        log(g, null, `${p.name} défausse ${names.join(", ")}${effect.random ? " (au hasard)" : ""}.`);
+      }
       break;
     }
     case "discardChoose": {

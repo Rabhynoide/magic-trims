@@ -558,8 +558,13 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
   const disturb = disturbCost(data);
   if (disturb) items.push({ label: `Lancer ${name} en perturbation ${disturb}`, onClick: cast("disturb", 1) });
-  if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(data.faces?.[0]?.oracleText ?? data.oracleText)) {
+  const gyText = data.faces?.[0]?.oracleText ?? data.oracleText;
+  if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(gyText)) {
     items.push({ label: `Lancer ${name} depuis le cimetière (défausser une carte)`, onClick: cast("discard", 0) });
+  } else if (/^Jump-start\b/m.test(gyText)) {
+    items.push({ label: `Lancer ${name} avec saut (jump-start : défausser une carte)`, onClick: cast("discard", 0) });
+  } else if (/^Retrace\b/m.test(gyText)) {
+    items.push({ label: `Lancer ${name} avec retracer (défausser une carte de terrain)`, onClick: cast("discard", 0) });
   }
   const printedEscape = escapeCost(data, 0);
   const escape = printedEscape ? null : escapeGranted(state, view.viewerId);

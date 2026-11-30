@@ -271,6 +271,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile the top card of your library face down$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1, faceDown: true }];
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
+  // Défausse imposée à d'autres joueurs (701.9b : chacun choisit, sauf « at random »).
+  if ((m = new RegExp(`^(target player|target opponent|each opponent|each player|each other player|that player) discards? ${NUM} cards?( at random)?$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "each opponent" || w === "each other player" ? "opponents" : w === "each player" ? "all" : w === "that player" ? "event" : { target: target(playerTarget(m[1]!)) };
+    return [{ type: "discardPlayers", who, count: amount(m[2]!) as number, ...(m[3] ? { random: true } : {}) }];
+  }
   // « Mill three cards. » : c'est vous qui meulez.
   if ((m = new RegExp(`^mill ${NUM} cards?$`, "i").exec(s))) return [{ type: "mill", who: "you", count: amount(m[1]!) }];
   if ((m = new RegExp(`^(target player|each opponent|you) mills? ${NUM} cards?$`, "i").exec(s))) {
