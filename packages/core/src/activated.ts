@@ -25,6 +25,8 @@ export interface ActivationCost {
   exileSelf?: boolean;
   /** « Exile this card from your graveyard » (T'Chaka) : la capacité s'active depuis le cimetière. */
   fromGraveyard?: boolean;
+  /** « Exile this card from your hand » (Elvish Spirit Guide) : la capacité s'active depuis la main. */
+  fromHand?: boolean;
   /** Des cartes de son cimetière à exiler (Kethis : « Exile two legendary cards from your graveyard »), choisies à l'activation. */
   exileFromGraveyard?: { count: number; filter: GraveyardFilter };
   /** Un autre permanent à sacrifier (« Sacrifice a creature »), choisi à l'activation. */
@@ -120,6 +122,11 @@ export function parseActivationCost(text: string): ActivationCost | null {
       cost.fromGraveyard = true;
     }
     else if (/^discard (?:this card|~)$/i.test(part)) cost.discardSelf = true;
+    // Elvish Spirit Guide : « Exile this card from your hand: Add {G}. »
+    else if (/^exile (?:this card|~) from your hand$/i.test(part)) {
+      cost.exileSelf = true;
+      cost.fromHand = true;
+    }
     else if ((m = /^exile (a|an|one|two|three|four|five|\d+) (legendary )?((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery) )?cards? from your graveyard$/i.exec(part))) {
       const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
       const count = words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
@@ -323,7 +330,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   }
   const effects = parseSpellEffects(body, "~");
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf") ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && effects.targets.length === 0;
   return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
 }

@@ -100,8 +100,10 @@ export type GameAction =
       alternative?: boolean;
       /** Lancer pour son coût d'évocation : `true` celui de la carte, `"granted"` celui donné par un permanent (Ashling). */
       evoke?: boolean | "granted";
-      /** Évocation « Exile a green card from your hand » : la carte exilée. */
+      /** Évocation « Exile a green card from your hand », Force of Vigor (coût alternatif) : la carte de la main exilée. */
       evokeExile?: CardInstanceId;
+      /** Invigorate : l'adversaire qui gagne les PV du coût alternatif (« you may have an opponent gain 3 life »). */
+      lifeOpponent?: PlayerId;
       /** « As ~ enters, choose a creature type » : le type choisi (Herald's Horn, Morophon). */
       chosenType?: string;
       /** Bataille : l'adversaire choisi pour la protéger (« choose an opponent to protect it »). */
