@@ -765,7 +765,7 @@ type EffectBase =
    * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
    * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
    */
-  | { type: "search"; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean }
+  | { type: "search"; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean }
   /** `ifLibrarySearched` : Finale of Devastation, « If you search your library this way, shuffle » (pas de mélange si la carte vient du cimetière). */
   | { type: "shuffle"; who?: Who; ifLibrarySearched?: boolean }
   /** « Target opponent reveals their hand. » */

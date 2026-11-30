@@ -1032,6 +1032,21 @@
     ]
   },
   {
+    "name": "Muddle the Mixture",
+    "typeLine": "Instant",
+    "oracleText": "Counter target instant or sorcery spell.\nTransmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)",
+    "manaCost": "{U}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Transmute"
+    ]
+  },
+  {
     "name": "Nettlecyst",
     "typeLine": "Artifact — Equipment",
     "oracleText": "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)\nEquipped creature gets +1/+1 for each artifact and/or enchantment you control.\nEquip {2}",

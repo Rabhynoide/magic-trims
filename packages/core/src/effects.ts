@@ -554,6 +554,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       });
       continue;
     }
+    // Transmutation : « Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. »
+    if (/^search your library for a card with the same mana value as ~, reveal it, put it into your hand$/i.test(s)) {
+      result.effects.push({ type: "search", types: [], to: "hand", reveal: true, mv: { cmp: "eq", amount: 0, ofSource: true } });
+      continue;
+    }
     // Eldritch Evolution : « Search your library for a creature card with mana value X or less, where X is 2 plus the sacrificed creature's mana value. Put that card onto the battlefield, then shuffle. »
     if (
       (m = /^search your library for an? (creature|artifact|enchantment|permanent) card with mana value X or less, where X is (.+)$/i.exec(s)) &&

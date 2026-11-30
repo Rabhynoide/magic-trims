@@ -4431,7 +4431,10 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const isLegendary = (id: CardInstanceId) => /\bLegendary\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
       const mv = effect.mv;
       const self = card.ability ? g.cards[card.ability.sourceId] : undefined;
-      const bound = mv
+      const sourceCard = card.ability ? g.cards[card.ability.sourceId] : card;
+      const bound = mv?.ofSource
+        ? (sourceCard ? (g.cardData[sourceCard.cardId]?.manaValue ?? 0) : 0)
+        : mv
         ? resolveAmount(mv.amount, card.xValue ?? 0, 0, {
             quantity: (q) =>
               "of" in q && q.of === "self" && self?.zone === "battlefield"
@@ -4444,7 +4447,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const mvOk = (id: CardInstanceId) => {
         if (!mv) return true;
         const v = g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0;
-        return mv.cmp === "lt" ? v < bound : v <= bound;
+        return mv.cmp === "lt" ? v < bound : mv.cmp === "eq" ? v === bound : v <= bound;
       };
       // Praetor's Grasp : on cherche dans la bibliothèque d'un joueur ciblé (le lanceur choisit).
       const libraryOwner = effect.libraryOf !== undefined && legal[effect.libraryOf] && targets[effect.libraryOf]?.kind === "player" ? g.players[targets[effect.libraryOf]!.id] : undefined;
@@ -4463,7 +4466,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (effect.alsoGraveyard && !libraryOwner) options.push(...searcher.zones.graveyard.filter(fits));
       const what = [
         effect.basic ? "terrain de base" : [effect.legendary ? "légendaire" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
-        mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : "au plus"} ${bound}` : "",
+        mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : "au plus"} ${bound}` : "",
       ]
         .filter(Boolean)
         .join(", ");

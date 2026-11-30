@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import { hasKeyword } from "../src/combat.js";
 import { newTestGame } from "./helpers.js";
-import { act, inHand, mana, real, refuse, resolveAll, toMain } from "./argentum-helpers.js";
+import { act, inHand, inLibrary, mana, pending, real, refuse, resolveAll, toMain } from "./argentum-helpers.js";
+import { fakeCard } from "./helpers.js";
+import { abilitiesOf } from "../src/triggers.js";
 
 describe("Coûts alternatifs de mot-clé : précipitation, blitz, spectacle, déferlement (lot 6 argentum)", () => {
   it("les cartes sont gérées", () => {
@@ -60,5 +62,26 @@ describe("Coûts alternatifs de mot-clé : précipitation, blitz, spectacle, dé
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: crush, castAlt: "surge" }));
     const octopus = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken);
     expect(octopus.length).toBe(1);
+  });
+});
+
+describe("Transmutation (lot 6 argentum)", () => {
+  it("Muddle the Mixture : depuis la main, cherche une carte de même valeur de mana", () => {
+    expect(cardSupport(real("Muddle the Mixture"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let muddle: string, two: string, three: string;
+    [g, muddle] = inHand(g, "p1", real("Muddle the Mixture"));
+    [g, two] = inLibrary(g, "p1", fakeCard("Deux", { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2 }), 5);
+    [g, three] = inLibrary(g, "p1", fakeCard("Trois", { typeLine: "Creature — Bear", manaCost: "{2}{G}", manaValue: 3 }), 6);
+    g = mana(g, "p1", "UUU");
+    const index = abilitiesOf(g.cardData[g.cards[muddle]!.cardId]!, 0).activated.findIndex((a) => /Search your library/.test(a.text));
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: muddle, index }));
+    expect(g.cards[muddle]!.zone).toBe("graveyard");
+    const id = pending(g)!;
+    const options = g.cards[id]!.cardChoice!.options;
+    expect(options).toContain(two);
+    expect(options).not.toContain(three);
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: id, cardIds: [two] }));
+    expect(g.cards[two]!.zone).toBe("hand");
   });
 });

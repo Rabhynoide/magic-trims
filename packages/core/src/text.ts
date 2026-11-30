@@ -112,6 +112,10 @@ export function keywordReminderLines(line: string): string[] | null {
     const k = n(m[1]!);
     return [`When this creature dies, create ${k === 1 ? "a" : words(k)} 1/1 white and black Spirit creature token${k === 1 ? "" : "s"} with flying.`];
   }
+  // Transmutation (702.53a) : capacité activée depuis la main.
+  if ((m = /^transmute ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Activate only as a sorcery.`];
+  }
   if (/^living weapon$/i.test(l)) return ["When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it."];
   if ((m = /^vanishing (\d+)$/i.exec(l))) {
     return [`This permanent enters with ${counters(n(m[1]!), "time")} on it.`, "At the beginning of your upkeep, remove a time counter from this permanent.", "When the last time counter is removed from this permanent, sacrifice this permanent."];
