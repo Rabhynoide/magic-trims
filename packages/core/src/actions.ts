@@ -116,6 +116,8 @@ export type GameAction =
       kickCount?: number;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
+      /** Fouille (delve, 702.66) : les cartes de son cimetière exilées pour payer {1} chacune du coût générique. */
+      delve?: CardInstanceId[];
       /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
       convoke?: CardInstanceId[];
       /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */

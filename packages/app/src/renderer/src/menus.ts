@@ -745,6 +745,21 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
               }
             }
           }
+          // Fouille (delve) : les cartes de son cimetière exilées pour payer {1} chacune.
+          const delve: string[] = [];
+          if (view.settings.enforceRules && /^Delve\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+            const mine = (view.players[view.viewerId]?.zones.graveyard ?? []).filter((c) => c.instanceId !== id).length;
+            if (mine > 0) {
+              const value = await ui.ask(`Fouille : combien de cartes de ton cimetière exiler (0 à ${mine}) ?`, "0", "number");
+              if (value === null) return;
+              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              while (delve.length < n) {
+                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `carte de ton cimetière à exiler (${delve.length + 1}/${n})`, graveyard: { types: [], whose: "you" }, choice: true }]);
+                if (!chosen) return;
+                if (chosen[0]!.id !== id && !delve.includes(chosen[0]!.id)) delve.push(chosen[0]!.id);
+              }
+            }
+          }
           // Convoke : les créatures engagées pour payer {1} ou un mana de leur couleur.
           const convoke: string[] = [];
           if (view.settings.enforceRules && /^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText)) {
@@ -787,6 +802,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(protector ? { protector } : {}),
             ...(modes ? { modes } : {}),
             ...(improvise.length > 0 ? { improvise } : {}),
+            ...(delve.length > 0 ? { delve } : {}),
             ...(convoke.length > 0 ? { convoke } : {}),
           };
           const payWith = await chooseManaSources(view, `Payer ${f.name}`, castAction, id);

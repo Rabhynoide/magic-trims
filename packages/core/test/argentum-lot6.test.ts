@@ -87,4 +87,20 @@ describe("Capacités depuis le cimetière et d'épuisement (lot 6 argentum)", ()
     expect(g.players.p2!.life).toBe(38);
     expect(g.cards[touch]!.zone).toBe("graveyard");
   });
+
+  it("Fouille : chaque carte exilée du cimetière paie {1} (Treasure Cruise)", () => {
+    expect(cardSupport(real("Treasure Cruise"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let cruise: string;
+    [g, cruise] = inHand(g, "p1", real("Treasure Cruise"));
+    const dead = g.players.p1!.zones.hand.filter((id) => id !== cruise).slice(0, 5);
+    for (const id of dead) g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard", force: true });
+    g = mana(g, "p1", "UUU");
+    // Une carte qui n'est pas dans le cimetière : refusé.
+    expect(refuse(g, "p1", { type: "castSpell", cardId: cruise, delve: [...dead, g.players.p1!.zones.library[0]!] })).toMatch(/Fouille/);
+    const hand = g.players.p1!.zones.hand.length;
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: cruise, delve: dead }));
+    for (const id of dead) expect(g.cards[id]!.zone).toBe("exile");
+    expect(g.players.p1!.zones.hand.length).toBe(hand - 1 + 3);
+  });
 });

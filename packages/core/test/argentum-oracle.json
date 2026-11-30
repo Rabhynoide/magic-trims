@@ -1552,6 +1552,21 @@
     ]
   },
   {
+    "name": "Treasure Cruise",
+    "typeLine": "Sorcery",
+    "oracleText": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)\nDraw three cards.",
+    "manaCost": "{7}{U}",
+    "manaValue": 8.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Delve"
+    ]
+  },
+  {
     "name": "Treetop Sentries",
     "typeLine": "Creature — Squirrel Archer",
     "oracleText": "Reach\nWhen this creature enters, you may forage. If you do, draw a card. (To forage, exile three cards from your graveyard or sacrifice a Food.)",

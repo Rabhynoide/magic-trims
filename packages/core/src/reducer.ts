@@ -697,7 +697,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, kickCount, bargain, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, bargain, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -897,6 +897,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const improvised = improviseCards(g, actor, card, faceData?.oracleText ?? data.oracleText, improvise ?? [], paidCost, xValue);
     for (const c of improvised) tapCard(g, c);
     if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
+    // Fouille (702.66a) : chaque carte exilée de son cimetière paie {1} du coût générique.
+    const delved = delveCards(g, actor, card, faceData?.oracleText ?? data.oracleText, delve ?? [], paidCost, xValue, tax - reduction - improvised.length);
     // Convoke : chaque créature engagée paie {1} ou un mana de sa couleur.
     const convoked = convokeCards(g, actor, card, faceData?.oracleText ?? data.oracleText, convoke ?? [], paidCost, xValue);
     paidCost = convoked.cost;
@@ -913,8 +915,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const escaped = gyCast?.escapeN ? escapeCards(g, actor, card, escapeExile ?? [], gyCast.escapeN) : [];
     // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
     const payableCost = permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - convoked.generic, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
     if (lifeX > 0) payLife(g, actor, lifeX);
+    for (const c of delved) moveCardTo(g, c.instanceId, "exile", "top");
+    if (delved.length > 0) log(g, actor.id, `${actor.name} exile ${delved.map((c) => cardName(g, c)).join(", ")} de son cimetière (fouille).`);
     if (topLife > 0) {
       payLife(g, actor, topLife);
       log(g, actor.id, `${actor.name} paie ${topLife} PV (valeur de mana de ${name}) à la place du coût de mana.`);
@@ -6516,6 +6520,20 @@ function improviseCards(g: GameState, actor: PlayerState, spell: CardInstance, o
   }
   const generic = [...cost.matchAll(/\{(\d+)\}/g)].reduce((n, m) => n + parseInt(m[1]!, 10), 0) + x * (cost.match(/\{X\}/g)?.length ?? 0);
   if (cards.length > generic) throw new ActionError(`Improvise : seulement ${generic} mana générique à payer.`);
+  return cards;
+}
+
+/** Fouille (702.66a) : les cartes du cimetière exilées, chacune payant {1} du coût générique (taxes comprises). */
+function delveCards(g: GameState, actor: PlayerState, spell: CardInstance, oracleText: string, ids: CardInstanceId[], cost: string, x: number, extraGeneric: number): CardInstance[] {
+  if (ids.length === 0) return [];
+  const name = cardName(g, spell);
+  if (!/^Delve\b/m.test(oracleText)) throw new ActionError(`${name} n'a pas la fouille.`);
+  const cards = [...new Set(ids)].map((id) => getCard(g, id));
+  for (const c of cards) {
+    if (c.zone !== "graveyard" || c.ownerId !== actor.id || c.instanceId === spell.instanceId) throw new ActionError("Fouille : il faut exiler des cartes de ton cimetière.");
+  }
+  const generic = [...cost.matchAll(/\{(\d+)\}/g)].reduce((n, m) => n + parseInt(m[1]!, 10), 0) + x * (cost.match(/\{X\}/g)?.length ?? 0) + Math.max(0, extraGeneric);
+  if (cards.length > generic) throw new ActionError(`Fouille : seulement ${generic} mana générique à payer.`);
   return cards;
 }
 
