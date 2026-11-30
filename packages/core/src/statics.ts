@@ -505,7 +505,7 @@ function parseAnthem(line: string): StaticAbility | null {
 }
 
 function parseAnthemBase(l: string): StaticAbility | null {
-  const m = /^(.+? (?:you control|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type)?|you) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
+  const m = /^(.+? (?:you control|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
   if (!m) return null;
   const parts = m[1]!.split(/,\s*and\s+|,\s*|\s+and\s+/).filter(Boolean);
   const filters: PermFilter[] = [];

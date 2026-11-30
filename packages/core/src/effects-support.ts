@@ -73,7 +73,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
   if (/^Disguise\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Déguisement", status: "auto" };
   const abilities = parsePermanentAbilities(line, name, typeLine);
-  if (/^\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
+  if (/^\{T\}(?:, Pay \d+ life)?: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Reflecting Pool : le mana dépend de ce que les terrains du joueur pourraient produire.
   if (/^\{T\}: Add one mana of any (?:type|color) that a land (?:you control|an opponent controls) could produce\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };

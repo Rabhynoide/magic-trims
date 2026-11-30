@@ -121,9 +121,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^attach ~ to (?:it|that creature)$/i.test(s) && lastTarget() < 0) return [{ type: "attachEvent" }];
   // Seize the Day : « Untap target creature. »
   // Saryth : « Untap another target creature or land you control. » (pas la source).
-  if ((m = /^untap (another )?target (.+)$/i.exec(s))) {
+  // Tyvar, Jubilant Brawler : « Untap up to one target creature. » (cible facultative).
+  if ((m = /^untap (another |up to one )?target (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);
-    if (filter) return [{ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) }];
+    const upTo = /^up to one/i.test(m[1] ?? "");
+    if (filter) return [{ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] && !upTo ? { another: true } : {}), ...(upTo ? { upTo: true } : {}) }) }];
   }
   // Dispatch : « Tap target creature. … exile that creature. » (la cible déjà choisie).
   if ((m = /^tap target (.+)$/i.exec(s))) {

@@ -291,12 +291,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (m[1]) result.alternativeNotYourTurn = true;
       continue;
     }
-    if ((m = /^if you control an? (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[1]!)) {
-      const base = parsePermanentFilter(m[1]!);
+    // Dwynen's Elite : « if you control another Elf, create … » (sans compter la source).
+    if ((m = /^if you control (an?|another) (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[2]!)) {
+      const base = parsePermanentFilter(m[2]!);
       const filter = base && !base.controller ? { ...base, controller: "you" as const } : null;
       if (filter) {
-        pendingIf = { from: result.effects.length, cond: { filter, atLeast: 1 } };
-        s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+        pendingIf = { from: result.effects.length, cond: { filter, atLeast: 1, ...(/^another$/i.test(m[1]!) ? { another: true } : {}) } };
+        s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
       }
     }
     // « If you control eight or more lands, draw a card. »
@@ -386,8 +387,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Vampiric Tutor, Imperial Seal : « Search your library for a card, then shuffle and put that card on top. »
     // Worldly Tutor : « Search your library for a creature card, reveal it, then shuffle and put the card on top. »
+    // Elvish Harbinger : « you may search your library for an Elf card, reveal it, then shuffle and put that card on top » (sous-type).
     if (
-      (m = /^search your library for an? ((?:land|creature|artifact|enchantment|instant|sorcery|planeswalker) )?card(, reveal it)?$/i.exec(s)) &&
+      (m = /^search your library for an? ((?!(?:basic|nonland|nonbasic|legendary|nonlegendary)\b)[a-z]+ )?card(, reveal it)?$/i.exec(s)) &&
       /^shuffle and put (?:that|the) card on top\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
     ) {
       result.effects.push({ type: "search", types: m[1] ? [m[1].trim().toLowerCase()] : [], to: "libraryTop", reveal: !!m[2] });
@@ -1060,7 +1062,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Overwhelming Stampede : « Until end of turn, creatures you control gain trample and get +X/+X, where X is the greatest power among creatures you control. »
-    if ((m = /^until end of turn, (creatures you control) gain ([a-z ]+?) and get \+X\/\+X, where X is (.+)$/i.exec(s))) {
+    // Craterhoof Behemoth : « creatures you control gain trample and get +X/+X until end of turn, where X is the number of creatures you control. »
+    if ((m = /^(?:until end of turn, )?(creatures you control) gain ([a-z ]+?) and get \+X\/\+X(?: until end of turn)?, where X is (.+)$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
       const q = quantityOf(m[3]!, -1);
       if (filter && q) {
