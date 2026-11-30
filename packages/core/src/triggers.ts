@@ -718,6 +718,40 @@ export function parseWard(part: string): Unless | null {
 function parseTriggerBody(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payLife?: number; unless?: Unless } | null {
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const bare = text.replace(/\.$/, "");
+  // 603.12 : « [You may] sacrifice X. When you do, … » : la capacité réflexe n'existe que si le sacrifice a eu lieu (Ace, Grist, Heart-Piercer Manticore, terrains à cycle).
+  const sacReflexive = /^(you may )?sacrifice (~|it|this (?:land|creature|artifact|permanent|enchantment)|another (.+?)|an? (.+?))\. When you do, (.+)$/i.exec(bare);
+  if (sacReflexive) {
+    const self = /^(~|it|this )/i.test(sacReflexive[2]!);
+    const filterText = (sacReflexive[3] ?? sacReflexive[4])?.trim();
+    const filter = self ? null : filterText ? parsePermanentFilterText(filterText) : null;
+    if (self || filter) {
+      const body = parseSpellEffects(cap(sacReflexive[5]!.replace(/\bthat creature's (power|toughness)\b/gi, "the sacrificed creature's $1")), "~");
+      return {
+        effects: {
+          targets: [],
+          effects: [
+            self ? { type: "sacrificeSelf" } : { type: "sacrifice", filter: filter!, another: !!sacReflexive[3] },
+            { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, unknown: [] } },
+          ],
+          unknown: body.unknown,
+        },
+        optional: !!sacReflexive[1],
+      };
+    }
+  }
+  // « you may discard a card. When you do, … » (Armix) : défausse, puis capacité réflexe.
+  const discardReflexive = /^you may discard (?:a|one) card\. When you do, (.+)$/i.exec(bare);
+  if (discardReflexive) {
+    const body = parseSpellEffects(cap(discardReflexive[1]!), "~");
+    return {
+      effects: {
+        targets: [],
+        effects: [{ type: "discardChoose", count: 1 }, { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, unknown: [] } }],
+        unknown: body.unknown,
+      },
+      optional: true,
+    };
+  }
   // Rhystic Study : « you may draw a card unless that player pays {1} ».
   const unlessMay = /^you may (.+) unless that player pays ((?:\{[^}]+\})+)$/i.exec(bare);
   if (unlessMay) return { effects: parseSpellEffects(cap(unlessMay[1]!), "~"), optional: true, unless: { payer: "event", mana: unlessMay[2]! } };

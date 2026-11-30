@@ -553,6 +553,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "shuffle", ...(last?.type === "search" && last.who ? { who: last.who } : {}) });
       continue;
     }
+    // Brokers Hideout et les terrains du même cycle : « …, then shuffle and you gain 1 life. »
+    if ((m = /^shuffle and you gain (\d+) life$/i.exec(s)) && result.effects.at(-1)?.type === "search") {
+      const last = result.effects.at(-1) as { who?: Who };
+      result.effects.push({ type: "shuffle", ...(last.who ? { who: last.who } : {}) }, { type: "life", who: "you", amount: parseInt(m[1]!, 10) });
+      continue;
+    }
     if ((m = /^(target opponent|target player|each opponent) reveals (?:their|his or her) hand$/i.exec(s))) {
       const who: Who = /each/i.test(m[1]!) ? "opponents" : { target: target(playerTarget(m[1]!)) };
       result.effects.push({ type: "revealHand", who });

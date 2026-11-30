@@ -48,6 +48,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "discardChoose": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
       for (const id of chosen) discardCard(g, id);
+      if (chosen.length > 0) state.paid = true;
       if (chosen.length > 0) log(g, null, `${caster.name} défausse ${plural(chosen.length, "carte")}.`);
       if (effect.thenDraw && chosen.length > 0) drawCards(g, caster, effect.thenDraw);
       break;
