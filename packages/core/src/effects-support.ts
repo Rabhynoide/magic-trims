@@ -54,6 +54,26 @@ const DECKBUILDING_LINES: [RegExp, string][] = [
   [/^.+ can be your commander\.?$/i, "Peut être votre commandant"],
 ];
 
+/**
+ * Coût supplémentaire imprimé d'un permanent (601.2b) : « As an additional cost to cast this spell, sacrifice a creature. »,
+ * « …, discard a card. », « …, tap an untapped Vampire you control. ». Les sorts instantanés et les rituels passent par `parseSpellEffects`.
+ */
+export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnType<typeof parsePermanentFilter>; tapCost?: ReturnType<typeof parsePermanentFilter>; discard?: number } | null {
+  const out: { sacrifice?: NonNullable<ReturnType<typeof parsePermanentFilter>>; tapCost?: NonNullable<ReturnType<typeof parsePermanentFilter>>; discard?: number } = {};
+  for (const raw of oracleText.split("\n")) {
+    const line = raw.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
+    let m: RegExpExecArray | null;
+    if ((m = /^as an additional cost to cast this spell, sacrifice (?:a|an) (.+)$/i.exec(line)) && !/ or /.test(m[1]!)) {
+      const f = parsePermanentFilter(m[1]!);
+      if (f) out.sacrifice = { ...f, controller: "you" };
+    } else if ((m = /^as an additional cost to cast this spell, tap an untapped (.+)$/i.exec(line))) {
+      const f = parsePermanentFilter(m[1]!);
+      if (f) out.tapCost = { ...f, controller: "you" };
+    } else if (/^as an additional cost to cast this spell, discard a card$/i.test(line)) out.discard = 1;
+  }
+  return out.sacrifice || out.tapCost || out.discard ? out : null;
+}
+
 function permanentLineStatus(line: string, typeLine: string, name: string): LineStatus {
   for (const [re, title] of DECKBUILDING_LINES) if (re.test(line)) return { title, status: "auto" };
   // Rétrospective, perturbation : lancées depuis le cimetière par `castSpell` (`graveyardCast`).
@@ -66,6 +86,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   }
   if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
+  if (/^as an additional cost to cast this spell,/i.test(line) && printedAdditionalCost(line)) return { title: "Coût supplémentaire", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Multikicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Multikicker", status: "auto" };
   // Kicker à coût autre que du mana : lu par `kickerInfo` (le filtre doit être compris).
