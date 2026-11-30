@@ -125,7 +125,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; counter: string; count: number | "X"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" }
+  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -600,6 +600,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: m[2]!.toLowerCase(), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
+  }
+  // Multikicker (Batroc, Everflowing Chalice, Joraga Warcaller) : « ~ enters with a +1/+1 counter on it for each time it was kicked. »
+  if ((m = /^~ enters with (?:a|an|one) (\+1\/\+1|-1\/-1|charge|time|fade|level|shield|stun|oil|ice|quest) counter on (?:it|him|her|them) for each time (?:it|he|she|~) was kicked$/i.exec(l))) {
+    return { kind: "entersWithCounters", counter: m[1]!.toLowerCase(), count: "kicks" };
   }
   // Untamed Kavu : « If ~ was kicked, it enters with three +1/+1 counters on it. »
   if ((m = /^if ~ was kicked, it enters with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1|-1\/-1) counters? on it$/i.exec(l))) {
@@ -1238,7 +1242,7 @@ export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X"; condition?: "kicked" | "revolt" }[] {
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" }[] {
   return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.condition ? { condition: s.condition } : {}) }] : []));
 }
 
@@ -1287,10 +1291,35 @@ export function suspendInfo(data: CardData | undefined, faceIndex = 0): { count:
   return m ? { count: parseInt(m[1]!, 10), cost: m[2]! } : null;
 }
 
-/** Le coût de kicker (« Kicker {3} »), ou `null`. Le kicker à coût autre que du mana n'est pas lu. */
+/** Le coût de kicker en mana (« Kicker {3} »), ou `null`. Voir `kickerInfo` pour le multikicker et les coûts autres que du mana. */
 export function kickerCost(data: CardData | undefined, faceIndex = 0): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   return /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text)?.[1] ?? null;
+}
+
+/**
+ * Le kicker d'une carte (702.33) : un coût en mana (« Kicker {2} »), répétable (« Multikicker {B} », 702.33c), ou un coût
+ * autre que du mana (« Kicker—Sacrifice a creature », « Kicker—Tap an untapped Vampire you control »).
+ */
+export interface KickerInfo {
+  /** Coût en mana à payer chaque fois. */
+  mana?: string;
+  /** Multikicker : le coût peut être payé autant de fois que le joueur le veut. */
+  multi?: boolean;
+  /** « Kicker—Sacrifice a creature » : le filtre (texte) du permanent à sacrifier. */
+  sacrifice?: string;
+  /** « Kicker—Tap an untapped Vampire you control » : le filtre (texte) du permanent à engager. */
+  tap?: string;
+}
+
+export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInfo | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  let m: RegExpExecArray | null;
+  if ((m = /^Multikicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true };
+  if ((m = /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]! };
+  if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
+  if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
+  return null;
 }
 
 /** « Flashback {2}{R} » (702.34) : le coût pour lancer la carte depuis le cimetière, ou `null`. */

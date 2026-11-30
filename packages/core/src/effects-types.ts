@@ -211,6 +211,8 @@ export type Quantity =
   | { sacrificed: "power" | "toughness" | "manaValue" }
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
   | { counters: string }
+  /** Multikicker (702.33c) : « for each time it was kicked » : le nombre de fois que le kicker de la source a été payé (0 sinon). */
+  | { kicks: true }
   /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
   | { chosenTypeOf: number }
   /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
@@ -241,6 +243,8 @@ export type Effect = EffectBase & {
   ifMainPhase?: boolean;
   /** Vines of Vastwood : « If ~ was kicked, … » (le sort a été lancé avec son kicker). */
   ifKicked?: boolean;
+  /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
+  ifNotKicked?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
