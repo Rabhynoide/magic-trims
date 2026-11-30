@@ -73,6 +73,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }) } }];
   }
   if (/^flip a coin$/i.test(s)) return [{ type: "flipCoin" }];
+  // Vote (701.38) : « starting with you, each player votes for grace or condemnation » (options en mots, pas des objets).
+  if ((m = /^starting with you, each player votes for (.+)$/i.exec(s))) {
+    const options = m[1]!.split(/, or |, | or /i).map((o) => o.trim().toLowerCase());
+    if (options.length >= 2 && options.every((o) => /^[a-z' ]+$/.test(o) && !/^(?:an?|up to|one|each|another)\b/.test(o))) return [{ type: "vote", options }];
+  }
   if ((m = /^(you may )?clash with an opponent$/i.exec(s))) return [{ type: "clash", ...(m[1] ? { optional: true } : {}) }];
   if ((m = /^roll a d(\d+)$/i.exec(s))) return [{ type: "rollDie", sides: parseInt(m[1]!, 10) }];
   // Peupler (701.30) : Rootborn Defenses.

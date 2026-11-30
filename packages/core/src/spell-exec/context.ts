@@ -15,6 +15,8 @@ export interface EffectState {
   dieRoll?: number;
   /** Affrontement : le dernier a-t-il été gagné ? */
   clashWon?: boolean;
+  /** Vote : le nombre de votes de chaque option. */
+  votes?: Record<string, number>;
   // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
   exiledThisWay: CardInstanceId[];
   // Finale of Devastation : la carte trouvée vient du cimetière (pas de mélange « if you search your library this way »).
@@ -86,6 +88,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       devotion: a === "devotion" || a === "-devotion" ? devotion() : 0,
       count: (filter, all) => (all ? allMatching(filter) : controlledMatching(filter)).length,
       quantity: (q) => {
+        if ("votes" in q) return state.votes?.[q.votes] ?? 0;
         if ("counters" in q) return self?.counters[q.counters] ?? 0;
         if ("kicks" in q) return self?.kickCount ?? (self?.kicked ? 1 : 0);
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;

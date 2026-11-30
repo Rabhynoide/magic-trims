@@ -3187,6 +3187,15 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
     }
     if (effect.ifKicked && !source.kicked) continue;
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
+    if (effect.ifVote) {
+      const votes = c.state.votes ?? {};
+      const mine = votes[effect.ifVote.option] ?? 0;
+      const best = Math.max(0, ...Object.values(votes));
+      const others = Object.entries(votes).filter(([o]) => o !== effect.ifVote!.option);
+      const most = others.every(([, n]) => n < mine);
+      const tied = Object.values(votes).filter((n) => n === best).length > 1;
+      if (!most && !(effect.ifVote.tie && tied)) continue;
+    }
     if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) continue;
     if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
     if (effect.ifNotKicked && source.kicked) continue;
@@ -3281,6 +3290,16 @@ export function actingPermanent(g: GameState, card: CardInstance, on: "self" | "
 const clashOpponentKey = (index: number) => -(22000 + index);
 export const clashResultKey = (index: number) => -(23000 + index);
 const clashBottomKey = (index: number, seat: number) => -(24000 + index * 10 + seat);
+/** Vote : le choix du votant de rang `seat` (en partant du contrôleur, dans l'ordre du tour). */
+export const voteKey = (index: number, seat: number) => -(25000 + index * 10 + seat);
+/** Préfixe des options de choix qui sont des mots (options d'un vote). */
+export const WORD_OPTION = "choix:";
+/** Les votants : en partant du contrôleur (« starting with you »), dans l'ordre du tour. */
+export function votersFrom(g: GameState, controllerId: PlayerId): PlayerState[] {
+  const start = Math.max(0, g.turnOrder.indexOf(controllerId));
+  return [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)].map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+}
+
 /** Rang d'un joueur dans l'ordre APNAP (le joueur actif d'abord, puis dans l'ordre du tour). */
 function apnapRank(g: GameState, id: PlayerId): number {
   const n = g.turnOrder.length;
@@ -3569,6 +3588,18 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       return true;
     }
     // Affrontement : choix de l'adversaire, révélation, puis chacun (ordre APNAP) choisit dessus ou dessous ; les cartes bougent ensuite.
+    // Vote (701.38) : chacun vote à son tour, en partant du contrôleur ; les votes sont publics.
+    if (effect.type === "vote") {
+      if (card.choices?.[index]) continue;
+      for (const [seat, p] of votersFrom(g, controller.id).entries()) {
+        const key = voteKey(index, seat);
+        if (card.choices?.[key]) continue;
+        card.cardChoice = { index: key, options: effect.options.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: `${p.name}, vote : ${effect.options.join(" ou ")}`, playerId: p.id };
+        return true;
+      }
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
+    }
     if (effect.type === "clash") {
       if (card.choices?.[index]) continue;
       // Les effets qui précèdent et touchent la bibliothèque (Research the Deep : « Draw a card. Clash… ») ont lieu avant la révélation.

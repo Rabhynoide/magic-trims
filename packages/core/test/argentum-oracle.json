@@ -58,6 +58,21 @@
     ]
   },
   {
+    "name": "Bite of the Black Rose",
+    "typeLine": "Sorcery",
+    "oracleText": "Will of the council — Starting with you, each player votes for sickness or psychosis. If sickness gets more votes, creatures your opponents control get -2/-2 until end of turn. If psychosis gets more votes or the vote is tied, each opponent discards two cards.",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Will of the council"
+    ]
+  },
+  {
     "name": "Broken Ambitions",
     "typeLine": "Instant",
     "oracleText": "Counter target spell unless its controller pays {X}. Clash with an opponent. If you win, that spell's controller mills four cards. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
@@ -99,6 +114,21 @@
     ],
     "keywords": [
       "Bolster"
+    ]
+  },
+  {
+    "name": "Capital Punishment",
+    "typeLine": "Sorcery",
+    "oracleText": "Council's dilemma — Starting with you, each player votes for death or taxes. Each opponent sacrifices a creature of their choice for each death vote and discards a card for each taxes vote.",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Council's dilemma"
     ]
   },
   {
@@ -156,6 +186,19 @@
     "colors": [],
     "keywords": [
       "Discover"
+    ]
+  },
+  {
+    "name": "Coercive Portal",
+    "typeLine": "Artifact",
+    "oracleText": "Will of the council — At the beginning of your upkeep, starting with you, each player votes for carnage or homage. If carnage gets more votes, sacrifice this artifact and destroy all nonland permanents. If homage gets more votes or the vote is tied, draw a card.",
+    "manaCost": "{4}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Will of the council"
     ]
   },
   {
@@ -265,6 +308,21 @@
     ]
   },
   {
+    "name": "Emissary Green",
+    "typeLine": "Legendary Creature — Human Advisor",
+    "oracleText": "Whenever Emissary Green attacks, starting with you, each player votes for profit or security. You create a number of Treasure tokens equal to twice the number of profit votes. Put a number of +1/+1 counters on each creature you control equal to the number of security votes.",
+    "manaCost": "{4}{G}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Treasure"
+    ]
+  },
+  {
     "name": "Enter the Unknown",
     "typeLine": "Sorcery",
     "oracleText": "Target creature you control explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on the creature, then put the card back or put it into your graveyard.)\nYou may play an additional land this turn.",
@@ -368,6 +426,22 @@
     "keywords": [
       "Suspect",
       "Haste"
+    ]
+  },
+  {
+    "name": "Galadriel, Elven-Queen",
+    "typeLine": "Legendary Creature — Elf Noble",
+    "oracleText": "Will of the council — At the beginning of combat on your turn, if another Elf entered the battlefield under your control this turn, starting with you, each player votes for dominion or guidance. If dominion gets more votes, the Ring tempts you, then you put a +1/+1 counter on your Ring-bearer. If guidance gets more votes or the vote is tied, draw a card.",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "5",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "keywords": [
+      "Will of the council"
     ]
   },
   {
@@ -491,6 +565,21 @@
     ]
   },
   {
+    "name": "Lieutenants of the Guard",
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "Council's dilemma — When this creature enters, starting with you, each player votes for strength or numbers. Put a +1/+1 counter on this creature for each strength vote and create a 1/1 white Soldier creature token for each numbers vote.",
+    "manaCost": "{4}{W}",
+    "manaValue": 5.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Council's dilemma"
+    ]
+  },
+  {
     "name": "Lurking Chupacabra",
     "typeLine": "Creature — Beast Horror",
     "oracleText": "Whenever a creature you control explores, target creature an opponent controls gets -2/-2 until end of turn.",
@@ -540,6 +629,23 @@
     ]
   },
   {
+    "name": "Magister of Worth",
+    "typeLine": "Creature — Angel",
+    "oracleText": "Flying\nWill of the council — When this creature enters, starting with you, each player votes for grace or condemnation. If grace gets more votes, each player returns each creature card from their graveyard to the battlefield. If condemnation gets more votes or the vote is tied, destroy all creatures other than this creature.",
+    "manaCost": "{4}{W}{B}",
+    "manaValue": 6.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "B",
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Will of the council"
+    ]
+  },
+  {
     "name": "Merfolk Branchwalker",
     "typeLine": "Creature — Merfolk Scout",
     "oracleText": "When this creature enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard.)",
@@ -552,6 +658,22 @@
     ],
     "keywords": [
       "Explore"
+    ]
+  },
+  {
+    "name": "Messenger Jays",
+    "typeLine": "Creature — Bird",
+    "oracleText": "Flying\nCouncil's dilemma — When this creature enters, starting with you, each player votes for feather or quill. Put a +1/+1 counter on this creature for each feather vote and draw a card for each quill vote. For each card drawn this way, discard a card.",
+    "manaCost": "{4}{U}",
+    "manaValue": 5.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying",
+      "Council's dilemma"
     ]
   },
   {
@@ -600,6 +722,21 @@
     ]
   },
   {
+    "name": "Orchard Elemental",
+    "typeLine": "Creature — Elemental",
+    "oracleText": "Council's dilemma — When this creature enters, starting with you, each player votes for sprout or harvest. Put two +1/+1 counters on this creature for each sprout vote. You gain 3 life for each harvest vote.",
+    "manaCost": "{5}{G}",
+    "manaValue": 6.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Council's dilemma"
+    ]
+  },
+  {
     "name": "Path of Discovery",
     "typeLine": "Enchantment",
     "oracleText": "Whenever a creature you control enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on the creature, then put the card back or put it into your graveyard.)",
@@ -627,6 +764,21 @@
     ],
     "keywords": [
       "Flying"
+    ]
+  },
+  {
+    "name": "Plea for Power",
+    "typeLine": "Sorcery",
+    "oracleText": "Will of the council — Starting with you, each player votes for time or knowledge. If time gets more votes, take an extra turn after this one. If knowledge gets more votes or the vote is tied, draw three cards.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Will of the council"
     ]
   },
   {
@@ -761,6 +913,22 @@
     ],
     "keywords": [
       "Populate"
+    ]
+  },
+  {
+    "name": "Sail into the West",
+    "typeLine": "Instant",
+    "oracleText": "Will of the council — Starting with you, each player votes for return or embark. If return gets more votes, each player returns up to two cards from their graveyard to their hand, then you exile Sail into the West. If embark gets more votes or the vote is tied, each player may discard their hand and draw seven cards.",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G",
+      "U"
+    ],
+    "keywords": [
+      "Will of the council"
     ]
   },
   {
@@ -961,6 +1129,42 @@
     ]
   },
   {
+    "name": "Tivit, Seller of Secrets",
+    "typeLine": "Legendary Creature — Sphinx Rogue",
+    "oracleText": "Flying, ward {3}\nCouncil's dilemma — Whenever Tivit enters or deals combat damage to a player, starting with you, each player votes for evidence or bribery. For each evidence vote, investigate. For each bribery vote, create a Treasure token.\nWhile voting, you may vote an additional time. (The votes can be for different choices or for the same choice.)",
+    "manaCost": "{3}{W}{U}{B}",
+    "manaValue": 6.0,
+    "power": "6",
+    "toughness": "6",
+    "colors": [
+      "B",
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Investigate",
+      "Council's dilemma",
+      "Treasure",
+      "Ward"
+    ]
+  },
+  {
+    "name": "Travel Through Caradhras",
+    "typeLine": "Sorcery",
+    "oracleText": "Council's dilemma — Starting with you, each player votes for Redhorn Pass or Mines of Moria. For each Redhorn Pass vote, search your library for a basic land card and put it onto the battlefield tapped. If you search your library this way, shuffle. For each Mines of Moria vote, return a card from your graveyard to your hand.\nExile Travel Through Caradhras.",
+    "manaCost": "{5}{G}",
+    "manaValue": 6.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Council's dilemma"
+    ]
+  },
+  {
     "name": "Treetop Sentries",
     "typeLine": "Creature — Squirrel Archer",
     "oracleText": "Reach\nWhen this creature enters, you may forage. If you do, draw a card. (To forage, exile three cards from your graveyard or sacrifice a Food.)",
@@ -990,6 +1194,21 @@
     "keywords": [
       "Manifest",
       "Manifest dread"
+    ]
+  },
+  {
+    "name": "Tyrant's Choice",
+    "typeLine": "Sorcery",
+    "oracleText": "Will of the council — Starting with you, each player votes for death or torture. If death gets more votes, each opponent sacrifices a creature of their choice. If torture gets more votes or the vote is tied, each opponent loses 4 life.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Will of the council"
     ]
   },
   {

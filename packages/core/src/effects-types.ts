@@ -218,6 +218,8 @@ export type Quantity =
   | { counters: string }
   /** Multikicker (702.33c) : « for each time it was kicked » : le nombre de fois que le kicker de la source a été payé (0 sinon). */
   | { kicks: true }
+  /** Dilemme du conseil : le nombre de votes pour une option (Orchard Elemental : « for each sprout vote »). */
+  | { votes: string }
   /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
   | { chosenTypeOf: number }
   /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
@@ -254,6 +256,8 @@ export type Effect = EffectBase & {
   ifRoll?: { min: number; max: number };
   /** Affrontement : « If you win, … » / « Otherwise, … » après « Clash with an opponent » (Lash Out). */
   ifClash?: "win" | "lose";
+  /** Volonté du conseil : « If grace gets more votes, … » ; `tie` : « … or the vote is tied » (Magister of Worth). */
+  ifVote?: { option: string; tie?: boolean };
   /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
   ifNotKicked?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
@@ -415,7 +419,8 @@ type EffectBase =
   /** `restrict` : Castle Garenbrig, « Spend this mana only to cast creature spells or activate abilities of creatures » (mana réservé, voir `ManaRestriction`). */
   | { type: "mana"; mana: string[]; persist?: boolean; restrict?: { subtype: string; abilities: boolean } }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
-  | { type: "counterSelf"; kind: string; count: number }
+  /** `times` : multiplicateur (Orchard Elemental : « two +1/+1 counters … for each sprout vote »). */
+  | { type: "counterSelf"; kind: string; count: number; times?: Amount }
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
   | { type: "castExiledFree"; maxMv: number }
   /** Rishkar's Expertise : « You may cast a spell with mana value 5 or less from your hand without paying its mana cost. » (`drawFirst` : la pioche qui précède). */
@@ -450,6 +455,8 @@ type EffectBase =
    * dessus ou de la mettre dessous ; on gagne si sa valeur de mana est plus grande. `optional` : « you may clash ».
    */
   | { type: "clash"; optional?: boolean }
+  /** Vote (701.38) : « starting with you, each player votes for grace or condemnation » ; chacun vote à son tour (Magister of Worth). */
+  | { type: "vote"; options: string[] }
   /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
   | { type: "rollDie"; sides: number }
   /** Peupler (701.30) : créer un jeton copie d'un jeton de créature que l'on contrôle, choisi à la résolution (Rootborn Defenses). */

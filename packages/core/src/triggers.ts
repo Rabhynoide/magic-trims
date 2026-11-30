@@ -1018,7 +1018,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Mot de capacité (« Inspired — … », « Landfall — … ») : sans effet de jeu.
     // Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage would be dealt … ».
     // « Revolt — » reste : la lecture de Narnam Renegade (statics.ts) s'appuie dessus.
-    const abilityWord = /^\s*(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=(?:When|Whenever|At|If)\b|~ )/.exec(tilde);
+    const abilityWord = /^\s*(?!Revolt\b)[A-Z][a-z']+(?: [A-Za-z']+)* — (?=(?:When|Whenever|At|If)\b|~ )/.exec(tilde);
     if (abilityWord) tilde = tilde.slice(abilityWord[0].length);
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);

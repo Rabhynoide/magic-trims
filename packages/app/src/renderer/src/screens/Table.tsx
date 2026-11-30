@@ -601,6 +601,8 @@ function CardChoicePanel(props: { view: GameView }) {
       }),
     // Effet de texte (New Blood) : un type de créature à choisir.
     ...choice.options.filter((id) => id.startsWith("type:")).map((id) => ({ id, label: id.slice("type:".length) })),
+    // Vote : une option en mots (« grace », « condemnation »).
+    ...choice.options.filter((id) => id.startsWith("choix:")).map((id) => ({ id, label: id.slice("choix:".length) })),
   ];
   return (
     <CardPicker

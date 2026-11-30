@@ -1,7 +1,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { lifeSharers } from "../modes.js";
-import { cardName, changeLife, clashResultKey, emit, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
+import { WORD_OPTION, cardName, changeLife, clashResultKey, emit, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 import type { CardInstance } from "../types.js";
@@ -109,6 +109,18 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       g.rngState = r.state;
       state.flipWon = r.value < 0.5;
       log(g, null, `${caster.name} tire à pile ou face et ${state.flipWon ? "gagne" : "perd"}.`);
+      break;
+    }
+    case "vote": {
+      const votes: Record<string, number> = Object.fromEntries(effect.options.map((o) => [o, 0]));
+      for (const [seat, p] of votersFrom(g, caster.id).entries()) {
+        const choice = source.choices?.[voteKey(state.current, seat)]?.[0]?.slice(WORD_OPTION.length);
+        if (!choice || !(choice in votes)) continue;
+        votes[choice]!++;
+        log(g, null, `${p.name} vote pour « ${choice} ».`);
+      }
+      state.votes = votes;
+      log(g, null, `Résultat du vote : ${Object.entries(votes).map(([o, n]) => `${o} ${n}`).join(", ")}.`);
       break;
     }
     case "clash": {

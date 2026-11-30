@@ -127,11 +127,13 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "counterSelf": {
       if (!self || self.zone !== "battlefield") break;
-      const value = Math.max(0, (self.counters[effect.kind] ?? 0) + effect.count);
+      const count = effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
+      if (count === 0) break;
+      const value = Math.max(0, (self.counters[effect.kind] ?? 0) + count);
       if (value === 0) delete self.counters[effect.kind];
       else self.counters[effect.kind] = value;
-      const n = Math.abs(effect.count);
-      log(g, null, `${cardName(g, self)} ${effect.count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      const n = Math.abs(count);
+      log(g, null, `${cardName(g, self)} ${count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
       break;
     }
     case "selfCounterDamage": {

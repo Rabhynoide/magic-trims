@@ -133,6 +133,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingKicked: number | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
   let pendingClash: { from: number; result: "win" | "lose" } | null = null;
+  let pendingVote: { from: number; option: string; tie: boolean } | null = null;
+  // Dilemme du conseil : « … for each sprout vote » : les quantités lues sont multipliées par le nombre de votes.
+  let pendingPerVote: { from: number; option: string; sentence: string } | null = null;
   // Table de dé : la ligne en cours s'applique à toutes les phrases suivantes jusqu'à la ligne suivante.
   let rollRow: { from: number; min: number; max: number } | null = null;
   let pendingNoCounters: { from: number; kind: string } | null = null;
@@ -155,6 +158,27 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingFlip = null;
     if (pendingClash) for (const e of result.effects.slice(pendingClash.from)) e.ifClash = pendingClash.result;
     pendingClash = null;
+    if (pendingVote) for (const e of result.effects.slice(pendingVote.from)) e.ifVote = { option: pendingVote.option, ...(pendingVote.tie ? { tie: true } : {}) };
+    pendingVote = null;
+    if (pendingPerVote) {
+      const added = result.effects.slice(pendingPerVote.from);
+      const q = { votes: pendingPerVote.option };
+      const scale = (n: unknown) => (typeof n === "number" && n > 0 ? { q, times: n } : null);
+      const ok =
+        added.length > 0 &&
+        added.every((e) => {
+          if ((e.type === "draw" || e.type === "token" || e.type === "namedToken" || e.type === "investigate" || e.type === "mill") && scale(e.count)) return (e.count = scale(e.count)!), true;
+          if ((e.type === "life" || e.type === "damageEach") && scale(e.amount)) return (e.amount = scale(e.amount)!), true;
+          if (e.type === "counterSelf" && e.times === undefined) return (e.times = { q }), true;
+          return false;
+        });
+      if (!ok) {
+        // Une phrase intérieure non reconnue est déjà signalée.
+        if (added.length > 0) result.effects.splice(pendingPerVote.from);
+        if (!result.unknown.includes(pendingPerVote.sentence)) result.unknown.push(pendingPerVote.sentence);
+      }
+    }
+    pendingPerVote = null;
     if (rollRow) for (const e of result.effects.slice(rollRow.from)) e.ifRoll = { min: rollRow.min, max: rollRow.max };
   };
   // Début des effets de la phrase courante et de la précédente (« If ~ was kicked, … instead » remplace la phrase d'avant).
@@ -176,6 +200,24 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (clashIf && result.effects.some((e) => e.type === "clash")) {
       pendingClash = { from: result.effects.length, result: clashIf[1] ? "lose" : "win" };
       s = clashIf[2]!.charAt(0).toUpperCase() + clashIf[2]!.slice(1);
+    }
+    // Vote : « If grace gets more votes, … », « If condemnation gets more votes or the vote is tied, … », « For each sprout vote, … ».
+    if (result.effects.some((e) => e.type === "vote")) {
+      const options = result.effects.flatMap((e) => (e.type === "vote" ? e.options : []));
+      const voteIf = /^if (.+?) gets more votes( or the vote is tied)?, (.+)$/i.exec(s);
+      const before = /^for each (.+?) vote, (.+)$/i.exec(s);
+      const after = /^(.+) for each (.+?) vote$/i.exec(s);
+      const each = before ? { option: before[1]!, inner: before[2]! } : after ? { option: after[2]!, inner: after[1]! } : null;
+      if (voteIf && options.includes(voteIf[1]!.toLowerCase())) {
+        pendingVote = { from: result.effects.length, option: voteIf[1]!.toLowerCase(), tie: !!voteIf[2] };
+        s = voteIf[3]!.charAt(0).toUpperCase() + voteIf[3]!.slice(1);
+      } else if (each) {
+        const { option, inner } = each;
+        if (options.includes(option.toLowerCase())) {
+          pendingPerVote = { from: result.effects.length, option: option.toLowerCase(), sentence };
+          s = inner.charAt(0).toUpperCase() + inner.slice(1);
+        }
+      }
     }
     // Table de dé (706.2) : « 1—9 | Effet. » (tiret long ou court).
     const row = /^(\d+)(?:\s*[—–-]\s*(\d+))? \| (.+)$/.exec(s);
@@ -217,6 +259,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Métal (« Metalcraft — If you control three or more artifacts, … ») : la condition est lue juste après.
     s = s.replace(/^metalcraft — (?=if you control )/i, "");
+    // Vote : « Will of the council — Starting with you, … », « Council's dilemma — … » (mots de capacité, sans effet de jeu).
+    s = s.replace(/^(?:will of the council|council's dilemma) — (?=starting with you, )/i, "");
     // Shuri : « Then if you control six or more artifacts, … » ; « draw a card if you control three or more artifacts ».
     s = s.replace(/^then (?=if )/i, "");
     if ((m = /^(draw (?:a|an|one|two|three) cards?) if you control (\w+ or more .+)$/i.exec(s))) s = `If you control ${m[2]!}, ${m[1]!}`;
