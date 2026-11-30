@@ -1,0 +1,323 @@
+/** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
+import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
+import { CARD_TYPES } from "./effects-filters.js";
+import { type Amount, type PermanentFilter, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
+import { parseSpellEffects } from "./effects.js";
+import { areTeammates } from "./modes.js";
+import { cardTypeLine, grantedTo, isCreatureSubtype, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
+import { OPPONENT_UNTARGETABLE } from "./text.js";
+import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+
+export function parseSpellFilter(text: string): SpellFilter | null {
+  const filter: SpellFilter = { types: [], notTypes: [] };
+  for (const w of text.toLowerCase().replace(/,? or /g, ",").split(/,\s*/).filter(Boolean)) {
+    if (w.startsWith("non") && [...CARD_TYPES, "instant", "sorcery"].includes(w.slice(3))) filter.notTypes.push(w.slice(3));
+    else if ([...CARD_TYPES, "instant", "sorcery"].includes(w)) filter.types.push(w);
+    else return null;
+  }
+  return filter;
+}
+
+export function spellLabel(f: SpellFilter): string {
+  const labels: Record<string, string> = {
+    artifact: "d'artefact",
+    creature: "de créature",
+    enchantment: "d'enchantement",
+    instant: "d'éphémère",
+    sorcery: "de rituel",
+    planeswalker: "de planeswalker",
+    land: "de terrain",
+    battle: "de bataille",
+  };
+  let label = "sort";
+  if (f.types.length > 0) label += ` ${f.types.map((t) => labels[t]).join(" ou ")}`;
+  if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => t).join(", non-")}`;
+  return label;
+}
+
+function faceData(g: GameState, card: CardInstance): { typeLine: string; data: CardData | undefined } {
+  const data = g.cardData[card.cardId];
+  const face = data?.faces?.[card.faceIndex];
+  return { typeLine: face?.typeLine ?? data?.typeLine ?? "", data };
+}
+
+function hasTypes(typeLine: string, types: string[], notTypes: string[]): boolean {
+  const t = typeLine.toLowerCase();
+  const has = (type: string) => new RegExp(`\\b${type}\\b`).test(t);
+  return (types.length === 0 || types.some(has)) && !notTypes.some(has);
+}
+
+/** Ce qu'il faut savoir d'un permanent pour le comparer à un filtre (aussi utilisé par l'interface). */
+export interface PermanentFacts {
+  typeLine: string;
+  controllerId: PlayerId;
+  /** Le propriétaire (filtre « you own »). */
+  ownerId?: PlayerId;
+  tapped: boolean;
+  attacking: boolean;
+  blocking: boolean;
+  /** Force et endurance actuelles (pour « total power and toughness »). */
+  power?: number;
+  colors?: string[];
+  toughness?: number;
+  /** Changelin : a tous les types de créature (« target Elemental », « for each Elemental you control »). */
+  changeling?: boolean;
+  manaValue?: number;
+  isToken?: boolean;
+}
+
+export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter, casterId: PlayerId): boolean {
+  if (filter.orVehicle && /\bVehicle\b/.test(facts.typeLine) && permanentMatches(facts, { ...filter, orVehicle: false, types: [], alsoTypes: undefined }, casterId)) return true;
+  if (!hasTypes(facts.typeLine, filter.types, filter.notTypes)) return false;
+  if (filter.alsoTypes?.some((t) => !hasTypes(facts.typeLine, [t], []))) return false;
+  if (filter.controller === "you" && facts.controllerId !== casterId) return false;
+  if (filter.controller === "notYou" && facts.controllerId === casterId) return false;
+  if (filter.owner === "you" && facts.ownerId !== casterId) return false;
+  if (filter.state === "tapped" && !facts.tapped) return false;
+  if (filter.state === "untapped" && facts.tapped) return false;
+  if (filter.state === "attacking" && !facts.attacking) return false;
+  if (filter.state === "blocking" && !facts.blocking) return false;
+  if (filter.state === "attackingOrBlocking" && !facts.attacking && !facts.blocking) return false;
+  if (filter.maxTotalPT !== undefined && (facts.power ?? 0) + (facts.toughness ?? 0) > filter.maxTotalPT) return false;
+  if (filter.notColors?.some((c) => facts.colors?.includes(c))) return false;
+  if (filter.colors && !filter.colors.some((c) => facts.colors?.includes(c))) return false;
+  if (filter.minPower !== undefined && (facts.power ?? 0) < filter.minPower) return false;
+  if (filter.maxPower !== undefined && (facts.power ?? 0) > filter.maxPower) return false;
+  if (filter.minToughness !== undefined && (facts.toughness ?? 0) < filter.minToughness) return false;
+  if (filter.maxToughness !== undefined && (facts.toughness ?? 0) > filter.maxToughness) return false;
+  if (filter.minManaValue !== undefined && (facts.manaValue ?? 0) < filter.minManaValue) return false;
+  if (filter.maxManaValue !== undefined && (facts.manaValue ?? 0) > filter.maxManaValue) return false;
+  const subtypeOk = (s: string) => new RegExp(`\\b${s}\\b`).test(facts.typeLine.split("—")[1] ?? "") || (!!facts.changeling && isCreatureSubtype(s) && /\b(Creature|Kindred|Tribal)\b/.test(facts.typeLine));
+  if (filter.subtype && !subtypeOk(filter.subtype)) return false;
+  if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
+  if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
+  if (filter.legendary && !/\bLegendary\b/.test(facts.typeLine)) return false;
+  if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
+  if (filter.nontoken && facts.isToken) return false;
+  if (filter.token && facts.isToken === false) return false;
+  return true;
+}
+
+export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
+  return hasTypes(typeLine, filter.types, filter.notTypes);
+}
+
+/** Le permanent correspond-il au filtre, du point de vue du lanceur ? */
+export function matchesPermanent(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
+  if (card.zone !== "battlefield") return false;
+  if (filter.withKeyword && !hasKeyword(g, card, (filter.withKeyword.charAt(0).toUpperCase() + filter.withKeyword.slice(1)) as CombatKeyword)) return false;
+  const st = stateOf(g, card);
+  const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
+  return permanentMatches(
+    {
+      ...(stats ?? {}),
+      typeLine: card.faceDown ? "Creature" : cardTypeLine(g, card),
+      changeling: !card.faceDown && ((st.changeling && !st.noPrinted) || st.keywords.includes("changeling")),
+      colors: card.faceDown ? [] : st.colors,
+      manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0),
+      isToken: card.isToken,
+      controllerId: card.controllerId,
+      ownerId: card.ownerId,
+      tapped: card.tapped,
+      attacking: !!g.combat?.attackers[card.instanceId],
+      blocking: !!g.combat?.blockers[card.instanceId],
+    },
+    filter,
+    casterId,
+  );
+}
+
+/**
+ * La cible est-elle valable ? Une carte doit correspondre au filtre et ne
+ * pas avoir la défense talismanique (ou la défense d'un adversaire).
+ */
+/** Un même objet ne peut pas être choisi deux fois pour un même « target » (115.3) : le message d'erreur, ou `null`. */
+export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): string | null {
+  const seen = new Set<string>();
+  for (let i = 0; i < targets.length; i++) {
+    const t = targets[i]!;
+    if (!specAt(specs, i)?.distinct) continue;
+    const key = `${t.kind}:${t.id}`;
+    if (seen.has(key)) return "Un même objet ne peut pas être choisi deux fois pour ce « jusqu'à ».";
+    seen.add(key);
+  }
+  return null;
+}
+
+export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, casterId: PlayerId, sourceId?: string): boolean {
+  if (target.kind === "player") {
+    const p = g.players[target.id];
+    if (!spec.player || !p || p.hasConceded) return false;
+    if (!spec.choice && playerHasShroud(g, p.id)) return false;
+    // Protection contre tout (Teferi's Protection) : ni ses propres sorts ni ceux des autres ne le ciblent.
+    if (!spec.choice && playerProtectedFrom(g, p.id, casterId)) return false;
+    if (!spec.choice && playerHasHexproof(g, p.id) && p.id !== casterId && !areTeammates(g, p.id, casterId)) return false;
+    // Veil of Summer : « hexproof from blue and from black » : pas ciblé par les sorts et capacités adverses de ces couleurs.
+    if (!spec.choice && p.hexproofFrom?.turn === g.turn.number && p.id !== casterId && !areTeammates(g, p.id, casterId)) {
+      const from = sourceId ? g.cards[sourceId] : undefined;
+      const fromPerm = from?.ability ? g.cards[from.ability.sourceId] : from;
+      if (fromPerm && colorsOf(g, fromPerm).some((c) => p.hexproofFrom!.colors.includes(c))) return false;
+    }
+    if (spec.notOwner && sourceId) {
+      const src = g.cards[sourceId];
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      if (perm && perm.ownerId === p.id) return false;
+    }
+    return !spec.opponent || (p.id !== casterId && !areTeammates(g, p.id, casterId));
+  }
+  const card = g.cards[target.id];
+  if (!card || card.instanceId === sourceId) return false;
+  if (spec.another && sourceId) {
+    const src = g.cards[sourceId];
+    if ((src?.ability ? src.ability.sourceId : sourceId) === card.instanceId) return false;
+  }
+  if (card.zone === "battlefield") {
+    if (!spec.permanent || !matchesPermanent(g, card, spec.permanent, casterId)) return false;
+    if (spec.crewedIt) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      if (!perm?.crewedBy?.includes(card.instanceId)) return false;
+    }
+    if (spec.eventPlayer && card.controllerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
+    if (hasKeyword(g, card, "Shroud")) return false;
+    if (hasKeyword(g, card, "Hexproof") && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
+      return false;
+    }
+    // Vines of Vastwood : pas la cible des sorts et capacités des adversaires du joueur nommé.
+    for (const k of grantedTo(g, card).keywords) {
+      if (!k.startsWith(OPPONENT_UNTARGETABLE)) continue;
+      const protectedFor = k.slice(OPPONENT_UNTARGETABLE.length);
+      if (casterId !== protectedFor && !areTeammates(g, casterId, protectedFor)) return false;
+    }
+    // Protection contre une couleur : pas ciblé par les sorts et capacités de cette couleur.
+    const src = sourceId ? g.cards[sourceId] : undefined;
+    const srcPerm = src?.ability ? g.cards[src.ability.sourceId] : src;
+    if (srcPerm && protectedFromObject(g, card, srcPerm, casterId)) return false;
+    // Veil of Summer : « hexproof from blue » : pas ciblé par un sort ou une capacité bleu(e) d'un adversaire.
+    if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
+      const names: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+      const kws = grantedTo(g, card).keywords;
+      if (colorsOf(g, srcPerm).some((c) => kws.includes(`hexproof from ${names[c]}`))) return false;
+    }
+    return true;
+  }
+  if (card.zone === "stack") {
+    // Mister Fantastic : une capacité déclenchée (pas activée) que l'on contrôle.
+    if (spec.triggeredAbility) return !!card.ability && !card.ability.activated && card.controllerId === casterId;
+    if (!spec.spell || card.ability) return false;
+    return spellMatches(faceData(g, card).typeLine, spec.spell);
+  }
+  if (card.zone === "graveyard") {
+    const f = spec.graveyard;
+    if (!f) return false;
+    if (f.whose === "you" && card.ownerId !== casterId) return false;
+    // « another » : pas la carte dont vient la capacité.
+    if (f.another && sourceId && g.cards[sourceId]?.ability?.sourceId === card.instanceId) return false;
+    const data = g.cardData[card.cardId];
+    const typeLine = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
+    if (f.types.length > 0 && !f.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
+    if (f.maxManaValue !== undefined && (data?.manaValue ?? 0) > f.maxManaValue) return false;
+    if (f.legendary && !/\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
+    if (f.subtype && !typeLineHasCreatureType(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", f.subtype)) return false;
+    return true;
+  }
+  return false;
+}
+
+/** Les modes ont-ils des cibles (et se choisissent donc en lançant le sort ou en mettant la capacité sur la pile) ? */
+/** Le nombre maximal de modes, selon que le lanceur contrôle un commandant. */
+export function modesMax(modes: NonNullable<SpellEffects["modes"]>, controlsCommander: boolean): number {
+  return controlsCommander && modes.maxWithCommander ? modes.maxWithCommander : modes.max;
+}
+
+export function modesTargeted(effects: SpellEffects | null | undefined): boolean {
+  return !!effects?.modes?.list.some((m) => (m.targets?.length ?? 0) > 0);
+}
+
+/**
+ * Les modes d'un sort se choisissent-ils en le lançant ? Oui s'ils ont des cibles,
+ * un coût (Spree), ou dépendent d'un commandant contrôlé « as you cast » (Akroma's Will).
+ */
+export function modesAtCast(effects: SpellEffects | null | undefined): boolean {
+  const modes = effects?.modes;
+  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost) || !!effects?.escalate);
+}
+
+/** Le coût supplémentaire des modes choisis (Spree), « {2}{1} ». */
+export function modesCost(effects: SpellEffects | null | undefined, chosen: number[] | undefined): string {
+  const escalate = effects?.escalate?.mana ? effects.escalate.mana.repeat(Math.max(0, (chosen?.length ?? 0) - 1)) : "";
+  return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate;
+}
+
+const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf"];
+
+/** Décale les numéros de cible d'un effet (les cibles d'un mode passent après celles du sort). */
+function offsetTargets<T>(value: T, offset: number): T {
+  if (offset === 0 || !value || typeof value !== "object") return value;
+  const copy: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(copy)) {
+    if (TARGET_KEYS.includes(k) && typeof v === "number") copy[k] = v + offset;
+    else if (v && typeof v === "object" && !Array.isArray(v) && k !== "filter" && k !== "token") copy[k] = offsetTargets(v, offset);
+  }
+  return copy as T;
+}
+
+/** Les effets et les cibles du sort avec ceux des modes choisis, dans l'ordre imprimé. */
+export function flattenModes(effects: SpellEffects, chosen: number[] | undefined): SpellEffects {
+  if (!effects.modes || !chosen) return effects;
+  const targets = [...effects.targets];
+  const list = [...effects.effects];
+  for (const i of [...chosen].sort((a, b) => a - b)) {
+    const mode = effects.modes.list[i];
+    if (!mode) continue;
+    const offset = targets.length;
+    targets.push(...(mode.targets ?? []));
+    list.push(...mode.effects.map((e) => offsetTargets(e, offset)));
+  }
+  return { ...effects, targets, effects: list };
+}
+
+/** Effets d'une carte sur sa face visible, s'il s'agit d'un éphémère ou d'un rituel. */
+export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false): SpellEffects | null {
+  const data = g.cardData[card.cardId];
+  if (!data) return null;
+  const face = data.faces?.[faceIndex];
+  const typeLine = face?.typeLine ?? data.typeLine;
+  if (!/\b(Instant|Sorcery)\b/.test(typeLine)) return null;
+  return flattenModes(parseSpellEffects(face?.oracleText ?? data.oracleText, face?.name ?? data.name, { alternative }), card.modes?.chosen);
+}
+
+/** Valeur d'un nombre d'effet, avec la valeur de X choisie au lancement. */
+export function resolveAmount(
+  a: Amount,
+  x: number,
+  eventAmount = 0,
+  context: {
+    dealt?: number;
+    hand?: number;
+    given?: number;
+    devotion?: number;
+    lost?: number;
+    lostThisTurn?: number;
+    count?: (filter: PermanentFilter, all: boolean) => number;
+    quantity?: (q: Quantity) => number;
+  } = {},
+): number {
+  if (typeof a === "object") {
+    const v = "q" in a ? (context.quantity?.(a.q) ?? 0) * (a.times ?? 1) + (a.plus ?? 0) : (context.count?.(a.perPermanent, !!a.all) ?? 0) * (a.times ?? 1);
+    return a.negative ? -v : v;
+  }
+  if (a === "dealt") return context.dealt ?? 0;
+  if (a === "given") return context.given ?? 0;
+  if (a === "devotion") return context.devotion ?? 0;
+  if (a === "-devotion") return -(context.devotion ?? 0);
+  if (a === "lost") return context.lost ?? 0;
+  if (a === "-lostThisTurn") return -(context.lostThisTurn ?? 0);
+  if (a === "hand") return context.hand ?? 0;
+  if (a === "-hand") return -(context.hand ?? 0);
+  if (a === "X") return x;
+  if (a === "-X") return -x;
+  if (a === "event") return eventAmount;
+  if (a === "-event") return -eventAmount;
+  return a;
+}

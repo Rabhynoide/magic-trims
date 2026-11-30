@@ -1,0 +1,222 @@
+/** Lecture des quantités variables : « égal à », « pour chaque », X. */
+import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
+import { counterKind, damageTarget, parseToken } from "./effects-helpers.js";
+import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
+
+/**
+ * « the number of creatures you control », « creature on the battlefield »… :
+ * un décompte de permanents (ceux du lanceur, ou de tous les joueurs).
+ */
+function countOf(text: string): Amount | null {
+  const t = text.trim();
+  if (/^cards? in your hand$/i.test(t)) return "hand";
+  // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
+  let mc: RegExpExecArray | null;
+  if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
+  const onBattlefield = /^(.+?) on the battlefield$/i.exec(t);
+  const filter = parsePermanentFilter(onBattlefield ? onBattlefield[1]! : t);
+  if (!filter) return null;
+  // Sans « you control » ni « on the battlefield », le moteur compte les permanents du lanceur (comme avant).
+  return { perPermanent: filter, ...(onBattlefield && !filter.controller ? { all: true } : {}) };
+}
+
+/**
+ * Ce qui suit « equal to » : « its power » (la dernière cible), « ~'s power »
+ * (la source), « the greatest toughness among creatures you control »,
+ * « the number of … ». `null` si non compris.
+ */
+export function quantityOf(text: string, lastTarget: number): Amount | null {
+  const t = text.trim();
+  let m: RegExpExecArray | null;
+  if ((m = /^(its|that creature's|~'s|her|his) (power|toughness)$/i.exec(t))) {
+    const stat = m[2]!.toLowerCase() as "power" | "toughness";
+    if (/^(~'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
+    // Sans cible : la créature de l'événement (Wolverine Riders : « gain life equal to its toughness »).
+    if (/^its$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
+    return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
+  }
+  if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
+  if (/^cards? you've drawn this turn$/i.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
+  if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
+  if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
+  if (/^the number of colors among permanents you control and spells you've cast this turn$/i.test(t)) return { q: { colorsAmong: "permanentsAndSpells" } };
+  // Flame On! : « the number of noncreature, nonland cards in your graveyard ».
+  if ((m = /^the number of ((?:non)?[a-z]+(?:, (?:non)?[a-z]+)*)? ?cards? in your graveyard$/i.exec(t))) {
+    const types: string[] = [];
+    const notTypes: string[] = [];
+    for (const w of (m[1] ?? "").toLowerCase().split(/,\s*/).filter(Boolean)) {
+      const base = w.replace(/^non/, "");
+      if (![...CARD_TYPES, "instant", "sorcery"].includes(base)) return null;
+      (w.startsWith("non") ? notTypes : types).push(base);
+    }
+    return { q: { graveyard: { types, notTypes } } };
+  }
+  if (/^your devotion to that color$/i.test(t)) return { q: { devotionToChosen: true } };
+  if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };
+  // Eldritch Evolution : « 2 plus the sacrificed creature's mana value ».
+  if ((m = /^(\w+) plus the sacrificed creature's mana value$/i.exec(t)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
+    return { q: { sacrificed: "manaValue" }, plus: amount(m[1]!) as number };
+  }
+  if ((m = /^the greatest (power|toughness) among (.+)$/i.exec(t))) {
+    const filter = parsePermanentFilter(m[2]!.replace(/ on the battlefield$/i, ""));
+    return filter ? { q: { greatest: m[1]!.toLowerCase() as "power" | "toughness", filter } } : null;
+  }
+  if ((m = /^the number of (\+1\/\+1|-1\/-1|\w+) counters on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(m[1]!) } };
+  // Surgehacker Mech : « twice the number of Vehicles you control ».
+  if ((m = /^twice the number of (.+)$/i.exec(t))) {
+    const q = countOf(m[1]!);
+    return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
+  }
+  if ((m = /^the number of (.+)$/i.exec(t))) return countOf(m[1]!);
+  return null;
+}
+
+export const negate = (a: Amount): Amount | null => (typeof a === "object" ? { ...a, negative: !a.negative } : a === "hand" ? "-hand" : neg(a));
+
+/**
+ * Quantités variables : « equal to … », « that many », « for each … »
+ * (pioche, points de vie, jetons, blessures). `null` si la phrase n'en est pas une.
+ */
+export function parseVariableSentence(s: string, target: (spec: TargetSpec) => number, lastTarget: () => number): Effect[] | null {
+  let m: RegExpExecArray | null;
+  // Crystal : « ~ deals X damage to each opponent, where X is the number of colors that spell is » = « ~ deals damage to each opponent equal to … ».
+  if ((m = /^~ deals X damage to (.+?), where X is (.+)$/i.exec(s))) return parseVariableSentence(`~ deals damage to ${m[1]!} equal to ${m[2]!}`, target, lastTarget);
+  // Flame On! : « Put X +1/+1 counters on target creature, where X is the number of … cards in your graveyard ».
+  if ((m = /^put X (\+1\/\+1|-1\/-1) counters on target (.+?), where X is (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    const q = quantityOf(m[3]!, lastTarget());
+    if (!filter || !q) return null;
+    return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[1]!, count: 0, x: q }];
+  }
+  // Nova Flame : « It deals damage equal to its power to each other creature. » (la créature ciblée par les marqueurs).
+  if (/^it deals damage equal to its power to each other creature$/i.test(s) && lastTarget() >= 0) return [{ type: "biteAll", source: lastTarget() }];
+  // First Family : « You draw X cards and gain X life, where X is … ».
+  if ((m = /^you draw X cards and gain X life, where X is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[1]!, lastTarget());
+    return q ? [{ type: "draw", who: "you", count: q }, { type: "life", who: "you", amount: q }] : null;
+  }
+  const NAMED = "(Treasure|Food|Clue|Blood|Vibranium)";
+  const named = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+  // Points de vie : « Its controller gains life equal to its power. », « You gain life equal to the greatest power among… »
+  if ((m = /^(its controller|you|target player|target opponent|each opponent|each player) (gains?|loses?) life equal to (.+)$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    if (w === "its controller" && lastTarget() < 0) return null;
+    const q = quantityOf(m[3]!, lastTarget());
+    const amt = q && (/lose/i.test(m[2]!) ? negate(q) : q);
+    if (!amt) return null;
+    const who: Who =
+      w === "you" ? "you" : w === "its controller" ? { controllerOf: lastTarget() } : w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w)) };
+    return [{ type: "life", who, amount: amt }];
+  }
+  // Mana variable : « Add {G} for each Elf you control » (Elvish Archdruid), « Add an amount of {G} equal to ~'s power » (Marwyn),
+  // « Add X mana of any one color, where X is the number of Elves on the battlefield » (Wirewood Channeler).
+  // Jeska's Will : « Add {R} for each card in target opponent's hand. »
+  if ((m = /^add \{([WUBRGC])\} for each card in (target opponent|target player)'s hand$/i.exec(s))) {
+    return [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: { q: { handOf: target(playerTarget(m[2]!)) } } }];
+  }
+  // Immortus : « Add {U} for each card you've drawn this turn. »
+  if ((m = /^add \{([WUBRGC])\} for each card you've drawn this turn$/i.exec(s))) {
+    return [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: { q: { drawnThisTurn: true } } }];
+  }
+  // Baxter Building, Cosmic Crucible : « Add four mana in any combination of colors. »
+  if ((m = new RegExp(`^add ${NUM} mana in any combination of colors$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    return [{ type: "manaCombo", count: amount(m[1]!), allowed: ["W", "U", "B", "R", "G"] }];
+  }
+  // Vivi Ornitier : « Add X mana in any combination of {U} and/or {R}, where X is ~'s power. »
+  if ((m = /^add X mana in any combination of ((?:\{[WUBRG]\}(?:,? and\/or |, | and\/or )?)+), where X is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[2]!, -1);
+    const allowed = [...m[1]!.matchAll(/\{([WUBRG])\}/gi)].map((x) => x[1]!.toUpperCase());
+    if (q && allowed.length > 0) return [{ type: "manaCombo", count: q, allowed }];
+  }
+  if ((m = /^add \{([WUBRGC])\} for each (.+)$/i.exec(s))) {
+    const q = countOf(m[2]!);
+    return q ? [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: q }] : null;
+  }
+  if ((m = /^add an amount of \{([WUBRGC])\} equal to (.+)$/i.exec(s))) {
+    const q = quantityOf(m[2]!, -1);
+    return q ? [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: q }] : null;
+  }
+  if ((m = /^add X mana of any one color, where X is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[1]!, -1);
+    return q ? [{ type: "manaPer", mana: "any", amount: q }] : null;
+  }
+  // « Each opponent loses X life, where X is the greatest number of creatures you control that have a creature type in common. »
+  if ((m = /^(you|each opponent|each player|target player|target opponent) (gains?|loses?) X life, where X is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[3]!, lastTarget());
+    const amt = q && (/lose/i.test(m[2]!) ? negate(q) : q);
+    if (!amt) return null;
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w)) };
+    return [{ type: "life", who, amount: amt }];
+  }
+  // Voice of Many : « Draw a card for each opponent who controls fewer creatures than you. »
+  if (/^draw a card for each opponent who controls fewer creatures than you$/i.test(s)) {
+    return [{ type: "draw", who: "you", count: { q: { opponentsFewerCreatures: true } } }];
+  }
+  // Pioche : « Draw cards equal to the greatest toughness among creatures you control. »
+  if ((m = /^(?:(you|target player) )?draws? cards equal to (.+)$/i.exec(s))) {
+    const q = quantityOf(m[2]!, lastTarget());
+    if (!q) return null;
+    const who: Who = /target/i.test(m[1] ?? "") ? { target: target({ label: "joueur", player: true }) } : "you";
+    return [{ type: "draw", who, count: q }];
+  }
+  // « Draw a card for each creature you control. »
+  if ((m = /^(?:(you|target player) )?draws? a card for each (.+)$/i.exec(s))) {
+    const q = countOf(m[2]!);
+    if (!q) return null;
+    const who: Who = /target/i.test(m[1] ?? "") ? { target: target({ label: "joueur", player: true }) } : "you";
+    return [{ type: "draw", who, count: q }];
+  }
+  // « You gain 2 life for each creature you control. », « Each opponent loses 1 life for each … »
+  if ((m = new RegExp(`^(you|target player|target opponent|each opponent) (gains?|loses?) ${NUM} life for each (.+)$`, "i").exec(s))) {
+    const n = amount(m[3]!);
+    const q = countOf(m[4]!);
+    if (typeof n !== "number" || !q || typeof q !== "object") return null;
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : { target: target(playerTarget(w)) };
+    return [{ type: "life", who, amount: { ...q, times: n, ...(/lose/i.test(m[2]!) ? { negative: true } : {}) } }];
+  }
+  // Jetons : « create that many Treasure tokens », « create a number of 1/1 red Goblin creature tokens equal to ~'s power ».
+  if ((m = new RegExp(`^(?:you )?create that many (tapped )?${NAMED} tokens$`, "i").exec(s))) {
+    return [{ type: "namedToken", name: named(m[2]!), count: "event", tapped: !!m[1] }];
+  }
+  if ((m = /^(?:you )?create that many (tapped )?(.+ tokens)$/i.exec(s)) && parseToken(m[2]!)) {
+    return [{ type: "token", count: "event", token: parseToken(m[2]!)!, tapped: !!m[1] }];
+  }
+  if ((m = /^(?:you )?create a number of (tapped )?(.+? tokens) equal to (.+)$/i.exec(s))) {
+    const q = quantityOf(m[3]!, lastTarget());
+    if (!q) return null;
+    const nm = new RegExp(`^${NAMED} tokens$`, "i").exec(m[2]!);
+    if (nm) return [{ type: "namedToken", name: named(nm[1]!), count: q, tapped: !!m[1] }];
+    const token = parseToken(m[2]!);
+    return token ? [{ type: "token", count: q, token, tapped: !!m[1] }] : null;
+  }
+  if ((m = new RegExp(`^(?:you )?create (?:a|an|one) (tapped )?${NAMED} token for each (.+)$`, "i").exec(s))) {
+    const q = countOf(m[3]!);
+    return q ? [{ type: "namedToken", name: named(m[2]!), count: q, tapped: !!m[1] }] : null;
+  }
+  // Blessures : « ~ deals damage equal to its power to target creature », « ~ deals 2 damage to each opponent for each … »
+  // Human Torch : « ~ deals that much damage to each other opponent » (« each other opponent » : sauf le joueur de l'événement).
+  if (/^~ deals that much damage to each other opponent$/i.test(s)) return [{ type: "damageEach", who: "otherOpponents", amount: "event" }];
+  if ((m = /^~ deals damage equal to (.+?) to (.+)$/i.exec(s)) || (m = /^~ deals damage to (.+?) equal to (.+)$/i.exec(s))) {
+    const [qText, who] = /^~ deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
+    // « This creature deals damage equal to its power » : « its » est la source.
+    const selfStat = /^~ deals damage equal to/i.test(s) ? /^its (power|toughness)$/i.exec(qText) : null;
+    const q = selfStat ? ({ q: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", of: "self" } } as Amount) : quantityOf(qText, lastTarget());
+    if (!q) return null;
+    if (/^each opponent$/i.test(who)) return [{ type: "damageEach", who: "opponents", amount: q }];
+    if (/^that creature$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "eventCard", amount: q }];
+    const spec = damageTarget(who);
+    return spec ? [{ type: "damage", target: target(spec), amount: q }] : null;
+  }
+  if ((m = new RegExp(`^~ deals ${NUM} damage to (.+?) for each (.+)$`, "i").exec(s))) {
+    const n = amount(m[1]!);
+    const q = countOf(m[3]!);
+    if (typeof n !== "number" || !q || typeof q !== "object") return null;
+    const per: Amount = { ...q, times: n };
+    if (/^each opponent$/i.test(m[2]!)) return [{ type: "damageEach", who: "opponents", amount: per }];
+    const spec = damageTarget(m[2]!);
+    return spec ? [{ type: "damage", target: target(spec), amount: per }] : null;
+  }
+  return null;
+}
