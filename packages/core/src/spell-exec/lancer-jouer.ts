@@ -1,0 +1,256 @@
+import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
+import { addRevealed, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
+import { shuffleInPlace } from "../rng.js";
+import type { CardInstance, CardInstanceId, CastRecord } from "../types.js";
+import type { EffectContext } from "./context.js";
+
+/** Lancer ou jouer des cartes depuis une zone, cascade, suspension, rejouer des cartes exilées. Retourne faux si l'effet n'est pas de cette famille. */
+export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolean {
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card } = c;
+  switch (effect.type) {
+    case "castExiledWith": {
+      const src = ability?.sourceId;
+      const granted: string[] = [];
+      for (const c of Object.values(g.cards)) {
+        if (c.zone !== "exile" || !src || c.exiledWith !== src) continue;
+        const line = g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
+        if (!typeLineMatches(line, effect.types)) continue;
+        c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id };
+        granted.push(cardName(g, c));
+      }
+      log(g, null, `${caster.name} peut lancer ce tour ${granted.length > 0 ? granted.join(", ") : "aucune carte"} depuis l'exil (${sourceName}).`);
+      break;
+    }
+    case "castFromHandFree": {
+      const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
+      if (!c || c.zone !== "hand" || c.ownerId !== caster.id) {
+        log(g, null, `${caster.name} ne lance aucun sort de sa main (${sourceName}).`);
+        break;
+      }
+      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      log(g, null, `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
+    case "extraLand": {
+      const prev = caster.extraLands?.turn === g.turn.number ? caster.extraLands.count : 0;
+      caster.extraLands = { turn: g.turn.number, count: prev + effect.count };
+      log(g, null, `${caster.name} peut jouer ${effect.count === 1 ? "un terrain supplémentaire" : `${effect.count} terrains supplémentaires`} ce tour-ci.`);
+      break;
+    }
+    case "castFromGraveyardTurn": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "graveyard") break;
+      c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, caster: caster.id };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière ce tour-ci.`);
+      break;
+    }
+    case "playFromGraveyard": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "graveyard") break;
+      c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: "Horde of Notions" };
+      log(g, null, `${caster.name} peut jouer ${cardName(g, c)} depuis son cimetière sans payer son coût ce tour-ci.`);
+      break;
+    }
+    case "castFromGraveyardAlone": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "graveyard") break;
+      const cast = caster.spellsCast?.turn === g.turn.number ? caster.spellsCast.count : 0;
+      if (cast > 0) {
+        log(g, null, `${caster.name} a déjà lancé un sort ce tour : ${cardName(g, c)} reste au cimetière.`);
+        break;
+      }
+      c.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, reason: sourceName, alone: true };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière maintenant ; ce sera son seul sort du tour.`);
+      break;
+    }
+    case "graveyardPlayable": {
+      // Seules les cartes déjà au cimetière à la résolution sont concernées (règle 611.2c).
+      const spec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
+      const names: string[] = [];
+      for (const id of caster.zones.graveyard) {
+        const c = g.cards[id]!;
+        if (!isLegalTarget(g, spec, { kind: "card", id }, caster.id)) continue;
+        if (!effect.lands && /\bLand\b/.test(faceTypeLine(g, c, 0))) continue;
+        c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, ...(effect.lands ? { lands: true } : {}) };
+        names.push(cardName(g, c));
+      }
+      log(g, null, names.length > 0 ? `${caster.name} peut ${effect.lands ? "jouer" : "lancer"} ce tour-ci depuis son cimetière : ${names.join(", ")}.` : `${caster.name} n'a aucune carte concernée dans son cimetière.`);
+      break;
+    }
+    case "encore": {
+      const dataId = source.cardId;
+      for (const opponent of opponentsOf(g, caster.id)) {
+        const instance = newInstance(g, dataId, caster.id, "battlefield");
+        instance.faceIndex = source.faceIndex;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        grantKeywords(g, instance, ["haste"]);
+        grantAbilityText(g, instance, "At the beginning of your end step, sacrifice this permanent.");
+        caster.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)} qui doit attaquer ${opponent.name} ce tour-ci.`);
+      }
+      break;
+    }
+    case "cascade": {
+      // Jodah : la valeur de mana du sort lancé (X compris), notée au lancement.
+      const spellId = effect.ofEvent ? ability?.eventCardId : ability?.sourceId;
+      const spell = spellId ? g.cards[spellId] : undefined;
+      const record = effect.ofEvent ? caster.castHistory?.spells.find((r) => r.cardId === spellId) : undefined;
+      const mv = record ? record.manaValue : spell ? (g.cardData[spell.cardId]?.manaValue ?? 0) : 0;
+      const exiled: CardInstanceId[] = [];
+      let hit: CardInstance | undefined;
+      while (caster.zones.library.length > 0) {
+        const c = moveCardTo(g, caster.zones.library[0]!, "exile", "top");
+        const d = g.cardData[c.cardId];
+        const typeLine = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+        if (d && !/\bLand\b/.test(typeLine) && (!effect.legendary || /\bLegendary\b/.test(typeLine)) && d.manaValue < mv) {
+          hit = c;
+          break;
+        }
+        exiled.push(c.instanceId);
+      }
+      g.rngState = shuffleInPlace(exiled, g.rngState);
+      for (const id of exiled) moveCardTo(g, id, "library", "bottom");
+      if (hit) {
+        const reason = effect.ofEvent ? sourceName : "cascade";
+        hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason };
+        // 702.85a : lancée pendant la résolution ; sinon elle va au-dessous de la bibliothèque avec les autres cartes exilées.
+        g.pendingCast = { cardId: hit.instanceId, playerId: caster.id, declined: "bottom" };
+        log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : ${caster.name} exile ${cardName(g, hit)} (et ${plural(exiled.length, "autre carte", "autres cartes")} mises dessous) et peut la lancer sans payer son coût.`);
+      } else log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : aucune carte trouvée.`);
+      break;
+    }
+    case "playExiledThisTurn": {
+      const names: string[] = [];
+      for (const id of state.exiledThisWay) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "exile") continue;
+        c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, lands: true };
+        names.push(cardName(g, c));
+      }
+      if (names.length > 0) log(g, null, `${caster.name} peut jouer ce tour : ${names.join(", ")} (${sourceName}).`);
+      break;
+    }
+    case "playExiledFree": {
+      for (const id of state.exiledThisWay) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "exile") continue;
+        const isLand = /\bLand\b/.test(faceTypeLine(g, c, 0));
+        if (isLand && !effect.lands) continue;
+        if (effect.landsOnly && !isLand) continue;
+        c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, lasting: true, reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}) };
+      }
+      log(g, null, `${caster.name} peut jouer ${effect.landsOnly ? "les terrains" : effect.lands ? "les terrains et lancer les sorts" : "lancer les sorts"} parmi les cartes exilées ainsi${effect.landsOnly || effect.paid ? "" : ", sans payer leur coût"} (tant qu'elles restent exilées).`);
+      break;
+    }
+    case "exileTopEachCastFree": {
+      const exiled: string[] = [];
+      for (const pid of g.turnOrder) {
+        const p = g.players[pid]!;
+        if (p.hasConceded || p.zones.library.length === 0) continue;
+        const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
+        addRevealed(c, g.turnOrder);
+        exiled.push(cardName(g, c));
+        const d = g.cardData[c.cardId];
+        if (d && !/\bLand\b/.test(d.faces?.[0]?.typeLine ?? d.typeLine)) {
+          c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
+        }
+      }
+      log(g, null, `${sourceName} : ${exiled.length > 0 ? `${exiled.join(", ")} exilée(s)` : "aucune carte exilée"} ; ${caster.name} peut lancer gratuitement les sorts parmi elles pendant cette étape.`);
+      break;
+    }
+    case "castAmongExiled": {
+      // Les sorts (pas les terrains) parmi les cartes exilées se lancent gratuitement, un à la fois pendant la résolution (608.2g).
+      const spells = state.exiledThisWay.filter((id) => {
+        const c = g.cards[id];
+        return c && c.zone === "exile" && !/\bLand\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "");
+      });
+      for (const id of spells) g.cards[id]!.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, caster: caster.id };
+      if (spells.length > 0) {
+        g.pendingCast = { cardId: spells[0]!, playerId: caster.id, declined: "stay", ...(spells.length > 1 ? { queue: spells.slice(1) } : {}) };
+        log(g, null, `${caster.name} peut lancer ${plural(spells.length, "sort")} parmi les cartes exilées sans payer leur coût de mana (${sourceName}).`);
+      }
+      break;
+    }
+    case "castCopyEventCard": {
+      // Paradigme : une copie de la carte exilée est lancée (707.12) ; la carte reste en exil.
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!c || c.zone !== "exile") break;
+      const data = g.cardData[c.cardId]!;
+      const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
+      const copy = newInstance(g, c.cardId, caster.id, "stack");
+      copy.faceIndex = c.faceIndex;
+      copy.isToken = true;
+      copy.spellCopy = true;
+      copy.targets = [];
+      g.stack.push(copy.instanceId);
+      const record: CastRecord = { cardId: copy.instanceId, typeLine, colors: data.colors ?? [], manaValue: data.manaValue, fromHand: false, hasX: false };
+      const history = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
+      caster.castHistory = { turn: g.turn.number, spells: [...history, record] };
+      emit(g, { type: "cast", playerId: caster.id, cardId: copy.instanceId, typeLine, spell: record });
+      log(g, null, `${caster.name} lance une copie de ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
+    case "delayedCastExiled": {
+      const t = targets[effect.target];
+      const c = t?.kind === "card" && legal[effect.target] ? g.cards[t.id] : undefined;
+      if (!c || c.zone !== "exile") break;
+      (g.delayedTriggers ??= []).push({
+        text: `At the beginning of your upkeep, you may cast that card without paying its mana cost.${effect.exileInstead ? " If that spell would be put into your graveyard, exile it instead." : ""}`,
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: c.instanceId,
+        step: "upkeep",
+        playerId: caster.id,
+      });
+      log(g, null, `${caster.name} pourra lancer ${cardName(g, c)} gratuitement au début de son prochain entretien (${sourceName}).`);
+      break;
+    }
+    case "castEventCardFree": {
+      // Capacité retardée : la carte exilée est lancée pendant la résolution (608.2g) ; refuser la laisse en exil.
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!c || c.zone !== "exile" || c.ability || /\bLand\b/.test(c.faceDown ? "" : (g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) break;
+      c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
+      g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
+    case "castExiledFree": {
+      // Le choix (« lancer ? ») a été posé avant la résolution ; la carte garde la permission jusqu'à la fin de l'étape.
+      const yes = (source.choices?.[effects.indexOf(effect)] ?? []).length > 0;
+      if (!yes || !source.bargained) break;
+      for (const id of state.exiledThisWay) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "exile") continue;
+        c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, toHandIfNotCast: true, reason: sourceName };
+        log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      }
+      break;
+    }
+    case "suspendTick": {
+      // Condition « si elle est suspendue » vérifiée à la résolution (603.4).
+      if (!self || self.zone !== "exile" || !self.suspended || (self.counters["time"] ?? 0) <= 0) break;
+      const left = (self.counters["time"] ?? 0) - 1;
+      if (left > 0) self.counters["time"] = left;
+      else delete self.counters["time"];
+      log(g, null, `${cardName(g, self)} perd un marqueur de temps (${left} restant${left > 1 ? "s" : ""}).`);
+      if (left === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
+      break;
+    }
+    case "suspendCast": {
+      if (!self || self.zone !== "exile") break;
+      delete self.suspended;
+      // Elle se lance gratuitement tout de suite (avant la fin de l'étape) ou jamais : elle reste alors en exil.
+      self.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, suspend: true, reason: "suspension" };
+      // 702.62a : pendant la résolution de la capacité ; sinon elle reste exilée.
+      g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
+      log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} sans payer son coût (suspension) ; sinon elle reste exilée.`);
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}

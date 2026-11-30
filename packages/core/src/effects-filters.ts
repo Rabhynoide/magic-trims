@@ -1,0 +1,328 @@
+/** Lecture des filtres de permanents et des listes de types (« creature or land you control »). */
+import { KEYWORD_HELP } from "./effects-support.js";
+import type { Amount, DigPick, PermanentFilter, TargetSpec } from "./effects-types.js";
+
+const NUMBERS: Record<string, number> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+};
+
+export const NUM = "(a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\\d+)";
+
+const CARD_TYPE_WORD = "(?:legendary |nonland |basic |noncreature )?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle|nonland)";
+
+/** « artifact », « creature or land », « artifact, creature, or land » */
+export const CARD_TYPE_LIST = `(${CARD_TYPE_WORD}(?:(?:,| or|, or) ${CARD_TYPE_WORD})*)`;
+
+export const cardTypeList = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/,? or |, /)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+/** La ligne de type correspond-elle à l'un des types (« permanent », « nonland », « legendary creature ») ? */
+export function typeLineMatches(typeLine: string, types: string[]): boolean {
+  const line = typeLine.toLowerCase();
+  return (
+    types.length === 0 ||
+    types.some((t) =>
+      t.split(" ").every((w) =>
+        w === "permanent"
+          ? !/\b(?:instant|sorcery)\b/.test(line)
+          : w.startsWith("non")
+            ? !new RegExp(`\\b${w.slice(3)}\\b`).test(line)
+            : new RegExp(`\\b${w}\\b`).test(line),
+      ),
+    )
+  );
+}
+
+export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Les phrases qui suivent « look at the top N cards of your library » : des prises facultatives
+ * (« You may reveal an artifact card from among them and put it into your hand »), puis « Put the rest … ».
+ */
+export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number } | null {
+  const WORD = "(?:legendary |nonland |basic |noncreature )?[a-z-]+";
+  const LIST = `(${WORD}(?:(?:,| or|, or) ${WORD})*)`;
+  // Sylvan Messenger : « Put all Elf cards revealed this way into your hand and the rest on the bottom of your library in any order. »
+  const all = new RegExp(`^put all ${LIST} cards revealed this way into your hand and the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\\.?$`, "i").exec(next[0] ?? "");
+  if (all) return { picks: [{ types: cardTypeList(all[1]!), to: "hand", all: true }], rest: /graveyard/i.test(all[2]!) ? "graveyard" : "bottom", used: 1 };
+  const picks: DigPick[] = [];
+  let i = 0;
+  for (; i < next.length; i++) {
+    const s = next[i]!.replace(/\.$/, "");
+    // « You may put up to one land card from among them onto the battlefield tapped and up to one Elf card from among them into your hand » (Bounty of Skemfar)
+    const clauses = s.split(/ and (?=up to one )/i);
+    const found: DigPick[] = [];
+    for (const [c, clause] of clauses.entries()) {
+      const m = new RegExp(
+        `^${c === 0 ? "you may (?:reveal|put) " : ""}(?:an?|up to one) ${LIST} card from among them (?:and put it )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
+        "i",
+      ).exec(clause);
+      if (!m) {
+        found.length = 0;
+        break;
+      }
+      found.push({ types: cardTypeList(m[1]!), to: /hand/i.test(m[2]!) ? "hand" : "battlefield", ...(m[3] ? { tapped: true } : {}), ...(m[4] ? { counter: m[4].toLowerCase() } : {}) });
+    }
+    if (found.length === 0) break;
+    picks.push(...found);
+  }
+  const rest = /^put the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\.?$/i.exec(next[i] ?? "");
+  if (picks.length === 0 || !rest) return null;
+  return { picks, rest: /graveyard/i.test(rest[1]!) ? "graveyard" : "bottom", used: i + 1 };
+}
+
+export function amount(word: string): Amount {
+  const w = word.toLowerCase();
+  if (w === "x") return "X";
+  return NUMBERS[w] ?? parseInt(w, 10);
+}
+
+export const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+
+export const CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
+
+/** Phrases sans effet de jeu à appliquer (rappels, précisions). */
+export const HARMLESS = [/^bargain\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^convoke\.?$/i, /^flashback (?:\{[^}]+\})+\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
+
+/**
+ * « creature », « nonland permanent an opponent controls », « artifact or
+ * enchantment », « attacking creature »… ; `null` si le texte n'est pas compris.
+ */
+const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf" };
+
+/** « Elves » → « Elf », « Zombies » → « Zombie », « Sphinxes » → « Sphinx ». */
+function singularSubtypeName(word: string): string {
+  if (IRREGULAR_SUBTYPES[word]) return IRREGULAR_SUBTYPES[word]!;
+  if (/(x|ch|sh)es$/.test(word)) return word.slice(0, -2);
+  return /s$/.test(word) && !/ss$/.test(word) ? word.slice(0, -1) : word;
+}
+
+export function parsePermanentFilter(text: string): PermanentFilter | null {
+  // Valley Floodcaller : « Birds, Frogs, Otters, and Rats you control » (liste de types de créature au pluriel).
+  const list = /^([A-Z][a-z]+s(?:, (?:and )?[A-Z][a-z]+s)+|[A-Z][a-z]+s,? and [A-Z][a-z]+s)( you control)?$/.exec(text.trim());
+  if (list) {
+    return { types: ["creature"], notTypes: [], ...(list[2] ? { controller: "you" as const } : {}), anySubtype: list[1]!.split(/,\s*(?:and )?|\s+and\s+/).map(singularSubtypeName) };
+  }
+  // Un type de créature (« Elemental you control », « Plant creatures you control », « Elves you control », « attacking Elf you control », « nontoken Elf »).
+  const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)([A-Z][a-z]+)( creatures?)?( you control| an opponent controls| you don't control)?$/.exec(text.trim());
+  if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)s?$/.test(sub[2]!)) {
+    const base = parsePermanentFilter(`creature${sub[4] ?? ""}`);
+    if (!base) return null;
+    const out: PermanentFilter = { ...base, subtype: singularSubtypeName(sub[2]!) };
+    for (const w of sub[1]!.trim().split(/\s+/).filter(Boolean)) {
+      if (w === "nontoken") out.nontoken = true;
+      else if (w === "token") out.token = true;
+      else out.state = w as PermanentFilter["state"];
+    }
+    return out;
+  }
+  // « non-Elf creature », « non-Elf creatures you control » : un sous-type exclu.
+  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?)( you control| an opponent controls| you don't control)?$/.exec(text.trim());
+  if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
+    const base = parsePermanentFilter(`creature${nonSub[3] ?? ""}`);
+    return base ? { ...base, notSubtype: nonSub[1]! } : null;
+  }
+  let t = text.trim().toLowerCase();
+  const filter: PermanentFilter = { types: [], notTypes: [] };
+  // Scourglass : « permanents except for artifacts and lands ».
+  const except = /^permanents except for ((?:artifact|creature|enchantment|land|planeswalker|battle)s)(?:,? and ((?:artifact|creature|enchantment|land|planeswalker|battle)s))?$/.exec(t);
+  if (except) {
+    filter.notTypes = [except[1]!.replace(/s$/, ""), ...(except[2] ? [except[2].replace(/s$/, "")] : [])];
+    return filter;
+  }
+  const total = / with total power and toughness (\d+) or less$/.exec(t);
+  if (total) {
+    filter.maxTotalPT = parseInt(total[1]!, 10);
+    t = t.slice(0, total.index);
+  }
+  // « nonland permanents that aren't legendary » (Urza's Ruinous Blast), « creatures that are legendary ».
+  const quality = / that (are|aren't|are not) (legendary|tapped|untapped)$/.exec(t);
+  if (quality) {
+    t = t.slice(0, quality.index);
+    const negated = quality[1] !== "are";
+    if (quality[2] === "legendary") {
+      if (negated) filter.notTypes.push("legendary");
+      else filter.legendary = true;
+    } else filter.state = (negated ? (quality[2] === "tapped" ? "untapped" : "tapped") : quality[2]) as PermanentFilter["state"];
+  }
+  if (/ you own but don't control$/.test(t)) {
+    t = t.replace(/ you own but don't control$/, "");
+    filter.owner = "you";
+    filter.controller = "notYou";
+  }
+  const suffixes: [RegExp, PermanentFilter["controller"]][] = [
+    [/ (an opponent controls|you don't control)$/, "notYou"],
+    [/ you control$/, "you"],
+  ];
+  for (const [re, controller] of suffixes) {
+    if (re.test(t)) {
+      t = t.replace(re, "");
+      filter.controller = controller;
+    }
+  }
+  // « artifact you control with mana value 4 or greater ».
+  const mv = / with mana value (\d+) or (greater|less)$/.exec(t);
+  if (mv) {
+    if (mv[2] === "greater") filter.minManaValue = parseInt(mv[1]!, 10);
+    else filter.maxManaValue = parseInt(mv[1]!, 10);
+    t = t.slice(0, mv.index);
+  }
+  // « creature with flying ».
+  const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|hexproof|indestructible)$/.exec(t);
+  if (withKw) {
+    filter.withKeyword = withKw[1]!;
+    t = t.slice(0, withKw.index);
+  }
+  // « creature with power 4 or greater ».
+  const pow = / with power (\d+) or (greater|less)$/.exec(t);
+  if (pow) {
+    if (pow[2] === "greater") filter.minPower = parseInt(pow[1]!, 10);
+    else filter.maxPower = parseInt(pow[1]!, 10);
+    t = t.slice(0, pow.index);
+  }
+  // « creature with toughness 4 or greater ».
+  const tough = / with toughness (\d+) or (greater|less)$/.exec(t);
+  if (tough) {
+    if (tough[2] === "greater") filter.minToughness = parseInt(tough[1]!, 10);
+    else filter.maxToughness = parseInt(tough[1]!, 10);
+    t = t.slice(0, tough.index);
+  }
+  // « nonartifact, nonblack creature » : des adjectifs, pas une liste de choix.
+  const adjectives = /^((?:non[a-z]+, )+non[a-z]+) (creature|permanent|artifact|enchantment|land)$/.exec(t);
+  if (adjectives) {
+    const noun = adjectives[2]!;
+    const out: PermanentFilter = { ...filter, types: noun === "permanent" ? [] : [noun] };
+    for (const w of adjectives[1]!.split(", ")) {
+      const word = w.slice(3);
+      if (COLORS[word]) (out.notColors ??= []).push(COLORS[word]!);
+      else if (CARD_TYPES.includes(word)) out.notTypes.push(word);
+      else return null;
+    }
+    return out;
+  }
+  // Pendelhaven : « target 1/1 creature » (force et endurance actuelles).
+  const exactPT = /^(\d+)\/(\d+) (creatures?)$/.exec(t);
+  if (exactPT) {
+    const p = parseInt(exactPT[1]!, 10);
+    const th = parseInt(exactPT[2]!, 10);
+    return { ...filter, types: ["creature"], minPower: p, maxPower: p, minToughness: th, maxToughness: th };
+  }
+  const basic = /^(plains|island|swamp|mountain|forest)$/.exec(t);
+  if (basic) return { ...filter, types: ["land"], subtype: basic[1]!.charAt(0).toUpperCase() + basic[1]!.slice(1) };
+  const state = /^(attacking or blocking|attacking|blocking|tapped|untapped) /.exec(t);
+  if (state) {
+    filter.state = (state[1] === "attacking or blocking" ? "attackingOrBlocking" : state[1]) as PermanentFilter["state"];
+    t = t.slice(state[0].length);
+  }
+  if (/^legendary [a-z]/.test(t)) {
+    filter.legendary = true;
+    t = t.slice("legendary ".length);
+  }
+  const words = t.replace(/,? or /g, ",").split(/,\s*/).map((w) => w.trim()).filter(Boolean);
+  if (words.length === 0) return null;
+  for (const raw of words) {
+    // Pluriel des balayages (« creatures », « nonland permanents »).
+    let w = raw.replace(/s$/, "");
+    // « nonland permanent », « noncreature artifact », « permanent ».
+    const parts = w.split(" ");
+    if (parts.length > 2) return null;
+    if (parts.length === 2) {
+      const [mod, base] = parts as [string, string];
+      // « artifact creature » : les deux types à la fois.
+      if (CARD_TYPES.includes(mod) && CARD_TYPES.includes(base) && words.length === 1) {
+        filter.types.push(mod);
+        (filter.alsoTypes ??= []).push(base);
+        continue;
+      }
+      // Natural Order : « green creature » (une couleur exigée).
+      if (COLORS[mod] && CARD_TYPES.includes(base)) {
+        (filter.colors ??= []).push(COLORS[mod]!);
+        w = base;
+      } else if (mod.startsWith("non") && COLORS[mod.slice(3)] && CARD_TYPES.includes(base)) {
+        // Snuff Out : « nonblack creature » (une couleur exclue).
+        (filter.notColors ??= []).push(COLORS[mod.slice(3)]!);
+        w = base;
+      } else {
+        if (!mod.startsWith("non") || ![...CARD_TYPES, "legendary", "basic"].includes(mod.slice(3))) return null;
+        filter.notTypes.push(mod.slice(3));
+        w = base;
+      }
+    }
+    if (w.startsWith("non") && CARD_TYPES.includes(w.slice(3))) {
+      filter.notTypes.push(w.slice(3));
+      continue;
+    }
+    if (w === "permanent") continue;
+    // « target creature or Vehicle » (Nakia) : un sous-type d'artefact, lu dans la ligne de type comme un type.
+    if (w === "vehicle") {
+      filter.types.push(w);
+      continue;
+    }
+    if (!CARD_TYPES.includes(w)) return null;
+    filter.types.push(w);
+  }
+  return filter;
+}
+
+/** « creature », « artifact or land »… ; `null` si le texte n'est pas compris. */
+export function parsePermanentFilterText(text: string): PermanentFilter | null {
+  return parsePermanentFilter(text);
+}
+
+export function permanentLabel(f: PermanentFilter): string {
+  const labels: Record<string, string> = {
+    artifact: "artefact",
+    battle: "bataille",
+    creature: "créature",
+    enchantment: "enchantement",
+    land: "terrain",
+    planeswalker: "planeswalker",
+    legendary: "légendaire",
+    vehicle: "Véhicule",
+  };
+  const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
+  let label = f.subtype ? (f.types.includes("creature") ? `créature ${f.subtype}` : f.subtype) : f.types.length > 0 ? f.types.map((t) => labels[t]).join(" ou ") : "permanent";
+  if (f.alsoTypes?.length) label += ` ${f.alsoTypes.map((t) => labels[t]).join(" ")}`;
+  if (f.colors?.length) label += ` ${f.colors.map((c) => colorNames[c] ?? c).join(" ou ")}`;
+  if (f.anySubtype?.length) label += ` ${f.anySubtype.join(", ").replace(/, ([^,]+)$/, " ou $1")}`;
+  if (f.legendary) label += " légendaire";
+  if (f.notSubtype) label += ` non-${f.notSubtype}`;
+  if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
+  if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
+  if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)" }[f.state];
+  if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
+  if (f.controller === "you") label += " que tu contrôles";
+  if (f.controller === "notYou") label += " d'un adversaire";
+  if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
+  if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
+  if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
+  // Pendelhaven : « 1/1 creature ».
+  if (f.minPower !== undefined && f.minPower === f.maxPower && f.minToughness !== undefined && f.minToughness === f.maxToughness) return `${label} ${f.minPower}/${f.minToughness}`;
+  if (f.minPower !== undefined) label += ` de force ${f.minPower} ou plus`;
+  if (f.maxPower !== undefined) label += ` de force ${f.maxPower} ou moins`;
+  if (f.minToughness !== undefined) label += ` d'endurance ${f.minToughness} ou plus`;
+  if (f.maxToughness !== undefined) label += ` d'endurance ${f.maxToughness} ou moins`;
+  return label;
+}
+
+/** « target player », « target opponent ». */
+export function playerTarget(text: string): TargetSpec {
+  return /opponent/i.test(text) ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true };
+}
+
+export const neg = (a: Amount): Amount => (a === "X" ? "-X" : a === "event" ? "-event" : -(a as number));

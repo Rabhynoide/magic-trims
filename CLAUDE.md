@@ -24,20 +24,20 @@ Tout ce qui est implémenté doit respecter les Comprehensive Rules actuelles. *
 Fichiers clés de `packages/core/src/` :
 
 - `text.ts` : outils de lecture (`selfToTilde` remplace le nom de la carte par `~`, `oracleLines`, `joinModes`, `NUMBER_WORDS`).
-- `effects.ts` (le gros morceau) : types `Effect` / `SpellEffects` / `Amount` / `Quantity` / `Who` / `TargetSpec` / `PermanentFilter`, et `parseSpellEffects(oracleText, cardName)` qui découpe le texte en phrases puis les essaie dans l'ordre. Les phrases sont lues par `parseSpellEffects` lui-même, puis `parseTriggerSentence` et `parseVariableSentence` (quantités « égal à », « pour chaque », X). Phrase non reconnue → `result.unknown`. Aussi `cardSupport` / `faceSupport` / `permanentLineStatus` (niveau de support d'une carte : `full | partial | manual`), `permanentMatches`, `isLegalTarget`, `abilityReport`.
+- `effects.ts` (le gros morceau, ~1 600 lignes ; réexporte les fichiers `effects-*.ts` : `effects-types.ts` = types `Effect` / `SpellEffects` / `Amount` / `Quantity` / `Who` / `TargetSpec` / `PermanentFilter`, `effects-filters.ts`, `effects-trigger.ts` = `parseTriggerSentence`, `effects-variable.ts` = `parseVariableSentence`, `effects-helpers.ts`, `effects-match.ts` = cibles légales et `matchesPermanent`, `effects-support.ts` = `cardSupport` / `abilityReport`) : `parseSpellEffects(oracleText, cardName)` qui découpe le texte en phrases puis les essaie dans l'ordre. Les phrases sont lues par `parseSpellEffects` lui-même, puis `parseTriggerSentence` et `parseVariableSentence` (quantités « égal à », « pour chaque », X). Phrase non reconnue → `result.unknown`. Aussi `cardSupport` / `faceSupport` / `permanentLineStatus` (niveau de support d'une carte : `full | partial | manual`), `permanentMatches`, `isLegalTarget`, `abilityReport`.
 - `triggers.ts` : capacités déclenchées. `TriggerEvent` (événements émis par le moteur), `TriggerCondition` (`parseTriggerCondition`), `parsePermanentAbilities(oracleText, name, typeLine)` qui range les lignes en déclencheurs, activées et statiques. Le corps d'un déclencheur passe par `parseTriggerBody` puis `parseSpellEffects`. `conditionMatches` décide si un événement active un déclencheur.
 - `activated.ts` : capacités activées (`parseActivationCost`, `parseActivatedLine`), coûts (engager, mana, sacrifice, défausse, loyauté, équiper).
 - `statics.ts` : effets statiques (`StaticAbility`, `parseStaticLine`), seigneurs, réductions de coût, restrictions, `grantedTo`, `selfStats`, `modifyDamage`, `matchesFilter`.
 - `mana.ts` : réserve de mana, `parseManaCost`, `payFromPool`, capacités de mana.
 - `combat.ts`, `turn.ts`, `modes.ts` (modes de jeu et conditions de défaite), `setup.ts` (`createGame`), `actions.ts` (`GameAction`), `view.ts` (vue filtrée par joueur), `bot.ts`, `protocol.ts` / `client.ts` (réseau).
-- `reducer.ts` (~5 700 lignes) : `applyAction` et **toute l'exécution des effets**. `applySpellEffects` fait un `switch (effect.type)`, un `case` par type d'effet. Les sorts (`resolveTop`) et les capacités déclenchées / activées passent tous par là.
+- `reducer.ts` (~6 700 lignes) : `applyAction` et le reste du moteur d'actions. `applySpellEffects` prépare un contexte (`spell-exec/context.ts`) puis essaie chaque famille d'effets, un `switch (effect.type)` par fichier de `spell-exec/` (`retrait`, `bibliotheque`, `lancer-jouer`, `copies`, `jetons-marqueurs`, `mana`, `blessures-vie`, `modifications`, `tour-combat`), un `case` par type d'effet. Les sorts (`resolveTop`) et les capacités déclenchées / activées passent tous par là.
 - `deck/` : `parse.ts` / `archidekt.ts` / `scryfall.ts` / `resolve.ts` (import), `validate.ts` (légalité : banlist Duel pour Duel, Commander sinon), `support.ts` (`deckSupport`, `cardsSupport`, `deckSupportPercent`), `prompt.ts` (Prompt moteur, voir plus bas).
 
 ## Ajouter un motif ou un effet, de bout en bout
 
-1. **Type** : ajouter une variante à `EffectBase` dans `effects.ts` (`{ type: "monEffet"; ... }`), avec un commentaire en français citant une carte d'exemple.
+1. **Type** : ajouter une variante à `EffectBase` dans `effects-types.ts` (`{ type: "monEffet"; ... }`), avec un commentaire en français citant une carte d'exemple.
 2. **Lecture** : ajouter l'expression régulière dans `parseSpellEffects` (ou `parseTriggerSentence` / `parseVariableSentence` s'il s'agit d'un déclencheur ou d'une quantité), **avant** les motifs plus généraux qui pourraient la voler. Si la phrase est un déclencheur, une capacité activée ou un statique, vérifier aussi `triggers.ts`, `activated.ts` ou `statics.ts` (nouvelle condition, nouveau coût, nouvelle `StaticAbility`).
-3. **Exécution** : ajouter le `case "monEffet"` dans `applySpellEffects` (`reducer.ts`). Journaliser en français avec `log(g, null, "...")`. Si l'effet demande un choix (« peut », cible à la résolution), suivre un `case` voisin qui fait pareil (`discardChoose`, `chooseDrawn`…).
+3. **Exécution** : ajouter le `case "monEffet"` dans la famille qui convient de `spell-exec/` (le contexte `c` donne `caster`, `amountOf`, `whoOf`, `card`, `state`…). Journaliser en français avec `log(g, null, "...")`. Si l'effet demande un choix (« peut », cible à la résolution), suivre un `case` voisin qui fait pareil (`discardChoose`, `chooseDrawn`…).
 4. **Support** : `cardSupport` s'appuie sur `unknown` : une phrase reconnue sort de la liste toute seule, rien à faire. Vérifier avec `cardSupport(carte)` que le niveau passe à `full`.
 5. **Test** : un fichier dans `packages/core/test/` (voir plus bas), avec le texte Oracle **exact** de la carte. Lancer le fichier, puis `npm run typecheck`.
 6. Ne pas oublier `cardsSupport` / pastilles « non géré » : elles se recalculent seules, mais un test dans `support.test.ts` ou le test du deck vérifie le pourcentage.
@@ -82,7 +82,7 @@ Fichiers clés de `packages/core/src/` :
 
 ## Optimiser les tokens (pour toute IA)
 
-- Ne jamais lire en entier `reducer.ts` (~5 700 lignes) ni `effects.ts` : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
+- Ne jamais lire en entier `reducer.ts` (~6 700 lignes) ni `effects.ts` : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
 - Lancer le test ciblé (`cd packages/core && npx vitest run test/<fichier>.test.ts`), puis `npm run typecheck` une fois à la fin. La suite complète (`npm test`) seulement avant de pousser ; relancer uniquement les tests en échec pendant les corrections.
 - Si le support d'une carte est incertain : `cardSupport(carte)` ou `abilityReport` donne les phrases non reconnues, plus rapide que de relire les motifs.
 - Avant de toucher une section du moteur, lire sa ligne dans `docs/regles.md`, et la mettre à jour dans la même PR.
@@ -92,6 +92,6 @@ Fichiers clés de `packages/core/src/` :
 
 - Passer un tour dans un test : `endTurn(g, actorId)` (défausse au nettoyage), jamais l'action brute.
 - `newTestGame` garde les mains ; `openingTestGame` non ; sinon `keepAllHands`.
-- Un `case` d'effet ajouté dans `applySpellEffects` sans motif de lecture (ou l'inverse) reste invisible : toujours les deux, plus un test sur l'Oracle exact.
+- Un `case` d'effet ajouté dans `spell-exec/` sans motif de lecture (ou l'inverse) reste invisible : toujours les deux, plus un test sur l'Oracle exact.
 - Un motif trop général placé trop haut vole les phrases des autres : l'ordre des motifs compte (`parseSpellEffects`, `RULES` de `classifyGap`), et les tests de deck « full » détectent la régression.
 - Ne jamais révéler l'état de la main d'un joueur (vue filtrée dans `view.ts`) ni passer la priorité automatiquement selon la main.

@@ -1,0 +1,185 @@
+import { creatureStats } from "../combat.js";
+import type { Effect } from "../effects.js";
+import { nextTimestamp } from "../layers.js";
+import { COMBAT_STEPS, addCounters, assignAbilityTargets, cardName, changeLife, emit, emitEnters, leaveGame, log, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import type { PlayerId } from "../types.js";
+import type { EffectContext } from "./context.js";
+
+/** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
+export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean {
+  const { g, source, effects, targets, legal, caster, ability, sourceName, eventAmount, self, whoOf, card } = c;
+  switch (effect.type) {
+    case "playerUntilNextTurn": {
+      const shield = (caster.untilNextTurn ??= {});
+      if (effect.lifeCantChange) shield.lifeCantChange = true;
+      if (effect.protection) shield.protection = true;
+      if (effect.protectionFromOpponents) shield.protectionFromOpponents = true;
+      const parts = [
+        effect.lifeCantChange ? "ses points de vie ne peuvent pas changer" : "",
+        effect.protection ? "il a la protection contre tout" : "",
+        effect.protectionFromOpponents ? "il a la protection contre chaque adversaire" : "",
+      ].filter(Boolean);
+      log(g, null, `Jusqu'au prochain tour de ${caster.name}, ${parts.join(" et ")}.`);
+      break;
+    }
+    case "siegeDefeated": {
+      const siege = ability ? g.cards[ability.sourceId] : undefined;
+      if (siege?.zone === "battlefield") {
+        const name = cardName(g, siege);
+        const hasBack = Boolean(g.cardData[siege.cardId]?.faces?.[1]);
+        moveCardTo(g, siege.instanceId, "exile", "top");
+        if (hasBack && g.cards[siege.instanceId]?.zone === "exile") {
+          g.cards[siege.instanceId]!.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: `${name} vaincue`, caster: caster.id, castFace: 1 };
+          log(g, null, `${name} est vaincue : exilée, ${caster.name} peut la lancer transformée sans payer son coût.`);
+        } else {
+          log(g, null, `${name} est vaincue : exilée.`);
+        }
+      }
+      break;
+    }
+    case "monarch": {
+      const [p] = effect.who === "you" ? [caster] : whoOf(effect.who);
+      if (p) setMonarch(g, p.id);
+      break;
+    }
+    case "extraTurn": {
+      const players = effect.who === "you" ? [caster] : whoOf(effect.who);
+      for (const p of players) {
+        if (p.hasConceded) continue;
+        (g.extraTurns ??= []).push(p.id);
+        log(g, null, `${p.name} prendra un tour supplémentaire après celui-ci.`);
+      }
+      break;
+    }
+    case "extraPhases": {
+      const step = g.turn.step;
+      const inMain = step === "main1" || step === "main2";
+      const inCombat = COMBAT_STEPS.includes(step);
+      const ok = effect.during === "main" ? inMain : effect.during === "combat" ? inCombat : inMain || inCombat || step === "untap" || step === "upkeep" || step === "draw";
+      if (!ok) {
+        log(g, null, "Les phases supplémentaires n'ont pas lieu : l'effet doit se résoudre pendant la phase indiquée.");
+        break;
+      }
+      // Les phases créées plus tard ont lieu avant celles créées plus tôt (500.8).
+      g.turn.extraPhases = [...effect.phases, ...(g.turn.extraPhases ?? [])];
+      log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
+      break;
+    }
+    case "extraUpkeep":
+      g.turn.extraUpkeeps = (g.turn.extraUpkeeps ?? 0) + 1;
+      log(g, null, `${g.players[g.turn.activePlayerId]!.name} aura une étape d'entretien supplémentaire.`);
+      break;
+    case "approach": {
+      const name = cardName(g, source);
+      const castCount = (caster.castNames ?? []).filter((n) => n === name).length;
+      if (source.castFromHand && castCount >= 2) {
+        const losers = opponentsOf(g, caster.id);
+        for (const p of losers) p.lostReason = `${caster.name} gagne avec ${name}`;
+        log(g, null, `${caster.name} gagne la partie grâce à ${name} !`);
+        leaveGame(g, losers);
+        break;
+      }
+      if (source.zone === "stack") {
+        const owner = g.players[source.ownerId]!;
+        moveCardTo(g, source.instanceId, "library", Math.min(effect.position - 1, owner.zones.library.length));
+        log(g, null, `${name} va en ${effect.position}e position de la bibliothèque de ${owner.name}.`);
+      }
+      changeLife(g, caster.id, effect.life);
+      break;
+    }
+    case "goad": {
+      let power = 0;
+      const seen = new Set<PlayerId>();
+      for (const i of effect.targets) {
+        const c = card(i);
+        if (!c || c.zone !== "battlefield" || c.controllerId === caster.id || seen.has(c.controllerId)) continue;
+        seen.add(c.controllerId);
+        c.goadedBy = [...new Set([...(c.goadedBy ?? []), caster.id])];
+        power += Math.max(0, creatureStats(g, c).power);
+        log(g, null, `${cardName(g, c)} est provoqué(e) par ${caster.name}.`);
+      }
+      if (effect.countersFromPower && self?.zone === "battlefield" && power > 0 && addCounters(g, self, "+1/+1", power) > 0) {
+        log(g, null, `${cardName(g, self)} reçoit ${plural(power, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      }
+      break;
+    }
+    case "myriad": {
+      const attacker = ability ? g.cards[ability.sourceId] : undefined;
+      const defending = attacker ? g.combat?.attackers[attacker.instanceId] : undefined;
+      if (!attacker || attacker.zone !== "battlefield" || !defending || !g.combat) break;
+      for (const opponent of opponentsOf(g, caster.id)) {
+        if (opponent.id === defending) continue;
+        const token = newInstance(g, attacker.cardId, caster.id, "battlefield");
+        token.faceIndex = attacker.faceIndex;
+        token.isToken = true;
+        token.tapped = true;
+        caster.zones.battlefield.push(token.instanceId);
+        g.combat.attackers[token.instanceId] = opponent.id;
+        (g.endOfCombatExile ??= []).push(token.instanceId);
+        emitEnters(g, token);
+        log(g, null, `Myriade : un jeton copie de ${cardName(g, attacker)} attaque ${opponent.name}.`);
+      }
+      break;
+    }
+    case "reflexive": {
+      // 603.12 : la capacité réflexe est mise sur la pile maintenant ; son contrôleur choisit ses cibles à ce moment-là.
+      const origin = ability ? g.cards[ability.sourceId] : source;
+      const reflex = newInstance(g, source.cardId, source.controllerId, "stack");
+      reflex.faceIndex = source.faceIndex;
+      reflex.ownerId = source.controllerId;
+      reflex.revealedTo = [...g.turnOrder];
+      reflex.ability = {
+        sourceId: ability?.sourceId ?? source.instanceId,
+        sourceName,
+        text: "When you do, …",
+        index: -1,
+        faceIndex: source.faceIndex,
+        reflexive: effect.effects,
+        ...(ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
+        ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
+        ...(ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
+      };
+      if (!assignAbilityTargets(g, reflex, effect.effects.targets)) {
+        log(g, null, `La capacité réflexe de ${origin ? cardName(g, origin) : sourceName} n'a pas de cible valide.`);
+        break;
+      }
+      g.stack.push(reflex.instanceId);
+      log(g, null, `Capacité réflexe de ${sourceName} (${caster.name} choisit ses cibles).`);
+      break;
+    }
+    case "forceBlock": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
+      (c.blockRequirements ??= []).push({ attackerId: self.instanceId, turn: g.turn.number });
+      log(g, null, `${cardName(g, c)} doit bloquer ${cardName(g, self)} ce tour-ci si elle le peut.`);
+      break;
+    }
+    case "monarchIfDies": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (c && c.zone === "battlefield") c.monarchOnDeath = { playerId: caster.id, turn: g.turn.number, ifCommander: effect.ifCommander };
+      break;
+    }
+    case "crewed":
+      if (self?.zone === "battlefield") {
+        const first = !self.crewedBy;
+        if (!self.crewed) {
+          self.crewed = nextTimestamp(g);
+          log(g, null, `${cardName(g, self)} devient une créature-artefact jusqu'à la fin du tour.`);
+        }
+        self.crewedBy = [...new Set([...(self.crewedBy ?? []), ...(ability?.crewIds ?? [])])];
+        emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [], first });
+      }
+      break;
+    case "classLevel": {
+      // Une Classe monte d'un niveau (le niveau suivant seulement), puis ses capacités de ce niveau se déclenchent.
+      if (!self || self.zone !== "battlefield" || effect.level !== (self.counters["niveau"] ?? 1) + 1) break;
+      setClassLevel(g, self, effect.level);
+      log(g, null, `${cardName(g, self)} monte au niveau ${effect.level}.`);
+      emit(g, { type: "classLevel", cardId: self.instanceId, level: effect.level });
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}

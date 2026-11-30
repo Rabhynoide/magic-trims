@@ -1,0 +1,225 @@
+import { isCreature } from "../combat.js";
+import { type Effect, parseToken } from "../effects.js";
+import { addContinuousEffect } from "../layers.js";
+import { lifeSharers } from "../modes.js";
+import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, givePoison, log, moveCardTo, newInstance, opponentsOf, plural } from "../reducer.js";
+import { cantBeCountered, countersForbiddenOn, playersCantGetCounters } from "../statics.js";
+import type { CardInstanceId } from "../types.js";
+import type { EffectContext } from "./context.js";
+
+/** Jetons, emblèmes, marqueurs et prolifération. Retourne faux si l'effet n'est pas de cette famille. */
+export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): boolean {
+  const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens } = c;
+  switch (effect.type) {
+    case "emblem": {
+      const dataId = `emblem-${sourceName}-${effect.text.length}`;
+      g.cardData[dataId] ??= {
+        id: dataId,
+        oracleId: dataId,
+        name: `Emblème de ${sourceName}`,
+        manaCost: "",
+        manaValue: 0,
+        typeLine: "Emblem",
+        oracleText: effect.text,
+        colors: [],
+        colorIdentity: [],
+        keywords: [],
+        commanderLegality: "legal",
+        set: "emb",
+        collectorNumber: "0",
+      };
+      const emblem = newInstance(g, dataId, caster.id, "command");
+      caster.zones.command.push(emblem.instanceId);
+      emblem.revealedTo = [...g.turnOrder];
+      log(g, null, `${caster.name} obtient un emblème : « ${effect.text} »`);
+      break;
+    }
+    case "namedToken": {
+      const n = amountOf(effect.count);
+      for (const owner of effect.who ? whoOf(effect.who) : [caster]) createNamedTokens(g, owner, effect.name, n, effect.tapped);
+      break;
+    }
+    case "shieldCounter": {
+      const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
+      const c = id ? g.cards[id] : undefined;
+      if (!c || c.zone !== "battlefield") break;
+      c.counters.shield = (c.counters.shield ?? 0) + 1;
+      log(g, null, `${cardName(g, c)} reçoit un marqueur bouclier.`);
+      break;
+    }
+    case "distributeCounters": {
+      // Numa : X marqueurs répartis entre les cibles choisies (au moins un chacune, règle 601.2d) ;
+      // chaque marqueur en plus est attribué par le contrôleur (`distributeKey`).
+      const n = source.xValue ?? 0;
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "battlefield");
+      if (n <= 0 || chosen.length === 0) break;
+      const given = new Map<CardInstanceId, number>(chosen.map((id) => [id, 1]));
+      for (let j = 0; j < n - chosen.length; j++) {
+        const pick = source.choices?.[distributeKey(effects.indexOf(effect), j)]?.[0] ?? chosen[0]!;
+        given.set(pick, (given.get(pick) ?? 0) + 1);
+      }
+      const parts: string[] = [];
+      for (const [id, k] of given) {
+        const c = g.cards[id]!;
+        if (addCounters(g, c, effect.kind, k) === 0) continue;
+        parts.push(`${cardName(g, c)} (${k})`);
+      }
+      log(g, null, `${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} répartis : ${parts.join(", ")}.`);
+      break;
+    }
+    case "doubleCounters": {
+      // The Thing : chaque sorte de marqueur double sur les permanents visés (autant de cibles que voulu, choisies en mettant sur la pile).
+      for (const [i, tgt] of targets.entries()) {
+        if (i < effect.target || !legal[i] || tgt.kind !== "card") continue;
+        const c = g.cards[tgt.id];
+        if (!c || c.zone !== "battlefield") continue;
+        const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
+        if (countersForbiddenOn(g, c)) continue;
+        for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) * 2;
+        if (kinds.length > 0) log(g, null, `${caster.name} double les marqueurs de ${cardName(g, c)} (${kinds.join(", ")}).`);
+      }
+      break;
+    }
+    case "poison": {
+      for (const p of whoOf(effect.who)) givePoison(g, p.id, effect.count);
+      break;
+    }
+    case "proliferate": {
+      // Prolifération (701.27) : chaque permanent ou joueur choisi qui a des marqueurs en reçoit un de plus de chaque type.
+      const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
+      const grown: string[] = [];
+      for (const id of chosen) {
+        if (id.startsWith(PROLIFERATE_PLAYER)) {
+          const p = g.players[id.slice(PROLIFERATE_PLAYER.length)];
+          if (!p || p.hasConceded) continue;
+          const sharers = lifeSharers(g, p.id).filter((q) => !q.hasConceded);
+          let any = false;
+          if (playersCantGetCounters(g)) continue;
+          if (p.poison > 0) {
+            for (const q of sharers) q.poison += 1;
+            any = true;
+          }
+          for (const [kind, n] of Object.entries(p.counters)) {
+            if (n > 0) {
+              p.counters[kind] = n + 1;
+              any = true;
+            }
+          }
+          if (any) grown.push(p.name);
+          continue;
+        }
+        const c = g.cards[id];
+        if (!c || c.zone !== "battlefield") continue;
+        const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
+        if (kinds.length === 0 || countersForbiddenOn(g, c)) continue;
+        for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) + 1;
+        grown.push(cardName(g, c));
+      }
+      log(g, null, grown.length > 0 ? `${caster.name} prolifère : ${grown.join(", ")}.` : `${caster.name} prolifère (aucun marqueur de plus).`);
+      break;
+    }
+    case "monstrosity": {
+      if (!self || self.zone !== "battlefield" || self.monstrous) break;
+      self.monstrous = true;
+      addCounters(g, self, "+1/+1", effect.count);
+      log(g, null, `${cardName(g, self)} devient monstrueux (${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}).`);
+      break;
+    }
+    case "counterSelf": {
+      if (!self || self.zone !== "battlefield") break;
+      const value = Math.max(0, (self.counters[effect.kind] ?? 0) + effect.count);
+      if (value === 0) delete self.counters[effect.kind];
+      else self.counters[effect.kind] = value;
+      const n = Math.abs(effect.count);
+      log(g, null, `${cardName(g, self)} ${effect.count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      break;
+    }
+    case "selfCounterDamage": {
+      const n = self?.counters[effect.kind] ?? 0;
+      if (self && n > 0) state.dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, n, damageFrom);
+      break;
+    }
+    case "token":
+      makeTokens(effect.token, effect.forOpponents ? opponentsOf(g, caster.id) : [caster], amountOf(effect.count), effect.tapped, {
+        ...(effect.attacking ? { attacking: true } : {}),
+        ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
+        ...(effect.hasteEOT ? { hasteEOT: true } : {}),
+        ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
+      });
+      break;
+    case "amass": {
+      // 701.47a : sans Armée, on en crée une 0/0 noire ; on choisit une Armée, on y met les marqueurs, elle devient du sous-type donné.
+      const armies = () => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && /\bArmy\b/.test(currentTypeLine(g, c)));
+      if (armies().length === 0) {
+        const spec = parseToken("0/0 black Army creature tokens");
+        if (spec) makeTokens(spec, [caster], 1, false);
+      }
+      const options = armies();
+      const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((c) => c && options.some((o) => o.instanceId === c.instanceId));
+      const army = picked ?? options[0];
+      if (!army) break;
+      addCounters(g, army, "+1/+1", effect.count);
+      if (!new RegExp(`\\b${effect.subtype}\\b`).test(currentTypeLine(g, army))) {
+        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [army.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.subtype] } });
+      }
+      log(g, null, `${caster.name} amasse ${effect.subtype} ${effect.count} : ${cardName(g, army)} reçoit ${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      break;
+    }
+    case "fabricate": {
+      if (ability?.accepted) {
+        if (self?.zone === "battlefield" && addCounters(g, self, "+1/+1", effect.count) > 0) {
+          log(g, null, `${cardName(g, self)} reçoit ${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+        }
+      } else {
+        const servo = parseToken("1/1 colorless Servo artifact creature tokens");
+        if (servo) makeTokens(servo, [caster], effect.count, false);
+      }
+      break;
+    }
+    case "tokenForController": {
+      const owner = legal[effect.target] ? controllers[effect.target] : undefined;
+      if (owner && !g.players[owner]!.hasConceded) makeTokens(effect.token, [g.players[owner]!], 1, false);
+      break;
+    }
+    case "counter": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "stack") break;
+      const name = cardName(g, c);
+      if (cantBeCountered(g, c)) {
+        log(g, null, `${name} ne peut pas être contré(e).`);
+        break;
+      }
+      // Malevolent Hermit : le contrôleur du sort a choisi de payer (le paiement a eu lieu en répondant).
+      if (effect.unlessPay && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
+        log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé ${effect.unlessPay}.`);
+        break;
+      }
+      moveCardTo(g, c.instanceId, "graveyard", "top");
+      log(g, null, `${name} est contré(e).`);
+      break;
+    }
+    case "counterTriggering": {
+      // Garde : le sort ou la capacité qui ciblait le permanent, s'il est encore sur la pile.
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!c || c.zone !== "stack") break;
+      const name = c.ability ? `la capacité de ${c.ability.sourceName}` : cardName(g, c);
+      if (!c.ability && cantBeCountered(g, c)) {
+        log(g, null, `${name} ne peut pas être contré(e).`);
+        break;
+      }
+      moveCardTo(g, c.instanceId, "graveyard", "top");
+      log(g, null, `${name.charAt(0).toUpperCase()}${name.slice(1)} est contré(e) par la garde.`);
+      break;
+    }
+    case "counterEvent": {
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!c || c.zone !== "battlefield") break;
+      if (addCounters(g, c, effect.kind, effect.count) === 0) break;
+      log(g, null, `${cardName(g, c)} reçoit ${plural(effect.count, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}

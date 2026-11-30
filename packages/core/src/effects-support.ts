@@ -1,0 +1,278 @@
+/** Niveau de support d'une carte et rapport sur ses capacités. */
+import { COMBAT_KEYWORDS } from "./combat.js";
+import { parsePermanentFilter, permanentLabel } from "./effects-filters.js";
+import { overloadCost, overloadedText } from "./effects-helpers.js";
+import type { TargetSpec } from "./effects-types.js";
+import { parseSpellEffects } from "./effects.js";
+import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
+import { morphInfo, printedEvoke } from "./statics.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes } from "./text.js";
+import { parsePermanentAbilities, parseWard } from "./triggers.js";
+import type { CardData, CardFace } from "./types.js";
+
+/** Ce que le moteur sait faire d'une carte. */
+export interface CardSupport {
+  /** « full » : tout est automatique ; « partial » : une partie ; « manual » : à gérer à la main. */
+  level: "full" | "partial" | "manual";
+  /** Phrases ou capacités que le moteur n'applique pas. */
+  unknown: string[];
+}
+
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Flashback", "Convoke", "Disturb"].map((k) => k.toLowerCase()));
+
+/** Ce que le moteur fait d'une ligne de texte d'un permanent. */
+interface LineStatus {
+  title: string;
+  status: "auto" | "partial" | "manual";
+  manual?: string[];
+}
+
+/** Ce qu'une aura enchante (« Enchant creature or planeswalker you control ») : la cible à choisir en la lançant. */
+export function auraTarget(typeLine: string, oracleText: string): TargetSpec | null {
+  if (!/\bAura\b/.test(typeLine)) return null;
+  for (const raw of oracleText.split("\n")) {
+    const m = /^enchant (.+)$/i.exec(raw.replace(/\([^)]*\)/g, "").trim());
+    if (!m) continue;
+    if (/^player$/i.test(m[1]!)) return { label: "joueur", player: true };
+    if (/^opponent$/i.test(m[1]!)) return { label: "adversaire", player: true, opponent: true };
+    const filter = parsePermanentFilter(m[1]!);
+    return filter ? { label: permanentLabel(filter), permanent: filter } : null;
+  }
+  return null;
+}
+
+/**
+ * Capacités qui ne servent qu'à construire le deck (deux commandants, carte
+ * non-créature qui peut être commandant) : la validation du deck les applique.
+ */
+const DECKBUILDING_LINES: [RegExp, string][] = [
+  [/^Partner$/i, "Partenaire"],
+  [/^Partner\s*[—–-]\s*[^.]+\.?$/i, "Partenaire"],
+  [/^Friends forever$/i, "Amis pour toujours"],
+  [/^Choose a Background$/i, "Choisissez un historique"],
+  [/^Doctor's companion$/i, "Compagnon du Docteur"],
+  [/^.+ can be your commander\.?$/i, "Peut être votre commandant"],
+];
+
+function permanentLineStatus(line: string, typeLine: string, name: string): LineStatus {
+  for (const [re, title] of DECKBUILDING_LINES) if (re.test(line)) return { title, status: "auto" };
+  // Rétrospective, perturbation : lancées depuis le cimetière par `castSpell` (`graveyardCast`).
+  if (/^Flashback (?:\{[^}]+\})+$/i.test(line)) return { title: "Rétrospective", status: "auto" };
+  if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };
+  if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en défaussant une carte", status: "auto" };
+  // « Partner with X » : la paire est vérifiée, mais la recherche du partenaire à l'arrivée reste à faire.
+  if (/^Partner with [^.]+$/i.test(line)) {
+    return { title: "Partenaire avec", status: "partial", manual: ["À l'arrivée, un joueur ciblé peut chercher le partenaire dans sa bibliothèque."] };
+  }
+  if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
+  if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
+  if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
+  // Toski : « This spell can't be countered. » (appliqué par `cantBeCountered`, qui lit le texte de la carte sur la pile).
+  if (/^(?:This spell|~) can't be countered\.?$/i.test(line)) return { title: "Ne peut pas être contrecarré", status: "auto" };
+  if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
+  if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
+  if (/^Disguise\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Déguisement", status: "auto" };
+  const abilities = parsePermanentAbilities(line, name, typeLine);
+  if (/^\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
+  if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
+  // Reflecting Pool : le mana dépend de ce que les terrains du joueur pourraient produire.
+  if (/^\{T\}: Add one mana of any (?:type|color) that a land (?:you control|an opponent controls) could produce\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
+  // Chrome Mox : le mana dépend de la carte exilée avec l'empreinte.
+  if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
+  if (grantedManaAbility(line)) return { title: "Capacité de mana donnée", status: "auto" };
+  if (manaTapEffect(line)) return { title: "Mana en plus", status: "auto" };
+  if (abilities.triggers.length > 0) return { title: "Capacité déclenchée", status: "auto" };
+  const activated = abilities.activated[0];
+  if (activated) {
+    const title = activated.equip ? "Équipement" : activated.cost.loyalty !== undefined ? "Capacité de loyauté" : activated.mana ? "Capacité de mana" : "Capacité activée";
+    const { effects, unknown } = activated.effects;
+    if (unknown.length === 0 && (effects.length > 0 || activated.effects.modes)) return { title, status: "auto" };
+    // Le coût est payé par le moteur ; l'effet (ou une partie) reste à faire à la main.
+    return { title, status: "partial", manual: unknown };
+  }
+  if (abilities.statics.length > 0) return { title: "Effet statique", status: "auto" };
+  const title = /^(When|Whenever|At) /.test(line) ? "Capacité déclenchée" : /^[^"]*:/.test(line) ? "Capacité activée" : "Capacité";
+  return { title, status: "manual" };
+}
+
+function faceSupport(typeLine: string, oracleText: string, name: string): { known: number; unknown: string[] } {
+  if (/\b(Instant|Sorcery)\b/.test(typeLine)) {
+    const parsed = parseSpellEffects(oracleText, name, { alternative: true });
+    // Surcharge : le sort doit être géré avec et sans.
+    const normal = parsed.overload ? parseSpellEffects(oracleText, name) : null;
+    return {
+      known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
+      unknown: normal ? [...new Set([...normal.unknown, ...parsed.unknown])] : parsed.unknown,
+    };
+  }
+  let known = 0;
+  const unknown: string[] = [];
+  for (const raw of joinModes(oracleText).split("\n")) {
+    const line = raw.replace(/\([^)]*\)/g, "").trim();
+    if (!line) continue;
+    const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
+    const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents))*$/.test(p);
+    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p))) {
+      known++;
+      continue;
+    }
+    const st = permanentLineStatus(line, typeLine, name);
+    if (st.status === "auto") known++;
+    else if (st.status === "partial") {
+      known++;
+      unknown.push(line);
+    } else unknown.push(line);
+  }
+  return { known, unknown };
+}
+
+/** Le moteur gère-t-il cette carte (toutes ses faces) ? */
+/** Ce que lit `cardSupport` d'une carte : nom, type et texte Oracle (et ceux de ses faces). */
+export type SupportCardData = Pick<CardData, "name" | "typeLine" | "oracleText"> & {
+  faces?: Pick<CardFace, "name" | "typeLine" | "oracleText">[];
+};
+
+export function cardSupport(data: SupportCardData): CardSupport {
+  const faces = data.faces && data.faces.length > 0 ? data.faces : [data];
+  let known = 0;
+  const unknown: string[] = [];
+  for (const face of faces) {
+    const r = faceSupport(face.typeLine ?? data.typeLine, face.oracleText ?? "", face.name ?? data.name);
+    known += r.known;
+    unknown.push(...r.unknown);
+  }
+  const level = unknown.length === 0 ? "full" : known > 0 ? "partial" : "manual";
+  return { level, unknown };
+}
+
+/** Une capacité de la carte, et ce que le moteur en fait. */
+export interface AbilityReportItem {
+  /** Titre court (mot-clé en français, ou genre de capacité). */
+  title: string;
+  /** Texte de la capacité (anglais, tel que lu par le moteur). */
+  text: string;
+  /** « auto » : appliquée par le moteur ; « partial » : en partie ; « manual » : à faire à la main. */
+  status: "auto" | "partial" | "manual";
+  /** Ce qui reste à faire à la main, pour « partial ». */
+  manual?: string[];
+}
+
+/** Noms français des mots-clés gérés, avec ce que fait le moteur. */
+export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
+  flying: { name: "Vol", help: "Ne peut être bloquée que par des créatures avec le vol ou la portée." },
+  reach: { name: "Portée", help: "Peut bloquer les créatures avec le vol." },
+  vigilance: { name: "Vigilance", help: "Attaquer ne la fait pas s'engager." },
+  haste: { name: "Célérité", help: "Peut attaquer et s'engager dès son arrivée." },
+  "first strike": { name: "Initiative", help: "Inflige ses blessures de combat avant les créatures sans initiative." },
+  "double strike": { name: "Double initiative", help: "Inflige des blessures de combat deux fois." },
+  deathtouch: { name: "Contact mortel", help: "Toute blessure qu'elle inflige à une créature est mortelle." },
+  lifelink: { name: "Lien de vie", help: "Ses blessures font gagner autant de PV à son contrôleur." },
+  trample: { name: "Piétinement", help: "Les blessures en trop passent au joueur attaqué." },
+  menace: { name: "Menace", help: "Ne peut être bloquée que par deux créatures ou plus." },
+  infect: { name: "Infection", help: "Blesse les créatures avec des marqueurs -1/-1 et les joueurs avec des marqueurs poison." },
+  wither: { name: "Flétrissure", help: "Blesse les créatures avec des marqueurs -1/-1." },
+  defender: { name: "Défenseur", help: "Ne peut pas attaquer." },
+  indestructible: { name: "Indestructible", help: "Ni « détruire » ni les blessures mortelles ne la détruisent." },
+  hexproof: { name: "Défense talismanique", help: "Les adversaires ne peuvent pas la cibler." },
+  shroud: { name: "Linceul", help: "Personne ne peut la cibler." },
+  "protection from each color": { name: "Protection contre chaque couleur", help: "Ni ciblée, ni bloquée, ni blessée par une source de couleur." },
+  spree: { name: "Spree", help: "En lançant le sort, tu choisis un ou plusieurs modes et paies le coût en plus de chacun." },
+  "read ahead": { name: "Lecture anticipée", help: "En lançant la saga, tu choisis le chapitre de départ ; les chapitres sautés ne se déclenchent pas." },
+  exploit: { name: "Exploitation", help: "En arrivant, tu peux sacrifier une créature (le moteur te le demande)." },
+  flash: { name: "Flash", help: "Peut se lancer à tout moment où l'on a la priorité." },
+  fear: { name: "Peur", help: "Ne peut être bloquée que par des créatures-artefacts et/ou noires." },
+  skulk: { name: "Rôder", help: "Ne peut pas être bloquée par des créatures de plus grande force." },
+  goad: { name: "Provocation", help: "Jusqu'au prochain tour du joueur qui provoque, la créature doit attaquer à chaque combat, et un autre joueur que lui si possible." },
+  myriad: { name: "Myriade", help: "Quand elle attaque, une copie attaque chacun des autres adversaires ; les copies sont exilées à la fin du combat." },
+  cascade: { name: "Cascade", help: "Quand tu la lances, exile des cartes jusqu'à une carte non-terrain de plus petite valeur de mana : tu peux la lancer gratuitement." },
+  encore: { name: "Encore", help: "Depuis le cimetière, en l'exilant : un jeton copie par adversaire, qui l'attaque, avec la célérité, sacrifié à la fin du tour." },
+  rebound: { name: "Rebond", help: "Lancé depuis la main, il est exilé en se résolvant ; tu peux le relancer gratuitement à ton prochain entretien." },
+  annihilator: { name: "Annihilateur", help: "Quand elle attaque, le joueur défenseur sacrifie autant de permanents." },
+  evoke: { name: "Évocation", help: "Peut se lancer pour son coût d'évocation ; elle est alors sacrifiée en arrivant." },
+  changeling: { name: "Changelin", help: "Cette carte a tous les types de créature." },
+  [CANT_BE_BLOCKED]: { name: "Imblocable", help: "Ne peut pas être bloquée." },
+  [ALL_MUST_BLOCK]: { name: "Tous doivent la bloquer", help: "Toutes les créatures qui peuvent la bloquer le font (509.1c), sauf si une restriction l'interdit." },
+  [MUST_BE_BLOCKED]: { name: "Doit être bloquée", help: "Au moins une créature qui peut la bloquer le fait (509.1c)." },
+  [BLOCKS_EACH_COMBAT]: { name: "Bloque à chaque combat", help: "Bloque un attaquant à chaque combat si elle le peut (509.1c)." },
+};
+
+/**
+ * Le détail, capacité par capacité, de ce que le moteur applique pour la
+ * face visible d'une carte (pour l'encart à côté de la carte agrandie).
+ */
+export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[] {
+  const face = data.faces?.[faceIndex];
+  const typeLine = face?.typeLine ?? data.typeLine;
+  const oracleText = face?.oracleText ?? data.oracleText;
+  const name = face?.name ?? data.name;
+  const items: AbilityReportItem[] = [];
+  const spell = /\b(Instant|Sorcery)\b/.test(typeLine);
+  const overload = spell && overloadCost(oracleText) !== undefined;
+  for (const raw of joinModes(oracleText).split("\n")) {
+    const line = raw.replace(/\([^)]*\)/g, "").trim();
+    if (!line) continue;
+    const parts = line.split(/,\s*/).map((p) => p.trim());
+    // « Lifelink, ward {2} » : une liste de mots-clés (avec un coût éventuel).
+    const isKeywordLine = !spell && !line.includes(":") && parts.every((p) => parseWard(p) || (!p.includes(".") && /^[A-Za-z]+( [a-z]+)?( \{[^}]+\})*$/.test(p)));
+    if (isKeywordLine) {
+      for (const part of parts) {
+        const ward = parseWard(part);
+        if (ward) {
+          const cost = ward.mana ?? (ward.life ? `${ward.life} PV` : "défausser une carte");
+          items.push({ title: `Garde (${cost})`, text: `Si un adversaire la cible avec un sort ou une capacité, ce sort ou cette capacité est contré(e), sauf s'il paie ${cost}.`, status: "auto" });
+          continue;
+        }
+        const help = KEYWORD_HELP[part.toLowerCase()];
+        const other = help ? null : permanentLineStatus(part, typeLine, name);
+        items.push(
+          help
+            ? { title: help.name, text: help.help, status: "auto" }
+            : other && other.status !== "manual"
+              ? { title: other.title, text: part, status: other.status }
+              : { title: part.charAt(0).toUpperCase() + part.slice(1), text: "Mot-clé que le moteur n'applique pas encore.", status: "manual" },
+        );
+      }
+      continue;
+    }
+    if (spell && /^spree$/i.test(line)) {
+      items.push({ title: KEYWORD_HELP.spree!.name, text: KEYWORD_HELP.spree!.help, status: "auto" });
+      continue;
+    }
+    const spreeMode = spell ? /^\+\s*((?:\{[^}]+\})+)\s*—\s*(.+)$/.exec(line) : null;
+    if (spreeMode) {
+      const parsed = parseSpellEffects(spreeMode[2]!, name, { alternative: true });
+      const status = parsed.effects.length === 0 ? "manual" : parsed.unknown.length === 0 ? "auto" : "partial";
+      items.push({ title: `Mode (+ ${spreeMode[1]!})`, text: spreeMode[2]!, status, ...(status === "partial" ? { manual: parsed.unknown } : {}) });
+      continue;
+    }
+    if (spell) {
+      if (overload && /^overload \{/i.test(line)) {
+        items.push({ title: "Surcharge", text: `${line} : peut se lancer pour ce coût ; « cible » devient alors « chaque ».`, status: "auto" });
+        continue;
+      }
+      // Mot-clé de sort (Rebond, Cascade…) : lu par `castSpell` / `resolveTop`, pas par `parseSpellEffects`.
+      const keywordHelp = KEYWORD_HELP[line.replace(/\.$/, "").toLowerCase()];
+      if (keywordHelp && HANDLED_KEYWORDS.has(line.replace(/\.$/, "").toLowerCase())) {
+        items.push({ title: keywordHelp.name, text: keywordHelp.help, status: "auto" });
+        continue;
+      }
+      const keywordLine = /^(?:Flashback|Disturb|Kicker|Suspend|Foretell|Evoke)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
+      if (keywordLine && keywordLine.status !== "manual") {
+        items.push({ title: keywordLine.title, text: line, status: keywordLine.status });
+        continue;
+      }
+      const parsed = parseSpellEffects(line, name, { alternative: true });
+      // Surcharge : la ligne doit aussi marcher avec « each » à la place de « target ».
+      const over = overload ? parseSpellEffects(overloadedText(line), name) : null;
+      const unknown = over ? [...new Set([...parsed.unknown, ...over.unknown])] : parsed.unknown;
+      const known = parsed.effects.length + (parsed.tapCost ? 1 : 0) + (parsed.sacrifice ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0);
+      const status = known === 0 ? "manual" : unknown.length === 0 ? "auto" : "partial";
+      const title = parsed.alternativeCost && parsed.effects.length === 0 ? "Coût alternatif" : parsed.sacrifice && parsed.effects.length === 0 ? "Coût supplémentaire" : "Effet du sort";
+      items.push({ title, text: line, status, ...(status === "partial" ? { manual: unknown } : {}) });
+      continue;
+    }
+    const st = permanentLineStatus(line, typeLine, name);
+    items.push({ title: st.title, text: line, status: st.status, ...(st.manual && st.manual.length > 0 ? { manual: st.manual } : {}) });
+  }
+  return items;
+}
