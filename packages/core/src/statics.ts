@@ -106,7 +106,9 @@ export type StaticAbility =
    * permanents qui correspondent à l'un des `filters` ; `player` : mots-clés donnés au contrôleur
    * (Shalai : « You, planeswalkers you control, and other creatures you control have hexproof. »).
    */
-  | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; condition?: { count: CountSpec; min: number } }
+  | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition }
+  /** Krosan Beast, Mire Kavu : « ~ gets +7/+7 as long as there are seven or more cards in your graveyard », « ~ has first strike as long as it's attacking ». */
+  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[] }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
   | { kind: "abilityCostReduction"; type: string; amount: number }
@@ -303,7 +305,21 @@ export type CountSpec =
   /** « the total mana value of noncreature artifacts you control » (Metalwork Colossus) */
   | { kind: "manaValue"; filter: PermFilter }
   /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
-  | { kind: "greatestManaValue"; permanents: PermFilter; graveyardNotTypes: string[] };
+  | { kind: "greatestManaValue"; permanents: PermFilter; graveyardNotTypes: string[] }
+  /** Délire : « N or more card types among cards in your graveyard » : le nombre de types de cartes différents dans votre cimetière (205.2a). */
+  | { kind: "graveyardTypes" };
+
+/**
+ * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
+ * `min` / `max` : bornes (incluses) du nombre compté ; `player` : « you have 30 or more life », « an opponent has no cards in hand »
+ * (un adversaire suffit) ; `self` : « it's attacking », « it's untapped ».
+ */
+export type StaticCondition =
+  | { kind: "count"; count: CountSpec; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn"; min?: number; max?: number }
+  | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" }
+  /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
+  | { kind: "selfCounters"; counter: string; min?: number; max?: number };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -501,6 +517,13 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
  * « You, planeswalkers you control, and other creatures you control have hexproof ».
  */
 function parseAnthem(line: string): StaticAbility | null {
+  // Nadaar, Voracious Hunter… : « Other creatures you control get +1/+1 as long as <condition> » (condition autre qu'un nombre de permanents).
+  const general = /^(.+?) as long as (.+)$/i.exec(line);
+  if (general && !/^you control (?:\w+) or more /i.test(general[2]!)) {
+    const when = parseStaticCondition(general[2]!);
+    const base = when ? parseAnthemBase(general[1]!) : null;
+    if (when && base && base.kind === "anthem") return { ...base, when };
+  }
   // Métal : « Artifacts you control have shroud as long as you control three or more artifacts ».
   const cond = /^(.+?) as long as you control (\w+) or more (.+)$/i.exec(line);
   let condition: { count: CountSpec; min: number } | undefined;
@@ -579,7 +602,7 @@ function parseSpellClass(text: string): SpellClass | null {
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
 export function parseStaticLine(line: string): StaticAbility | null {
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
-  const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ )/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
+  const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
@@ -758,6 +781,14 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^creatures with power less than (?:this creature's|~'s) power can't block creatures you control$/i.test(l)) return { kind: "cantBlockYoursWeaker" };
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
     return { kind: "cantAttackYou", maxPower: parseInt(m[2]!, 10), ...(m[1] ? { monarch: true } : {}) };
+  }
+  // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
+  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and has .+?)?|has .+?) as long as (.+)$/i.exec(l)) || (m = /^as long as ([^,]+), ~ (gets [+-]\d+\/[+-]\d+(?: and has .+)?|has .+)$/i.exec(l))) {
+    const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
+    const condition = parseStaticCondition(condText);
+    const gr = grant(grantText);
+    if (condition && gr && !gr.perCount && !gr.addTypes) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords };
+    return null;
   }
   if ((m = /^~'s power and toughness are each equal to the number of (.+)$/i.exec(l))) {
     const count = parseCount(m[1]!);
@@ -1124,9 +1155,147 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         .map(mv);
       return Math.max(0, ...fromBattlefield, ...fromGraveyard);
     }
+    case "graveyardTypes": {
+      const types = new Set<string>();
+      for (const id of me.zones.graveyard) {
+        const tl = g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
+        for (const t of CARD_TYPES) if (new RegExp(`\\b${t}\\b`).test(tl)) types.add(t);
+      }
+      return types.size;
+    }
     case "manaValue":
       // Un jeton (sans coût de mana) vaut 0, comme une carte double se compte par sa face visible.
       return permanentsMatching(g, spec.filter, source).reduce((sum, c) => sum + (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)), 0);
+  }
+}
+
+/** Les types de carte (205.2a) comptés par le délire. */
+const CARD_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"];
+
+const COUNT_WORDS: Record<string, number> = { ...NUMBER_WORDS, a: 1, an: 1, twenty: 20, thirty: 30 };
+const numberOf = (w: string): number | undefined => (/^\d+$/.test(w) ? parseInt(w, 10) : COUNT_WORDS[w.toLowerCase()]);
+const pluralize = (np: string) => np.replace(/(\S+)$/, (w) => (/y$/.test(w) && !/[aeiou]y$/.test(w) ? w.replace(/y$/, "ies") : /s$/.test(w) ? w : `${w}s`));
+
+/**
+ * « there are seven or more cards in your graveyard », « you control a Swamp », « you control three or more artifacts »,
+ * « you have no cards in hand », « it's attacking » : la condition d'un « as long as », ou `null` si on ne la lit pas.
+ */
+export function parseStaticCondition(text: string): StaticCondition | null {
+  const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
+  let m: RegExpExecArray | null;
+  if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
+  if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
+  if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
+  if ((m = /^it(?:'s| is) (enchanted|equipped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "enchanted" | "equipped" };
+  // « it has a +1/+1 counter on it », « it has three or more oil counters on it ».
+  if ((m = /^it has (an?|\w+ or more|\w+ or fewer) ([^ ]+) counters? on it$/i.exec(t))) {
+    const q = m[1]!.toLowerCase();
+    const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
+    if (n === undefined) return null;
+    return /fewer$/.test(q) ? { kind: "selfCounters", counter: m[2]!.toLowerCase(), max: n } : { kind: "selfCounters", counter: m[2]!.toLowerCase(), min: n };
+  }
+  // « you've cast two or more spells this turn », « you've drawn two or more cards this turn ».
+  if ((m = /^you(?:'ve| have) (cast|drawn) (\w+) or more (?:spells|cards) this turn$/i.exec(t)) && numberOf(m[2]!) !== undefined) {
+    return { kind: "player", whose: "you", stat: m[1]!.toLowerCase() === "cast" ? "castThisTurn" : "drawnThisTurn", min: numberOf(m[2]!)! };
+  }
+  if (/^you haven't cast a spell this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "castThisTurn", max: 0 };
+  // Délire : « there are four or more card types among cards in your graveyard ».
+  if ((m = /^there are (\w+) or more card types among cards in your graveyard$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    return { kind: "count", count: { kind: "graveyardTypes" }, min: numberOf(m[1]!)! };
+  }
+  // Seuil : « there are seven or more cards in your graveyard », « there is a land card in your graveyard », « there are no cards in your graveyard ».
+  if ((m = /^there (?:are|is) (no|an?|\w+ or more) (.+? in your graveyards?)$/i.exec(t))) {
+    const what = m[2]!.replace(/ in your graveyards?$/, "");
+    const count = parseCount(`${pluralize(what)} in your graveyard`);
+    const q = m[1]!.toLowerCase();
+    if (!count) return null;
+    if (q === "no") return { kind: "count", count, max: 0 };
+    if (/^an?$/.test(q)) return { kind: "count", count, min: 1 };
+    const n = numberOf(q.split(" ")[0]!);
+    return n === undefined ? null : { kind: "count", count, min: n };
+  }
+  // Windwright Mage, Aang : « an artifact card is in your graveyard », « there's a Lesson card in your graveyard ».
+  if ((m = /^(?:there(?:'s| is) (?:an?) (.+?) card|an? (.+?) card is) in your graveyard$/i.exec(t))) {
+    const count = parseCount(`${pluralize(`${m[1] ?? m[2]!} card`)} in your graveyard`);
+    return count ? { kind: "count", count, min: 1 } : null;
+  }
+  // Ephara : « you control at least three other enchantments ».
+  if ((m = /^you control at least (\w+) other (.+)$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    const filter = parsePermanentSubject(`other ${pluralize(m[2]!)} you control`);
+    return filter ? { kind: "count", count: { kind: "permanents", filter }, min: numberOf(m[1]!)! } : null;
+  }
+  // « you control three or more artifacts », « you control a Swamp », « you control another artifact », « you control no untapped lands ».
+  if ((m = /^you control (no|an?|another|\w+ or more) (.+)$/i.exec(t))) {
+    const q = m[1]!.toLowerCase();
+    const phrase = `${q === "another" ? "another " : ""}${m[2]!}`;
+    const filter = parsePermanentSubject(`${pluralize(phrase.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 "))} you control`);
+    if (!filter) return null;
+    const count: CountSpec = { kind: "permanents", filter };
+    if (q === "no") return { kind: "count", count, max: 0 };
+    if (q === "a" || q === "an" || q === "another") return { kind: "count", count, min: 1 };
+    const n = numberOf(q.split(" ")[0]!);
+    return n === undefined ? null : { kind: "count", count, min: n };
+  }
+  // « an opponent controls an Island », « no opponent controls a creature », « any player controls a black permanent ».
+  if ((m = /^(an opponent|no opponent|any player) controls (an?|\w+ or more) (.+)$/i.exec(t))) {
+    const phrase = pluralize(m[3]!.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 "));
+    const filter = /^any player/i.test(m[1]!) ? parsePermanentSubject(`${phrase} on the battlefield`) : parsePermanentSubject(`${phrase} an opponent controls`);
+    if (!filter) return null;
+    const count: CountSpec = { kind: "permanents", filter };
+    if (/^no/i.test(m[1]!)) return { kind: "count", count, max: 0 };
+    const q = m[2]!.toLowerCase();
+    const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
+    return n === undefined ? null : { kind: "count", count, min: n };
+  }
+  // Points de vie et cartes : « you have 30 or more life », « an opponent has 10 or less life », « you have no cards in hand ».
+  if ((m = /^(you|an opponent) (?:have|has) (\w+)(?: or (more|less|fewer))? (life|cards? in (?:(?:your|their) )?hand|cards? in (?:your|their) graveyard)$/i.exec(t))) {
+    const n = m[2]!.toLowerCase() === "no" ? 0 : numberOf(m[2]!);
+    if (n === undefined) return null;
+    const stat = /life/i.test(m[4]!) ? "life" : /hand/i.test(m[4]!) ? "hand" : "graveyard";
+    const whose = /^you$/i.test(m[1]!) ? "you" : "opponent";
+    if (m[2]!.toLowerCase() === "no") return { kind: "player", whose, stat, max: 0 };
+    return m[3] && /^(less|fewer)$/i.test(m[3]) ? { kind: "player", whose, stat, max: n } : { kind: "player", whose, stat, min: n };
+  }
+  return null;
+}
+
+/** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
+export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance): boolean {
+  const within = (n: number) => (cond.kind === "self" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  switch (cond.kind) {
+    case "count":
+      return within(countValue(g, cond.count, source));
+    case "player": {
+      const value = (id: PlayerId) => {
+        const p = g.players[id]!;
+        if (cond.stat === "castThisTurn") return p.spellsCast?.turn === g.turn.number ? p.spellsCast.count : 0;
+        if (cond.stat === "drawnThisTurn") return p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
+        return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
+      };
+      if (cond.whose === "you") return within(value(source.controllerId));
+      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && within(value(id)));
+    }
+    case "selfCounters":
+      return within(source.counters[cond.counter] ?? 0);
+    case "self": {
+      const attached = (type: RegExp) => Object.values(g.cards).some((c) => c.zone === "battlefield" && c.attachedTo === source.instanceId && type.test(g.cardData[c.cardId]?.typeLine ?? ""));
+      switch (cond.state) {
+        case "attacking":
+          return !!g.combat?.attackers[source.instanceId];
+        case "tapped":
+          return !!source.tapped;
+        case "untapped":
+          return !source.tapped;
+        case "enteredThisTurn":
+          return source.enteredTurn === g.turn.number;
+        case "notInCombat":
+          return !g.combat?.attackers[source.instanceId] && !Object.keys(g.combat?.blockers ?? {}).includes(source.instanceId);
+        case "enchanted":
+          return attached(/\bAura\b/);
+        case "equipped":
+          return attached(/\bEquipment\b/);
+      }
+    }
   }
 }
 
