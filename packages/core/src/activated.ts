@@ -37,6 +37,8 @@ export interface ActivationCost {
   sacrificeExile?: boolean;
   /** « Return a Forest you control to its owner's hand » (Quirion Ranger) : le permanent choisi (`sacrifice`) retourne dans la main de son propriétaire au lieu d'être sacrifié. */
   sacrificeReturn?: boolean;
+  /** Umbral Mantle : « {Q} » : la créature équipée (ou enchantée) doit être engagée, et elle se dégage pour payer le coût. */
+  untapAttached?: boolean;
   /** « Discard a card » : des cartes de sa main à défausser, choisies à l'activation (Trading Post). */
   discardCards?: number;
   /** « Discard an Elf card » (Lys Alana Scarblade) : seules les cartes de la main de ce type de créature conviennent. */
@@ -128,6 +130,7 @@ export function parseActivationCost(text: string): ActivationCost | null {
       cost.sacrifice = { ...filter, controller: "you" };
       cost.sacrificeReturn = true;
     }
+    else if (/^\{Q\}$/.test(part)) cost.untapAttached = true;
     else if (/^exile ~ from your graveyard$/i.test(part)) {
       cost.exileSelf = true;
       cost.fromGraveyard = true;
@@ -170,12 +173,12 @@ export function parseActivationCost(text: string): ActivationCost | null {
       const filter = parsePermanentFilterText(m[1]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
-    } else if ((m = /^sacrifice (two|three|four|five) (.+)s$/i.exec(part))) {
+    } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten) (.+)s$/i.exec(part))) {
       // Metalwork Colossus : « Sacrifice two artifacts ».
       const filter = parsePermanentFilterText(m[2]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
-      cost.sacrificeCount = { two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!;
+      cost.sacrificeCount = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1]!.toLowerCase()]!;
     } else return null;
   }
   return cost;

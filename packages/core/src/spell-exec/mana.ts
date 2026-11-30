@@ -13,6 +13,12 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `Jusqu'à la fin du tour, chaque ${effect.subtype} engagé pour du mana donne {${effect.mana}} en plus.`);
       break;
     case "mana":
+      // Castle Garenbrig : mana réservé aux sorts de créature et aux capacités de créature.
+      if (effect.restrict) {
+        for (const m of effect.mana) (caster.restrictedMana ??= []).push({ mana: m as ManaType, ...effect.restrict });
+        log(g, null, `${caster.name} ajoute ${formatMana(effect.mana as ManaType[])} (réservé : ${effect.restrict.subtype.toLowerCase() === "creature" ? "sorts de créature et capacités de créatures" : `sorts ${effect.restrict.subtype.toLowerCase()}`}).`);
+        break;
+      }
       for (const m of effect.mana) caster.manaPool[m as ManaType] += 1;
       if (effect.persist) {
         const keep = caster.manaPersist?.turn === g.turn.number ? caster.manaPersist.mana : emptyPool();

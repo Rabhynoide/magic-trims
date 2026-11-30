@@ -160,6 +160,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     let m: RegExpExecArray | null;
     let dig: RegExpExecArray | null;
     let picked: ReturnType<typeof parseDigPicks>;
+    // Castle Garenbrig : « Spend this mana only to cast creature spells or activate abilities of creatures. »
+    if ((m = /^spend this mana only to cast (creature|artifact|enchantment|instant|sorcery|planeswalker) spells or activate abilities of \1s$/i.exec(s)) && result.effects.at(-1)?.type === "mana") {
+      (result.effects.at(-1) as Extract<Effect, { type: "mana" }>).restrict = { subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), abilities: true };
+      continue;
+    }
     // Immortus : « Spend this mana only to cast noncreature spells. » (la mana de l'effet précédent).
     if ((m = /^spend this mana only to cast (?:an? )?(\w+) spells?$/i.exec(s))) {
       const last = result.effects.at(-1);
@@ -770,6 +775,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "castExiledWith", types: [m[1]!.toLowerCase()] });
       continue;
     }
+    // Tyvar, Jubilant Brawler : « you may return a creature card with mana value 2 or less from your graveyard to the battlefield. »
+    if ((m = /^you may return an? ([a-z]+) card with mana value (\d+) or less from your graveyard to the battlefield$/i.exec(s)) && CARD_TYPES.includes(m[1]!.toLowerCase())) {
+      result.effects.push({ type: "returnChoose", kinds: [{ type: m[1]!.toLowerCase() }], to: "battlefield", maxMv: parseInt(m[2]!, 10), optional: true });
+      continue;
+    }
     // Roots of Wisdom : « return a land card or Elf card from your graveyard to your hand » (au choix, sans cible).
     if ((m = /^return an? (.+?) card from your graveyard to your hand$/i.exec(s))) {
       const kinds = m[1]!.split(/ card or (?:an? )?| or /i).map((w) => (CARD_TYPES.includes(w.toLowerCase()) ? { type: w.toLowerCase() } : { subtype: w.charAt(0).toUpperCase() + w.slice(1) }));
@@ -879,6 +889,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         };
         if (m[1]) result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), ...common });
         else result.effects.push({ type: "animate", filter, ...common });
+        continue;
+      }
+    }
+    // Allosaurus Shepherd : « Until end of turn, each Elf creature you control has base power and toughness 5/5 and becomes a Dinosaur in addition to its other creature types. »
+    if ((m = /^until end of turn, each (.+?) has base power and toughness (\d+)\/(\d+) and becomes an? ([A-Z][a-z]+) in addition to its other creature types$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!);
+      if (filter && filter.types.includes("creature") && filter.controller === "you") {
+        result.effects.push({ type: "animate", filter, keywords: [], power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), subtypes: [m[4]!] });
         continue;
       }
     }
@@ -1099,6 +1117,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const lose = amount(m[3]!);
       result.effects.push({ type: "draw", who, count: amount(m[2]!) });
       result.effects.push({ type: "life", who, amount: lose === "X" ? "-X" : -(lose as number) });
+    } else if ((m = /^add (two|three|four|five|six|seven|eight|nine|ten) (\{[WUBRGC]\})$/i.exec(s))) {
+      // Castle Garenbrig : « Add six {G}. »
+      result.effects.push({ type: "mana", mana: Array(NUMBER_WORDS[m[1]!.toLowerCase()]!).fill(m[2]!.toUpperCase().charAt(1)) });
     } else if ((m = /^add ((?:\{[WUBRGC]\})+)$/i.exec(s))) {
       result.effects.push({ type: "mana", mana: [...m[1]!.toUpperCase().matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1]!) });
     } else if ((m = /^add ((?:\{[WUBRGC]\})+) and you gain (\d+) life$/i.exec(s))) {

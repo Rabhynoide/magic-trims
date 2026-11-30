@@ -6,7 +6,7 @@ import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, p
 import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerCost, flashbackCost, disturbCost, escapeGranted, canAttackAsThoughHaste, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerCost, flashbackCost, disturbCost, escapeGranted, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -570,7 +570,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       card.zone === "graveyard" && card.ownerId === actor.id && ((exilePermissionHolds(g, card) && card.castPermission?.lands === true) || (g.settings.enforceRules && landsFromGraveyard(g, actor.id)));
     // Gix : un terrain exilé de la bibliothèque d'un adversaire, que l'on peut jouer.
     const fromExile = card.zone === "exile" && (card.castPermission?.caster ?? card.ownerId) === actor.id && card.castPermission?.lands === true && exilePermissionHolds(g, card);
-    if (!fromExile && (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard))) throw new ActionError("Joue un terrain de ta main.");
+    // Bolas's Citadel : un terrain du dessus de sa bibliothèque.
+    const fromTop = g.settings.enforceRules && !!topPlayOption(g, card, actor.id);
+    if (!fromExile && (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard && !fromTop))) throw new ActionError("Joue un terrain de ta main.");
     const faceIndex = face ?? 0;
     if (!/\bLand\b/.test(faceTypeLine(g, card, faceIndex))) throw new ActionError(`${cardName(g, card)} n'est pas un terrain.`);
     assertSorceryTiming(g, actor, "jouer un terrain");
@@ -699,7 +701,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const permission = (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission);
-    if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast)) {
+    // Bolas's Citadel, Realmwalker : un sort du dessus de sa bibliothèque.
+    const topCast = g.settings.enforceRules && card.zone === "library" ? topPlayOption(g, card, actor.id) : null;
+    if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast)) {
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
       if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.lasting) {
@@ -808,7 +812,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError(`Choisis une carte ${colorName} de ta main à exiler.`);
       }
     }
-    const costText = permission?.free ? "" : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
+    const topLife = topCast?.lifeForMv ? (data.manaValue ?? 0) : 0;
+    if (topLife > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife} à payer).`);
+    const costText = permission?.free || topCast?.lifeForMv ? "" : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
     const tax = fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0;
     const name = cardName(g, card);
     // Coût supplémentaire : sacrifier un permanent (Village Rites…).
@@ -893,6 +899,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const payableCost = permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
     const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - convoked.generic, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
     if (lifeX > 0) payLife(g, actor, lifeX);
+    if (topLife > 0) {
+      payLife(g, actor, topLife);
+      log(g, actor.id, `${actor.name} paie ${topLife} PV (valeur de mana de ${name}) à la place du coût de mana.`);
+    }
     if (alternative && effects?.alternativeLife) {
       payLife(g, actor, effects.alternativeLife);
       log(g, actor.id, `${actor.name} paie ${effects.alternativeLife} PV à la place du coût de mana.`);
@@ -1595,6 +1605,8 @@ export function zoneList(g: GameState, card: Pick<CardInstance, "zone" | "ownerI
 
 export function canSee(g: GameState, card: CardInstance, viewerId: PlayerId): boolean {
   if (card.revealedTo.includes(viewerId)) return true;
+  // Realmwalker, Bolas's Citadel : son propriétaire peut regarder à tout moment la carte du dessus de sa bibliothèque.
+  if (card.zone === "library" && card.ownerId === viewerId && g.players[viewerId]?.zones.library[0] === card.instanceId && looksAtTop(g, viewerId)) return true;
   if (HIDDEN_ORDERED_ZONES.has(card.zone)) return false;
   if (card.zone === "hand") {
     return card.ownerId === viewerId || (g.settings.teammatesSeeHands && areTeammates(g, card.ownerId, viewerId));
@@ -3854,6 +3866,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const options = [...controller.zones.graveyard, ...controller.zones.library.slice(0, n)].filter((id) => {
         const data = g.cardData[g.cards[id]!.cardId];
         const line = data?.typeLine ?? "";
+        if (effect.maxMv !== undefined && (data?.manaValue ?? 0) > effect.maxMv) return false;
         return effect.kinds.some((k) => (k.type ? typeLineMatches(line, [k.type]) : typeLineHasCreatureType(line, data?.oracleText ?? "", k.subtype!)));
       });
       if (options.length === 0) {
@@ -3861,7 +3874,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       for (const id of options) addRevealed(g.cards[id]!, g.turnOrder);
-      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis la carte (${effect.kinds.map((k) => (k.type ? typeFr(k.type) : k.subtype)).join(" ou ")}) à reprendre en main` };
+      card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `${effect.optional ? "Tu peux choisir" : "Choisis"} la carte (${effect.kinds.map((k) => (k.type ? typeFr(k.type) : k.subtype)).join(" ou ")}${effect.maxMv !== undefined ? `, valeur de mana ${effect.maxMv} ou moins` : ""}) à ${effect.to === "battlefield" ? "mettre sur le champ de bataille" : "reprendre en main"}` };
       return true;
     }
     // T'Chaka : les cartes qui vont être meulées par l'effet précédent ; une du bon type peut revenir en main.
@@ -4668,8 +4681,17 @@ function activateAbility(
   }
   if (cost.tap) {
     if (card.tapped) throw new ActionError(`${name} est déjà engagé.`);
-    if (card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste")) {
+    if (card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId)) {
       throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
+    }
+  }
+  // Umbral Mantle : {Q} dégage la créature équipée, qui doit donc être engagée (et ne plus avoir le mal d'invocation, 302.6).
+  const untapHost = cost.untapAttached && card.attachedTo ? g.cards[card.attachedTo] : undefined;
+  if (cost.untapAttached) {
+    if (!untapHost || untapHost.zone !== "battlefield") throw new ActionError(`${name} n'est attaché à aucune créature.`);
+    if (!untapHost.tapped) throw new ActionError(`${cardName(g, untapHost)} n'est pas engagé(e) : {Q} impossible.`);
+    if (untapHost.summoningSick && isCreature(g, untapHost) && !hasKeyword(g, untapHost, "Haste") && !abilitiesAsThoughHaste(g, untapHost.controllerId)) {
+      throw new ActionError(`${cardName(g, untapHost)} vient d'arriver : mal d'invocation.`);
     }
   }
   if (cost.loyalty !== undefined && cost.loyalty < 0 && (card.counters["loyauté"] ?? 0) < -cost.loyalty) {
@@ -4840,6 +4862,10 @@ function activateAbility(
       } else sacrificePermanent(g, c);
     }
     costParts.push(`en ${cost.sacrificeReturn ? "renvoyant en main" : cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
+  }
+  if (untapHost) {
+    untap(g, untapHost);
+    costParts.push(`en dégageant ${cardName(g, untapHost)}`);
   }
   if (ability.mana && cost.exileSelf && card.zone === "hand") costParts.push("en l'exilant de sa main");
   const how = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";

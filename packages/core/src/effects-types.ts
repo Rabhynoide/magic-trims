@@ -375,7 +375,8 @@ type EffectBase =
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
   | { type: "counterTriggering" }
   /** `persist` : le mana reste jusqu'à la fin du tour (Colossal Plow). */
-  | { type: "mana"; mana: string[]; persist?: boolean }
+  /** `restrict` : Castle Garenbrig, « Spend this mana only to cast creature spells or activate abilities of creatures » (mana réservé, voir `ManaRestriction`). */
+  | { type: "mana"; mana: string[]; persist?: boolean; restrict?: { subtype: string; abilities: boolean } }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
   | { type: "counterSelf"; kind: string; count: number }
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
@@ -460,7 +461,8 @@ type EffectBase =
    * Roots of Wisdom : rendre en main une carte de son cimetière (cartes meulées juste avant comprises) d'un des
    * types ou sous-types donnés ; `orDraw` : « If you can't, draw a card. »
    */
-  | { type: "returnChoose"; kinds: { type?: string; subtype?: string }[]; orDraw?: boolean }
+  /** Tyvar : « you may return a creature card with mana value 2 or less from your graveyard to the battlefield » (`to`, `maxMv`, `optional`). */
+  | { type: "returnChoose"; kinds: { type?: string; subtype?: string }[]; orDraw?: boolean; to?: "hand" | "battlefield"; maxMv?: number; optional?: boolean }
   /** T'Chaka : après une meule, une carte du type demandé parmi les cartes meulées peut aller en main. */
   | { type: "takeMilled"; types: string[] }
   /**
@@ -512,7 +514,8 @@ type EffectBase =
    */
   | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter }
   /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
-  | { type: "regenerate" }
+  /** `target` : Ezuri, « Regenerate another target Elf » (le bouclier va sur la cible). */
+  | { type: "regenerate"; target?: number }
   /** « tap ~ ». */
   | { type: "tapSelf" }
   /** « Tap target creature » (Dispatch). */
@@ -520,6 +523,8 @@ type EffectBase =
   | { type: "untapSelf" }
   /** Instill Energy : « Untap enchanted creature » (la créature à laquelle la source est attachée). */
   | { type: "untapAttached" }
+  /** Umbral Mantle : « equipped creature gets +2/+2 until end of turn » (la créature à laquelle la source est attachée). */
+  | { type: "pumpAttached"; power: number; toughness: number }
   /** Équipage (« Crew N ») : le Véhicule devient une créature-artefact jusqu'à la fin du tour. */
   | { type: "crewed" }
   /**

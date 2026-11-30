@@ -30,6 +30,7 @@ import {
   crewPower,
   graveyardLabel,
   landsFromGraveyard,
+  topPlayOption,
   permanentLabel,
   type ActivationCost,
   type CardData,
@@ -196,6 +197,17 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   if ((zone === "hand" || (zone === "command" && (card as VisibleCardView).isCommander)) && card.ownerId === me) {
     const play = playItems(view, card);
     if (play.length > 0) items.push(...play, { separator: true, label: "" });
+  }
+
+  // Bolas's Citadel, Realmwalker : jouer ou lancer la carte du dessus de sa bibliothèque.
+  if (zone === "library" && card.ownerId === me && !card.hidden && view.settings.enforceRules && id) {
+    const state = stateFromView(view);
+    const instance = state.cards[id];
+    const option = instance ? topPlayOption(state, instance, me) : null;
+    if (option) {
+      const play = playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (dessus de la bibliothèque${option.lifeForMv ? ", en PV" : ""})` }));
+      if (play.length > 0) items.push(...play, { separator: true, label: "" });
+    }
   }
 
   // Rebond, cascade : un sort exilé qu'on peut lancer sans payer son coût.
