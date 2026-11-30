@@ -1,5 +1,5 @@
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
-import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
+import { classLevelText, isClassText, OPPONENT_UNTARGETABLE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -530,6 +530,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       combat.attackers[cardId] = defender;
       if (permanent) combat.attackTargets[cardId] = permanent;
       const card = g.cards[cardId]!;
+      card.attackedTurn = g.turn.number;
       if (!hasKeyword(g, card, "Vigilance")) tapCard(g, card);
       emit(g, { type: "attacks", cardId });
     }
@@ -853,6 +854,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (alternative && effects?.alternativeLife && actor.life < effects.alternativeLife) throw new ActionError(`Tu n'as pas assez de points de vie (${effects.alternativeLife} à payer).`);
     if (effects?.castOnly === "opponentCombat" && (isActivePlayer(g, actor.id) || !["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"].includes(g.turn.step))) {
       throw new ActionError("Ce sort ne se lance que pendant le combat, au tour d'un adversaire.");
+    }
+    // Berserk : seulement avant l'étape des blessures de combat (début du tour, première phase principale, début du combat, attaquants, bloqueurs).
+    if (g.settings.enforceRules && effects?.castOnly === "beforeCombatDamage" && !["untap", "upkeep", "draw", "main1", "beginCombat", "declareAttackers", "declareBlockers"].includes(g.turn.step)) {
+      throw new ActionError("Ce sort ne se lance qu'avant l'étape des blessures de combat.");
     }
     const chosen = targets ?? [];
     if (effects && effects.targets.length > 0) {
@@ -2019,6 +2024,7 @@ export function moveCardTo(
     delete card.chosenPlayers;
     delete card.goadedBy;
     delete card.kicked;
+    delete card.attackedTurn;
   }
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
@@ -3359,6 +3365,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       const cast = opponentsOf(g, caster.id).some((o) => (o.castHistory?.turn === g.turn.number ? o.castHistory.spells : []).some((r) => r.colors.some((c) => wanted.includes(c))));
       if (!cast) continue;
     }
+    if (effect.ifKicked && !source.kicked) continue;
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     switch (effect.type) {
       case "draw":
@@ -3437,7 +3444,27 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       }
       case "destroyEvent": {
         const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (c && effect.ifAttacked && c.attackedTurn !== g.turn.number) {
+          if (c.zone === "battlefield") log(g, null, `${cardName(g, c)} n'a pas attaqué ce tour : elle n'est pas détruite.`);
+          break;
+        }
         if (c && c.zone === "battlefield") destroy(c);
+        break;
+      }
+      case "delayedDestroyTarget": {
+        // Berserk : capacité retardée au début de la prochaine étape de fin (celle de ce tour, sauf si on y est déjà).
+        const c = card(effect.target);
+        if (!c || c.zone !== "battlefield") break;
+        const playerId = g.turn.step === "end" || g.turn.step === "cleanup" ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
+        (g.delayedTriggers ??= []).push({
+          text: `At the beginning of the end step, destroy that creature${effect.ifAttacked ? " if it attacked this turn" : ""}.`,
+          sourceId: ability?.sourceId ?? source.instanceId,
+          controllerId: caster.id,
+          cardId: c.instanceId,
+          step: "end",
+          playerId,
+        });
+        log(g, null, `${cardName(g, c)} sera détruite au début de la prochaine étape de fin${effect.ifAttacked ? " si elle a attaqué ce tour" : ""} (${sourceName}).`);
         break;
       }
       case "castExiledWith": {
@@ -5337,9 +5364,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
           const boost = c.ptBoost ?? { power: 0, toughness: 0 };
           c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
         }
-        grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
+        // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
+        grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k)), effect.untilNextTurn ? caster.id : undefined);
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-        const parts = [...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []), ...effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
+        const parts = [
+          ...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []),
+          ...effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `« ne peut pas être la cible des sorts et capacités des adversaires de ${caster.name} »` : (KEYWORD_HELP[k]?.name.toLowerCase() ?? k))),
+        ];
         log(g, null, `${cardName(g, c)} gagne ${parts.join(" et ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
         break;
       }

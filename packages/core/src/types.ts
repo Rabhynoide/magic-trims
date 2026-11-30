@@ -386,6 +386,8 @@ export interface CardInstance {
   targets?: Target[];
   /** Valeur de X choisie au lancement. */
   xValue?: number;
+  /** Berserk : numéro du tour où ce permanent a été déclaré attaquant (« if it attacked this turn », 508.1). */
+  attackedTurn?: number;
   /** Sort lancé en sacrifiant une créature pour son coût supplémentaire : ses caractéristiques juste avant (Eldritch Evolution). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Copie d'un sort sur la pile (Hatut Zeraze, Ancestral Communion) : elle n'a pas été lancée et disparaît hors de la pile. */

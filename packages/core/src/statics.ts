@@ -189,6 +189,8 @@ export type StaticAbility =
   | { kind: "tokenReplace"; token: string }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
+  /** Questing Beast : « Combat damage that would be dealt by creatures you control can't be prevented. » (615.12) */
+  | { kind: "combatDamageUnpreventable" }
   /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
   | { kind: "spellDamageBonus"; amount: number }
   /** Artist's Talent : blessures non liées au combat infligées par une source que tu contrôles à un adversaire ou à son permanent, plus N. */
@@ -252,6 +254,9 @@ export interface PermFilter {
   commander?: boolean;
   /** « Attacking Elves you control » : seulement les créatures qui attaquent. */
   attacking?: boolean;
+  /** Saryth : « Other tapped creatures you control » / « Other untapped creatures you control ». */
+  tapped?: boolean;
+  untapped?: boolean;
   /** Ce type de créature (ou de permanent : « Equipment »). */
   subtype?: string;
   /** Le type choisi en arrivant par la source. */
@@ -340,6 +345,8 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
     else if (lw === "token") filter.token = true;
     else if (lw === "commander") filter.commander = true;
     else if (lw === "attacking") filter.attacking = true;
+    else if (lw === "tapped") filter.tapped = true;
+    else if (lw === "untapped") filter.untapped = true;
     else if (COLOR_WORDS[lw]) (filter.colors ??= []).push(COLOR_WORDS[lw]!);
     else if (PERMANENT_TYPES.includes(lw)) filter.types.push(lw);
     else if (lw.startsWith("non") && PERMANENT_TYPES.includes(lw.slice(3))) (filter.notTypes ??= []).push(lw.slice(3));
@@ -680,6 +687,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
+  if (/^combat damage that would be dealt by creatures you control can't be prevented$/i.test(l)) return { kind: "combatDamageUnpreventable" };
   if ((m = /^if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus (\d+) to that permanent or player instead$/i.exec(l))) {
     return { kind: "spellDamageBonus", amount: parseInt(m[1]!, 10) };
   }
@@ -1033,6 +1041,8 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
+  if (filter.tapped && !card.tapped) return false;
+  if (filter.untapped && card.tapped) return false;
   if (filter.subtype && !stateHasCreatureType(st, filter.subtype)) return false;
   if (filter.chosenType && (!source.chosenType || !stateHasCreatureType(st, source.chosenType))) return false;
   if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
@@ -1638,8 +1648,11 @@ export interface DamageSource {
  */
 export function modifyDamage(g: GameState, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }, amount: number): number {
   if (amount <= 0) return 0;
+  // Questing Beast : les blessures de combat des créatures de ce joueur ne peuvent pas être prévenues (615.12 : les effets de
+  // prévention s'appliquent quand même, sans rien prévenir, et leurs effets en plus ont lieu).
+  const unpreventable = !!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable");
   // Protection contre une couleur : les blessures de cette couleur sont prévenues (prévention complète : l'ordre ne change rien).
-  if (target.card) {
+  if (target.card && !unpreventable) {
     const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
     const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
     if (srcPerm ? protectedFromObject(g, target.card, srcPerm, source.controllerId) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return 0;
@@ -1649,6 +1662,8 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   const effects: Replacement<{ amount: number }>[] = [];
   const add = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) =>
     effects.push({ id, label, applies: (e) => e.amount > 0, apply: (e) => ({ amount: apply(e.amount) }), ...(commit ? { commit: (e) => commit(e.amount) } : {}) });
+  // Un effet de prévention : sans effet sur le nombre de blessures si elles ne peuvent pas être prévenues.
+  const prevent = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) => add(id, label, unpreventable ? (n) => n : apply, commit);
   // + 2 pour un éphémère ou un rituel (Pyromancer's Swath).
   if (source.spell) {
     for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
@@ -1672,20 +1687,20 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   if (source.combat) {
     const protects = (playerId: PlayerId) => controls(g, playerId, "preventCombatCreatures");
     if ((source.creature && protects(source.creature.controllerId)) || (target.card && protects(target.card.controllerId) && /\bCreature\b/.test(typeLineOf(g, target.card)))) {
-      add("preventCombatCreatures", "Prévention des blessures de combat entre créatures", () => 0);
+      prevent("preventCombatCreatures", "Prévention des blessures de combat entre créatures", () => 0);
     }
   }
   if (target.player) {
     const owner = g.players[target.player]!;
     // Protection contre tout (Teferi's Protection) : toutes les blessures sont prévenues.
-    if (playerProtectedFrom(g, target.player, source.controllerId)) add("protection", "Protection du joueur", () => 0);
+    if (playerProtectedFrom(g, target.player, source.controllerId)) prevent("protection", "Protection du joueur", () => 0);
     for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "preventToYou") {
-          add(`preventToYou:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0, s.counter ? () => void (c.counters[s.counter!] = (c.counters[s.counter!] ?? 0) + 1) : undefined);
+          prevent(`preventToYou:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0, s.counter ? () => void (c.counters[s.counter!] = (c.counters[s.counter!] ?? 0) + 1) : undefined);
         } else if (s.kind === "doubleDamage" && !s.self) add(`doubleDamage:${c.instanceId}:${i}`, `${nm(g, c)} : blessures doublées`, (n) => n * 2);
         // Heart-Shaped Herb : prévient une partie des blessures des sources adverses.
-        else if (s.kind === "preventSome" && source.controllerId !== target.player) add(`preventSome:${c.instanceId}:${i}`, `${nm(g, c)} : prévient ${s.amount} blessures`, (n) => Math.max(0, n - s.amount));
+        else if (s.kind === "preventSome" && source.controllerId !== target.player) prevent(`preventSome:${c.instanceId}:${i}`, `${nm(g, c)} : prévient ${s.amount} blessures`, (n) => Math.max(0, n - s.amount));
       });
     }
   }
@@ -1695,7 +1710,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     // Marqueur bouclier : prévient les blessures et se retire.
     const shields = tc.counters.shield ?? 0;
     if (shields > 0) {
-      add("shield", "Marqueur bouclier", () => 0, () => {
+      prevent("shield", "Marqueur bouclier", () => 0, () => {
         if (shields > 1) tc.counters.shield = shields - 1;
         else delete tc.counters.shield;
       });
@@ -1703,7 +1718,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     for (const c of battlefield(g).filter((c) => c.attachedTo === tc.instanceId)) {
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "damageToCounters" && /\bCreature\b/.test(typeLineOf(g, tc))) {
-          add(`damageToCounters:${c.instanceId}:${i}`, `${nm(g, c)} : marqueurs à la place des blessures`, () => 0, (n) => void (tc.counters["+1/+1"] = (tc.counters["+1/+1"] ?? 0) + n));
+          prevent(`damageToCounters:${c.instanceId}:${i}`, `${nm(g, c)} : marqueurs à la place des blessures`, () => 0, (n) => void (tc.counters["+1/+1"] = (tc.counters["+1/+1"] ?? 0) + n));
         }
       });
     }
@@ -1711,7 +1726,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       if (s.kind === "doubleDamage" && s.self) add(`doubleDamageSelf:${tc.instanceId}:${i}`, `${nm(g, tc)} : blessures doublées`, (n) => n * 2);
       // Khârn : les blessures sont prévenues et un adversaire choisi par son contrôleur en prend le contrôle (appliqué par le moteur juste après).
       if (s.kind === "preventSelfGiveControl") {
-        add(`preventSelfGiveControl:${tc.instanceId}:${i}`, `${nm(g, tc)} : prévient les blessures et change de contrôleur`, () => 0, () => {
+        prevent(`preventSelfGiveControl:${tc.instanceId}:${i}`, `${nm(g, tc)} : prévient les blessures et change de contrôleur`, () => 0, () => {
           const foes = g.turnOrder.filter((id) => id !== tc.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, tc.controllerId));
           if (foes.length === 0) return;
           const chosen =
