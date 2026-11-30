@@ -12,7 +12,7 @@
  */
 import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
 import { oracleLines, selfToTilde } from "./text.js";
-import { countValue, isCreatureSubtype, matchesFilterState, rawStaticsOf, type StaticAbility } from "./statics.js";
+import { countValue, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
 /** Attribue un nouvel horodatage (613.7). */
@@ -150,7 +150,7 @@ const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "de
 
 /** Ces statiques jouent dans les couches 3 à 7 (une source qui en porte entre dans le monde). */
 function isLayerStatic(s: StaticAbility): boolean {
-  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump";
+  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump" || s.kind === "conditionalSelf";
 }
 
 const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
@@ -224,6 +224,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
       } else if (s.kind === "anthem") {
         const applies = (w: ReadonlyMap<string, CardState>) => {
           if (s.condition && countValue(g, s.condition.count, src) < s.condition.min) return [];
+          if (s.when && !staticConditionHolds(g, s.when, src)) return [];
           return matching(w, s.filters, src);
         };
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(s.keywords) });
@@ -294,6 +295,12 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
         if (src.instanceId === self && src.monstrous) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(s.keywords) });
       } else if (s.kind === "ptEquals") {
         if (src.instanceId === self) out.push({ id: `${id}:cda`, layer: "7a", timestamp, cda: true, exists, affects: () => target, apply: (o) => ({ ...o, power: countValue(g, s.count, src), ...(s.only === "power" ? {} : { toughness: countValue(g, s.count, src) }) }) });
+      } else if (s.kind === "conditionalSelf") {
+        if (src.instanceId === self) {
+          const applies = () => (staticConditionHolds(g, s.condition, src) ? target : []);
+          if (s.keywords.length > 0) out.push({ id: `${id}:kw`, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(s.keywords) });
+          if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: addPt(s.power, s.toughness) });
+        }
       } else if (s.kind === "selfPump") {
         if (src.instanceId === self) {
           out.push({
