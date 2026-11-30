@@ -124,6 +124,21 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${caster.name} copiera le prochain sort ${effect.types.join(" ou ")} qu'il lance ce tour (${sourceName}).`);
       break;
     }
+    case "castTriggerThisTurn": {
+      (g.delayedTriggers ??= []).push({
+        text: effect.text,
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: ability?.sourceId ?? source.instanceId,
+        step: "cast",
+        playerId: caster.id,
+        turn: g.turn.number,
+        castTypes: effect.types,
+        repeat: true,
+      });
+      log(g, null, `${caster.name} : ${effect.text.replace(/\.$/, "")} (ce tour, ${sourceName}).`);
+      break;
+    }
     case "exchangeWithEventSpell": {
       // 701.12b : l'échange n'a lieu que si les deux objets sont encore là, l'un à toi, l'autre à un autre joueur.
       const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;

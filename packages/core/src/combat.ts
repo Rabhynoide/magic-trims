@@ -340,6 +340,13 @@ export function blockRestriction(g: GameState, blocker: CardInstance, attacker: 
     if (walks) return `${aName} ne peut pas être bloqué(e) : ${defender.name} contrôle un terrain ${landType}.`;
   }
   if (protectedFromObject(g, attacker, blocker)) return no("qui a la protection contre cette créature");
+  // Champion of Lambholt : les créatures de force inférieure à la sienne ne peuvent pas bloquer les créatures de son contrôleur.
+  const blockerPower = creatureStats(g, blocker).power;
+  for (const id of g.players[attacker.controllerId]?.zones.battlefield ?? []) {
+    const source = g.cards[id]!;
+    if (!isCreature(g, source) || !staticsOf(g, source).some((s) => s.kind === "cantBlockYoursWeaker")) continue;
+    if (blockerPower < creatureStats(g, source).power) return no(`car sa force est inférieure à celle de ${g.cardData[source.cardId]?.name ?? "une créature"}`);
+  }
   return null;
 }
 

@@ -733,6 +733,8 @@ type EffectBase =
   | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
   /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */
   | { type: "delayedCopyCast"; types: string[]; newTargets?: boolean }
+  /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */
+  | { type: "castTriggerThisTurn"; types: string[]; text: string }
   /** « ~ deals 2 damage to each creature target player controls. » */
   | { type: "damageCreaturesOf"; target: number; amount: Amount }
   /** « Put a shield counter on a creature you control. » (choisie à la résolution) */

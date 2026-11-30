@@ -49,6 +49,8 @@ export type StaticAbility =
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
    */
   | { kind: "cantAttackYou"; maxPower: number; monarch?: boolean }
+  /** Champion of Lambholt : « Creatures with power less than this creature's power can't block creatures you control. » */
+  | { kind: "cantBlockYoursWeaker" }
   /** « Black creature spells you cast cost {1} less to cast. » */
   /**
    * `chosenType` : seulement le type choisi en arrivant (Herald's Horn, Cloud Key) ; `everyone` : les sorts de tous
@@ -729,6 +731,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^~ can't be blocked(?: by creatures with (power|toughness) (\d+) or (less|greater))?$/i.exec(l))) {
     return m[1] ? { kind: "cantBeBlocked", by: { stat: m[1].toLowerCase() as "power" | "toughness", cmp: m[3]!.toLowerCase() === "less" ? "le" : "ge", n: parseInt(m[2]!, 10) } } : { kind: "cantBeBlocked" };
   }
+  if (/^creatures with power less than (?:this creature's|~'s) power can't block creatures you control$/i.test(l)) return { kind: "cantBlockYoursWeaker" };
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
     return { kind: "cantAttackYou", maxPower: parseInt(m[2]!, 10), ...(m[1] ? { monarch: true } : {}) };
   }
