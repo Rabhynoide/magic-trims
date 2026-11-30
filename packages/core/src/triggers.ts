@@ -156,18 +156,20 @@ export type TriggerCondition =
    * (« attacks you », « attacks one of your opponents », « attacks the monarch ») ; `attached` : « equipped creature attacks » ;
    * `keyword` : « a creature with flying attacks you ».
    */
-  | { on: "combat"; attacks: boolean; blocks: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife"; attached?: boolean; keyword?: string }
+  /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
+  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife"; attached?: boolean; keyword?: string }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked" }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
-  | { on: "becomesBlockedBy" }
+  /** `withoutKeyword` : Flanking, « by a creature without flanking ». */
+  | { on: "becomesBlockedBy"; withoutKeyword?: string }
   /**
    * Une fois par déclaration des attaquants : « Whenever you attack » ; « Whenever an opponent attacks you
    * with two or more creatures » (`defender`, `min`).
    */
   /** `commander` : « Whenever you attack with your commander » (W'Kabi) : un de vos commandants fait partie des attaquants. */
   /** Prodigy's Prototype : `vehicles` — « Whenever one or more Vehicles you control attack » (au moins un Véhicule parmi les attaquants). */
-  | { on: "attack"; whose: Whose; defender?: "you"; min?: number; commander?: boolean; vehicles?: boolean }
+  | { on: "attack"; whose: Whose; defender?: "you"; min?: number; commander?: boolean; vehicles?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean }
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */
@@ -395,7 +397,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean };
+  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -560,6 +562,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ becomes blocked by an? (?:creature|[a-z]+ creature)$/i.test(t) && /by a creature$/i.test(t)) return { on: "becomesBlockedBy" };
   // Rot Wolf : « a creature dealt damage by ~ this turn dies ».
   if (/^a creature dealt damage by ~ this turn dies$/i.test(t)) return { on: "dies", self: false, others: true, whose: "any", damagedBySelf: true };
+  if (/^~ blocks or becomes blocked$/i.test(t)) return { on: "combat", attacks: false, blocks: true, orBecomesBlocked: true };
+  // Exalted (702.83) : « a creature you control attacks alone ».
+  if (/^a creature you control attacks alone$/i.test(t)) return { on: "attack", whose: "you", alone: true };
+  // Flanking (702.25) : « ~ becomes blocked by a creature without flanking ».
+  if ((m = /^~ becomes blocked by a creature without (flanking)$/i.exec(t))) return { on: "becomesBlockedBy", withoutKeyword: m[1]!.toLowerCase() };
   if ((m = /^~ (attacks|blocks|attacks or blocks)$/i.exec(t))) {
     const what = m[1]!.toLowerCase();
     return { on: "combat", attacks: what.includes("attacks"), blocks: what.includes("blocks") };
@@ -689,6 +696,8 @@ export interface Unless {
   life?: number;
   discard?: number;
   perAge?: boolean;
+  /** Écho (702.30) : à la résolution, le permanent n'est plus « arrivé depuis le dernier entretien », qu'on ait payé ou non. */
+  echo?: boolean;
   /** « {X}, where X is this creature's power » : X vaut la force de la source au moment de payer (Esper Sentinel). */
   xPower?: boolean;
 }
@@ -852,6 +861,53 @@ const EXPLOIT: TriggeredAbility = {
   optional: true,
 };
 
+/**
+ * Mots-clés simples (702) lus comme la règle qui les définit : une capacité déclenchée ordinaire.
+ * Prowess 702.108, Exalted 702.83, Bushido 702.45, Flanking 702.25, Soulshift 702.46, Echo 702.30, Storm 702.40.
+ * Renvoie `null` si ce n'est pas un de ces mots-clés.
+ */
+export function simpleKeywordTriggers(part: string): TriggeredAbility[] | null {
+  const p = part.trim().replace(/\.$/, "");
+  let m: RegExpExecArray | null;
+  const make = (text: string, condition: TriggerCondition | null, body: string): TriggeredAbility[] | null => {
+    const parsed = condition ? parseTriggerBody(body) : null;
+    if (!condition || !parsed || parsed.effects.unknown.length > 0) return null;
+    return [{ text, condition, effects: parsed.effects, ifUntapped: false, optional: parsed.optional, ...(parsed.unless ? { unless: parsed.unless } : {}) }];
+  };
+  if (/^prowess$/i.test(p)) return make("Prowess", { on: "cast", whose: "you", types: [], notTypes: ["creature"] }, "~ gets +1/+1 until end of turn");
+  if (/^exalted$/i.test(p)) return make("Exalted", parseTriggerCondition("a creature you control attacks alone"), "that creature gets +1/+1 until end of turn");
+  if ((m = /^bushido (\d+)$/i.exec(p))) {
+    const body = `~ gets +${m[1]}/+${m[1]} until end of turn`;
+    return make(`Bushido ${m[1]}`, parseTriggerCondition("~ blocks or becomes blocked"), body);
+  }
+  if (/^flanking$/i.test(p)) return make("Flanking", parseTriggerCondition("~ becomes blocked by a creature without flanking"), "the blocking creature gets -1/-1 until end of turn");
+  if ((m = /^soulshift (\d+)$/i.exec(p))) {
+    return make(`Soulshift ${m[1]}`, parseTriggerCondition("~ dies"), `you may return target Spirit card with mana value ${m[1]} or less from your graveyard to your hand`);
+  }
+  if (/^storm$/i.test(p)) {
+    return [{ text: "Storm", condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true }, effects: { targets: [], effects: [{ type: "copySpell", perSpellCast: true }], unknown: [] }, ifUntapped: false, optional: false }];
+  }
+  // Écho : « Echo {1}{G} », « Echo—Discard a card », « Echo—Pay 3 life ».
+  if ((m = /^echo(?: |\s*[—-]\s*)(.+)$/i.exec(p))) {
+    const cost = m[1]!.trim();
+    let unless: Unless | null = null;
+    if (/^(?:\{[^}]+\})+$/.test(cost)) unless = { payer: "you", mana: cost, echo: true };
+    else if (/^discard a card$/i.test(cost)) unless = { payer: "you", discard: 1, echo: true };
+    else if ((m = /^pay (\d+) life$/i.exec(cost))) unless = { payer: "you", life: parseInt(m[1]!, 10), echo: true };
+    if (!unless) return null;
+    return [{
+      text: `Echo ${cost}`,
+      condition: { on: "step", step: "upkeep", whose: "you" },
+      effects: { targets: [], effects: [{ type: "sacrificeSelf" }], unknown: [] },
+      ifUntapped: false,
+      optional: false,
+      unless,
+      ifState: { echoDue: true },
+    }];
+  }
+  return null;
+}
+
 /** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
 export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
   const key = `${cardName}\u0000${typeLine}\u0000${oracleText}`;
@@ -878,9 +934,26 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   for (const rawIn of rawLines) {
     const tag = /^\u0001([^\u0001]+)\u0001(.*)$/.exec(rawIn);
     const raw = tag ? tag[2]! : rawIn;
-    const line = raw.replace(/\([^)]*\)/g, "").trim();
+    let line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     if (tag) chosenLines.set(line, tag[1]!);
+    // Mots-clés simples (Prowess, Exalted, Bushido, Flanking, Soulshift, Storm, Écho), seuls ou dans une liste (« Flying, prowess »).
+    {
+      const parts = line.split(/,\s*/);
+      const rest: string[] = [];
+      let found = false;
+      for (const part of parts) {
+        const kw = simpleKeywordTriggers(part);
+        if (kw) {
+          found = true;
+          result.triggers.push(...kw);
+        } else rest.push(part);
+      }
+      if (found) {
+        if (rest.length === 0) continue;
+        line = rest.join(", ");
+      }
+    }
     let tilde = selfToTilde(line, cardName).trim();
     // Mot de capacité (« Inspired — … », « Landfall — … ») : sans effet de jeu.
     // Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage would be dealt … ».
@@ -1385,13 +1458,24 @@ export function conditionMatches(
       if (c.attached) return g.cards[source.instanceId]?.attachedTo === event.cardId;
       return c.anyCreature ? true : event.cardId === source.instanceId;
     case "blocked":
+      if (c.on === "combat") return !!c.orBecomesBlocked && event.cardId === source.instanceId;
       return c.on === "becomesBlocked" && event.cardId === source.instanceId;
-    case "blockedBy":
-      return c.on === "becomesBlockedBy" && event.cardId === source.instanceId;
+    case "blockedBy": {
+      if (c.on !== "becomesBlockedBy" || event.cardId !== source.instanceId) return false;
+      if (c.withoutKeyword) {
+        const blocker = g.cards[event.blockerId];
+        if (!blocker || hasKeyword(g, blocker, c.withoutKeyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
+      }
+      return true;
+    }
     case "attackDeclared": {
       if (c.on !== "attack" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (c.commander && !Object.keys(event.attackers).some((id) => g.cards[id]?.isCommander && g.cards[id]!.ownerId === source.controllerId)) return false;
       if (c.vehicles && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && /\bVehicle\b/.test((g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))) return false;
+      if (c.alone) {
+        const ids = Object.keys(event.attackers);
+        if (ids.length !== 1 || g.cards[ids[0]!]?.controllerId !== source.controllerId) return false;
+      }
       const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
@@ -1530,6 +1614,7 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     const spells = player?.castHistory?.turn === g.turn.number ? player.castHistory.spells : [];
     if (!spells.some((r) => !/\bCreature\b/.test(r.typeLine))) return false;
   }
+  if (ifState.echoDue && !g.cards[sourceId]?.echoDue) return false;
   if (ifState.selfCounters && (g.cards[sourceId]?.counters[ifState.selfCounters.kind] ?? 0) < ifState.selfCounters.atLeast) return false;
   return true;
 }

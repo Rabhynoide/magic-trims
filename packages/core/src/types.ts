@@ -294,6 +294,10 @@ export interface CardInstance {
   exileIfLeaves?: boolean;
   /** Cosmic Crucible : dernier tour où ce permanent a copié un sort (« Do this only once each turn »). */
   copiedTurn?: number;
+  /** Tempête (702.40) : nombre de sorts lancés ce tour-ci avant celui-ci (tous les joueurs). */
+  stormCount?: number;
+  /** Écho (702.30) : ce permanent est passé sous le contrôle de son contrôleur depuis le début de son dernier entretien. */
+  echoDue?: boolean;
   /** Choix de cartes en attente à la résolution (recherche, main révélée) : effet n° `index`. */
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
   cardChoice?: { index: number; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean; /** Répondre « oui » paie ce coût de mana (« unless its controller pays {3} ») ; un paiement impossible est refusé. */ payMana?: string };
