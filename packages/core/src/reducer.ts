@@ -1985,6 +1985,7 @@ export function moveCardTo(
     if (to !== "battlefield") delete card.chapter;
     delete card.cardChoice;
     delete card.choices;
+    delete card.appliedBefore;
     delete card.scry;
     delete card.modes;
     delete card.castWithCommander;
@@ -3165,6 +3166,7 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
   const c = makeEffectContext(g, source, effects, targets, legal);
   const { x, caster, self, card, controlledMatching } = c;
   for (const effect of effects) {
+    if (source.appliedBefore !== undefined && effects.indexOf(effect) < source.appliedBefore) continue;
     if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
     if (effect.ifTargetIs) {
       const back = card(effect.ifTargetIs.target);
@@ -3185,6 +3187,7 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
     }
     if (effect.ifKicked && !source.kicked) continue;
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
+    if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) continue;
     if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
     if (effect.ifNotKicked && source.kicked) continue;
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
@@ -3272,6 +3275,16 @@ export function actingPermanent(g: GameState, card: CardInstance, on: "self" | "
   if (on === "enchanted") return source?.attachedTo ? g.cards[source.attachedTo] : undefined;
   if (on === "event" && card.ability?.eventCardId) return g.cards[card.ability.eventCardId];
   return source;
+}
+
+/** Affrontement : l'adversaire choisi (« joueur:<id> »), le résultat (« win » / « lose ») et la réponse « dessous ? » du joueur de rang `seat`. */
+const clashOpponentKey = (index: number) => -(22000 + index);
+export const clashResultKey = (index: number) => -(23000 + index);
+const clashBottomKey = (index: number, seat: number) => -(24000 + index * 10 + seat);
+/** Rang d'un joueur dans l'ordre APNAP (le joueur actif d'abord, puis dans l'ordre du tour). */
+function apnapRank(g: GameState, id: PlayerId): number {
+  const n = g.turnOrder.length;
+  return (g.turnOrder.indexOf(id) - g.turnOrder.indexOf(g.turn.activePlayerId) + n) % n;
 }
 
 /** Explorer : marque l'exploration d'index `index` comme terminée (révélation faite, réponse appliquée). */
@@ -3554,6 +3567,78 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       card.cardChoice = { index, options, min: 1, max: 1, label: `${cardName(g, who)} connive : choisis la carte à défausser (si ce n'est pas un terrain, elle reçoit un marqueur +1/+1)`, playerId: p.id };
       return true;
+    }
+    // Affrontement : choix de l'adversaire, révélation, puis chacun (ordre APNAP) choisit dessus ou dessous ; les cartes bougent ensuite.
+    if (effect.type === "clash") {
+      if (card.choices?.[index]) continue;
+      // Les effets qui précèdent et touchent la bibliothèque (Research the Deep : « Draw a card. Clash… ») ont lieu avant la révélation.
+      if (card.appliedBefore === undefined && effects.slice(0, index).some((e) => e.type === "draw" || e.type === "mill")) {
+        applySpellEffects(g, card, effects.slice(0, index), targets, legal);
+        card.appliedBefore = index;
+      }
+      const finish = (result: string[]) => {
+        card.choices = { ...(card.choices ?? {}), [index]: [], [clashResultKey(index)]: result };
+      };
+      const opps = opponentsOf(g, controller.id).filter((p) => !p.hasConceded);
+      const oppKey = clashOpponentKey(index);
+      if (!card.choices?.[oppKey]) {
+        if (opps.length === 0) {
+          finish([]);
+          continue;
+        }
+        if (opps.length > 1 || effect.optional) {
+          card.cardChoice = {
+            index: oppKey,
+            options: opps.map((p) => `${PROLIFERATE_PLAYER}${p.id}`),
+            min: effect.optional ? 0 : 1,
+            max: 1,
+            label: effect.optional ? "Tu peux affronter un adversaire : choisis-le (ou aucun)" : "Choisis l'adversaire à affronter",
+          };
+          return true;
+        }
+        card.choices = { ...(card.choices ?? {}), [oppKey]: [`${PROLIFERATE_PLAYER}${opps[0]!.id}`] };
+      }
+      const opp = g.players[card.choices![oppKey]![0]?.slice(PROLIFERATE_PLAYER.length) ?? ""];
+      if (!opp) {
+        finish([]); // « you may clash » : refusé
+        continue;
+      }
+      const clashers = [controller, opp].sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id));
+      if (!card.choices?.[clashResultKey(index)]) {
+        const mv = (p: PlayerState) => {
+          const top = p.zones.library[0];
+          return top ? (g.cardData[g.cards[top]!.cardId]?.manaValue ?? 0) : -1;
+        };
+        for (const p of clashers) {
+          const top = p.zones.library[0];
+          if (top) addRevealed(g.cards[top]!, g.turnOrder);
+          log(g, null, top ? `${p.name} révèle ${cardName(g, g.cards[top]!)} (valeur de mana ${mv(p)}).` : `${p.name} n'a pas de carte à révéler.`);
+        }
+        const won = mv(controller) > mv(opp);
+        log(g, null, `${controller.name} ${won ? "gagne" : "ne gagne pas"} l'affrontement contre ${opp.name}.`);
+        card.choices = { ...(card.choices ?? {}), [clashResultKey(index)]: [won ? "win" : "lose", opp.id, mv(opp) > mv(controller) ? "win" : "lose"] };
+      }
+      for (const [seat, p] of clashers.entries()) {
+        const key = clashBottomKey(index, seat);
+        if (card.choices?.[key]) continue;
+        const top = p.zones.library[0];
+        if (!top) {
+          card.choices = { ...(card.choices ?? {}), [key]: [] };
+          continue;
+        }
+        card.cardChoice = { index: key, options: [top], min: 0, max: 1, label: `Mettre ${cardName(g, g.cards[top]!)} au-dessous de ta bibliothèque ? (sinon elle reste dessus)`, playerId: p.id, confirm: true };
+        return true;
+      }
+      // Toutes les réponses sont données : les cartes choisies vont dessous en même temps.
+      for (const [seat, p] of clashers.entries()) {
+        const top = p.zones.library[0];
+        if (top && card.choices![clashBottomKey(index, seat)]!.includes(top)) {
+          moveCardTo(g, top, "library", "bottom");
+          log(g, null, `${p.name} met la carte révélée au-dessous de sa bibliothèque.`);
+        }
+      }
+      card.choices = { ...card.choices, [index]: [] };
+      continue;
     }
     if (card.choices?.[index]) continue;
     // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.

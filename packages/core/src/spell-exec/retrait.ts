@@ -422,10 +422,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "returnSelf": {
-      if (!self || self.zone !== "graveyard") break;
-      const name = cardName(g, self);
-      moveCardTo(g, self.instanceId, "hand", "top");
-      log(g, null, `${name} retourne du cimetière dans la main de ${g.players[self.ownerId]!.name}.`);
+      // Un sort qui se renvoie lui-même (« Return ~ to its owner's hand ») : la carte en cours de résolution.
+      const me = self ?? (ability ? undefined : source);
+      if (!me || me.isToken || me.spellCopy) break;
+      if (me.zone !== "graveyard" && !(effect.anyZone && (me.zone === "battlefield" || (me.zone === "stack" && !me.ability)))) break;
+      const name = cardName(g, me);
+      const from = me.zone === "graveyard" ? "du cimetière" : me.zone === "stack" ? "de la pile" : "du champ de bataille";
+      moveCardTo(g, me.instanceId, "hand", "top");
+      log(g, null, `${name} retourne ${from} dans la main de ${g.players[me.ownerId]!.name}.`);
       break;
     }
     case "sacrifice": {

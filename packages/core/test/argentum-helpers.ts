@@ -70,3 +70,10 @@ export const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "ma
 export const creature = (name: string, power: number, toughness: number, extra: Partial<CardData> = {}) =>
   fakeCard(name, { typeLine: "Creature — Beast", manaValue: 2, manaCost: "{2}", power: String(power), toughness: String(toughness), colors: ["G"], ...extra });
 export const named = (g: GameState, playerId: string, name: string) => g.players[playerId]!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === name);
+/** Donne à la carte de rang `n` de la bibliothèque les données voulues (elle reste à sa place). */
+export function inLibrary(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+  g = structuredClone(g);
+  const id = g.players[playerId]!.zones.library[n]!;
+  g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+  return [g, id];
+}

@@ -73,6 +73,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }) } }];
   }
   if (/^flip a coin$/i.test(s)) return [{ type: "flipCoin" }];
+  if ((m = /^(you may )?clash with an opponent$/i.exec(s))) return [{ type: "clash", ...(m[1] ? { optional: true } : {}) }];
   if ((m = /^roll a d(\d+)$/i.exec(s))) return [{ type: "rollDie", sides: parseInt(m[1]!, 10) }];
   // Peupler (701.30) : Rootborn Defenses.
   if (/^(?:then )?populate$/i.test(s)) return [{ type: "populate" }];
@@ -387,6 +388,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "manifest", who: "you" }];
   }
   if (/^return ~ from your graveyard to your hand$/i.test(s)) return [{ type: "returnSelf" }];
+  if (/^return (?:~|this card) to its owner's hand$/i.test(s)) return [{ type: "returnSelf", anyZone: true }];
   if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
   if ((m = /^return ~ from your graveyard to the battlefield( face up or face down)?$/i.exec(s))) return [{ type: "returnSelfToBattlefield", faceChoice: !!m[1] }];

@@ -132,6 +132,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingMainPhase: number | null = null;
   let pendingKicked: number | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
+  let pendingClash: { from: number; result: "win" | "lose" } | null = null;
   // Table de dé : la ligne en cours s'applique à toutes les phrases suivantes jusqu'à la ligne suivante.
   let rollRow: { from: number; min: number; max: number } | null = null;
   let pendingNoCounters: { from: number; kind: string } | null = null;
@@ -152,6 +153,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingKicked = null;
     if (pendingFlip) for (const e of result.effects.slice(pendingFlip.from)) e.ifFlip = pendingFlip.result;
     pendingFlip = null;
+    if (pendingClash) for (const e of result.effects.slice(pendingClash.from)) e.ifClash = pendingClash.result;
+    pendingClash = null;
     if (rollRow) for (const e of result.effects.slice(rollRow.from)) e.ifRoll = { min: rollRow.min, max: rollRow.max };
   };
   // Début des effets de la phrase courante et de la précédente (« If ~ was kicked, … instead » remplace la phrase d'avant).
@@ -167,6 +170,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (flipIf && result.effects.some((e) => e.type === "flipCoin")) {
       pendingFlip = { from: result.effects.length, result: flipIf[1]!.toLowerCase() as "win" | "lose" };
       s = flipIf[2]!.charAt(0).toUpperCase() + flipIf[2]!.slice(1);
+    }
+    // Affrontement : « If you win, … » / « Otherwise, … » (l'affrontement précède dans le même texte).
+    const clashIf = /^(?:if you win|(otherwise)), (.+)$/i.exec(s);
+    if (clashIf && result.effects.some((e) => e.type === "clash")) {
+      pendingClash = { from: result.effects.length, result: clashIf[1] ? "lose" : "win" };
+      s = clashIf[2]!.charAt(0).toUpperCase() + clashIf[2]!.slice(1);
     }
     // Table de dé (706.2) : « 1—9 | Effet. » (tiret long ou court).
     const row = /^(\d+)(?:\s*[—–-]\s*(\d+))? \| (.+)$/.exec(s);

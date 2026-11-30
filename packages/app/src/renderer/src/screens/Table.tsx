@@ -596,7 +596,8 @@ function CardChoicePanel(props: { view: GameView }) {
       .map((id) => {
         const p = view.players[id.slice("joueur:".length)];
         const counters = [p && p.poison > 0 ? `${p.poison} poison` : "", ...Object.entries(p?.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`)].filter(Boolean);
-        return { id, label: `${p?.name ?? "?"} (${counters.join(", ")})` };
+        // Affrontement : un adversaire sans marqueur s'affiche par son seul nom.
+        return { id, label: counters.length > 0 ? `${p?.name ?? "?"} (${counters.join(", ")})` : (p?.name ?? "?") };
       }),
     // Effet de texte (New Blood) : un type de créature à choisir.
     ...choice.options.filter((id) => id.startsWith("type:")).map((id) => ({ id, label: id.slice("type:".length) })),

@@ -1,7 +1,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { lifeSharers } from "../modes.js";
-import { cardName, changeLife, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
+import { cardName, changeLife, clashResultKey, emit, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 import type { CardInstance } from "../types.js";
@@ -109,6 +109,16 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       g.rngState = r.state;
       state.flipWon = r.value < 0.5;
       log(g, null, `${caster.name} tire à pile ou face et ${state.flipWon ? "gagne" : "perd"}.`);
+      break;
+    }
+    case "clash": {
+      // Le résultat est établi pendant le choix (révélation et dessus / dessous) ; « whenever you clash » se déclenche ensuite.
+      const res = source.choices?.[clashResultKey(state.current)] ?? [];
+      state.clashWon = res[0] === "win";
+      if (res[1]) {
+        emit(g, { type: "clashed", playerId: caster.id, won: state.clashWon });
+        emit(g, { type: "clashed", playerId: res[1], won: res[2] === "win" });
+      }
       break;
     }
     case "rollDie": {

@@ -13,6 +13,8 @@ export interface EffectState {
   flipWon?: boolean;
   /** Dé (706) : le dernier résultat. */
   dieRoll?: number;
+  /** Affrontement : le dernier a-t-il été gagné ? */
+  clashWon?: boolean;
   // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
   exiledThisWay: CardInstanceId[];
   // Finale of Devastation : la carte trouvée vient du cimetière (pas de mélange « if you search your library this way »).

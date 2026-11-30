@@ -58,6 +58,22 @@
     ]
   },
   {
+    "name": "Broken Ambitions",
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell unless its controller pays {X}. Clash with an opponent. If you win, that spell's controller mills four cards. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{X}{U}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Clash",
+      "Mill"
+    ]
+  },
+  {
     "name": "Bucknard's Everfull Purse",
     "typeLine": "Artifact",
     "oracleText": "{1}, {T}: Roll a d4 and create a number of Treasure tokens equal to the result. The player to your right gains control of this artifact.",
@@ -83,6 +99,22 @@
     ],
     "keywords": [
       "Bolster"
+    ]
+  },
+  {
+    "name": "Captivating Glance",
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nAt the beginning of your end step, clash with an opponent. If you win, gain control of enchanted creature. Otherwise, that player gains control of enchanted creature. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Enchant",
+      "Clash"
     ]
   },
   {
@@ -308,6 +340,21 @@
     ]
   },
   {
+    "name": "Fistful of Force",
+    "typeLine": "Instant",
+    "oracleText": "Target creature gets +2/+2 until end of turn. Clash with an opponent. If you win, that creature gets an additional +2/+2 and gains trample until end of turn. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
     "name": "Frantic Scapegoat",
     "typeLine": "Creature — Goat",
     "oracleText": "Haste\nWhen this creature enters, suspect it. (It has menace and can't block.)\nWhenever one or more other creatures you control enter, if this creature is suspected, you may suspect one of the other creatures. If you do, this creature is no longer suspected.",
@@ -429,6 +476,21 @@
     "keywords": []
   },
   {
+    "name": "Lash Out",
+    "typeLine": "Instant",
+    "oracleText": "Lash Out deals 3 damage to target creature. Clash with an opponent. If you win, Lash Out deals 3 damage to that creature's controller. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
     "name": "Lurking Chupacabra",
     "typeLine": "Creature — Beast Horror",
     "oracleText": "Whenever a creature you control explores, target creature an opponent controls gets -2/-2 until end of turn.",
@@ -490,6 +552,21 @@
     ],
     "keywords": [
       "Explore"
+    ]
+  },
+  {
+    "name": "Oaken Brawler",
+    "typeLine": "Creature — Treefolk Warrior",
+    "oracleText": "When this creature enters, clash with an opponent. If you win, put a +1/+1 counter on this creature. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{3}{W}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "4",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Clash"
     ]
   },
   {
@@ -566,6 +643,21 @@
     "keywords": []
   },
   {
+    "name": "Pulling Teeth",
+    "typeLine": "Sorcery",
+    "oracleText": "Clash with an opponent. If you win, target player discards two cards. Otherwise, that player discards a card. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
     "name": "Radiant Destiny",
     "typeLine": "Enchantment",
     "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAs this enchantment enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1. As long as you have the city's blessing, they also have vigilance.",
@@ -593,6 +685,52 @@
     ],
     "keywords": [
       "Connive"
+    ]
+  },
+  {
+    "name": "Redeem the Lost",
+    "typeLine": "Instant",
+    "oracleText": "Target creature you control gains protection from the color of your choice until end of turn. Clash with an opponent. If you win, return Redeem the Lost to its owner's hand. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{W}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Research the Deep",
+    "typeLine": "Sorcery",
+    "oracleText": "Draw a card. Clash with an opponent. If you win, return Research the Deep to its owner's hand. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Ringskipper",
+    "typeLine": "Creature — Faerie Wizard",
+    "oracleText": "Flying\nWhen this creature dies, clash with an opponent. If you win, return this card to its owner's hand. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying",
+      "Clash"
     ]
   },
   {
@@ -638,6 +776,22 @@
     ],
     "keywords": [
       "Ascend"
+    ]
+  },
+  {
+    "name": "Sentry Oak",
+    "typeLine": "Creature — Treefolk Warrior",
+    "oracleText": "Defender\nAt the beginning of combat on your turn, you may clash with an opponent. If you win, this creature gets +2/+0 and loses defender until end of turn. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{4}{W}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "5",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Clash",
+      "Defender"
     ]
   },
   {
@@ -688,6 +842,36 @@
     ]
   },
   {
+    "name": "Spring Cleaning",
+    "typeLine": "Instant",
+    "oracleText": "Destroy target enchantment. Clash with an opponent. If you win, destroy all enchantments your opponents control. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Springjack Knight",
+    "typeLine": "Creature — Kithkin Knight",
+    "oracleText": "Whenever this creature attacks, clash with an opponent. If you win, target creature gains double strike until end of turn. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
     "name": "Storm Fleet Swashbuckler",
     "typeLine": "Creature — Human Pirate",
     "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nThis creature has double strike as long as you have the city's blessing.",
@@ -701,6 +885,19 @@
     "keywords": [
       "Ascend"
     ]
+  },
+  {
+    "name": "Sylvan Echoes",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever you clash and win, you may draw a card. (This ability triggers after the clash ends.)",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
   },
   {
     "name": "Temperamental Oozewagg",
@@ -746,6 +943,21 @@
     "keywords": [
       "Investigate",
       "Landfall"
+    ]
+  },
+  {
+    "name": "Titan's Revenge",
+    "typeLine": "Sorcery",
+    "oracleText": "Titan's Revenge deals X damage to any target. Clash with an opponent. If you win, return Titan's Revenge to its owner's hand. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{X}{R}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Clash"
     ]
   },
   {
@@ -809,6 +1021,21 @@
     ]
   },
   {
+    "name": "Weed Strangle",
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target creature. Clash with an opponent. If you win, you gain life equal to that creature's toughness. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
     "name": "Wild Magic Surge",
     "typeLine": "Instant",
     "oracleText": "Destroy target permanent an opponent controls. Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent. They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
@@ -820,6 +1047,21 @@
       "R"
     ],
     "keywords": []
+  },
+  {
+    "name": "Woodland Guidance",
+    "typeLine": "Sorcery",
+    "oracleText": "Return target card from your graveyard to your hand. Clash with an opponent. If you win, untap all Forests you control. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)\nExile Woodland Guidance.",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Clash"
+    ]
   },
   {
     "name": "Zegana, Utopian Speaker",

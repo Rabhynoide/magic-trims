@@ -376,6 +376,8 @@ export interface CardInstance {
   monstrous?: boolean;
   /** Cavalier of Gales : la pioche qui précède le choix des cartes à remettre est faite. */
   drewFirst?: boolean;
+  /** Les effets d'index inférieur ont déjà été appliqués pendant les choix (Research the Deep : la pioche avant l'affrontement). */
+  appliedBefore?: number;
   /** Chrome Mox : la carte exilée avec l'empreinte (ses couleurs donnent le mana). */
   imprinted?: CardInstanceId;
   /** Effet qui se joue en plusieurs questions pendant la résolution (Ad Nauseam, Torment of Hailfire) : où il en est. */

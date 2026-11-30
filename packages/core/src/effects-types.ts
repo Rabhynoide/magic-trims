@@ -252,6 +252,8 @@ export type Effect = EffectBase & {
   ifFlip?: "win" | "lose";
   /** Table de dé (706.2) : « 1—9 | … » : seulement si le dernier jet est dans l'intervalle. */
   ifRoll?: { min: number; max: number };
+  /** Affrontement : « If you win, … » / « Otherwise, … » après « Clash with an opponent » (Lash Out). */
+  ifClash?: "win" | "lose";
   /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
   ifNotKicked?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
@@ -443,6 +445,11 @@ type EffectBase =
   | { type: "suspect"; on: "self" | "event" | "enchanted" | { target: number } }
   /** Pile ou face (705) : le contrôleur tire ; « if you win the flip » / « if you lose the flip » lisent le résultat (Chaotic Strike). */
   | { type: "flipCoin" }
+  /**
+   * Affronter un adversaire choisi (Lash Out) : chacun révèle la carte du dessus de sa bibliothèque, puis choisit de la laisser
+   * dessus ou de la mettre dessous ; on gagne si sa valeur de mana est plus grande. `optional` : « you may clash ».
+   */
+  | { type: "clash"; optional?: boolean }
   /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
   | { type: "rollDie"; sides: number }
   /** Peupler (701.30) : créer un jeton copie d'un jeton de créature que l'on contrôle, choisi à la résolution (Rootborn Defenses). */
@@ -464,8 +471,11 @@ type EffectBase =
   | { type: "manaPer"; mana: string; amount: Amount; restrict?: string }
   /** « Add four mana in any combination of colors » (Baxter Building), « Add X mana in any combination of {U} and/or {R} » (Vivi) : le joueur choisit chaque mana (`GameState.pendingMana`). */
   | { type: "manaCombo"; count: Amount; allowed: string[] }
-  /** « Return ~ from your graveyard to your hand. » */
-  | { type: "returnSelf" }
+  /**
+   * « Return ~ from your graveyard to your hand. » ; `anyZone` : « Return ~ to its owner's hand » (Research the Deep : le sort en
+   * cours de résolution ; Ringskipper : la carte au cimetière ; un permanent sur le champ de bataille).
+   */
+  | { type: "returnSelf"; anyZone?: boolean }
   /** Suspension (702.62a) : « remove a time counter from ~ » (à l'entretien, si la carte est suspendue). */
   | { type: "suspendTick" }
   /** Suspension : « cast ~ without paying its mana cost » quand le dernier marqueur de temps est retiré. */
