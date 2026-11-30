@@ -13,7 +13,8 @@
  *                   sections « //Main », « //Sideboard »
  *   Moxfield par type : « //Commander », puis « //Lands », « //Creatures »…,
  *                   « //Maybeboard » ; toute autre catégorie (« //Lands »,
- *                   « Creatures (27) », « Ramp: ») ramène dans le deck principal
+ *                   « Creatures (27) », « Ramp: », ou « Creatures » seul) ramène
+ *                   dans le deck principal
  *   Archidekt : « 1x Sol Ring (c21) 263 [Ramp] », catégories entre crochets ;
  *               « [Commander{top}] » désigne le commandant, « {noDeck} »
  *               (Maybeboard, Sideboard…) une carte hors du deck
@@ -44,6 +45,14 @@ const SECTION_HEADERS: [RegExp, Section][] = [
   [/^(deck|main|mainboard|main deck|bibliothèque)\b/i, "main"],
   [/^(sideboard|maybeboard|considering|companion|compagnon|tokens?|attractions?|stickers?)\b/i, "other"],
 ];
+
+/**
+ * Catégories par type écrites seules sur leur ligne, sans « // », « : » ni compte
+ * (« Creatures », « Lands »…), comme dans les listes copiées depuis certains sites
+ * ou tapées à la main.
+ */
+const TYPE_CATEGORY_RE =
+  /^(creatures?|artifacts?|enchantments?|planeswalkers?|instants?|sorcery|sorceries|lands?|battles?|kindred|tribal|other|others|cr[ée]atures?|artefacts?|enchantements?|arpenteurs?|[ée]ph[ée]m[èe]res?|rituels?|terrains?|batailles?|autres?)$/i;
 
 /** Format deckstats.net : édition (et numéro) entre crochets avant le nom. */
 const DECKSTATS_RE = /^(?<qty>\d+)\s*x?\s+\[(?<set>[A-Za-z0-9]{2,6})(?:#(?<num>[^\]]+))?\]\s+(?<name>.+)$/;
@@ -88,7 +97,7 @@ export function parseDeckList(text: string): ParsedDeck {
     const isCategory =
       !/^\d/.test(header) &&
       header !== "" &&
-      (line.startsWith("//") || /:$/.test(line) || /\s\(\d+\)$/.test(line)) &&
+      (line.startsWith("//") || /:$/.test(line) || /\s\(\d+\)$/.test(line) || TYPE_CATEGORY_RE.test(header)) &&
       header.split(/\s+/).length <= 4;
     if (isCategory) {
       if (current.section !== null) {
