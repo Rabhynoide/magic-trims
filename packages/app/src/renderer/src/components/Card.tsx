@@ -1,7 +1,8 @@
 import { DISGUISE_IMAGE } from "../disguise-image";
 import type { CardView, GameView } from "@magic-trims/core";
 import { cardData, cardImage, cardName, creaturePT, supportHint, supportOf } from "../cards";
-import { ui } from "../ui-store";
+import { playableIds } from "@magic-trims/core";
+import { ui, useUi } from "../ui-store";
 import { useStackTargets } from "./StackTargets";
 
 export const DRAG_TYPE = "application/x-magic-card";
@@ -30,10 +31,13 @@ export function Card(props: {
   const counters = Object.entries(card.counters);
   const id = card.instanceId;
   const stackTargets = useStackTargets();
+  const { targeting } = useUi();
   const stackTargeted = Boolean(id && stackTargets.cards.has(id));
+  // Contour lumineux : le moteur accepterait de jouer ou d'activer cette carte maintenant (jamais pendant un choix de cibles ou de cartes).
+  const playable = Boolean(id && !props.onSelect && !targeting && playableIds(view).has(id));
   return (
     <div
-      className={`card card-${props.size ?? "small"} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${props.onSelect ? "selectable" : ""} ${props.selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""}`}
+      className={`card card-${props.size ?? "small"} ${playable ? "playable" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${props.onSelect ? "selectable" : ""} ${props.selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""}`}
       draggable={Boolean(props.draggable && id)}
       onDragStart={(e) => {
         if (!id) return;

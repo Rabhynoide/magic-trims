@@ -1449,6 +1449,7 @@ export function Table() {
               <PlayerArea key={id} view={view} playerId={id} compact onOpenZone={setZoneViewer} combat={combatUi} />
             ))}
           </div>
+          <TurnBand view={view} />
           <PlayerArea view={view} playerId={me} onOpenZone={setZoneViewer} combat={combatUi} />
           <CenterStack view={view} />
         </div>
@@ -2034,6 +2035,39 @@ function Hand(props: { view: GameView }) {
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Bande centrale, entre les adversaires et soi : à qui est le tour, l'étape en
+ * cours et la phase (pastilles), et qui a la priorité. Information publique :
+ * rien ici ne dépend de la main d'un joueur.
+ */
+function TurnBand(props: { view: GameView }) {
+  const { view } = props;
+  const active = view.players[view.turn.activePlayerId];
+  const mine = view.turn.activePlayerId === view.viewerId;
+  const holder = view.priority && !view.outcome.winners ? view.players[view.priority.playerId] : undefined;
+  const currentPhase = TURN_PHASES.find((p) => p.steps.includes(view.turn.step));
+  const phaseIndex = TURN_PHASES.findIndex((p) => p === currentPhase);
+  return (
+    <div className={`turn-band ${mine ? "mine" : ""}`} role="status" aria-label="Étape en cours">
+      <span className="turn-band-owner">
+        {mine ? "Ton tour" : `Tour de ${active?.name ?? "?"}`}
+        <small> · n°{view.turn.number}</small>
+      </span>
+      <span className="turn-band-center">
+        <span className="turn-band-step">{STEP_LABELS[view.turn.step]}</span>
+        <span className="turn-band-dots" aria-hidden="true">
+        {TURN_PHASES.map((phase, i) => (
+          <span key={phase.label} className={`turn-band-dot ${i < phaseIndex ? "past" : i === phaseIndex ? "current" : ""}`} title={phase.label} />
+        ))}
+        </span>
+      </span>
+      <span className="turn-band-priority">
+        {holder ? (holder.id === view.viewerId ? "Tu as la priorité" : `Priorité : ${holder.name}`) : ""}
+      </span>
     </div>
   );
 }

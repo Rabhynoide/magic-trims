@@ -15,6 +15,7 @@ export {
 export * from "./setup.js";
 export * from "./modes.js";
 export * from "./turn.js";
+export * from "./playable.js";
 export * from "./mana.js";
 export * from "./combat.js";
 export * from "./effects.js";
