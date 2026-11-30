@@ -2150,3 +2150,82 @@ textarea:focus {
 .history-table td {
   vertical-align: top;
 }
+
+/* Carte jouable ou activable : contour lumineux (le moteur accepterait l'action maintenant). */
+.card.playable {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #7fd6a0, 0 0 12px 3px rgba(95, 179, 122, 0.75);
+  animation: playable-glow 2s ease-in-out infinite;
+}
+.card.playable.selected {
+  animation: none;
+}
+@keyframes playable-glow {
+  50% {
+    box-shadow: 0 0 0 2px #a8efc2, 0 0 18px 6px rgba(95, 179, 122, 0.95);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.playable {
+    animation: none;
+  }
+}
+
+/* Bande centrale : tour, étape en cours, phase et priorité. */
+.turn-band {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-sunken);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.turn-band.mine {
+  border-color: var(--active);
+  box-shadow: 0 0 10px rgba(79, 143, 216, 0.45);
+}
+.turn-band-owner {
+  font-weight: 600;
+  color: var(--text);
+}
+.turn-band-owner small {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+.turn-band-center {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.turn-band-step {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.turn-band-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+.turn-band-priority {
+  justify-self: end;
+}
+.turn-band-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.turn-band-dot.past {
+  background: var(--text-dim);
+}
+.turn-band-dot.current {
+  background: var(--active);
+  box-shadow: 0 0 6px var(--active);
+}
