@@ -1,0 +1,297 @@
+import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
+import { type Effect, KEYWORD_HELP } from "../effects.js";
+import { addContinuousEffect, nextTimestamp } from "../layers.js";
+import { CREATURE_TYPE_OPTION, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, names, tapCard, untap } from "../reducer.js";
+import { OPPONENT_UNTARGETABLE } from "../text.js";
+import type { CardInstance } from "../types.js";
+import type { EffectContext } from "./context.js";
+
+/** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */
+export function applyModificationsEffect(c: EffectContext, effect: Effect): boolean {
+  const { g, source, effects, targets, legal, caster, x, ability, eventPlayer, amountOf, self, card, player, allMatching } = c;
+  switch (effect.type) {
+    case "spellsUncounterable":
+      caster.uncounterableTurn = g.turn.number;
+      log(g, null, `Les sorts de ${caster.name} ne peuvent pas être contrés ce tour-ci.`);
+      break;
+    case "hexproofFromColors": {
+      const names: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
+      const en: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+      caster.hexproofFrom = { turn: g.turn.number, colors: [...new Set([...(caster.hexproofFrom?.turn === g.turn.number ? caster.hexproofFrom.colors : []), ...effect.colors])] };
+      // 611.2c : seulement les permanents qu'il contrôle maintenant.
+      for (const id of caster.zones.battlefield) grantKeywords(g, g.cards[id]!, effect.colors.map((c) => `hexproof from ${en[c]}`));
+      log(g, null, `${caster.name} et ses permanents ont la défense talismanique contre ${effect.colors.map((c) => names[c]).join(" et ")} jusqu'à la fin du tour.`);
+      break;
+    }
+    case "untapLands": {
+      const lands = caster.zones.battlefield
+        .map((id) => g.cards[id]!)
+        .filter((c) => c.tapped && /\bLand\b/.test(currentTypeLine(g, c)))
+        .slice(0, effect.count);
+      for (const c of lands) untap(g, c);
+      if (lands.length > 0) log(g, null, `${caster.name} dégage ${lands.map((c) => cardName(g, c)).join(", ")}.`);
+      break;
+    }
+    case "grantTrigger": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      grantAbilityText(g, c, effect.text);
+      log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+      break;
+    }
+    case "grantTriggerSelf": {
+      const c = ability ? g.cards[ability.sourceId] : undefined;
+      if (!c || c.zone !== "battlefield") break;
+      grantAbilityText(g, c, effect.text);
+      log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+      break;
+    }
+    case "returnControlAll": {
+      for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
+        if (c.controllerId !== c.ownerId && !g.players[c.ownerId]?.hasConceded) giveControl(g, c, c.ownerId);
+      }
+      log(g, null, "Chaque joueur reprend le contrôle des créatures dont il est propriétaire.");
+      break;
+    }
+    case "animate": {
+      const cards = effect.self ? [self] : effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!);
+      for (const c of cards) {
+        if (!c || c.zone !== "battlefield" || c.faceDown) continue;
+        const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
+        const base = effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
+        // Inkmoth Nexus, Scale Up : types, sous-types et couleurs de ce qu'il devient (couches 4 et 5).
+        const becomes = {
+          ...(effect.types ? { types: effect.types } : {}),
+          ...(effect.subtypes ? { subtypes: effect.subtypes } : {}),
+          ...(effect.replaceCreatureTypes ? { replaceCreatureTypes: true } : {}),
+          ...(effect.colors ? { colors: effect.colors } : {}),
+        };
+        c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
+        grantKeywords(g, c, effect.keywords);
+        const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
+        const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
+        const what = effect.subtypes || effect.colors
+          ? `une créature${effect.types?.includes("Artifact") ? "-artefact" : ""} ${[...(effect.subtypes ?? []), ...(effect.colors ?? []).map((k) => colorNames[k] ?? k)].join(" ")}`
+          : "une créature-artefact";
+        log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+      }
+      break;
+    }
+    case "switchPT": {
+      // Twisted Image, Inside Out : la force et l'endurance sont échangées jusqu'à la fin du tour (couche 7d, 613.4d).
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      c.ptSwitches = (c.ptSwitches ?? 0) + 1;
+      log(g, null, `La force et l'endurance de ${cardName(g, c)} sont échangées jusqu'à la fin du tour.`);
+      break;
+    }
+    case "untapAttached": {
+      const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
+      if (host?.zone === "battlefield" && host.tapped) {
+        untap(g, host);
+        log(g, null, `${cardName(g, host)} se dégage.`);
+      }
+      break;
+    }
+    case "untapTarget": {
+      const c = card(effect.target);
+      if (c && c.zone === "battlefield" && c.tapped) {
+        untap(g, c);
+        log(g, null, `${cardName(g, c)} se dégage.`);
+      }
+      break;
+    }
+    case "untapSelf":
+      if (self?.zone === "battlefield" && self.tapped) {
+        untap(g, self);
+        log(g, null, `${cardName(g, self)} se dégage.`);
+      }
+      break;
+    case "tap": {
+      const c = card(effect.target);
+      if (c && !c.tapped) {
+        tapCard(g, c);
+        log(g, null, `${cardName(g, c)} s'engage.`);
+      }
+      break;
+    }
+    case "tapSelf":
+      if (self?.zone === "battlefield" && !self.tapped) {
+        tapCard(g, self);
+        log(g, null, `${cardName(g, self)} s'engage.`);
+      }
+      break;
+    case "shareKeywords": {
+      // Odric : les mots-clés sont vérifiés à la résolution, puis donnés à toutes les créatures du contrôleur.
+      const mine = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !c.faceDown && isCreature(g, c));
+      const shared = effect.keywords.filter((k) => mine.some((c) => hasKeyword(g, c, (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword)));
+      for (const c of mine) grantKeywords(g, c, shared);
+      const label = shared.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(", ");
+      log(g, null, shared.length > 0 ? `Les créatures de ${caster.name} gagnent ${label} jusqu'à la fin du tour.` : `Aucun mot-clé à partager.`);
+      break;
+    }
+    case "pumpEvent":
+    case "pumpSelf": {
+      const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!pumped || pumped.zone !== "battlefield") break;
+      const boost = pumped.ptBoost ?? { power: 0, toughness: 0 };
+      pumped.ptBoost = { power: boost.power + effect.power, toughness: boost.toughness + effect.toughness };
+      if (effect.keywords?.length) grantKeywords(g, pumped, effect.keywords);
+      const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+      const parts = [...(effect.power || effect.toughness ? [`${sign(effect.power)}/${sign(effect.toughness)}`] : []), ...(effect.keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
+      log(g, null, `${cardName(g, pumped)} gagne ${parts.join(" et ")} jusqu'à la fin du tour.`);
+      break;
+    }
+    case "pumpTarget": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      // Bast, Storm : « +X/+X, where X is … », lu maintenant.
+      const x = effect.x ? amountOf(effect.x.amount) : 0;
+      const power = effect.power + (effect.x?.power ? x : 0);
+      const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
+      if (power || toughness) {
+        const boost = c.ptBoost ?? { power: 0, toughness: 0 };
+        c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
+      }
+      // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
+      grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k)), effect.untilNextTurn ? caster.id : undefined);
+      const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+      const parts = [
+        ...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []),
+        ...effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `« ne peut pas être la cible des sorts et capacités des adversaires de ${caster.name} »` : (KEYWORD_HELP[k]?.name.toLowerCase() ?? k))),
+      ];
+      log(g, null, `${cardName(g, c)} gagne ${parts.join(" et ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+      break;
+    }
+    case "grantAll": {
+      const fromX = effect.xFrom ? amountOf(effect.xFrom) : null;
+      const power = fromX !== null && effect.power === "X" ? fromX : amountOf(effect.power ?? 0);
+      const toughness = fromX !== null && effect.toughness === "X" ? fromX : amountOf(effect.toughness ?? 0);
+      const sourceDefender = ability ? g.combat?.attackers[ability.sourceId] : undefined;
+      const all = allMatching(effect.filter)
+        .filter((c) => !(effect.others && c.instanceId === ability?.sourceId))
+        .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
+      for (const c of all) {
+        if (power || toughness) {
+          const boost = c.ptBoost ?? { power: 0, toughness: 0 };
+          c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
+        }
+        grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
+        if (effect.untap && c.tapped) {
+          untap(g, c);
+          log(g, null, `${cardName(g, c)} se dégage.`);
+        }
+      }
+      const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+      const parts = [
+        ...(power || toughness ? [`${sign(power)}/${sign(toughness)}`] : []),
+        ...effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k),
+      ];
+      const noun = effect.filter.types.includes("creature") ? "créatures" : "permanents";
+      const what = `${effect.others ? "Les autres" : "Les"} ${noun}${effect.filter.legendary ? " légendaires" : ""}${effect.filter.controller === "you" ? ` de ${caster.name}` : ""}`;
+      if (parts.length > 0) log(g, null, `${what} gagnent ${parts.join(", ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+      break;
+    }
+    case "attachEventTo": {
+      const equipment = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const c = card(effect.target);
+      if (!c || !equipment || c.zone !== "battlefield" || equipment.zone !== "battlefield") break;
+      const before = equipment.attachedTo;
+      equipment.attachedTo = c.instanceId;
+      emitUnattached(g, equipment, before);
+      equipment.timestamp = nextTimestamp(g);
+      log(g, null, `${cardName(g, equipment)} est attaché(e) à ${cardName(g, c)}.`);
+      break;
+    }
+    case "attachEvent":
+    case "attach": {
+      const c = effect.type === "attach" ? card(effect.target) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
+      const before = self.attachedTo;
+      self.attachedTo = c.instanceId;
+      emitUnattached(g, self, before);
+      self.timestamp = nextTimestamp(g);
+      log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
+      break;
+    }
+    case "attachAllEquipment": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      const equipment = allMatching({ types: [], notTypes: [], controller: "you", subtype: "Equipment" }).filter((e) => e.instanceId !== c.instanceId);
+      for (const e of equipment) {
+        const before = e.attachedTo;
+        e.attachedTo = c.instanceId;
+        emitUnattached(g, e, before);
+        e.timestamp = nextTimestamp(g);
+      }
+      if (equipment.length > 0) log(g, null, `${equipment.map((e) => cardName(g, e)).join(", ")} ${equipment.length > 1 ? "sont attachés" : "est attaché"} à ${cardName(g, c)}.`);
+      break;
+    }
+    case "gainControl": {
+      const p = effect.player === "event" ? (eventPlayer && !eventPlayer.hasConceded ? eventPlayer : undefined) : player(effect.player);
+      if (effect.fromIndex && typeof effect.permanent === "number") {
+        // Coveted Falcon : chaque cible encore légale (toujours à toi) passe sous le contrôle du joueur ciblé.
+        const from = effect.permanent;
+        const list = targets.flatMap((tgt, i) => (i >= from && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
+        let gained = 0;
+        for (const c of list) {
+          if (!p || c.controllerId !== caster.id) continue;
+          giveControl(g, c, p.id);
+          if (g.cards[c.instanceId]?.controllerId === p.id) gained++;
+        }
+        if (effect.drawPer && gained > 0) drawCards(g, caster, gained);
+        break;
+      }
+      const c = effect.permanent === "self" ? (self?.zone === "battlefield" ? self : undefined) : card(effect.permanent);
+      if (!c || !p || c.zone !== "battlefield") break;
+      // « … you control » : le permanent doit toujours être à toi.
+      if (effect.permanent === "self" ? c.controllerId !== caster.id : false) break;
+      giveControl(g, c, p.id);
+      break;
+    }
+    case "takeControl": {
+      const targets = effect.target !== undefined ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
+      for (const c of targets) {
+        // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
+        giveControl(g, c, caster.id, effect.untilEndOfTurn ? { type: "endOfTurn" } : { type: "forever" });
+        if (effect.untap) untap(g, c);
+        if (effect.haste) grantKeywords(g, c, ["haste"]);
+      }
+      break;
+    }
+    case "exchangeText": {
+      // Exchange of Words (612.5) : les deux zones de texte sont échangées tant que la source reste sur le champ de bataille.
+      const a = card(effect.a);
+      const b = card(effect.b);
+      if (!self || !a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || a === b) break;
+      addContinuousEffect(g, { layer: 3, duration: { type: "sourceOnBattlefield" }, sourceId: self.instanceId, affected: [a.instanceId, b.instanceId], mod: { kind: "exchangeText", pair: [a.instanceId, b.instanceId] } });
+      log(g, null, `Les zones de texte de ${cardName(g, a)} et de ${cardName(g, b)} sont échangées tant que ${cardName(g, self)} reste sur le champ de bataille.`);
+      break;
+    }
+    case "replaceCreatureType": {
+      // New Blood (612.2) : toutes les occurrences du type choisi deviennent le nouveau type, sans limite de durée.
+      const t = card(effect.target);
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? [])[0]?.slice(CREATURE_TYPE_OPTION.length);
+      if (!t || t.zone !== "battlefield" || !chosen) break;
+      addContinuousEffect(g, { layer: 3, duration: { type: "forever" }, affected: [t.instanceId], mod: { kind: "replaceCreatureType", from: chosen, to: effect.to } });
+      log(g, null, `${cardName(g, t)} : chaque ${chosen} devient ${effect.to} dans son texte et sa ligne de type.`);
+      break;
+    }
+    case "exchangeControl": {
+      const a = card(effect.a);
+      const b = card(effect.b);
+      if (!a || !b || a.controllerId === b.controllerId) break;
+      if (effect.relation && !exchangeRelationHolds(g, a, b, effect.relation)) {
+        log(g, null, `L'échange de contrôle n'a pas lieu : les deux permanents ne remplissent plus la condition.`);
+        break;
+      }
+      const [ca, cb] = [a.controllerId, b.controllerId];
+      giveControl(g, a, cb);
+      giveControl(g, b, ca);
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}

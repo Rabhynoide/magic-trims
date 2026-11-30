@@ -1,0 +1,191 @@
+import type { Effect } from "../effects.js";
+import { cardName, copiable, copyDataWith, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural } from "../reducer.js";
+import type { EffectContext } from "./context.js";
+
+/** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
+export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
+  const { g, source, targets, legal, caster, ability, sourceName, state, self, card, player } = c;
+  switch (effect.type) {
+    case "copyEventCard": {
+      // Ashling : un jeton copie de l'Élémental sacrifié, avec la célérité, sacrifié à la fin du tour sauf paiement.
+      // Cadric : une copie du permanent arrivé (ses données actuelles).
+      const entered = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const dataId = ability?.eventDataId ?? (entered && !entered.faceDown ? entered.cardId : undefined);
+      if (!dataId || !g.cardData[dataId]) break;
+      const faceIndex = ability?.eventFaceIndex ?? entered?.faceIndex ?? 0;
+      const copyId = effect.except ? copyDataWith(g, dataId, faceIndex, effect.except) : dataId;
+      const instance = newInstance(g, copyId, caster.id, "battlefield");
+      instance.faceIndex = copyId === dataId ? faceIndex : 0;
+      instance.isToken = true;
+      instance.summoningSick = true;
+      if (effect.haste || effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+      if (effect.endStepUnless) grantAbilityText(g, instance, `At the beginning of your end step, sacrifice this permanent unless you pay ${effect.endStepUnless}.`);
+      if (effect.sacrificeAtEnd) grantAbilityText(g, instance, "At the beginning of each end step, sacrifice this permanent.");
+      caster.zones.battlefield.push(instance.instanceId);
+      emitEnters(g, instance);
+      log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)}.`);
+      break;
+    }
+    case "copyEquipped": {
+      const equipped = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
+      if (!equipped || equipped.zone !== "battlefield" || equipped.faceDown) break;
+      const data = effect.nonLegendary ? copyDataWith(g, equipped.cardId, equipped.faceIndex, { nonLegendary: true }) : equipped.cardId;
+      const instance = newInstance(g, data, caster.id, "battlefield");
+      instance.faceIndex = data === equipped.cardId ? equipped.faceIndex : 0;
+      instance.isToken = true;
+      instance.summoningSick = true;
+      if (effect.haste) grantKeywords(g, instance, ["haste"]);
+      caster.zones.battlefield.push(instance.instanceId);
+      emitEnters(g, instance);
+      log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, equipped)}.`);
+      break;
+    }
+    case "copyTarget": {
+      // Ashling's Command : un jeton copie d'un permanent ciblé.
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      const copyId = effect.except ? copyDataWith(g, c.cardId, c.faceIndex, effect.except) : c.cardId;
+      const instance = newInstance(g, copyId, caster.id, "battlefield");
+      instance.faceIndex = copyId === c.cardId ? c.faceIndex : 0;
+      instance.isToken = true;
+      instance.summoningSick = true;
+      if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+      caster.zones.battlefield.push(instance.instanceId);
+      emitEnters(g, instance);
+      log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
+      break;
+    }
+    case "copySelf": {
+      // Council of Reeds : copie de la source (valeurs copiables conservées même si elle a quitté le champ de bataille).
+      const src = ability ? g.cards[ability.sourceId] : self;
+      if (!src || src.faceDown) break;
+      const copyId = effect.except ? copyDataWith(g, src.cardId, src.faceIndex, effect.except) : src.cardId;
+      const instance = newInstance(g, copyId, caster.id, "battlefield");
+      instance.faceIndex = copyId === src.cardId ? src.faceIndex : 0;
+      instance.isToken = true;
+      instance.summoningSick = true;
+      if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+      caster.zones.battlefield.push(instance.instanceId);
+      emitEnters(g, instance);
+      log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, src)}.`);
+      break;
+    }
+    case "copySpell": {
+      // « When you cast this spell, copy it » : des copies du sort source, au-dessus de lui sur la pile (règle 707.10).
+      // « When you cast this spell » : le sort source ; sinon (Cosmic Crucible, Galvanic Iteration) le sort de l'événement.
+      const sourceCard = ability ? g.cards[ability.sourceId] : undefined;
+      const spell = sourceCard?.zone === "stack" && !sourceCard.ability ? sourceCard : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!spell || spell.zone !== "stack" || spell.ability) break;
+      // Cosmic Crucible : une seule copie par tour.
+      if (effect.once && self) {
+        if (self.copiedTurn === g.turn.number) break;
+        self.copiedTurn = g.turn.number;
+      }
+      const n = effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : 1;
+      for (let i = 0; i < n; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
+      if (n > 0) log(g, null, `${caster.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
+      else log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
+      break;
+    }
+    case "copyTriggered": {
+      const original = legal[effect.target] ? card(effect.target) : undefined;
+      if (!original || original.zone !== "stack" || !original.ability || original.ability.activated) break;
+      for (let i = 0; i < effect.times; i++) {
+        const copy = newInstance(g, original.cardId, caster.id, "stack");
+        copy.faceIndex = original.faceIndex;
+        copy.ownerId = caster.id;
+        copy.isToken = true;
+        copy.revealedTo = [...g.turnOrder];
+        copy.ability = structuredClone(original.ability);
+        copy.targets = original.targets ? original.targets.map((t) => ({ ...t })) : [];
+        if (original.modes) copy.modes = structuredClone(original.modes);
+        if (original.choices) copy.choices = structuredClone(original.choices);
+        // « You may choose new targets for the copies » : le contrôleur les choisit (il peut reprendre les mêmes).
+        if (effect.newTargets && (original.targets ?? []).length > 0) {
+          copy.targets = [];
+          copy.ability.needsTargets = true;
+        }
+        g.stack.push(copy.instanceId);
+      }
+      log(g, null, `${caster.name} copie la capacité de ${original.ability.sourceName} ${plural(effect.times, "fois", "fois")}.`);
+      break;
+    }
+    case "delayedCopyCast": {
+      (g.delayedTriggers ??= []).push({
+        text: `Whenever you cast an instant or sorcery spell, copy that spell.${effect.newTargets ? " You may choose new targets for the copy." : ""}`,
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: ability?.sourceId ?? source.instanceId,
+        step: "cast",
+        playerId: caster.id,
+        turn: g.turn.number,
+        castTypes: effect.types,
+      });
+      log(g, null, `${caster.name} copiera le prochain sort ${effect.types.join(" ou ")} qu'il lance ce tour (${sourceName}).`);
+      break;
+    }
+    case "exchangeWithEventSpell": {
+      // 701.12b : l'échange n'a lieu que si les deux objets sont encore là, l'un à toi, l'autre à un autre joueur.
+      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!self || self.zone !== "battlefield" || self.controllerId !== caster.id) break;
+      if (!spell || spell.zone !== "stack" || spell.ability || spell.controllerId === caster.id) break;
+      const other = spell.controllerId;
+      spell.controllerId = caster.id;
+      log(g, null, `${caster.name} prend le contrôle de ${cardName(g, spell)} et donne ${cardName(g, self)} à ${g.players[other]!.name}.`);
+      giveControl(g, self, other);
+      if (effect.newTargets && (spell.targets?.length ?? 0) > 0) spell.newTargets = true;
+      break;
+    }
+    case "copyExiledForOthers": {
+      const info = state.lastExiledInfo;
+      if (!info) break;
+      // 101.4 : dans l'ordre du tour en partant du joueur actif ; chaque autre joueur crée sa copie.
+      const active = g.turnOrder.indexOf(g.turn.activePlayerId);
+      const order = [...g.turnOrder.slice(active), ...g.turnOrder.slice(0, active)];
+      for (const pid of order) {
+        const p = g.players[pid];
+        if (!p || p.hasConceded || pid === info.controllerId) continue;
+        const instance = newInstance(g, info.values.dataId, pid, "battlefield");
+        instance.faceIndex = info.values.faceIndex;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        p.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${p.name} crée un jeton copie de ${info.name}.`);
+      }
+      break;
+    }
+    case "copyToken": {
+      const t = targets[effect.player];
+      const self3 = ability ? g.cards[ability.sourceId] : undefined;
+      if (!t || t.kind !== "player" || !self3) break;
+      const owner = g.players[t.id]!;
+      const values = copiable(g, self3);
+      const instance = newInstance(g, values.dataId, owner.id, "battlefield");
+      instance.faceIndex = values.faceIndex;
+      instance.isToken = true;
+      instance.summoningSick = true;
+      owner.zones.battlefield.push(instance.instanceId);
+      emitEnters(g, instance);
+      log(g, null, `${owner.name} crée un jeton copie de ${cardName(g, self3)}.`);
+      break;
+    }
+    case "becomeCopy": {
+      // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
+      const src = card(effect.target);
+      if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield") break;
+      const values = copiable(g, src);
+      const copyId = copyDataWith(g, values.dataId, values.faceIndex, effect.except ?? {});
+      const before = cardName(g, self);
+      self.tempCopyRevert ??= self.cardId;
+      self.copyBaseId ??= self.cardId;
+      self.cardId = copyId;
+      self.faceIndex = 0;
+      log(g, null, `${before} devient une copie de ${cardName(g, src)} jusqu'à la fin du tour.`);
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}

@@ -1,0 +1,215 @@
+// Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
+import { creatureStats, hasKeyword, isCreature } from "../combat.js";
+import { type Effect, type PermanentFilter, type Target, type TokenSpec, type Who, matchesPermanent, resolveAmount } from "../effects.js";
+import { isManaType } from "../mana.js";
+import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenReplacement } from "../reducer.js";
+import { type DamageSource, colorsAmongPermanents, greatestCommonTypeCount, typeLineHasCreatureType } from "../statics.js";
+import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
+
+/** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
+export interface EffectState {
+  dealt: number;
+  // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
+  exiledThisWay: CardInstanceId[];
+  // Finale of Devastation : la carte trouvée vient du cimetière (pas de mélange « if you search your library this way »).
+  foundInGraveyard: boolean;
+  lost: number;
+  // Ephemerate : « Exile target creature you control, then return it… » (la carte exilée par ce sort).
+  lastExiled: { id: CardInstanceId; zone: Zone } | undefined;
+  // Fractured Identity : ses valeurs copiables et son contrôleur juste avant l'exil (dernières informations connues, 608.2h).
+  lastExiledInfo: { values: { dataId: string; faceIndex: number }; controllerId: PlayerId; name: string } | undefined;
+  exiledWithSource: boolean;
+}
+
+export function makeEffectContext(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]) {
+  const caster = g.players[source.controllerId]!;
+  const x = source.xValue ?? 0;
+  const ability = source.ability;
+  const sourceName = ability?.sourceName ?? cardName(g, source);
+  const eventAmount = ability?.eventAmount ?? 0;
+  const eventPlayer = ability?.eventPlayerId ? g.players[ability.eventPlayerId] : undefined;
+  // D'où viennent les blessures : un éphémère ou un rituel, ou un permanent (pour les effets qui les modifient).
+  const damageFrom: DamageSource = {
+    controllerId: caster.id,
+    spell: !ability && /\b(Instant|Sorcery)\b/.test(currentTypeLine(g, source)),
+    combat: false,
+    colors: g.cardData[source.cardId]?.colors ?? [],
+    // Le permanent qui inflige les blessures (capacité d'une créature : Keen Sense).
+    sourceId: ability ? ability.sourceId : source.instanceId,
+  };
+  const state: EffectState = {
+    dealt: 0,
+    exiledThisWay: [],
+    foundInGraveyard: false,
+    lost: 0,
+    lastExiled: undefined,
+    lastExiledInfo: undefined,
+    exiledWithSource: false,
+  };
+  const given = () =>
+    Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.ownerId === caster.id && opponentsOf(g, caster.id).some((p) => p.id === c.controllerId)).length;
+  // Dévotion au noir : les {B} des coûts des permanents qu'on contrôle (hybrides compris).
+  const devotionTo = (color: string) =>
+    caster.zones.battlefield
+      .map((id) => g.cards[id]!)
+      .filter((c) => !c.faceDown)
+      .reduce((n, c) => {
+        const data = g.cardData[c.cardId];
+        const cost = data?.faces?.[c.faceIndex]?.manaCost || data?.manaCost || "";
+        return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").includes(color)).length;
+      }, 0);
+  const devotion = () => devotionTo("B");
+  const amountOf = (a: Parameters<typeof resolveAmount>[0]) =>
+    resolveAmount(a, x, eventAmount, {
+      dealt: state.dealt,
+      lost: state.lost,
+      hand: caster.zones.hand.length,
+      given: a === "given" ? given() : 0,
+      devotion: a === "devotion" || a === "-devotion" ? devotion() : 0,
+      count: (filter, all) => (all ? allMatching(filter) : controlledMatching(filter)).length,
+      quantity: (q) => {
+        if ("counters" in q) return self?.counters[q.counters] ?? 0;
+        if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
+        if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
+        if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? source.sacrificedStats)?.[q.sacrificed] ?? 0);
+        if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
+        if ("opponentsFewerCreatures" in q) {
+          const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
+          return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
+        }
+        if ("eventAmount" in q) return eventAmount;
+        if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
+        if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
+        if ("eventSpell" in q) {
+          const record = ability?.eventCardId ? caster.castHistory?.spells.find((r) => r.cardId === ability.eventCardId) : undefined;
+          return record ? (q.eventSpell === "colors" ? record.colors.length : record.manaValue) : 0;
+        }
+        if ("colorsAmong" in q) {
+          const found = new Set<string>(colorsAmongPermanents(g, caster.id));
+          const spells = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
+          for (const r of spells) for (const c of r.colors) found.add(c);
+          return found.size;
+        }
+        if ("graveyard" in q) {
+          return caster.zones.graveyard.filter((id) => {
+            const data = g.cardData[g.cards[id]!.cardId];
+            const typeLine = data?.typeLine ?? "";
+            const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
+            return (q.graveyard.types.length === 0 || q.graveyard.types.some(has)) && !q.graveyard.notTypes.some(has);
+          }).length;
+        }
+        if ("chosenTypeOf" in q) {
+          const who = player(q.chosenTypeOf);
+          const type = source.chosenType;
+          if (!who || !type) return 0;
+          return who.zones.battlefield.filter((id) => {
+            const c = g.cards[id]!;
+            const data = g.cardData[c.cardId];
+            return isCreature(g, c) && typeLineHasCreatureType(currentTypeLine(g, c), data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "", type);
+          }).length;
+        }
+        if (q.of === "self") return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
+        if (q.of === "event") {
+          const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+          return e && e.zone === "battlefield" && isCreature(g, e) ? Math.max(0, creatureStats(g, e)[q.stat]) : 0;
+        }
+        return Math.max(0, statsAtStart[q.of]?.[q.stat] ?? 0);
+      },
+    });
+  // Force et endurance des cibles au début de la résolution (« Exile target creature. Its controller gains life equal to its power. »).
+  const statsAtStart = targets.map((t, i) => {
+    const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
+    return c && c.zone === "battlefield" && isCreature(g, c) ? creatureStats(g, c) : undefined;
+  });
+  const controlledMatching = (filter: PermanentFilter) => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, caster.id));
+  // Contrôleurs des cibles au début de la résolution (« its controller » après « destroy target creature »).
+  const controllers = targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.controllerId : undefined));
+  const self = ability ? g.cards[ability.sourceId] : undefined;
+  const whoOf = (who: Who): PlayerState[] => {
+    if (who === "you") return [caster];
+    if (who === "opponents") return opponentsOf(g, caster.id);
+    if (who === "all") return g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+    if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
+    if ("controllerOf" in who) {
+      const id = legal[who.controllerOf] ? controllers[who.controllerOf] : undefined;
+      const p = id ? g.players[id] : undefined;
+      return p && !p.hasConceded ? [p] : [];
+    }
+    const p = player(who.target);
+    return p ? [p] : [];
+  };
+  const card = (i: number) => (legal[i] && targets[i]?.kind === "card" ? g.cards[targets[i]!.id] : undefined);
+  const player = (i: number) => (legal[i] && targets[i]?.kind === "player" ? g.players[targets[i]!.id] : undefined);
+  const destroy = (c: CardInstance): boolean => {
+    if (hasKeyword(g, c, "Indestructible")) {
+      log(g, null, `${cardName(g, c)} est indestructible.`);
+      return false;
+    }
+    if (replaceDestruction(g, c)) return false;
+    const name = cardName(g, c);
+    moveCardTo(g, c.instanceId, "graveyard", "top");
+    log(g, null, `${name} est détruit(e).`);
+    return true;
+  };
+  const allMatching = (filter: Parameters<typeof matchesPermanent>[2]) =>
+    g.turnOrder
+      .flatMap((id) => g.players[id]!.zones.battlefield)
+      .map((id) => g.cards[id]!)
+      .filter((c) => matchesPermanent(g, c, filter, caster.id));
+
+  const created = new Set<CardInstanceId>();
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number } = {}) => {
+    // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
+    if (owners.length > 1) {
+      for (const o of owners) makeTokens(original, [o], n, tapped, combat);
+      return;
+    }
+    let token = original;
+    const replacement = owners[0] ? tokenReplacement(g, owners[0].id) : undefined;
+    if (replacement && n > 0) token = replacement;
+    const sizeX = combat.sizeX ?? x;
+    const power = token.power === "X" ? String(sizeX) : token.power;
+    const toughness = token.toughness === "X" ? String(sizeX) : token.toughness;
+    const kind = token.subtypes.join(" ") || "Créature";
+    const name = token.name ?? kind;
+    const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.legendary ? ":l" : ""}`;
+    g.cardData[id] ??= {
+      id,
+      oracleId: id,
+      name,
+      manaCost: "",
+      manaValue: 0,
+      typeLine: `${token.legendary ? "Legendary " : ""}Token ${token.artifact ? "Artifact " : ""}Creature — ${kind}`,
+      oracleText: [token.keywords.join(", "), ...(token.abilities ?? [])].filter(Boolean).join("\n"),
+      colors: token.colors,
+      colorIdentity: token.colors,
+      keywords: token.keywords,
+      power,
+      toughness,
+      commanderLegality: "legal",
+      set: "tok",
+      collectorNumber: "0",
+    };
+    for (const owner of owners) {
+      for (let i = 0; i < n; i++) {
+        const instance = newInstance(g, id, owner.id, "battlefield");
+        instance.isToken = true;
+        if (token.linkExile && ability) instance.exileLink = ability.sourceId;
+        instance.tapped = tapped;
+        instance.summoningSick = true;
+        owner.zones.battlefield.push(instance.instanceId);
+        // « Enters tapped and attacking » : attaque sans avoir été déclaré attaquant (pas de déclencheur « attacks »).
+        const defender = combat.attacking ? attackDefender(g, self?.instanceId, owner.id) : undefined;
+        if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
+        if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
+        if (combat.hasteEOT) grantKeywords(g, instance, ["haste"]);
+        created.add(instance.instanceId);
+        emitEnters(g, instance);
+      }
+      if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name} ${power}/${toughness}${combat.attacking && g.combat ? ", engagé(s) et attaquant(s)" : ""}.`);
+    }
+  };
+  return { g, source, effects, targets, legal, caster, x, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens };
+}
+
+export type EffectContext = ReturnType<typeof makeEffectContext>;

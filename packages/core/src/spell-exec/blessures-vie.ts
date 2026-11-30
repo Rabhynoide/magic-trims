@@ -1,0 +1,163 @@
+import { creatureStats, hasKeyword, isCreature } from "../combat.js";
+import type { Effect } from "../effects.js";
+import { lifeSharers } from "../modes.js";
+import { cardName, changeLife, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
+import { nextRandom } from "../rng.js";
+import type { EffectContext } from "./context.js";
+
+/** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
+export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
+  const { g, source, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, allMatching } = c;
+  switch (effect.type) {
+    case "damage":
+      if (effect.target === "event") {
+        if (eventPlayer && !eventPlayer.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, amountOf(effect.amount), damageFrom);
+      } else if (effect.target === "you") {
+        state.dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, amountOf(effect.amount), damageFrom);
+      } else if (effect.target === "eventCard") {
+        // Storm : la créature de l'événement, si elle est toujours là.
+        const victim = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (victim?.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
+      } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
+      break;
+    case "damageEach": {
+      const n = amountOf(effect.amount);
+      if (effect.who === "creatures" || effect.who === "yourOtherCreatures") {
+        const others = effect.who === "yourOtherCreatures";
+        for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
+          if (others && (c.controllerId !== caster.id || c.instanceId === ability?.sourceId)) continue;
+          state.dealt += dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
+        }
+      } else {
+        const players = effect.who === "otherOpponents" ? opponentsOf(g, caster.id).filter((p) => p.id !== ability?.eventPlayerId) : effect.who === "opponents" ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+        for (const p of players) state.dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
+      }
+      break;
+    }
+    case "life": {
+      // « the life they state.lost this turn » : relevé pour chacun avant d'appliquer les pertes.
+      const amounts = whoOf(effect.who).map((p) => ({
+        p,
+        n: effect.amount === "-lostThisTurn" ? -(p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0) : amountOf(effect.amount),
+      }));
+      for (const { p, n } of amounts) {
+        // « that much » / « the life state.lost this way » : la perte réelle (doublée par Bloodletter, nulle si les PV sont bloqués).
+        const applied = changeLife(g, p.id, n);
+        if (applied < 0) state.lost += -applied;
+      }
+      break;
+    }
+    case "coinFlipDamage": {
+      const r = nextRandom(g.rngState);
+      g.rngState = r.state;
+      const won = r.value < 0.5;
+      log(g, null, `${caster.name} lance une pièce pour ${sourceName} : ${won ? "gagné" : "perdu"}.`);
+      if (!won) state.dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, effect.amount, damageFrom);
+      break;
+    }
+    case "damageCreaturesOf": {
+      const t = targets[effect.target];
+      if (!t || t.kind !== "player" || !legal[effect.target]) break;
+      const n = amountOf(effect.amount);
+      for (const id of [...g.players[t.id]!.zones.battlefield]) {
+        const c = g.cards[id]!;
+        if (isCreature(g, c)) state.dealt += dealDamage(g, sourceName, { kind: "card", id }, n, damageFrom);
+      }
+      break;
+    }
+    case "loseLifeManaValue": {
+      const t = targets[effect.target];
+      const target = t?.kind === "card" ? g.cards[t.id] : undefined;
+      const mv = target ? (g.cardData[target.cardId]?.manaValue ?? 0) : 0;
+      if (mv > 0) changeLife(g, caster.id, -mv);
+      break;
+    }
+    case "fight": {
+      const a = legal[effect.a] ? card(effect.a) : undefined;
+      const b = legal[effect.b] ? card(effect.b) : undefined;
+      if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
+      const pa = Math.max(0, creatureStats(g, a).power);
+      const pb = Math.max(0, creatureStats(g, b).power);
+      log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
+      // Les deux créatures s'infligent leurs blessures en même temps (701.12).
+      const doneA = creatureDamage(g, a, { kind: "card", id: b.instanceId }, pa);
+      const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, pb);
+      lifelinkGain(g, a, doneA);
+      lifelinkGain(g, b, doneB);
+      break;
+    }
+    case "biteAll": {
+      // Nova Flame : la créature ciblée inflige des blessures égales à sa force (après les marqueurs) à chaque autre créature.
+      const a = legal[effect.source] ? card(effect.source) : undefined;
+      if (!a || a.zone !== "battlefield" || !isCreature(g, a)) break;
+      const power = Math.max(0, creatureStats(g, a).power);
+      log(g, null, `${cardName(g, a)} inflige ${power} blessures à chaque autre créature.`);
+      let total = 0;
+      for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
+        if (c.instanceId === a.instanceId) continue;
+        total += creatureDamage(g, a, { kind: "card", id: c.instanceId }, power);
+      }
+      lifelinkGain(g, a, total);
+      break;
+    }
+    case "bite": {
+      const a = legal[effect.a] ? card(effect.a) : undefined;
+      const b = legal[effect.b] ? card(effect.b) : undefined;
+      if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
+      const power = Math.max(0, creatureStats(g, a).power);
+      log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (${power}) à ${cardName(g, b)}.`);
+      let toCreature = power;
+      let excess = 0;
+      // Ram Through : avec le piétinement, seules les blessures létales vont à la créature, le surplus à son contrôleur (120.4a).
+      if (effect.trampleExcess && hasKeyword(g, a, "Trample") && power > 0) {
+        const lethal = hasKeyword(g, a, "Deathtouch") ? (b.deathtouched ? 0 : 1) : Math.max(0, creatureStats(g, b).toughness - (b.damage ?? 0));
+        toCreature = Math.min(power, lethal);
+        excess = power - toCreature;
+      }
+      const controller = b.controllerId;
+      let dealtTotal = creatureDamage(g, a, { kind: "card", id: b.instanceId }, toCreature);
+      if (excess > 0 && !g.players[controller]?.hasConceded) dealtTotal += creatureDamage(g, a, { kind: "player", id: controller }, excess);
+      lifelinkGain(g, a, dealtTotal);
+      break;
+    }
+    case "otherChosenLoses": {
+      const chosen = self?.chosenPlayers ?? [];
+      const other = chosen.find((id) => id !== ability?.eventPlayerId);
+      if (other && eventAmount > 0 && g.players[other] && !g.players[other]!.hasConceded) {
+        const lostNow = -changeLife(g, other, -eventAmount);
+        if (lostNow > 0) log(g, null, `${g.players[other]!.name} perd aussi ${lostNow} PV (${sourceName}).`);
+      }
+      break;
+    }
+    case "winIf": {
+      const ok =
+        (effect.life !== undefined && caster.life >= effect.life) ||
+        (effect.handExactly !== undefined && caster.zones.hand.length === effect.handExactly);
+      if (!ok) break;
+      const losers = opponentsOf(g, caster.id);
+      for (const p of losers) p.lostReason = `${caster.name} gagne avec ${sourceName}`;
+      log(g, null, `${caster.name} gagne la partie grâce à ${sourceName} !`);
+      leaveGame(g, losers);
+      break;
+    }
+    case "loseGame": {
+      const losers = g.settings.sharedTeamLife ? lifeSharers(g, caster.id) : [caster];
+      for (const p of losers) p.lostReason = sourceName;
+      log(g, null, `${names(losers)} perd la partie (${sourceName}).`);
+      leaveGame(g, losers);
+      break;
+    }
+    case "targetLoses": {
+      const losers = whoOf({ target: effect.target });
+      for (const p of losers) p.lostReason = `${sourceName} (${caster.name})`;
+      if (losers.length > 0) {
+        log(g, null, `${names(losers)} perd la partie (${sourceName}).`);
+        leaveGame(g, losers);
+      }
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}

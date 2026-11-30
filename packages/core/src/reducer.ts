@@ -1,124 +1,15 @@
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
-import { classLevelText, isClassText, OPPONENT_UNTARGETABLE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
+import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
-import {
-  MANA_LABELS,
-  emptyPool,
-  formatMana,
-  isManaType,
-  manaOptions,
-  manaOptionsDetailed,
-  type ManaOption,
-  type ManaRestriction,
-  grantedManaAbility,
-  manaTapEffect,
-  manaTapSourceFits,
-  type ManaTapEffect,
-  MANA_TYPES,
-  parseManaCost,
-  payFromPool,
-  type ManaNeed,
-  type ManaType,
-} from "./mana.js";
-import {
-  KEYWORD_HELP,
-  cardSupport,
-  isLegalTarget,
-  duplicateTargetError,
-  expandTargetSpecs,
-  parseToken,
-  specAt,
-  matchesPermanent,
-  resolveAmount,
-  type Amount,
-  spellEffectsOf,
-  flattenModes,
-  modesAtCast,
-  modesCost,
-  modesMax,
-  modesTargeted,
-  auraTarget,
-  permanentLabel,
-  type Effect,
-  type ExchangeRelation,
-  type SpellEffects,
-  type Target,
-  type TargetSpec,
-  type Who,
-  type PermanentFilter,
-  type TokenSpec,
-  graveyardLabel,
-  type CopyExcept,
-  type DigPick,
-  typeLineMatches,
-} from "./effects.js";
+import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
+import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import {
-  attackTaxPerCreature,
-  cantGainLife,
-  countersForbiddenOn,
-  playersCantGetCounters,
-  noLoseAtZeroLife,
-  lifeLossMultiplier,
-  cantPlayLands,
-  landsFromGraveyard,
-  flashAllowed,
-  castRestriction,
-  costReduction,
-  doesntUntap,
-  untapDuringOthers,
-  entersTapped,
-  entersTappedStatic,
-  entersInstead,
-  entersWithCounters,
-  morphInfo,
-  suspendInfo,
-  kickerCost,
-  flashbackCost,
-  disturbCost,
-  escapeGranted,
-  canAttackAsThoughHaste,
-  landPlaysAllowed,
-  entersUntappedChoice,
-  hasNoMaxHandSize,
-  maxOneCreature,
-  modifyDamage,
-  skipsDrawStep,
-  staticsOf,
-  staticsOfData,
-  cardTypeLine,
-  lostPrintedAbilities,
-  isCreatureSubtype,
-  type StaticAbility,
-  type DamageSource,
-  evokeOptions,
-  type EvokeCost,
-  chooseTypeOf,
-  choosePlayersOf,
-  searchHijacker,
-  chooseOptionsOf,
-  foretellCost,
-  colorsAmongPermanents,
-  costReductions,
-  selfCostReduction,
-  mostCommonCreatureType,
-  hasCreatureType,
-  greatestCommonTypeCount,
-  typeLineHasCreatureType,
-  sharesCreatureType,
-  cantBeCountered,
-  legendRuleApplies,
-  enterAsCopyOf,
-  crewCost,
-  crewPower,
-  abilityCostReduction,
-  combatDuties,
-} from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerCost, flashbackCost, disturbCost, escapeGranted, canAttackAsThoughHaste, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
-import { blockRestriction, protectedFrom, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, unblockableBy, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatKeyword, type CombatState } from "./combat.js";
+import { blockRestriction, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -135,6 +26,16 @@ import {
   type PriorityStops,
   type Zone,
 } from "./types.js";
+import { applyRetraitEffect } from "./spell-exec/retrait.js";
+import { applyBibliothequeEffect } from "./spell-exec/bibliotheque.js";
+import { applyLancerJouerEffect } from "./spell-exec/lancer-jouer.js";
+import { applyCopiesEffect } from "./spell-exec/copies.js";
+import { applyJetonsMarqueursEffect } from "./spell-exec/jetons-marqueurs.js";
+import { applyManaEffect } from "./spell-exec/mana.js";
+import { applyBlessuresVieEffect } from "./spell-exec/blessures-vie.js";
+import { applyModificationsEffect } from "./spell-exec/modifications.js";
+import { applyTourCombatEffect } from "./spell-exec/tour-combat.js";
+import { makeEffectContext, type EffectContext } from "./spell-exec/context.js";
 
 export type ActionResult =
   | { ok: true; state: GameState }
@@ -2133,7 +2034,7 @@ function askCommanderZone(g: GameState, card: CardInstance): void {
   g.commanderChoices.push({ cardId: card.instanceId, zone: card.zone, ownerId: card.ownerId });
 }
 
-function shuffleLibrary(g: GameState, player: PlayerState): void {
+export function shuffleLibrary(g: GameState, player: PlayerState): void {
   shuffleZone(g, player.zones.library);
 }
 
@@ -2223,7 +2124,7 @@ function renameKey(record: Record<string, number>, oldKey: string, newKey: strin
   }
 }
 
-function addRevealed(card: CardInstance, players: PlayerId[]): void {
+export function addRevealed(card: CardInstance, players: PlayerId[]): void {
   for (const id of players) if (!card.revealedTo.includes(id)) card.revealedTo.push(id);
 }
 
@@ -2333,18 +2234,18 @@ function noteLifeLost(g: GameState, playerId: PlayerId, amount: number): void {
 }
 
 /** Grafted Exoskeleton : `card` vient de se détacher de `hostId` (« becomes unattached from a permanent »). */
-function emitUnattached(g: GameState, card: CardInstance, hostId: CardInstanceId | undefined): void {
+export function emitUnattached(g: GameState, card: CardInstance, hostId: CardInstanceId | undefined): void {
   if (!hostId || card.attachedTo === hostId) return;
   emit(g, { type: "unattached", cardId: card.instanceId, hostId, controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex });
 }
 
-function emit(g: GameState, event: TriggerEvent): void {
+export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "lifeLoss") noteLifeLost(g, event.playerId, event.amount);
   if (!g.settings.enforceRules) return;
   (g.events ??= []).push(event);
 }
 
-function emitEnters(g: GameState, card: CardInstance, cast = false): void {
+export function emitEnters(g: GameState, card: CardInstance, cast = false): void {
   emit(g, {
     type: "enters",
     cardId: card.instanceId,
@@ -2836,7 +2737,7 @@ function exchangePairLegal(g: GameState, effects: SpellEffects | undefined, pick
   return true;
 }
 
-function assignAbilityTargets(g: GameState, instance: CardInstance, specs: TargetSpec[], effects?: SpellEffects): boolean {
+export function assignAbilityTargets(g: GameState, instance: CardInstance, specs: TargetSpec[], effects?: SpellEffects): boolean {
   const ability = instance.ability!;
   if (specs.length === 0) {
     instance.targets = [];
@@ -3017,7 +2918,7 @@ export function requiredBlocks(g: GameState, playerId: PlayerId): { blocks: { ca
 /** Préfixe des joueurs proposés dans le choix d'une prolifération (les autres choix sont des identifiants de cartes). */
 export const PROLIFERATE_PLAYER = "joueur:";
 
-function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
+export function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
   if (raw <= 0) return 0;
   const target = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
   const amount = modifyDamage(g, from, target, raw);
@@ -3070,7 +2971,7 @@ function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, fr
 }
 
 /** Les blessures d'une créature (fight, morsure) : contact mortel retenu sur la créature blessée ; renvoie le montant infligé. */
-function creatureDamage(g: GameState, from: CardInstance, to: Target, power: number): number {
+export function creatureDamage(g: GameState, from: CardInstance, to: Target, power: number): number {
   const source: DamageSource = { controllerId: from.controllerId, spell: false, combat: false, colors: g.cardData[from.cardId]?.colors ?? [], sourceId: from.instanceId };
   const done = dealDamage(g, cardName(g, from), to, power, source);
   const victim = to.kind === "card" ? g.cards[to.id] : undefined;
@@ -3079,12 +2980,12 @@ function creatureDamage(g: GameState, from: CardInstance, to: Target, power: num
 }
 
 /** Lien de vie : le contrôleur de la source gagne autant de points de vie que de blessures infligées. */
-function lifelinkGain(g: GameState, from: CardInstance, dealt: number): void {
+export function lifelinkGain(g: GameState, from: CardInstance, dealt: number): void {
   if (dealt > 0 && hasKeyword(g, from, "Lifelink")) changeLife(g, from.controllerId, dealt);
 }
 
 /** Donne des marqueurs poison à un joueur (et à son équipe quand les coéquipiers partagent le poison). */
-function givePoison(g: GameState, playerId: PlayerId, count: number): void {
+export function givePoison(g: GameState, playerId: PlayerId, count: number): void {
   const sharers = lifeSharers(g, playerId).filter((p) => !p.hasConceded);
   if (count <= 0 || sharers.length === 0) return;
   if (playersCantGetCounters(g)) return;
@@ -3097,7 +2998,7 @@ function givePoison(g: GameState, playerId: PlayerId, count: number): void {
  * Quand les deux sont possibles, le contrôleur choisit lequel est utilisé (616.1) : tant que le choix n'est pas posé, le marqueur
  * bouclier passe d'abord. Renvoie vrai si la destruction n'a pas lieu.
  */
-function replaceDestruction(g: GameState, card: CardInstance): boolean {
+export function replaceDestruction(g: GameState, card: CardInstance): boolean {
   const effects: Replacement<{ destroyed: boolean }>[] = [];
   const shields = card.counters.shield ?? 0;
   if (shields > 0) {
@@ -3136,7 +3037,7 @@ function replaceDestruction(g: GameState, card: CardInstance): boolean {
   return !resolveReplacements({ destroyed: true }, effects, { score: (e) => (e.destroyed ? 1 : 0), chooser: { playerId: card.controllerId, what: `Destruction de ${cardName(g, card)}` } }).event.destroyed;
 }
 
-function changeLife(g: GameState, playerId: PlayerId, delta: number): number {
+export function changeLife(g: GameState, playerId: PlayerId, delta: number): number {
   // Retourne la variation réellement appliquée (0 si rien n'a changé : PV bloqués, gain impossible).
   if (delta === 0) return 0;
   if (lifeLocked(g, playerId)) {
@@ -3157,14 +3058,14 @@ function changeLife(g: GameState, playerId: PlayerId, delta: number): number {
   return delta;
 }
 
-function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
+export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
   return g.turnOrder
     .map((id) => g.players[id]!)
     .filter((p) => !p.hasConceded && p.id !== playerId && !areTeammates(g, p.id, playerId));
 }
 
 /** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium) créés sous le contrôle du joueur. */
-function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean): void {
+export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean): void {
   if (n <= 0) return;
   const id = `token:${name}`;
   g.cardData[id] ??= {
@@ -3192,197 +3093,13 @@ function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: nu
   log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name}.`);
 }
 
-/** Applique les effets reconnus d'un sort qui se résout. Les cibles devenues invalides sont ignorées. */
-function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
-  const caster = g.players[source.controllerId]!;
-  const x = source.xValue ?? 0;
-  const ability = source.ability;
-  const sourceName = ability?.sourceName ?? cardName(g, source);
-  const eventAmount = ability?.eventAmount ?? 0;
-  const eventPlayer = ability?.eventPlayerId ? g.players[ability.eventPlayerId] : undefined;
-  // D'où viennent les blessures : un éphémère ou un rituel, ou un permanent (pour les effets qui les modifient).
-  const damageFrom: DamageSource = {
-    controllerId: caster.id,
-    spell: !ability && /\b(Instant|Sorcery)\b/.test(currentTypeLine(g, source)),
-    combat: false,
-    colors: g.cardData[source.cardId]?.colors ?? [],
-    // Le permanent qui inflige les blessures (capacité d'une créature : Keen Sense).
-    sourceId: ability ? ability.sourceId : source.instanceId,
-  };
-  let dealt = 0;
-  // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
-  let exiledThisWay: CardInstanceId[] = [];
-  // Finale of Devastation : la carte trouvée vient du cimetière (pas de mélange « if you search your library this way »).
-  let foundInGraveyard = false;
-  const given = () =>
-    Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.ownerId === caster.id && opponentsOf(g, caster.id).some((p) => p.id === c.controllerId)).length;
-  let lost = 0;
-  // Dévotion au noir : les {B} des coûts des permanents qu'on contrôle (hybrides compris).
-  const devotionTo = (color: string) =>
-    caster.zones.battlefield
-      .map((id) => g.cards[id]!)
-      .filter((c) => !c.faceDown)
-      .reduce((n, c) => {
-        const data = g.cardData[c.cardId];
-        const cost = data?.faces?.[c.faceIndex]?.manaCost || data?.manaCost || "";
-        return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").includes(color)).length;
-      }, 0);
-  const devotion = () => devotionTo("B");
-  const amountOf = (a: Parameters<typeof resolveAmount>[0]) =>
-    resolveAmount(a, x, eventAmount, {
-      dealt,
-      lost,
-      hand: caster.zones.hand.length,
-      given: a === "given" ? given() : 0,
-      devotion: a === "devotion" || a === "-devotion" ? devotion() : 0,
-      count: (filter, all) => (all ? allMatching(filter) : controlledMatching(filter)).length,
-      quantity: (q) => {
-        if ("counters" in q) return self?.counters[q.counters] ?? 0;
-        if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
-        if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
-        if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? source.sacrificedStats)?.[q.sacrificed] ?? 0);
-        if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
-        if ("opponentsFewerCreatures" in q) {
-          const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
-          return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
-        }
-        if ("eventAmount" in q) return eventAmount;
-        if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
-        if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
-        if ("eventSpell" in q) {
-          const record = ability?.eventCardId ? caster.castHistory?.spells.find((r) => r.cardId === ability.eventCardId) : undefined;
-          return record ? (q.eventSpell === "colors" ? record.colors.length : record.manaValue) : 0;
-        }
-        if ("colorsAmong" in q) {
-          const found = new Set<string>(colorsAmongPermanents(g, caster.id));
-          const spells = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
-          for (const r of spells) for (const c of r.colors) found.add(c);
-          return found.size;
-        }
-        if ("graveyard" in q) {
-          return caster.zones.graveyard.filter((id) => {
-            const data = g.cardData[g.cards[id]!.cardId];
-            const typeLine = data?.typeLine ?? "";
-            const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
-            return (q.graveyard.types.length === 0 || q.graveyard.types.some(has)) && !q.graveyard.notTypes.some(has);
-          }).length;
-        }
-        if ("chosenTypeOf" in q) {
-          const who = player(q.chosenTypeOf);
-          const type = source.chosenType;
-          if (!who || !type) return 0;
-          return who.zones.battlefield.filter((id) => {
-            const c = g.cards[id]!;
-            const data = g.cardData[c.cardId];
-            return isCreature(g, c) && typeLineHasCreatureType(currentTypeLine(g, c), data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "", type);
-          }).length;
-        }
-        if (q.of === "self") return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
-        if (q.of === "event") {
-          const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-          return e && e.zone === "battlefield" && isCreature(g, e) ? Math.max(0, creatureStats(g, e)[q.stat]) : 0;
-        }
-        return Math.max(0, statsAtStart[q.of]?.[q.stat] ?? 0);
-      },
-    });
-  // Force et endurance des cibles au début de la résolution (« Exile target creature. Its controller gains life equal to its power. »).
-  const statsAtStart = targets.map((t, i) => {
-    const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
-    return c && c.zone === "battlefield" && isCreature(g, c) ? creatureStats(g, c) : undefined;
-  });
-  const controlledMatching = (filter: PermanentFilter) => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, caster.id));
-  // Contrôleurs des cibles au début de la résolution (« its controller » après « destroy target creature »).
-  const controllers = targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.controllerId : undefined));
-  const self = ability ? g.cards[ability.sourceId] : undefined;
-  const whoOf = (who: Who): PlayerState[] => {
-    if (who === "you") return [caster];
-    if (who === "opponents") return opponentsOf(g, caster.id);
-    if (who === "all") return g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
-    if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
-    if ("controllerOf" in who) {
-      const id = legal[who.controllerOf] ? controllers[who.controllerOf] : undefined;
-      const p = id ? g.players[id] : undefined;
-      return p && !p.hasConceded ? [p] : [];
-    }
-    const p = player(who.target);
-    return p ? [p] : [];
-  };
-  const card = (i: number) => (legal[i] && targets[i]?.kind === "card" ? g.cards[targets[i]!.id] : undefined);
-  const player = (i: number) => (legal[i] && targets[i]?.kind === "player" ? g.players[targets[i]!.id] : undefined);
-  const destroy = (c: CardInstance): boolean => {
-    if (hasKeyword(g, c, "Indestructible")) {
-      log(g, null, `${cardName(g, c)} est indestructible.`);
-      return false;
-    }
-    if (replaceDestruction(g, c)) return false;
-    const name = cardName(g, c);
-    moveCardTo(g, c.instanceId, "graveyard", "top");
-    log(g, null, `${name} est détruit(e).`);
-    return true;
-  };
-  const allMatching = (filter: Parameters<typeof matchesPermanent>[2]) =>
-    g.turnOrder
-      .flatMap((id) => g.players[id]!.zones.battlefield)
-      .map((id) => g.cards[id]!)
-      .filter((c) => matchesPermanent(g, c, filter, caster.id));
+/** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
+const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect];
 
-  const created = new Set<CardInstanceId>();
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number } = {}) => {
-    // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
-    if (owners.length > 1) {
-      for (const o of owners) makeTokens(original, [o], n, tapped, combat);
-      return;
-    }
-    let token = original;
-    const replacement = owners[0] ? tokenReplacement(g, owners[0].id) : undefined;
-    if (replacement && n > 0) token = replacement;
-    const sizeX = combat.sizeX ?? x;
-    const power = token.power === "X" ? String(sizeX) : token.power;
-    const toughness = token.toughness === "X" ? String(sizeX) : token.toughness;
-    const kind = token.subtypes.join(" ") || "Créature";
-    const name = token.name ?? kind;
-    const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.legendary ? ":l" : ""}`;
-    g.cardData[id] ??= {
-      id,
-      oracleId: id,
-      name,
-      manaCost: "",
-      manaValue: 0,
-      typeLine: `${token.legendary ? "Legendary " : ""}Token ${token.artifact ? "Artifact " : ""}Creature — ${kind}`,
-      oracleText: [token.keywords.join(", "), ...(token.abilities ?? [])].filter(Boolean).join("\n"),
-      colors: token.colors,
-      colorIdentity: token.colors,
-      keywords: token.keywords,
-      power,
-      toughness,
-      commanderLegality: "legal",
-      set: "tok",
-      collectorNumber: "0",
-    };
-    for (const owner of owners) {
-      for (let i = 0; i < n; i++) {
-        const instance = newInstance(g, id, owner.id, "battlefield");
-        instance.isToken = true;
-        if (token.linkExile && ability) instance.exileLink = ability.sourceId;
-        instance.tapped = tapped;
-        instance.summoningSick = true;
-        owner.zones.battlefield.push(instance.instanceId);
-        // « Enters tapped and attacking » : attaque sans avoir été déclaré attaquant (pas de déclencheur « attacks »).
-        const defender = combat.attacking ? attackDefender(g, self?.instanceId, owner.id) : undefined;
-        if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
-        if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
-        if (combat.hasteEOT) grantKeywords(g, instance, ["haste"]);
-        created.add(instance.instanceId);
-        emitEnters(g, instance);
-      }
-      if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name} ${power}/${toughness}${combat.attacking && g.combat ? ", engagé(s) et attaquant(s)" : ""}.`);
-    }
-  };
-  // Ephemerate : « Exile target creature you control, then return it… » (la carte exilée par ce sort).
-  let lastExiled: { id: CardInstanceId; zone: Zone } | undefined;
-  // Fractured Identity : ses valeurs copiables et son contrôleur juste avant l'exil (dernières informations connues, 608.2h).
-  let lastExiledInfo: { values: { dataId: string; faceIndex: number }; controllerId: PlayerId; name: string } | undefined;
-  let exiledWithSource = false;
+/** Applique les effets reconnus d'un sort qui se résout. Les cibles devenues invalides sont ignorées. */
+export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
+  const c = makeEffectContext(g, source, effects, targets, legal);
+  const { x, caster, self, card, controlledMatching } = c;
   for (const effect of effects) {
     if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
     if (effect.ifTargetIs) {
@@ -3404,2220 +3121,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
     }
     if (effect.ifKicked && !source.kicked) continue;
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
-    switch (effect.type) {
-      case "draw":
-        for (const p of whoOf(effect.who)) drawCards(g, p, amountOf(effect.count));
-        break;
-      case "destroy": {
-        const c = card(effect.target);
-        if (c) destroy(c);
-        break;
-      }
-      case "destroyAll": {
-        let destroyed = 0;
-        for (const c of allMatching(effect.filter)) if (!(effect.exceptCreated && created.has(c.instanceId)) && destroy(c)) destroyed++;
-        if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
-          log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
-        }
-        break;
-      }
-      case "livingDeath": {
-        const players = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
-        const exiled = new Map<PlayerId, CardInstanceId[]>();
-        for (const p of players) {
-          const ids = p.zones.graveyard.filter((id) => /\bCreature\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""));
-          exiled.set(p.id, ids.map((id) => moveCardTo(g, id, "exile", "top").instanceId));
-        }
-        for (const p of players) for (const id of [...p.zones.battlefield]) if (isCreature(g, g.cards[id]!)) sacrificePermanent(g, g.cards[id]!);
-        for (const p of players) for (const id of exiled.get(p.id) ?? []) if (g.cards[id]?.zone === "exile") moveCardTo(g, id, "battlefield", "top", { controllerId: p.id });
-        log(g, null, "Living Death : les créatures des cimetières remplacent celles du champ de bataille.");
-        break;
-      }
-      case "graveyardToBottom":
-        for (const p of whoOf(effect.who)) {
-          const ids = [...p.zones.graveyard];
-          g.rngState = shuffleInPlace(ids, g.rngState);
-          for (const id of ids) moveCardTo(g, id, "library", "bottom");
-          log(g, null, `${p.name} met ${plural(ids.length, "carte")} de son cimetière au-dessous de sa bibliothèque.`);
-        }
-        break;
-      case "revealLandRestGraveyard": {
-        const top = caster.zones.library.slice(0, effect.count);
-        for (const id of top) addRevealed(g.cards[id]!, g.turnOrder);
-        const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
-        for (const id of top) {
-          const c = g.cards[id];
-          if (!c || c.zone !== "library") continue;
-          if (chosen.includes(id)) moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
-          else moveCardTo(g, id, "graveyard", "top");
-        }
-        log(g, null, `${caster.name} révèle ${plural(top.length, "carte")}, met ${chosen.length > 0 ? "un terrain sur le champ de bataille" : "aucun terrain en jeu"} et le reste au cimetière.`);
-        break;
-      }
-      case "randomSacrificeLoop": {
-        const victim = player(effect.player);
-        if (!victim) break;
-        for (let i = 0; i < 1000 && victim.zones.battlefield.length > 0; i++) {
-          const r = nextRandom(g.rngState);
-          g.rngState = r.state;
-          const c = g.cards[victim.zones.battlefield[Math.floor(r.value * victim.zones.battlefield.length)]!]!;
-          const land = /\bLand\b/.test(currentTypeLine(g, c));
-          const name = cardName(g, c);
-          sacrificePermanent(g, c);
-          log(g, null, `${victim.name} sacrifie ${name} (au hasard).`);
-          if (land) break;
-        }
-        break;
-      }
-      case "exileEventCard": {
-        const id = ability?.eventCardId;
-        const c = id ? g.cards[id] : undefined;
-        if (c && c.zone === (ability?.eventZone ?? "graveyard")) {
-          moveCardTo(g, c.instanceId, "exile", "top");
-          if (ability) c.exiledWith = ability.sourceId;
-          log(g, null, `${cardName(g, c)} est exilé(e).`);
-        }
-        break;
-      }
-      case "destroyEvent": {
-        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (c && effect.ifAttacked && c.attackedTurn !== g.turn.number) {
-          if (c.zone === "battlefield") log(g, null, `${cardName(g, c)} n'a pas attaqué ce tour : elle n'est pas détruite.`);
-          break;
-        }
-        if (c && c.zone === "battlefield") destroy(c);
-        break;
-      }
-      case "sacrificeEvent": {
-        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        // On ne sacrifie que ce que l'on contrôle (701.21a).
-        if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) break;
-        const name = cardName(g, c);
-        sacrificePermanent(g, c);
-        log(g, null, `${caster.name} sacrifie ${name} (${sourceName}).`);
-        break;
-      }
-      case "delayedDestroyTarget": {
-        // Berserk : capacité retardée au début de la prochaine étape de fin (celle de ce tour, sauf si on y est déjà).
-        const c = card(effect.target);
-        if (!c || c.zone !== "battlefield") break;
-        const playerId = g.turn.step === "end" || g.turn.step === "cleanup" ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
-        (g.delayedTriggers ??= []).push({
-          text: `At the beginning of the end step, destroy that creature${effect.ifAttacked ? " if it attacked this turn" : ""}.`,
-          sourceId: ability?.sourceId ?? source.instanceId,
-          controllerId: caster.id,
-          cardId: c.instanceId,
-          step: "end",
-          playerId,
-        });
-        log(g, null, `${cardName(g, c)} sera détruite au début de la prochaine étape de fin${effect.ifAttacked ? " si elle a attaqué ce tour" : ""} (${sourceName}).`);
-        break;
-      }
-      case "castExiledWith": {
-        const src = ability?.sourceId;
-        const granted: string[] = [];
-        for (const c of Object.values(g.cards)) {
-          if (c.zone !== "exile" || !src || c.exiledWith !== src) continue;
-          const line = g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
-          if (!typeLineMatches(line, effect.types)) continue;
-          c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id };
-          granted.push(cardName(g, c));
-        }
-        log(g, null, `${caster.name} peut lancer ce tour ${granted.length > 0 ? granted.join(", ") : "aucune carte"} depuis l'exil (${sourceName}).`);
-        break;
-      }
-      case "shuffleEventCard": {
-        const id = ability?.eventCardId;
-        const c = id ? g.cards[id] : undefined;
-        if (!c || c.zone !== (ability?.eventZone ?? "graveyard")) break;
-        const owner = g.players[c.ownerId]!;
-        const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, "library", "top");
-        shuffleLibrary(g, owner);
-        log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
-        break;
-      }
-      case "sacrificeReturn": {
-        const chosen = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
-        if (!chosen || chosen.zone !== "battlefield" || chosen.controllerId !== caster.id) break;
-        const name = cardName(g, chosen);
-        const { cardId, ownerId, isToken } = chosen;
-        sacrificePermanent(g, chosen);
-        log(g, null, `${caster.name} sacrifie ${name}.`);
-        const back = !isToken && g.cards[chosen.instanceId]?.zone === "graveyard" ? moveCardTo(g, chosen.instanceId, "battlefield", "top", { controllerId: ownerId }) : undefined;
-        if (back && back.cardId === cardId) {
-          addCounters(g, back, "+1/+1", effect.counters);
-          log(g, null, `${name} revient avec ${plural(effect.counters, "marqueur +1/+1", "marqueurs +1/+1")}.`);
-        }
-        if (effect.monarch && (back || isToken)) setMonarch(g, caster.id);
-        break;
-      }
-      case "discardChoose": {
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
-        for (const id of chosen) discardCard(g, id);
-        if (chosen.length > 0) log(g, null, `${caster.name} défausse ${plural(chosen.length, "carte")}.`);
-        if (effect.thenDraw && chosen.length > 0) drawCards(g, caster, effect.thenDraw);
-        break;
-      }
-      case "handToTop": {
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
-        // Le premier choisi finit sur le dessus.
-        for (const id of [...chosen].reverse()) moveCardTo(g, id, "library", "top");
-        log(g, null, `${caster.name} met ${plural(chosen.length, "carte")} de sa main sur le dessus de sa bibliothèque.`);
-        break;
-      }
-      case "chooseDrawn":
-        break;
-      case "payLifeOrTop": {
-        const index = effects.indexOf(effect);
-        const chosen = (source.choices?.[index - 1] ?? []).filter((id) => g.cards[id]?.zone === "hand");
-        const kept = (source.choices?.[index] ?? []).filter((id) => chosen.includes(id));
-        if (kept.length > 0) {
-          payLife(g, caster, effect.life * kept.length);
-          log(g, null, `${caster.name} paie ${effect.life * kept.length} points de vie pour garder ${plural(kept.length, "carte")}.`);
-        }
-        const back = chosen.filter((id) => !kept.includes(id));
-        // La première choisie finit sur le dessus.
-        for (const id of [...back].reverse()) moveCardTo(g, id, "library", "top");
-        if (back.length > 0) log(g, null, `${caster.name} remet ${plural(back.length, "carte")} sur le dessus de sa bibliothèque.`);
-        break;
-      }
-      case "searchSharingType": {
-        const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
-        const c = id ? g.cards[id] : undefined;
-        if (c && c.zone === "library") {
-          const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
-          log(g, null, `${caster.name} cherche ${cardName(g, entered)} et le met sur le champ de bataille.`);
-        } else log(g, null, `${caster.name} ne trouve aucune créature.`);
-        shuffleLibrary(g, caster);
-        break;
-      }
-      case "sacrificeOneReveal": {
-        const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
-        const victim = id ? g.cards[id] : undefined;
-        if (!victim || victim.zone !== "battlefield" || victim.controllerId !== caster.id) break;
-        const vData = g.cardData[victim.cardId];
-        const vFace = vData?.faces?.[victim.faceIndex] ?? vData;
-        const victimName = cardName(g, victim);
-        sacrificePermanent(g, victim);
-        log(g, null, `${caster.name} sacrifie ${victimName}.`);
-        const revealed: CardInstanceId[] = [];
-        let hit: CardInstanceId | undefined;
-        for (const libId of [...caster.zones.library]) {
-          revealed.push(libId);
-          addRevealed(g.cards[libId]!, g.turnOrder);
-          const d = g.cardData[g.cards[libId]!.cardId];
-          const f = d?.faces?.[0] ?? d;
-          if (f && vFace && /\bCreature\b/.test(f.typeLine) && sharesCreatureType({ typeLine: f.typeLine, oracleText: f.oracleText ?? "" }, { typeLine: vFace.typeLine, oracleText: vFace.oracleText ?? "" })) {
-            hit = libId;
-            break;
-          }
-        }
-        if (hit) {
-          const entered = moveCardTo(g, hit, "battlefield", "top", { controllerId: caster.id });
-          log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} et met ${cardName(g, entered)} sur le champ de bataille.`);
-        } else log(g, null, `${caster.name} révèle toute sa bibliothèque sans trouver de créature du même type.`);
-        const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
-        g.rngState = shuffleInPlace(rest, g.rngState);
-        for (const x of rest) moveCardTo(g, x, "library", "bottom");
-        break;
-      }
-      case "revealUntil": {
-        const revealed: CardInstanceId[] = [];
-        let hit: CardInstanceId | undefined;
-        for (const libId of [...caster.zones.library]) {
-          revealed.push(libId);
-          addRevealed(g.cards[libId]!, g.turnOrder);
-          const d = g.cardData[g.cards[libId]!.cardId];
-          const f = d?.faces?.[0] ?? d;
-          const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : false;
-          if (effect.not ? !has : has) {
-            hit = libId;
-            break;
-          }
-        }
-        const kind = effect.types[0]!;
-        if (hit) {
-          const taken = moveCardTo(g, hit, effect.to, "top", { controllerId: caster.id });
-          log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${effect.not ? `une carte non-${kind}` : `une carte de type ${kind}`} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : "arrive sur le champ de bataille"}.`);
-        } else log(g, null, `${caster.name} révèle toute sa bibliothèque sans trouver de carte voulue.`);
-        const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
-        g.rngState = shuffleInPlace(rest, g.rngState);
-        for (const x of rest) moveCardTo(g, x, "library", "bottom");
-        break;
-      }
-      case "returnCards": {
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
-        const names: string[] = [];
-        for (const id of chosen) {
-          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
-          if (effect.bigX && (source.xValue ?? 0) >= 6) entered.animated = { power: 4, toughness: 4, forever: true };
-          if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of each end step, sacrifice this permanent.");
-          names.push(cardName(g, entered));
-        }
-        log(g, null, names.length > 0 ? `${caster.name} remet ${names.join(", ")} de son cimetière sur le champ de bataille.` : `${caster.name} ne remet aucune créature sur le champ de bataille.`);
-        break;
-      }
-      case "castFromHandFree": {
-        const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
-        if (!c || c.zone !== "hand" || c.ownerId !== caster.id) {
-          log(g, null, `${caster.name} ne lance aucun sort de sa main (${sourceName}).`);
-          break;
-        }
-        c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
-        g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
-        log(g, null, `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
-        break;
-      }
-      case "putFromHand": {
-        const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
-        // Shadowfax : le défenseur est fixé avant que les créatures n'arrivent.
-        const defender = effect.attacking ? attackDefender(g, self?.instanceId, caster.id) : undefined;
-        for (const id of effect.any ? chosen : chosen.slice(0, 1)) {
-          const c = g.cards[id];
-          if (!c || c.zone !== "hand") continue;
-          const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
-          if (effect.haste) grantKeywords(g, entered, ["haste"]);
-          if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of your end step, sacrifice this permanent.");
-          if (effect.attacking) entered.tapped = true;
-          if (defender && g.combat && entered.zone === "battlefield") g.combat.attackers[entered.instanceId] = defender;
-          const how = effect.haste ? " avec la célérité" : defender && g.combat ? `, engagé(e) et attaquant ${g.players[defender]!.name}` : effect.attacking ? ", engagé(e)" : "";
-          log(g, null, `${caster.name} met ${cardName(g, entered)} sur le champ de bataille${how}.`);
-        }
-        break;
-      }
-      case "extraLand": {
-        const prev = caster.extraLands?.turn === g.turn.number ? caster.extraLands.count : 0;
-        caster.extraLands = { turn: g.turn.number, count: prev + effect.count };
-        log(g, null, `${caster.name} peut jouer ${effect.count === 1 ? "un terrain supplémentaire" : `${effect.count} terrains supplémentaires`} ce tour-ci.`);
-        break;
-      }
-      case "castFromGraveyardTurn": {
-        const c = legal[effect.target] ? card(effect.target) : undefined;
-        if (!c || c.zone !== "graveyard") break;
-        c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, caster: caster.id };
-        log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière ce tour-ci.`);
-        break;
-      }
-      case "playFromGraveyard": {
-        const c = card(effect.target);
-        if (!c || c.zone !== "graveyard") break;
-        c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: "Horde of Notions" };
-        log(g, null, `${caster.name} peut jouer ${cardName(g, c)} depuis son cimetière sans payer son coût ce tour-ci.`);
-        break;
-      }
-      case "castFromGraveyardAlone": {
-        const c = card(effect.target);
-        if (!c || c.zone !== "graveyard") break;
-        const cast = caster.spellsCast?.turn === g.turn.number ? caster.spellsCast.count : 0;
-        if (cast > 0) {
-          log(g, null, `${caster.name} a déjà lancé un sort ce tour : ${cardName(g, c)} reste au cimetière.`);
-          break;
-        }
-        c.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, reason: sourceName, alone: true };
-        log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière maintenant ; ce sera son seul sort du tour.`);
-        break;
-      }
-      case "graveyardPlayable": {
-        // Seules les cartes déjà au cimetière à la résolution sont concernées (règle 611.2c).
-        const spec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
-        const names: string[] = [];
-        for (const id of caster.zones.graveyard) {
-          const c = g.cards[id]!;
-          if (!isLegalTarget(g, spec, { kind: "card", id }, caster.id)) continue;
-          if (!effect.lands && /\bLand\b/.test(faceTypeLine(g, c, 0))) continue;
-          c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, ...(effect.lands ? { lands: true } : {}) };
-          names.push(cardName(g, c));
-        }
-        log(g, null, names.length > 0 ? `${caster.name} peut ${effect.lands ? "jouer" : "lancer"} ce tour-ci depuis son cimetière : ${names.join(", ")}.` : `${caster.name} n'a aucune carte concernée dans son cimetière.`);
-        break;
-      }
-      case "exile":
-      case "bounce": {
-        const c = card(effect.target);
-        if (!c) break;
-        const name = cardName(g, c);
-        if (effect.type === "exile" && c.zone === "battlefield") lastExiledInfo = { values: copiable(g, c), controllerId: c.controllerId, name };
-        const moved = moveCardTo(g, c.instanceId, effect.type === "exile" ? "exile" : "hand", "top");
-        if (effect.type === "exile") lastExiled = { id: moved.instanceId, zone: "exile" };
-        if (effect.type === "exile" && effect.untilMonarch && !moved.isToken && moved.zone === "exile") {
-          moved.exiledUntilMonarch = caster.id;
-          log(g, null, `${name} reviendra quand un adversaire de ${caster.name} deviendra le monarque.`);
-        }
-        if (effect.type === "exile" && effect.withSource && ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
-        if (effect.type === "exile" && effect.untilLeaves && moved.zone === "exile") {
-          exiledWithSource = true;
-          const holder = ability ? g.cards[ability.sourceId] : undefined;
-          if (!moved.isToken && holder?.zone === "battlefield") {
-            moved.exiledUntilLeaves = holder.instanceId;
-            log(g, null, `${name} reviendra quand ${cardName(g, holder)} quittera le champ de bataille.`);
-          }
-        }
-        if (effect.type === "exile" && effect.returnAtEnd && !moved.isToken) {
-          (g.delayedReturns ??= []).push({ cardId: moved.instanceId, playerId: moved.ownerId });
-          log(g, null, `${name} reviendra au début de la prochaine étape de fin de ${g.players[moved.ownerId]!.name}.`);
-        }
-        log(g, null, effect.type === "exile" ? `${name} est exilé(e).` : `${name} retourne dans la main de son propriétaire.`);
-        break;
-      }
-      case "voyageStart": {
-        const self = ability ? g.cards[ability.sourceId] : undefined;
-        if (!self || self.zone !== "battlefield" || !ability?.accepted) break;
-        const moved = moveCardTo(g, self.instanceId, "exile", "top");
-        moved.voyage = 0;
-        log(g, null, `${cardName(g, moved)} s'exile et part en voyage.`);
-        break;
-      }
-      case "voyage": {
-        const self = ability ? g.cards[ability.sourceId] : undefined;
-        if (!self || self.zone !== "exile" || self.voyage === undefined) break;
-        if (ability?.accepted) {
-          self.voyage += 1;
-          log(g, null, `${cardName(g, self)} reçoit un marqueur voyage (${self.voyage}).`);
-          break;
-        }
-        const x = self.voyage;
-        delete self.voyage;
-        const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId });
-        addCounters(g, back, "+1/+1", x);
-        log(g, null, `${cardName(g, back)} revient du voyage avec ${plural(x, "marqueur +1/+1", "marqueurs +1/+1")}.`);
-        drawCards(g, g.players[back.controllerId]!, x);
-        break;
-      }
-      case "emblem": {
-        const dataId = `emblem-${sourceName}-${effect.text.length}`;
-        g.cardData[dataId] ??= {
-          id: dataId,
-          oracleId: dataId,
-          name: `Emblème de ${sourceName}`,
-          manaCost: "",
-          manaValue: 0,
-          typeLine: "Emblem",
-          oracleText: effect.text,
-          colors: [],
-          colorIdentity: [],
-          keywords: [],
-          commanderLegality: "legal",
-          set: "emb",
-          collectorNumber: "0",
-        };
-        const emblem = newInstance(g, dataId, caster.id, "command");
-        caster.zones.command.push(emblem.instanceId);
-        emblem.revealedTo = [...g.turnOrder];
-        log(g, null, `${caster.name} obtient un emblème : « ${effect.text} »`);
-        break;
-      }
-      case "manifest": {
-        for (const p of whoOf(effect.who)) {
-          const top = p.zones.library[0];
-          if (!top) continue;
-          const moved = moveCardTo(g, top, "battlefield", "top", { controllerId: p.id, faceDown: true });
-          moved.revealedTo = [p.id];
-          log(g, null, `${p.name} manifeste la carte du dessus de sa bibliothèque (créature 2/2 face cachée).`);
-        }
-        break;
-      }
-      case "returnLinkedExile": {
-        // Mechtitan : les cartes exilées avec la Véhicule (hors elle-même) reviennent engagées sous le contrôle de leur propriétaire.
-        const link = ability?.exileLink ?? self?.exileLink;
-        if (!link) break;
-        for (const other of Object.values(g.cards)) {
-          if (other.zone !== "exile" || other.exiledWith !== link || other.instanceId === link) continue;
-          const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
-          back.tapped = true;
-          log(g, null, `${cardName(g, back)} revient sur le champ de bataille engagé(e), sous le contrôle de son propriétaire.`);
-        }
-        break;
-      }
-      case "returnExiledWith": {
-        // Mysterious Limousine : les autres cartes exilées par la source reviennent si une créature vient d'être exilée.
-        if (!exiledWithSource || !ability) break;
-        const newest = lastExiled?.id;
-        for (const other of Object.values(g.cards)) {
-          if (other.zone !== "exile" || other.exiledUntilLeaves !== ability.sourceId || other.instanceId === newest) continue;
-          const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
-          log(g, null, `${cardName(g, back)} revient sur le champ de bataille sous le contrôle de son propriétaire.`);
-        }
-        break;
-      }
-      case "bounceAll":
-        for (const c of allMatching(effect.filter)) {
-          const name = cardName(g, c);
-          moveCardTo(g, c.instanceId, "hand", "top");
-          log(g, null, `${name} retourne dans la main de son propriétaire.`);
-        }
-        break;
-      case "exileAll":
-        for (const c of allMatching(effect.filter)) {
-          const name = cardName(g, c);
-          moveCardTo(g, c.instanceId, "exile", "top");
-          log(g, null, `${name} est exilé(e).`);
-        }
-        break;
-      case "phaseOut": {
-        if (effect.fromIndex) {
-          const list = targets.flatMap((tgt, i) => (i >= effect.target && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
-          if (list.length > 0) phaseOut(g, list);
-          break;
-        }
-        const c = card(effect.target);
-        if (c?.zone === "battlefield") phaseOut(g, [c]);
-        break;
-      }
-      case "phaseOutAll":
-        phaseOut(g, allMatching(effect.filter));
-        break;
-      case "playerUntilNextTurn": {
-        const shield = (caster.untilNextTurn ??= {});
-        if (effect.lifeCantChange) shield.lifeCantChange = true;
-        if (effect.protection) shield.protection = true;
-        if (effect.protectionFromOpponents) shield.protectionFromOpponents = true;
-        const parts = [
-          effect.lifeCantChange ? "ses points de vie ne peuvent pas changer" : "",
-          effect.protection ? "il a la protection contre tout" : "",
-          effect.protectionFromOpponents ? "il a la protection contre chaque adversaire" : "",
-        ].filter(Boolean);
-        log(g, null, `Jusqu'au prochain tour de ${caster.name}, ${parts.join(" et ")}.`);
-        break;
-      }
-      case "damage":
-        if (effect.target === "event") {
-          if (eventPlayer && !eventPlayer.hasConceded) dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, amountOf(effect.amount), damageFrom);
-        } else if (effect.target === "you") {
-          dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, amountOf(effect.amount), damageFrom);
-        } else if (effect.target === "eventCard") {
-          // Storm : la créature de l'événement, si elle est toujours là.
-          const victim = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-          if (victim?.zone === "battlefield") dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
-        } else if (legal[effect.target]) dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
-        break;
-      case "damageEach": {
-        const n = amountOf(effect.amount);
-        if (effect.who === "creatures" || effect.who === "yourOtherCreatures") {
-          const others = effect.who === "yourOtherCreatures";
-          for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
-            if (others && (c.controllerId !== caster.id || c.instanceId === ability?.sourceId)) continue;
-            dealt += dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
-          }
-        } else {
-          const players = effect.who === "otherOpponents" ? opponentsOf(g, caster.id).filter((p) => p.id !== ability?.eventPlayerId) : effect.who === "opponents" ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
-          for (const p of players) dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
-        }
-        break;
-      }
-      case "life": {
-        // « the life they lost this turn » : relevé pour chacun avant d'appliquer les pertes.
-        const amounts = whoOf(effect.who).map((p) => ({
-          p,
-          n: effect.amount === "-lostThisTurn" ? -(p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0) : amountOf(effect.amount),
-        }));
-        for (const { p, n } of amounts) {
-          // « that much » / « the life lost this way » : la perte réelle (doublée par Bloodletter, nulle si les PV sont bloqués).
-          const applied = changeLife(g, p.id, n);
-          if (applied < 0) lost += -applied;
-        }
-        break;
-      }
-      case "spellsUncounterable":
-        caster.uncounterableTurn = g.turn.number;
-        log(g, null, `Les sorts de ${caster.name} ne peuvent pas être contrés ce tour-ci.`);
-        break;
-      case "hexproofFromColors": {
-        const names: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
-        const en: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
-        caster.hexproofFrom = { turn: g.turn.number, colors: [...new Set([...(caster.hexproofFrom?.turn === g.turn.number ? caster.hexproofFrom.colors : []), ...effect.colors])] };
-        // 611.2c : seulement les permanents qu'il contrôle maintenant.
-        for (const id of caster.zones.battlefield) grantKeywords(g, g.cards[id]!, effect.colors.map((c) => `hexproof from ${en[c]}`));
-        log(g, null, `${caster.name} et ses permanents ont la défense talismanique contre ${effect.colors.map((c) => names[c]).join(" et ")} jusqu'à la fin du tour.`);
-        break;
-      }
-      case "shuffleHandGraveyard": {
-        // Immortus : chaque joueur met sa main et son cimetière dans sa bibliothèque, puis la mélange.
-        for (const p of whoOf(effect.who)) {
-          const ids = [...p.zones.hand, ...p.zones.graveyard];
-          for (const id of ids) moveCardTo(g, id, "library", "top");
-          shuffleLibrary(g, p);
-          log(g, null, `${p.name} mélange sa main et son cimetière (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
-        }
-        break;
-      }
-      case "wheelHand": {
-        for (const p of whoOf(effect.who)) {
-          const n = p.zones.hand.length;
-          for (const id of [...p.zones.hand]) moveCardTo(g, id, "library", "bottom");
-          log(g, null, `${p.name} met ${plural(n, "carte")} de sa main au-dessous de sa bibliothèque.`);
-          drawCards(g, p, n);
-        }
-        break;
-      }
-      case "scry":
-        // En premier effet : déjà fait avant la résolution (voir startScry).
-        // Surveillance en dernier (Price of Fame), ou mode choisi après un autre : la résolution s'arrête à la fin en attendant le choix du joueur.
-        if (effect.surveil && !source.scry) startLateSurveil(g, source, caster, effect.count);
-        break;
-      case "returnEventCard": {
-        const id = ability?.eventCardId ?? lastExiled?.id;
-        const back = id ? g.cards[id] : undefined;
-        // La carte doit être restée là où l'événement l'a mise (sinon c'est un nouvel objet, règle 400.7).
-        if (!back || back.zone !== (ability?.eventCardId ? ability.eventZone : lastExiled?.zone) || back.ability) break;
-        const controllerId = effect.owner ? back.ownerId : caster.id;
-        const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped });
-        log(g, null, `${cardName(g, back)} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
-        // Résurrection, persistance : elle revient avec un marqueur (posé à l'arrivée, avant toute action d'état).
-        if (effect.counters && returned.zone === "battlefield") {
-          const n = addCounters(g, returned, effect.counters.kind, effect.counters.count);
-          if (n > 0) log(g, null, `${cardName(g, returned)} reçoit ${plural(n, `marqueur ${effect.counters.kind}`, `marqueurs ${effect.counters.kind}`)}.`);
-        }
-        break;
-      }
-      case "search": {
-        const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
-        const finder = effect.who ? (whoOf(effect.who)[0] ?? caster) : caster;
-        if (effect.to === "exile") exiledThisWay = [];
-        for (const id of chosen) {
-          const c = g.cards[id];
-          if (!c || (c.zone !== "library" && !(effect.alsoGraveyard && c.zone === "graveyard" && c.ownerId === finder.id))) continue;
-          if (c.zone === "graveyard") foundInGraveyard = true;
-          const name = cardName(g, c);
-          const owner = g.players[c.ownerId]!;
-          if (source.searchedBy && c.ownerId === source.searchedBy && g.settings.enforceRules) {
-            // Opposition Agent : le joueur contrôlé exile chaque carte qu'il trouve ; son contrôleur peut la jouer (mana de toute couleur).
-            const boss = searchHijacker(g, source.searchedBy) ?? caster.id;
-            const exiled = moveCardTo(g, id, "exile", "top");
-            addRevealed(exiled, g.turnOrder);
-            exiled.castPermission = { free: false, turn: g.turn.number, lasting: true, ignoreTiming: false, lands: true, anyColor: true, caster: boss, reason: "Opposition Agent" };
-            log(g, null, `${g.players[boss]!.name} contrôle ${g.players[source.searchedBy]!.name} pendant sa recherche : ${name} est exilée, ${g.players[boss]!.name} peut la jouer en dépensant du mana comme s'il était de n'importe quelle couleur.`);
-            continue;
-          }
-          if (effect.to === "libraryTop") {
-            // Vampiric Tutor : on mélange la bibliothèque, puis la carte trouvée est mise dessus (701.19 : mélanger, puis la mettre sur le dessus).
-            const rest = owner.zones.library.filter((x) => x !== id);
-            g.rngState = shuffleInPlace(rest, g.rngState);
-            owner.zones.library = [id, ...rest];
-            log(g, null, `${owner.name} prend une carte dans sa bibliothèque, la mélange et met la carte trouvée sur le dessus.`);
-            continue;
-          }
-          if (effect.to === "graveyard") moveCardTo(g, id, "graveyard", "top");
-          else if (effect.to === "exile") {
-            // Face cachée : seul le lanceur voit la carte.
-            const exiled = moveCardTo(g, id, "exile", "top");
-            exiled.revealedTo = [caster.id];
-            exiledThisWay.push(id);
-            exiled.exiledWith = ability?.sourceId ?? source.instanceId;
-          } else if (effect.to === "hand" || (effect.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
-          else {
-            const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: effect.tapped ?? false });
-            // Fabled Passage : quatre terrains ou plus après l'arrivée → la terre est dégagée.
-            if (effect.untapIfLands !== undefined && entered.tapped) {
-              const lands = Object.values(g.cards).filter((x) => x.zone === "battlefield" && x.controllerId === owner.id && /\bLand\b/.test(faceTypeLine(g, x, x.faceIndex))).length;
-              if (lands >= effect.untapIfLands) {
-                untap(g, entered);
-                log(g, null, `${owner.name} contrôle ${lands} terrains : ${name} est dégagée.`);
-              }
-            }
-          }
-          const taken = effect.to === "graveyard" ? "met une carte de sa bibliothèque au cimetière" : effect.to === "exile" ? `exile une carte de la bibliothèque de ${owner.name} face cachée` : effect.reveal || effect.to === "battlefield" ? `prend ${name}` : "prend une carte";
-          log(g, null, `${effect.to === "exile" ? caster.name : owner.name} ${taken}${effect.to === "exile" || effect.to === "graveyard" ? "" : foundInGraveyard ? " dans son cimetière" : " dans sa bibliothèque"}.`);
-        }
-        if (chosen.length === 0) log(g, null, `${finder.name} ne prend aucune carte dans sa bibliothèque.`);
-        break;
-      }
-      case "shuffle": {
-        if (effect.ifLibrarySearched && foundInGraveyard) break;
-        const who = effect.who ? (whoOf(effect.who)[0] ?? caster) : caster;
-        shuffleLibrary(g, who);
-        log(g, null, `${who.name} mélange sa bibliothèque.`);
-        break;
-      }
-      case "revealHand":
-        for (const p of whoOf(effect.who)) {
-          for (const id of p.zones.hand) addRevealed(g.cards[id]!, g.turnOrder);
-          log(g, null, `${p.name} révèle sa main : ${p.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "aucune carte"}.`);
-        }
-        break;
-      case "chooseDiscard": {
-        const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
-        for (const id of chosen) {
-          const c = g.cards[id];
-          if (!c || c.zone !== "hand") continue;
-          const name = cardName(g, c);
-          discardCard(g, id);
-          log(g, null, `${g.players[c.ownerId]!.name} défausse ${name}.`);
-        }
-        break;
-      }
-      case "siegeDefeated": {
-        const siege = ability ? g.cards[ability.sourceId] : undefined;
-        if (siege?.zone === "battlefield") {
-          const name = cardName(g, siege);
-          const hasBack = Boolean(g.cardData[siege.cardId]?.faces?.[1]);
-          moveCardTo(g, siege.instanceId, "exile", "top");
-          if (hasBack && g.cards[siege.instanceId]?.zone === "exile") {
-            g.cards[siege.instanceId]!.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: `${name} vaincue`, caster: caster.id, castFace: 1 };
-            log(g, null, `${name} est vaincue : exilée, ${caster.name} peut la lancer transformée sans payer son coût.`);
-          } else {
-            log(g, null, `${name} est vaincue : exilée.`);
-          }
-        }
-        break;
-      }
-      case "sacrificeSelf": {
-        const self2 = ability ? g.cards[ability.sourceId] : undefined;
-        if (self2?.zone === "battlefield") {
-          const name = cardName(g, self2);
-          const victim = self2.controllerId;
-          sacrificePermanent(g, self2);
-          log(g, null, `${g.players[victim]?.name ?? caster.name} sacrifie ${name}.`);
-          // Bronze Bombshell : « If the player does, ~ deals 7 damage to the player. »
-          if (effect.thenDamage) dealt += dealDamage(g, name, { kind: "player", id: victim }, effect.thenDamage, damageFrom);
-        }
-        break;
-      }
-      case "discardHand":
-        for (const p of whoOf(effect.who)) {
-          const n = p.zones.hand.length;
-          for (const id of [...p.zones.hand]) discardCard(g, id);
-          if (n > 0) log(g, null, `${p.name} défausse sa main (${plural(n, "carte")}).`);
-        }
-        break;
-      case "revealTopLoseLifeRepeat":
-      case "lifeUnlessSacrificeOrDiscard":
-        // Déjà joués pendant la résolution (voir startCardChoice).
-        break;
-      case "discardHandDraw": {
-        // Tous défaussent d'abord, puis tous piochent autant de cartes moins `minus` (au moins zéro).
-        const counts = whoOf(effect.who).map((p) => {
-          const n = p.zones.hand.length;
-          for (const id of [...p.zones.hand]) discardCard(g, id);
-          if (n > 0) log(g, null, `${p.name} défausse sa main (${plural(n, "carte")}).`);
-          return { p, n };
-        });
-        for (const { p, n } of counts) drawCards(g, p, Math.max(0, n - effect.minus));
-        break;
-      }
-      case "coinFlipDamage": {
-        const r = nextRandom(g.rngState);
-        g.rngState = r.state;
-        const won = r.value < 0.5;
-        log(g, null, `${caster.name} lance une pièce pour ${sourceName} : ${won ? "gagné" : "perdu"}.`);
-        if (!won) dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, effect.amount, damageFrom);
-        break;
-      }
-      case "shuffleSelfAndGraveyard": {
-        const self2 = ability ? g.cards[ability.sourceId] : undefined;
-        const owner = self2 ? g.players[self2.ownerId]! : caster;
-        if (self2 && (self2.zone === "battlefield" || self2.zone === "graveyard")) moveCardTo(g, self2.instanceId, "library", "top");
-        for (const id of [...owner.zones.graveyard]) moveCardTo(g, id, "library", "top");
-        shuffleLibrary(g, owner);
-        log(g, null, `${owner.name} mélange son cimetière dans sa bibliothèque.`);
-        break;
-      }
-      case "exileGraveyards":
-        for (const id of g.turnOrder) {
-          const p = g.players[id]!;
-          for (const cid of [...p.zones.graveyard]) moveCardTo(g, cid, "exile", "top");
-        }
-        log(g, null, "Tous les cimetières sont exilés.");
-        break;
-      case "exileGraveyard":
-        for (const p of whoOf(effect.who)) {
-          const n = p.zones.graveyard.length;
-          for (const cid of [...p.zones.graveyard]) moveCardTo(g, cid, "exile", "top");
-          log(g, null, `Le cimetière de ${p.name} est exilé (${plural(n, "carte")}).`);
-        }
-        break;
-      case "mill":
-        for (const p of whoOf(effect.who)) {
-          const n = effect.count === "theirHand" ? p.zones.hand.length : amountOf(effect.count);
-          let milled = 0;
-          for (let i = 0; i < n && p.zones.library.length > 0; i++) {
-            moveCardTo(g, p.zones.library[0]!, "graveyard", "top");
-            milled++;
-          }
-          log(g, null, `${p.name} meule ${plural(milled, "carte")}.`);
-        }
-        break;
-      case "untapLands": {
-        const lands = caster.zones.battlefield
-          .map((id) => g.cards[id]!)
-          .filter((c) => c.tapped && /\bLand\b/.test(currentTypeLine(g, c)))
-          .slice(0, effect.count);
-        for (const c of lands) untap(g, c);
-        if (lands.length > 0) log(g, null, `${caster.name} dégage ${lands.map((c) => cardName(g, c)).join(", ")}.`);
-        break;
-      }
-      case "fromGraveyard": {
-        const c = card(effect.target);
-        if (!c || c.zone !== "graveyard") break;
-        const name = cardName(g, c);
-        if (effect.to === "libraryTop") {
-          moveCardTo(g, c.instanceId, "library", "top");
-          log(g, null, `${name} est mise sur le dessus de la bibliothèque de ${g.players[c.ownerId]!.name}.`);
-        } else if (effect.to === "libraryBottom") {
-          moveCardTo(g, c.instanceId, "library", "bottom");
-          log(g, null, `${name} est mise au-dessous de la bibliothèque de ${g.players[c.ownerId]!.name}.`);
-        } else if (effect.to === "hand") {
-          moveCardTo(g, c.instanceId, "hand", "top");
-          log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
-        } else {
-          const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
-          if (effect.finality) setCounter(entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
-          log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}${effect.finality ? " avec un marqueur de finalité" : ""}.`);
-        }
-        break;
-      }
-      case "namedToken": {
-        const n = amountOf(effect.count);
-        for (const owner of effect.who ? whoOf(effect.who) : [caster]) createNamedTokens(g, owner, effect.name, n, effect.tapped);
-        break;
-      }
-      case "manaBonus":
-        (g.manaBonuses ??= []).push({ turn: g.turn.number, subtype: effect.subtype, mana: effect.mana as ManaType });
-        log(g, null, `Jusqu'à la fin du tour, chaque ${effect.subtype} engagé pour du mana donne {${effect.mana}} en plus.`);
-        break;
-      case "monarch": {
-        const [p] = effect.who === "you" ? [caster] : whoOf(effect.who);
-        if (p) setMonarch(g, p.id);
-        break;
-      }
-      case "grantTrigger": {
-        const c = card(effect.target);
-        if (!c || c.zone !== "battlefield") break;
-        grantAbilityText(g, c, effect.text);
-        log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
-        break;
-      }
-      case "grantTriggerSelf": {
-        const c = ability ? g.cards[ability.sourceId] : undefined;
-        if (!c || c.zone !== "battlefield") break;
-        grantAbilityText(g, c, effect.text);
-        log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
-        break;
-      }
-      case "keepOnePerPlayer": {
-        const types = effect.types ?? ["creature"];
-        const index = effects.indexOf(effect);
-        const kept = new Set(types.flatMap((_, ti) => source.choices?.[keepKey(index, ti)] ?? []));
-        for (const p of g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded)) {
-          const doomed = p.zones.battlefield
-            .map((id) => g.cards[id]!)
-            .filter((c) => (effect.allNonland ? !/\bLand\b/.test(currentTypeLine(g, c)) : isCreature(g, c)) && !kept.has(c.instanceId));
-          for (const c of doomed) sacrificePermanent(g, c);
-          if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, c)).join(", ")}.`);
-        }
-        break;
-      }
-      case "returnControlAll": {
-        for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
-          if (c.controllerId !== c.ownerId && !g.players[c.ownerId]?.hasConceded) giveControl(g, c, c.ownerId);
-        }
-        log(g, null, "Chaque joueur reprend le contrôle des créatures dont il est propriétaire.");
-        break;
-      }
-      case "selfToLibraryBottom": {
-        if (source.zone === "stack" && !source.ability) {
-          const owner = g.players[source.ownerId]!;
-          moveCardTo(g, source.instanceId, "library", "bottom");
-          log(g, null, `${cardName(g, source)} va au fond de la bibliothèque de ${owner.name}.`);
-        }
-        break;
-      }
-      case "extraTurn": {
-        const players = effect.who === "you" ? [caster] : whoOf(effect.who);
-        for (const p of players) {
-          if (p.hasConceded) continue;
-          (g.extraTurns ??= []).push(p.id);
-          log(g, null, `${p.name} prendra un tour supplémentaire après celui-ci.`);
-        }
-        break;
-      }
-      case "extraPhases": {
-        const step = g.turn.step;
-        const inMain = step === "main1" || step === "main2";
-        const inCombat = COMBAT_STEPS.includes(step);
-        const ok = effect.during === "main" ? inMain : effect.during === "combat" ? inCombat : inMain || inCombat || step === "untap" || step === "upkeep" || step === "draw";
-        if (!ok) {
-          log(g, null, "Les phases supplémentaires n'ont pas lieu : l'effet doit se résoudre pendant la phase indiquée.");
-          break;
-        }
-        // Les phases créées plus tard ont lieu avant celles créées plus tôt (500.8).
-        g.turn.extraPhases = [...effect.phases, ...(g.turn.extraPhases ?? [])];
-        log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
-        break;
-      }
-      case "extraUpkeep":
-        g.turn.extraUpkeeps = (g.turn.extraUpkeeps ?? 0) + 1;
-        log(g, null, `${g.players[g.turn.activePlayerId]!.name} aura une étape d'entretien supplémentaire.`);
-        break;
-      case "copyEventCard": {
-        // Ashling : un jeton copie de l'Élémental sacrifié, avec la célérité, sacrifié à la fin du tour sauf paiement.
-        // Cadric : une copie du permanent arrivé (ses données actuelles).
-        const entered = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        const dataId = ability?.eventDataId ?? (entered && !entered.faceDown ? entered.cardId : undefined);
-        if (!dataId || !g.cardData[dataId]) break;
-        const faceIndex = ability?.eventFaceIndex ?? entered?.faceIndex ?? 0;
-        const copyId = effect.except ? copyDataWith(g, dataId, faceIndex, effect.except) : dataId;
-        const instance = newInstance(g, copyId, caster.id, "battlefield");
-        instance.faceIndex = copyId === dataId ? faceIndex : 0;
-        instance.isToken = true;
-        instance.summoningSick = true;
-        if (effect.haste || effect.except?.haste) grantKeywords(g, instance, ["haste"]);
-        if (effect.endStepUnless) grantAbilityText(g, instance, `At the beginning of your end step, sacrifice this permanent unless you pay ${effect.endStepUnless}.`);
-        if (effect.sacrificeAtEnd) grantAbilityText(g, instance, "At the beginning of each end step, sacrifice this permanent.");
-        caster.zones.battlefield.push(instance.instanceId);
-        emitEnters(g, instance);
-        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)}.`);
-        break;
-      }
-      case "copyEquipped": {
-        const equipped = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
-        if (!equipped || equipped.zone !== "battlefield" || equipped.faceDown) break;
-        const data = effect.nonLegendary ? copyDataWith(g, equipped.cardId, equipped.faceIndex, { nonLegendary: true }) : equipped.cardId;
-        const instance = newInstance(g, data, caster.id, "battlefield");
-        instance.faceIndex = data === equipped.cardId ? equipped.faceIndex : 0;
-        instance.isToken = true;
-        instance.summoningSick = true;
-        if (effect.haste) grantKeywords(g, instance, ["haste"]);
-        caster.zones.battlefield.push(instance.instanceId);
-        emitEnters(g, instance);
-        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, equipped)}.`);
-        break;
-      }
-      case "copyTarget": {
-        // Ashling's Command : un jeton copie d'un permanent ciblé.
-        const c = card(effect.target);
-        if (!c || c.zone !== "battlefield") break;
-        const copyId = effect.except ? copyDataWith(g, c.cardId, c.faceIndex, effect.except) : c.cardId;
-        const instance = newInstance(g, copyId, caster.id, "battlefield");
-        instance.faceIndex = copyId === c.cardId ? c.faceIndex : 0;
-        instance.isToken = true;
-        instance.summoningSick = true;
-        if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
-        caster.zones.battlefield.push(instance.instanceId);
-        emitEnters(g, instance);
-        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
-        break;
-      }
-      case "copySelf": {
-        // Council of Reeds : copie de la source (valeurs copiables conservées même si elle a quitté le champ de bataille).
-        const src = ability ? g.cards[ability.sourceId] : self;
-        if (!src || src.faceDown) break;
-        const copyId = effect.except ? copyDataWith(g, src.cardId, src.faceIndex, effect.except) : src.cardId;
-        const instance = newInstance(g, copyId, caster.id, "battlefield");
-        instance.faceIndex = copyId === src.cardId ? src.faceIndex : 0;
-        instance.isToken = true;
-        instance.summoningSick = true;
-        if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
-        caster.zones.battlefield.push(instance.instanceId);
-        emitEnters(g, instance);
-        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, src)}.`);
-        break;
-      }
-      case "copySpell": {
-        // « When you cast this spell, copy it » : des copies du sort source, au-dessus de lui sur la pile (règle 707.10).
-        // « When you cast this spell » : le sort source ; sinon (Cosmic Crucible, Galvanic Iteration) le sort de l'événement.
-        const sourceCard = ability ? g.cards[ability.sourceId] : undefined;
-        const spell = sourceCard?.zone === "stack" && !sourceCard.ability ? sourceCard : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (!spell || spell.zone !== "stack" || spell.ability) break;
-        // Cosmic Crucible : une seule copie par tour.
-        if (effect.once && self) {
-          if (self.copiedTurn === g.turn.number) break;
-          self.copiedTurn = g.turn.number;
-        }
-        const n = effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : 1;
-        for (let i = 0; i < n; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
-        if (n > 0) log(g, null, `${caster.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
-        else log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
-        break;
-      }
-      case "copyTriggered": {
-        const original = legal[effect.target] ? card(effect.target) : undefined;
-        if (!original || original.zone !== "stack" || !original.ability || original.ability.activated) break;
-        for (let i = 0; i < effect.times; i++) {
-          const copy = newInstance(g, original.cardId, caster.id, "stack");
-          copy.faceIndex = original.faceIndex;
-          copy.ownerId = caster.id;
-          copy.isToken = true;
-          copy.revealedTo = [...g.turnOrder];
-          copy.ability = structuredClone(original.ability);
-          copy.targets = original.targets ? original.targets.map((t) => ({ ...t })) : [];
-          if (original.modes) copy.modes = structuredClone(original.modes);
-          if (original.choices) copy.choices = structuredClone(original.choices);
-          // « You may choose new targets for the copies » : le contrôleur les choisit (il peut reprendre les mêmes).
-          if (effect.newTargets && (original.targets ?? []).length > 0) {
-            copy.targets = [];
-            copy.ability.needsTargets = true;
-          }
-          g.stack.push(copy.instanceId);
-        }
-        log(g, null, `${caster.name} copie la capacité de ${original.ability.sourceName} ${plural(effect.times, "fois", "fois")}.`);
-        break;
-      }
-      case "delayedCopyCast": {
-        (g.delayedTriggers ??= []).push({
-          text: `Whenever you cast an instant or sorcery spell, copy that spell.${effect.newTargets ? " You may choose new targets for the copy." : ""}`,
-          sourceId: ability?.sourceId ?? source.instanceId,
-          controllerId: caster.id,
-          cardId: ability?.sourceId ?? source.instanceId,
-          step: "cast",
-          playerId: caster.id,
-          turn: g.turn.number,
-          castTypes: effect.types,
-        });
-        log(g, null, `${caster.name} copiera le prochain sort ${effect.types.join(" ou ")} qu'il lance ce tour (${sourceName}).`);
-        break;
-      }
-      case "damageCreaturesOf": {
-        const t = targets[effect.target];
-        if (!t || t.kind !== "player" || !legal[effect.target]) break;
-        const n = amountOf(effect.amount);
-        for (const id of [...g.players[t.id]!.zones.battlefield]) {
-          const c = g.cards[id]!;
-          if (isCreature(g, c)) dealt += dealDamage(g, sourceName, { kind: "card", id }, n, damageFrom);
-        }
-        break;
-      }
-      case "shieldCounter": {
-        const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
-        const c = id ? g.cards[id] : undefined;
-        if (!c || c.zone !== "battlefield") break;
-        c.counters.shield = (c.counters.shield ?? 0) + 1;
-        log(g, null, `${cardName(g, c)} reçoit un marqueur bouclier.`);
-        break;
-      }
-      case "exchangeWithEventSpell": {
-        // 701.12b : l'échange n'a lieu que si les deux objets sont encore là, l'un à toi, l'autre à un autre joueur.
-        const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (!self || self.zone !== "battlefield" || self.controllerId !== caster.id) break;
-        if (!spell || spell.zone !== "stack" || spell.ability || spell.controllerId === caster.id) break;
-        const other = spell.controllerId;
-        spell.controllerId = caster.id;
-        log(g, null, `${caster.name} prend le contrôle de ${cardName(g, spell)} et donne ${cardName(g, self)} à ${g.players[other]!.name}.`);
-        giveControl(g, self, other);
-        if (effect.newTargets && (spell.targets?.length ?? 0) > 0) spell.newTargets = true;
-        break;
-      }
-      case "copyExiledForOthers": {
-        const info = lastExiledInfo;
-        if (!info) break;
-        // 101.4 : dans l'ordre du tour en partant du joueur actif ; chaque autre joueur crée sa copie.
-        const active = g.turnOrder.indexOf(g.turn.activePlayerId);
-        const order = [...g.turnOrder.slice(active), ...g.turnOrder.slice(0, active)];
-        for (const pid of order) {
-          const p = g.players[pid];
-          if (!p || p.hasConceded || pid === info.controllerId) continue;
-          const instance = newInstance(g, info.values.dataId, pid, "battlefield");
-          instance.faceIndex = info.values.faceIndex;
-          instance.isToken = true;
-          instance.summoningSick = true;
-          p.zones.battlefield.push(instance.instanceId);
-          emitEnters(g, instance);
-          log(g, null, `${p.name} crée un jeton copie de ${info.name}.`);
-        }
-        break;
-      }
-      case "copyToken": {
-        const t = targets[effect.player];
-        const self3 = ability ? g.cards[ability.sourceId] : undefined;
-        if (!t || t.kind !== "player" || !self3) break;
-        const owner = g.players[t.id]!;
-        const values = copiable(g, self3);
-        const instance = newInstance(g, values.dataId, owner.id, "battlefield");
-        instance.faceIndex = values.faceIndex;
-        instance.isToken = true;
-        instance.summoningSick = true;
-        owner.zones.battlefield.push(instance.instanceId);
-        emitEnters(g, instance);
-        log(g, null, `${owner.name} crée un jeton copie de ${cardName(g, self3)}.`);
-        break;
-      }
-      case "shuffleIntoLibrary": {
-        const c = card(effect.target);
-        if (!c) break;
-        const owner = g.players[c.ownerId]!;
-        const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, "library", "top");
-        g.rngState = shuffleInPlace(owner.zones.library, g.rngState);
-        log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
-        if (!effect.revealPermanent) break;
-        const topId = owner.zones.library[0];
-        if (!topId) break;
-        const top = g.cards[topId]!;
-        addRevealed(top, g.turnOrder);
-        const topName = cardName(g, top);
-        const typeLine = g.cardData[top.cardId]?.faces?.[0]?.typeLine ?? g.cardData[top.cardId]?.typeLine ?? "";
-        if (/\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(typeLine)) {
-          moveCardTo(g, topId, "battlefield", "top", { controllerId: owner.id });
-          log(g, null, `${owner.name} révèle ${topName} et le met sur le champ de bataille.`);
-        } else {
-          log(g, null, `${owner.name} révèle ${topName} (pas un permanent).`);
-        }
-        break;
-      }
-      case "approach": {
-        const name = cardName(g, source);
-        const castCount = (caster.castNames ?? []).filter((n) => n === name).length;
-        if (source.castFromHand && castCount >= 2) {
-          const losers = opponentsOf(g, caster.id);
-          for (const p of losers) p.lostReason = `${caster.name} gagne avec ${name}`;
-          log(g, null, `${caster.name} gagne la partie grâce à ${name} !`);
-          leaveGame(g, losers);
-          break;
-        }
-        if (source.zone === "stack") {
-          const owner = g.players[source.ownerId]!;
-          moveCardTo(g, source.instanceId, "library", Math.min(effect.position - 1, owner.zones.library.length));
-          log(g, null, `${name} va en ${effect.position}e position de la bibliothèque de ${owner.name}.`);
-        }
-        changeLife(g, caster.id, effect.life);
-        break;
-      }
-      case "drawIfNeither": {
-        const a = card(effect.a);
-        const b = card(effect.b);
-        if (a?.controllerId === caster.id || b?.controllerId === caster.id) break;
-        drawCards(g, caster, effect.count);
-        break;
-      }
-      case "loseLifeManaValue": {
-        const t = targets[effect.target];
-        const target = t?.kind === "card" ? g.cards[t.id] : undefined;
-        const mv = target ? (g.cardData[target.cardId]?.manaValue ?? 0) : 0;
-        if (mv > 0) changeLife(g, caster.id, -mv);
-        break;
-      }
-      case "halfLibraryHalfLife": {
-        for (const p of whoOf(effect.who)) {
-          drawCards(g, p, Math.ceil(p.zones.library.length / 2));
-          const loss = Math.ceil(Math.max(0, p.life) / 2);
-          if (loss > 0) changeLife(g, p.id, -loss);
-        }
-        break;
-      }
-      case "goad": {
-        let power = 0;
-        const seen = new Set<PlayerId>();
-        for (const i of effect.targets) {
-          const c = card(i);
-          if (!c || c.zone !== "battlefield" || c.controllerId === caster.id || seen.has(c.controllerId)) continue;
-          seen.add(c.controllerId);
-          c.goadedBy = [...new Set([...(c.goadedBy ?? []), caster.id])];
-          power += Math.max(0, creatureStats(g, c).power);
-          log(g, null, `${cardName(g, c)} est provoqué(e) par ${caster.name}.`);
-        }
-        if (effect.countersFromPower && self?.zone === "battlefield" && power > 0 && addCounters(g, self, "+1/+1", power) > 0) {
-          log(g, null, `${cardName(g, self)} reçoit ${plural(power, "marqueur +1/+1", "marqueurs +1/+1")}.`);
-        }
-        break;
-      }
-      case "myriad": {
-        const attacker = ability ? g.cards[ability.sourceId] : undefined;
-        const defending = attacker ? g.combat?.attackers[attacker.instanceId] : undefined;
-        if (!attacker || attacker.zone !== "battlefield" || !defending || !g.combat) break;
-        for (const opponent of opponentsOf(g, caster.id)) {
-          if (opponent.id === defending) continue;
-          const token = newInstance(g, attacker.cardId, caster.id, "battlefield");
-          token.faceIndex = attacker.faceIndex;
-          token.isToken = true;
-          token.tapped = true;
-          caster.zones.battlefield.push(token.instanceId);
-          g.combat.attackers[token.instanceId] = opponent.id;
-          (g.endOfCombatExile ??= []).push(token.instanceId);
-          emitEnters(g, token);
-          log(g, null, `Myriade : un jeton copie de ${cardName(g, attacker)} attaque ${opponent.name}.`);
-        }
-        break;
-      }
-      case "encore": {
-        const dataId = source.cardId;
-        for (const opponent of opponentsOf(g, caster.id)) {
-          const instance = newInstance(g, dataId, caster.id, "battlefield");
-          instance.faceIndex = source.faceIndex;
-          instance.isToken = true;
-          instance.summoningSick = true;
-          grantKeywords(g, instance, ["haste"]);
-          grantAbilityText(g, instance, "At the beginning of your end step, sacrifice this permanent.");
-          caster.zones.battlefield.push(instance.instanceId);
-          emitEnters(g, instance);
-          log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)} qui doit attaquer ${opponent.name} ce tour-ci.`);
-        }
-        break;
-      }
-      case "cascade": {
-        // Jodah : la valeur de mana du sort lancé (X compris), notée au lancement.
-        const spellId = effect.ofEvent ? ability?.eventCardId : ability?.sourceId;
-        const spell = spellId ? g.cards[spellId] : undefined;
-        const record = effect.ofEvent ? caster.castHistory?.spells.find((r) => r.cardId === spellId) : undefined;
-        const mv = record ? record.manaValue : spell ? (g.cardData[spell.cardId]?.manaValue ?? 0) : 0;
-        const exiled: CardInstanceId[] = [];
-        let hit: CardInstance | undefined;
-        while (caster.zones.library.length > 0) {
-          const c = moveCardTo(g, caster.zones.library[0]!, "exile", "top");
-          const d = g.cardData[c.cardId];
-          const typeLine = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
-          if (d && !/\bLand\b/.test(typeLine) && (!effect.legendary || /\bLegendary\b/.test(typeLine)) && d.manaValue < mv) {
-            hit = c;
-            break;
-          }
-          exiled.push(c.instanceId);
-        }
-        g.rngState = shuffleInPlace(exiled, g.rngState);
-        for (const id of exiled) moveCardTo(g, id, "library", "bottom");
-        if (hit) {
-          const reason = effect.ofEvent ? sourceName : "cascade";
-          hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason };
-          // 702.85a : lancée pendant la résolution ; sinon elle va au-dessous de la bibliothèque avec les autres cartes exilées.
-          g.pendingCast = { cardId: hit.instanceId, playerId: caster.id, declined: "bottom" };
-          log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : ${caster.name} exile ${cardName(g, hit)} (et ${plural(exiled.length, "autre carte", "autres cartes")} mises dessous) et peut la lancer sans payer son coût.`);
-        } else log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : aucune carte trouvée.`);
-        break;
-      }
-      case "revealPerType": {
-        const index = effects.indexOf(effect);
-        const looked = caster.zones.library.slice(0, effect.count);
-        const types = noncreatureSpellTypes(caster, g.turn.number);
-        const picked = types.flatMap((_, ti) => source.choices?.[keepKey(index, ti)] ?? []).filter((id) => looked.includes(id));
-        for (const id of picked) moveCardTo(g, id, "hand", "top");
-        const rest = looked.filter((id) => !picked.includes(id));
-        g.rngState = shuffleInPlace(rest, g.rngState);
-        for (const id of rest) moveCardTo(g, id, "library", "bottom");
-        log(g, null, `${caster.name} révèle ${plural(looked.length, "carte")} : ${picked.length > 0 ? `${plural(picked.length, "carte")} en main` : "aucune en main"}, le reste au-dessous de sa bibliothèque dans un ordre aléatoire.`);
-        break;
-      }
-      case "digTop": {
-        const looked = caster.zones.library.slice(0, effect.count);
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => looked.includes(id));
-        const rest = looked.filter((id) => !chosen.includes(id));
-        for (const id of chosen) moveCardTo(g, id, "hand", "top");
-        if (effect.rest === "bottom") {
-          for (const id of rest) moveCardTo(g, id, "library", "bottom");
-        } else {
-          for (const id of rest) moveCardTo(g, id, "graveyard", "top");
-        }
-        const where = effect.rest === "bottom" ? "au-dessous de sa bibliothèque" : "au cimetière";
-        log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${chosen.length} et met le reste ${where}.`);
-        if (effect.treasurePerRest) createNamedTokens(g, caster, "Treasure", rest.length, false);
-        break;
-      }
-      case "lookSplit": {
-        const looked = caster.zones.library.slice(0, effect.count);
-        const i = effects.indexOf(effect);
-        const toHand = (source.choices?.[digPickKey(i, 0)] ?? []).filter((id) => looked.includes(id));
-        const toBottom = (source.choices?.[digPickKey(i, 1)] ?? []).filter((id) => looked.includes(id) && !toHand.includes(id));
-        exiledThisWay = [];
-        for (const id of looked) {
-          if (toHand.includes(id)) moveCardTo(g, id, "hand", "top");
-          else if (toBottom.includes(id)) moveCardTo(g, id, "library", "bottom");
-          else {
-            const c = moveCardTo(g, id, "exile", "top");
-            addRevealed(c, g.turnOrder);
-            exiledThisWay.push(c.instanceId);
-          }
-        }
-        log(g, null, `${caster.name} regarde ${plural(looked.length, "carte")} : ${toHand.length} en main, ${toBottom.length} au-dessous de sa bibliothèque, ${exiledThisWay.length} exilée(s).`);
-        break;
-      }
-      case "playExiledThisTurn": {
-        const names: string[] = [];
-        for (const id of exiledThisWay) {
-          const c = g.cards[id];
-          if (!c || c.zone !== "exile") continue;
-          c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, lands: true };
-          names.push(cardName(g, c));
-        }
-        if (names.length > 0) log(g, null, `${caster.name} peut jouer ce tour : ${names.join(", ")} (${sourceName}).`);
-        break;
-      }
-      case "digPicks": {
-        const looked = caster.zones.library.slice(0, effect.count);
-        const taken: string[] = [];
-        for (const [k, pick] of effect.picks.entries()) {
-          for (const id of (source.choices?.[digPickKey(effects.indexOf(effect), k)] ?? []).filter((id) => looked.includes(id) && !taken.includes(id))) {
-            taken.push(id);
-            const name = cardName(g, g.cards[id]!);
-            if (pick.to === "hand") {
-              moveCardTo(g, id, "hand", "top");
-              log(g, null, `${caster.name} met ${name} dans sa main.`);
-            } else {
-              const c = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, tapped: !!pick.tapped });
-              if (pick.counter) addCounters(g, c, pick.counter, 1);
-              log(g, null, `${caster.name} met ${name} sur le champ de bataille${pick.tapped ? " engagé(e)" : ""}${pick.counter ? ` avec un marqueur ${pick.counter}` : ""}.`);
-            }
-          }
-        }
-        const rest = looked.filter((id) => !taken.includes(id));
-        if (effect.rest === "bottom") {
-          g.rngState = shuffleInPlace(rest, g.rngState);
-          for (const id of rest) moveCardTo(g, id, "library", "bottom");
-        } else {
-          for (const id of rest) moveCardTo(g, id, "graveyard", "top");
-        }
-        const where = effect.rest === "bottom" ? "au-dessous de sa bibliothèque" : "au cimetière";
-        log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${taken.length} et met le reste ${where}.`);
-        break;
-      }
-      case "bounceOwnChoose": {
-        const c = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
-        if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) break;
-        const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, "hand", "top");
-        log(g, null, `${caster.name} renvoie ${name} dans sa main.`);
-        break;
-      }
-      case "returnChoose": {
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
-        for (const id of chosen) {
-          const name = cardName(g, g.cards[id]!);
-          moveCardTo(g, id, "hand", "top");
-          log(g, null, `${caster.name} reprend ${name} de son cimetière.`);
-        }
-        if (chosen.length === 0 && effect.orDraw) {
-          drawCards(g, caster, 1);
-          log(g, null, `${caster.name} n'a rien à reprendre : il pioche une carte.`);
-        }
-        break;
-      }
-      case "takeMilled": {
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
-        for (const id of chosen) {
-          moveCardTo(g, id, "hand", "top");
-          log(g, null, `${caster.name} reprend ${cardName(g, g.cards[id]!)} parmi les cartes meulées.`);
-        }
-        break;
-      }
-      case "exileTop": {
-        exiledThisWay = [];
-        for (const p of whoOf(effect.who)) {
-          const n = amountOf(effect.count);
-          for (let i = 0; i < n && p.zones.library.length > 0; i++) {
-            const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
-            if (effect.faceDown) c.revealedTo = [p.id];
-            else addRevealed(c, g.turnOrder);
-            exiledThisWay.push(c.instanceId);
-          }
-          log(g, null, `${sourceName} : ${plural(exiledThisWay.length, "carte")} du dessus de la bibliothèque de ${p.name} exilée(s)${effect.faceDown ? " face cachée" : ""}.`);
-        }
-        break;
-      }
-      case "imprint": {
-        const id = (source.choices?.[effects.indexOf(effect)] ?? [])[0];
-        const c = id ? g.cards[id] : undefined;
-        const holder = ability ? g.cards[ability.sourceId] : undefined;
-        if (!c || c.zone !== "hand" || !holder || holder.zone !== "battlefield") break;
-        const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, "exile", "top");
-        holder.imprinted = c.instanceId;
-        log(g, null, `${caster.name} exile ${name} de sa main (empreinte de ${cardName(g, holder)}).`);
-        break;
-      }
-      case "delayedToHand": {
-        // Au début de la prochaine étape de fin de son contrôleur, la carte exilée est mise dans sa main (capacité retardée, sur la pile).
-        for (const id of exiledThisWay) {
-          (g.delayedTriggers ??= []).push({
-            text: "At the beginning of the end step, put that card into your hand.",
-            sourceId: ability?.sourceId ?? source.instanceId,
-            controllerId: caster.id,
-            cardId: id,
-            step: "end",
-            playerId: caster.id,
-          });
-        }
-        break;
-      }
-      case "eventCardToHand": {
-        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (c && c.zone === (ability?.eventZone ?? "exile") && ability?.eventCardId) {
-          const name = cardName(g, c);
-          moveCardTo(g, c.instanceId, "hand", "top");
-          log(g, null, `${caster.name} met ${name} dans sa main.`);
-        }
-        break;
-      }
-      case "playExiledFree": {
-        for (const id of exiledThisWay) {
-          const c = g.cards[id];
-          if (!c || c.zone !== "exile") continue;
-          const isLand = /\bLand\b/.test(faceTypeLine(g, c, 0));
-          if (isLand && !effect.lands) continue;
-          if (effect.landsOnly && !isLand) continue;
-          c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, lasting: true, reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}) };
-        }
-        log(g, null, `${caster.name} peut jouer ${effect.landsOnly ? "les terrains" : effect.lands ? "les terrains et lancer les sorts" : "lancer les sorts"} parmi les cartes exilées ainsi${effect.landsOnly || effect.paid ? "" : ", sans payer leur coût"} (tant qu'elles restent exilées).`);
-        break;
-      }
-      case "exileTopEachCastFree": {
-        const exiled: string[] = [];
-        for (const pid of g.turnOrder) {
-          const p = g.players[pid]!;
-          if (p.hasConceded || p.zones.library.length === 0) continue;
-          const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
-          addRevealed(c, g.turnOrder);
-          exiled.push(cardName(g, c));
-          const d = g.cardData[c.cardId];
-          if (d && !/\bLand\b/.test(d.faces?.[0]?.typeLine ?? d.typeLine)) {
-            c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
-          }
-        }
-        log(g, null, `${sourceName} : ${exiled.length > 0 ? `${exiled.join(", ")} exilée(s)` : "aucune carte exilée"} ; ${caster.name} peut lancer gratuitement les sorts parmi elles pendant cette étape.`);
-        break;
-      }
-      case "regenerate": {
-        const src = self && self.zone === "battlefield" ? self : undefined;
-        if (!src) break;
-        src.regenerationShield = true;
-        log(g, null, `${cardName(g, src)} recevra un bouclier de régénération jusqu'à la fin du tour.`);
-        break;
-      }
-      case "distributeCounters": {
-        // Numa : X marqueurs répartis entre les cibles choisies (au moins un chacune, règle 601.2d) ;
-        // chaque marqueur en plus est attribué par le contrôleur (`distributeKey`).
-        const n = source.xValue ?? 0;
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "battlefield");
-        if (n <= 0 || chosen.length === 0) break;
-        const given = new Map<CardInstanceId, number>(chosen.map((id) => [id, 1]));
-        for (let j = 0; j < n - chosen.length; j++) {
-          const pick = source.choices?.[distributeKey(effects.indexOf(effect), j)]?.[0] ?? chosen[0]!;
-          given.set(pick, (given.get(pick) ?? 0) + 1);
-        }
-        const parts: string[] = [];
-        for (const [id, k] of given) {
-          const c = g.cards[id]!;
-          if (addCounters(g, c, effect.kind, k) === 0) continue;
-          parts.push(`${cardName(g, c)} (${k})`);
-        }
-        log(g, null, `${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} répartis : ${parts.join(", ")}.`);
-        break;
-      }
-      case "doubleCounters": {
-        // The Thing : chaque sorte de marqueur double sur les permanents visés (autant de cibles que voulu, choisies en mettant sur la pile).
-        for (const [i, tgt] of targets.entries()) {
-          if (i < effect.target || !legal[i] || tgt.kind !== "card") continue;
-          const c = g.cards[tgt.id];
-          if (!c || c.zone !== "battlefield") continue;
-          const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
-          if (countersForbiddenOn(g, c)) continue;
-          for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) * 2;
-          if (kinds.length > 0) log(g, null, `${caster.name} double les marqueurs de ${cardName(g, c)} (${kinds.join(", ")}).`);
-        }
-        break;
-      }
-      case "reflexive": {
-        // 603.12 : la capacité réflexe est mise sur la pile maintenant ; son contrôleur choisit ses cibles à ce moment-là.
-        const origin = ability ? g.cards[ability.sourceId] : source;
-        const reflex = newInstance(g, source.cardId, source.controllerId, "stack");
-        reflex.faceIndex = source.faceIndex;
-        reflex.ownerId = source.controllerId;
-        reflex.revealedTo = [...g.turnOrder];
-        reflex.ability = {
-          sourceId: ability?.sourceId ?? source.instanceId,
-          sourceName,
-          text: "When you do, …",
-          index: -1,
-          faceIndex: source.faceIndex,
-          reflexive: effect.effects,
-          ...(ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
-          ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
-          ...(ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
-        };
-        if (!assignAbilityTargets(g, reflex, effect.effects.targets)) {
-          log(g, null, `La capacité réflexe de ${origin ? cardName(g, origin) : sourceName} n'a pas de cible valide.`);
-          break;
-        }
-        g.stack.push(reflex.instanceId);
-        log(g, null, `Capacité réflexe de ${sourceName} (${caster.name} choisit ses cibles).`);
-        break;
-      }
-      case "sacrificeMany": {
-        for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer)) {
-          for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
-            const c = g.cards[id];
-            if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
-            const name = cardName(g, c);
-            sacrificePermanent(g, c);
-            log(g, null, `${p.name} sacrifie ${name}.`);
-          }
-        }
-        break;
-      }
-      case "defenderSacrifices": {
-        for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
-          const c = g.cards[id];
-          if (!c || c.zone !== "battlefield") continue;
-          const name = cardName(g, c);
-          const who = g.players[c.controllerId]!.name;
-          sacrificePermanent(g, c);
-          log(g, null, `${who} sacrifie ${name}.`);
-        }
-        break;
-      }
-      case "topLandOrHand": {
-        const top = caster.zones.library[0];
-        if (!top) break;
-        const name = cardName(g, g.cards[top]!);
-        if ((source.choices?.[effects.indexOf(effect)] ?? []).includes(top)) {
-          moveCardTo(g, top, "battlefield", "top", { controllerId: caster.id, tapped: !effect.permanent });
-          log(g, null, `${caster.name} met ${name} sur le champ de bataille${effect.permanent ? "" : " engagé"}.`);
-        } else if (effect.stays) {
-          log(g, null, `${caster.name} laisse la carte du dessus sur sa bibliothèque.`);
-        } else {
-          moveCardTo(g, top, "hand", "top");
-          log(g, null, `${caster.name} met la carte du dessus de sa bibliothèque dans sa main.`);
-        }
-        break;
-      }
-      case "lookTopKeepOne": {
-        const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
-        const entered = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        const x = entered && entered.zone === "battlefield" ? Math.max(0, creatureStats(g, entered).power) : chosen.length;
-        const looked = caster.zones.library.slice(0, x);
-        const rest = looked.filter((id) => !chosen.includes(id));
-        for (const id of rest) moveCardTo(g, id, "library", "bottom");
-        log(g, null, `${caster.name} regarde ${plural(looked.length, "carte")} du dessus de sa bibliothèque et en met ${rest.length} dessous.`);
-        break;
-      }
-      case "drawIfGreatestPower": {
-        const entered = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (!entered || entered.zone !== "battlefield" || !isCreature(g, entered)) break;
-        const power = creatureStats(g, entered).power;
-        const others = g.turnOrder
-          .flatMap((id) => g.players[id]!.zones.battlefield)
-          .map((id) => g.cards[id]!)
-          .filter((c) => c.instanceId !== entered.instanceId && isCreature(g, c));
-        if (others.every((c) => creatureStats(g, c).power < power)) drawCards(g, g.players[entered.controllerId]!, 1);
-        else log(g, null, `${cardName(g, entered)} n'a pas la plus grande force : pas de pioche.`);
-        break;
-      }
-      case "counterTarget":
-      case "counterAll": {
-        // Collective Effort : « each creature target player controls » (la cible joueur choisie, encore légale).
-        const owner = effect.type === "counterAll" && effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
-        const list =
-          effect.type === "counterTarget"
-            ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield")
-            : effect.player !== undefined
-              ? owner
-                ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)
-                : []
-              : allMatching(effect.filter);
-        // Flame On! : « where X is … », lu maintenant.
-        const nCounters = effect.type === "counterTarget" && effect.x ? amountOf(effect.x) : amountOf(effect.count);
-        const got = list.filter((c) => addCounters(g, c, effect.kind, nCounters) > 0);
-        if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
-        break;
-      }
-      case "fight": {
-        const a = legal[effect.a] ? card(effect.a) : undefined;
-        const b = legal[effect.b] ? card(effect.b) : undefined;
-        if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
-        const pa = Math.max(0, creatureStats(g, a).power);
-        const pb = Math.max(0, creatureStats(g, b).power);
-        log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
-        // Les deux créatures s'infligent leurs blessures en même temps (701.12).
-        const doneA = creatureDamage(g, a, { kind: "card", id: b.instanceId }, pa);
-        const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, pb);
-        lifelinkGain(g, a, doneA);
-        lifelinkGain(g, b, doneB);
-        break;
-      }
-      case "biteAll": {
-        // Nova Flame : la créature ciblée inflige des blessures égales à sa force (après les marqueurs) à chaque autre créature.
-        const a = legal[effect.source] ? card(effect.source) : undefined;
-        if (!a || a.zone !== "battlefield" || !isCreature(g, a)) break;
-        const power = Math.max(0, creatureStats(g, a).power);
-        log(g, null, `${cardName(g, a)} inflige ${power} blessures à chaque autre créature.`);
-        let total = 0;
-        for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
-          if (c.instanceId === a.instanceId) continue;
-          total += creatureDamage(g, a, { kind: "card", id: c.instanceId }, power);
-        }
-        lifelinkGain(g, a, total);
-        break;
-      }
-      case "bite": {
-        const a = legal[effect.a] ? card(effect.a) : undefined;
-        const b = legal[effect.b] ? card(effect.b) : undefined;
-        if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
-        const power = Math.max(0, creatureStats(g, a).power);
-        log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (${power}) à ${cardName(g, b)}.`);
-        let toCreature = power;
-        let excess = 0;
-        // Ram Through : avec le piétinement, seules les blessures létales vont à la créature, le surplus à son contrôleur (120.4a).
-        if (effect.trampleExcess && hasKeyword(g, a, "Trample") && power > 0) {
-          const lethal = hasKeyword(g, a, "Deathtouch") ? (b.deathtouched ? 0 : 1) : Math.max(0, creatureStats(g, b).toughness - (b.damage ?? 0));
-          toCreature = Math.min(power, lethal);
-          excess = power - toCreature;
-        }
-        const controller = b.controllerId;
-        let dealtTotal = creatureDamage(g, a, { kind: "card", id: b.instanceId }, toCreature);
-        if (excess > 0 && !g.players[controller]?.hasConceded) dealtTotal += creatureDamage(g, a, { kind: "player", id: controller }, excess);
-        lifelinkGain(g, a, dealtTotal);
-        break;
-      }
-      case "forceBlock": {
-        const c = card(effect.target);
-        if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
-        (c.blockRequirements ??= []).push({ attackerId: self.instanceId, turn: g.turn.number });
-        log(g, null, `${cardName(g, c)} doit bloquer ${cardName(g, self)} ce tour-ci si elle le peut.`);
-        break;
-      }
-      case "poison": {
-        for (const p of whoOf(effect.who)) givePoison(g, p.id, effect.count);
-        break;
-      }
-      case "proliferate": {
-        // Prolifération (701.27) : chaque permanent ou joueur choisi qui a des marqueurs en reçoit un de plus de chaque type.
-        const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
-        const grown: string[] = [];
-        for (const id of chosen) {
-          if (id.startsWith(PROLIFERATE_PLAYER)) {
-            const p = g.players[id.slice(PROLIFERATE_PLAYER.length)];
-            if (!p || p.hasConceded) continue;
-            const sharers = lifeSharers(g, p.id).filter((q) => !q.hasConceded);
-            let any = false;
-            if (playersCantGetCounters(g)) continue;
-            if (p.poison > 0) {
-              for (const q of sharers) q.poison += 1;
-              any = true;
-            }
-            for (const [kind, n] of Object.entries(p.counters)) {
-              if (n > 0) {
-                p.counters[kind] = n + 1;
-                any = true;
-              }
-            }
-            if (any) grown.push(p.name);
-            continue;
-          }
-          const c = g.cards[id];
-          if (!c || c.zone !== "battlefield") continue;
-          const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
-          if (kinds.length === 0 || countersForbiddenOn(g, c)) continue;
-          for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) + 1;
-          grown.push(cardName(g, c));
-        }
-        log(g, null, grown.length > 0 ? `${caster.name} prolifère : ${grown.join(", ")}.` : `${caster.name} prolifère (aucun marqueur de plus).`);
-        break;
-      }
-      case "monarchIfDies": {
-        const c = legal[effect.target] ? card(effect.target) : undefined;
-        if (c && c.zone === "battlefield") c.monarchOnDeath = { playerId: caster.id, turn: g.turn.number, ifCommander: effect.ifCommander };
-        break;
-      }
-      case "exileTargets": {
-        for (let i = effect.first; i < targets.length; i++) {
-          const c = legal[i] ? card(i) : undefined;
-          if (!c || c.zone !== "battlefield") continue;
-          const name = cardName(g, c);
-          const controllerId = c.controllerId;
-          moveCardTo(g, c.instanceId, "exile", "top");
-          log(g, null, `${name} est exilé(e).`);
-          if (effect.draw) drawCards(g, g.players[controllerId]!, 1);
-        }
-        break;
-      }
-      case "blinkSelf": {
-        if (!self || self.zone !== "battlefield") break;
-        const name = cardName(g, self);
-        const owner = self.ownerId;
-        moveCardTo(g, self.instanceId, "exile", "top");
-        const back = g.cards[self.instanceId];
-        if (back?.zone === "exile") moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId: owner });
-        log(g, null, `${name} est exilé(e) puis revient sur le champ de bataille.`);
-        break;
-      }
-      case "monstrosity": {
-        if (!self || self.zone !== "battlefield" || self.monstrous) break;
-        self.monstrous = true;
-        addCounters(g, self, "+1/+1", effect.count);
-        log(g, null, `${cardName(g, self)} devient monstrueux (${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}).`);
-        break;
-      }
-      case "counterSelf": {
-        if (!self || self.zone !== "battlefield") break;
-        const value = Math.max(0, (self.counters[effect.kind] ?? 0) + effect.count);
-        if (value === 0) delete self.counters[effect.kind];
-        else self.counters[effect.kind] = value;
-        const n = Math.abs(effect.count);
-        log(g, null, `${cardName(g, self)} ${effect.count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
-        break;
-      }
-      case "selfCounterDamage": {
-        const n = self?.counters[effect.kind] ?? 0;
-        if (self && n > 0) dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, n, damageFrom);
-        break;
-      }
-      case "crewed":
-        if (self?.zone === "battlefield") {
-          const first = !self.crewedBy;
-          if (!self.crewed) {
-            self.crewed = nextTimestamp(g);
-            log(g, null, `${cardName(g, self)} devient une créature-artefact jusqu'à la fin du tour.`);
-          }
-          self.crewedBy = [...new Set([...(self.crewedBy ?? []), ...(ability?.crewIds ?? [])])];
-          emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [], first });
-        }
-        break;
-      case "classLevel": {
-        // Une Classe monte d'un niveau (le niveau suivant seulement), puis ses capacités de ce niveau se déclenchent.
-        if (!self || self.zone !== "battlefield" || effect.level !== (self.counters["niveau"] ?? 1) + 1) break;
-        setClassLevel(g, self, effect.level);
-        log(g, null, `${cardName(g, self)} monte au niveau ${effect.level}.`);
-        emit(g, { type: "classLevel", cardId: self.instanceId, level: effect.level });
-        break;
-      }
-      case "becomeCopy": {
-        // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
-        const src = card(effect.target);
-        if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield") break;
-        const values = copiable(g, src);
-        const copyId = copyDataWith(g, values.dataId, values.faceIndex, effect.except ?? {});
-        const before = cardName(g, self);
-        self.tempCopyRevert ??= self.cardId;
-        self.copyBaseId ??= self.cardId;
-        self.cardId = copyId;
-        self.faceIndex = 0;
-        log(g, null, `${before} devient une copie de ${cardName(g, src)} jusqu'à la fin du tour.`);
-        break;
-      }
-      case "animate": {
-        const cards = effect.self ? [self] : effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!);
-        for (const c of cards) {
-          if (!c || c.zone !== "battlefield" || c.faceDown) continue;
-          const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
-          const base = effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
-          // Inkmoth Nexus, Scale Up : types, sous-types et couleurs de ce qu'il devient (couches 4 et 5).
-          const becomes = {
-            ...(effect.types ? { types: effect.types } : {}),
-            ...(effect.subtypes ? { subtypes: effect.subtypes } : {}),
-            ...(effect.replaceCreatureTypes ? { replaceCreatureTypes: true } : {}),
-            ...(effect.colors ? { colors: effect.colors } : {}),
-          };
-          c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
-          grantKeywords(g, c, effect.keywords);
-          const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
-          const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
-          const what = effect.subtypes || effect.colors
-            ? `une créature${effect.types?.includes("Artifact") ? "-artefact" : ""} ${[...(effect.subtypes ?? []), ...(effect.colors ?? []).map((k) => colorNames[k] ?? k)].join(" ")}`
-            : "une créature-artefact";
-          log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
-        }
-        break;
-      }
-      case "switchPT": {
-        // Twisted Image, Inside Out : la force et l'endurance sont échangées jusqu'à la fin du tour (couche 7d, 613.4d).
-        const c = card(effect.target);
-        if (!c || c.zone !== "battlefield") break;
-        c.ptSwitches = (c.ptSwitches ?? 0) + 1;
-        log(g, null, `La force et l'endurance de ${cardName(g, c)} sont échangées jusqu'à la fin du tour.`);
-        break;
-      }
-      case "untapAttached": {
-        const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
-        if (host?.zone === "battlefield" && host.tapped) {
-          untap(g, host);
-          log(g, null, `${cardName(g, host)} se dégage.`);
-        }
-        break;
-      }
-      case "untapTarget": {
-        const c = card(effect.target);
-        if (c && c.zone === "battlefield" && c.tapped) {
-          untap(g, c);
-          log(g, null, `${cardName(g, c)} se dégage.`);
-        }
-        break;
-      }
-      case "untapSelf":
-        if (self?.zone === "battlefield" && self.tapped) {
-          untap(g, self);
-          log(g, null, `${cardName(g, self)} se dégage.`);
-        }
-        break;
-      case "tap": {
-        const c = card(effect.target);
-        if (c && !c.tapped) {
-          tapCard(g, c);
-          log(g, null, `${cardName(g, c)} s'engage.`);
-        }
-        break;
-      }
-      case "tapSelf":
-        if (self?.zone === "battlefield" && !self.tapped) {
-          tapCard(g, self);
-          log(g, null, `${cardName(g, self)} s'engage.`);
-        }
-        break;
-      case "token":
-        makeTokens(effect.token, effect.forOpponents ? opponentsOf(g, caster.id) : [caster], amountOf(effect.count), effect.tapped, {
-          ...(effect.attacking ? { attacking: true } : {}),
-          ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
-          ...(effect.hasteEOT ? { hasteEOT: true } : {}),
-          ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
-        });
-        break;
-      case "otherChosenLoses": {
-        const chosen = self?.chosenPlayers ?? [];
-        const other = chosen.find((id) => id !== ability?.eventPlayerId);
-        if (other && eventAmount > 0 && g.players[other] && !g.players[other]!.hasConceded) {
-          const lostNow = -changeLife(g, other, -eventAmount);
-          if (lostNow > 0) log(g, null, `${g.players[other]!.name} perd aussi ${lostNow} PV (${sourceName}).`);
-        }
-        break;
-      }
-      case "exileUntilTotalMv": {
-        exiledThisWay = [];
-        let total = 0;
-        while (total < effect.mv && caster.zones.library.length > 0) {
-          const c = moveCardTo(g, caster.zones.library[0]!, "exile", "top");
-          total += g.cardData[c.cardId]?.manaValue ?? 0;
-          exiledThisWay.push(c.instanceId);
-        }
-        log(g, null, `${caster.name} exile ${plural(exiledThisWay.length, "carte")} du dessus de sa bibliothèque (valeur de mana totale ${total}).`);
-        break;
-      }
-      case "castAmongExiled": {
-        // Les sorts (pas les terrains) parmi les cartes exilées se lancent gratuitement, un à la fois pendant la résolution (608.2g).
-        const spells = exiledThisWay.filter((id) => {
-          const c = g.cards[id];
-          return c && c.zone === "exile" && !/\bLand\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "");
-        });
-        for (const id of spells) g.cards[id]!.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, caster: caster.id };
-        if (spells.length > 0) {
-          g.pendingCast = { cardId: spells[0]!, playerId: caster.id, declined: "stay", ...(spells.length > 1 ? { queue: spells.slice(1) } : {}) };
-          log(g, null, `${caster.name} peut lancer ${plural(spells.length, "sort")} parmi les cartes exilées sans payer leur coût de mana (${sourceName}).`);
-        }
-        break;
-      }
-      case "castCopyEventCard": {
-        // Paradigme : une copie de la carte exilée est lancée (707.12) ; la carte reste en exil.
-        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (!c || c.zone !== "exile") break;
-        const data = g.cardData[c.cardId]!;
-        const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
-        const copy = newInstance(g, c.cardId, caster.id, "stack");
-        copy.faceIndex = c.faceIndex;
-        copy.isToken = true;
-        copy.spellCopy = true;
-        copy.targets = [];
-        g.stack.push(copy.instanceId);
-        const record: CastRecord = { cardId: copy.instanceId, typeLine, colors: data.colors ?? [], manaValue: data.manaValue, fromHand: false, hasX: false };
-        const history = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
-        caster.castHistory = { turn: g.turn.number, spells: [...history, record] };
-        emit(g, { type: "cast", playerId: caster.id, cardId: copy.instanceId, typeLine, spell: record });
-        log(g, null, `${caster.name} lance une copie de ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
-        break;
-      }
-      case "exileGraveyardCard": {
-        const c = legal[effect.target] ? card(effect.target) : undefined;
-        if (!c || c.zone !== "graveyard") break;
-        moveCardTo(g, c.instanceId, "exile", "top");
-        log(g, null, `${caster.name} exile ${cardName(g, c)} de son cimetière (${sourceName}).`);
-        break;
-      }
-      case "delayedCastExiled": {
-        const t = targets[effect.target];
-        const c = t?.kind === "card" && legal[effect.target] ? g.cards[t.id] : undefined;
-        if (!c || c.zone !== "exile") break;
-        (g.delayedTriggers ??= []).push({
-          text: `At the beginning of your upkeep, you may cast that card without paying its mana cost.${effect.exileInstead ? " If that spell would be put into your graveyard, exile it instead." : ""}`,
-          sourceId: ability?.sourceId ?? source.instanceId,
-          controllerId: caster.id,
-          cardId: c.instanceId,
-          step: "upkeep",
-          playerId: caster.id,
-        });
-        log(g, null, `${caster.name} pourra lancer ${cardName(g, c)} gratuitement au début de son prochain entretien (${sourceName}).`);
-        break;
-      }
-      case "castEventCardFree": {
-        // Capacité retardée : la carte exilée est lancée pendant la résolution (608.2g) ; refuser la laisse en exil.
-        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (!c || c.zone !== "exile" || c.ability || /\bLand\b/.test(c.faceDown ? "" : (g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) break;
-        c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
-        g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
-        log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
-        break;
-      }
-      case "castExiledFree": {
-        // Le choix (« lancer ? ») a été posé avant la résolution ; la carte garde la permission jusqu'à la fin de l'étape.
-        const yes = (source.choices?.[effects.indexOf(effect)] ?? []).length > 0;
-        if (!yes || !source.bargained) break;
-        for (const id of exiledThisWay) {
-          const c = g.cards[id];
-          if (!c || c.zone !== "exile") continue;
-          c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, toHandIfNotCast: true, reason: sourceName };
-          log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
-        }
-        break;
-      }
-      case "exiledToHandUnlessCast": {
-        for (const id of exiledThisWay) {
-          const c = g.cards[id];
-          if (!c || c.zone !== "exile" || c.castPermission?.toHandIfNotCast) continue;
-          moveCardTo(g, id, "hand", "top");
-          log(g, null, `${caster.name} met ${cardName(g, c)} dans sa main.`);
-        }
-        break;
-      }
-      case "amass": {
-        // 701.47a : sans Armée, on en crée une 0/0 noire ; on choisit une Armée, on y met les marqueurs, elle devient du sous-type donné.
-        const armies = () => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && /\bArmy\b/.test(currentTypeLine(g, c)));
-        if (armies().length === 0) {
-          const spec = parseToken("0/0 black Army creature tokens");
-          if (spec) makeTokens(spec, [caster], 1, false);
-        }
-        const options = armies();
-        const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((c) => c && options.some((o) => o.instanceId === c.instanceId));
-        const army = picked ?? options[0];
-        if (!army) break;
-        addCounters(g, army, "+1/+1", effect.count);
-        if (!new RegExp(`\\b${effect.subtype}\\b`).test(currentTypeLine(g, army))) {
-          addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [army.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.subtype] } });
-        }
-        log(g, null, `${caster.name} amasse ${effect.subtype} ${effect.count} : ${cardName(g, army)} reçoit ${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}.`);
-        break;
-      }
-      case "fabricate": {
-        if (ability?.accepted) {
-          if (self?.zone === "battlefield" && addCounters(g, self, "+1/+1", effect.count) > 0) {
-            log(g, null, `${cardName(g, self)} reçoit ${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}.`);
-          }
-        } else {
-          const servo = parseToken("1/1 colorless Servo artifact creature tokens");
-          if (servo) makeTokens(servo, [caster], effect.count, false);
-        }
-        break;
-      }
-      case "tokenForController": {
-        const owner = legal[effect.target] ? controllers[effect.target] : undefined;
-        if (owner && !g.players[owner]!.hasConceded) makeTokens(effect.token, [g.players[owner]!], 1, false);
-        break;
-      }
-      case "counter": {
-        const c = card(effect.target);
-        if (!c || c.zone !== "stack") break;
-        const name = cardName(g, c);
-        if (cantBeCountered(g, c)) {
-          log(g, null, `${name} ne peut pas être contré(e).`);
-          break;
-        }
-        // Malevolent Hermit : le contrôleur du sort a choisi de payer (le paiement a eu lieu en répondant).
-        if (effect.unlessPay && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
-          log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé ${effect.unlessPay}.`);
-          break;
-        }
-        moveCardTo(g, c.instanceId, "graveyard", "top");
-        log(g, null, `${name} est contré(e).`);
-        break;
-      }
-      case "counterTriggering": {
-        // Garde : le sort ou la capacité qui ciblait le permanent, s'il est encore sur la pile.
-        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (!c || c.zone !== "stack") break;
-        const name = c.ability ? `la capacité de ${c.ability.sourceName}` : cardName(g, c);
-        if (!c.ability && cantBeCountered(g, c)) {
-          log(g, null, `${name} ne peut pas être contré(e).`);
-          break;
-        }
-        moveCardTo(g, c.instanceId, "graveyard", "top");
-        log(g, null, `${name.charAt(0).toUpperCase()}${name.slice(1)} est contré(e) par la garde.`);
-        break;
-      }
-      case "mana":
-        for (const m of effect.mana) caster.manaPool[m as ManaType] += 1;
-        if (effect.persist) {
-          const keep = caster.manaPersist?.turn === g.turn.number ? caster.manaPersist.mana : emptyPool();
-          for (const m of effect.mana) keep[m as ManaType] += 1;
-          caster.manaPersist = { turn: g.turn.number, mana: keep };
-        }
-        log(g, null, `${caster.name} ajoute ${formatMana(effect.mana as ManaType[])}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
-        break;
-      case "manaAny": {
-        const color = ability?.color ?? "B";
-        const count =
-          effect.count === "greatestPower"
-            ? Math.max(0, ...caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map((id) => creatureStats(g, g.cards[id]!).power))
-            : effect.count;
-        caster.manaPool[color] += count;
-        log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
-        break;
-      }
-      case "manaCombo": {
-        const n = Math.max(0, amountOf(effect.count));
-        if (n > 0) g.pendingMana = { playerId: caster.id, count: n, allowed: effect.allowed as ManaType[], sourceName };
-        break;
-      }
-      case "manaPer": {
-        const color = effect.mana === "any" ? (ability?.color ?? "B") : (effect.mana as ManaType);
-        const count = Math.max(0, amountOf(effect.amount));
-        // Immortus : « Spend this mana only to cast noncreature spells » : réservé, il n'entre pas dans la réserve ordinaire.
-        if (effect.restrict) {
-          for (let i = 0; i < count; i++) (caster.restrictedMana ??= []).push({ mana: color, subtype: effect.restrict, abilities: false });
-          log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))} (réservé aux sorts : ${effect.restrict.toLowerCase()}).`);
-          break;
-        }
-        caster.manaPool[color] += count;
-        log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
-        break;
-      }
-      case "returnSelfToBattlefield": {
-        if (!self || self.zone !== "graveyard") break;
-        const name = cardName(g, self);
-        const faceDown = effect.faceChoice && !!ability?.faceDown;
-        const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId, faceDown });
-        log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient du cimetière sur le champ de bataille.`);
-        void back;
-        break;
-      }
-      case "suspendTick": {
-        // Condition « si elle est suspendue » vérifiée à la résolution (603.4).
-        if (!self || self.zone !== "exile" || !self.suspended || (self.counters["time"] ?? 0) <= 0) break;
-        const left = (self.counters["time"] ?? 0) - 1;
-        if (left > 0) self.counters["time"] = left;
-        else delete self.counters["time"];
-        log(g, null, `${cardName(g, self)} perd un marqueur de temps (${left} restant${left > 1 ? "s" : ""}).`);
-        if (left === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
-        break;
-      }
-      case "suspendCast": {
-        if (!self || self.zone !== "exile") break;
-        delete self.suspended;
-        // Elle se lance gratuitement tout de suite (avant la fin de l'étape) ou jamais : elle reste alors en exil.
-        self.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, suspend: true, reason: "suspension" };
-        // 702.62a : pendant la résolution de la capacité ; sinon elle reste exilée.
-        g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
-        log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} sans payer son coût (suspension) ; sinon elle reste exilée.`);
-        break;
-      }
-      case "returnSelf": {
-        if (!self || self.zone !== "graveyard") break;
-        const name = cardName(g, self);
-        moveCardTo(g, self.instanceId, "hand", "top");
-        log(g, null, `${name} retourne du cimetière dans la main de ${g.players[self.ownerId]!.name}.`);
-        break;
-      }
-      case "counterEvent": {
-        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (!c || c.zone !== "battlefield") break;
-        if (addCounters(g, c, effect.kind, effect.count) === 0) break;
-        log(g, null, `${cardName(g, c)} reçoit ${plural(effect.count, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
-        break;
-      }
-      case "shareKeywords": {
-        // Odric : les mots-clés sont vérifiés à la résolution, puis donnés à toutes les créatures du contrôleur.
-        const mine = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !c.faceDown && isCreature(g, c));
-        const shared = effect.keywords.filter((k) => mine.some((c) => hasKeyword(g, c, (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword)));
-        for (const c of mine) grantKeywords(g, c, shared);
-        const label = shared.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(", ");
-        log(g, null, shared.length > 0 ? `Les créatures de ${caster.name} gagnent ${label} jusqu'à la fin du tour.` : `Aucun mot-clé à partager.`);
-        break;
-      }
-      case "pumpEvent":
-      case "pumpSelf": {
-        const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (!pumped || pumped.zone !== "battlefield") break;
-        const boost = pumped.ptBoost ?? { power: 0, toughness: 0 };
-        pumped.ptBoost = { power: boost.power + effect.power, toughness: boost.toughness + effect.toughness };
-        if (effect.keywords?.length) grantKeywords(g, pumped, effect.keywords);
-        const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-        const parts = [...(effect.power || effect.toughness ? [`${sign(effect.power)}/${sign(effect.toughness)}`] : []), ...(effect.keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
-        log(g, null, `${cardName(g, pumped)} gagne ${parts.join(" et ")} jusqu'à la fin du tour.`);
-        break;
-      }
-      case "pumpTarget": {
-        const c = card(effect.target);
-        if (!c || c.zone !== "battlefield") break;
-        // Bast, Storm : « +X/+X, where X is … », lu maintenant.
-        const x = effect.x ? amountOf(effect.x.amount) : 0;
-        const power = effect.power + (effect.x?.power ? x : 0);
-        const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
-        if (power || toughness) {
-          const boost = c.ptBoost ?? { power: 0, toughness: 0 };
-          c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
-        }
-        // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
-        grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k)), effect.untilNextTurn ? caster.id : undefined);
-        const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-        const parts = [
-          ...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []),
-          ...effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `« ne peut pas être la cible des sorts et capacités des adversaires de ${caster.name} »` : (KEYWORD_HELP[k]?.name.toLowerCase() ?? k))),
-        ];
-        log(g, null, `${cardName(g, c)} gagne ${parts.join(" et ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
-        break;
-      }
-      case "grantAll": {
-        const fromX = effect.xFrom ? amountOf(effect.xFrom) : null;
-        const power = fromX !== null && effect.power === "X" ? fromX : amountOf(effect.power ?? 0);
-        const toughness = fromX !== null && effect.toughness === "X" ? fromX : amountOf(effect.toughness ?? 0);
-        const sourceDefender = ability ? g.combat?.attackers[ability.sourceId] : undefined;
-        const all = allMatching(effect.filter)
-          .filter((c) => !(effect.others && c.instanceId === ability?.sourceId))
-          .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
-        for (const c of all) {
-          if (power || toughness) {
-            const boost = c.ptBoost ?? { power: 0, toughness: 0 };
-            c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
-          }
-          grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
-          if (effect.untap && c.tapped) {
-            untap(g, c);
-            log(g, null, `${cardName(g, c)} se dégage.`);
-          }
-        }
-        const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-        const parts = [
-          ...(power || toughness ? [`${sign(power)}/${sign(toughness)}`] : []),
-          ...effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k),
-        ];
-        const noun = effect.filter.types.includes("creature") ? "créatures" : "permanents";
-        const what = `${effect.others ? "Les autres" : "Les"} ${noun}${effect.filter.legendary ? " légendaires" : ""}${effect.filter.controller === "you" ? ` de ${caster.name}` : ""}`;
-        if (parts.length > 0) log(g, null, `${what} gagnent ${parts.join(", ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
-        break;
-      }
-      case "attachEventTo": {
-        const equipment = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        const c = card(effect.target);
-        if (!c || !equipment || c.zone !== "battlefield" || equipment.zone !== "battlefield") break;
-        const before = equipment.attachedTo;
-        equipment.attachedTo = c.instanceId;
-        emitUnattached(g, equipment, before);
-        equipment.timestamp = nextTimestamp(g);
-        log(g, null, `${cardName(g, equipment)} est attaché(e) à ${cardName(g, c)}.`);
-        break;
-      }
-      case "attachEvent":
-      case "attach": {
-        const c = effect.type === "attach" ? card(effect.target) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
-        const before = self.attachedTo;
-        self.attachedTo = c.instanceId;
-        emitUnattached(g, self, before);
-        self.timestamp = nextTimestamp(g);
-        log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
-        break;
-      }
-      case "attachAllEquipment": {
-        const c = card(effect.target);
-        if (!c || c.zone !== "battlefield") break;
-        const equipment = allMatching({ types: [], notTypes: [], controller: "you", subtype: "Equipment" }).filter((e) => e.instanceId !== c.instanceId);
-        for (const e of equipment) {
-          const before = e.attachedTo;
-          e.attachedTo = c.instanceId;
-          emitUnattached(g, e, before);
-          e.timestamp = nextTimestamp(g);
-        }
-        if (equipment.length > 0) log(g, null, `${equipment.map((e) => cardName(g, e)).join(", ")} ${equipment.length > 1 ? "sont attachés" : "est attaché"} à ${cardName(g, c)}.`);
-        break;
-      }
-      case "gainControl": {
-        const p = effect.player === "event" ? (eventPlayer && !eventPlayer.hasConceded ? eventPlayer : undefined) : player(effect.player);
-        if (effect.fromIndex && typeof effect.permanent === "number") {
-          // Coveted Falcon : chaque cible encore légale (toujours à toi) passe sous le contrôle du joueur ciblé.
-          const from = effect.permanent;
-          const list = targets.flatMap((tgt, i) => (i >= from && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
-          let gained = 0;
-          for (const c of list) {
-            if (!p || c.controllerId !== caster.id) continue;
-            giveControl(g, c, p.id);
-            if (g.cards[c.instanceId]?.controllerId === p.id) gained++;
-          }
-          if (effect.drawPer && gained > 0) drawCards(g, caster, gained);
-          break;
-        }
-        const c = effect.permanent === "self" ? (self?.zone === "battlefield" ? self : undefined) : card(effect.permanent);
-        if (!c || !p || c.zone !== "battlefield") break;
-        // « … you control » : le permanent doit toujours être à toi.
-        if (effect.permanent === "self" ? c.controllerId !== caster.id : false) break;
-        giveControl(g, c, p.id);
-        break;
-      }
-      case "takeControl": {
-        const targets = effect.target !== undefined ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
-        for (const c of targets) {
-          // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
-          giveControl(g, c, caster.id, effect.untilEndOfTurn ? { type: "endOfTurn" } : { type: "forever" });
-          if (effect.untap) untap(g, c);
-          if (effect.haste) grantKeywords(g, c, ["haste"]);
-        }
-        break;
-      }
-      case "exchangeText": {
-        // Exchange of Words (612.5) : les deux zones de texte sont échangées tant que la source reste sur le champ de bataille.
-        const a = card(effect.a);
-        const b = card(effect.b);
-        if (!self || !a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || a === b) break;
-        addContinuousEffect(g, { layer: 3, duration: { type: "sourceOnBattlefield" }, sourceId: self.instanceId, affected: [a.instanceId, b.instanceId], mod: { kind: "exchangeText", pair: [a.instanceId, b.instanceId] } });
-        log(g, null, `Les zones de texte de ${cardName(g, a)} et de ${cardName(g, b)} sont échangées tant que ${cardName(g, self)} reste sur le champ de bataille.`);
-        break;
-      }
-      case "replaceCreatureType": {
-        // New Blood (612.2) : toutes les occurrences du type choisi deviennent le nouveau type, sans limite de durée.
-        const t = card(effect.target);
-        const chosen = (source.choices?.[effects.indexOf(effect)] ?? [])[0]?.slice(CREATURE_TYPE_OPTION.length);
-        if (!t || t.zone !== "battlefield" || !chosen) break;
-        addContinuousEffect(g, { layer: 3, duration: { type: "forever" }, affected: [t.instanceId], mod: { kind: "replaceCreatureType", from: chosen, to: effect.to } });
-        log(g, null, `${cardName(g, t)} : chaque ${chosen} devient ${effect.to} dans son texte et sa ligne de type.`);
-        break;
-      }
-      case "exchangeControl": {
-        const a = card(effect.a);
-        const b = card(effect.b);
-        if (!a || !b || a.controllerId === b.controllerId) break;
-        if (effect.relation && !exchangeRelationHolds(g, a, b, effect.relation)) {
-          log(g, null, `L'échange de contrôle n'a pas lieu : les deux permanents ne remplissent plus la condition.`);
-          break;
-        }
-        const [ca, cb] = [a.controllerId, b.controllerId];
-        giveControl(g, a, cb);
-        giveControl(g, b, ca);
-        break;
-      }
-      case "winIf": {
-        const ok =
-          (effect.life !== undefined && caster.life >= effect.life) ||
-          (effect.handExactly !== undefined && caster.zones.hand.length === effect.handExactly);
-        if (!ok) break;
-        const losers = opponentsOf(g, caster.id);
-        for (const p of losers) p.lostReason = `${caster.name} gagne avec ${sourceName}`;
-        log(g, null, `${caster.name} gagne la partie grâce à ${sourceName} !`);
-        leaveGame(g, losers);
-        break;
-      }
-      case "loseGame": {
-        const losers = g.settings.sharedTeamLife ? lifeSharers(g, caster.id) : [caster];
-        for (const p of losers) p.lostReason = sourceName;
-        log(g, null, `${names(losers)} perd la partie (${sourceName}).`);
-        leaveGame(g, losers);
-        break;
-      }
-      case "targetLoses": {
-        const losers = whoOf({ target: effect.target });
-        for (const p of losers) p.lostReason = `${sourceName} (${caster.name})`;
-        if (losers.length > 0) {
-          log(g, null, `${names(losers)} perd la partie (${sourceName}).`);
-          leaveGame(g, losers);
-        }
-        break;
-      }
-      case "sacrifice": {
-        const picked = source.choices?.[effects.indexOf(effect)]?.[0];
-        const chosenId = ability?.choice ?? picked;
-        const chosen = chosenId ? g.cards[chosenId] : undefined;
-        const valid = (c: CardInstance | undefined): c is CardInstance =>
-          !!c && c.zone === "battlefield" && c.controllerId === caster.id && matchesPermanent(g, c, effect.filter, caster.id) && !(effect.another && c.instanceId === ability?.sourceId);
-        if (!valid(chosen)) {
-          // Rust Elemental : « If you can't, tap ~ and you lose 4 life. »
-          if (effect.orElse && !caster.zones.battlefield.some((id) => valid(g.cards[id]))) applySpellEffects(g, source, effect.orElse, targets, legal);
-          break;
-        }
-        const name = cardName(g, chosen);
-        sacrificePermanent(g, chosen);
-        log(g, null, `${caster.name} sacrifie ${name}.`);
-        // Exploit : « quand ~ exploite une créature ».
-        if (ability && ability.text === "Exploit") emit(g, { type: "exploits", cardId: ability.sourceId });
-        break;
-      }
-    }
+    for (const family of EFFECT_FAMILIES) if (family(c, effect)) break;
   }
 }
 
@@ -5661,7 +3165,7 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
  * Surveillance en dernier effet (Price of Fame : « Destroy target creature. Surveil 2. ») :
  * les autres effets sont faits, le sort ou la capacité reste sur la pile jusqu'au choix du joueur.
  */
-function startLateSurveil(g: GameState, card: CardInstance, player: PlayerState, requested: number): void {
+export function startLateSurveil(g: GameState, card: CardInstance, player: PlayerState, requested: number): void {
   if (requested <= 0) return;
   const count = Math.min(requested, player.zones.library.length);
   if (count === 0 || card.zone !== "stack" || player.id !== card.controllerId) {
@@ -5686,10 +3190,10 @@ function noteSurveil(g: GameState, player: PlayerState): void {
 
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
-const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
+export const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
 /** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
 /** Hurkyl : les types de carte des sorts non-créature que le joueur a lancés ce tour (dans l'ordre où ils sont apparus). */
-function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
+export function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
   const spells = player.castHistory?.turn === turn ? player.castHistory.spells : [];
   const found: string[] = [];
   for (const r of spells) {
@@ -5701,12 +3205,12 @@ function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
   return found;
 }
 
-const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
+export const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
 
-const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
+export const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
 
 /** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
-function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined): { player: PlayerState; seat: number }[] {
+export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined): { player: PlayerState; seat: number }[] {
   if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [{ player: eventPlayer, seat: 0 }] : [];
   if (who === "you") return [{ player: caster, seat: 0 }];
   const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
@@ -5715,7 +3219,7 @@ function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer
 }
 
 /** Préfixe des options de choix qui sont des types de créature (choix à la résolution d'un effet de texte). */
-const CREATURE_TYPE_OPTION = "type:";
+export const CREATURE_TYPE_OPTION = "type:";
 
 /** Tous les types de créature des cartes de la partie, par ordre alphabétique (ceux qui n'y figurent pas ne changent rien). */
 function creatureTypesInGame(g: GameState): string[] {
@@ -5729,7 +3233,7 @@ function creatureTypesInGame(g: GameState): string[] {
   return [...out].sort((a, b) => a.localeCompare(b));
 }
 
-const digPickKey = (index: number, k: number) => -(1000 + index * 10 + k);
+export const digPickKey = (index: number, k: number) => -(1000 + index * 10 + k);
 /** Cartes à prendre par un « digTop » : Flow State en prend deux si un éphémère et un rituel sont au cimetière. */
 function digTake(g: GameState, player: PlayerState, effect: Extract<Effect, { type: "digTop" }>): number | "any" {
   const alt = effect.takeIf;
@@ -6533,13 +4037,13 @@ export function controlsCommander(g: GameState, playerId: PlayerId): boolean {
 }
 
 /** Donne des mots-clés à un permanent, jusqu'à la fin du tour ou (`untilTurnOf`) jusqu'au prochain tour de ce joueur. */
-function grantKeywords(g: GameState, card: CardInstance, keywords: string[], untilTurnOf?: PlayerId): void {
+export function grantKeywords(g: GameState, card: CardInstance, keywords: string[], untilTurnOf?: PlayerId): void {
   if (keywords.length === 0) return;
   addContinuousEffect(g, { layer: 6, duration: untilTurnOf ? { type: "untilTurnOf", playerId: untilTurnOf } : { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: keywords.map((k) => k.toLowerCase()) } });
 }
 
 /** Donne une capacité déclenchée (texte « At the beginning of … ») jusqu'à la fin du tour (couche 6, 613.1f). */
-function grantAbilityText(g: GameState, card: CardInstance, text: string): void {
+export function grantAbilityText(g: GameState, card: CardInstance, text: string): void {
   addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
 }
 
@@ -6643,7 +4147,7 @@ function finishSpell(g: GameState, card: CardInstance): void {
  * Une copie de sort de permanent devient un jeton en se résolvant ; une copie d'éphémère ou de rituel
  * cesse d'exister en quittant la pile. `newTargets` : son contrôleur peut lui choisir de nouvelles cibles.
  */
-function copySpellOnStack(g: GameState, spell: CardInstance, controllerId: PlayerId, newTargets?: boolean): CardInstance {
+export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId: PlayerId, newTargets?: boolean): CardInstance {
   const copy = newInstance(g, spell.cardId, controllerId, "stack");
   copy.faceIndex = spell.faceIndex;
   copy.isToken = true;
@@ -6866,7 +4370,7 @@ function syncControl(g: GameState): void {
 }
 
 /** Un effet de contrôle (couche 2) donne le permanent à ce joueur, puis le contrôleur est recalculé. */
-function giveControl(g: GameState, card: CardInstance, playerId: PlayerId, duration: EffectDuration = { type: "forever" }): void {
+export function giveControl(g: GameState, card: CardInstance, playerId: PlayerId, duration: EffectDuration = { type: "forever" }): void {
   card.baseControllerId ??= card.controllerId;
   addContinuousEffect(g, { layer: 2, duration, affected: [card.instanceId], mod: { kind: "control", playerId } });
   syncControl(g);
@@ -6936,7 +4440,7 @@ function entersUntapped(g: GameState, card: CardInstance, choice: boolean): bool
   return false;
 }
 
-function payLife(g: GameState, actor: PlayerState, amount: number): void {
+export function payLife(g: GameState, actor: PlayerState, amount: number): void {
   // Règle 119.8 : un joueur dont les points de vie ne peuvent pas changer ne peut pas payer de PV.
   if (amount > 0 && lifeLocked(g, actor.id)) throw new ActionError("Tes points de vie ne peuvent pas changer : tu ne peux pas payer de points de vie.");
   for (const p of lifeSharers(g, actor.id)) p.life -= amount;
@@ -6952,7 +4456,7 @@ function payLife(g: GameState, actor: PlayerState, amount: number): void {
 const EVOKE_TRIGGER = "When this permanent enters, sacrifice this permanent.";
 
 /** Sacrifie un permanent (« Whenever you sacrifice… » se déclenche : Ashling). */
-function sacrificePermanent(g: GameState, card: CardInstance): void {
+export function sacrificePermanent(g: GameState, card: CardInstance): void {
   const event: TriggerEvent = {
     type: "sacrificed",
     cardId: card.instanceId,
@@ -6976,13 +4480,13 @@ export function unlessX(g: GameState, sourceId: CardInstanceId): number {
 
 /** Dégage un permanent ; « Whenever ~ becomes untapped » (Daring Thief) se déclenche s'il était engagé. */
 /** Engage un permanent et signale qu'il « devient engagé » (emblème de Tezzeret). */
-function tapCard(g: GameState, card: CardInstance): void {
+export function tapCard(g: GameState, card: CardInstance): void {
   if (card.tapped) return;
   card.tapped = true;
   emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId });
 }
 
-function untap(g: GameState, card: CardInstance): void {
+export function untap(g: GameState, card: CardInstance): void {
   if (!card.tapped) return;
   card.tapped = false;
   emit(g, { type: "untapped", cardId: card.instanceId });
@@ -6998,7 +4502,7 @@ function lifeLocked(g: GameState, playerId: PlayerId): boolean {
  * sont traités comme s'ils n'existaient pas, sans quitter le champ de bataille (rien
  * ne se déclenche). Ce qui leur est attaché part avec eux (hors phase « indirecte »).
  */
-function phaseOut(g: GameState, cards: CardInstance[]): void {
+export function phaseOut(g: GameState, cards: CardInstance[]): void {
   const done: CardInstance[] = [];
   const out = (c: CardInstance, indirect: boolean) => {
     if (c.zone !== "battlefield") return;
@@ -7075,7 +4579,7 @@ function checkChosenType(what: "creature" | "card" | "color" | "option", value: 
 
 const COLOR_LETTERS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G", blanc: "W", bleu: "U", noir: "B", rouge: "R", vert: "G" };
 
-const COMBAT_STEPS: TurnStep[] = ["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"];
+export const COMBAT_STEPS: TurnStep[] = ["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"];
 
 const PERMANENT_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
 const CARD_TYPE_WORDS = [...PERMANENT_TYPES, "instant", "sorcery", "kindred", "tribal"];
@@ -7088,7 +4592,7 @@ function requiredTargets(specs: { upTo?: boolean; anyNumber?: boolean }[]): numb
   return n;
 }
 
-function exchangeRelationHolds(g: GameState, a: CardInstance, b: CardInstance, relation: ExchangeRelation): boolean {
+export function exchangeRelationHolds(g: GameState, a: CardInstance, b: CardInstance, relation: ExchangeRelation): boolean {
   const typesOf = (c: CardInstance, list: string[]) => {
     const data = g.cardData[c.cardId];
     const line = (data?.faces?.[c.faceIndex]?.typeLine ?? data?.typeLine ?? "").toLowerCase().split("—")[0]!;
@@ -7467,7 +4971,7 @@ function assertSorceryTiming(g: GameState, actor: PlayerState, what: string): vo
   if (g.stack.length > 0) throw new ActionError(`Tu ne peux ${what} que quand la pile est vide.`);
 }
 
-function faceTypeLine(g: GameState, card: CardInstance, faceIndex: number): string {
+export function faceTypeLine(g: GameState, card: CardInstance, faceIndex: number): string {
   const data = g.cardData[card.cardId];
   if (!data) return "";
   return data.faces?.[faceIndex]?.typeLine ?? data.typeLine;
@@ -7638,7 +5142,7 @@ export function cardManaOptions(g: GameState, card: CardInstance): ManaType[][] 
   return cardManaDetailed(g, card).map((o) => o.mana);
 }
 
-function currentTypeLine(g: GameState, card: CardInstance): string {
+export function currentTypeLine(g: GameState, card: CardInstance): string {
   if (!g.cardData[card.cardId]) return "";
   return cardTypeLine(g, card);
 }
@@ -8183,7 +5687,7 @@ function offerRebound(g: GameState): void {
   }
 }
 
-function leaveGame(g: GameState, leaving: PlayerState[]): void {
+export function leaveGame(g: GameState, leaving: PlayerState[]): void {
   for (const p of leaving) p.hasConceded = true;
   // Dernière équipe en lice : la victoire est dite dans le journal (le joueur n'a pas à la deviner).
   if (evaluateOutcomeOver(g)) {
@@ -8360,7 +5864,7 @@ function checkStateBasedActions(g: GameState): void {
 }
 
 /** Met des marqueurs sur un permanent (rien si Solemnity l'interdit) ; rend le nombre de marqueurs mis. */
-function addCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
+export function addCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
   if (n <= 0 || countersForbiddenOn(g, card)) return 0;
   card.counters[kind] = (card.counters[kind] ?? 0) + n;
   return n;
@@ -8372,7 +5876,7 @@ function addPoison(g: GameState, players: PlayerState[], n: number): void {
   for (const p of players) p.poison += n;
 }
 
-function setCounter(card: CardInstance, kind: string, value: number): void {
+export function setCounter(card: CardInstance, kind: string, value: number): void {
   if (value > 0) card.counters[kind] = value;
   else delete card.counters[kind];
 }
@@ -8391,7 +5895,7 @@ function stripPTDefinition(text: string, name: string, strip: boolean): string {
     .join("\n");
 }
 
-function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: CopyExcept): string {
+export function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: CopyExcept): string {
   const id = `${dataId}#copie:${faceIndex}:${JSON.stringify(except)}`;
   if (g.cardData[id]) return id;
   const base = g.cardData[dataId]!;
@@ -8423,7 +5927,7 @@ function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: C
 }
 
 /** Une Classe prend les données de son niveau : le texte des niveaux atteints (elle redevient elle-même hors du champ de bataille). */
-function setClassLevel(g: GameState, card: CardInstance, level: number): void {
+export function setClassLevel(g: GameState, card: CardInstance, level: number): void {
   const baseId = card.copyBaseId ?? card.cardId;
   const base = g.cardData[baseId];
   if (!base) return;
@@ -8534,7 +6038,7 @@ function faceDownCopyData(g: GameState): string {
  * Les valeurs copiables d'un permanent (707.2) : ses données, modifiées par les effets de copie seulement. Le niveau
  * d'une Classe n'en fait pas partie (la copie arrive au niveau 1), et face cachée le permanent est la créature 2/2 sans nom.
  */
-function copiable(g: GameState, card: CardInstance): { dataId: string; faceIndex: number } {
+export function copiable(g: GameState, card: CardInstance): { dataId: string; faceIndex: number } {
   if (card.faceDown) return { dataId: faceDownCopyData(g), faceIndex: 0 };
   return { dataId: card.cardId.replace(/#niveau:\d+$/, ""), faceIndex: card.faceIndex };
 }
@@ -8968,7 +6472,7 @@ function skipsFirstDraw(g: GameState): boolean {
  * Un joueur devient le monarque (règle 724). Les cartes exilées par Palace Jailer
  * reviennent quand un adversaire de celui qui les a exilées le devient.
  */
-function setMonarch(g: GameState, playerId: PlayerId): void {
+export function setMonarch(g: GameState, playerId: PlayerId): void {
   const p = g.players[playerId];
   if (!p || p.hasConceded) return;
   if (g.monarch !== playerId) {
@@ -8983,7 +6487,7 @@ function setMonarch(g: GameState, playerId: PlayerId): void {
   }
 }
 
-function drawCards(g: GameState, player: PlayerState, count: number): void {
+export function drawCards(g: GameState, player: PlayerState, count: number): void {
   const library = player.zones.library;
   const drawn = Math.min(count, library.length);
   for (let i = 0; i < drawn; i++) {
@@ -9018,7 +6522,7 @@ function planeswalk(g: GameState, actor: PlayerState): void {
   log(g, actor.id, `${actor.name} se rend sur le plan ${cardName(g, plane)}.`);
 }
 
-function names(players: PlayerState[]): string {
+export function names(players: PlayerState[]): string {
   const list = players.map((p) => p.name);
   return list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} et ${list.at(-1)}`;
 }
@@ -9050,7 +6554,7 @@ function deName(name: string): string {
   return /^[aeiouyhàâéèêëîïôöûüæœ]/i.test(name) ? `d'${name}` : `de ${name}`;
 }
 
-function plural(n: number, singular: string, pluralForm = `${singular}s`): string {
+export function plural(n: number, singular: string, pluralForm = `${singular}s`): string {
   return `${n} ${n > 1 ? pluralForm : singular}`;
 }
 
@@ -9081,7 +6585,7 @@ function zoneTo(zone: Zone): string {
  * qu'attaque la source (Kari Zev, Shadowfax), sinon celui d'un autre attaquant
  * du joueur, sinon son seul adversaire. `undefined` hors combat.
  */
-function attackDefender(g: GameState, sourceId: CardInstanceId | undefined, playerId: PlayerId): PlayerId | undefined {
+export function attackDefender(g: GameState, sourceId: CardInstanceId | undefined, playerId: PlayerId): PlayerId | undefined {
   if (!g.combat) return undefined;
   const bySource = sourceId ? g.combat.attackers[sourceId] : undefined;
   if (bySource) return bySource;
@@ -9092,7 +6596,7 @@ function attackDefender(g: GameState, sourceId: CardInstanceId | undefined, play
 }
 
 /** Divine Visitation : le jeton qui remplace les jetons de créature que ce joueur crée. */
-function tokenReplacement(g: GameState, playerId: PlayerId): TokenSpec | undefined {
+export function tokenReplacement(g: GameState, playerId: PlayerId): TokenSpec | undefined {
   // Chaque effet « that many … are created instead » est un remplacement ; il ne s'applique qu'une fois (614.5).
   const effects: Replacement<{ token: TokenSpec | undefined }>[] = [];
   for (const id of g.players[playerId]!.zones.battlefield) {

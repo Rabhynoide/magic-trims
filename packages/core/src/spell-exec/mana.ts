@@ -1,0 +1,56 @@
+import { creatureStats, isCreature } from "../combat.js";
+import type { Effect } from "../effects.js";
+import { type ManaType, emptyPool, formatMana } from "../mana.js";
+import { log } from "../reducer.js";
+import type { EffectContext } from "./context.js";
+
+/** Production de mana. Retourne faux si l'effet n'est pas de cette famille. */
+export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
+  const { g, caster, ability, sourceName, amountOf } = c;
+  switch (effect.type) {
+    case "manaBonus":
+      (g.manaBonuses ??= []).push({ turn: g.turn.number, subtype: effect.subtype, mana: effect.mana as ManaType });
+      log(g, null, `Jusqu'à la fin du tour, chaque ${effect.subtype} engagé pour du mana donne {${effect.mana}} en plus.`);
+      break;
+    case "mana":
+      for (const m of effect.mana) caster.manaPool[m as ManaType] += 1;
+      if (effect.persist) {
+        const keep = caster.manaPersist?.turn === g.turn.number ? caster.manaPersist.mana : emptyPool();
+        for (const m of effect.mana) keep[m as ManaType] += 1;
+        caster.manaPersist = { turn: g.turn.number, mana: keep };
+      }
+      log(g, null, `${caster.name} ajoute ${formatMana(effect.mana as ManaType[])}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
+      break;
+    case "manaAny": {
+      const color = ability?.color ?? "B";
+      const count =
+        effect.count === "greatestPower"
+          ? Math.max(0, ...caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map((id) => creatureStats(g, g.cards[id]!).power))
+          : effect.count;
+      caster.manaPool[color] += count;
+      log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
+      break;
+    }
+    case "manaCombo": {
+      const n = Math.max(0, amountOf(effect.count));
+      if (n > 0) g.pendingMana = { playerId: caster.id, count: n, allowed: effect.allowed as ManaType[], sourceName };
+      break;
+    }
+    case "manaPer": {
+      const color = effect.mana === "any" ? (ability?.color ?? "B") : (effect.mana as ManaType);
+      const count = Math.max(0, amountOf(effect.amount));
+      // Immortus : « Spend this mana only to cast noncreature spells » : réservé, il n'entre pas dans la réserve ordinaire.
+      if (effect.restrict) {
+        for (let i = 0; i < count; i++) (caster.restrictedMana ??= []).push({ mana: color, subtype: effect.restrict, abilities: false });
+        log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))} (réservé aux sorts : ${effect.restrict.toLowerCase()}).`);
+        break;
+      }
+      caster.manaPool[color] += count;
+      log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}

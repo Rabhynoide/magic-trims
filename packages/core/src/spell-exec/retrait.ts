@@ -1,0 +1,437 @@
+import { isCreature } from "../combat.js";
+import { type Effect, matchesPermanent } from "../effects.js";
+import { addCounters, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { nextRandom, shuffleInPlace } from "../rng.js";
+import { sharesCreatureType } from "../statics.js";
+import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
+import type { EffectContext } from "./context.js";
+
+/** Destruction, exil, renvoi en main, sacrifice et contre-sorts. Retourne faux si l'effet n'est pas de cette famille. */
+export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
+  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, destroy, allMatching, created } = c;
+  switch (effect.type) {
+    case "destroy": {
+      const c = card(effect.target);
+      if (c) destroy(c);
+      break;
+    }
+    case "destroyAll": {
+      let destroyed = 0;
+      for (const c of allMatching(effect.filter)) if (!(effect.exceptCreated && created.has(c.instanceId)) && destroy(c)) destroyed++;
+      if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
+        log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      }
+      break;
+    }
+    case "livingDeath": {
+      const players = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+      const exiled = new Map<PlayerId, CardInstanceId[]>();
+      for (const p of players) {
+        const ids = p.zones.graveyard.filter((id) => /\bCreature\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""));
+        exiled.set(p.id, ids.map((id) => moveCardTo(g, id, "exile", "top").instanceId));
+      }
+      for (const p of players) for (const id of [...p.zones.battlefield]) if (isCreature(g, g.cards[id]!)) sacrificePermanent(g, g.cards[id]!);
+      for (const p of players) for (const id of exiled.get(p.id) ?? []) if (g.cards[id]?.zone === "exile") moveCardTo(g, id, "battlefield", "top", { controllerId: p.id });
+      log(g, null, "Living Death : les créatures des cimetières remplacent celles du champ de bataille.");
+      break;
+    }
+    case "randomSacrificeLoop": {
+      const victim = player(effect.player);
+      if (!victim) break;
+      for (let i = 0; i < 1000 && victim.zones.battlefield.length > 0; i++) {
+        const r = nextRandom(g.rngState);
+        g.rngState = r.state;
+        const c = g.cards[victim.zones.battlefield[Math.floor(r.value * victim.zones.battlefield.length)]!]!;
+        const land = /\bLand\b/.test(currentTypeLine(g, c));
+        const name = cardName(g, c);
+        sacrificePermanent(g, c);
+        log(g, null, `${victim.name} sacrifie ${name} (au hasard).`);
+        if (land) break;
+      }
+      break;
+    }
+    case "exileEventCard": {
+      const id = ability?.eventCardId;
+      const c = id ? g.cards[id] : undefined;
+      if (c && c.zone === (ability?.eventZone ?? "graveyard")) {
+        moveCardTo(g, c.instanceId, "exile", "top");
+        if (ability) c.exiledWith = ability.sourceId;
+        log(g, null, `${cardName(g, c)} est exilé(e).`);
+      }
+      break;
+    }
+    case "destroyEvent": {
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (c && effect.ifAttacked && c.attackedTurn !== g.turn.number) {
+        if (c.zone === "battlefield") log(g, null, `${cardName(g, c)} n'a pas attaqué ce tour : elle n'est pas détruite.`);
+        break;
+      }
+      if (c && c.zone === "battlefield") destroy(c);
+      break;
+    }
+    case "sacrificeEvent": {
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      // On ne sacrifie que ce que l'on contrôle (701.21a).
+      if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) break;
+      const name = cardName(g, c);
+      sacrificePermanent(g, c);
+      log(g, null, `${caster.name} sacrifie ${name} (${sourceName}).`);
+      break;
+    }
+    case "delayedDestroyTarget": {
+      // Berserk : capacité retardée au début de la prochaine étape de fin (celle de ce tour, sauf si on y est déjà).
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      const playerId = g.turn.step === "end" || g.turn.step === "cleanup" ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
+      (g.delayedTriggers ??= []).push({
+        text: `At the beginning of the end step, destroy that creature${effect.ifAttacked ? " if it attacked this turn" : ""}.`,
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: c.instanceId,
+        step: "end",
+        playerId,
+      });
+      log(g, null, `${cardName(g, c)} sera détruite au début de la prochaine étape de fin${effect.ifAttacked ? " si elle a attaqué ce tour" : ""} (${sourceName}).`);
+      break;
+    }
+    case "sacrificeReturn": {
+      const chosen = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
+      if (!chosen || chosen.zone !== "battlefield" || chosen.controllerId !== caster.id) break;
+      const name = cardName(g, chosen);
+      const { cardId, ownerId, isToken } = chosen;
+      sacrificePermanent(g, chosen);
+      log(g, null, `${caster.name} sacrifie ${name}.`);
+      const back = !isToken && g.cards[chosen.instanceId]?.zone === "graveyard" ? moveCardTo(g, chosen.instanceId, "battlefield", "top", { controllerId: ownerId }) : undefined;
+      if (back && back.cardId === cardId) {
+        addCounters(g, back, "+1/+1", effect.counters);
+        log(g, null, `${name} revient avec ${plural(effect.counters, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      }
+      if (effect.monarch && (back || isToken)) setMonarch(g, caster.id);
+      break;
+    }
+    case "sacrificeOneReveal": {
+      const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
+      const victim = id ? g.cards[id] : undefined;
+      if (!victim || victim.zone !== "battlefield" || victim.controllerId !== caster.id) break;
+      const vData = g.cardData[victim.cardId];
+      const vFace = vData?.faces?.[victim.faceIndex] ?? vData;
+      const victimName = cardName(g, victim);
+      sacrificePermanent(g, victim);
+      log(g, null, `${caster.name} sacrifie ${victimName}.`);
+      const revealed: CardInstanceId[] = [];
+      let hit: CardInstanceId | undefined;
+      for (const libId of [...caster.zones.library]) {
+        revealed.push(libId);
+        addRevealed(g.cards[libId]!, g.turnOrder);
+        const d = g.cardData[g.cards[libId]!.cardId];
+        const f = d?.faces?.[0] ?? d;
+        if (f && vFace && /\bCreature\b/.test(f.typeLine) && sharesCreatureType({ typeLine: f.typeLine, oracleText: f.oracleText ?? "" }, { typeLine: vFace.typeLine, oracleText: vFace.oracleText ?? "" })) {
+          hit = libId;
+          break;
+        }
+      }
+      if (hit) {
+        const entered = moveCardTo(g, hit, "battlefield", "top", { controllerId: caster.id });
+        log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} et met ${cardName(g, entered)} sur le champ de bataille.`);
+      } else log(g, null, `${caster.name} révèle toute sa bibliothèque sans trouver de créature du même type.`);
+      const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
+      g.rngState = shuffleInPlace(rest, g.rngState);
+      for (const x of rest) moveCardTo(g, x, "library", "bottom");
+      break;
+    }
+    case "returnCards": {
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
+      const names: string[] = [];
+      for (const id of chosen) {
+        const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+        if (effect.bigX && (source.xValue ?? 0) >= 6) entered.animated = { power: 4, toughness: 4, forever: true };
+        if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of each end step, sacrifice this permanent.");
+        names.push(cardName(g, entered));
+      }
+      log(g, null, names.length > 0 ? `${caster.name} remet ${names.join(", ")} de son cimetière sur le champ de bataille.` : `${caster.name} ne remet aucune créature sur le champ de bataille.`);
+      break;
+    }
+    case "exile":
+    case "bounce": {
+      const c = card(effect.target);
+      if (!c) break;
+      const name = cardName(g, c);
+      if (effect.type === "exile" && c.zone === "battlefield") state.lastExiledInfo = { values: copiable(g, c), controllerId: c.controllerId, name };
+      const moved = moveCardTo(g, c.instanceId, effect.type === "exile" ? "exile" : "hand", "top");
+      if (effect.type === "exile") state.lastExiled = { id: moved.instanceId, zone: "exile" };
+      if (effect.type === "exile" && effect.untilMonarch && !moved.isToken && moved.zone === "exile") {
+        moved.exiledUntilMonarch = caster.id;
+        log(g, null, `${name} reviendra quand un adversaire de ${caster.name} deviendra le monarque.`);
+      }
+      if (effect.type === "exile" && effect.withSource && ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+      if (effect.type === "exile" && effect.untilLeaves && moved.zone === "exile") {
+        state.exiledWithSource = true;
+        const holder = ability ? g.cards[ability.sourceId] : undefined;
+        if (!moved.isToken && holder?.zone === "battlefield") {
+          moved.exiledUntilLeaves = holder.instanceId;
+          log(g, null, `${name} reviendra quand ${cardName(g, holder)} quittera le champ de bataille.`);
+        }
+      }
+      if (effect.type === "exile" && effect.returnAtEnd && !moved.isToken) {
+        (g.delayedReturns ??= []).push({ cardId: moved.instanceId, playerId: moved.ownerId });
+        log(g, null, `${name} reviendra au début de la prochaine étape de fin de ${g.players[moved.ownerId]!.name}.`);
+      }
+      log(g, null, effect.type === "exile" ? `${name} est exilé(e).` : `${name} retourne dans la main de son propriétaire.`);
+      break;
+    }
+    case "returnLinkedExile": {
+      // Mechtitan : les cartes exilées avec la Véhicule (hors elle-même) reviennent engagées sous le contrôle de leur propriétaire.
+      const link = ability?.exileLink ?? self?.exileLink;
+      if (!link) break;
+      for (const other of Object.values(g.cards)) {
+        if (other.zone !== "exile" || other.exiledWith !== link || other.instanceId === link) continue;
+        const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
+        back.tapped = true;
+        log(g, null, `${cardName(g, back)} revient sur le champ de bataille engagé(e), sous le contrôle de son propriétaire.`);
+      }
+      break;
+    }
+    case "returnExiledWith": {
+      // Mysterious Limousine : les autres cartes exilées par la source reviennent si une créature vient d'être exilée.
+      if (!state.exiledWithSource || !ability) break;
+      const newest = state.lastExiled?.id;
+      for (const other of Object.values(g.cards)) {
+        if (other.zone !== "exile" || other.exiledUntilLeaves !== ability.sourceId || other.instanceId === newest) continue;
+        const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
+        log(g, null, `${cardName(g, back)} revient sur le champ de bataille sous le contrôle de son propriétaire.`);
+      }
+      break;
+    }
+    case "bounceAll":
+      for (const c of allMatching(effect.filter)) {
+        const name = cardName(g, c);
+        moveCardTo(g, c.instanceId, "hand", "top");
+        log(g, null, `${name} retourne dans la main de son propriétaire.`);
+      }
+      break;
+    case "exileAll":
+      for (const c of allMatching(effect.filter)) {
+        const name = cardName(g, c);
+        moveCardTo(g, c.instanceId, "exile", "top");
+        log(g, null, `${name} est exilé(e).`);
+      }
+      break;
+    case "phaseOut": {
+      if (effect.fromIndex) {
+        const list = targets.flatMap((tgt, i) => (i >= effect.target && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
+        if (list.length > 0) phaseOut(g, list);
+        break;
+      }
+      const c = card(effect.target);
+      if (c?.zone === "battlefield") phaseOut(g, [c]);
+      break;
+    }
+    case "phaseOutAll":
+      phaseOut(g, allMatching(effect.filter));
+      break;
+    case "returnEventCard": {
+      const id = ability?.eventCardId ?? state.lastExiled?.id;
+      const back = id ? g.cards[id] : undefined;
+      // La carte doit être restée là où l'événement l'a mise (sinon c'est un nouvel objet, règle 400.7).
+      if (!back || back.zone !== (ability?.eventCardId ? ability.eventZone : state.lastExiled?.zone) || back.ability) break;
+      const controllerId = effect.owner ? back.ownerId : caster.id;
+      const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped });
+      log(g, null, `${cardName(g, back)} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
+      // Résurrection, persistance : elle revient avec un marqueur (posé à l'arrivée, avant toute action d'état).
+      if (effect.counters && returned.zone === "battlefield") {
+        const n = addCounters(g, returned, effect.counters.kind, effect.counters.count);
+        if (n > 0) log(g, null, `${cardName(g, returned)} reçoit ${plural(n, `marqueur ${effect.counters.kind}`, `marqueurs ${effect.counters.kind}`)}.`);
+      }
+      break;
+    }
+    case "sacrificeSelf": {
+      const self2 = ability ? g.cards[ability.sourceId] : undefined;
+      if (self2?.zone === "battlefield") {
+        const name = cardName(g, self2);
+        const victim = self2.controllerId;
+        sacrificePermanent(g, self2);
+        log(g, null, `${g.players[victim]?.name ?? caster.name} sacrifie ${name}.`);
+        // Bronze Bombshell : « If the player does, ~ deals 7 damage to the player. »
+        if (effect.thenDamage) state.dealt += dealDamage(g, name, { kind: "player", id: victim }, effect.thenDamage, damageFrom);
+      }
+      break;
+    }
+    case "exileGraveyards":
+      for (const id of g.turnOrder) {
+        const p = g.players[id]!;
+        for (const cid of [...p.zones.graveyard]) moveCardTo(g, cid, "exile", "top");
+      }
+      log(g, null, "Tous les cimetières sont exilés.");
+      break;
+    case "exileGraveyard":
+      for (const p of whoOf(effect.who)) {
+        const n = p.zones.graveyard.length;
+        for (const cid of [...p.zones.graveyard]) moveCardTo(g, cid, "exile", "top");
+        log(g, null, `Le cimetière de ${p.name} est exilé (${plural(n, "carte")}).`);
+      }
+      break;
+    case "selfToLibraryBottom": {
+      if (source.zone === "stack" && !source.ability) {
+        const owner = g.players[source.ownerId]!;
+        moveCardTo(g, source.instanceId, "library", "bottom");
+        log(g, null, `${cardName(g, source)} va au fond de la bibliothèque de ${owner.name}.`);
+      }
+      break;
+    }
+    case "bounceOwnChoose": {
+      const c = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
+      if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) break;
+      const name = cardName(g, c);
+      moveCardTo(g, c.instanceId, "hand", "top");
+      log(g, null, `${caster.name} renvoie ${name} dans sa main.`);
+      break;
+    }
+    case "returnChoose": {
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
+      for (const id of chosen) {
+        const name = cardName(g, g.cards[id]!);
+        moveCardTo(g, id, "hand", "top");
+        log(g, null, `${caster.name} reprend ${name} de son cimetière.`);
+      }
+      if (chosen.length === 0 && effect.orDraw) {
+        drawCards(g, caster, 1);
+        log(g, null, `${caster.name} n'a rien à reprendre : il pioche une carte.`);
+      }
+      break;
+    }
+    case "regenerate": {
+      const src = self && self.zone === "battlefield" ? self : undefined;
+      if (!src) break;
+      src.regenerationShield = true;
+      log(g, null, `${cardName(g, src)} recevra un bouclier de régénération jusqu'à la fin du tour.`);
+      break;
+    }
+    case "sacrificeMany": {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer)) {
+        for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
+          const c = g.cards[id];
+          if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
+          const name = cardName(g, c);
+          sacrificePermanent(g, c);
+          log(g, null, `${p.name} sacrifie ${name}.`);
+        }
+      }
+      break;
+    }
+    case "defenderSacrifices": {
+      for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "battlefield") continue;
+        const name = cardName(g, c);
+        const who = g.players[c.controllerId]!.name;
+        sacrificePermanent(g, c);
+        log(g, null, `${who} sacrifie ${name}.`);
+      }
+      break;
+    }
+    case "counterTarget":
+    case "counterAll": {
+      // Collective Effort : « each creature target player controls » (la cible joueur choisie, encore légale).
+      const owner = effect.type === "counterAll" && effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
+      const list =
+        effect.type === "counterTarget"
+          ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield")
+          : effect.player !== undefined
+            ? owner
+              ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)
+              : []
+            : allMatching(effect.filter);
+      // Flame On! : « where X is … », lu maintenant.
+      const nCounters = effect.type === "counterTarget" && effect.x ? amountOf(effect.x) : amountOf(effect.count);
+      const got = list.filter((c) => addCounters(g, c, effect.kind, nCounters) > 0);
+      if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      break;
+    }
+    case "exileTargets": {
+      for (let i = effect.first; i < targets.length; i++) {
+        const c = legal[i] ? card(i) : undefined;
+        if (!c || c.zone !== "battlefield") continue;
+        const name = cardName(g, c);
+        const controllerId = c.controllerId;
+        moveCardTo(g, c.instanceId, "exile", "top");
+        log(g, null, `${name} est exilé(e).`);
+        if (effect.draw) drawCards(g, g.players[controllerId]!, 1);
+      }
+      break;
+    }
+    case "blinkSelf": {
+      if (!self || self.zone !== "battlefield") break;
+      const name = cardName(g, self);
+      const owner = self.ownerId;
+      moveCardTo(g, self.instanceId, "exile", "top");
+      const back = g.cards[self.instanceId];
+      if (back?.zone === "exile") moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId: owner });
+      log(g, null, `${name} est exilé(e) puis revient sur le champ de bataille.`);
+      break;
+    }
+    case "exileUntilTotalMv": {
+      state.exiledThisWay = [];
+      let total = 0;
+      while (total < effect.mv && caster.zones.library.length > 0) {
+        const c = moveCardTo(g, caster.zones.library[0]!, "exile", "top");
+        total += g.cardData[c.cardId]?.manaValue ?? 0;
+        state.exiledThisWay.push(c.instanceId);
+      }
+      log(g, null, `${caster.name} exile ${plural(state.exiledThisWay.length, "carte")} du dessus de sa bibliothèque (valeur de mana totale ${total}).`);
+      break;
+    }
+    case "exileGraveyardCard": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "graveyard") break;
+      moveCardTo(g, c.instanceId, "exile", "top");
+      log(g, null, `${caster.name} exile ${cardName(g, c)} de son cimetière (${sourceName}).`);
+      break;
+    }
+    case "exiledToHandUnlessCast": {
+      for (const id of state.exiledThisWay) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "exile" || c.castPermission?.toHandIfNotCast) continue;
+        moveCardTo(g, id, "hand", "top");
+        log(g, null, `${caster.name} met ${cardName(g, c)} dans sa main.`);
+      }
+      break;
+    }
+    case "returnSelfToBattlefield": {
+      if (!self || self.zone !== "graveyard") break;
+      const name = cardName(g, self);
+      const faceDown = effect.faceChoice && !!ability?.faceDown;
+      const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId, faceDown });
+      log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient du cimetière sur le champ de bataille.`);
+      void back;
+      break;
+    }
+    case "returnSelf": {
+      if (!self || self.zone !== "graveyard") break;
+      const name = cardName(g, self);
+      moveCardTo(g, self.instanceId, "hand", "top");
+      log(g, null, `${name} retourne du cimetière dans la main de ${g.players[self.ownerId]!.name}.`);
+      break;
+    }
+    case "sacrifice": {
+      const picked = source.choices?.[effects.indexOf(effect)]?.[0];
+      const chosenId = ability?.choice ?? picked;
+      const chosen = chosenId ? g.cards[chosenId] : undefined;
+      const valid = (c: CardInstance | undefined): c is CardInstance =>
+        !!c && c.zone === "battlefield" && c.controllerId === caster.id && matchesPermanent(g, c, effect.filter, caster.id) && !(effect.another && c.instanceId === ability?.sourceId);
+      if (!valid(chosen)) {
+        // Rust Elemental : « If you can't, tap ~ and you lose 4 life. »
+        if (effect.orElse && !caster.zones.battlefield.some((id) => valid(g.cards[id]))) applySpellEffects(g, source, effect.orElse, targets, legal);
+        break;
+      }
+      const name = cardName(g, chosen);
+      sacrificePermanent(g, chosen);
+      log(g, null, `${caster.name} sacrifie ${name}.`);
+      // Exploit : « quand ~ exploite une créature ».
+      if (ability && ability.text === "Exploit") emit(g, { type: "exploits", cardId: ability.sourceId });
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}
