@@ -996,6 +996,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, bargained)} (Bargain).`);
       sacrificePermanent(g, bargained);
     }
+    // Eldritch Evolution : la créature sacrifiée telle qu'elle était (dernières informations connues).
+    const sacrificedStats = sacrificed && isCreature(g, sacrificed) ? { ...creatureStats(g, sacrificed), manaValue: sacrificed.faceDown ? 0 : (g.cardData[sacrificed.cardId]?.manaValue ?? 0) } : undefined;
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
       sacrificePermanent(g, sacrificed);
@@ -1035,6 +1037,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (alternative) cast.alternative = true;
     if (evokeCost) cast.evoked = true;
     if (kickCost) cast.kicked = true;
+    if (sacrificedStats) cast.sacrificedStats = sacrificedStats;
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
@@ -3166,6 +3169,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
   let dealt = 0;
   // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
   let exiledThisWay: CardInstanceId[] = [];
+  // Finale of Devastation : la carte trouvée vient du cimetière (pas de mélange « if you search your library this way »).
+  let foundInGraveyard = false;
   const given = () =>
     Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.ownerId === caster.id && opponentsOf(g, caster.id).some((p) => p.id === c.controllerId)).length;
   let lost = 0;
@@ -3192,7 +3197,7 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if ("counters" in q) return self?.counters[q.counters] ?? 0;
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
         if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
-        if ("sacrificed" in q) return Math.max(0, ability?.sacrificedStats?.[q.sacrificed] ?? 0);
+        if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? source.sacrificedStats)?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
         if ("opponentsFewerCreatures" in q) {
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
@@ -3887,7 +3892,8 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (effect.to === "exile") exiledThisWay = [];
         for (const id of chosen) {
           const c = g.cards[id];
-          if (!c || c.zone !== "library") continue;
+          if (!c || (c.zone !== "library" && !(effect.alsoGraveyard && c.zone === "graveyard" && c.ownerId === finder.id))) continue;
+          if (c.zone === "graveyard") foundInGraveyard = true;
           const name = cardName(g, c);
           const owner = g.players[c.ownerId]!;
           if (source.searchedBy && c.ownerId === source.searchedBy && g.settings.enforceRules) {
@@ -3927,12 +3933,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
             }
           }
           const taken = effect.to === "graveyard" ? "met une carte de sa bibliothèque au cimetière" : effect.to === "exile" ? `exile une carte de la bibliothèque de ${owner.name} face cachée` : effect.reveal || effect.to === "battlefield" ? `prend ${name}` : "prend une carte";
-          log(g, null, `${effect.to === "exile" ? caster.name : owner.name} ${taken}${effect.to === "exile" || effect.to === "graveyard" ? "" : " dans sa bibliothèque"}.`);
+          log(g, null, `${effect.to === "exile" ? caster.name : owner.name} ${taken}${effect.to === "exile" || effect.to === "graveyard" ? "" : foundInGraveyard ? " dans son cimetière" : " dans sa bibliothèque"}.`);
         }
         if (chosen.length === 0) log(g, null, `${finder.name} ne prend aucune carte dans sa bibliothèque.`);
         break;
       }
       case "shuffle": {
+        if (effect.ifLibrarySearched && foundInGraveyard) break;
         const who = effect.who ? (whoOf(effect.who)[0] ?? caster) : caster;
         shuffleLibrary(g, who);
         log(g, null, `${who.name} mélange sa bibliothèque.`);
@@ -6310,7 +6317,12 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const self = card.ability ? g.cards[card.ability.sourceId] : undefined;
       const bound = mv
         ? resolveAmount(mv.amount, card.xValue ?? 0, 0, {
-            quantity: (q) => ("of" in q && q.of === "self" && self?.zone === "battlefield" ? Math.max(0, creatureStats(g, self)[q.stat]) : 0),
+            quantity: (q) =>
+              "of" in q && q.of === "self" && self?.zone === "battlefield"
+                ? Math.max(0, creatureStats(g, self)[q.stat])
+                : "sacrificed" in q
+                  ? Math.max(0, (card.ability?.sacrificedStats ?? card.sacrificedStats)?.[q.sacrificed] ?? 0)
+                  : 0,
           })
         : 0;
       const mvOk = (id: CardInstanceId) => {
@@ -6328,15 +6340,19 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const searcher = chooser;
       const hijacker = g.settings.enforceRules && !libraryOwner ? searchHijacker(g, searcher.id) : undefined;
       if (hijacker) chooser = g.players[hijacker]!;
-      options = (libraryOwner ?? searcher).zones.library.filter((id) => typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && (!effect.legendary || isLegendary(id)) && mvOk(id));
+      const colorOk = (id: CardInstanceId) => !effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c));
+      const fits = (id: CardInstanceId) => typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && (!effect.legendary || isLegendary(id)) && mvOk(id) && colorOk(id);
+      options = (libraryOwner ?? searcher).zones.library.filter(fits);
+      // Finale of Devastation : « Search your library and/or graveyard » (le cimetière du lanceur aussi).
+      if (effect.alsoGraveyard && !libraryOwner) options.push(...searcher.zones.graveyard.filter(fits));
       const what = [
-        effect.basic ? "terrain de base" : [effect.legendary ? "légendaire" : "", effect.types.join(", ")].filter(Boolean).join(" "),
+        effect.basic ? "terrain de base" : [effect.legendary ? "légendaire" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
         mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : "au plus"} ${bound}` : "",
       ]
         .filter(Boolean)
         .join(", ");
       const n = effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1);
-      label = `Choisis ${n > 1 ? `jusqu'à ${n} cartes` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
+      label = `Choisis ${n > 1 ? `jusqu'à ${n} cartes` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : effect.alsoGraveyard ? "ta bibliothèque ou ton cimetière" : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
       for (const id of options) addRevealed(g.cards[id]!, [chooser.id]);
       if (hijacker) card.searchedBy = searcher.id;
     } else {
@@ -6478,6 +6494,15 @@ function finishSpell(g: GameState, card: CardInstance): void {
     moveCardTo(g, card.instanceId, "exile", "top");
     log(g, null, `${name} est exilé(e).`);
     if (!copy && spellEffectsOf(g, card)?.paradigm) registerParadigm(g, card);
+    return;
+  }
+  // Green Sun's Zenith : « Shuffle ~ into its owner's library. » (une copie cesse simplement d'exister).
+  if (g.settings.enforceRules && !card.ability && !card.spellCopy && spellEffectsOf(g, card)?.shuffleSelf) {
+    const name = cardName(g, card);
+    const owner = g.players[card.ownerId]!;
+    moveCardTo(g, card.instanceId, "library", "top");
+    shuffleLibrary(g, owner);
+    log(g, null, `${name} est mélangé(e) dans la bibliothèque de ${owner.name}.`);
     return;
   }
   moveCardTo(g, card.instanceId, "graveyard", "top");
@@ -8945,7 +8970,7 @@ function tokenReplacement(g: GameState, playerId: PlayerId): TokenSpec | undefin
 }
 
 /** Pioche faite avant un choix (Growth Spiral : 1 ; Last March : la plus grande endurance parmi vos créatures). */
-function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x: number, sacrificedStats?: { power: number; toughness: number }): number {
+function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x: number, sacrificedStats?: { power: number; toughness: number; manaValue?: number }): number {
   const mine = () => controller.zones.battlefield.map((id) => g.cards[id]!);
   return resolveAmount(count, x, 0, {
     count: (filter) => mine().filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, controller.id)).length,

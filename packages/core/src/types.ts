@@ -386,6 +386,8 @@ export interface CardInstance {
   targets?: Target[];
   /** Valeur de X choisie au lancement. */
   xValue?: number;
+  /** Sort lancé en sacrifiant une créature pour son coût supplémentaire : ses caractéristiques juste avant (Eldritch Evolution). */
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Copie d'un sort sur la pile (Hatut Zeraze, Ancestral Communion) : elle n'a pas été lancée et disparaît hors de la pile. */
   spellCopy?: boolean;
   /** Copie dont le contrôleur peut encore changer les cibles (« You may choose new targets for the copy »). */
@@ -415,7 +417,7 @@ export interface StackAbility {
   /** Données de la carte de l'événement (Ashling copie l'Élémental sacrifié). */
   eventDataId?: string;
   /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
-  sacrificedStats?: { power: number; toughness: number };
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Créatures engagées pour piloter ce Véhicule (« Crew N »). */
   crewIds?: CardInstanceId[];
   eventFaceIndex?: number;

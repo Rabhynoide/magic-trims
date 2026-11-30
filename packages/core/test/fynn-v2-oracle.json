@@ -1,0 +1,274 @@
+[
+ {
+  "name": "Toski, Bearer of Secrets",
+  "typeLine": "Legendary Creature — Squirrel",
+  "manaCost": "{3}{G}",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Indestructible"
+  ],
+  "oracleText": "This spell can't be countered.\nIndestructible\nToski attacks each combat if able.\nWhenever a creature you control deals combat damage to a player, draw a card."
+ },
+ {
+  "name": "Saryth, the Viper's Fang",
+  "typeLine": "Legendary Creature — Human Warlock",
+  "manaCost": "{2}{G}",
+  "power": "3",
+  "toughness": "4",
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "Other tapped creatures you control have deathtouch.\nOther untapped creatures you control have hexproof.\n{1}, {T}: Untap another target creature or land you control."
+ },
+ {
+  "name": "Questing Beast",
+  "typeLine": "Legendary Creature — Beast",
+  "manaCost": "{2}{G}{G}",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Vigilance",
+   "Deathtouch",
+   "Haste"
+  ],
+  "oracleText": "Vigilance, deathtouch, haste\nQuesting Beast can't be blocked by creatures with power 2 or less.\nCombat damage that would be dealt by creatures you control can't be prevented.\nWhenever Questing Beast deals combat damage to an opponent, it deals that much damage to target planeswalker that player controls."
+ },
+ {
+  "name": "Elvish Spirit Guide",
+  "typeLine": "Creature — Elf Spirit",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "Exile this card from your hand: Add {G}."
+ },
+ {
+  "name": "Berserk",
+  "typeLine": "Instant",
+  "manaCost": "{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "Cast this spell only before the combat damage step.\nTarget creature gains trample and gets +X/+0 until end of turn, where X is its power. At the beginning of the next end step, destroy that creature if it attacked this turn."
+ },
+ {
+  "name": "Invigorate",
+  "typeLine": "Instant",
+  "manaCost": "{2}{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "If you control a Forest, rather than pay this spell's mana cost, you may have an opponent gain 3 life.\nTarget creature gets +4/+4 until end of turn."
+ },
+ {
+  "name": "Vines of Vastwood",
+  "typeLine": "Instant",
+  "manaCost": "{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Kicker"
+  ],
+  "oracleText": "Kicker {G} (You may pay an additional {G} as you cast this spell.)\nTarget creature can't be the target of spells or abilities your opponents control this turn. If this spell was kicked, that creature gets +4/+4 until end of turn."
+ },
+ {
+  "name": "Force of Vigor",
+  "typeLine": "Instant",
+  "manaCost": "{2}{G}{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.\nDestroy up to two target artifacts and/or enchantments."
+ },
+ {
+  "name": "Worldly Tutor",
+  "typeLine": "Instant",
+  "manaCost": "{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "Search your library for a creature card, reveal it, then shuffle and put the card on top."
+ },
+ {
+  "name": "Triumph of the Hordes",
+  "typeLine": "Sorcery",
+  "manaCost": "{2}{G}{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "Until end of turn, creatures you control get +1/+1 and gain trample and infect. (Creatures with infect deal damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)"
+ },
+ {
+  "name": "Green Sun's Zenith",
+  "typeLine": "Sorcery",
+  "manaCost": "{X}{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun's Zenith into its owner's library."
+ },
+ {
+  "name": "Finale of Devastation",
+  "typeLine": "Sorcery",
+  "manaCost": "{X}{G}{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn."
+ },
+ {
+  "name": "Natural Order",
+  "typeLine": "Sorcery",
+  "manaCost": "{2}{G}{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "As an additional cost to cast this spell, sacrifice a green creature.\nSearch your library for a green creature card, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Eldritch Evolution",
+  "typeLine": "Sorcery",
+  "manaCost": "{1}{G}{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "As an additional cost to cast this spell, sacrifice a creature.\nSearch your library for a creature card with mana value X or less, where X is 2 plus the sacrificed creature's mana value. Put that card onto the battlefield, then shuffle. Exile Eldritch Evolution."
+ },
+ {
+  "name": "Scale Up",
+  "typeLine": "Sorcery",
+  "manaCost": "{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Overload"
+  ],
+  "oracleText": "Until end of turn, target creature you control becomes a green Wurm with base power and toughness 6/4.\nOverload {4}{G}{G} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")"
+ },
+ {
+  "name": "Rishkar's Expertise",
+  "typeLine": "Sorcery",
+  "manaCost": "{4}{G}{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "Draw cards equal to the greatest power among creatures you control.\nYou may cast a spell with mana value 5 or less from your hand without paying its mana cost."
+ },
+ {
+  "name": "Grafted Exoskeleton",
+  "typeLine": "Artifact — Equipment",
+  "manaCost": "{4}",
+  "power": null,
+  "toughness": null,
+  "colors": [],
+  "keywords": [
+   "Equip"
+  ],
+  "oracleText": "Equipped creature gets +2/+2 and has infect. (It deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhenever this Equipment becomes unattached from a permanent, sacrifice that permanent.\nEquip {2}"
+ },
+ {
+  "name": "Rancor",
+  "typeLine": "Enchantment — Aura",
+  "manaCost": "{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Enchant"
+  ],
+  "oracleText": "Enchant creature\nEnchanted creature gets +2/+0 and has trample.\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner's hand."
+ },
+ {
+  "name": "Bow of Nylea",
+  "typeLine": "Legendary Enchantment Artifact",
+  "manaCost": "{1}{G}{G}",
+  "power": null,
+  "toughness": null,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "oracleText": "Attacking creatures you control have deathtouch.\n{1}{G}, {T}: Choose one —\n• Put a +1/+1 counter on target creature.\n• Bow of Nylea deals 2 damage to target creature with flying.\n• You gain 3 life.\n• Put up to four target cards from your graveyard on the bottom of your library in any order."
+ },
+ {
+  "name": "Inkmoth Nexus",
+  "typeLine": "Land",
+  "manaCost": "",
+  "power": null,
+  "toughness": null,
+  "colors": [],
+  "keywords": [],
+  "oracleText": "{T}: Add {C}.\n{1}: This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn. It's still a land. (It deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)"
+ },
+ {
+  "name": "Pendelhaven",
+  "typeLine": "Legendary Land",
+  "manaCost": "",
+  "power": null,
+  "toughness": null,
+  "colors": [],
+  "keywords": [],
+  "oracleText": "{T}: Add {G}.\n{T}: Target 1/1 creature gets +1/+2 until end of turn."
+ },
+ {
+  "name": "Boseiju, Who Endures",
+  "typeLine": "Legendary Land",
+  "manaCost": "",
+  "power": null,
+  "toughness": null,
+  "colors": [],
+  "keywords": [
+   "Channel"
+  ],
+  "oracleText": "{T}: Add {G}.\nChannel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control."
+ }
+]

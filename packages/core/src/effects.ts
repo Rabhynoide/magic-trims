@@ -155,6 +155,8 @@ export interface PermanentFilter {
   orVehicle?: boolean;
   /** « nonblack » : aucune de ces couleurs. */
   notColors?: string[];
+  /** « green creature » (Natural Order) : au moins une de ces couleurs. */
+  colors?: string[];
   /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
   minManaValue?: number;
   maxManaValue?: number;
@@ -202,7 +204,8 @@ export type Amount =
   /** « for each creature you control » ; `all` : « for each creature on the battlefield » (tous les joueurs). */
   | { perPermanent: PermanentFilter; all?: boolean; times?: number; negative?: boolean }
   /** « equal to its power », « equal to the greatest toughness among creatures you control »… */
-  | { q: Quantity; times?: number; negative?: boolean };
+  /** `plus` : Eldritch Evolution, « 2 plus the sacrificed creature's mana value ». */
+  | { q: Quantity; times?: number; negative?: boolean; plus?: number };
 
 /**
  * Une quantité lue sur le jeu à la résolution : la force ou l'endurance d'une
@@ -219,8 +222,8 @@ export type Quantity =
   /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
   | { opponentsFewerCreatures: true }
   | { greatest: "power" | "toughness"; filter: PermanentFilter }
-  /** Greater Good : « the sacrificed creature's power » (la créature sacrifiée pour le coût). */
-  | { sacrificed: "power" | "toughness" }
+  /** Greater Good : « the sacrificed creature's power » (la créature sacrifiée pour le coût) ; Eldritch Evolution : sa valeur de mana. */
+  | { sacrificed: "power" | "toughness" | "manaValue" }
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
   | { counters: string }
   /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
@@ -648,9 +651,12 @@ type EffectBase =
    * `to` : où va la carte trouvée. `libraryTop` : Vampiric Tutor, « then shuffle and put that card on top » (le mélange est compris) ;
    * `graveyard` : Entomb ; `exile` : Beseech the Mirror / Praetor's Grasp (face cachée : seul le lanceur la voit, `exiledThisWay`).
    * `libraryOf` : la bibliothèque d'un joueur ciblé (Praetor's Grasp : « Search target opponent's library »).
+   * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
+   * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
    */
-  | { type: "search"; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount }; untapIfLands?: number }
-  | { type: "shuffle"; who?: Who }
+  | { type: "search"; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le"; amount: Amount }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean }
+  /** `ifLibrarySearched` : Finale of Devastation, « If you search your library this way, shuffle » (pas de mélange si la carte vient du cimetière). */
+  | { type: "shuffle"; who?: Who; ifLibrarySearched?: boolean }
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who }
   /** « You choose a creature or planeswalker card from it. That player discards that card. » */
@@ -799,6 +805,8 @@ export interface SpellEffects {
   paradigm?: boolean;
   /** « Exile ~. » : le sort va en exil et non au cimetière en se résolvant. */
   exileSelf?: boolean;
+  /** Green Sun's Zenith : « Shuffle ~ into its owner's library. » (le sort va dans la bibliothèque, mélangée, en se résolvant). */
+  shuffleSelf?: boolean;
   /** Phrases que le moteur ne sait pas appliquer. */
   unknown: string[];
 }
@@ -1050,8 +1058,12 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
         (filter.alsoTypes ??= []).push(base);
         continue;
       }
-      // Snuff Out : « nonblack creature » (une couleur exclue).
-      if (mod.startsWith("non") && COLORS[mod.slice(3)] && CARD_TYPES.includes(base)) {
+      // Natural Order : « green creature » (une couleur exigée).
+      if (COLORS[mod] && CARD_TYPES.includes(base)) {
+        (filter.colors ??= []).push(COLORS[mod]!);
+        w = base;
+      } else if (mod.startsWith("non") && COLORS[mod.slice(3)] && CARD_TYPES.includes(base)) {
+        // Snuff Out : « nonblack creature » (une couleur exclue).
         (filter.notColors ??= []).push(COLORS[mod.slice(3)]!);
         w = base;
       } else {
@@ -1092,8 +1104,10 @@ export function permanentLabel(f: PermanentFilter): string {
     legendary: "légendaire",
     vehicle: "Véhicule",
   };
+  const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
   let label = f.subtype ? (f.types.includes("creature") ? `créature ${f.subtype}` : f.subtype) : f.types.length > 0 ? f.types.map((t) => labels[t]).join(" ou ") : "permanent";
   if (f.alsoTypes?.length) label += ` ${f.alsoTypes.map((t) => labels[t]).join(" ")}`;
+  if (f.colors?.length) label += ` ${f.colors.map((c) => colorNames[c] ?? c).join(" ou ")}`;
   if (f.anySubtype?.length) label += ` ${f.anySubtype.join(", ").replace(/, ([^,]+)$/, " ou $1")}`;
   if (f.legendary) label += " légendaire";
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
@@ -1424,16 +1438,21 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   // « Creatures you control gain lifelink until end of turn », « Permanents you control gain hexproof and indestructible… »,
   // « Legendary creatures you control get +1/+0 and gain indestructible… ».
-  if ((m = /^(other )?(.+?) you control (?:get ([+-]\d+)\/([+-]\d+)(?: and gain (.+?))?|gain (.+?)) until (end of turn|your next turn)$/i.exec(s)) && !/\btarget\b/i.test(m[2]!)) {
+  // Triumph of the Hordes : « Until end of turn, creatures you control get +1/+1 and gain trample and infect. » (même sens, durée en tête).
+  // Finale of Devastation : « creatures you control get +X/+X and gain haste until end of turn » (X du sort).
+  const leading = /^until end of turn, ((?:other )?.+? you control (?:get|gain) .+)$/i.exec(s);
+  const grantText = leading && !/ until /i.test(leading[1]!) ? `${leading[1]!} until end of turn` : s;
+  if ((m = /^(other )?(.+?) you control (?:get ([+-](?:\d+|X))\/([+-](?:\d+|X))(?: and gain (.+?))?|gain (.+?)) until (end of turn|your next turn)$/i.exec(grantText)) && !/\btarget\b/i.test(m[2]!)) {
     const filter = parsePermanentFilter(`${m[2]!} you control`);
     const keywords = keywordList(m[5] ?? m[6] ?? "");
+    const pt = (v: string): number | "X" | "-X" => (/x$/i.test(v) ? (v.startsWith("-") ? "-X" : "X") : parseInt(v, 10));
     if (filter && keywords.every((k) => KEYWORD_HELP[k]) && (!m[3] || filter.types.includes("creature"))) {
       return [
         {
           type: "grantAll",
           filter,
           keywords,
-          ...(m[3] ? { power: parseInt(m[3], 10), toughness: parseInt(m[4]!, 10) } : {}),
+          ...(m[3] ? { power: pt(m[3]), toughness: pt(m[4]!) } : {}),
           ...(m[1] ? { others: true } : {}),
           ...(/next turn/i.test(m[7]!) ? { untilNextTurn: true } : {}),
         },
@@ -1555,6 +1574,10 @@ function quantityOf(text: string, lastTarget: number): Amount | null {
   }
   if (/^your devotion to that color$/i.test(t)) return { q: { devotionToChosen: true } };
   if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };
+  // Eldritch Evolution : « 2 plus the sacrificed creature's mana value ».
+  if ((m = /^(\w+) plus the sacrificed creature's mana value$/i.exec(t)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
+    return { q: { sacrificed: "manaValue" }, plus: amount(m[1]!) as number };
+  }
   if ((m = /^the greatest (power|toughness) among (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[2]!.replace(/ on the battlefield$/i, ""));
     return filter ? { q: { greatest: m[1]!.toLowerCase() as "power" | "toughness", filter } } : null;
@@ -1944,6 +1967,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
   let pendingNoCounters: { from: number; kind: string } | null = null;
+  let pendingXAtLeast: { from: number; n: number } | null = null;
   let pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null = null;
   const flushIf = () => {
     if (pendingTargetIs) for (const e of result.effects.slice(pendingTargetIs.from)) e.ifTargetIs = pendingTargetIs.cond;
@@ -1952,6 +1976,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (pendingMainPhase !== null) for (const e of result.effects.slice(pendingMainPhase)) e.ifMainPhase = true;
     if (pendingNoCounters) for (const e of result.effects.slice(pendingNoCounters.from)) e.ifSelfNoCounters = pendingNoCounters.kind;
     pendingNoCounters = null;
+    if (pendingXAtLeast) for (const e of result.effects.slice(pendingXAtLeast.from)) e.ifXAtLeast = pendingXAtLeast.n;
+    pendingXAtLeast = null;
     pendingIf = null;
     pendingMainPhase = null;
   };
@@ -2047,6 +2073,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
     if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
       pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() } };
+      s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    }
+    // Finale of Devastation : « If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn. »
+    if ((m = /^if X is (\d+) or more, (?!destroy |those )(.+)$/i.exec(s))) {
+      pendingXAtLeast = { from: result.effects.length, n: parseInt(m[1]!, 10) };
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
@@ -2163,9 +2194,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Vampiric Tutor, Imperial Seal : « Search your library for a card, then shuffle and put that card on top. »
-    if (/^search your library for a card$/i.test(s) && /^shuffle and put that card on top\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
-      result.effects.push({ type: "search", types: [], to: "libraryTop", reveal: false });
-      followUps.push(/^shuffle and put that card on top$/i);
+    // Worldly Tutor : « Search your library for a creature card, reveal it, then shuffle and put the card on top. »
+    if (
+      (m = /^search your library for an? ((?:land|creature|artifact|enchantment|instant|sorcery|planeswalker) )?card(, reveal it)?$/i.exec(s)) &&
+      /^shuffle and put (?:that|the) card on top\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      result.effects.push({ type: "search", types: m[1] ? [m[1].trim().toLowerCase()] : [], to: "libraryTop", reveal: !!m[2] });
+      followUps.push(/^shuffle and put (?:that|the) card on top$/i);
       continue;
     }
     // Entomb : « Search your library for a card, put that card into your graveyard, then shuffle. »
@@ -2192,25 +2227,64 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "playExiledFree", lands: true, paid: true });
       continue;
     }
-    if ((m = /^search your library for an? ((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker) )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
-      const types = (m[1] ?? "").trim().toLowerCase().replace(/^basic /, "").split(" ").filter(Boolean);
-      result.effects.push({ type: "search", types, to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2], ...(/^basic /i.test(m[1] ?? "") ? { basic: true } : {}) });
+    // Natural Order : « Search your library for a green creature card, put it onto the battlefield ».
+    if ((m = /^search your library for an? (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker) )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+      const types = (m[2] ?? "").trim().toLowerCase().replace(/^basic /, "").split(" ").filter(Boolean);
+      result.effects.push({
+        type: "search",
+        types,
+        to: /hand/i.test(m[4]!) ? "hand" : "battlefield",
+        reveal: !!m[3],
+        ...(/^basic /i.test(m[2] ?? "") ? { basic: true } : {}),
+        ...(m[1] ? { colors: [COLORS[m[1].toLowerCase()]!] } : {}),
+      });
+      continue;
+    }
+    // Eldritch Evolution : « Search your library for a creature card with mana value X or less, where X is 2 plus the sacrificed creature's mana value. Put that card onto the battlefield, then shuffle. »
+    if (
+      (m = /^search your library for an? (creature|artifact|enchantment|permanent) card with mana value X or less, where X is (.+)$/i.exec(s)) &&
+      /^put that card (onto the battlefield|into your hand)\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      const q = quantityOf(m[2]!, -1);
+      if (q && typeof q === "object") {
+        const to = /hand/i.test(sentences[sentences.indexOf(sentence) + 1]!) ? "hand" : "battlefield";
+        result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to, reveal: to === "hand", mv: { cmp: "le", amount: q } });
+        followUps.push(/^put that card (?:onto the battlefield|into your hand)$/i);
+        continue;
+      }
+    }
+    // Finale of Devastation : « Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. »
+    if ((m = /^search your library and\/or graveyard for an? (creature|artifact|enchantment|permanent) card with mana value (\w+) or less and put it (onto the battlefield|into your hand)$/i.exec(s))) {
+      const q = amount(m[2]!);
+      if (!(typeof q === "number" && Number.isNaN(q))) {
+        result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: true, alsoGraveyard: true, mv: { cmp: "le", amount: q } });
+        continue;
+      }
+    }
+    if (/^if you search your library this way, shuffle$/i.test(s) && result.effects.at(-1)?.type === "search") {
+      result.effects.push({ type: "shuffle", ifLibrarySearched: true });
+      continue;
+    }
+    // Green Sun's Zenith : « Shuffle ~ into its owner's library. »
+    if (/^shuffle ~ into its owner's library$/i.test(s) && result.effects.length > 0) {
+      result.shuffleSelf = true;
       continue;
     }
     // Tuteurs filtrés : « Search your library for a legendary permanent card with mana value less than ~'s power, put that card onto the battlefield » (Sisay).
     if (
-      (m = /^search your library for an? (legendary )?((?:(?:nonland|land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or | )?)+) card with mana value (less than (?:or equal to )?(.+?)|(\w+) or less)(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))
+      (m = /^search your library for an? (legendary )?(?:(white|blue|black|red|green) )?((?:(?:nonland|land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or | )?)+) card with mana value (less than (?:or equal to )?(.+?)|(\w+) or less)(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))
     ) {
-      const le = !!m[5] || /or equal to/i.test(m[3]!);
-      const q = m[5] ? amount(m[5]) : (/^\w+$/.test(m[4]!) ? amount(m[4]!) : quantityOf(m[4]!, -1));
-      const types = m[2]!.toLowerCase().split(/ or | /).filter(Boolean);
+      const le = !!m[6] || /or equal to/i.test(m[4]!);
+      const q = m[6] ? amount(m[6]) : (/^\w+$/.test(m[5]!) ? amount(m[5]!) : quantityOf(m[5]!, -1));
+      const types = m[3]!.toLowerCase().split(/ or | /).filter(Boolean);
       if (q !== null && !(typeof q === "number" && Number.isNaN(q))) {
         result.effects.push({
           type: "search",
           types,
-          to: /hand/i.test(m[7]!) ? "hand" : "battlefield",
-          reveal: !!m[6],
+          to: /hand/i.test(m[8]!) ? "hand" : "battlefield",
+          reveal: !!m[7],
           ...(m[1] ? { legendary: true } : {}),
+          ...(m[2] ? { colors: [COLORS[m[2].toLowerCase()]!] } : {}),
           mv: { cmp: le ? "le" : "lt", amount: q },
         });
         continue;
@@ -3365,6 +3439,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.state === "attackingOrBlocking" && !facts.attacking && !facts.blocking) return false;
   if (filter.maxTotalPT !== undefined && (facts.power ?? 0) + (facts.toughness ?? 0) > filter.maxTotalPT) return false;
   if (filter.notColors?.some((c) => facts.colors?.includes(c))) return false;
+  if (filter.colors && !filter.colors.some((c) => facts.colors?.includes(c))) return false;
   if (filter.minPower !== undefined && (facts.power ?? 0) < filter.minPower) return false;
   if (filter.maxPower !== undefined && (facts.power ?? 0) > filter.maxPower) return false;
   if (filter.minToughness !== undefined && (facts.toughness ?? 0) < filter.minToughness) return false;
@@ -3582,7 +3657,7 @@ export function resolveAmount(
   } = {},
 ): number {
   if (typeof a === "object") {
-    const v = "q" in a ? (context.quantity?.(a.q) ?? 0) * (a.times ?? 1) : (context.count?.(a.perPermanent, !!a.all) ?? 0) * (a.times ?? 1);
+    const v = "q" in a ? (context.quantity?.(a.q) ?? 0) * (a.times ?? 1) + (a.plus ?? 0) : (context.count?.(a.perPermanent, !!a.all) ?? 0) * (a.times ?? 1);
     return a.negative ? -v : v;
   }
   if (a === "dealt") return context.dealt ?? 0;
