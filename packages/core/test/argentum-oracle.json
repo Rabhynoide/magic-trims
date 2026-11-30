@@ -1,0 +1,187 @@
+[
+  {
+    "name": "Cached Defenses",
+    "typeLine": "Sorcery",
+    "oracleText": "Bolster 3. (Choose a creature with the least toughness among creatures you control and put three +1/+1 counters on it.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Bolster"
+    ]
+  },
+  {
+    "name": "Dusyut Earthcarver",
+    "typeLine": "Creature — Elephant Druid",
+    "oracleText": "Reach\nWhen this creature enters, it endures 3. (Put three +1/+1 counters on it or create a 3/3 white Spirit creature token.)",
+    "manaCost": "{5}{G}",
+    "manaValue": 6.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Reach",
+      "Endure"
+    ]
+  },
+  {
+    "name": "Expedition Raptor",
+    "typeLine": "Creature — Bird",
+    "oracleText": "Flying\nWhen this creature enters, support 2. (Put a +1/+1 counter on each of up to two other target creatures.)",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Support"
+    ]
+  },
+  {
+    "name": "Eyetwitch",
+    "typeLine": "Creature — Eye Bat",
+    "oracleText": "Flying\nWhen this creature dies, learn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)",
+    "manaCost": "{B}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Flying",
+      "Learn"
+    ]
+  },
+  {
+    "name": "Field Trip",
+    "typeLine": "Sorcery",
+    "oracleText": "Search your library for a basic Forest card, put that card onto the battlefield tapped, then shuffle.\nLearn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Learn"
+    ]
+  },
+  {
+    "name": "Magister Sphinx",
+    "typeLine": "Artifact Creature — Sphinx",
+    "oracleText": "Flying\nWhen this creature enters, target player's life total becomes 10.",
+    "manaCost": "{4}{W}{U}{B}",
+    "manaValue": 7.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "B",
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
+    "name": "Profane Transfusion",
+    "typeLine": "Sorcery",
+    "oracleText": "Two target players exchange life totals. You create an X/X colorless Horror artifact creature token, where X is the difference between those players' life totals.",
+    "manaCost": "{6}{B}{B}{B}",
+    "manaValue": 9.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Rootborn Defenses",
+    "typeLine": "Instant",
+    "oracleText": "Populate. Creatures you control gain indestructible until end of turn. (To populate, create a token that's a copy of a creature token you control.)",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Populate"
+    ]
+  },
+  {
+    "name": "Temperamental Oozewagg",
+    "typeLine": "Creature — Ooze Brushwagg",
+    "oracleText": "{2}{G}: Adapt 2. (If this creature has no +1/+1 counters on it, put two +1/+1 counters on it.)\nModified creatures you control have trample. (Equipment, Auras you control, and counters are modifications.)",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Adapt"
+    ]
+  },
+  {
+    "name": "Thraben Inspector",
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "When this creature enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")",
+    "manaCost": "{W}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Investigate"
+    ]
+  },
+  {
+    "name": "Tireless Tracker",
+    "typeLine": "Creature — Human Scout",
+    "oracleText": "Landfall — Whenever a land you control enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhenever you sacrifice a Clue, put a +1/+1 counter on this creature.",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Investigate",
+      "Landfall"
+    ]
+  },
+  {
+    "name": "Zegana, Utopian Speaker",
+    "typeLine": "Legendary Creature — Merfolk Wizard",
+    "oracleText": "When Zegana enters, if you control another creature with a +1/+1 counter on it, draw a card.\n{4}{G}{U}: Adapt 4. (If this creature has no +1/+1 counters on it, put four +1/+1 counters on it.)\nEach creature you control with a +1/+1 counter on it has trample.",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "keywords": [
+      "Adapt"
+    ]
+  }
+]

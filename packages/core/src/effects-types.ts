@@ -277,7 +277,8 @@ type EffectBase =
   /** Cavalier of Gales : mettre N cartes de sa main sur le dessus de sa bibliothèque. */
   /** « discard three cards » : les cartes de sa main sont choisies à la résolution. */
   /** `unlessType` : « discard two cards unless you discard an artifact card » (Tezzeret) : une seule carte de ce type suffit. */
-  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number }
+  /** `optional` : « you may discard a card » lu comme action (apprendre, 701.48 : sans réserve en Commander, on peut défausser puis piocher, ou ne rien faire). */
+  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   | { type: "handToTop"; count: number; drawFirst?: number }
@@ -413,6 +414,20 @@ type EffectBase =
   | { type: "otherChosenLoses" }
   /** Amass (701.47) : « amass Orcs 1 » (Orcish Bowmasters) : une Armée reçoit N marqueurs +1/+1 et devient du sous-type donné. */
   | { type: "amass"; subtype: string; count: number }
+  /** Enquêter (701.16) : créer un jeton Indice, autant de fois que `count` (Tireless Tracker, « investigate twice ») ; `who` : le joueur qui enquête (« its controller investigates »). */
+  | { type: "investigate"; count: Amount; who?: Who }
+  /** Peupler (701.30) : créer un jeton copie d'un jeton de créature que l'on contrôle, choisi à la résolution (Rootborn Defenses). */
+  | { type: "populate" }
+  /** Renforcer N (701.39) : N marqueurs +1/+1 sur la créature d'endurance la plus faible que l'on contrôle (choix en cas d'égalité) (Cached Defenses). */
+  | { type: "bolster"; count: Amount }
+  /** Adapter N (701.46) : N marqueurs +1/+1 sur la source si elle n'a aucun marqueur +1/+1 (Zegana, Utopian Speaker). */
+  | { type: "adapt"; count: number }
+  /** Endurer N (701.63) : N marqueurs +1/+1 sur le permanent, ou un jeton Esprit blanc N/N (choix ; jeton seulement s'il n'est plus sur le champ de bataille). `who` : « ~ » (la source) ou « it » (la carte de l'événement). */
+  | { type: "endure"; count: Amount; on: "self" | "event" }
+  /** Échanger les totaux de vie (701.12, 119.7) : deux joueurs (Soul Conduit, « two target players exchange life totals ») ; `a`/`b` : index de cible, `you` pour le contrôleur. */
+  | { type: "exchangeLife"; a: number | "you"; b: number }
+  /** Le total de vie devient N (119.5 : gain ou perte de la différence) : Blessed Wind, « target player's life total becomes 20 ». */
+  | { type: "setLife"; who: Who; value: Amount }
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
   | { type: "manaAny"; count: number | "greatestPower" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */

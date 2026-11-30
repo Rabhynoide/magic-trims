@@ -74,6 +74,35 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "exchangeLife": {
+      // 119.7 : chaque joueur gagne ou perd la différence ; si l'un ne peut pas changer de total, l'échange n'a pas lieu (701.12b).
+      const ta = effect.a === "you" ? caster : legal[effect.a] && targets[effect.a]?.kind === "player" ? g.players[(targets[effect.a] as { id: string }).id] : undefined;
+      const tb = legal[effect.b] && targets[effect.b]?.kind === "player" ? g.players[(targets[effect.b] as { id: string }).id] : undefined;
+      if (!ta || !tb || ta.id === tb.id || ta.hasConceded || tb.hasConceded) break;
+      const la = ta.life;
+      const lb = tb.life;
+      if (la === lb) break;
+      const da = changeLife(g, ta.id, lb - la);
+      if (da !== lb - la) {
+        // Le total de A n'a pas pu changer en entier : on annule pour ne faire aucun échange partiel.
+        changeLife(g, ta.id, -da);
+        log(g, null, `${ta.name} et ${tb.name} ne peuvent pas échanger leurs totaux de vie.`);
+        break;
+      }
+      changeLife(g, tb.id, la - lb);
+      log(g, null, `${ta.name} et ${tb.name} échangent leurs totaux de vie (${lb} et ${la}).`);
+      break;
+    }
+    case "setLife": {
+      // 119.5 : le joueur gagne ou perd la différence.
+      const value = amountOf(effect.value);
+      for (const p of whoOf(effect.who)) {
+        if (p.hasConceded || p.life === value) continue;
+        changeLife(g, p.id, value - p.life);
+        log(g, null, `Le total de vie de ${p.name} devient ${value}.`);
+      }
+      break;
+    }
     case "coinFlipDamage": {
       const r = nextRandom(g.rngState);
       g.rngState = r.state;

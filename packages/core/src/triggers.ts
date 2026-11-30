@@ -36,6 +36,8 @@ export type TriggerEvent =
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
+  /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
+  | { type: "investigated"; playerId: PlayerId }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
   /** Des blessures sont infligées à un joueur (toute source, combat compris) : Sower of Discord. */
@@ -147,6 +149,8 @@ export type TriggerCondition =
   | { on: "cycled"; whose: Whose; self: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
+  /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
+  | { on: "investigated"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
@@ -542,6 +546,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
   // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
+  if ((m = /^(you|a player|an opponent) investigates?$/i.exec(t))) return { on: "investigated", whose: whose(m[1]!)! };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };

@@ -171,6 +171,21 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "populate": {
+      // 701.30a : un jeton copie d'un jeton de créature que l'on contrôle (choisi à la résolution).
+      const [id] = source.choices?.[c.effects.indexOf(effect)] ?? [];
+      const tok = id ? g.cards[id] : undefined;
+      if (!tok || tok.zone !== "battlefield" || !tok.isToken || tok.controllerId !== caster.id) break;
+      const values = copiable(g, tok);
+      const instance = newInstance(g, values.dataId, caster.id, "battlefield");
+      instance.faceIndex = values.faceIndex;
+      instance.isToken = true;
+      instance.summoningSick = true;
+      caster.zones.battlefield.push(instance.instanceId);
+      emitEnters(g, instance);
+      log(g, null, `${caster.name} peuple : un jeton copie de ${cardName(g, tok)}.`);
+      break;
+    }
     case "copyToken": {
       const t = targets[effect.player];
       const self3 = ability ? g.cards[ability.sourceId] : undefined;

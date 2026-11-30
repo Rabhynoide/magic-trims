@@ -3559,6 +3559,14 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       const options = [...controller.zones.hand];
       const typed = effect.unlessType ? options.filter((id) => new RegExp(`\\b${effect.unlessType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")) : [];
+      if (effect.optional) {
+        if (options.length === 0) {
+          card.choices = { ...(card.choices ?? {}), [index]: [] };
+          continue;
+        }
+        card.cardChoice = { index, options, min: 0, max: Math.min(effect.count, options.length), label: `Tu peux défausser ${plural(effect.count, "carte")}${effect.thenDraw ? ` pour piocher ${plural(effect.thenDraw, "carte")}` : ""} (apprendre)` };
+        return true;
+      }
       if (options.length <= effect.count && typed.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
@@ -3950,6 +3958,38 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options: [card.instanceId], min: 0, max: 1, label: `Lancer ${data.name} sans payer son coût de mana ? (sinon elle va dans ta main)`, confirm: true };
+      return true;
+    }
+    // Peupler (701.30) : le jeton de créature à copier.
+    if (effect.type === "populate") {
+      const options = controller.zones.battlefield.filter((id) => g.cards[id]!.isToken && isCreature(g, g.cards[id]!));
+      if (options.length < 2) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: "Choisis le jeton de créature à copier (peupler)" };
+      return true;
+    }
+    // Renforcer (701.39) : en cas d'égalité d'endurance, le joueur choisit la créature.
+    if (effect.type === "bolster") {
+      const creatures = controller.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!));
+      const least = Math.min(...creatures.map((id) => creatureStats(g, g.cards[id]!).toughness));
+      const options = creatures.filter((id) => creatureStats(g, g.cards[id]!).toughness === least);
+      if (options.length < 2) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis la créature d'endurance la plus faible qui reçoit les marqueurs (renforcer)` };
+      return true;
+    }
+    // Endurer (701.63) : marqueurs sur le permanent (s'il est encore là) ou jeton Esprit.
+    if (effect.type === "endure") {
+      const on = effect.on === "self" ? (card.ability ? g.cards[card.ability.sourceId] : card) : card.ability?.eventCardId ? g.cards[card.ability.eventCardId] : undefined;
+      if (!on || on.zone !== "battlefield") {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options: [on.instanceId], min: 0, max: 1, label: `Mettre les marqueurs +1/+1 sur ${cardName(g, on)} ? (sinon, un jeton Esprit blanc)`, confirm: true };
       return true;
     }
     // Amass : s'il y a plusieurs Armées, on choisit laquelle reçoit les marqueurs.

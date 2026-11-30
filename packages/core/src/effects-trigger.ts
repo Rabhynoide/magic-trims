@@ -16,6 +16,45 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   let m: RegExpExecArray | null;
   // Prolifération (701.27).
   if (/^proliferate$/i.test(s)) return [{ type: "proliferate" }];
+  // Enquêter (701.16) : « Investigate. », « investigate twice », « its controller investigates », « investigate that many times » (Piper Wright).
+  if ((m = /^(?:then )?(?:(you|its controller|that player|they) )?investigates?(?: (once|twice|three times|(\w+) times|that many times))?$/i.exec(s))) {
+    const times = (m[2] ?? "once").toLowerCase();
+    const count: Amount = times === "once" ? 1 : times === "twice" ? 2 : times === "three times" ? 3 : times === "that many times" ? "event" : amount(m[3]!);
+    const w = m[1]?.toLowerCase();
+    if (w === "its controller" && lastTarget() < 0) return null;
+    const who: Who | undefined = w === "its controller" ? { controllerOf: lastTarget() } : w === "that player" || w === "they" ? "event" : undefined;
+    if (typeof count === "number" && Number.isNaN(count)) return null;
+    return [{ type: "investigate", count, ...(who ? { who } : {}) }];
+  }
+  // Peupler (701.30) : Rootborn Defenses.
+  if (/^(?:then )?populate$/i.test(s)) return [{ type: "populate" }];
+  // Renforcer N (701.39) : Cached Defenses.
+  if ((m = new RegExp(`^(?:then )?bolster ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "bolster", count: amount(m[1]!) }];
+  // Soutenir N (701.40) : « Put a +1/+1 counter on each of up to N other target creatures » (Expedition Raptor) ; pour un sort, « other » ne change rien (la source est sur la pile).
+  if ((m = new RegExp(`^support ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    const n = amount(m[1]!) as number;
+    const filter = parsePermanentFilter("creature");
+    if (filter) return Array.from({ length: n }, () => ({ type: "counterTarget" as const, target: target({ label: "autre créature", permanent: filter, another: true, upTo: true, distinct: true }), kind: "+1/+1", count: 1 }));
+  }
+  // Adapter N (701.46) : Zegana, Utopian Speaker.
+  if ((m = /^(?:then )?adapt (\d+)$/i.exec(s))) return [{ type: "adapt", count: parseInt(m[1]!, 10) }];
+  // Endurer N (701.63) : « ~ endures 2 », « it endures 1 » (Warden of the Grove : le permanent de l'événement).
+  if ((m = new RegExp(`^(?:and )?(~|it|that creature) endures ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    return [{ type: "endure", count: amount(m[2]!), on: m[1] === "~" ? "self" : "event" }];
+  }
+  // Apprendre (701.48) : sans réserve en Commander, on peut défausser une carte pour piocher, ou ne rien faire.
+  if (/^(?:then )?learn$/i.test(s)) return [{ type: "discardChoose", count: 1, thenDraw: 1, optional: true }];
+  // Échanger les totaux de vie (119.7) : Profane Transfusion, Axis of Mortality.
+  if (/^(?:you may have )?two target players exchange life totals$/i.test(s)) {
+    return [{ type: "exchangeLife", a: target({ ...playerTarget("target player"), distinct: true }), b: target({ ...playerTarget("target player"), distinct: true }) }];
+  }
+  if ((m = /^exchange life totals with target (player|opponent)$/i.exec(s))) return [{ type: "exchangeLife", a: "you", b: target(playerTarget(`target ${m[1]!}`)) }];
+  // Le total de vie devient N (119.5) : Worldfire, Magister Sphinx.
+  if ((m = new RegExp(`^(each player's|your|target (?:player|opponent)'s) life total becomes ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "your" ? "you" : w.startsWith("each") ? "all" : { target: target(playerTarget(w.replace(/'s$/, ""))) };
+    return [{ type: "setLife", who, value: amount(m[2]!) }];
+  }
   // Fynn : « that player gets two poison counters » (le joueur de l'événement) ; Pistus Strike : « its controller gets a poison counter ».
   if ((m = new RegExp(`^(that player|they|its controller|you) gets? ${NUM} poison counters?$`, "i").exec(s))) {
     const w = m[1]!.toLowerCase();
