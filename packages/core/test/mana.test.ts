@@ -76,6 +76,8 @@ describe("Réserve de mana", () => {
   it("demande quel mana produire quand il y a un choix", () => {
     let g = newTestGame(3);
     let id: string;
+    // Command Tower : les couleurs de l'identité du commandant (903.4).
+    for (const c of Object.values(g.cards)) if (c.isCommander && c.ownerId === "p1") g.cardData[c.cardId] = { ...g.cardData[c.cardId]!, colorIdentity: ["W", "U", "B", "R", "G"] };
     [g, id] = put(g, "p1", tower);
     expect(refuse(g, "p1", { type: "tapForMana", cardId: id })).toMatch(/Choisis/);
     g = act(g, "p1", { type: "tapForMana", cardId: id, choice: 3 });

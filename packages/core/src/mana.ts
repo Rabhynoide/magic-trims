@@ -68,8 +68,12 @@ export interface ManaOption {
   life?: number;
 }
 
-/** Les choix de mana d'une carte, avec leur restriction (Primal Beyond, Smokebraider, Secluded Courtyard). */
-export function manaOptionsDetailed(typeLine: string, oracleText: string): ManaOption[] {
+/**
+ * Les choix de mana d'une carte, avec leur restriction (Primal Beyond, Smokebraider, Secluded Courtyard).
+ * `commanderColors` : les couleurs de l'identité des commandants du contrôleur (903.4, Command Tower, Arcane Signet) ;
+ * sans partie (fiche de deck), les cinq couleurs.
+ */
+export function manaOptionsDetailed(typeLine: string, oracleText: string, commanderColors?: readonly ManaType[]): ManaOption[] {
   const options: ManaOption[] = [];
   let only: ManaRestriction | undefined;
   // Effet supplémentaire de la capacité de mana (Ancient Tomb, terrains de douleur) : blessures à son contrôleur, PV payés ou perdus.
@@ -102,6 +106,13 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string): ManaO
     if (/^two mana in any combination of colors$/i.test(effect)) {
       const colors = ["W", "U", "B", "R", "G"] as const;
       colors.forEach((a, i) => colors.slice(i).forEach((b) => add([a, b])));
+      continue;
+    }
+    // « any color that a land … could produce » (Exotic Orchard, Reflecting Pool, 106.7) : dépend de la partie, calculé par le moteur.
+    if (/^one mana of any (?:color|type) that a land (?:you control|an opponent controls) could produce$/i.test(effect)) continue;
+    // Command Tower : les couleurs de l'identité des commandants (903.4) ; aucune s'il n'y en a pas (903.4f).
+    if (/^one mana of any color in your commanders?'(?:s)? color identity$/i.test(effect)) {
+      for (const m of commanderColors ?? (["W", "U", "B", "R", "G"] as const)) add([m]);
       continue;
     }
     if (/^one mana of any color\b/i.test(effect)) {
