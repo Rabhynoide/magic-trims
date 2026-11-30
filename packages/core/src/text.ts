@@ -74,6 +74,12 @@ export function keywordList(text: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Vines of Vastwood : « can't be the target of spells or abilities your opponents control this turn » (« your » : le lanceur).
+ * Pseudo-mot-clé suivi du joueur dont les adversaires ne peuvent pas cibler (`OPPONENT_UNTARGETABLE + "p1"`).
+ */
+export const OPPONENT_UNTARGETABLE = "untargetable by opponents of ";
+
 /** Pseudo-mot-clé donné par un équipement, une aura ou un effet : « can't be blocked ». */
 export const CANT_BE_BLOCKED = "can't be blocked";
 

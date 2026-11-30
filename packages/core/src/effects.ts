@@ -11,7 +11,7 @@ import { COMBAT_KEYWORDS, colorsOf, creatureStats, hasKeyword, playerProtectedFr
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { parsePermanentAbilities, parseWard } from "./triggers.js";
 import { areTeammates } from "./modes.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes, keywordList, NUMBER_WORDS, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, OPPONENT_UNTARGETABLE, joinModes, keywordList, NUMBER_WORDS, selfToTilde } from "./text.js";
 import { cardTypeLine, grantedTo, morphInfo, isCreatureSubtype, stateOf, parseStaticLine, playerHasHexproof, playerHasShroud, printedEvoke, typeLineHasCreatureType } from "./statics.js";
 
 export { selfToTilde };
@@ -253,6 +253,8 @@ export type Effect = EffectBase & {
   ifSelfNoCounters?: string;
   /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */
   ifMainPhase?: boolean;
+  /** Vines of Vastwood : « If ~ was kicked, … » (le sort a été lancé avec son kicker). */
+  ifKicked?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
@@ -269,7 +271,10 @@ type EffectBase =
   /** « you may exile it » : la carte de l'événement (morte) quitte le cimetière pour l'exil. */
   | { type: "exileEventCard" }
   /** No Mercy : « Whenever a creature deals damage to you, destroy it. » (la créature de l'événement). */
-  | { type: "destroyEvent" }
+  /** `ifAttacked` : Berserk, « destroy that creature if it attacked this turn ». */
+  | { type: "destroyEvent"; ifAttacked?: boolean }
+  /** Berserk : « At the beginning of the next end step, destroy that creature if it attacked this turn. » (capacité retardée, 603.7). */
+  | { type: "delayedDestroyTarget"; target: number; ifAttacked: boolean }
   /** Serpent's Soul-Jar : jusqu'à la fin du tour, lancer un sort de ce type parmi les cartes exilées avec la source. */
   | { type: "castExiledWith"; types: string[] }
   /** Cavalier of Gales : « shuffle it into its owner's library ». */
@@ -790,7 +795,8 @@ export interface SpellEffects {
   /** Coût supplémentaire : payer X PV (Toxic Deluge), X choisi en lançant le sort. */
   payLifeX?: boolean;
   /** « Cast this spell only during combat on an opponent's turn » (Wake the Dead). */
-  castOnly?: "opponentCombat";
+  /** `beforeCombatDamage` : Berserk, « Cast this spell only before the combat damage step. » */
+  castOnly?: "opponentCombat" | "beforeCombatDamage";
   /**
    * « Choose one or more — • … » : les modes. Sans cible, ils sont choisis à la résolution ;
    * si un mode a des cibles (`targets`, numérotées dans le mode), ils sont choisis en lançant le sort.
@@ -1031,6 +1037,13 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
     }
     return out;
   }
+  // Pendelhaven : « target 1/1 creature » (force et endurance actuelles).
+  const exactPT = /^(\d+)\/(\d+) (creatures?)$/.exec(t);
+  if (exactPT) {
+    const p = parseInt(exactPT[1]!, 10);
+    const th = parseInt(exactPT[2]!, 10);
+    return { ...filter, types: ["creature"], minPower: p, maxPower: p, minToughness: th, maxToughness: th };
+  }
   const basic = /^(plains|island|swamp|mountain|forest)$/.exec(t);
   if (basic) return { ...filter, types: ["land"], subtype: basic[1]!.charAt(0).toUpperCase() + basic[1]!.slice(1) };
   const state = /^(attacking or blocking|attacking|blocking|tapped|untapped) /.exec(t);
@@ -1120,6 +1133,8 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
   if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
+  // Pendelhaven : « 1/1 creature ».
+  if (f.minPower !== undefined && f.minPower === f.maxPower && f.minToughness !== undefined && f.minToughness === f.maxToughness) return `${label} ${f.minPower}/${f.minToughness}`;
   if (f.minPower !== undefined) label += ` de force ${f.minPower} ou plus`;
   if (f.maxPower !== undefined) label += ` de force ${f.maxPower} ou moins`;
   if (f.minToughness !== undefined) label += ` d'endurance ${f.minToughness} ou plus`;
@@ -1192,6 +1207,7 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if (/^exile that card from your graveyard$/i.test(s)) return [{ type: "exileEventCard" }];
   // No Mercy : « Whenever a creature deals damage to you, destroy it. »
   if (/^destroy it$/i.test(s)) return [{ type: "destroyEvent" }];
+  if (/^destroy that creature if it attacked this turn$/i.test(s)) return [{ type: "destroyEvent", ifAttacked: true }];
   // Mindcrank : « Whenever an opponent loses life, that player mills that many cards. »
   if (/^that player mills that many cards$/i.test(s)) return [{ type: "mill", who: "event", count: "event" }];
   // Coveted Jewel : « that player draws three cards and gains control of ~ ».
@@ -1227,9 +1243,10 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   }
   if (/^attach ~ to (?:it|that creature)$/i.test(s) && lastTarget() < 0) return [{ type: "attachEvent" }];
   // Seize the Day : « Untap target creature. »
-  if ((m = /^untap target (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[1]!);
-    if (filter) return [{ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter }) }];
+  // Saryth : « Untap another target creature or land you control. » (pas la source).
+  if ((m = /^untap (another )?target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) return [{ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) }];
   }
   // Dispatch : « Tap target creature. … exile that creature. » (la cible déjà choisie).
   if ((m = /^tap target (.+)$/i.exec(s))) {
@@ -1966,6 +1983,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   const followUps: RegExp[] = [];
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
+  let pendingKicked: number | null = null;
   let pendingNoCounters: { from: number; kind: string } | null = null;
   let pendingXAtLeast: { from: number; n: number } | null = null;
   let pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null = null;
@@ -1980,6 +1998,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingXAtLeast = null;
     pendingIf = null;
     pendingMainPhase = null;
+    if (pendingKicked !== null) for (const e of result.effects.slice(pendingKicked)) e.ifKicked = true;
+    pendingKicked = null;
   };
   for (const sentence of sentences) {
     flushIf();
@@ -2021,6 +2041,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Storm : « until end of turn, another target attacking creature gains flying and gets +X/+0 » : l'ordre habituel.
     if ((m = /^until end of turn, ((?:another |up to one )?target .+?) gains ([a-z ]+?) and gets ([+-]\w+\/[+-]\w+)(, where X is .+)?$/i.exec(s))) {
       s = `${m[1]!} gets ${m[3]!} and gains ${m[2]!} until end of turn${m[4] ?? ""}`;
+    }
+    // Berserk : « Target creature gains trample and gets +X/+0 until end of turn, where X is its power. » (X lu à la résolution).
+    if ((m = /^target (.+?) gains ([a-z ]+?) and gets \+X\/\+(0|X) until end of turn, where X is its power$/i.exec(s)) && parsePermanentFilter(m[1]!) && keywordList(m[2]!).every((k) => KEYWORD_HELP[k])) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const t = target({ label: permanentLabel(filter), permanent: filter });
+      result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[2]!), x: { amount: { q: { stat: "power", of: t } }, power: true, toughness: m[3] === "X" } });
+      continue;
     }
     // Defile : « Target creature gets -1/-1 until end of turn for each Swamp you control » (= -X/-X, X : le nombre de Marais).
     if ((m = /^(.+ gets )([+-])1\/([+-])1 until end of turn for each (.+)$/i.exec(s)) && m[2] === m[3]) {
@@ -2127,6 +2154,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.alternativeCost = "{0}";
       result.alternativeIf = "commander";
       continue;
+    }
+    // Vines of Vastwood : « If ~ was kicked, that creature gets +4/+4 until end of turn. »
+    if ((m = /^if (?:~|this spell) was kicked, (.+)$/i.exec(s))) {
+      pendingKicked = result.effects.length;
+      s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
     // Addendum : « If you cast this spell during your main phase, … » (Unbreakable Formation).
     if ((m = /^(?:addendum — )?if you cast ~ during your main phase, (.+)$/i.exec(s))) {
@@ -3031,6 +3063,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "draw", who: { target: t }, count: x }, { type: "life", who: { target: t }, amount: { ...x, negative: true } });
     } else if (/^cast (?:this spell|~) only during combat on an opponent's turn$/i.test(s)) {
       result.castOnly = "opponentCombat";
+    } else if (/^cast (?:this spell|~) only before the combat damage step$/i.test(s)) {
+      result.castOnly = "beforeCombatDamage";
+    } else if (/^at the beginning of the next end step, destroy that creature if it attacked this turn$/i.test(s) && result.targets.length > 0) {
+      result.effects.push({ type: "delayedDestroyTarget", target: result.targets.length - 1, ifAttacked: true });
+    } else if ((m = /^(?:that creature|it) can't be the target of spells or abilities your opponents control this turn$/i.exec(s)) && result.targets.length > 0) {
+      result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: [OPPONENT_UNTARGETABLE] });
+    } else if ((m = /^target (.+?) can't be the target of spells or abilities your opponents control this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      // Vines of Vastwood : seuls le lanceur et ses coéquipiers peuvent encore la cibler (« your opponents » : ceux du lanceur).
+      const filter = parsePermanentFilter(m[1]!)!;
+      result.effects.push({ type: "pumpTarget", target: target({ label: permanentLabel(filter), permanent: filter }), power: 0, toughness: 0, keywords: [OPPONENT_UNTARGETABLE] });
     } else if (/^return up to X target artifact and\/or non-Aura enchantment cards each with mana value X or less from your graveyard to the battlefield$/i.test(s)) {
       // Dance of the Manse : les cartes sont choisies à la résolution.
       result.effects.push({ type: "returnCards", count: "X", permanents: true, upTo: true });
@@ -3232,6 +3274,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         m[2]!.toLowerCase() as "opponent" | "player" | "creature"
       ];
       result.effects.push({ type: "damageEach", who, amount: amount(m[1]!) });
+    } else if ((m = /^(?:~|it) deals that much damage to target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      // Questing Beast : « it deals that much damage to target planeswalker that player controls » (le joueur blessé, autant que les blessures de l'événement).
+      const filter = parsePermanentFilter(m[1]!)!;
+      result.effects.push({ type: "damage", target: target({ label: permanentLabel(filter), permanent: filter, eventPlayer: true }), amount: "event" });
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?)(?: and you gain ${NUM} life)?$`, "i").exec(s))) {
       // Eiganjo (canalisation) : « It deals 4 damage to target attacking or blocking creature » (« it » : la carte défaussée).
       const spec = damageTarget(m[2]!);
@@ -3542,6 +3588,12 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     if (hasKeyword(g, card, "Hexproof") && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
       return false;
     }
+    // Vines of Vastwood : pas la cible des sorts et capacités des adversaires du joueur nommé.
+    for (const k of grantedTo(g, card).keywords) {
+      if (!k.startsWith(OPPONENT_UNTARGETABLE)) continue;
+      const protectedFor = k.slice(OPPONENT_UNTARGETABLE.length);
+      if (casterId !== protectedFor && !areTeammates(g, casterId, protectedFor)) return false;
+    }
     // Protection contre une couleur : pas ciblé par les sorts et capacités de cette couleur.
     const src = sourceId ? g.cards[sourceId] : undefined;
     const srcPerm = src?.ability ? g.cards[src.ability.sourceId] : src;
@@ -3732,6 +3784,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
+  // Toski : « This spell can't be countered. » (appliqué par `cantBeCountered`, qui lit le texte de la carte sur la pile).
+  if (/^(?:This spell|~) can't be countered\.?$/i.test(line)) return { title: "Ne peut pas être contrecarré", status: "auto" };
   if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
   if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
   if (/^Disguise\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Déguisement", status: "auto" };
