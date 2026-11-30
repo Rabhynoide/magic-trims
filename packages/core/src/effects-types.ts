@@ -338,6 +338,11 @@ type EffectBase =
   /** `untilLeaves` : « until ~ leaves the battlefield » (Mysterious Limousine) : la carte revient quand la source part. */
   | { type: "exile"; target: number; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
   /**
+   * Prévention de blessures jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn » (Darkness),
+   * « … to you [and planeswalkers you control] this turn » (Take the Bait), « … by non-Elf creatures » (Galadhrim Ambush), « … by creatures your opponents control ».
+   */
+  | { type: "preventDamage"; combat?: boolean; to?: "you" | "youAndPlaneswalkers"; byCreatures?: { notType?: string; opponents?: boolean } }
+  /**
    * Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
    * « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
    * `anyPlayer` : la prochaine étape de fin de n'importe quel joueur ; sinon celle de son contrôleur.

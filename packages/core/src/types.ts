@@ -554,6 +554,23 @@ export interface PlayerState {
   hasConceded: boolean;
 }
 
+/**
+ * Une prévention de blessures jusqu'à la fin du tour (615), créée par un sort ou une capacité : « Prevent all combat damage that would be
+ * dealt this turn », « … to you this turn », « … by non-Elf creatures ». Toutes les conditions données doivent tenir ; les destinataires
+ * (`toPlayers`, `planeswalkersOf`) sont alternatifs. Une prévention statique d'un permanent est lue directement sur ce permanent.
+ */
+export interface DamagePrevention {
+  sourceName: string;
+  controllerId: PlayerId;
+  /** Seulement les blessures de combat. */
+  combat?: boolean;
+  /** Les blessures subies par ces joueurs, et par les planeswalkers que contrôle `planeswalkersOf`. */
+  toPlayers?: PlayerId[];
+  planeswalkersOf?: PlayerId;
+  /** Les blessures infligées par des créatures : sauf d'un sous-type (« non-Spider »), seulement celles des adversaires de ce joueur. */
+  byCreatures?: { notType?: string; opponentsOf?: PlayerId };
+}
+
 /** Une action retardée (603.7) : à la prochaine étape de fin voulue, `action` s'applique aux objets `cardIds`. */
 export interface DelayedAction {
   action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand";
@@ -665,6 +682,8 @@ export interface GameState {
    * at the beginning of the next end step ». Une seule structure pour toutes ces capacités (Flickerwisp, Chandra, The Eternal Wanderer…).
    */
   delayedActions?: DelayedAction[];
+  /** Préventions de blessures actives jusqu'à la fin du tour (615). */
+  damagePreventions?: DamagePrevention[];
   /**
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).

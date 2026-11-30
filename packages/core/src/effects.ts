@@ -1044,6 +1044,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.returnAtEnd = true;
       continue;
     }
+    // Prévention jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn. »
+    if ((m = /^prevent all (combat )?damage that would be dealt (to you(?: and planeswalkers you control)? )?this turn(?: by (?:non-([A-Za-z]+) creatures|(creatures your opponents control)))?$/i.exec(s))) {
+      result.effects.push({
+        type: "preventDamage",
+        ...(m[1] ? { combat: true } : {}),
+        ...(m[2] ? { to: /planeswalkers/i.test(m[2]) ? ("youAndPlaneswalkers" as const) : ("you" as const) } : {}),
+        ...(m[3] || m[4] ? { byCreatures: { ...(m[3] ? { notType: m[3].charAt(0).toUpperCase() + m[3].slice(1).toLowerCase() } : {}), ...(m[4] ? { opponents: true } : {}) } } : {}),
+      });
+      continue;
+    }
     // Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
     // « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
     if ((m = /^(?:(at the beginning of the next end step), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand)?(?: (at the beginning of the next end step))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
