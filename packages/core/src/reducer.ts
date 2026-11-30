@@ -6315,12 +6315,17 @@ function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], w
 /** Le joueur contrôle-t-il un commandant (le sien ou un autre) sur le champ de bataille ? */
 /** Nombre de couleurs dans l'identité de couleur des commandants de ce joueur (903.4), où qu'ils soient. */
 export function commanderColorCount(g: GameState, playerId: PlayerId): number {
+  return commanderColors(g, playerId).length;
+}
+
+/** Les couleurs de l'identité des commandants de ce joueur (903.4), dans l'ordre WUBRG. */
+export function commanderColors(g: GameState, playerId: PlayerId): ManaType[] {
   const colors = new Set<string>();
   for (const c of Object.values(g.cards)) {
     if (!c.isCommander || c.ownerId !== playerId) continue;
     for (const color of g.cardData[c.cardId]?.colorIdentity ?? []) colors.add(color);
   }
-  return colors.size;
+  return (["W", "U", "B", "R", "G"] as const).filter((m) => colors.has(m));
 }
 
 export function controlsCommander(g: GameState, playerId: PlayerId): boolean {
@@ -7268,7 +7273,7 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
   // Les couches (613) : un terrain qui devient un type de terrain de base en prend la capacité de mana (305.6) et perd les siennes (305.7).
   const oracleText = textOverride ?? (lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data.oracleText));
   const typeLine = cardTypeLine(g, card);
-  let options: ManaOption[] = manaOptionsDetailed(typeLine, oracleText).map((o) => ({
+  let options: ManaOption[] = manaOptionsDetailed(typeLine, oracleText, commanderColors(g, card.controllerId)).map((o) => ({
     mana: o.mana,
     ...(o.damage ? { damage: o.damage } : {}),
     ...(o.life ? { life: o.life } : {}),
@@ -7293,7 +7298,7 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
   }
   // Capacités de mana données par d'autres permanents (Chromatic Lantern, Abundant Growth).
   for (const ability of grantedManaAbilities(g, card, typeLine)) {
-    for (const o of manaOptionsDetailed("", ability)) {
+    for (const o of manaOptionsDetailed("", ability, commanderColors(g, card.controllerId))) {
       const only = o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}) } } : {};
       if (!options.some((x) => x.mana.join() === o.mana.join() && !x.only && !o.only && (x.damage ?? 0) === (o.damage ?? 0) && (x.life ?? 0) === (o.life ?? 0))) {
         options.push({ mana: o.mana, ...only, ...(o.damage ? { damage: o.damage } : {}), ...(o.life ? { life: o.life } : {}) });
@@ -7401,7 +7406,9 @@ function landsCouldProduce(g: GameState, playerId: PlayerId, opponents: boolean)
       for (const line of filtered.split("\n")) {
         const add = /^[^:"]*: Add ([^.]+)\./.exec(line);
         if (!add) continue;
-        if (/any color/i.test(add[1]!)) for (const m of ["W", "U", "B", "R", "G"] as const) found.add(m);
+        // Command Tower adverse : l'identité des commandants de son contrôleur (903.4), pas les cinq couleurs.
+        if (/any color in your commanders?'(?:s)? color identity/i.test(add[1]!)) for (const m of commanderColors(g, land.controllerId)) found.add(m);
+        else if (/any color/i.test(add[1]!)) for (const m of ["W", "U", "B", "R", "G"] as const) found.add(m);
         for (const sym of add[1]!.matchAll(/\{([WUBRGC])\}/g)) found.add(sym[1] as ManaType);
       }
     }
