@@ -17,7 +17,8 @@ export function selfToTilde(oracleText: string, cardName: string): string {
 /** Les lignes du texte, sans texte de rappel ni lignes vides. */
 /** Les modes (« • … ») rejoignent la ligne « Choose one — » qui les annonce. */
 export function joinModes(oracleText: string): string {
-  return oracleText.replace(/\n\s*•/g, " •");
+  // Tables de dé (706.2) : « 1—9 | … » se rattache à la ligne qui lance le dé.
+  return oracleText.replace(/\n\s*•/g, " •").replace(/\n(?=\d+(?:\s*[—–-]\s*\d+)? \| )/g, " ");
 }
 
 export function oracleLines(oracleText: string): string[] {

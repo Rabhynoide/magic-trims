@@ -9,6 +9,10 @@ import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zo
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
   dealt: number;
+  /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
+  flipWon?: boolean;
+  /** Dé (706) : le dernier résultat. */
+  dieRoll?: number;
   // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
   exiledThisWay: CardInstanceId[];
   // Finale of Devastation : la carte trouvée vient du cimetière (pas de mélange « if you search your library this way »).

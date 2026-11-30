@@ -103,6 +103,21 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "flipCoin": {
+      // 705.1 : chaque issue a une chance égale ; le joueur qui tire « gagne » s'il obtient le côté annoncé.
+      const r = nextRandom(g.rngState);
+      g.rngState = r.state;
+      state.flipWon = r.value < 0.5;
+      log(g, null, `${caster.name} tire à pile ou face et ${state.flipWon ? "gagne" : "perd"}.`);
+      break;
+    }
+    case "rollDie": {
+      const r = nextRandom(g.rngState);
+      g.rngState = r.state;
+      state.dieRoll = 1 + Math.floor(r.value * effect.sides);
+      log(g, null, `${caster.name} lance un d${effect.sides} : ${state.dieRoll}.`);
+      break;
+    }
     case "coinFlipDamage": {
       const r = nextRandom(g.rngState);
       g.rngState = r.state;

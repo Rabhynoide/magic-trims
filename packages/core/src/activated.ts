@@ -197,6 +197,12 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     const inner = parseActivatedLine(powerUp[1]!, false);
     return inner ? { ...inner, text: line, powerUp: true } : null;
   }
+  // Mot de capacité sans effet de jeu (207.2c) : « Search the Room — {5}{U}: … » (Arcane Investigator).
+  const flavor = /^(?!Power-up\b)[A-Z][A-Za-z' -]*? — ((?:\{[^}]+\})+(?:, [^:]+)?: .+)$/.exec(line);
+  if (flavor) {
+    const inner = parseActivatedLine(flavor[1]!, isPlaneswalker);
+    return inner ? { ...inner, text: line } : null;
+  }
   // « Cycling {3} » : depuis la main, défausser la carte pour piocher.
   const cycling = /^Cycling (\{[^}]+\}(?:\{[^}]+\})*)$/i.exec(line);
   if (cycling) {

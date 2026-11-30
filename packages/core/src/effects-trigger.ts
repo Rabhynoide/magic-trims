@@ -72,6 +72,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const filter = parsePermanentFilter(m[3]!);
     if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }) } }];
   }
+  if (/^flip a coin$/i.test(s)) return [{ type: "flipCoin" }];
+  if ((m = /^roll a d(\d+)$/i.exec(s))) return [{ type: "rollDie", sides: parseInt(m[1]!, 10) }];
   // Peupler (701.30) : Rootborn Defenses.
   if (/^(?:then )?populate$/i.test(s)) return [{ type: "populate" }];
   // Renforcer N (701.39) : Cached Defenses.

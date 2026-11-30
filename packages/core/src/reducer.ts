@@ -3184,6 +3184,8 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
       if (!cast) continue;
     }
     if (effect.ifKicked && !source.kicked) continue;
+    if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
+    if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
     if (effect.ifNotKicked && source.kicked) continue;
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     c.state.current = effects.indexOf(effect);
@@ -3231,17 +3233,17 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
  * Surveillance en dernier effet (Price of Fame : « Destroy target creature. Surveil 2. ») :
  * les autres effets sont faits, le sort ou la capacité reste sur la pile jusqu'au choix du joueur.
  */
-export function startLateSurveil(g: GameState, card: CardInstance, player: PlayerState, requested: number): void {
+export function startLateSurveil(g: GameState, card: CardInstance, player: PlayerState, requested: number, surveil = true): void {
   if (requested <= 0) return;
   const count = Math.min(requested, player.zones.library.length);
   if (count === 0 || card.zone !== "stack" || player.id !== card.controllerId) {
-    if (count > 0) log(g, null, `À appliquer à la main : ${player.name} surveille ${requested}.`);
-    else noteSurveil(g, player);
+    if (count > 0) log(g, null, `À appliquer à la main : ${player.name} ${surveil ? "surveille" : "regarde"} ${requested}.`);
+    else if (surveil) noteSurveil(g, player);
     return;
   }
-  card.scry = { count, surveil: true, after: true };
+  card.scry = { count, ...(surveil ? { surveil: true } : {}), after: true };
   for (const id of player.zones.library.slice(0, count)) addRevealed(g.cards[id]!, [player.id]);
-  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque (surveillance ${requested}).`);
+  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque (${surveil ? "surveillance" : "regard"} ${requested}).`);
 }
 
 /** La résolution attend une surveillance faite après les autres effets. */

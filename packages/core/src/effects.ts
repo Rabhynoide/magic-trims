@@ -131,6 +131,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
   let pendingKicked: number | null = null;
+  let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
+  // Table de dé : la ligne en cours s'applique à toutes les phrases suivantes jusqu'à la ligne suivante.
+  let rollRow: { from: number; min: number; max: number } | null = null;
   let pendingNoCounters: { from: number; kind: string } | null = null;
   let pendingXAtLeast: { from: number; n: number } | null = null;
   let pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null = null;
@@ -147,6 +150,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingMainPhase = null;
     if (pendingKicked !== null) for (const e of result.effects.slice(pendingKicked)) e.ifKicked = true;
     pendingKicked = null;
+    if (pendingFlip) for (const e of result.effects.slice(pendingFlip.from)) e.ifFlip = pendingFlip.result;
+    pendingFlip = null;
+    if (rollRow) for (const e of result.effects.slice(rollRow.from)) e.ifRoll = { min: rollRow.min, max: rollRow.max };
   };
   // Début des effets de la phrase courante et de la précédente (« If ~ was kicked, … instead » remplace la phrase d'avant).
   let sentenceStart = 0;
@@ -156,6 +162,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     previousStart = sentenceStart;
     sentenceStart = result.effects.length;
     let s = sentence.replace(/\.$/, "");
+    // Pile ou face (705) : « If you win the flip, … » / « If you lose the flip, … ».
+    const flipIf = /^if you (win|lose) the flip, (.+)$/i.exec(s);
+    if (flipIf && result.effects.some((e) => e.type === "flipCoin")) {
+      pendingFlip = { from: result.effects.length, result: flipIf[1]!.toLowerCase() as "win" | "lose" };
+      s = flipIf[2]!.charAt(0).toUpperCase() + flipIf[2]!.slice(1);
+    }
+    // Table de dé (706.2) : « 1—9 | Effet. » (tiret long ou court).
+    const row = /^(\d+)(?:\s*[—–-]\s*(\d+))? \| (.+)$/.exec(s);
+    if (row && result.effects.some((e) => e.type === "rollDie")) {
+      rollRow = { from: result.effects.length, min: parseInt(row[1]!, 10), max: parseInt(row[2] ?? row[1]!, 10) };
+      s = row[3]!;
+    } else if (rollRow) rollRow.from = result.effects.length;
     if (HARMLESS.some((re) => re.test(sentence))) continue;
     // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
     if (parseStaticLine(sentence)?.kind === "selfCost") continue;
@@ -538,7 +556,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", tapped: true, reveal: true, count: amount(m[1]!) as number, split: true });
       continue;
     }
-    if (/^flip a coin$/i.test(s)) continue;
+    // Mogg Fanatic… : « Flip a coin. If you lose the flip, ~ deals 1 damage to you. » est lu d'un bloc (`coinFlipDamage`).
+    if (/^flip a coin$/i.test(s) && /^if you lose the flip, ~ deals \d+ damage to you\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) continue;
     if ((m = /^if you lose the flip, ~ deals (\d+) damage to you$/i.exec(s))) {
       result.effects.push({ type: "coinFlipDamage", amount: parseInt(m[1]!, 10) });
       continue;
@@ -736,7 +755,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = new RegExp(`^scry ${NUM}$`, "i").exec(s))) {
       // Le regard n'est géré qu'avant les autres effets (la résolution attend le choix du joueur).
       const n = amount(m[1]!);
+      // En dernier (ou dans une table de dé dont toutes les lignes suivent) : la résolution s'arrête à la fin pour le regard.
+      const rest = sentences.slice(sentences.indexOf(sentence) + 1);
+      const atEnd = rest.length === 0 || (rollRow !== null && rest.every((x) => /^\d+(?:\s*[—–-]\s*\d+)? \| /.test(x)));
       if (result.effects.length === 0 && typeof n === "number") result.effects.push({ type: "scry", count: n });
+      else if (atEnd && typeof n === "number") result.effects.push({ type: "scry", count: n, after: true });
       else if (result.effects.length === 1 && result.effects[0]!.type === "shuffleEventCard" && typeof n === "number") result.effects = [{ type: "scry", count: n, shuffleEventFirst: true }];
       else result.unknown.push(sentence);
       continue;
@@ -1676,9 +1699,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Une surveillance au milieu des effets (ni la première, ni la dernière) : le moteur ne sait pas interrompre la résolution à cet endroit.
   for (let i = result.effects.length - 2; i >= 0; i--) {
     const e = result.effects[i]!;
-    if (e.type === "scry" && e.after) {
+    // Table de dé : les lignes suivantes s'excluent, le regard reste le dernier effet réellement appliqué.
+    const exclusiveAfter = !!e.ifRoll && result.effects.slice(i + 1).every((f) => f.ifRoll && (f.ifRoll.min > e.ifRoll!.max || f.ifRoll.max < e.ifRoll!.min));
+    if (e.type === "scry" && e.after && !exclusiveAfter) {
       result.effects.splice(i, 1);
-      result.unknown.push(`Surveil ${e.count}.`);
+      result.unknown.push(`${e.surveil ? "Surveil" : "Scry"} ${e.count}.`);
     }
   }
   if (wheel) result.unknown.push("puts the cards in their hand on the bottom of their library");

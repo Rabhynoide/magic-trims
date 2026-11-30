@@ -58,6 +58,19 @@
     ]
   },
   {
+    "name": "Bucknard's Everfull Purse",
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}: Roll a d4 and create a number of Treasure tokens equal to the result. The player to your right gains control of this artifact.",
+    "manaCost": "{2}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Treasure"
+    ]
+  },
+  {
     "name": "Cached Defenses",
     "typeLine": "Sorcery",
     "oracleText": "Bolster 3. (Choose a creature with the least toughness among creatures you control and put three +1/+1 counters on it.)",
@@ -88,6 +101,19 @@
     ]
   },
   {
+    "name": "Chaotic Strike",
+    "typeLine": "Instant",
+    "oracleText": "Cast this spell only during combat after blockers are declared.\nFlip a coin. If you win the flip, target creature gets +1/+1 until end of turn.\nDraw a card.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Chimil, the Inner Sun",
     "typeLine": "Legendary Artifact",
     "oracleText": "Spells you control can't be countered.\nAt the beginning of your end step, discover 5. (Exile cards from the top of your library until you exile a nonland card with mana value 5 or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)",
@@ -98,6 +124,21 @@
     "colors": [],
     "keywords": [
       "Discover"
+    ]
+  },
+  {
+    "name": "Contact Other Plane",
+    "typeLine": "Instant",
+    "oracleText": "Roll a d20.\n1—9 | Draw two cards.\n10—19 | Scry 2, then draw two cards.\n20 | Scry 3, then draw three cards.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Scry"
     ]
   },
   {
@@ -129,6 +170,35 @@
     ],
     "keywords": [
       "Forage"
+    ]
+  },
+  {
+    "name": "Delina, Wild Mage",
+    "typeLine": "Legendary Creature — Elf Shaman",
+    "oracleText": "Whenever Delina attacks, choose target creature you control, then roll a d20.\n1—14 | Create a tapped and attacking token that's a copy of that creature, except it's not legendary and it has \"At end of combat, exile this token.\"\n15—20 | Create one of those tokens. You may roll again.",
+    "manaCost": "{3}{R}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Djinni Windseer",
+    "typeLine": "Creature — Djinn",
+    "oracleText": "Flying\nWhen this creature enters, roll a d20.\n1—9 | Scry 1.\n10—19 | Scry 2.\n20 | Scry 3.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Scry",
+      "Flying"
     ]
   },
   {
@@ -210,6 +280,19 @@
     ]
   },
   {
+    "name": "Feywild Caretaker",
+    "typeLine": "Creature — Orc Wizard",
+    "oracleText": "When this creature enters, you take the initiative.\nAt the beginning of your end step, if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying.",
+    "manaCost": "{4}{U}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "4",
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Field Trip",
     "typeLine": "Sorcery",
     "oracleText": "Search your library for a basic Forest card, put that card onto the battlefield tapped, then shuffle.\nLearn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)",
@@ -253,6 +336,36 @@
     ],
     "keywords": [
       "Connive"
+    ]
+  },
+  {
+    "name": "Goblin Morningstar",
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +1/+0 and has trample.\nEquip {1}{R}\nWhen this Equipment enters, roll a d20.\n1—9 | Create a 1/1 red Goblin creature token.\n10—20 | Create a 1/1 red Goblin creature token, then attach this Equipment to it.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Equip"
+    ]
+  },
+  {
+    "name": "Herald of Hadar",
+    "typeLine": "Creature — Human Warlock",
+    "oracleText": "Circle of Death — {5}{B}: Roll a d20.\n1—9 | Each opponent loses 2 life.\n10—19 | Each opponent loses 2 life and you gain 2 life.\n20 | Each opponent loses 2 life and you gain 2 life. Create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "manaCost": "{4}{B}",
+    "manaValue": 5.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Treasure"
     ]
   },
   {
@@ -301,6 +414,19 @@
     "keywords": [
       "Explore"
     ]
+  },
+  {
+    "name": "Lae'zel's Acrobatics",
+    "typeLine": "Instant",
+    "oracleText": "Exile all nontoken creatures you control, then roll a d20.\n1—9 | Return those cards to the battlefield under their owner's control at the beginning of the next end step.\n10—20 | Return those cards to the battlefield under their owner's control, then exile them again. Return those cards to the battlefield under their owner's control at the beginning of the next end step.",
+    "manaCost": "{3}{W}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": []
   },
   {
     "name": "Lurking Chupacabra",
@@ -409,6 +535,21 @@
     ],
     "keywords": [
       "Explore"
+    ]
+  },
+  {
+    "name": "Pixie Guide",
+    "typeLine": "Creature — Faerie",
+    "oracleText": "Flying\nGrant an Advantage — If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "3",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying"
     ]
   },
   {
@@ -640,6 +781,19 @@
     ]
   },
   {
+    "name": "Viashino Sandswimmer",
+    "typeLine": "Creature — Lizard",
+    "oracleText": "{R}: Flip a coin. If you win the flip, return this creature to its owner's hand. If you lose the flip, sacrifice this creature.",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Wayward Swordtooth",
     "typeLine": "Creature — Dinosaur",
     "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nYou may play an additional land on each of your turns.\nThis creature can't attack or block unless you have the city's blessing.",
@@ -653,6 +807,19 @@
     "keywords": [
       "Ascend"
     ]
+  },
+  {
+    "name": "Wild Magic Surge",
+    "typeLine": "Instant",
+    "oracleText": "Destroy target permanent an opponent controls. Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent. They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
+    "manaCost": "{R}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
   },
   {
     "name": "Zegana, Utopian Speaker",

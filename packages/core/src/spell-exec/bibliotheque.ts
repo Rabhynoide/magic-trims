@@ -183,7 +183,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "scry":
       // En premier effet : déjà fait avant la résolution (voir startScry).
       // Surveillance en dernier (Price of Fame), ou mode choisi après un autre : la résolution s'arrête à la fin en attendant le choix du joueur.
-      if (effect.surveil && !source.scry) startLateSurveil(g, source, caster, effect.count);
+      if ((effect.surveil || effect.after) && !source.scry) startLateSurveil(g, source, caster, effect.count, !!effect.surveil);
       break;
     case "search": {
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
