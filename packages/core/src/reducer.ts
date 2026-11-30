@@ -4565,6 +4565,13 @@ function finishSpell(g: GameState, card: CardInstance): void {
     log(g, null, `${name} est exilé (rebond) : ${g.players[owner]!.name} pourra le relancer gratuitement à son prochain entretien.`);
     return;
   }
+  // Rachat (702.27a) : un sort dont le rachat a été payé revient dans la main de son propriétaire en se résolvant.
+  if (g.settings.enforceRules && !card.ability && !card.spellCopy && !card.exileIfLeaves && card.kicked && kickerInfo(data, card.faceIndex)?.buyback) {
+    const name = cardName(g, card);
+    moveCardTo(g, card.instanceId, "hand", "top");
+    log(g, null, `${name} revient dans la main de ${g.players[card.ownerId]!.name} (rachat).`);
+    return;
+  }
   // « Exile ~. » (Teferi's Protection).
   if (g.settings.enforceRules && !card.ability && spellEffectsOf(g, card)?.exileSelf) {
     const name = cardName(g, card);

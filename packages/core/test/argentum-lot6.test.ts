@@ -3,7 +3,7 @@ import { cardSupport } from "../src/effects.js";
 import { hasKeyword } from "../src/combat.js";
 import type { GameState } from "../src/types.js";
 import { endTurn, newTestGame } from "./helpers.js";
-import { act, mana, named, put, real, refuse, resolveAll, toMain } from "./argentum-helpers.js";
+import { act, inHand, mana, named, put, real, refuse, resolveAll, toMain } from "./argentum-helpers.js";
 
 /** Met une carte au cimetière (depuis le champ de bataille, sans déclencheur à résoudre). */
 function toGraveyard(g: GameState, card: Parameters<typeof put>[2]): [GameState, string] {
@@ -71,5 +71,20 @@ describe("Capacités depuis le cimetière et d'épuisement (lot 6 argentum)", ()
     g = endTurn(endTurn(g, "p1"), "p2");
     g = mana(resolveAll(toMain(g)), "p1", "UUUUU");
     expect(refuse(g, "p1", { type: "activateAbility", cardId: engineer, index: 0 })).toMatch(/une seule fois/);
+  });
+
+  it("Rachat : payé, le sort revient en main ; sinon il va au cimetière", () => {
+    expect(cardSupport(real("Searing Touch"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let touch: string;
+    [g, touch] = inHand(g, "p1", real("Searing Touch"));
+    g = mana(g, "p1", "RRRRR");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: touch, targets: [{ kind: "player", id: "p2" }], kicked: true }));
+    expect(g.players.p2!.life).toBe(39);
+    expect(g.cards[touch]!.zone).toBe("hand");
+    g = mana(g, "p1", "R");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: touch, targets: [{ kind: "player", id: "p2" }] }));
+    expect(g.players.p2!.life).toBe(38);
+    expect(g.cards[touch]!.zone).toBe("graveyard");
   });
 });

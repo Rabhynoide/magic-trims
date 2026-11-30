@@ -1259,6 +1259,21 @@
     ]
   },
   {
+    "name": "Searing Touch",
+    "typeLine": "Instant",
+    "oracleText": "Buyback {4} (You may pay an additional {4} as you cast this spell. If you do, put this card into your hand as it resolves.)\nSearing Touch deals 1 damage to any target.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Buyback"
+    ]
+  },
+  {
     "name": "Secrets of the Golden City",
     "typeLine": "Sorcery",
     "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nDraw two cards. If you have the city's blessing, draw three cards instead.",

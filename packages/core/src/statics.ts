@@ -1555,6 +1555,8 @@ export interface KickerInfo {
   sacrifice?: string;
   /** « Kicker—Tap an untapped Vampire you control » : le filtre (texte) du permanent à engager. */
   tap?: string;
+  /** Rachat (702.27a) : coût supplémentaire facultatif ; payé, le sort revient dans la main de son propriétaire en se résolvant. */
+  buyback?: boolean;
 }
 
 export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInfo | null {
@@ -1564,6 +1566,7 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
+  if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
   return null;
 }
 
