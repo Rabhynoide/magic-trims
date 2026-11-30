@@ -103,4 +103,61 @@ describe("Capacités depuis le cimetière et d'épuisement (lot 6 argentum)", ()
     for (const id of dead) expect(g.cards[id]!.zone).toBe("exile");
     expect(g.players.p1!.zones.hand.length).toBe(hand - 1 + 3);
   });
+
+  it("Folie : la carte défaussée va en exil, puis se lance pour son coût de folie (Fiery Temper)", () => {
+    for (const name of ["Fiery Temper", "Arrogant Wurm", "Thrill of Possibility"]) expect(cardSupport(real(name)), name).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let thrill: string, temper: string;
+    [g, thrill] = inHand(g, "p1", real("Thrill of Possibility"), 0);
+    [g, temper] = inHand(g, "p1", real("Fiery Temper"), 1);
+    g = mana(g, "p1", "RRR");
+    g = act(g, "p1", { type: "castSpell", cardId: thrill, discardCost: temper });
+    expect(g.cards[temper]!.zone).toBe("exile");
+    g = untilPendingCast(g);
+    expect(g.pendingCast?.cardId).toBe(temper);
+    // Le coût de folie {R} remplace {1}{R}{R} : le mana restant suffit.
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: temper, targets: [{ kind: "player", id: "p2" }] }));
+    expect(g.players.p2!.life).toBe(37);
+    expect(g.cards[temper]!.zone).toBe("graveyard");
+    expect(g.cards[thrill]!.zone).toBe("graveyard");
+  });
+
+  it("Folie : sans la lancer, la carte va au cimetière (Arrogant Wurm)", () => {
+    let g = toMain(newTestGame(2));
+    let thrill: string, wurm: string;
+    [g, thrill] = inHand(g, "p1", real("Thrill of Possibility"), 0);
+    [g, wurm] = inHand(g, "p1", real("Arrogant Wurm"), 1);
+    g = mana(g, "p1", "RR");
+    g = act(g, "p1", { type: "castSpell", cardId: thrill, discardCost: wurm });
+    g = untilPendingCast(g);
+    // Pas assez de mana pour {2}{G} : refusé, puis le joueur y renonce.
+    refuse(g, "p1", { type: "castSpell", cardId: wurm });
+    g = act(g, "p1", { type: "declineCast", cardId: wurm });
+    expect(g.cards[wurm]!.zone).toBe("graveyard");
+    g = resolveAll(g);
+    expect(g.cards[thrill]!.zone).toBe("graveyard");
+  });
+
+  it("Folie au nettoyage : la capacité se déclenche et les joueurs reçoivent la priorité (514.3a)", () => {
+    let g = toMain(newTestGame(2));
+    const hand = g.players.p1!.zones.hand;
+    let temper: string;
+    [g, temper] = inHand(g, "p1", real("Fiery Temper"), hand.length - 1);
+    // Huit cartes en main : la dernière (Fiery Temper) est défaussée au nettoyage.
+    g = act(g, "p1", { type: "moveTopOfLibrary", count: 8 - hand.length, to: "hand" });
+    g.players.p1!.zones.hand = [...g.players.p1!.zones.hand.filter((id) => id !== temper), temper];
+    g = endTurn(g, "p1");
+    expect(g.cards[temper]!.zone).toBe("exile");
+    expect(g.turn.activePlayerId).toBe("p1");
+    g = untilPendingCast(g);
+    expect(g.pendingCast?.cardId).toBe(temper);
+    g = act(g, "p1", { type: "declineCast", cardId: temper });
+    expect(g.cards[temper]!.zone).toBe("graveyard");
+  });
 });
+
+/** Passe la priorité jusqu'à ce qu'un lancer (folie, suspension) soit proposé. */
+function untilPendingCast(g: GameState): GameState {
+  for (let i = 0; i < 20 && !g.pendingCast && g.priority; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+  return g;
+}

@@ -1949,6 +1949,12 @@ export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Elemental";
 }
 
+/** Le coût de folie (« Madness {1}{R} », 702.35), ou `null`. */
+export function madnessCost(data: CardData | undefined, faceIndex = 0): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Madness ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
+}
+
 /** Le coût de présage (« Foretell {5}{B}{B} »), ou `null`. */
 export function foretellCost(data: CardData | undefined): string | null {
   const m = /^Foretell ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");

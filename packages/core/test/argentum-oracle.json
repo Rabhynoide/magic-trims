@@ -57,6 +57,22 @@
     ]
   },
   {
+    "name": "Arrogant Wurm",
+    "typeLine": "Creature — Wurm",
+    "oracleText": "Trample\nMadness {2}{G} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Madness",
+      "Trample"
+    ]
+  },
+  {
     "name": "Ashiok's Erasure",
     "typeLine": "Enchantment",
     "oracleText": "Flash\nWhen this enchantment enters, exile target spell.\nYour opponents can't cast spells with the same name as the exiled card.\nWhen this enchantment leaves the battlefield, return the exiled card to its owner's hand.",
@@ -574,6 +590,21 @@
     ],
     "keywords": [
       "Learn"
+    ]
+  },
+  {
+    "name": "Fiery Temper",
+    "typeLine": "Instant",
+    "oracleText": "Fiery Temper deals 3 damage to any target.\nMadness {R} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Madness"
     ]
   },
   {
@@ -1483,6 +1514,19 @@
     "keywords": [
       "Investigate"
     ]
+  },
+  {
+    "name": "Thrill of Possibility",
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, discard a card.\nDraw two cards.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
   },
   {
     "name": "Tireless Tracker",

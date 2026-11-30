@@ -7,7 +7,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -819,7 +819,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     const topLife = topCast?.lifeForMv ? (data.manaValue ?? 0) : 0;
     if (topLife > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife} à payer).`);
-    const costText = permission?.free || topCast?.lifeForMv ? "" : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
+    const costText = permission?.free || topCast?.lifeForMv ? "" : permission?.altCost ? permission.altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
     const tax = fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0;
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
@@ -1381,6 +1381,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (pending.declined === "bottom") moveCardTo(g, cardId, "library", "bottom");
     // Découvrir (701.57a) : la carte non lancée va dans la main.
     if (pending.declined === "hand") moveCardTo(g, cardId, "hand", "top");
+    // Folie (702.35a) : la carte non lancée va au cimetière.
+    if (pending.declined === "graveyard") moveCardTo(g, cardId, "graveyard", "top");
     promoteCastQueue(g, pending.playerId, pending.queue);
   },
 
@@ -1695,6 +1697,16 @@ export const FINALITY = "finalité";
 export function discardCard(g: GameState, cardId: CardInstanceId): void {
   const c = getCard(g, cardId);
   const playerId = c.ownerId;
+  // Folie (702.35a) : défaussée en exil plutôt qu'au cimetière (remplacement), puis une capacité déclenchée permet de la lancer.
+  if (c.zone === "hand" && madnessCost(g.cardData[c.cardId], c.faceIndex)) {
+    const exiled = moveCardTo(g, cardId, "exile", "top");
+    if (exiled.zone === "exile") {
+      log(g, null, `${cardName(g, exiled)} est défaussée en exil (folie).`);
+      emit(g, { type: "discarded", playerId, cardId });
+      emit(g, { type: "madnessExiled", cardId });
+      return;
+    }
+  }
   const moved = moveCardTo(g, cardId, "graveyard", "top");
   if (moved.zone === "graveyard") emit(g, { type: "discarded", playerId, cardId });
 }
@@ -2346,6 +2358,8 @@ const GRANTED_KEY = 2000;
 const DISGUISE_WARD = "Ward {2}";
 const SUSPEND_TICK = "At the beginning of your upkeep, remove a time counter from ~.";
 const SUSPEND_CAST = "When the last time counter is removed from ~, cast ~ without paying its mana cost.";
+/** Folie (702.35a) : la capacité déclenchée que donne le mot-clé à la carte défaussée en exil. */
+const MADNESS_CAST = "When you discard ~ this way, cast ~ by paying its madness cost.";
 
 /** Au plus autant de capacités déclenchées par action : garde-fou contre les boucles sans fin. */
 const MAX_TRIGGERS_PER_ACTION = 50;
@@ -2472,6 +2486,10 @@ function flushTriggers(g: GameState): boolean {
     if (event.type === "lastTimeCounter") {
       const sus = g.cards[event.cardId];
       if (sus?.zone === "exile") sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });
+    }
+    if (event.type === "madnessExiled") {
+      const mad = g.cards[event.cardId];
+      if (mad?.zone === "exile") sources.push({ card: mad, dataId: mad.cardId, faceIndex: mad.faceIndex, granted: [MADNESS_CAST], suspendOnly: true });
     }
     // Deathmist Raptor : une capacité qui fonctionne depuis le cimetière (113.6).
     for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard)) {

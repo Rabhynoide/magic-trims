@@ -79,6 +79,8 @@ export type TriggerEvent =
   | { type: "turnedFaceUp"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Le dernier marqueur de temps d'une carte suspendue est retiré (702.62a). */
   | { type: "lastTimeCounter"; cardId: CardInstanceId }
+  /** Une carte avec la folie est défaussée en exil (702.35a). */
+  | { type: "madnessExiled"; cardId: CardInstanceId }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
   | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
@@ -205,6 +207,8 @@ export type TriggerCondition =
   | { on: "turnedFaceUp"; whose: Whose; self?: boolean }
   /** « When the last time counter is removed from ~ » (suspension). */
   | { on: "timeCounter" }
+  /** « When you discard ~ this way » (folie, 702.35a). */
+  | { on: "madness" }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
   | { on: "tapped"; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
@@ -611,6 +615,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
   if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
+  if (/^you discard ~ this way$/i.test(t)) return { on: "madness" };
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
   if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
@@ -1584,6 +1589,8 @@ export function conditionMatches(
       return c.on === "untapped" && event.cardId === source.instanceId;
     case "lastTimeCounter":
       return c.on === "timeCounter" && event.cardId === source.instanceId;
+    case "madnessExiled":
+      return c.on === "madness" && event.cardId === source.instanceId;
     case "turnedFaceUp":
       return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
     case "tapped": {

@@ -495,6 +495,8 @@ type EffectBase =
   | { type: "suspendTick" }
   /** Suspension : « cast ~ without paying its mana cost » quand le dernier marqueur de temps est retiré. */
   | { type: "suspendCast" }
+  /** Folie (702.35a) : la carte défaussée en exil peut être lancée pour son coût de folie, sinon elle va au cimetière. */
+  | { type: "madnessCast" }
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
   /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
   | { type: "returnSelfToBattlefield"; faceChoice: boolean; haste?: boolean; exileIfLeaves?: boolean }
@@ -898,6 +900,8 @@ export interface SpellEffects {
   alternativeNotYourTurn?: boolean;
   /** Coût supplémentaire : payer X PV (Toxic Deluge), X choisi en lançant le sort. */
   payLifeX?: boolean;
+  /** Thrill of Possibility : « As an additional cost to cast this spell, discard a card. » (payé par `castSpell`, `discardCost`). */
+  discardCost?: boolean;
   /** « Cast this spell only during combat on an opponent's turn » (Wake the Dead). */
   /** `beforeCombatDamage` : Berserk, « Cast this spell only before the combat damage step. » */
   castOnly?: "opponentCombat" | "beforeCombatDamage";

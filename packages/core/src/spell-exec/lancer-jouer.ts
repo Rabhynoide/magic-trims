@@ -1,6 +1,7 @@
 import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
 import { addRevealed, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
+import { madnessCost } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -285,6 +286,16 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       // 702.62a : pendant la résolution de la capacité ; sinon elle reste exilée.
       g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
       log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} sans payer son coût (suspension) ; sinon elle reste exilée.`);
+      break;
+    }
+    case "madnessCast": {
+      if (!self || self.zone !== "exile") break;
+      const cost = madnessCost(g.cardData[self.cardId], self.faceIndex);
+      if (!cost) break;
+      // 702.35a : lancée pendant la résolution de la capacité, en ignorant le moment ; sinon elle va au cimetière.
+      self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, altCost: cost, reason: "folie" };
+      g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "graveyard" };
+      log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} pour son coût de folie ${cost} ; sinon elle va au cimetière.`);
       break;
     }
     default:

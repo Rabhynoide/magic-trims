@@ -18,7 +18,7 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Flashback", "Convoke", "Disturb", "Devoid"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Flashback", "Convoke", "Disturb", "Devoid"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {
@@ -63,13 +63,13 @@ export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnT
   for (const raw of oracleText.split("\n")) {
     const line = raw.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
     let m: RegExpExecArray | null;
-    if ((m = /^as an additional cost to cast this spell, sacrifice (?:a|an) (.+)$/i.exec(line)) && !/ or /.test(m[1]!)) {
+    if ((m = /^as an additional cost to cast (?:this spell|~), sacrifice (?:a|an) (.+)$/i.exec(line)) && !/ or /.test(m[1]!)) {
       const f = parsePermanentFilter(m[1]!);
       if (f) out.sacrifice = { ...f, controller: "you" };
-    } else if ((m = /^as an additional cost to cast this spell, tap an untapped (.+)$/i.exec(line))) {
+    } else if ((m = /^as an additional cost to cast (?:this spell|~), tap an untapped (.+)$/i.exec(line))) {
       const f = parsePermanentFilter(m[1]!);
       if (f) out.tapCost = { ...f, controller: "you" };
-    } else if (/^as an additional cost to cast this spell, discard a card$/i.test(line)) out.discard = 1;
+    } else if (/^as an additional cost to cast (?:this spell|~), discard a card$/i.test(line)) out.discard = 1;
   }
   return out.sacrifice || out.tapCost || out.discard ? out : null;
 }
@@ -98,6 +98,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // Toski : « This spell can't be countered. » (appliqué par `cantBeCountered`, qui lit le texte de la carte sur la pile).
   if (/^(?:This spell|~) can't be countered\.?$/i.test(line)) return { title: "Ne peut pas être contrecarré", status: "auto" };
   if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
+  if (/^Madness (?:\{[^}]+\})+$/i.test(line)) return { title: "Folie", status: "auto" };
   if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
   if (/^Disguise\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Déguisement", status: "auto" };
   const abilities = parsePermanentAbilities(line, name, typeLine);
@@ -129,7 +130,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     // Surcharge : le sort doit être géré avec et sans.
     const normal = parsed.overload ? parseSpellEffects(oracleText, name) : null;
     return {
-      known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
+      known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.discardCost ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
       unknown: normal ? [...new Set([...normal.unknown, ...parsed.unknown])] : parsed.unknown,
     };
   }
@@ -285,9 +286,14 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
         items.push({ title: keywordHelp.name, text: keywordHelp.help, status: "auto" });
         continue;
       }
-      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
+      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
       if (keywordLine && keywordLine.status !== "manual") {
         items.push({ title: keywordLine.title, text: line, status: keywordLine.status });
+        continue;
+      }
+      // « As an additional cost to cast this spell, discard a card » (Thrill of Possibility) : payé par `castSpell` (`discardCost`).
+      if (printedAdditionalCost(line)?.discard) {
+        items.push({ title: "Coût supplémentaire", text: line, status: "auto" });
         continue;
       }
       const parsed = parseSpellEffects(line, name, { alternative: true });

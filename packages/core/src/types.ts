@@ -341,6 +341,8 @@ export interface CardInstance {
     lands?: boolean;
     /** Le joueur qui peut la lancer, s'il n'est pas son propriétaire (Etali). */
     caster?: PlayerId;
+    /** Folie : le coût à payer à la place du coût de mana (702.35a). */
+    altCost?: string;
     /** Présage : à lancer pour ce coût à un tour ultérieur à `turn` (sans limite de durée). */
     foretell?: string;
     /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */
@@ -752,7 +754,7 @@ export interface GameState {
    * de la capacité. Tant que le joueur n'a ni lancé la carte (`castSpell`) ni renoncé (`declineCast`), personne d'autre
    * n'agit : aucun joueur ne reçoit la priorité entre la résolution et le lancer. `declined` : où va la carte s'il renonce.
    */
-  pendingCast?: { cardId: CardInstanceId; playerId: PlayerId; declined: "stay" | "bottom" | "hand"; /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */ queue?: CardInstanceId[] };
+  pendingCast?: { cardId: CardInstanceId; playerId: PlayerId; declined: "stay" | "bottom" | "hand" | "graveyard"; /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */ queue?: CardInstanceId[] };
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
   priority: PriorityState | null;

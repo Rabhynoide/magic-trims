@@ -1228,6 +1228,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Toxic Deluge : « As an additional cost to cast this spell, pay X life. »
+    if (/^as an additional cost to cast ~, discard a card$/i.test(s)) {
+      result.discardCost = true;
+      continue;
+    }
     if (/^as an additional cost to cast ~, pay X life$/i.test(s)) {
       result.payLifeX = true;
       continue;
