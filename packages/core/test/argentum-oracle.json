@@ -428,6 +428,21 @@
     ]
   },
   {
+    "name": "Dregscape Zombie",
+    "typeLine": "Creature — Zombie",
+    "oracleText": "Unearth {B} ({B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Unearth"
+    ]
+  },
+  {
     "name": "Dusk Charger",
     "typeLine": "Creature — Horse",
     "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nThis creature gets +2/+2 as long as you have the city's blessing.",
@@ -990,19 +1005,6 @@
   },
   {
     "name": "Ornithopter",
-    "typeLine": "Token Artifact Creature — Thopter",
-    "oracleText": "Flying",
-    "manaCost": "",
-    "manaValue": 0.0,
-    "power": "0",
-    "toughness": "2",
-    "colors": [],
-    "keywords": [
-      "Flying"
-    ]
-  },
-  {
-    "name": "Ornithopter",
     "typeLine": "Artifact Creature — Thopter",
     "oracleText": "Flying",
     "manaCost": "{0}",
@@ -1071,6 +1073,21 @@
       "B"
     ],
     "keywords": []
+  },
+  {
+    "name": "Proven Combatant",
+    "typeLine": "Creature — Human Warrior",
+    "oracleText": "Eternalize {4}{U}{U} ({4}{U}{U}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie Human Warrior with no mana cost. Eternalize only as a sorcery.)",
+    "manaCost": "{U}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Eternalize"
+    ]
   },
   {
     "name": "Pulling Teeth",
@@ -1194,6 +1211,22 @@
     ]
   },
   {
+    "name": "Sacred Cat",
+    "typeLine": "Creature — Cat",
+    "oracleText": "Lifelink\nEmbalm {W} ({W}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a white Zombie Cat with no mana cost. Embalm only as a sorcery.)",
+    "manaCost": "{W}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Lifelink",
+      "Embalm"
+    ]
+  },
+  {
     "name": "Sail into the West",
     "typeLine": "Instant",
     "oracleText": "Will of the council — Starting with you, each player votes for return or embark. If return gets more votes, each player returns up to two cards from their graveyard to their hand, then you exile Sail into the West. If embark gets more votes or the vote is tied, each player may discard their hand and draw seven cards.",
@@ -1269,6 +1302,22 @@
     ],
     "keywords": [
       "Ascend"
+    ]
+  },
+  {
+    "name": "Skystreak Engineer",
+    "typeLine": "Creature — Human Pilot",
+    "oracleText": "Flying\nExhaust — {4}{U}: Put two +1/+1 counters on this creature. (Activate each exhaust ability only once.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "3",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying",
+      "Exhaust"
     ]
   },
   {

@@ -1741,6 +1741,11 @@ export function moveCardTo(
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
   }
+  // Unearth (702.84a) : un permanent revenu ainsi qui quitterait le champ de bataille est exilé à la place.
+  if (from === "battlefield" && card.exileIfLeavesBattlefield && to !== "exile" && to !== "battlefield") {
+    log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
+    to = "exile";
+  }
   // Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead » (de n'importe quelle zone, pas seulement le champ de bataille).
   if (to === "graveyard" && !card.ability && !card.isToken) {
     const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
@@ -1905,6 +1910,7 @@ export function moveCardTo(
     }
     delete card.monarchOnDeath;
     delete card.suspected;
+    delete card.exileIfLeavesBattlefield;
     // Mysterious Limousine : les cartes exilées « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
     for (const other of Object.values(g.cards)) {
       if (other.zone !== "exile" || other.exiledUntilLeaves !== card.instanceId) continue;
@@ -5242,6 +5248,7 @@ function activateAbility(
   const reducedAbility = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
   // Power-up : une seule fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour.
   if (ability.powerUp && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité power-up ne s'active qu'une seule fois.");
+  if (ability.exhaust && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité d'épuisement ne s'active qu'une seule fois.");
   const manaCost = ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
   const hasX = /\{X\}/.test(manaCost);
   if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
@@ -5259,7 +5266,7 @@ function activateAbility(
   if (cost.loyalty !== undefined) setCounter(card, "loyauté", (card.counters["loyauté"] ?? 0) + cost.loyalty);
   if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - cost.removeCounter.count);
   if (ability.oncePerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
-  if (ability.powerUp) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
+  if (ability.powerUp || ability.exhaust) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
   const costParts = [
     paid && paid.spent.length > 0 ? formatMana(paid.spent) : "",
     cost.tap ? "en l'engageant" : "",
@@ -6390,14 +6397,15 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
     ...base,
     id,
     name: face?.name ?? base.name,
-    manaCost: face?.manaCost ?? base.manaCost,
+    manaCost: except.noManaCost ? "" : (face?.manaCost ?? base.manaCost),
+    ...(except.noManaCost ? { manaValue: 0 } : {}),
     typeLine,
     // 707.9d : une exception qui fixe la force et l'endurance retire la capacité caractéristique de l'original qui les définit.
     oracleText: [stripPTDefinition(face?.oracleText ?? base.oracleText, face?.name ?? base.name, except.power !== undefined), ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))].filter(Boolean).join("\n"),
     keywords: [...new Set([...base.keywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,
-    colors: [...new Set([...base.colors, ...(except.colors ?? [])])],
+    colors: except.setColors ? [...except.setColors] : [...new Set([...base.colors, ...(except.colors ?? [])])],
     faces: undefined,
   } as CardData;
   return id;

@@ -122,6 +122,17 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^modular (\d+)$/i.exec(l))) {
     return [`This creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`, "When this creature dies, you may put its +1/+1 counters on target artifact creature."];
   }
+  // Exhumation (702.84a).
+  if ((m = /^unearth ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. Activate only as a sorcery.`];
+  }
+  // Embaumement (702.128a), éternisation (702.129a).
+  if ((m = /^embalm ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's white, it has no mana cost, and it's a Zombie in addition to its other types. Activate only as a sorcery.`];
+  }
+  if ((m = /^eternalize ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's a 4/4 black Zombie with no mana cost. Activate only as a sorcery.`];
+  }
   if (/^battle cry$/i.test(l)) return ["Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn."];
   if ((m = /^afflict (\d+)$/i.exec(l))) return [`Whenever this creature becomes blocked, defending player loses ${m[1]!} life.`];
   if (/^dethrone$/i.test(l)) return ["Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on this creature."];

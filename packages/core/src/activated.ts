@@ -91,6 +91,8 @@ export interface ActivatedAbility {
   onlyUpkeep?: boolean;
   /** Power-up (Immortus) : à n'activer qu'une fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour. */
   powerUp?: boolean;
+  /** Épuisement (702.177a) : « Exhaust — cost: effect » : chaque capacité d'épuisement ne s'active qu'une seule fois. */
+  exhaust?: boolean;
   /** « Activate only if you have the city's blessing. » (Arch of Orazca) */
   ifBlessing?: boolean;
   /** « Activate only if you control three or more artifacts. » (Inventors' Fair, Spire of Industry) */
@@ -192,13 +194,18 @@ export function parseActivationCost(text: string): ActivationCost | null {
  */
 export function parseActivatedLine(line: string, isPlaneswalker: boolean): ActivatedAbility | null {
   // Power-up — {5}{U}{U}: … (Immortus) : « Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn. »
+  const exhaust = /^Exhaust\s*(?:—|-)\s*(.+)$/i.exec(line);
+  if (exhaust) {
+    const inner = parseActivatedLine(exhaust[1]!, false);
+    return inner ? { ...inner, text: line, exhaust: true } : null;
+  }
   const powerUp = /^Power-up\s*(?:—|-)\s*(.+)$/i.exec(line);
   if (powerUp) {
     const inner = parseActivatedLine(powerUp[1]!, false);
     return inner ? { ...inner, text: line, powerUp: true } : null;
   }
   // Mot de capacité sans effet de jeu (207.2c) : « Search the Room — {5}{U}: … » (Arcane Investigator).
-  const flavor = /^(?!Power-up\b)[A-Z][A-Za-z' -]*? — ((?:\{[^}]+\})+(?:, [^:]+)?: .+)$/.exec(line);
+  const flavor = /^(?!Power-up\b|Exhaust\b)[A-Z][A-Za-z' -]*? — ((?:\{[^}]+\})+(?:, [^:]+)?: .+)$/.exec(line);
   if (flavor) {
     const inner = parseActivatedLine(flavor[1]!, isPlaneswalker);
     return inner ? { ...inner, text: line } : null;
@@ -362,7 +369,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   }
   const effects = parseSpellEffects(body, "~");
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf") ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf" || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && effects.targets.length === 0;
   return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
 }

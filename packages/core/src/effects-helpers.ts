@@ -86,11 +86,22 @@ export const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", blac
 
 export function parseCopyExcept(text: string): CopyExcept | null {
   const out: CopyExcept = {};
-  for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains) )|, (?=it's )/i)) {
+  for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains) )|, (?=it(?:'s| has) )/i)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
     if (/^it(?:'s not| isn't) legendary$/i.test(part)) {
       out.nonLegendary = true;
+    } else if ((m = /^it's (white|blue|black|red|green)$/i.exec(part))) {
+      out.setColors = [COPY_COLORS[m[1]!.toLowerCase()]!];
+    } else if (/^it has no mana cost$/i.test(part)) {
+      out.noManaCost = true;
+    } else if ((m = /^it's a (\d+)\/(\d+) (white|blue|black|red|green) ([A-Z][a-z]+) with no mana cost$/i.exec(part))) {
+      // Éternisation (702.129a) : « it's a 4/4 black Zombie with no mana cost » (le sous-type s'ajoute aux autres).
+      out.power = m[1]!;
+      out.toughness = m[2]!;
+      out.setColors = [COPY_COLORS[m[3]!.toLowerCase()]!];
+      out.subtypes = [...(out.subtypes ?? []), m[4]!];
+      out.noManaCost = true;
     } else if (/^it (?:has|gains) haste$/i.test(part)) {
       out.haste = true;
     } else if ((m = /^it's (\d+)\/(\d+)$/i.exec(part))) {

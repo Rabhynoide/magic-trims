@@ -496,7 +496,8 @@ type EffectBase =
   /** Suspension : « cast ~ without paying its mana cost » quand le dernier marqueur de temps est retiré. */
   | { type: "suspendCast" }
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
-  | { type: "returnSelfToBattlefield"; faceChoice: boolean }
+  /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
+  | { type: "returnSelfToBattlefield"; faceChoice: boolean; haste?: boolean; exileIfLeaves?: boolean }
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
   | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[] }
@@ -739,7 +740,7 @@ type EffectBase =
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
   /** `finality` : avec un marqueur de finalité (s'il devait aller au cimetière, il est exilé à la place). */
   /** `libraryBottom` : Bow of Nylea, « on the bottom of your library in any order » (dans l'ordre des cibles choisies). */
-  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; finality?: boolean }
+  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean }
   /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */
   /**
    * `types` : au moins un de ces types ou sous-types (« Forest or Island ») ; `basic` : terrain de base ;
@@ -945,4 +946,8 @@ export interface CopyExcept {
   haste?: boolean;
   /** « it has flying » : mots-clés en plus (minuscules). */
   keywords?: string[];
+  /** Embaumement : « it's white » (les couleurs remplacées). */
+  setColors?: string[];
+  /** Embaumement, éternisation : « it has no mana cost » (valeur de mana 0). */
+  noManaCost?: boolean;
 }

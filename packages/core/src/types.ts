@@ -292,6 +292,8 @@ export interface CardInstance {
   powerUpUsed?: number[];
   /** Lancée depuis le cimetière avec rétrospective ou perturbation : exilée au lieu d'aller au cimetière en quittant la pile (702.34a). */
   exileIfLeaves?: boolean;
+  /** Unearth (702.84a) : « If it would leave the battlefield, exile it instead of putting it anywhere else. » */
+  exileIfLeavesBattlefield?: boolean;
   /** Cosmic Crucible : dernier tour où ce permanent a copié un sort (« Do this only once each turn »). */
   copiedTurn?: number;
   /** Tempête (702.40) : nombre de sorts lancés ce tour-ci avant celui-ci (tous les joueurs). */

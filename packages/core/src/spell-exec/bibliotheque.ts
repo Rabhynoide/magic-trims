@@ -1,3 +1,4 @@
+import { addContinuousEffect } from "../layers.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, drawCards, faceTypeLine, grantAbilityText, grantKeywords, keepKey, log, moveCardTo, noncreatureSpellTypes, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
@@ -9,6 +10,7 @@ import type { EffectContext } from "./context.js";
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, caster, x, ability, sourceName, state, amountOf, self, whoOf, card } = c;
+  const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
       for (const p of whoOf(effect.who)) drawCards(g, p, amountOf(effect.count));
@@ -319,6 +321,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       } else {
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
         if (effect.finality) setCounter(entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
+        if (entered.zone === "battlefield") {
+          c_noteObject(entered.instanceId);
+          if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
+          if (effect.exileIfLeaves) entered.exileIfLeavesBattlefield = true;
+        }
         log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}${effect.finality ? " avec un marqueur de finalité" : ""}.`);
       }
       break;

@@ -1,3 +1,4 @@
+import { addContinuousEffect } from "../layers.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
 import { addCounters, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
@@ -418,7 +419,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const faceDown = effect.faceChoice && !!ability?.faceDown;
       const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId, faceDown });
       log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient du cimetière sur le champ de bataille.`);
-      void back;
+      if (back.zone === "battlefield") {
+        noteObject(back.instanceId);
+        if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [back.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
+        if (effect.exileIfLeaves) back.exileIfLeavesBattlefield = true;
+      }
       break;
     }
     case "returnSelf": {

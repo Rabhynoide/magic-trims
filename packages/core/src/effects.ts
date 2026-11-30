@@ -1157,13 +1157,24 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       });
       continue;
     }
+    // Unearth (702.84a), réanimation temporaire : « It gains haste. », « If it would leave the battlefield, exile it instead of putting it anywhere else. »
+    const reanimated = prev && (prev.type === "returnSelfToBattlefield" || (prev.type === "fromGraveyard" && prev.to === "battlefield")) ? prev : null;
+    if (reanimated && /^it gains haste$/i.test(s)) {
+      reanimated.haste = true;
+      continue;
+    }
+    if (/^if it would leave the battlefield, exile it instead of putting it anywhere else$/i.test(s) && (reanimated || result.effects.at(-2)?.type === "returnSelfToBattlefield" || result.effects.at(-2)?.type === "fromGraveyard")) {
+      const r = reanimated ?? (result.effects.at(-2) as Extract<Effect, { type: "returnSelfToBattlefield" | "fromGraveyard" }>);
+      r.exileIfLeaves = true;
+      continue;
+    }
     // Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
     // « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
     if ((m = /^(?:(at the beginning of the next end step), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand)?(?: (at the beginning of the next end step))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
       const verb = m[2]!.toLowerCase();
       const destination = m[4]?.toLowerCase() ?? "";
       const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (its|their) owner's hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
-      const from = verb === "return" ? ["exile"] : ["token", "copyTarget"];
+      const from = verb === "return" ? ["exile"] : ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"];
       if (action && prev && from.includes(prev.type)) {
         result.effects.push({ type: "delayedAtEnd", action, ...(m[5] ? { tapped: true } : {}) });
         continue;
