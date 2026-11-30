@@ -8,7 +8,7 @@
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardData, CardInstance, DamagePrevention, GameState, PlayerId } from "./types.js";
@@ -40,7 +40,9 @@ export type StaticAbility =
   | { kind: "preventSelfGiveControl" }
   /** Khârn the Betrayer : « ~ attacks or blocks each combat if able » (508.1d et 509.1c). */
   | { kind: "attacksOrBlocks" }
-  | { kind: "restriction"; attack?: boolean; block?: boolean; unless?: { count: CountSpec; min: number } }
+  | { kind: "restriction"; attack?: boolean; block?: boolean; unless?: { count: CountSpec; min: number }; /** Déchaîner (702.98) : « as long as it has a +1/+1 counter on it ». */ whileCounter?: string }
+  /** Toxique N (702.164) : marqueurs poison en plus pour un joueur blessé au combat. */
+  | { kind: "toxic"; n: number }
   /**
    * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
    * or less »).
@@ -131,7 +133,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" }
+  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -668,6 +670,14 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "kicked" };
   }
+  // Soif de sang (702.54) : « If an opponent was dealt damage this turn, ~ enters with N +1/+1 counters on it. »
+  if ((m = /^if an opponent was dealt damage this turn, ~ enters with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1) counters? on it$/i.exec(l))) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+    const w = m[1]!.toLowerCase();
+    return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "bloodthirst" };
+  }
+  if ((m = /^toxic (\d+)$/i.exec(l))) return { kind: "toxic", n: parseInt(m[1]!, 10) };
+  if ((m = /^~ can't block as long as it has an? (\+1\/\+1) counter on it$/i.exec(l))) return { kind: "restriction", block: true, whileCounter: m[1]! };
   // Narnam Renegade : « Revolt — ~ enters with a +1/+1 counter on it if a permanent left the battlefield under your control this turn. »
   if ((m = /^revolt\s*[—–-]\s*~ enters with (a|an|one|two|three|\d+) (\+1\/\+1|-1\/-1) counters? on it if a permanent left the battlefield under your control this turn$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3 };
@@ -1047,7 +1057,7 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   const cached = cache.get(key);
   if (cached) return cached;
   const result: StaticAbility[] = [];
-  for (const line of oracleLines(selfToTilde(oracleText, cardName))) {
+  for (const line of oracleLines(selfToTilde(expandKeywordReminders(oracleText), cardName))) {
     const s = parseStaticLine(line);
     if (s) result.push(s);
   }
@@ -1477,7 +1487,7 @@ export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" }[] {
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" | "bloodthirst" }[] {
   return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.condition ? { condition: s.condition } : {}) }] : []));
 }
 

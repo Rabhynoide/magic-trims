@@ -875,6 +875,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Rust Elemental : « If you can't, tap ~ and you lose 4 life. » (après « sacrifice another artifact »).
     const prev = result.effects.at(-1);
+    // Fading (702.32a) : « Remove a fade counter from ~. If you can't, sacrifice it. »
+    if (/^if you can't, sacrifice (?:it|~)$/i.test(s) && prev?.type === "counterSelf" && prev.count < 0) {
+      prev.orSacrifice = true;
+      continue;
+    }
     if ((m = /^if you can't, (.+)$/i.exec(s)) && prev?.type === "sacrifice" && !prev.orElse) {
       const parts = m[1]!.split(/ and (?=you |tap |~ )/i).map((p) => parseSpellEffects(p.charAt(0).toUpperCase() + p.slice(1), "~"));
       if (parts.every((p) => p.unknown.length === 0 && p.targets.length === 0 && p.effects.length > 0)) {

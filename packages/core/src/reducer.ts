@@ -1881,6 +1881,7 @@ export function moveCardTo(
       for (const { counter, count, condition } of entersWithCounters(data, card.faceIndex)) {
         if (condition === "kicked" && !(from === "stack" && card.kicked)) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
+        if (condition === "bloodthirst" && !opponentsOf(g, card.controllerId).some((p) => p.damagedTurn === g.turn.number)) continue;
         const n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) : 0) : count;
         addCounters(g, card, counter, n);
       }
@@ -2298,6 +2299,8 @@ export function emitUnattached(g: GameState, card: CardInstance, hostId: CardIns
 
 export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "lifeLoss") noteLifeLost(g, event.playerId, event.amount);
+  // Soif de sang (702.54) : un joueur a reçu des blessures ce tour.
+  if (event.type === "playerDamaged" && event.amount > 0 && g.players[event.playerId]) g.players[event.playerId]!.damagedTurn = g.turn.number;
   if (!g.settings.enforceRules) return;
   (g.events ??= []).push(event);
 }
@@ -2630,6 +2633,7 @@ function flushTriggers(g: GameState): boolean {
     }
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
+    if (ev.type === "dies" && ev.counters) instance.ability.eventCounters = { ...ev.counters };
     // Modes ciblés (Titan of Industry) : le contrôleur choisit les modes, puis les cibles.
     if (modesTargeted(trigger.effects)) {
       instance.modes = {};
@@ -6102,6 +6106,12 @@ function applyCombatHit(
       }
     }
     if (!infect && !locked && sharers.length > 0) emit(g, { type: "lifeLoss", playerId: hit.player, amount: loss });
+    // Toxique N (702.164) : le joueur blessé par cette créature au combat reçoit aussi N marqueurs poison (cumulatif).
+    const toxic = staticsOf(g, source).reduce((n, s) => n + (s.kind === "toxic" ? s.n : 0), 0);
+    if (toxic > 0 && hit.amount > 0 && sharers.length > 0) {
+      addPoison(g, sharers, toxic);
+      log(g, null, `${sourceName} (toxique ${toxic}) : ${names(sharers)} ${sharers.length > 1 ? "reçoivent" : "reçoit"} ${plural(toxic, "marqueur poison", "marqueurs poison")}.`);
+    }
     if (sharers.length > 0) emit(g, { type: "combatDamage", cardId: source.instanceId, controllerId: source.controllerId, playerId: hit.player, amount: hit.amount });
     if (sharers.length > 0) emit(g, { type: "playerDamaged", playerId: hit.player, amount: hit.amount });
     const what = infect ? plural(hit.amount, "marqueur poison", "marqueurs poison") : plural(hit.amount, "blessure");

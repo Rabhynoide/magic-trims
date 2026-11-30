@@ -95,3 +95,44 @@ export const MUST_BE_BLOCKED = "must be blocked if able";
 export const BLOCKS_EACH_COMBAT = "blocks each combat if able";
 /** Obligation d'attaque (508.1d) : « ~ attacks each combat if able ». */
 export const ATTACKS_EACH_COMBAT = "attacks each combat if able";
+
+/**
+ * Mots-clés définis entièrement par leur texte de rappel (702) : la ligne est remplacée par ce texte, lu comme le reste
+ * (Afterlife 702.135, Living weapon 702.92, Vanishing 702.63, Modular 702.43, Bloodthirst 702.54,
+ * Outlast 702.107, Scavenge 702.97, Reinforce 702.77, Fading 702.32). Renvoie `null` si la ligne n'en est pas un.
+ */
+export function keywordReminderLines(line: string): string[] | null {
+  const l = line.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
+  let m: RegExpExecArray | null;
+  const n = (w: string) => NUMBER_WORDS[w.toLowerCase()] ?? parseInt(w, 10);
+  const words = (k: number) => (k === 1 ? "a" : (Object.entries(NUMBER_WORDS).find(([, v]) => v === k)?.[0] ?? String(k)));
+  const counters = (k: number, kind: string) => `${words(k)} ${kind} counter${k === 1 ? "" : "s"}`;
+  if ((m = /^afterlife (\d+)$/i.exec(l))) {
+    const k = n(m[1]!);
+    return [`When this creature dies, create ${k === 1 ? "a" : words(k)} 1/1 white and black Spirit creature token${k === 1 ? "" : "s"} with flying.`];
+  }
+  if (/^living weapon$/i.test(l)) return ["When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it."];
+  if ((m = /^vanishing (\d+)$/i.exec(l))) {
+    return [`This permanent enters with ${counters(n(m[1]!), "time")} on it.`, "At the beginning of your upkeep, remove a time counter from this permanent.", "When the last time counter is removed from this permanent, sacrifice this permanent."];
+  }
+  if ((m = /^fading (\d+)$/i.exec(l))) {
+    return [`This permanent enters with ${counters(n(m[1]!), "fade")} on it.`, "At the beginning of your upkeep, remove a fade counter from this permanent. If you can't, sacrifice it."];
+  }
+  if ((m = /^modular (\d+)$/i.exec(l))) {
+    return [`This creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`, "When this creature dies, you may put its +1/+1 counters on target artifact creature."];
+  }
+  if ((m = /^bloodthirst (\d+)$/i.exec(l))) return [`If an opponent was dealt damage this turn, this creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`];
+  if ((m = /^outlast ((?:\{[^}]+\})+)$/i.exec(l))) return [`${m[1]!}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.`];
+  if ((m = /^scavenge ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Activate only as a sorcery.`];
+  }
+  if ((m = /^reinforce (\w+)\s*[—-]\s*((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[2]!}, Discard this card: Put ${/^x$/i.test(m[1]!) ? "X +1/+1 counters" : counters(n(m[1]!), "+1/+1")} on target creature.`];
+  }
+  return null;
+}
+
+/** Le texte d'une carte, chaque mot-clé défini par son rappel remplacé par ce rappel (voir `keywordReminderLines`). */
+export function expandKeywordReminders(text: string): string {
+  return text.split("\n").flatMap((l) => keywordReminderLines(l) ?? [l]).join("\n");
+}

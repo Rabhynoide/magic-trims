@@ -7,7 +7,7 @@ import { parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { kickerInfo, morphInfo, printedEvoke } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes } from "./text.js";
-import { parsePermanentAbilities, parseWard } from "./triggers.js";
+import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 
 /** Ce que le moteur sait faire d'une carte. */
@@ -135,7 +135,8 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   }
   let known = 0;
   const unknown: string[] = [];
-  for (const raw of joinModes(oracleText).split("\n")) {
+  // Les mots-clés définis par leur texte de rappel (Afterlife, Vanishing…) : chaque phrase du rappel est vérifiée.
+  for (const raw of joinModes(oracleText).split("\n").flatMap((r) => keywordReminderLines(r) ?? [r])) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());

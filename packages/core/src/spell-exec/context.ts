@@ -100,6 +100,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
         if ("eventAmount" in q) return eventAmount;
+        if ("eventCounters" in q) return ability?.eventCounters?.[q.eventCounters] ?? 0;
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
         if ("eventSpell" in q) {

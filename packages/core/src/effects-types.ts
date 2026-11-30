@@ -226,6 +226,8 @@ export type Quantity =
   | { eventSpell: "colors" | "manaValue" }
   /** Immortus : « for each card you've drawn this turn ». */
   | { drawnThisTurn: true }
+  /** Modular (702.43a) : « its +1/+1 counters » : les marqueurs qu'avait la créature morte (dernière information connue). */
+  | { eventCounters: string }
   /** Transcendence : « for each 1 life you lost » (la quantité de l'événement déclencheur). */
   | { eventAmount: true }
   /** Jeska's Will : « for each card in target opponent's hand » (n° de la cible joueur). */
@@ -420,7 +422,7 @@ type EffectBase =
   | { type: "mana"; mana: string[]; persist?: boolean; restrict?: { subtype: string; abilities: boolean } }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
   /** `times` : multiplicateur (Orchard Elemental : « two +1/+1 counters … for each sprout vote »). */
-  | { type: "counterSelf"; kind: string; count: number; times?: Amount }
+  | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean }
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
   | { type: "castExiledFree"; maxMv: number }
   /** Rishkar's Expertise : « You may cast a spell with mana value 5 or less from your hand without paying its mana cost. » (`drawFirst` : la pioche qui précède). */

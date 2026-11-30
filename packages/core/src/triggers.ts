@@ -11,7 +11,7 @@
  */
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
-import { joinModes, keywordList, NUMBER_WORDS } from "./text.js";
+import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
 import { cardTypeLine, hasCreatureType, isCreatureSubtype, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
@@ -968,6 +968,8 @@ export function simpleKeywordTriggers(part: string): TriggeredAbility[] | null {
   return null;
 }
 
+export { keywordReminderLines };
+
 /** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
 export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
   const key = `${cardName}\u0000${typeLine}\u0000${oracleText}`;
@@ -978,6 +980,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   // Vibranium Strike Gauntlets : « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » :
   // la capacité donnée est lue comme une capacité de l'équipement sur « equipped creature ».
   const rawLines = joinModes(oracleText).split("\n").flatMap((raw) => {
+    const reminder = keywordReminderLines(raw);
+    if (reminder) return reminder;
     // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » : une ligne par choix, marquée.
     const choice = /^(As .+? enters, choose [A-Z][a-z]+ or [A-Z][a-z]+\.)\s*(•.+)$/.exec(raw.trim());
     if (choice) {

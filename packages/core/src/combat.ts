@@ -237,7 +237,7 @@ export function hasLethalDamage(g: GameState, card: CardInstance): boolean {
  * restriction s'applique-t-elle maintenant ?
  */
 function hasRestriction(g: GameState, card: CardInstance, what: "attack" | "block"): boolean {
-  return staticsOf(g, card).some((s) => s.kind === "restriction" && s[what] === true && !(s.unless && countValue(g, s.unless.count, card) >= s.unless.min));
+  return staticsOf(g, card).some((s) => s.kind === "restriction" && s[what] === true && !(s.unless && countValue(g, s.unless.count, card) >= s.unless.min) && !(s.whileCounter && !(card.counters[s.whileCounter] ?? 0)));
 }
 
 /** « This creature can't block. » */

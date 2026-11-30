@@ -2,7 +2,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, playersCantGetCounters } from "../statics.js";
 import type { CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -129,11 +129,21 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (!self || self.zone !== "battlefield") break;
       const count = effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
       if (count === 0) break;
-      const value = Math.max(0, (self.counters[effect.kind] ?? 0) + count);
+      const had = self.counters[effect.kind] ?? 0;
+      // Fading : pas de marqueur à retirer → le permanent est sacrifié.
+      if (effect.orSacrifice && count < 0 && had < -count) {
+        const name = cardName(g, self);
+        sacrificePermanent(g, self);
+        log(g, null, `${name} est sacrifié(e) (plus de marqueur ${effect.kind} à retirer).`);
+        break;
+      }
+      const value = Math.max(0, had + count);
       if (value === 0) delete self.counters[effect.kind];
       else self.counters[effect.kind] = value;
       const n = Math.abs(count);
       log(g, null, `${cardName(g, self)} ${count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      // Disparition (702.63a) : « When the last time counter is removed from ~ ».
+      if (effect.kind === "time" && had > 0 && value === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
       break;
     }
     case "selfCounterDamage": {

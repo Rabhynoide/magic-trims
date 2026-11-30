@@ -454,6 +454,8 @@ export interface StackAbility {
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */
   grantedText?: string;
   eventAmount?: number;
+  /** Les marqueurs de la créature morte (dernière information connue, 603.10a) : Modular, « put its +1/+1 counters on … ». */
+  eventCounters?: Record<string, number>;
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
   /** Capacité réflexe (603.12) : ses effets, créés par l'effet « When you do » d'une autre capacité. */
@@ -513,6 +515,8 @@ export interface PlayerState {
   handKept?: boolean;
   /** Points de vie perdus ce tour (Wound Reflection). */
   lifeLost?: { turn: number; amount: number };
+  /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
+  damagedTurn?: number;
   /** Cartes piochées ce tour (Gixian Puppeteer). */
   drawsThisTurn?: { turn: number; count: number };
   /** Cartes piochées pendant l'étape de pioche de ce tour (Orcish Bowmasters). */

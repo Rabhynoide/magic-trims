@@ -395,6 +395,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^return ~ from your graveyard to your hand$/i.test(s)) return [{ type: "returnSelf" }];
   if (/^return (?:~|this card) to its owner's hand$/i.test(s)) return [{ type: "returnSelf", anyZone: true }];
   if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
+  // Fading (702.32a) : « remove a fade counter from ~ ».
+  if ((m = /^remove an? (fade|charge|age|\+1\/\+1) counter from ~$/i.exec(s))) return [{ type: "counterSelf", kind: m[1]!.toLowerCase(), count: -1 }];
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
   if ((m = /^return ~ from your graveyard to the battlefield( face up or face down)?$/i.exec(s))) return [{ type: "returnSelfToBattlefield", faceChoice: !!m[1] }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {

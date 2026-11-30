@@ -1,5 +1,33 @@
 [
   {
+    "name": "Abzan Battle Priest",
+    "typeLine": "Creature — Human Cleric",
+    "oracleText": "Outlast {W} ({W}, {T}: Put a +1/+1 counter on this creature. Outlast only as a sorcery.)\nEach creature you control with a +1/+1 counter on it has lifelink.",
+    "manaCost": "{3}{W}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Outlast"
+    ]
+  },
+  {
+    "name": "Arcbound Worker",
+    "typeLine": "Artifact Creature — Construct",
+    "oracleText": "Modular 1 (This creature enters with a +1/+1 counter on it. When it dies, you may put its +1/+1 counters on target artifact creature.)",
+    "manaCost": "{1}",
+    "manaValue": 1.0,
+    "power": "0",
+    "toughness": "0",
+    "colors": [],
+    "keywords": [
+      "Modular"
+    ]
+  },
+  {
     "name": "Arch of Orazca",
     "typeLine": "Land",
     "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{T}: Add {C}.\n{5}, {T}: Draw a card. Activate only if you have the city's blessing.",
@@ -58,6 +86,20 @@
     ]
   },
   {
+    "name": "Batterskull",
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)\nEquipped creature gets +4/+4 and has vigilance and lifelink.\n{3}: Return this Equipment to its owner's hand.\nEquip {5}",
+    "manaCost": "{5}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Equip",
+      "Living weapon"
+    ]
+  },
+  {
     "name": "Bite of the Black Rose",
     "typeLine": "Sorcery",
     "oracleText": "Will of the council — Starting with you, each player votes for sickness or psychosis. If sickness gets more votes, creatures your opponents control get -2/-2 until end of turn. If psychosis gets more votes or the vote is tied, each opponent discards two cards.",
@@ -70,6 +112,37 @@
     ],
     "keywords": [
       "Will of the council"
+    ]
+  },
+  {
+    "name": "Blastoderm",
+    "typeLine": "Creature — Beast",
+    "oracleText": "Shroud (This creature can't be the target of spells or abilities.)\nFading 3 (This creature enters with three fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can't, sacrifice it.)",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Shroud",
+      "Fading"
+    ]
+  },
+  {
+    "name": "Brighthearth Banneret",
+    "typeLine": "Creature — Elemental Warrior",
+    "oracleText": "Elemental spells and Warrior spells you cast cost {1} less to cast.\nReinforce 1—{1}{R} ({1}{R}, Discard this card: Put a +1/+1 counter on target creature.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Reinforce"
     ]
   },
   {
@@ -145,6 +218,22 @@
     "keywords": [
       "Enchant",
       "Clash"
+    ]
+  },
+  {
+    "name": "Carnage Wurm",
+    "typeLine": "Creature — Wurm",
+    "oracleText": "Bloodthirst 3 (If an opponent was dealt damage this turn, this creature enters with three +1/+1 counters on it.)\nTrample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)",
+    "manaCost": "{6}{G}",
+    "manaValue": 7.0,
+    "power": "6",
+    "toughness": "6",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Bloodthirst",
+      "Trample"
     ]
   },
   {
@@ -245,6 +334,36 @@
     ],
     "keywords": [
       "Forage"
+    ]
+  },
+  {
+    "name": "Deadbridge Goliath",
+    "typeLine": "Creature — Insect",
+    "oracleText": "Scavenge {4}{G}{G} ({4}{G}{G}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Scavenge only as a sorcery.)",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Scavenge"
+    ]
+  },
+  {
+    "name": "Deep Forest Hermit",
+    "typeLine": "Creature — Elf Druid",
+    "oracleText": "Vanishing 3 (This creature enters with three time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nWhen this creature enters, create four 1/1 green Squirrel creature tokens.\nSquirrels you control get +1/+1.",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Vanishing"
     ]
   },
   {
@@ -703,6 +822,35 @@
     ]
   },
   {
+    "name": "Ministrant of Obligation",
+    "typeLine": "Creature — Human Cleric",
+    "oracleText": "Afterlife 2 (When this creature dies, create two 1/1 white and black Spirit creature tokens with flying.)",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Afterlife"
+    ]
+  },
+  {
+    "name": "Nettlecyst",
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)\nEquipped creature gets +1/+1 for each artifact and/or enchantment you control.\nEquip {2}",
+    "manaCost": "{3}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Equip",
+      "Living weapon"
+    ]
+  },
+  {
     "name": "Oaken Brawler",
     "typeLine": "Creature — Treefolk Warrior",
     "oracleText": "When this creature enters, clash with an opponent. If you win, put a +1/+1 counter on this creature. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
@@ -760,6 +908,32 @@
     ],
     "keywords": [
       "Council's dilemma"
+    ]
+  },
+  {
+    "name": "Ornithopter",
+    "typeLine": "Token Artifact Creature — Thopter",
+    "oracleText": "Flying",
+    "manaCost": "",
+    "manaValue": 0.0,
+    "power": "0",
+    "toughness": "2",
+    "colors": [],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
+    "name": "Ornithopter",
+    "typeLine": "Artifact Creature — Thopter",
+    "oracleText": "Flying",
+    "manaCost": "{0}",
+    "manaValue": 0.0,
+    "power": "0",
+    "toughness": "2",
+    "colors": [],
+    "keywords": [
+      "Flying"
     ]
   },
   {
@@ -1264,6 +1438,22 @@
     ],
     "keywords": [
       "Will of the council"
+    ]
+  },
+  {
+    "name": "Tyrranax Atrocity",
+    "typeLine": "Creature — Phyrexian Dinosaur",
+    "oracleText": "Haste\nToxic 3 (Players dealt combat damage by this creature also get three poison counters.)",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Toxic",
+      "Haste"
     ]
   },
   {
