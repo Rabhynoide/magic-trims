@@ -667,6 +667,16 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!chosen) return;
             evokeExile = chosen[0]!.id;
           }
+          // Invigorate : l'adversaire qui gagne les PV du coût alternatif.
+          let lifeOpponent: string | undefined;
+          if (alternative && effects?.alternativeOpponentLife) {
+            const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
+            if (foes.length > 1) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `adversaire qui gagne ${effects.alternativeOpponentLife} PV`, player: true, opponent: true, choice: true }]);
+              if (!chosen) return;
+              lifeOpponent = chosen[0]!.id;
+            }
+          }
           const chosenType = await askType();
           if (chosenType === null) return;
           // Bataille : son contrôleur choisit l'adversaire qui la protège.
@@ -739,6 +749,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(evoke ? { evoke } : {}),
             ...(kicked ? { kicked } : {}),
             ...(evokeExile ? { evokeExile } : {}),
+            ...(lifeOpponent ? { lifeOpponent } : {}),
             ...(chosenType ? { chosenType } : {}),
             ...(protector ? { protector } : {}),
             ...(modes ? { modes } : {}),
@@ -759,6 +770,10 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       else if (alt && altEffects?.overload) items.push({ label: `Lancer ${f.name} avec surcharge ${alt}`, onClick: cast(true) });
       // Snuff Out : 4 PV à la place du coût de mana, si l'on contrôle un Marais.
       else if (alt && altEffects?.alternativeLife) items.push({ label: `Lancer ${f.name} en payant ${altEffects.alternativeLife} PV (coût alternatif)`, onClick: cast(true) });
+      // Invigorate : un adversaire gagne des PV à la place du coût de mana.
+      else if (alt && altEffects?.alternativeOpponentLife) items.push({ label: `Lancer ${f.name} en faisant gagner ${altEffects.alternativeOpponentLife} PV à un adversaire (coût alternatif)`, onClick: cast(true) });
+      // Force of Vigor : exiler une carte de la couleur demandée de sa main à la place du coût de mana.
+      else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       const kicker = view.settings.enforceRules ? kickerCost(data, f.face ?? 0) : null;

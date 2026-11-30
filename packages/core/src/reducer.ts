@@ -231,7 +231,8 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     }
     // Le joueur qui devait choisir l'ordre a abandonné : la question n'a plus d'objet.
     if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
-    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || draft.cards[draft.pendingCast.cardId]?.zone !== "exile")) {
+    const pendingZone = draft.pendingCast ? draft.cards[draft.pendingCast.cardId]?.zone : undefined;
+    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand)))) {
       const done = draft.pendingCast;
       delete draft.pendingCast;
       if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue);
@@ -788,13 +789,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, chapter, evoke, evokeExile, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, bargain, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, convoke, graveyardCast, escapeExile, kicked, bargain, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
     // Etali : la permission peut aller à un autre joueur que le propriétaire de la carte.
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
-    const permission = (card.zone === "exile" || card.zone === "graveyard") && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
+    const permission = (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission);
     if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast)) {
@@ -889,10 +890,20 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (!evokeCost) throw new ActionError("Ce sort ne peut pas être lancé pour un coût d'évocation.");
     }
     let exiled: CardInstance | undefined;
-    if (evokeCost?.exileColor) {
+    // Force of Vigor : coût alternatif « exile a green card from your hand », seulement hors de son tour.
+    if (alternative && effects?.alternativeNotYourTurn && isActivePlayer(g, actor.id)) throw new ActionError("Ce coût alternatif ne se paie pas pendant ton tour.");
+    const exileColor = evokeCost?.exileColor ?? (alternative ? effects?.alternativeExileColor : undefined);
+    // Invigorate : l'adversaire qui gagne les PV, choisi par le lanceur (d'office s'il n'y en a qu'un).
+    let lifeFoe: PlayerState | undefined;
+    if (alternative && effects?.alternativeOpponentLife) {
+      const foes = opponentsOf(g, actor.id);
+      lifeFoe = lifeOpponent ? foes.find((p) => p.id === lifeOpponent) : foes.length === 1 ? foes[0] : undefined;
+      if (!lifeFoe) throw new ActionError(`Choisis l'adversaire qui gagne ${effects.alternativeOpponentLife} PV.`);
+    }
+    if (exileColor) {
       exiled = evokeExile ? g.cards[evokeExile] : undefined;
-      const colorName = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" }[evokeCost.exileColor] ?? evokeCost.exileColor;
-      if (!exiled || exiled.zone !== "hand" || exiled.ownerId !== actor.id || exiled.instanceId === card.instanceId || !g.cardData[exiled.cardId]?.colors.includes(evokeCost.exileColor)) {
+      const colorName = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" }[exileColor] ?? exileColor;
+      if (!exiled || exiled.zone !== "hand" || exiled.ownerId !== actor.id || exiled.instanceId === card.instanceId || !g.cardData[exiled.cardId]?.colors.includes(exileColor)) {
         throw new ActionError(`Choisis une carte ${colorName} de ta main à exiler.`);
       }
     }
@@ -1012,7 +1023,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (exiled) {
       const exiledName = cardName(g, exiled);
       moveCardTo(g, exiled.instanceId, "exile", "top");
-      log(g, actor.id, `${actor.name} exile ${exiledName} de sa main pour l'évocation.`);
+      log(g, actor.id, `${actor.name} exile ${exiledName} de sa main ${evokeCost ? "pour l'évocation" : `(coût alternatif de ${name})`}.`);
+    }
+    if (lifeFoe && effects?.alternativeOpponentLife) {
+      log(g, actor.id, `${actor.name} fait gagner ${effects.alternativeOpponentLife} PV à ${lifeFoe.name} (coût alternatif de ${name}).`);
+      changeLife(g, lifeFoe.id, effects.alternativeOpponentLife);
     }
     if (escaped.length > 0) {
       for (const c of escaped) moveCardTo(g, c.instanceId, "exile", "top");
@@ -3612,6 +3627,17 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         log(g, null, names.length > 0 ? `${caster.name} remet ${names.join(", ")} de son cimetière sur le champ de bataille.` : `${caster.name} ne remet aucune créature sur le champ de bataille.`);
         break;
       }
+      case "castFromHandFree": {
+        const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
+        if (!c || c.zone !== "hand" || c.ownerId !== caster.id) {
+          log(g, null, `${caster.name} ne lance aucun sort de sa main (${sourceName}).`);
+          break;
+        }
+        c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
+        g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+        log(g, null, `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
+        break;
+      }
       case "putFromHand": {
         const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
         // Shadowfax : le défenseur est fixé avant que les créatures n'arrivent.
@@ -6030,6 +6056,23 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (effect.count === "X" && !effect.upTo) card.cardChoice.label = `Choisis ${count} ${what} de ton cimetière à mettre sur le champ de bataille`;
       return true;
     }
+    // Rishkar's Expertise : on pioche, puis on peut choisir un sort de sa main de valeur de mana bornée (lancé pendant la résolution).
+    if (effect.type === "castFromHandFree") {
+      if (effect.drawFirst !== undefined && !card.drewFirst) {
+        drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card.xValue ?? 0));
+        card.drewFirst = true;
+      }
+      const options = controller.zones.hand.filter((id) => {
+        const d = g.cardData[g.cards[id]!.cardId];
+        return !!d && !/\bLand\b/.test(d.faces?.[0]?.typeLine ?? d.typeLine) && d.manaValue <= effect.maxMv;
+      });
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un sort de valeur de mana ${effect.maxMv} ou moins de ta main à lancer sans payer son coût de mana` };
+      return true;
+    }
     // Incandescent Soulstoke : une créature du type de sa main ; Growth Spiral : un terrain (facultatif).
     if (effect.type === "putFromHand") {
       if (effect.drawFirst !== undefined && !card.drewFirst) {
@@ -6473,7 +6516,7 @@ function withModes(effects: SpellEffects, card: CardInstance): Effect[] {
 /** La carte exilée peut-elle encore être lancée (rebond, cascade) ? */
 export function exilePermissionHolds(g: GameState, card: CardInstance): boolean {
   const p = card.castPermission;
-  if (!p || (card.zone !== "exile" && card.zone !== "graveyard")) return false;
+  if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand))) return false;
   if (p.foretell) return g.turn.number > p.turn;
   if (p.lasting) return card.zone === "exile";
   if (p.turn !== g.turn.number) return false;
@@ -7236,12 +7279,15 @@ function activateAbility(
     }
     costParts.push(`en ${cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
   }
+  if (ability.mana && cost.exileSelf && card.zone === "hand") costParts.push("en l'exilant de sa main");
   const how = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   if (ability.mana) {
     // Capacité de mana : pas de pile.
     log(g, actor.id, `${actor.name} active ${name}${how}.`);
     const source = { ...card, controllerId: actor.id, ability: stackAbility } as CardInstance;
     if (cost.sacrificeSelf) sacrificePermanent(g, card);
+    // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.
+    if (cost.exileSelf && card.zone === "hand") moveCardTo(g, card.instanceId, "exile", "top");
     applySpellEffects(g, source, ability.effects.effects, [], []);
     return;
   }

@@ -392,6 +392,8 @@ type EffectBase =
   | { type: "counterSelf"; kind: string; count: number }
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
   | { type: "castExiledFree"; maxMv: number }
+  /** Rishkar's Expertise : « You may cast a spell with mana value 5 or less from your hand without paying its mana cost. » (`drawFirst` : la pioche qui précède). */
+  | { type: "castFromHandFree"; maxMv: number; drawFirst?: Amount }
   /** Beseech the Mirror : « put the exiled card into your hand if it wasn't cast this way ». */
   | { type: "exiledToHandUnlessCast" }
   /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
@@ -792,6 +794,12 @@ export interface SpellEffects {
   /** Snuff Out : « If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost » (coût alternatif en PV, sous condition). */
   alternativeLife?: number;
   alternativeIfControls?: PermanentFilter;
+  /** Invigorate : « you may have an opponent gain 3 life » (coût alternatif : un adversaire choisi par le lanceur gagne ces PV). */
+  alternativeOpponentLife?: number;
+  /** Force of Vigor : « you may exile a green card from your hand rather than pay ~'s mana cost » (couleur exigée, en lettre). */
+  alternativeExileColor?: string;
+  /** Force of Vigor : « If it's not your turn, … » (coût alternatif seulement hors de son tour). */
+  alternativeNotYourTurn?: boolean;
   /** Coût supplémentaire : payer X PV (Toxic Deluge), X choisi en lançant le sort. */
   payLifeX?: boolean;
   /** « Cast this spell only during combat on an opponent's turn » (Wake the Dead). */
@@ -1216,6 +1224,12 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
       { type: "draw", who: "event", count: amount(m[1]!) },
       { type: "gainControl", permanent: "self", player: "event" },
     ];
+  }
+  // Force of Vigor : « Destroy up to two target artifacts and/or enchantments. » (une cible par exemplaire, distinctes, 115.3).
+  if ((m = /^destroy up to (one|two|three) target (.+?)s(?: and\/or (.+?)s)?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[3] ? `${m[2]!} or ${m[3]}` : m[2]!);
+    const n = { one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
+    if (filter) return Array.from({ length: n }, () => ({ type: "destroy" as const, target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, distinct: true }) }));
   }
   // Regenesis : « Return up to two target permanent cards from your graveyard to your hand. »
   if ((m = /^return up to (one|two|three) target (.+?) cards? from your graveyard to your hand$/i.exec(s))) {
@@ -2132,6 +2146,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Invigorate : « If you control a Forest, rather than pay ~'s mana cost, you may have an opponent gain 3 life. »
+    if ((m = /^if you control an? (.+?), rather than pay ~'s mana cost, you may have an opponent gain (\d+) life$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
+      result.alternativeCost = "{0}";
+      result.alternativeOpponentLife = parseInt(m[2]!, 10);
+      result.alternativeIfControls = { ...parsePermanentFilter(`${m[1]!} you control`)!, controller: "you" };
+      continue;
+    }
+    // Force of Vigor : « If it's not your turn, you may exile a green card from your hand rather than pay ~'s mana cost. »
+    if ((m = /^(if it's not your turn, )?you may exile an? (white|blue|black|red|green) card from your hand rather than pay ~'s mana cost$/i.exec(s))) {
+      result.alternativeCost = "{0}";
+      result.alternativeExileColor = COLORS[m[2]!.toLowerCase()]!;
+      if (m[1]) result.alternativeNotYourTurn = true;
+      continue;
+    }
     if ((m = /^if you control an? (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[1]!)) {
       const base = parsePermanentFilter(m[1]!);
       const filter = base && !base.controller ? { ...base, controller: "you" as const } : null;
@@ -3001,6 +3029,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         ...(m[3] ? { lesserPower: true } : {}),
         ...(m[4] ? { attacking: true } : {}),
       });
+    } else if ((m = /^you may cast a spell with mana value (\w+) or less from your hand without paying its mana cost$/i.exec(s)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
+      // Rishkar's Expertise : la pioche se fait avant le choix (les cartes piochées peuvent être lancées).
+      const prev = result.effects.at(-1);
+      const drawFirst = prev?.type === "draw" && prev.who === "you" ? prev.count : undefined;
+      if (drawFirst !== undefined) result.effects.pop();
+      result.effects.push({ type: "castFromHandFree", maxMv: amount(m[1]!) as number, ...(drawFirst !== undefined ? { drawFirst } : {}) });
     } else if (/^you may put a land card from your hand onto the battlefield$/i.test(s)) {
       // Growth Spiral : la pioche se fait avant le choix du terrain.
       const prev = result.effects.at(-1);

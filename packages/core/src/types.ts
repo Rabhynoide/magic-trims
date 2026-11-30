@@ -328,6 +328,8 @@ export interface CardInstance {
     alone?: boolean;
     /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
     lasting?: boolean;
+    /** Rishkar's Expertise : une carte de la main, lancée gratuitement pendant la résolution (608.2g). */
+    fromHand?: boolean;
     /** Se lance par cette face (Siège vaincu : on le lance transformé, face 1). */
     castFace?: number;
   };
