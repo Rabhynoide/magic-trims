@@ -1851,6 +1851,7 @@ export function moveCardTo(
           isToken: card.isToken,
           ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
+          ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
         } as const)
       : null;
 
@@ -2496,6 +2497,8 @@ function flushTriggers(g: GameState): boolean {
         if (trigger.ifTapped && !card.tapped) return;
         if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined)) return;
         if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId)) return;
+        // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
+        if (trigger.ifNoCounters && (event.type !== "dies" || (event.counters?.[trigger.ifNoCounters] ?? 0) > 0)) return;
         if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
         if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
         // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
@@ -3869,8 +3872,13 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         // La carte doit être restée là où l'événement l'a mise (sinon c'est un nouvel objet, règle 400.7).
         if (!back || back.zone !== (ability?.eventCardId ? ability.eventZone : lastExiled?.zone) || back.ability) break;
         const controllerId = effect.owner ? back.ownerId : caster.id;
-        moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped });
+        const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped });
         log(g, null, `${cardName(g, back)} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
+        // Résurrection, persistance : elle revient avec un marqueur (posé à l'arrivée, avant toute action d'état).
+        if (effect.counters && returned.zone === "battlefield") {
+          const n = addCounters(g, returned, effect.counters.kind, effect.counters.count);
+          if (n > 0) log(g, null, `${cardName(g, returned)} reçoit ${plural(n, `marqueur ${effect.counters.kind}`, `marqueurs ${effect.counters.kind}`)}.`);
+        }
         break;
       }
       case "search": {

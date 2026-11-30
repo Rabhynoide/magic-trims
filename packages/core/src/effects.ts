@@ -613,7 +613,8 @@ type EffectBase =
   /** Immortus : « Each player shuffles their hand and graveyard into their library » (la pioche suit, comme effet à part). */
   | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
-  | { type: "returnEventCard"; tapped: boolean; owner: boolean }
+  /** `counters` : « with a +1/+1 counter on it » (Résurrection : Vorapede ; persistance : Glen Elendra Archmage). */
+  | { type: "returnEventCard"; tapped: boolean; owner: boolean; counters?: { kind: string; count: number } }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }
   /** Improvisation Capstone : « Exile cards from the top of your library until you exile cards with total mana value 4 or greater. » */
@@ -1280,8 +1281,8 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
   if ((m = new RegExp(`^~ deals ${NUM} damage to each other creature you control$`, "i").exec(s))) {
     return [{ type: "damageEach", who: "yourOtherCreatures", amount: amount(m[1]!) }];
   }
-  if ((m = /^return (?:it|that card) to the battlefield( tapped)? under (your|its owner's) control$/i.exec(s))) {
-    return [{ type: "returnEventCard", tapped: !!m[1], owner: /owner/i.test(m[2]!) }];
+  if ((m = /^return (?:it|that card) to the battlefield( tapped)? under (your|its owner's) control(?: with an? (\+1\/\+1|-1\/-1) counter on it)?$/i.exec(s))) {
+    return [{ type: "returnEventCard", tapped: !!m[1], owner: /owner/i.test(m[2]!), ...(m[3] ? { counters: { kind: m[3], count: 1 } } : {}) }];
   }
   if ((m = new RegExp(`^~ deals ${NUM} damage to that player$`, "i").exec(s))) {
     return [{ type: "damage", target: "event", amount: amount(m[1]!) }];
