@@ -11,7 +11,7 @@ import { areTeammates } from "./modes.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
-import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import type { CardData, CardInstance, DamagePrevention, GameState, PlayerId } from "./types.js";
 
 export type StaticAbility =
   /** « You have no maximum hand size. » */
@@ -193,6 +193,8 @@ export type StaticAbility =
   | { kind: "tokenReplace"; token: string }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
+  /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
+  | { kind: "preventDamage"; combat?: boolean; toSelf?: boolean; bySelf?: boolean }
   /** Questing Beast : « Combat damage that would be dealt by creatures you control can't be prevented. » (615.12) */
   | { kind: "combatDamageUnpreventable" }
   /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
@@ -726,6 +728,9 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
+  if (/^prevent all combat damage that would be dealt to and dealt by ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true, bySelf: true };
+  if (/^prevent all combat damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true };
+  if (/^prevent all damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", toSelf: true };
   if (/^combat damage that would be dealt by creatures you control can't be prevented$/i.test(l)) return { kind: "combatDamageUnpreventable" };
   if ((m = /^if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus (\d+) to that permanent or player instead$/i.exec(l))) {
     return { kind: "spellDamageBonus", amount: parseInt(m[1]!, 10) };
@@ -1902,6 +1907,24 @@ export interface DamageSource {
   sourceId?: string;
 }
 
+/** Une prévention jusqu'à la fin du tour s'applique-t-elle à ces blessures (615) ? Toutes ses conditions doivent tenir. */
+function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }): boolean {
+  if (p.combat && !source.combat) return false;
+  if (p.toPlayers || p.planeswalkersOf) {
+    const toPlayer = target.player !== undefined && !!p.toPlayers?.includes(target.player);
+    const toWalker = !!target.card && !!p.planeswalkersOf && target.card.controllerId === p.planeswalkersOf && /\bPlaneswalker\b/.test(typeLineOf(g, target.card));
+    if (!toPlayer && !toWalker) return false;
+  }
+  if (p.byCreatures) {
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+    if (!perm || source.spell || !/\bCreature\b/.test(typeLineOf(g, perm))) return false;
+    if (p.byCreatures.notType && hasCreatureType(g, perm, p.byCreatures.notType)) return false;
+    if (p.byCreatures.opponentsOf && (perm.controllerId === p.byCreatures.opponentsOf || areTeammates(g, perm.controllerId, p.byCreatures.opponentsOf))) return false;
+  }
+  return true;
+}
+
 /**
  * Les blessures réellement infligées après les effets de remplacement et de
  * prévention (Goldnight Castigator, Glacial Chasm, Statecraft, Nine Lives…).
@@ -1950,6 +1973,25 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     if ((source.creature && protects(source.creature.controllerId)) || (target.card && protects(target.card.controllerId) && /\bCreature\b/.test(typeLineOf(g, target.card)))) {
       prevent("preventCombatCreatures", "Prévention des blessures de combat entre créatures", () => 0);
     }
+  }
+  // Préventions jusqu'à la fin du tour (615) : sorts et capacités résolus (Darkness, Take the Bait…).
+  (g.damagePreventions ?? []).forEach((p, i) => {
+    if (preventionApplies(g, p, source, target)) prevent(`prevention:${i}`, `${p.sourceName} : prévient les blessures`, () => 0);
+  });
+  // Préventions imprimées sur la source ou sur le destinataire (Guard Gomazoa, Fog Bank, Sevinne).
+  const sourcePermanent = (() => {
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    return c?.ability ? g.cards[c.ability.sourceId] : c;
+  })();
+  if (target.card) {
+    staticsOf(g, target.card).forEach((s, i) => {
+      if (s.kind === "preventDamage" && s.toSelf && (!s.combat || source.combat)) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0);
+    });
+  }
+  if (sourcePermanent && sourcePermanent.zone === "battlefield" && !source.spell) {
+    staticsOf(g, sourcePermanent).forEach((s, i) => {
+      if (s.kind === "preventDamage" && s.bySelf && (!s.combat || source.combat)) prevent(`preventDamageBy:${sourcePermanent.instanceId}:${i}`, `${nm(g, sourcePermanent)} : prévient les blessures qu'elle inflige`, () => 0);
+    });
   }
   if (target.player) {
     const owner = g.players[target.player]!;

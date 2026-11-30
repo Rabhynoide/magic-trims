@@ -9,6 +9,19 @@ import type { EffectContext } from "./context.js";
 export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, allMatching } = c;
   switch (effect.type) {
+    case "preventDamage": {
+      // 615 : une prévention jusqu'à la fin du tour, appliquée par `modifyDamage`.
+      (g.damagePreventions ??= []).push({
+        sourceName,
+        controllerId: caster.id,
+        ...(effect.combat ? { combat: true } : {}),
+        ...(effect.to ? { toPlayers: [caster.id] } : {}),
+        ...(effect.to === "youAndPlaneswalkers" ? { planeswalkersOf: caster.id } : {}),
+        ...(effect.byCreatures ? { byCreatures: { ...(effect.byCreatures.notType ? { notType: effect.byCreatures.notType } : {}), ...(effect.byCreatures.opponents ? { opponentsOf: caster.id } : {}) } } : {}),
+      });
+      log(g, null, `${sourceName} : les blessures${effect.combat ? " de combat" : ""} concernées sont prévenues jusqu'à la fin du tour.`);
+      break;
+    }
     case "damage":
       if (effect.target === "event") {
         if (eventPlayer && !eventPlayer.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, amountOf(effect.amount), damageFrom);
