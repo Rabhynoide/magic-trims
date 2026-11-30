@@ -58,7 +58,7 @@ Principe de conception à garder en tête : les règles ne sont imposées que si
 | 603.3d cibles choisies à la mise sur la pile | P | `assignAbilityTargets`, `exchangePairLegal` | choisies d'office quand un seul choix ; sinon `needsTargets` ; la relation d'un échange de contrôle (valeur de mana, type partagé) fait partie du ciblage | |
 | 603.4 « si » intervenant (au déclenchement et à la résolution) | P | `trigger.onlyIf`, `trigger.ifControls` (« if you control a creature with power 4 or greater »), `trigger.ifState` (vie perdue, marqueurs, « if you've cast a noncreature spell this turn » via `castHistory`), `resolveAbility` | vérifié aux deux moments pour les conditions courantes | |
 | 603.6 « quitte le champ de bataille » (regarde en arrière) | R | `flushTriggers` (`dies`, `leaves`) | | |
-| 603.7 déclencheurs retardés | P | `delayedReturns`, `endOfCombatExile` | seulement quelques formes | |
+| 603.7 déclencheurs retardés | P | `g.delayedActions` (`addDelayedAction`, `runDelayedActions`, effet `delayedAtEnd` : exiler, sacrifier, remettre sur le champ de bataille ou en main les objets de l'effet précédent à la prochaine étape de fin, 603.7b), `g.delayedTriggers` (texte lu comme capacité donnée), `endOfCombatExile` | lues : « Exile / Sacrifice them at the beginning of the next end step » après des jetons ou une copie, « Return that card to the battlefield (tapped) under its owner's control at the beginning of the next end step » après un exil (Flickerwisp, Chandra, Mistmeadow Witch). Manquent : retardés sur des objets non produits par l'effet précédent (cartes de la bibliothèque, « that creature dies this turn »), « your next upkeep », « until your next turn » ; deux mécanismes subsistent (`delayedActions` et `delayedTriggers`) | #231 |
 | 603.2c « une ou plusieurs » | R | `batched`, `oncePerTurn` | | |
 | 603.10 « When you lose control of ~ » (Khârn) : regarde en arrière, contrôlée par le joueur qui a perdu le contrôle | R | condition `lostControl`, `controlChanged.previousControllerId`, source `lostControl` dans `flushTriggers` | quitter le champ de bataille n'est pas perdre le contrôle | |
 | 603.10a « Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent » (Grafted Exoskeleton) : regarde en arrière si l'Équipement quitte le champ de bataille ; « When this Aura is put into a graveyard from the battlefield, return it to its owner's hand » (Rancor) | R | événement `unattached` (`emitUnattached`), `sacrificeEvent`, condition `leaves` (`to: graveyard`), `eventCardToHand` | | |
@@ -84,7 +84,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 704.5s saga au dernier chapitre | R | | |
 | 704.5d jeton hors du champ de bataille | R | supprimé à la sortie (`moveCardTo`) | |
 | 704.5v / 704.5w batailles (défense 0, protecteur illégal), 310 | R | `checkStateBasedActions` (l. « Bataille sans marqueur de défense »), `castSpell` (choix du protecteur) | | |
-| 800.4 joueur qui quitte la partie | P | `leaveGame` : cartes exilées, permanents rendus ; objets de pile et effets du joueur non retirés | |
+| 800.4 joueur qui quitte la partie | P | `leaveGame` : cartes exilées, permanents rendus ; les capacités retardées (`delayedActions`, `delayedTriggers`) de ce joueur sont retirées ; objets de pile et autres effets du joueur non retirés | |
 | 104.3 défaites simultanées = match nul | R | `checkStateBasedActions` | |
 
 ## Combat (506 à 511)

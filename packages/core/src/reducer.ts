@@ -19,6 +19,7 @@ import {
   type CardInstance,
   type CardInstanceId,
   type CastRecord,
+  type DelayedAction,
   type EffectDuration,
   type GameState,
   type PlayerId,
@@ -3179,6 +3180,7 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
     if (effect.ifKicked && !source.kicked) continue;
     if (effect.ifNotKicked && source.kicked) continue;
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
+    c.state.current = effects.indexOf(effect);
     for (const family of EFFECT_FAMILIES) if (family(c, effect)) break;
   }
 }
@@ -4104,6 +4106,45 @@ export function grantKeywords(g: GameState, card: CardInstance, keywords: string
 /** Donne une capacité déclenchée (texte « At the beginning of … ») jusqu'à la fin du tour (couche 6, 613.1f). */
 export function grantAbilityText(g: GameState, card: CardInstance, text: string): void {
   addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
+}
+
+/** Enregistre une action retardée sur des objets précis (603.7) pour la prochaine étape de fin. */
+export function addDelayedAction(g: GameState, action: Omit<DelayedAction, "turn" | "createdInEnd">): void {
+  (g.delayedActions ??= []).push({ ...action, turn: g.turn.number, createdInEnd: g.turn.step === "end" });
+}
+
+/**
+ * Début d'une étape de fin : les actions retardées dues s'appliquent (603.7). Une action créée pendant l'étape de fin elle-même attend
+ * la suivante (603.7b) ; une action dont le contrôleur a quitté la partie disparaît (800.4a).
+ */
+function runDelayedActions(g: GameState): void {
+  const all = g.delayedActions ?? [];
+  const isDue = (d: DelayedAction) => (d.player === "any" || isActivePlayer(g, d.player)) && !(d.turn === g.turn.number && d.createdInEnd);
+  const due = all.filter(isDue);
+  const rest = all.filter((d) => !isDue(d) && !g.players[d.controllerId]?.hasConceded);
+  if (rest.length > 0) g.delayedActions = rest;
+  else delete g.delayedActions;
+  for (const d of due) {
+    if (g.players[d.controllerId]?.hasConceded) continue;
+    for (const id of d.cardIds) {
+      const c = g.cards[id];
+      if (!c) continue;
+      const name = cardName(g, c);
+      if (d.action === "exile" && c.zone === "battlefield") {
+        moveCardTo(g, id, "exile", "top");
+        log(g, null, `${name} est exilé(e).`);
+      } else if (d.action === "sacrifice" && c.zone === "battlefield") {
+        sacrificePermanent(g, c);
+        log(g, null, `${name} est sacrifié(e).`);
+      } else if (d.action === "returnHand" && c.zone === "battlefield") {
+        moveCardTo(g, id, "hand", "top");
+        log(g, null, `${name} retourne dans la main de son propriétaire.`);
+      } else if (d.action === "returnBattlefield" && c.zone === "exile" && !c.isToken) {
+        const back = moveCardTo(g, id, "battlefield", "top", { controllerId: c.ownerId, ...(d.tapped ? { tapped: true } : {}) });
+        log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
+      }
+    }
+  }
 }
 
 /** Un sort ou une capacité modale (« Choose one or more — ») attend le choix de son contrôleur. */
@@ -5795,6 +5836,11 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     }
     // 800.4a : les effets qui donnent à un joueur qui part le contrôle d'objets prennent fin ; les permanents reviennent au contrôleur suivant.
     if (g.continuousEffects) g.continuousEffects = g.continuousEffects.filter((e) => !(e.mod.kind === "control" && ids.has(e.mod.playerId)));
+    // 800.4a : les capacités déclenchées retardées que contrôlait un joueur qui part cessent d'exister.
+    if (g.delayedActions) g.delayedActions = g.delayedActions.filter((d) => !ids.has(d.controllerId));
+    if (g.delayedActions?.length === 0) delete g.delayedActions;
+    if (g.delayedTriggers) g.delayedTriggers = g.delayedTriggers.filter((d) => !ids.has(d.controllerId));
+    if (g.delayedTriggers?.length === 0) delete g.delayedTriggers;
     for (const card of Object.values(g.cards)) {
       if (card.zone !== "battlefield" || !ids.has(card.controllerId)) continue;
       removeFromZone(g, card);
@@ -6332,17 +6378,8 @@ function enterStep(g: GameState, step: TurnStep): void {
     }
     delete g.endOfCombatExile;
   }
-  // The Eternal Wanderer : les cartes exilées reviennent au début de l'étape de fin de leur propriétaire.
-  if (step === "end" && g.delayedReturns?.length) {
-    const due = g.delayedReturns.filter((r) => isActivePlayer(g, r.playerId));
-    g.delayedReturns = g.delayedReturns.filter((r) => !due.includes(r));
-    for (const r of due) {
-      const c = g.cards[r.cardId];
-      if (!c || c.zone !== "exile") continue;
-      moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: c.ownerId });
-      log(g, null, `${cardName(g, c)} revient sur le champ de bataille.`);
-    }
-  }
+  // Actions retardées (603.7) : au début de la prochaine étape de fin (The Eternal Wanderer, Flickerwisp, Chandra…).
+  if (step === "end" && g.delayedActions?.length) runDelayedActions(g);
   if (step === "upkeep" || step === "draw" || step === "main1" || step === "beginCombat" || step === "end") {
     for (const p of activePlayers(g)) emit(g, { type: "step", step, playerId: p.id });
   }

@@ -1044,6 +1044,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.returnAtEnd = true;
       continue;
     }
+    // Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
+    // « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
+    if ((m = /^(?:(at the beginning of the next end step), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand)?(?: (at the beginning of the next end step))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
+      const verb = m[2]!.toLowerCase();
+      const destination = m[4]?.toLowerCase() ?? "";
+      const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (its|their) owner's hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
+      const from = verb === "return" ? ["exile"] : ["token", "copyTarget"];
+      if (action && prev && from.includes(prev.type)) {
+        result.effects.push({ type: "delayedAtEnd", action, ...(m[5] ? { tapped: true } : {}) });
+        continue;
+      }
+    }
     if (/^for each player, choose a creature that player controls$/i.test(s)) {
       keepOne = true;
       continue;
@@ -1160,7 +1172,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         const filter = parsePermanentFilter(part)!;
         result.effects.push({ type: "destroy", target: target({ label: permanentLabel(filter), permanent: filter }) });
       }
-    } else if ((m = /^(destroy|exile) (up to one )?(other )?target (.+)$/i.exec(s))) {
+    } else if ((m = /^(destroy|exile) (up to one )?(other |another )?target (.+)$/i.exec(s))) {
       // Palace Jailer : « exile target creature an opponent controls until an opponent becomes the monarch ».
       const untilMonarch = /^exile/i.test(m[1]!) && / until an opponent becomes the monarch$/i.test(m[4]!);
       // Mysterious Limousine : « exile up to one other target creature until ~ leaves the battlefield ».

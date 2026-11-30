@@ -554,6 +554,21 @@ export interface PlayerState {
   hasConceded: boolean;
 }
 
+/** Une action retardée (603.7) : à la prochaine étape de fin voulue, `action` s'applique aux objets `cardIds`. */
+export interface DelayedAction {
+  action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand";
+  cardIds: CardInstanceId[];
+  /** Le contrôleur de la capacité retardée : si ce joueur quitte la partie, elle disparaît (800.4a). */
+  controllerId: PlayerId;
+  /** `any` : la prochaine étape de fin, de n'importe quel joueur ; sinon la prochaine étape de fin de ce joueur. */
+  player: PlayerId | "any";
+  /** Le tour et si la capacité a été créée pendant l'étape de fin elle-même (alors elle attend la suivante, 603.7b). */
+  turn: number;
+  createdInEnd: boolean;
+  /** Pour `returnBattlefield` : la carte revient engagée. */
+  tapped?: boolean;
+}
+
 export interface LogEntry {
   seq: number;
   actorId: PlayerId | null;
@@ -645,8 +660,11 @@ export interface GameState {
   /** Effets continus créés par un sort ou une capacité résolus (611.2) : couche, horodatage, durée, objets touchés. */
   continuousEffects?: ContinuousEffect[];
   manaBonuses?: { turn: number; subtype: string; mana: ManaType }[];
-  /** Cartes exilées à rendre au début de la prochaine étape de fin d'un joueur (The Eternal Wanderer). */
-  delayedReturns?: { cardId: CardInstanceId; playerId: PlayerId }[];
+  /**
+   * Actions retardées sur des objets précis (603.7) : « Exile it at the beginning of the next end step », « Return that card to the battlefield
+   * at the beginning of the next end step ». Une seule structure pour toutes ces capacités (Flickerwisp, Chandra, The Eternal Wanderer…).
+   */
+  delayedActions?: DelayedAction[];
   /**
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
