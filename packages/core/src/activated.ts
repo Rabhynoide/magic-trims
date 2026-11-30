@@ -39,6 +39,8 @@ export interface ActivationCost {
   discardCards?: number;
   /** « Discard an Elf card » (Lys Alana Scarblade) : seules les cartes de la main de ce type de créature conviennent. */
   discardSubtype?: string;
+  /** « Discard a creature card » (Fauna Shaman) : seules les cartes de la main de ce type de carte conviennent. */
+  discardType?: string;
   /**
    * « Tap four untapped creatures you control » (Nullmage Shepherd, Voice of the Woods) : engager d'autres permanents
    * dégagés du filtre, choisis à l'activation (le mal d'invocation n'empêche pas de les engager).
@@ -142,6 +144,11 @@ export function parseActivationCost(text: string): ActivationCost | null {
     else if ((m = /^discard an? ([A-Za-z]+) card$/i.exec(part)) && /^[A-Z]/.test(part.replace(/^discard an? /i, ""))) {
       cost.discardCards = 1;
       cost.discardSubtype = m[1]!;
+    }
+    // Fauna Shaman : « Discard a creature card ».
+    else if ((m = /^discard an? (creature|land|artifact|enchantment|instant|sorcery|planeswalker) card$/i.exec(part))) {
+      cost.discardCards = 1;
+      cost.discardType = m[1]!.toLowerCase();
     }
     // « Tap five untapped Elves you control », « Tap an untapped creature you control ».
     else if ((m = /^tap (an?|two|three|four|five|six|seven|eight|nine|ten|\d+) untapped (.+?) you control$/i.exec(part))) {

@@ -1,0 +1,176 @@
+[
+  {
+    "name": "Quirion Ranger",
+    "typeLine": "Creature — Elf Ranger",
+    "manaCost": "{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "Return a Forest you control to its owner's hand: Untap target creature. Activate only once each turn.",
+    "power": "1",
+    "toughness": "1"
+  },
+  {
+    "name": "Wirewood Symbiote",
+    "typeLine": "Creature — Insect",
+    "manaCost": "{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "Return an Elf you control to its owner's hand: Untap target creature. Activate only once each turn.",
+    "power": "1",
+    "toughness": "1"
+  },
+  {
+    "name": "Dwynen's Elite",
+    "typeLine": "Creature — Elf Warrior",
+    "manaCost": "{1}{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "When this creature enters, if you control another Elf, create a 1/1 green Elf Warrior creature token.",
+    "power": "2",
+    "toughness": "2"
+  },
+  {
+    "name": "Ezuri, Renegade Leader",
+    "typeLine": "Legendary Creature — Elf Warrior",
+    "manaCost": "{1}{G}{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "{G}: Regenerate another target Elf.\n{2}{G}{G}{G}: Elf creatures you control get +3/+3 and gain trample until end of turn.",
+    "power": "2",
+    "toughness": "2"
+  },
+  {
+    "name": "Allosaurus Shepherd",
+    "typeLine": "Creature — Elf Shaman",
+    "manaCost": "{1}{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "This spell can't be countered.\nGreen spells you control can't be countered.\n{4}{G}{G}: Until end of turn, each Elf creature you control has base power and toughness 5/5 and becomes a Dinosaur in addition to its other creature types.",
+    "power": "1",
+    "toughness": "1"
+  },
+  {
+    "name": "Realmwalker",
+    "typeLine": "Creature — Shapeshifter",
+    "manaCost": "{2}{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "Changeling (This card is every creature type.)\nAs this creature enters, choose a creature type.\nYou may look at the top card of your library any time.\nYou may cast creature spells of the chosen type from the top of your library.",
+    "power": "2",
+    "toughness": "3"
+  },
+  {
+    "name": "Skemfar Avenger",
+    "typeLine": "Creature — Elf Berserker",
+    "manaCost": "{1}{B}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "Whenever another nontoken Elf or Berserker you control dies, you draw a card and you lose 1 life.",
+    "power": "3",
+    "toughness": "1"
+  },
+  {
+    "name": "Fauna Shaman",
+    "typeLine": "Creature — Elf Shaman",
+    "manaCost": "{1}{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "{G}, {T}, Discard a creature card: Search your library for a creature card, reveal it, put it into your hand, then shuffle.",
+    "power": "2",
+    "toughness": "2"
+  },
+  {
+    "name": "Elvish Harbinger",
+    "typeLine": "Creature — Elf Druid",
+    "manaCost": "{2}{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "When this creature enters, you may search your library for an Elf card, reveal it, then shuffle and put that card on top.\n{T}: Add one mana of any color.",
+    "power": "1",
+    "toughness": "2"
+  },
+  {
+    "name": "Craterhoof Behemoth",
+    "typeLine": "Creature — Beast",
+    "manaCost": "{5}{G}{G}{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "Haste\nWhen this creature enters, creatures you control gain trample and get +X/+X until end of turn, where X is the number of creatures you control.",
+    "power": "5",
+    "toughness": "5"
+  },
+  {
+    "name": "Champion of Lambholt",
+    "typeLine": "Creature — Human Warrior",
+    "manaCost": "{1}{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "Creatures with power less than this creature's power can't block creatures you control.\nWhenever another creature you control enters, put a +1/+1 counter on this creature.",
+    "power": "1",
+    "toughness": "1"
+  },
+  {
+    "name": "Umbral Mantle",
+    "typeLine": "Artifact — Equipment",
+    "manaCost": "{3}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "Equipped creature has \"{3}, {Q}: This creature gets +2/+2 until end of turn.\" ({Q} is the untap symbol.)\nEquip {0}"
+  },
+  {
+    "name": "Thousand-Year Elixir",
+    "typeLine": "Artifact",
+    "manaCost": "{3}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "You may activate abilities of creatures you control as though those creatures had haste.\n{1}, {T}: Untap target creature."
+  },
+  {
+    "name": "Bolas's Citadel",
+    "typeLine": "Legendary Artifact",
+    "manaCost": "{3}{B}{B}{B}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
+  },
+  {
+    "name": "Concordant Crossroads",
+    "typeLine": "World Enchantment",
+    "manaCost": "{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "All creatures have haste."
+  },
+  {
+    "name": "Tyvar, Jubilant Brawler",
+    "typeLine": "Legendary Planeswalker — Tyvar",
+    "manaCost": "{1}{B}{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "You may activate abilities of creatures you control as though those creatures had haste.\n+1: Untap up to one target creature.\n−2: Mill three cards, then you may return a creature card with mana value 2 or less from your graveyard to the battlefield."
+  },
+  {
+    "name": "Glimpse of Nature",
+    "typeLine": "Sorcery",
+    "manaCost": "{G}",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "Whenever you cast a creature spell this turn, draw a card."
+  },
+  {
+    "name": "Nurturing Peatland",
+    "typeLine": "Land",
+    "manaCost": "",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "{T}, Pay 1 life: Add {B} or {G}.\n{1}, {T}, Sacrifice this land: Draw a card."
+  },
+  {
+    "name": "Castle Garenbrig",
+    "typeLine": "Land",
+    "manaCost": "",
+    "colors": [],
+    "keywords": [],
+    "oracleText": "This land enters tapped unless you control a Forest.\n{T}: Add {G}.\n{2}{G}{G}, {T}: Add six {G}. Spend this mana only to cast creature spells or activate abilities of creatures."
+  }
+]

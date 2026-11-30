@@ -138,7 +138,7 @@ export type TriggerCondition =
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). */
-  | { on: "dies"; self: boolean; others: boolean; whose: Whose; batched?: boolean; subtype?: string; legendary?: boolean; nontoken?: boolean; damagedBySelf?: boolean }
+  | { on: "dies"; self: boolean; others: boolean; whose: Whose; batched?: boolean; subtype?: string; /** Skemfar Avenger : « Elf or Berserker » (l'un ou l'autre). */ subtypes?: string[]; legendary?: boolean; nontoken?: boolean; damagedBySelf?: boolean }
   /** `nth` : « draw your second card each turn ». */
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
@@ -390,7 +390,7 @@ export interface TriggeredAbility {
   /** `noMonarch` : « if there is no monarch » ; `defenderMonarch` : « if that player is the monarch » (le joueur attaqué). */
   /** `controlsCommander` : « if you control your commander » (Lieutenant). */
   /** Condition « intervening if » : « if you control a creature with power 4 or greater » (Ornery Dilophosaur), vérifiée au déclenchement ; l'effet la revérifie à la résolution (603.4). */
-  ifControls?: { filter: PermanentFilter; atLeast: number };
+  ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean };
   /**
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
@@ -494,6 +494,20 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       others: m[1] === "another",
       whose: "you",
       ...(m[3] !== "creature" ? { subtype: m[3]! } : {}),
+      ...(adj.includes("legendary") ? { legendary: true } : {}),
+      ...(adj.includes("nontoken") ? { nontoken: true } : {}),
+    };
+  }
+  // Skemfar Avenger : « another nontoken Elf or Berserker you control dies ».
+  if ((m = /^(another|an?) ((?:(?:nontoken|legendary) )*)([A-Z][a-z]+) or ([A-Z][a-z]+)( you control| an opponent controls)? dies$/.exec(t))) {
+    const controls = (m[5] ?? "").trim().toLowerCase();
+    const adj = (m[2] ?? "").trim().split(/\s+/);
+    return {
+      on: "dies",
+      self: false,
+      others: true,
+      whose: controls === "you control" ? "you" : controls ? "opponent" : "any",
+      subtypes: [m[3]!, m[4]!],
       ...(adj.includes("legendary") ? { legendary: true } : {}),
       ...(adj.includes("nontoken") ? { nontoken: true } : {}),
     };
@@ -1126,10 +1140,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       // Ornery Dilophosaur : « if you control a creature with power 4 or greater, … » (le corps garde la condition : elle est revérifiée à la résolution).
       let ifControls: TriggeredAbility["ifControls"];
-      const controls = /^if you control an? (?!commander\b)(.+?), /i.exec(body);
-      if (controls && !/ or more /i.test(controls[1]!)) {
-        const base = parsePermanentFilterText(controls[1]!);
-        if (base) ifControls = { filter: { ...base, controller: "you" }, atLeast: 1 };
+      const controls = /^if you control (an?|another) (?!commander\b)(.+?), /i.exec(body);
+      if (controls && !/ or more /i.test(controls[2]!)) {
+        const base = parsePermanentFilterText(controls[2]!);
+        if (base) ifControls = { filter: { ...base, controller: "you" }, atLeast: 1, ...(/^another$/i.test(controls[1]!) ? { another: true } : {}) };
       }
       const untapped = /^if ~ is untapped, (.+)$/i.exec(body);
       if (untapped) {
@@ -1317,6 +1331,11 @@ export function conditionMatches(
         const data = g.cardData[event.dataId];
         const face = data?.faces?.[event.faceIndex];
         if (!typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", c.subtype)) return false;
+      }
+      if (c.subtypes && event.cardId !== source.instanceId) {
+        const data = g.cardData[event.dataId];
+        const face = data?.faces?.[event.faceIndex];
+        if (!c.subtypes.some((s) => typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", s))) return false;
       }
       if (c.damagedBySelf && !event.damagedBy?.includes(source.instanceId)) return false;
       if (event.cardId === source.instanceId) return c.self;

@@ -231,7 +231,8 @@ export type Who = "you" | "opponents" | "all" | "event" | { target: number } | {
 
 /** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
 export type Effect = EffectBase & {
-  ifControls?: { filter: PermanentFilter; atLeast: number };
+  /** `another` : « if you control another Elf » (Dwynen's Elite), sans compter la source. */
+  ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean };
   /** « if there are fifteen or more artifact cards in your graveyard » (Mirrodin Besieged). */
   ifGraveyard?: { types: string[]; atLeast: number };
   /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */

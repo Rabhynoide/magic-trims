@@ -43,6 +43,9 @@ import { session } from "./session";
 import { storage } from "./storage";
 import { ui, type MenuItem } from "./ui-store";
 
+/** Types de carte à défausser pour un coût (Fauna Shaman), en français. */
+const DISCARD_TYPES_FR: Record<string, string> = { creature: "créature", land: "terrain", artifact: "artefact", enchantment: "enchantement", instant: "éphémère", sorcery: "rituel", planeswalker: "planeswalker" };
+
 const act = session.act.bind(session);
 
 function moveItems(view: GameView, card: CardView, from: Zone): MenuItem[] {
@@ -347,7 +350,7 @@ function costLabel(cost: ActivationCost): string {
     cost.exileFromGraveyard ? `exiler ${cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
     cost.discardX ? "défausser X cartes" : "",
-    cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : `défausser une carte${cost.discardSubtype ? ` ${cost.discardSubtype}` : ""}`) : "",
+    cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : `défausser une carte${cost.discardSubtype ? ` ${cost.discardSubtype}` : cost.discardType ? ` ${DISCARD_TYPES_FR[cost.discardType] ?? cost.discardType}` : ""}`) : "",
     cost.tapOthers ? `engager ${cost.tapOthers.count} × ${permanentLabel(cost.tapOthers.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}` : "",
   ].filter(Boolean);
   return parts.join(", ") || "gratuit";
@@ -406,7 +409,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       let discard: string[] | undefined;
       if (ability.cost.discardCards) {
         const n = ability.cost.discardCards;
-        const specs = Array.from({ length: n }, (_, i) => ({ label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ""} de ta main à défausser (${i + 1}/${n})`, hand: true, choice: true }));
+        const specs = Array.from({ length: n }, (_, i) => ({ label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ability.cost.discardType ? ` ${DISCARD_TYPES_FR[ability.cost.discardType] ?? ability.cost.discardType}` : ""} de ta main à défausser (${i + 1}/${n})`, hand: true, choice: true }));
         const chosen = await ui.chooseTargets(name, id, specs);
         if (!chosen) return;
         discard = chosen.map((t) => t.id);

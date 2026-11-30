@@ -2442,7 +2442,7 @@ function flushTriggers(g: GameState): boolean {
         if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId)) return;
         // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
         if (trigger.ifNoCounters && (event.type !== "dies" || (event.counters?.[trigger.ifNoCounters] ?? 0) > 0)) return;
-        if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
+        if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
         if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
         // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
         if (!suspendOnly && (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly)) return;
@@ -3106,7 +3106,7 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
       const back = card(effect.ifTargetIs.target);
       if (!back || !hasCreatureType(g, back, effect.ifTargetIs.subtype)) continue;
     }
-    if (effect.ifControls && controlledMatching(effect.ifControls.filter).length < effect.ifControls.atLeast) continue;
+    if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast) continue;
     if (effect.ifGraveyard) {
       const need = effect.ifGraveyard;
       const n = caster.zones.graveyard.filter((id) => need.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
@@ -4714,6 +4714,10 @@ function activateAbility(
     if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main à défausser.`);
     toDiscard = ids.map((id) => getCard(g, id));
     if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
+    // Fauna Shaman : « Discard a creature card ».
+    if (cost.discardType && toDiscard.some((c) => !new RegExp(`\\b${cost.discardType}\\b`, "i").test(g.cardData[c.cardId]?.typeLine ?? ""))) {
+      throw new ActionError(`Il faut défausser une carte ${{ creature: "créature", land: "terrain", artifact: "artefact", enchantment: "enchantement", instant: "éphémère", sorcery: "rituel", planeswalker: "planeswalker" }[cost.discardType]!}.`);
+    }
     // Lys Alana Scarblade : « Discard an Elf card ».
     if (cost.discardSubtype && toDiscard.some((c) => !typeLineHasCreatureType(g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.oracleText ?? "", cost.discardSubtype!))) {
       throw new ActionError(`Il faut défausser une carte ${cost.discardSubtype}.`);
