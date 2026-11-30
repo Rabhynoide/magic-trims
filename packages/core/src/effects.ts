@@ -740,6 +740,10 @@ type EffectBase =
       topOnly?: boolean;
       /** Ponder : « You may shuffle. » (choisi en rangeant les cartes). */
       mayShuffle?: boolean;
+      /** Surveillance (701.25, Consider : « Surveil 1. ») : les cartes écartées vont au cimetière au lieu du dessous de la bibliothèque. */
+      surveil?: boolean;
+      /** Price of Fame : « Destroy target creature. Surveil 2. » : la surveillance vient après les autres effets (la résolution attend le choix à la fin). */
+      after?: boolean;
     };
 
 export interface TokenSpec {
@@ -2422,6 +2426,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       looked.mayShuffle = true;
       continue;
     }
+    // Surveillance (701.25) : Consider « Surveil 1. Draw a card. » (avant le reste), Price of Fame « Destroy target creature. Surveil 2. » (après).
+    if ((m = new RegExp(`^surveil ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+      const n = amount(m[1]!) as number;
+      result.effects.push({ type: "scry", count: n, surveil: true, ...(result.effects.length > 0 ? { after: true } : {}) });
+      continue;
+    }
     if ((m = new RegExp(`^scry ${NUM}$`, "i").exec(s))) {
       // Le regard n'est géré qu'avant les autres effets (la résolution attend le choix du joueur).
       const n = amount(m[1]!);
@@ -3261,6 +3271,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
   }
   flushIf();
+  // Une surveillance au milieu des effets (ni la première, ni la dernière) : le moteur ne sait pas interrompre la résolution à cet endroit.
+  for (let i = result.effects.length - 2; i >= 0; i--) {
+    const e = result.effects[i]!;
+    if (e.type === "scry" && e.after) {
+      result.effects.splice(i, 1);
+      result.unknown.push(`Surveil ${e.count}.`);
+    }
+  }
   if (wheel) result.unknown.push("puts the cards in their hand on the bottom of their library");
   // « Draw …, then discard three cards » : la pioche se fait avant le choix des cartes à défausser.
   for (let i = result.effects.length - 1; i > 0; i--) {

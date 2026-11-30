@@ -377,7 +377,8 @@ export interface CardInstance {
   searchedBy?: PlayerId;
   /** Sort ou capacité sur la pile qui commence par un regard : `done` une fois les cartes rangées. */
   /** `topOnly` / `mayShuffle` : Ponder (tout remettre au-dessus dans l'ordre voulu, puis mélanger si on veut). */
-  scry?: { count: number; done?: boolean; topOnly?: boolean; mayShuffle?: boolean };
+  /** `surveil` : surveillance (701.25), les cartes écartées vont au cimetière ; `after` : faite à la fin de la résolution, les autres effets déjà appliqués. */
+  scry?: { count: number; done?: boolean; topOnly?: boolean; mayShuffle?: boolean; surveil?: boolean; after?: boolean };
   /**
    * Sort lancé par le moteur (et non posé à la main sur la pile) : ses cibles,
    * dans l'ordre des cibles du texte. Ses effets s'appliquent à la résolution.
@@ -487,6 +488,8 @@ export interface PlayerState {
   drawStepDraws?: { turn: number; count: number };
   /** Les cartes piochées ce tour, dans l'ordre (Sylvan Library : « cards in your hand drawn this turn »). */
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
+  /** Surveillances faites ce tour (Whispering Snitch : « for the first time each turn »). */
+  surveilsThisTurn?: { turn: number; count: number };
   /** Sorts lancés ce tour (Moderation…). */
   spellsCast?: { turn: number; count: number };
   /** Dernier tour pendant lequel un permanent de ce joueur a quitté le champ de bataille (révolte, règle 207.2). */
