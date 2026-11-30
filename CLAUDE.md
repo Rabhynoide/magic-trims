@@ -17,6 +17,8 @@ Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core`
 
 Tout ce qui est implémenté doit respecter les Comprehensive Rules actuelles. **Lire `docs/regles.md`** (tableau règle / statut / où dans le code / écart / issue) avant de toucher une section du moteur ; mettre à jour la ligne concernée dans la même PR quand un écart est comblé. Ne pas copier un automatisme existant qui remplace un choix du joueur.
 
+**Étude des moteurs ouverts** : `docs/etudes/moteurs-ouverts.md` (Forge, XMage, argentum-engine : remplacements 616, prévention, retardés, couches, kicker, effets manquants, idées d'architecture). À lire avant un chantier sur ces sujets ; idées seulement, jamais de code copié.
+
 ## Le moteur : le texte Oracle est lu par motifs
 
 **Aucune carte n'est codée à la main** : le moteur lit le texte Oracle avec des expressions régulières et produit des structures typées. Une carte est « gérée » si toutes ses lignes sont reconnues. Ne jamais tester le nom d'une carte dans le moteur.
