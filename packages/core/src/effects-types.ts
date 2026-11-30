@@ -334,6 +334,12 @@ type EffectBase =
   /** `untilMonarch` : Palace Jailer, l'exil dure jusqu'à ce qu'un adversaire du lanceur devienne le monarque. */
   /** `untilLeaves` : « until ~ leaves the battlefield » (Mysterious Limousine) : la carte revient quand la source part. */
   | { type: "exile"; target: number; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
+  /**
+   * Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
+   * « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
+   * `anyPlayer` : la prochaine étape de fin de n'importe quel joueur ; sinon celle de son contrôleur.
+   */
+  | { type: "delayedAtEnd"; action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand"; tapped?: boolean }
   /** Mechtitan : le jeton rend les cartes exilées avec la Véhicule qui l'a créé (lien `exileLink`), sauf cette Véhicule, engagées. */
   | { type: "returnLinkedExile" }
   /** « return each other card exiled with ~ to the battlefield under its owner's control », seulement si l'exil précédent a eu lieu. */

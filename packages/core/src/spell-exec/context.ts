@@ -19,6 +19,12 @@ export interface EffectState {
   // Fractured Identity : ses valeurs copiables et son contrôleur juste avant l'exil (dernières informations connues, 608.2h).
   lastExiledInfo: { values: { dataId: string; faceIndex: number }; controllerId: PlayerId; name: string } | undefined;
   exiledWithSource: boolean;
+  /** Les objets touchés par l'effet précédent (jetons créés, carte exilée), pour « exile them at the beginning of the next end step » (603.7). */
+  lastObjects: CardInstanceId[];
+  /** Quel effet les a produits (les effets consécutifs du même genre s'accumulent). */
+  lastObjectsEffect: number;
+  /** L'indice de l'effet en cours de résolution. */
+  current: number;
 }
 
 export function makeEffectContext(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]) {
@@ -45,6 +51,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     lastExiled: undefined,
     lastExiledInfo: undefined,
     exiledWithSource: false,
+    lastObjects: [],
+    lastObjectsEffect: -1,
+    current: -1,
   };
   const given = () =>
     Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.ownerId === caster.id && opponentsOf(g, caster.id).some((p) => p.id === c.controllerId)).length;
@@ -159,6 +168,14 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       .filter((c) => matchesPermanent(g, c, filter, caster.id));
 
   const created = new Set<CardInstanceId>();
+  /** Note un objet touché par l'effet en cours (jeton créé, carte exilée) : l'effet suivant peut le retarder (603.7). */
+  const noteObject = (id: CardInstanceId) => {
+    if (state.lastObjectsEffect !== state.current) {
+      state.lastObjects = [];
+      state.lastObjectsEffect = state.current;
+    }
+    state.lastObjects.push(id);
+  };
   const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
@@ -205,12 +222,13 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
         if (combat.hasteEOT) grantKeywords(g, instance, ["haste"]);
         created.add(instance.instanceId);
+        noteObject(instance.instanceId);
         emitEnters(g, instance);
       }
       if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name} ${power}/${toughness}${combat.attacking && g.combat ? ", engagé(s) et attaquant(s)" : ""}.`);
     }
   };
-  return { g, source, effects, targets, legal, caster, x, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens };
+  return { g, source, effects, targets, legal, caster, x, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject };
 }
 
 export type EffectContext = ReturnType<typeof makeEffectContext>;

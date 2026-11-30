@@ -4,7 +4,7 @@ import type { EffectContext } from "./context.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, targets, legal, caster, ability, sourceName, state, self, card, player } = c;
+  const { g, source, targets, legal, caster, ability, sourceName, state, self, card, player, noteObject } = c;
   switch (effect.type) {
     case "copyEventCard": {
       // Ashling : un jeton copie de l'Élémental sacrifié, avec la célérité, sacrifié à la fin du tour sauf paiement.
@@ -51,6 +51,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       instance.summoningSick = true;
       if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
       caster.zones.battlefield.push(instance.instanceId);
+      noteObject(instance.instanceId);
       emitEnters(g, instance);
       log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
       break;

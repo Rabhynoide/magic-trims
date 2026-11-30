@@ -1,6 +1,6 @@
 import { isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
-import { addCounters, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { addCounters, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
@@ -8,7 +8,7 @@ import type { EffectContext } from "./context.js";
 
 /** Destruction, exil, renvoi en main, sacrifice et contre-sorts. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, destroy, allMatching, created } = c;
+  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, destroy, allMatching, created, noteObject } = c;
   switch (effect.type) {
     case "destroy": {
       const c = card(effect.target);
@@ -172,11 +172,21 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           log(g, null, `${name} reviendra quand ${cardName(g, holder)} quittera le champ de bataille.`);
         }
       }
+      if (effect.type === "exile" && moved.zone === "exile") noteObject(moved.instanceId);
       if (effect.type === "exile" && effect.returnAtEnd && !moved.isToken) {
-        (g.delayedReturns ??= []).push({ cardId: moved.instanceId, playerId: moved.ownerId });
+        addDelayedAction(g, { action: "returnBattlefield", cardIds: [moved.instanceId], controllerId: caster.id, player: moved.ownerId });
         log(g, null, `${name} reviendra au début de la prochaine étape de fin de ${g.players[moved.ownerId]!.name}.`);
       }
       log(g, null, effect.type === "exile" ? `${name} est exilé(e).` : `${name} retourne dans la main de son propriétaire.`);
+      break;
+    }
+    case "delayedAtEnd": {
+      // 603.7 : une capacité retardée sur les objets de l'effet précédent (jetons créés, carte exilée), à la prochaine étape de fin.
+      const ids = state.lastObjectsEffect < state.current ? state.lastObjects : [];
+      if (ids.length === 0) break;
+      addDelayedAction(g, { action: effect.action, cardIds: [...ids], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}) });
+      const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main" }[effect.action];
+      log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début de la prochaine étape de fin.`);
       break;
     }
     case "returnLinkedExile": {
