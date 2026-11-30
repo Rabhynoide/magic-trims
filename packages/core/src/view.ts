@@ -1,4 +1,6 @@
-import { characteristics } from "./layers.js";
+import { characteristics, withLayerScope } from "./layers.js";
+
+export { withLayerScope };
 import { creatureStats } from "./combat.js";
 import { cardTypeLine, morphInfo, noLoseAtZeroLife } from "./statics.js";
 import { evaluateOutcome, type Outcome } from "./modes.js";
@@ -88,7 +90,15 @@ export interface GameView {
   log: LogEntry[];
 }
 
+/**
+ * La vue d'un joueur. Les caractéristiques des permanents (couches 613) ne dépendent pas du joueur : pour plusieurs
+ * vues d'un même état, les appeler dans un seul `withLayerScope(g, …)` les calcule une seule fois.
+ */
 export function viewFor(g: GameState, viewerId: PlayerId): GameView {
+  return withLayerScope(g, () => buildView(g, viewerId));
+}
+
+function buildView(g: GameState, viewerId: PlayerId): GameView {
   const cardData: Record<string, CardData> = {};
 
   const viewCard = (id: CardInstanceId): CardView => {
