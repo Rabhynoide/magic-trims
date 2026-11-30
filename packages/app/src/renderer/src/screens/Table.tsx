@@ -807,7 +807,7 @@ function ScryPanel(props: { view: GameView }) {
     return (
       <div className="targeting-banner" role="status">
         <span>
-          {view.players[scrying.controllerId]?.name} range les cartes de son regard (<strong>{name}</strong>).
+          {view.players[scrying.controllerId]?.name} range les cartes de {scrying.scry!.surveil ? "sa surveillance" : "son regard"} (<strong>{name}</strong>).
         </span>
       </div>
     );
@@ -815,6 +815,8 @@ function ScryPanel(props: { view: GameView }) {
   const byId = new Map(looked.map((c) => [c.instanceId ?? "", c]));
   // Ponder : tout revient au-dessus, dans l'ordre choisi ; mélanger ensuite si on veut.
   const topOnly = !!scrying.scry!.topOnly;
+  // Surveillance : les cartes écartées vont au cimetière au lieu du dessous.
+  const surveil = !!scrying.scry!.surveil;
   const move = (id: string, to: "top" | "bottom") => {
     setTop((t) => (to === "top" ? [...t.filter((x) => x !== id), id] : t.filter((x) => x !== id)));
     setBottom((b) => (to === "bottom" ? [...b.filter((x) => x !== id), id] : b.filter((x) => x !== id)));
@@ -837,7 +839,7 @@ function ScryPanel(props: { view: GameView }) {
             <button onClick={() => shift(list, set, i, -1)} disabled={i === 0} aria-label="Plus haut">
               ◀
             </button>
-            {!topOnly && <button onClick={() => move(id, where === "top" ? "bottom" : "top")}>{where === "top" ? "Dessous" : "Dessus"}</button>}
+            {!topOnly && <button onClick={() => move(id, where === "top" ? "bottom" : "top")}>{where === "top" ? (surveil ? "Cimetière" : "Dessous") : "Dessus"}</button>}
             <button onClick={() => shift(list, set, i, 1)} disabled={i === list.length - 1} aria-label="Plus bas">
               ▶
             </button>
@@ -846,17 +848,19 @@ function ScryPanel(props: { view: GameView }) {
       );
     });
   return (
-    <Modal title={topOnly ? `Dessus de la bibliothèque (${name})` : `Regard ${scrying.scry!.count} (${name})`} onClose={() => {}} wide>
+    <Modal title={topOnly ? `Dessus de la bibliothèque (${name})` : `${surveil ? "Surveillance" : "Regard"} ${scrying.scry!.count} (${name})`} onClose={() => {}} wide>
       <p className="hint">
         {topOnly
           ? "Remets les cartes au-dessus de ta bibliothèque dans l'ordre de ton choix. À gauche, la carte la plus haute."
-          : "Range chaque carte au-dessus ou au-dessous de ta bibliothèque. À gauche, la carte la plus haute."}
+          : surveil
+            ? "Garde chaque carte au-dessus de ta bibliothèque ou mets-la dans ton cimetière. À gauche, la carte la plus haute."
+            : "Range chaque carte au-dessus ou au-dessous de ta bibliothèque. À gauche, la carte la plus haute."}
       </p>
       <h3>Au-dessus</h3>
       <div className="zone-grid">{top.length > 0 ? row(top, setTop, "top") : <p className="hint">Aucune carte.</p>}</div>
       {!topOnly && (
         <>
-          <h3>Au-dessous</h3>
+          <h3>{surveil ? "Au cimetière" : "Au-dessous"}</h3>
           <div className="zone-grid">{bottom.length > 0 ? row(bottom, setBottom, "bottom") : <p className="hint">Aucune carte.</p>}</div>
         </>
       )}

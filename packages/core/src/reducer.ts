@@ -1517,12 +1517,21 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     if (card.scry.topOnly && bottom.length > 0) throw new ActionError("Les cartes regardées retournent toutes au-dessus de ta bibliothèque.");
     if (shuffle && !card.scry.mayShuffle) throw new ActionError("Ce sort ne permet pas de mélanger.");
-    library.splice(0, looked.length);
-    library.unshift(...top);
-    library.push(...bottom);
-    card.scry.done = true;
-    if (card.scry.topOnly) log(g, actor.id, `${actor.name} remet ${plural(top.length, "carte")} au-dessus de sa bibliothèque dans l'ordre de son choix.`);
-    else log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au-dessous.`);
+    if (card.scry.surveil) {
+      // Surveillance (701.25a) : les cartes écartées vont au cimetière, le reste au-dessus dans l'ordre choisi.
+      library.splice(0, looked.length, ...top);
+      for (const id of bottom) moveCardTo(g, id, "graveyard", "top");
+      card.scry.done = true;
+      log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au cimetière.`);
+      noteSurveil(g, actor);
+    } else {
+      library.splice(0, looked.length);
+      library.unshift(...top);
+      library.push(...bottom);
+      card.scry.done = true;
+      if (card.scry.topOnly) log(g, actor.id, `${actor.name} remet ${plural(top.length, "carte")} au-dessus de sa bibliothèque dans l'ordre de son choix.`);
+      else log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au-dessous.`);
+    }
     if (shuffle) {
       shuffleLibrary(g, actor);
       log(g, actor.id, `${actor.name} mélange sa bibliothèque.`);
@@ -2675,6 +2684,11 @@ function abilityEffects(g: GameState, card: CardInstance): SpellEffects | undefi
 
 function resolveAbility(g: GameState, card: CardInstance): void {
   const ability = card.ability!;
+  // Surveillance faite à la fin : les autres effets sont déjà appliqués.
+  if (card.scry?.after && card.scry.done) {
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
   const effects = abilityEffects(g, card);
   const targets = card.targets ?? [];
   if (!effects) {
@@ -2733,6 +2747,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
     log(g, null, `La capacité de ${ability.sourceName} se résout.`);
     applySpellEffects(g, card, withModes(effects, card), targets, legal);
     if (effects.unknown.length > 0) log(g, null, `À appliquer à la main pour ${ability.sourceName} : « ${effects.unknown.join(" ")} »`);
+    if (lateSurveilPending(g.cards[card.instanceId])) return;
   }
   if (g.cards[card.instanceId]) moveCardTo(g, card.instanceId, "graveyard", "top");
 }
@@ -3847,7 +3862,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         break;
       }
       case "scry":
-        // Déjà fait avant la résolution (voir startScry).
+        // En premier effet : déjà fait avant la résolution (voir startScry).
+        // Surveillance en dernier (Price of Fame), ou mode choisi après un autre : la résolution s'arrête à la fin en attendant le choix du joueur.
+        if (effect.surveil && !source.scry) startLateSurveil(g, source, caster, effect.count);
         break;
       case "returnEventCard": {
         const id = ability?.eventCardId ?? lastExiled?.id;
@@ -5511,11 +5528,45 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
     }
   }
   const count = Math.min(first.count, player.zones.library.length);
-  if (count === 0) return false;
-  card.scry = { count, ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}) };
+  if (count === 0) {
+    // Surveiller avec une bibliothèque vide reste une surveillance (seul « surveil 0 » n'en est pas une, 701.25c).
+    if (first.surveil && first.count > 0) {
+      card.scry = { count: 0, surveil: true, done: true };
+      noteSurveil(g, player);
+    }
+    return false;
+  }
+  card.scry = { count, ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}), ...(first.surveil ? { surveil: true } : {}) };
   for (const id of player.zones.library.slice(0, count)) addRevealed(g.cards[id]!, [player.id]);
-  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque${first.topOnly ? "" : ` (regard ${first.count})`}.`);
+  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque${first.topOnly ? "" : first.surveil ? ` (surveillance ${first.count})` : ` (regard ${first.count})`}.`);
   return true;
+}
+
+/**
+ * Surveillance en dernier effet (Price of Fame : « Destroy target creature. Surveil 2. ») :
+ * les autres effets sont faits, le sort ou la capacité reste sur la pile jusqu'au choix du joueur.
+ */
+function startLateSurveil(g: GameState, card: CardInstance, player: PlayerState, requested: number): void {
+  if (requested <= 0) return;
+  const count = Math.min(requested, player.zones.library.length);
+  if (count === 0 || card.zone !== "stack" || player.id !== card.controllerId) {
+    if (count > 0) log(g, null, `À appliquer à la main : ${player.name} surveille ${requested}.`);
+    else noteSurveil(g, player);
+    return;
+  }
+  card.scry = { count, surveil: true, after: true };
+  for (const id of player.zones.library.slice(0, count)) addRevealed(g.cards[id]!, [player.id]);
+  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque (surveillance ${requested}).`);
+}
+
+/** La résolution attend une surveillance faite après les autres effets. */
+const lateSurveilPending = (card: CardInstance | undefined): boolean => Boolean(card?.scry?.after && !card.scry.done && card.zone === "stack");
+
+/** Un joueur vient de surveiller : compte de ce tour, puis « Whenever you surveil » (Dimir Spybug, Whispering Snitch). */
+function noteSurveil(g: GameState, player: PlayerState): void {
+  const before = player.surveilsThisTurn?.turn === g.turn.number ? player.surveilsThisTurn.count : 0;
+  player.surveilsThisTurn = { turn: g.turn.number, count: before + 1 };
+  emit(g, { type: "surveilled", playerId: player.id, nth: before + 1 });
 }
 
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
@@ -6463,6 +6514,11 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
   if (card.ability) return resolveAbility(g, card);
   const name = cardName(g, card);
   const typeLine = currentTypeLine(g, card);
+  // Surveillance faite à la fin (Price of Fame) : les autres effets sont déjà appliqués.
+  if (card.scry?.after && card.scry.done) {
+    finishSpell(g, card);
+    return;
+  }
   if (/\b(Instant|Sorcery)\b/.test(typeLine)) {
     const effects = card.targets ? spellEffectsOf(g, card) : null;
     if (!effects || (effects.effects.length === 0 && !effects.modes)) {
@@ -6481,10 +6537,11 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
     log(g, null, `${name} se résout.`);
     applySpellEffects(g, card, withModes(effects, card), targets, legal);
-    if (g.cards[id]?.zone === "stack") finishSpell(g, g.cards[id]!);
     if (effects.unknown.length > 0) {
       log(g, null, `À appliquer à la main pour ${name} : « ${effects.unknown.join(" ")} »`);
     }
+    if (lateSurveilPending(g.cards[id])) return;
+    if (g.cards[id]?.zone === "stack") finishSpell(g, g.cards[id]!);
   } else {
     // Une aura dont la cible est devenue invalide va au cimetière (règle 608.3b).
     const data0 = g.cardData[card.cardId];
