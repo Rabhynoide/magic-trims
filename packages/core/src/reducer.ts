@@ -2478,13 +2478,14 @@ function flushTriggers(g: GameState): boolean {
     g.delayedTriggers = g.delayedTriggers.filter((d) => d.step !== "cast" || d.turn === g.turn.number);
     g.delayedTriggers.forEach((d, i) => {
       if (d.step === "cast") {
-        const cast = events.find((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && e.playerId === d.playerId && (d.castTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine)));
+        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && e.playerId === d.playerId && (d.castTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine)));
         const src = g.cards[d.sourceId];
         const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
-        if (!cast) return;
-        fired.add(i);
+        if (casts.length === 0) return;
+        // Glimpse of Nature : « Whenever you cast … this turn » se répète jusqu'à la fin du tour ; Galvanic Iteration ne sert qu'une fois.
+        if (!d.repeat) fired.add(i);
         if (!src || !trigger) return;
-        pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: cast, trigger, grantedText: d.text });
+        for (const cast of d.repeat ? casts : casts.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: cast, trigger, grantedText: d.text });
         return;
       }
       if (!events.some((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)) return;
@@ -4688,7 +4689,7 @@ function activateAbility(
     if (ids.length !== count || moreSacrificeIds.length !== count - 1) throw new ActionError(`Choisis ${count} permanents différents (${label}) à sacrifier.`);
     const chosen = ids.map((id) => getCard(g, id));
     for (const c of chosen) {
-      if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.instanceId === card.instanceId || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || (c.instanceId === card.instanceId && !cost.sacrificeReturn) || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
         throw new ActionError(`Il faut sacrifier ${count > 1 ? `${count} permanents (${label})` : `un(e) ${label}`} que tu contrôles.`);
       }
     }
@@ -4831,12 +4832,14 @@ function activateAbility(
   if (sacrificed) {
     const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));
     for (const c of [sacrificed, ...alsoSacrificed]) {
-      if (cost.sacrificeExile) {
+      if (cost.sacrificeReturn) {
+        moveCardTo(g, c.instanceId, "hand", "top");
+      } else if (cost.sacrificeExile) {
         moveCardTo(g, c.instanceId, "exile", "top");
         c.exiledWith = card.instanceId;
       } else sacrificePermanent(g, c);
     }
-    costParts.push(`en ${cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
+    costParts.push(`en ${cost.sacrificeReturn ? "renvoyant en main" : cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
   }
   if (ability.mana && cost.exileSelf && card.zone === "hand") costParts.push("en l'exilant de sa main");
   const how = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";

@@ -633,6 +633,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "grantTriggerSelf", text: "Whenever ~ deals combat damage to an opponent, ~ deals that much damage to each other opponent." });
       continue;
     }
+    // Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card. »
+    if ((m = /^whenever you cast an? (creature|artifact|enchantment|instant|sorcery|planeswalker) spell this turn, (.+)$/i.exec(s))) {
+      const body = parseSpellEffects(m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), "~");
+      if (body.unknown.length === 0 && body.targets.length === 0 && body.effects.length > 0) {
+        result.effects.push({ type: "castTriggerThisTurn", types: [m[1]!.toLowerCase()], text: `Whenever you cast ${/^[aeiou]/i.test(m[1]!) ? "an" : "a"} ${m[1]!.toLowerCase()} spell, ${m[2]!}.` });
+        continue;
+      }
+    }
     // Okoye : « Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn. »
     if ((m = /^whenever that creature attacks the monarch this turn, (?:it|that creature) (.+)$/i.exec(s)) && result.targets.length > 0) {
       result.effects.push({ type: "grantTrigger", target: result.targets.length - 1, text: `Whenever ~ attacks the monarch, ~ ${m[1]!}.` });

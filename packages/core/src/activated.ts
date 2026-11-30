@@ -35,6 +35,8 @@ export interface ActivationCost {
   sacrificeCount?: number;
   /** « Exile this Vehicle and four other artifact creatures… » (Mechtitan Core) : les permanents choisis (`sacrifice`) sont exilés, pas sacrifiés, et liés à la source. */
   sacrificeExile?: boolean;
+  /** « Return a Forest you control to its owner's hand » (Quirion Ranger) : le permanent choisi (`sacrifice`) retourne dans la main de son propriétaire au lieu d'être sacrifié. */
+  sacrificeReturn?: boolean;
   /** « Discard a card » : des cartes de sa main à défausser, choisies à l'activation (Trading Post). */
   discardCards?: number;
   /** « Discard an Elf card » (Lys Alana Scarblade) : seules les cartes de la main de ce type de créature conviennent. */
@@ -118,6 +120,13 @@ export function parseActivationCost(text: string): ActivationCost | null {
       cost.sacrificeExile = true;
       cost.sacrifice = { ...filter, controller: "you", ...(m[3] ? { orVehicle: true } : {}) };
       cost.sacrificeCount = { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!;
+    }
+    // Quirion Ranger, Wirewood Symbiote : « Return a Forest you control to its owner's hand ».
+    else if ((m = /^return (?:a|an) (.+?) you control to its owner's hand$/i.exec(part))) {
+      const filter = parsePermanentFilterText(m[1]!);
+      if (!filter) return null;
+      cost.sacrifice = { ...filter, controller: "you" };
+      cost.sacrificeReturn = true;
     }
     else if (/^exile ~ from your graveyard$/i.test(part)) {
       cost.exileSelf = true;
