@@ -12,7 +12,7 @@
  */
 import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
 import { oracleLines, selfToTilde } from "./text.js";
-import { countValue, matchesFilterState, rawStaticsOf, type StaticAbility } from "./statics.js";
+import { countValue, isCreatureSubtype, matchesFilterState, rawStaticsOf, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
 /** Attribue un nouvel horodatage (613.7). */
@@ -321,7 +321,29 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
   const animated = card.animated;
   if (animated) {
     const at = animated.timestamp ?? 0;
-    out.push({ id: "animé:types", group: "animé", layer: 4, timestamp: at, affects: () => target, apply: addCreature });
+    const extraTypes = animated.types ?? [];
+    const subs = animated.subtypes ?? [];
+    out.push({
+      id: "animé:types",
+      group: "animé",
+      layer: 4,
+      timestamp: at,
+      affects: () => target,
+      apply: (o) => {
+        const s = addCreature(o);
+        const kept = animated.replaceCreatureTypes ? s.subtypes.filter((t) => !isCreatureSubtype(t)) : s.subtypes;
+        return {
+          ...s,
+          types: [...new Set([...s.types, ...extraTypes])],
+          subtypes: [...new Set([...kept, ...subs])],
+          ...(animated.replaceCreatureTypes ? { changeling: false } : {}),
+        };
+      },
+    });
+    if (animated.colors) {
+      const colors = animated.colors;
+      out.push({ id: "animé:couleurs", group: "animé", layer: 5, timestamp: at, affects: () => target, apply: (o) => ({ ...o, colors: [...colors] }) });
+    }
     if (animated.power !== undefined && animated.toughness !== undefined) {
       const { power, toughness } = animated;
       out.push({ id: "animé:pt", group: "animé", layer: "7b", timestamp: at, affects: () => target, apply: (o) => ({ ...o, power, toughness }) });

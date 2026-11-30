@@ -273,6 +273,8 @@ type EffectBase =
   /** No Mercy : « Whenever a creature deals damage to you, destroy it. » (la créature de l'événement). */
   /** `ifAttacked` : Berserk, « destroy that creature if it attacked this turn ». */
   | { type: "destroyEvent"; ifAttacked?: boolean }
+  /** Grafted Exoskeleton : « sacrifice that permanent » (le permanent de l'événement, s'il est encore là et qu'on le contrôle). */
+  | { type: "sacrificeEvent" }
   /** Berserk : « At the beginning of the next end step, destroy that creature if it attacked this turn. » (capacité retardée, 603.7). */
   | { type: "delayedDestroyTarget"; target: number; ifAttacked: boolean }
   /** Serpent's Soul-Jar : jusqu'à la fin du tour, lancer un sort de ce type parmi les cartes exilées avec la source. */
@@ -557,7 +559,12 @@ type EffectBase =
   | { type: "becomeCopy"; target: number; except?: CopyExcept }
   /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
   | { type: "switchPT"; target: number }
-  | { type: "animate"; target?: number; filter?: PermanentFilter; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean }
+  /**
+   * `self` : la source elle-même (Inkmoth Nexus : « This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect
+   * until end of turn. It's still a land. ») ; `types`, `subtypes`, `colors` : ce qu'il devient ; `replaceCreatureTypes` : Scale Up,
+   * « becomes a green Wurm with base power and toughness 6/4 » (le nouveau type de créature remplace les autres, 205.1b).
+   */
+  | { type: "animate"; target?: number; filter?: PermanentFilter; self?: boolean; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean; types?: string[]; subtypes?: string[]; replaceCreatureTypes?: boolean; colors?: string[] }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
@@ -647,7 +654,8 @@ type EffectBase =
   | { type: "manaBonus"; subtype: string; mana: string }
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
   /** `finality` : avec un marqueur de finalité (s'il devait aller au cimetière, il est exilé à la place). */
-  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop"; finality?: boolean }
+  /** `libraryBottom` : Bow of Nylea, « on the bottom of your library in any order » (dans l'ordre des cibles choisies). */
+  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; finality?: boolean }
   /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */
   /**
    * `types` : au moins un de ces types ou sous-types (« Forest or Island ») ; `basic` : terrain de base ;
@@ -1088,7 +1096,7 @@ function parsePermanentFilter(text: string): PermanentFilter | null {
         (filter.notColors ??= []).push(COLORS[mod.slice(3)]!);
         w = base;
       } else {
-        if (!mod.startsWith("non") || ![...CARD_TYPES, "legendary"].includes(mod.slice(3))) return null;
+        if (!mod.startsWith("non") || ![...CARD_TYPES, "legendary", "basic"].includes(mod.slice(3))) return null;
         filter.notTypes.push(mod.slice(3));
         w = base;
       }
@@ -1211,11 +1219,14 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     return [{ type: "imprint", notTypes: m[1]!.split(/,\s*/).map((w) => w.slice(3).toLowerCase()) }];
   }
   if (/^put that card into your hand$/i.test(s)) return [{ type: "eventCardToHand" }];
+  // Rancor : « return it to its owner's hand » (la carte de l'événement, là où l'événement l'a mise).
+  if (/^return it to its owner's hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Necropotence : « Whenever you discard a card, exile that card from your graveyard. »
   if (/^exile that card from your graveyard$/i.test(s)) return [{ type: "exileEventCard" }];
   // No Mercy : « Whenever a creature deals damage to you, destroy it. »
   if (/^destroy it$/i.test(s)) return [{ type: "destroyEvent" }];
   if (/^destroy that creature if it attacked this turn$/i.test(s)) return [{ type: "destroyEvent", ifAttacked: true }];
+  if (/^sacrifice that permanent$/i.test(s)) return [{ type: "sacrificeEvent" }];
   // Mindcrank : « Whenever an opponent loses life, that player mills that many cards. »
   if (/^that player mills that many cards$/i.test(s)) return [{ type: "mill", who: "event", count: "event" }];
   // Coveted Jewel : « that player draws three cards and gains control of ~ ».
@@ -1230,6 +1241,18 @@ function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, l
     const filter = parsePermanentFilter(m[3] ? `${m[2]!} or ${m[3]}` : m[2]!);
     const n = { one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
     if (filter) return Array.from({ length: n }, () => ({ type: "destroy" as const, target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, distinct: true }) }));
+  }
+  // Bow of Nylea : « Put up to four target cards from your graveyard on the bottom of your library in any order. »
+  if ((m = /^put up to (one|two|three|four|five) target (.+?) from your graveyard on the bottom of your library(?: in any order)?$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[2]!.replace(/cards$/, "card")} from your graveyard`);
+    const n = { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!;
+    if (filter) {
+      return Array.from({ length: n }, () => ({ type: "fromGraveyard" as const, target: target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, distinct: true }), to: "libraryBottom" as const }));
+    }
+  }
+  // Boseiju : « That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. »
+  if (/^that player may search their library for a land card with a basic land type, put it onto the battlefield$/i.test(s) && lastTarget() >= 0) {
+    return [{ type: "search", types: ["plains", "island", "swamp", "mountain", "forest"], to: "battlefield", reveal: true, who: { controllerOf: lastTarget() } }];
   }
   // Regenesis : « Return up to two target permanent cards from your graveyard to your hand. »
   if ((m = /^return up to (one|two|three) target (.+?) cards? from your graveyard to your hand$/i.exec(s))) {
@@ -2701,6 +2724,43 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (filter) {
         const t = target({ label: permanentLabel(filter), permanent: filter, ...(/up to/i.test(m[1]!) ? { upTo: true } : {}), ...(/another|other/i.test(m[1]!) ? { another: true } : {}) });
         result.effects.push({ type: "animate", target: t, keywords: m[5] ? keywordList(m[5]) : [], ...(/until end of turn/i.test(s) ? {} : { forever: true }) });
+        continue;
+      }
+    }
+    // Inkmoth Nexus, terrains-créatures : « ~ becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn. It's still a land. »
+    if (
+      (m = /^~ becomes an? (\d+)\/(\d+) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))? until end of turn$/.exec(s)) &&
+      keywordList(m[6] ?? "").every((k) => KEYWORD_HELP[k])
+    ) {
+      const colors = (m[3] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);
+      const subtypes = (m[4] ?? "").trim().split(" ").filter(Boolean);
+      result.effects.push({
+        type: "animate",
+        self: true,
+        power: parseInt(m[1]!, 10),
+        toughness: parseInt(m[2]!, 10),
+        keywords: keywordList(m[6] ?? ""),
+        ...(m[5] ? { types: ["Artifact"] } : {}),
+        ...(subtypes.length > 0 ? { subtypes } : {}),
+        ...(colors.length > 0 ? { colors } : {}),
+      });
+      if (/^it's still a land\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) followUps.push(/^it's still a land$/i);
+      continue;
+    }
+    // Scale Up : « Until end of turn, target creature you control becomes a green Wurm with base power and toughness 6/4. » (surcharge : « each creature you control »).
+    if ((m = /^[Uu]ntil end of turn, (?:target (.+?)|each (.+?)) becomes an? ((?:white|blue|black|red|green) )?([A-Z][a-z]+) with base power and toughness (\d+)\/(\d+)$/.exec(s))) {
+      const filter = parsePermanentFilter(m[1] ?? m[2]!);
+      if (filter && filter.types.includes("creature")) {
+        const common = {
+          keywords: [],
+          power: parseInt(m[5]!, 10),
+          toughness: parseInt(m[6]!, 10),
+          subtypes: [m[4]!],
+          replaceCreatureTypes: true,
+          ...(m[3] ? { colors: [COLORS[m[3].trim().toLowerCase()]!] } : {}),
+        };
+        if (m[1]) result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), ...common });
+        else result.effects.push({ type: "animate", filter, ...common });
         continue;
       }
     }
