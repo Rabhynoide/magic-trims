@@ -257,7 +257,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "sacrificeSelf": {
       const self2 = ability ? g.cards[ability.sourceId] : undefined;
-      if (self2?.zone === "battlefield") {
+      if (self2?.zone === "battlefield" && !(effect.unlessEscaped && self2.escaped)) {
         const name = cardName(g, self2);
         const victim = self2.controllerId;
         sacrificePermanent(g, self2);

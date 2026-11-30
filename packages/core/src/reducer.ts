@@ -7,7 +7,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -999,6 +999,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
     if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);
     if (permission?.suspend) cast.suspendCast = true;
+    if (gyCast?.escapeN) cast.escaped = true;
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
     if (earlyModes) {
       cast.modes = { chosen: earlyModes };
@@ -1902,6 +1903,7 @@ export function moveCardTo(
       for (const { counter, count, condition } of entersWithCounters(data, card.faceIndex)) {
         if (condition === "kicked" && !(from === "stack" && card.kicked)) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
+        if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
         if (condition === "bloodthirst" && !opponentsOf(g, card.controllerId).some((p) => p.damagedTurn === g.turn.number)) continue;
         const n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) : 0) : count;
         addCounters(g, card, counter, n);
@@ -2019,6 +2021,7 @@ export function moveCardTo(
     delete card.suspendCast;
     if (to !== "battlefield") {
       delete card.evoked;
+      delete card.escaped;
       delete card.kicked;
       delete card.kickCount;
     }
@@ -2027,6 +2030,7 @@ export function moveCardTo(
     delete card.imprinted;
     delete card.chosenPlayers;
     delete card.goadedBy;
+    delete card.escaped;
     delete card.kicked;
     delete card.kickCount;
     delete card.attackedTurn;
@@ -6485,6 +6489,9 @@ function graveyardCastOption(
     }
     return { mana: data.faces?.[0]?.manaCost ?? data.manaCost, reason: "défausse d'une carte", exile: false, discard: true };
   }
+  // Échappée imprimée (702.138a) : son propre coût ; sinon celle donnée par Underworld Breach (coût de mana de la carte).
+  const printed = escapeCost(data, 0);
+  if (printed) return { mana: printed.mana, reason: "échappée", exile: false, escapeN: printed.n };
   const n = escapeGranted(g, actor.id);
   const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
   if (!n || /\bLand\b/.test(typeLine)) throw new ActionError(`${name} n'a pas l'échappée (escape).`);

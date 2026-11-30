@@ -396,6 +396,8 @@ export interface CardInstance {
   suspendCast?: boolean;
   /** Lancé avec son coût de kicker (« If this creature was kicked »). */
   kicked?: boolean;
+  /** Lancée avec l'échappée (702.138c) : « escapes with », « unless it escaped ». */
+  escaped?: boolean;
   /** Multikicker (702.33c) : combien de fois le kicker a été payé (1 pour un kicker simple payé). */
   kickCount?: number;
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */

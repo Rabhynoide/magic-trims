@@ -18,6 +18,7 @@ import {
   flashbackCost,
   disturbCost,
   escapeGranted,
+  escapeCost,
   morphInfo,
   suspendInfo,
   flattenModes,
@@ -560,7 +561,9 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(data.faces?.[0]?.oracleText ?? data.oracleText)) {
     items.push({ label: `Lancer ${name} depuis le cimetière (défausser une carte)`, onClick: cast("discard", 0) });
   }
-  const escape = escapeGranted(state, view.viewerId);
+  const printedEscape = escapeCost(data, 0);
+  const escape = printedEscape ? null : escapeGranted(state, view.viewerId);
+  if (printedEscape) items.push({ label: `Lancer ${name} avec échappée (${printedEscape.mana} et ${printedEscape.n} autres cartes exilées)`, onClick: cast("escape", 0, printedEscape.n) });
   if (escape && !/\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) {
     items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${escape} autres cartes exilées)`, onClick: cast("escape", 0, escape) });
   }

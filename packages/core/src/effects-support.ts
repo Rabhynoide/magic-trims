@@ -5,7 +5,7 @@ import { overloadCost, overloadedText } from "./effects-helpers.js";
 import type { TargetSpec } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
-import { kickerInfo, morphInfo, printedEvoke } from "./statics.js";
+import { escapeCost, kickerInfo, morphInfo, printedEvoke } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
@@ -99,6 +99,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^(?:This spell|~) can't be countered\.?$/i.test(line)) return { title: "Ne peut pas être contrecarré", status: "auto" };
   if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
   if (/^Madness (?:\{[^}]+\})+$/i.test(line)) return { title: "Folie", status: "auto" };
+  if (escapeCost({ oracleText: line } as CardData)) return { title: "Échappée", status: "auto" };
   if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
   if (/^Disguise\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Déguisement", status: "auto" };
   const abilities = parsePermanentAbilities(line, name, typeLine);
@@ -286,7 +287,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
         items.push({ title: keywordHelp.name, text: keywordHelp.help, status: "auto" });
         continue;
       }
-      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
+      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
       if (keywordLine && keywordLine.status !== "manual") {
         items.push({ title: keywordLine.title, text: line, status: keywordLine.status });
         continue;

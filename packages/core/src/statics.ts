@@ -133,7 +133,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" }
+  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -675,6 +675,12 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "bloodthirst" };
+  }
+  // Échappée (702.138c) : « This creature escapes with a +1/+1 counter on it. »
+  if ((m = /^~ escapes with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1) counters? on it$/i.exec(l))) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+    const w = m[1]!.toLowerCase();
+    return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "escaped" };
   }
   if ((m = /^toxic (\d+)$/i.exec(l))) return { kind: "toxic", n: parseInt(m[1]!, 10) };
   if ((m = /^~ can't block as long as it has an? (\+1\/\+1) counter on it$/i.exec(l))) return { kind: "restriction", block: true, whileCounter: m[1]! };
@@ -1487,7 +1493,7 @@ export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" | "bloodthirst" }[] {
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" }[] {
   return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.condition ? { condition: s.condition } : {}) }] : []));
 }
 
@@ -1583,6 +1589,14 @@ export function disturbCost(data: CardData | undefined): string | null {
 }
 
 /** Underworld Breach : « Each nonland card in your graveyard has escape. The escape cost is … plus exile three other cards » : le nombre de cartes à exiler, ou `null`. */
+/** Échappée imprimée (702.138) : « Escape—{R}{R}, Exile eight other cards from your graveyard. » */
+export function escapeCost(data: CardData | undefined, faceIndex = 0): { mana: string; n: number } | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Escape\s*[—–-]\s*((?:\{[^}]+\})+), [Ee]xile (\w+) other cards from your graveyard\.?(?: *\(.*\))?$/m.exec(text);
+  const n = m ? (NUMBER_WORDS[m[2]!.toLowerCase()] ?? parseInt(m[2]!, 10)) : NaN;
+  return m && n > 0 ? { mana: m[1]!, n } : null;
+}
+
 export function escapeGranted(g: GameState, playerId: PlayerId): number | null {
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     const c = g.cards[id]!;

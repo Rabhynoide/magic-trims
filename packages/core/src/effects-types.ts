@@ -777,7 +777,7 @@ type EffectBase =
    */
   | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean }
   /** « Sacrifice ~. » */
-  | { type: "sacrificeSelf"; thenDamage?: number }
+  | { type: "sacrificeSelf"; thenDamage?: number; /** Uro : « sacrifice it unless it escaped » (702.138c). */ unlessEscaped?: boolean }
   /** Siège vaincu (310.12b) : il est exilé, puis son contrôleur peut le lancer transformé sans payer son coût. */
   | { type: "siegeDefeated" }
   /** « Flip a coin. If you lose the flip, ~ deals 3 damage to you. » */

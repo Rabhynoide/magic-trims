@@ -1048,6 +1048,21 @@
     ]
   },
   {
+    "name": "Ox of Agonas",
+    "typeLine": "Creature — Ox",
+    "oracleText": "When this creature enters, discard your hand, then draw three cards.\nEscape—{R}{R}, Exile eight other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)\nThis creature escapes with a +1/+1 counter on it.",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5.0,
+    "power": "4",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Escape"
+    ]
+  },
+  {
     "name": "Path of Discovery",
     "typeLine": "Enchantment",
     "oracleText": "Whenever a creature you control enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on the creature, then put the card back or put it into your graveyard.)",
@@ -1686,6 +1701,22 @@
     ],
     "keywords": [
       "Flying"
+    ]
+  },
+  {
+    "name": "Uro, Titan of Nature's Wrath",
+    "typeLine": "Legendary Creature — Elder Giant",
+    "oracleText": "When Uro enters, sacrifice it unless it escaped.\nWhenever Uro enters or attacks, you gain 3 life and draw a card, then you may put a land card from your hand onto the battlefield.\nEscape—{G}{G}{U}{U}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)",
+    "manaCost": "{1}{G}{U}",
+    "manaValue": 3.0,
+    "power": "6",
+    "toughness": "6",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "keywords": [
+      "Escape"
     ]
   },
   {

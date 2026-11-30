@@ -154,6 +154,37 @@ describe("Capacités depuis le cimetière et d'épuisement (lot 6 argentum)", ()
     g = act(g, "p1", { type: "declineCast", cardId: temper });
     expect(g.cards[temper]!.zone).toBe("graveyard");
   });
+
+  it("Échappée imprimée : son coût, les autres cartes exilées et le marqueur « escapes with » (Ox of Agonas)", () => {
+    expect(cardSupport(real("Ox of Agonas"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let ox: string;
+    [g, ox] = toGraveyard(g, real("Ox of Agonas"));
+    const others = g.players.p1!.zones.library.slice(0, 8);
+    for (const id of others) g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard", force: true });
+    g = mana(g, "p1", "RR");
+    expect(refuse(g, "p1", { type: "castSpell", cardId: ox, graveyardCast: "escape", escapeExile: others.slice(0, 7) })).toMatch(/8 autres cartes/);
+    g = act(g, "p1", { type: "castSpell", cardId: ox, graveyardCast: "escape", escapeExile: others });
+    for (const id of others) expect(g.cards[id]!.zone).toBe("exile");
+    g = resolveAll(g);
+    expect(g.cards[ox]!.zone).toBe("battlefield");
+    expect(g.cards[ox]!.counters["+1/+1"]).toBe(1);
+  });
+
+  it("Échappée : « sacrifice it unless it escaped » (Uro, Titan of Nature's Wrath)", () => {
+    let g = toMain(newTestGame(2));
+    let uro: string;
+    [g, uro] = inHand(g, "p1", real("Uro, Titan of Nature's Wrath"));
+    g = mana(g, "p1", "GUU");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: uro }));
+    // Lancé depuis la main : sacrifié à son arrivée.
+    expect(g.cards[uro]!.zone).toBe("graveyard");
+    const others = g.players.p1!.zones.library.slice(0, 5);
+    for (const id of others) g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard", force: true });
+    g = mana(g, "p1", "GGUU");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: uro, graveyardCast: "escape", escapeExile: others }));
+    expect(g.cards[uro]!.zone).toBe("battlefield");
+  });
 });
 
 /** Passe la priorité jusqu'à ce qu'un lancer (folie, suspension) soit proposé. */
