@@ -13,7 +13,8 @@ import {
   entersUntappedChoice,
   exilePermissionHolds,
   foretellCost,
-  kickerCost,
+  kickerInfo,
+  parsePermanentFilterText,
   flashbackCost,
   disturbCost,
   escapeGranted,
@@ -617,7 +618,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean) => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi") => async () => {
           let x: number | undefined;
           if (hasX(f.manaCost)) {
             const value = await ui.ask("Valeur de X", "1", "number");
@@ -652,10 +653,26 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!chosen) return;
             sacrifice = chosen;
           }
-          // Coût supplémentaire : le permanent dégagé à engager (New Blood).
+          // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
+          const kickInfo = kicked ? kickerInfo(data, f.face ?? 0) : null;
+          let kickCount: number | undefined;
+          if (kicked === "multi") {
+            const value = await ui.ask("Combien de fois payer le multikicker ?", "1", "number");
+            if (value === null) return;
+            kickCount = Math.max(1, Math.floor(Number(value) || 1));
+          }
+          if (kickInfo?.sacrifice && !effects?.sacrifice) {
+            const filter = parsePermanentFilterText(kickInfo.sacrifice);
+            if (!filter) return;
+            const chosen = await chooseSacrifice(cardName(view, card), id, { ...filter, controller: "you" });
+            if (!chosen) return;
+            sacrifice = chosen;
+          }
+          // Coût supplémentaire : le permanent dégagé à engager (New Blood, Kicker—Tap an untapped Vampire you control).
           let tapCost: string | undefined;
-          if (effects?.tapCost) {
-            const chosen = await chooseSacrifice(cardName(view, card), id, effects.tapCost, "engager");
+          const tapFilter = effects?.tapCost ?? (kickInfo?.tap ? parsePermanentFilterText(kickInfo.tap) : null);
+          if (tapFilter) {
+            const chosen = await chooseSacrifice(cardName(view, card), id, { ...tapFilter, controller: "you" }, "engager");
             if (!chosen) return;
             tapCost = chosen;
           }
@@ -762,7 +779,8 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(alternative ? { alternative } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),
-            ...(kicked ? { kicked } : {}),
+            ...(kicked ? { kicked: true } : {}),
+            ...(kickCount ? { kickCount } : {}),
             ...(evokeExile ? { evokeExile } : {}),
             ...(lifeOpponent ? { lifeOpponent } : {}),
             ...(chosenType ? { chosenType } : {}),
@@ -791,8 +809,11 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
-      const kicker = view.settings.enforceRules ? kickerCost(data, f.face ?? 0) : null;
-      if (kicker) items.push({ label: `Lancer ${f.name} avec kicker ${kicker}`, onClick: cast(false, undefined, undefined, true) });
+      const kicker = view.settings.enforceRules ? kickerInfo(data, f.face ?? 0) : null;
+      if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.mana) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
+      else if (kicker?.sacrifice) items.push({ label: `Lancer ${f.name} avec kicker (sacrifier un(e) ${kicker.sacrifice})`, onClick: cast(false, undefined, undefined, true) });
+      else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
       // Morph, mégamorphe : lancée face cachée pour {3}.
       if (view.settings.enforceRules && card.zone === "hand" && morphInfo(data, f.face ?? 0)) {
         items.push({ label: `Lancer ${f.name} face cachée pour {3} (${morphInfo(data, f.face ?? 0)!.disguise ? "déguisement" : morphInfo(data, f.face ?? 0)!.mega ? "mégamorphe" : "morph"})`, onClick: () => void act({ type: "castMorph", cardId: id }) });
