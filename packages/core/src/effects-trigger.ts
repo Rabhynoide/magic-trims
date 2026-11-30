@@ -304,6 +304,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
   }
+  // Exalted : « that creature gets +1/+1 », Flanking : « the blocking creature gets -1/-1 » (la créature de l'événement).
+  if ((m = /^(?:that creature|the blocking creature) gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s)) && lastTarget() < 0) {
+    return [{ type: "pumpEvent", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
+  }
   // Obligations de blocage (509.1c) : « ~ must be blocked this turn if able », « All creatures able to block ~ this turn do so ».
   if ((m = /^(?:~|it|this creature) must be blocked (?:this turn |this combat )?if able$/i.exec(s))) return [{ type: "pumpSelf", power: 0, toughness: 0, keywords: [MUST_BE_BLOCKED] }];
   if ((m = /^all creatures able to block (?:~|it|this creature)(?: this turn)? do so$/i.exec(s))) return [{ type: "pumpSelf", power: 0, toughness: 0, keywords: [ALL_MUST_BLOCK] }];
