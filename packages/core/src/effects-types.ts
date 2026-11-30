@@ -388,6 +388,8 @@ type EffectBase =
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
   | { type: "manifest"; who: Who }
+  /** Manifester la terreur (701.62) : regarder les deux cartes du dessus, en manifester une, l'autre au cimetière (Twist Reality). */
+  | { type: "manifestDread" }
   /** Cosima : s'exiler pour voyager (`voyage` à 0). */
   | { type: "voyageStart" }
   /** Cosima, terrain arrivé pendant le voyage : accepter = un marqueur voyage ; refuser = retour avec X marqueurs +1/+1 et X cartes. */

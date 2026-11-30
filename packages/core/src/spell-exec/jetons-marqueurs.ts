@@ -174,6 +174,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "ascend":
       if (caster.zones.battlefield.length >= 10) grantCitysBlessing(g, caster);
       break;
+    case "manifestDread":
     case "explore":
       // Tout se joue au moment des choix (`startCardChoice`) : révélation, marqueur, cimetière.
       break;

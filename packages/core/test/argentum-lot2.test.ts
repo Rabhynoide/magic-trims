@@ -77,4 +77,21 @@ describe("Lot 2 (argentum) : conniver, découvrir, suspecter", () => {
     g = act(g, "p2", { type: "moveCard", cardId: bear, to: "hand", force: true });
     expect(g.cards[bear]!.suspected).toBeUndefined();
   });
+
+  it("manifester la terreur : une carte face cachée, l'autre au cimetière", () => {
+    let g = toMain(newTestGame(2));
+    let ids: string[];
+    [g, ids] = library(g, "p1", [creature("A", 1, 1), creature("B", 3, 3)]);
+    let rat: string;
+    [g, rat] = put(g, "p1", real("Innocuous Rat"));
+    g = act(g, "p1", { type: "moveCard", cardId: rat, to: "graveyard", force: true });
+    g = resolveAll(g);
+    const top = g.cards[pending(g)!]!;
+    expect(top.cardChoice!.options.sort()).toEqual([...ids].sort());
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [ids[1]!] }));
+    const faceDown = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.faceDown);
+    expect(faceDown).toHaveLength(1);
+    expect(g.cardData[faceDown[0]!.cardId]?.name).toBe("B");
+    expect(g.players.p1!.zones.graveyard.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "A")).toBe(true);
+  });
 });

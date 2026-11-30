@@ -272,6 +272,22 @@
     ]
   },
   {
+    "name": "Innocuous Rat",
+    "typeLine": "Creature — Rat",
+    "oracleText": "When this creature dies, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Manifest",
+      "Manifest dread"
+    ]
+  },
+  {
     "name": "Jadelight Ranger",
     "typeLine": "Creature — Merfolk Scout Ranger",
     "oracleText": "When this creature enters, it explores, then it explores again. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard. Then repeat this process.)",
@@ -605,6 +621,22 @@
     "keywords": [
       "Forage",
       "Reach"
+    ]
+  },
+  {
+    "name": "Twist Reality",
+    "typeLine": "Instant",
+    "oracleText": "Choose one —\n• Counter target spell.\n• Manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Manifest",
+      "Manifest dread"
     ]
   },
   {

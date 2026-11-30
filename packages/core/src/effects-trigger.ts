@@ -378,6 +378,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.` }];
   // Reality Shift : manifester le dessus de sa bibliothèque.
+  if ((m = /^(?:then )?manifest dread( twice)?$/i.exec(s))) return m[1] ? [{ type: "manifestDread" }, { type: "manifestDread" }] : [{ type: "manifestDread" }];
+  if (/^manifest the top card of your library$/i.test(s)) return [{ type: "manifest", who: "you" }];
   if ((m = /^(its controller|you) manifests? the top card of (?:their|your) library$/i.exec(s))) {
     if (/^its controller$/i.test(m[1]!)) return lastTarget() >= 0 ? [{ type: "manifest", who: { controllerOf: lastTarget() } }] : null;
     return [{ type: "manifest", who: "you" }];
