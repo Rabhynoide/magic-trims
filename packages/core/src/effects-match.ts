@@ -106,6 +106,7 @@ export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
 export function matchesPermanent(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
   if (filter.withKeyword && !hasKeyword(g, card, (filter.withKeyword.charAt(0).toUpperCase() + filter.withKeyword.slice(1)) as CombatKeyword)) return false;
+  if (filter.withoutKeyword && hasKeyword(g, card, (filter.withoutKeyword.charAt(0).toUpperCase() + filter.withoutKeyword.slice(1)) as CombatKeyword)) return false;
   const st = stateOf(g, card);
   const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
   return permanentMatches(

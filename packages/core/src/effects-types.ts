@@ -153,6 +153,8 @@ export interface PermanentFilter {
   maxToughness?: number;
   /** « creature with flying » (Jagged-Scar Archers) : a ce mot-clé (en minuscules). */
   withKeyword?: string;
+  /** « creature without flying » (Thunder Dragon) : n'a pas ce mot-clé (en minuscules). */
+  withoutKeyword?: string;
   /** « nontoken Elf » : seulement les cartes ; `token` : seulement les jetons. */
   nontoken?: boolean;
   token?: boolean;
@@ -361,6 +363,12 @@ type EffectBase =
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount }
   /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
+  /**
+   * « ~ deals 3 damage to each creature without flying and each player », « … to each other creature »,
+   * « … to each opponent and each creature and planeswalker they control » : les blessures sont infligées en même temps (120.2)
+   * à chaque permanent qui correspond à l'un des `permanents` et à chaque joueur de `players`. `other` : pas la source.
+   */
+  | { type: "damageGroup"; amount: Amount; permanents: PermanentFilter[]; players?: "all" | "opponents"; other?: boolean }
   | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */

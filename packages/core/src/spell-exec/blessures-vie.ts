@@ -4,6 +4,7 @@ import { lifeSharers } from "../modes.js";
 import { cardName, changeLife, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
+import type { CardInstance } from "../types.js";
 
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
@@ -20,6 +21,19 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (victim?.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
       } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
       break;
+    case "damageGroup": {
+      // Les blessures sont infligées en même temps (120.2) : on liste d'abord toutes les victimes, puis on inflige.
+      const n = amountOf(effect.amount);
+      const sourceId = ability?.sourceId ?? source.instanceId;
+      const hit = new Map<string, CardInstance>();
+      for (const filter of effect.permanents) {
+        for (const c of allMatching(filter)) if (!(effect.other && c.instanceId === sourceId)) hit.set(c.instanceId, c);
+      }
+      const players = effect.players === "all" ? g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded) : effect.players === "opponents" ? opponentsOf(g, caster.id) : [];
+      for (const c of hit.values()) state.dealt += dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
+      for (const p of players) state.dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
+      break;
+    }
     case "damageEach": {
       const n = amountOf(effect.amount);
       if (effect.who === "creatures" || effect.who === "yourOtherCreatures") {

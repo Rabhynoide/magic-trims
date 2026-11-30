@@ -1,12 +1,48 @@
 /** Petits lecteurs partagés : jetons, copies, surcharge, escalade. */
 import { COLORS, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
-import type { CopyExcept, SpellEffects, TargetSpec, TokenSpec } from "./effects-types.js";
+import type { CopyExcept, PermanentFilter, SpellEffects, TargetSpec, TokenSpec } from "./effects-types.js";
 
 /** Nom d'un type de marqueur, comme l'affiche la table (« charge », « âge »…). */
 const COUNTER_KINDS: Record<string, string> = { age: "âge", lore: "savoir", loyalty: "loyauté", charge: "charge", time: "temps", oil: "huile", stun: "étourdissement" };
 
 export function counterKind(word: string): string {
   return COUNTER_KINDS[word.toLowerCase()] ?? word.toLowerCase();
+}
+
+/**
+ * Ce que touchent des blessures de zone : « creature without flying and each player », « other creature », « creature and planeswalker
+ * your opponents control », « opponent and each creature and planeswalker they control ». `null` si une partie n'est pas lue
+ * (« that player controls », « it blocked », « creature dealt damage this way »).
+ */
+export function parseDamageGroup(text: string): { permanents: PermanentFilter[]; players?: "all" | "opponents"; other?: boolean } | null {
+  let t = text.trim();
+  if (/\b(?:target|that|those|this way|chosen|defending|blocked|blocking it)\b/i.test(t)) return null;
+  let controller: PermanentFilter["controller"];
+  const suffix = / (they control|your opponents control|an opponent controls|you don't control|you control)$/i.exec(t);
+  if (suffix) {
+    controller = /^you control$/i.test(suffix[1]!) ? "you" : "notYou";
+    t = t.slice(0, suffix.index);
+  }
+  let other = false;
+  let players: "all" | "opponents" | undefined;
+  const permanents: PermanentFilter[] = [];
+  for (let item of t.split(/,\s*(?:and\s+)?|\s+and\s+(?:each\s+)?/).map((x) => x.trim()).filter(Boolean)) {
+    item = item.replace(/^each /i, "");
+    if (/^(?:other )(creatures?)$/i.test(item) || /^other\b/i.test(item)) {
+      other = true;
+      item = item.replace(/^other /i, "");
+    }
+    if (/^players?$/i.test(item)) players = "all";
+    else if (/^(?:of )?(?:your )?opponents?$/i.test(item)) players = "opponents";
+    else {
+      const filter = parsePermanentFilter(item);
+      if (!filter) return null;
+      permanents.push(controller ? { ...filter, controller } : filter);
+    }
+  }
+  if (!players && permanents.length === 0) return null;
+  // « each creature and each player » : « each player » comprend déjà les adversaires.
+  return { permanents, ...(players ? { players } : {}), ...(other ? { other: true } : {}) };
 }
 
 /** Cibles de blessures : « any target », « target creature or planeswalker »… */
