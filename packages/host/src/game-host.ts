@@ -17,6 +17,7 @@ import {
   upgradeGame,
   validateCommanderDeck,
   viewFor,
+  withLayerScope,
   type AppVersion,
   randomSeed,
   type CardData,
@@ -595,7 +596,8 @@ export class GameHost {
   }
 
   private broadcastState(): void {
-    for (const player of this.players) this.sendState(player);
+    // Les couches ne dépendent pas du joueur : un seul calcul pour toutes les vues.
+    if (this.game) withLayerScope(this.game, () => { for (const player of this.players) this.sendState(player); });
   }
 
   private sendState(player: HostedPlayer): void {

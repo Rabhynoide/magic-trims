@@ -374,25 +374,61 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
   return out;
 }
 
-/** Les permanents dont les statiques jouent dans les couches (ils entrent dans le monde avec le permanent évalué). */
-function layerSources(g: GameState, card: CardInstance): CardInstance[] {
-  const out: CardInstance[] = [];
-  for (const other of Object.values(g.cards)) {
-    if (other.zone !== "battlefield" || other.faceDown) continue;
-    if (rawStaticsOf(g, other).some(isLayerStatic)) out.push(other);
-  }
-  return out.some((c) => c.instanceId === card.instanceId) ? out : [card, ...out];
+/**
+ * Ce qui ne dépend que de l'état de la partie, pas du permanent évalué : les sources de couches, le drapeau
+ * « quelque chose joue dans les couches », les états imprimés des sources, et (dans une portée) les résultats déjà
+ * calculés. Calculé une fois par évaluation, ou une fois pour toute une portée (`withLayerScope`).
+ */
+interface LayerWorld {
+  g: GameState;
+  /** Les permanents dont les statiques jouent dans les couches (ils entrent dans le monde avec le permanent évalué). */
+  sources: CardInstance[];
+  sourceIds: Set<string>;
+  /** Au moins une source : tout permanent passe alors par les couches. */
+  anySource: boolean;
+  printed: Map<string, CardState>;
+  /** Résultats des évaluations les plus externes, seulement dans une portée (l'état ne change pas le temps de la portée). */
+  results?: Map<string, CardState>;
 }
 
-/** Rien ne joue dans les couches : l'état est l'état imprimé (chemin rapide). */
-function layerActive(g: GameState, card: CardInstance): boolean {
-  if (card.animated || card.crewed || card.ptBoost || card.ptSwitches) return true;
-  if ((g.continuousEffects?.length ?? 0) > 0) return true;
-  for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && (kind === "+1/+1" || kind === "-1/-1" || KEYWORD_COUNTERS.has(kind))) return true;
+let scope: LayerWorld | null = null;
+
+function buildWorld(g: GameState, keepResults: boolean): LayerWorld {
+  const sources: CardInstance[] = [];
   for (const other of Object.values(g.cards)) {
-    if (other.zone === "battlefield" && !other.faceDown && rawStaticsOf(g, other).some(isLayerStatic)) return true;
+    if (other.zone !== "battlefield" || other.faceDown) continue;
+    if (rawStaticsOf(g, other).some(isLayerStatic)) sources.push(other);
   }
-  return false;
+  return { g, sources, sourceIds: new Set(sources.map((c) => c.instanceId)), anySource: sources.length > 0, printed: new Map(), ...(keepResults ? { results: new Map() } : {}) };
+}
+
+/**
+ * Exécute `fn` en calculant une seule fois les sources de couches et en gardant les résultats : tant que la partie
+ * `g` ne change pas pendant `fn` (vues des joueurs, lecture seule), chaque permanent n'est évalué qu'une fois.
+ */
+export function withLayerScope<T>(g: GameState, fn: () => T): T {
+  if (scope && scope.g === g) return fn();
+  const outer = scope;
+  scope = buildWorld(g, true);
+  try {
+    return fn();
+  } finally {
+    scope = outer;
+  }
+}
+
+const printedIn = (w: LayerWorld, c: CardInstance): CardState => {
+  let st = w.printed.get(c.instanceId);
+  if (!st) w.printed.set(c.instanceId, (st = printedState(w.g, c)));
+  return st;
+};
+
+/** Rien ne joue dans les couches : l'état est l'état imprimé (chemin rapide). */
+function layerActive(w: LayerWorld, card: CardInstance): boolean {
+  if (card.animated || card.crewed || card.ptBoost || card.ptSwitches) return true;
+  if ((w.g.continuousEffects?.length ?? 0) > 0) return true;
+  for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && (kind === "+1/+1" || kind === "-1/-1" || KEYWORD_COUNTERS.has(kind))) return true;
+  return w.anySource;
 }
 
 /**
@@ -400,22 +436,33 @@ function layerActive(g: GameState, card: CardInstance): boolean {
  * imprimées. Fonction pure.
  */
 export function evaluateCard(g: GameState, card: CardInstance, printed?: CardState): CardState {
-  const base = printed ?? printedState(g, card);
-  if (card.zone !== "battlefield" || evaluating.has(card.instanceId) || !layerActive(g, card)) return base;
+  const inScope = scope !== null && scope.g === g;
+  const base = printed ?? (inScope ? printedIn(scope!, card) : printedState(g, card));
+  if (card.zone !== "battlefield" || evaluating.has(card.instanceId)) return base;
+  const w = inScope ? scope! : buildWorld(g, false);
+  if (!layerActive(w, card)) return base;
   // Évaluation imbriquée avec les caractéristiques imprimées par défaut : on réutilise un résultat déjà calculé.
-  const cacheable = printed === undefined && evaluating.size > 0;
+  const outermost = evaluating.size === 0;
+  const cacheable = printed === undefined && !outermost;
   if (cacheable) {
     const hit = nestedCache.get(card.instanceId);
     if (hit) return hit;
   }
+  // Dans une portée, une évaluation externe est mémorisée (clé : le permanent et la force/endurance imprimées imposées).
+  const resultKey = outermost && w.results ? `${card.instanceId}|${printed ? `${printed.power},${printed.toughness}` : ""}` : undefined;
+  if (resultKey !== undefined) {
+    const hit = w.results!.get(resultKey);
+    if (hit) return hit;
+  }
   evaluating.add(card.instanceId);
   try {
-    const sources = layerSources(g, card);
+    const sources = w.sourceIds.has(card.instanceId) ? w.sources : [card, ...w.sources];
     const world = new Map<string, CardState>();
-    for (const s of sources) world.set(s.instanceId, printedState(g, s));
+    for (const s of sources) world.set(s.instanceId, printedIn(w, s));
     world.set(card.instanceId, base);
     const result = evaluateLayers(world, layerEffects(g, card, sources)).get(card.instanceId) ?? base;
     if (cacheable) nestedCache.set(card.instanceId, result);
+    if (resultKey !== undefined) w.results!.set(resultKey, result);
     return result;
   } finally {
     evaluating.delete(card.instanceId);
@@ -430,7 +477,7 @@ export function characteristics(g: GameState, card: CardInstance): CardState {
 
 /** Force et endurance : on part des valeurs imprimées, puis le moteur de couches applique les effets (7a à 7d, 613.4). */
 export function computePT(g: GameState, card: CardInstance, printed: { power: number; toughness: number }): { power: number; toughness: number } {
-  const st = evaluateCard(g, card, { ...printedState(g, card), ...printed });
+  const st = evaluateCard(g, card, { ...(scope && scope.g === g ? printedIn(scope, card) : printedState(g, card)), ...printed });
   return { power: st.power, toughness: st.toughness };
 }
 
