@@ -99,7 +99,8 @@ export const ATTACKS_EACH_COMBAT = "attacks each combat if able";
 /**
  * Mots-clés définis entièrement par leur texte de rappel (702) : la ligne est remplacée par ce texte, lu comme le reste
  * (Afterlife 702.135, Living weapon 702.92, Vanishing 702.63, Modular 702.43, Bloodthirst 702.54,
- * Outlast 702.107, Scavenge 702.97, Reinforce 702.77, Fading 702.32). Renvoie `null` si la ligne n'en est pas un.
+ * Outlast 702.107, Scavenge 702.97, Reinforce 702.77, Fading 702.32, Battle cry 702.91, Afflict 702.130, Dethrone 702.105,
+ * Evolve 702.100, Training 702.149). Renvoie `null` si la ligne n'en est pas un.
  */
 export function keywordReminderLines(line: string): string[] | null {
   const l = line.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
@@ -121,6 +122,11 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^modular (\d+)$/i.exec(l))) {
     return [`This creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`, "When this creature dies, you may put its +1/+1 counters on target artifact creature."];
   }
+  if (/^battle cry$/i.test(l)) return ["Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn."];
+  if ((m = /^afflict (\d+)$/i.exec(l))) return [`Whenever this creature becomes blocked, defending player loses ${m[1]!} life.`];
+  if (/^dethrone$/i.test(l)) return ["Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on this creature."];
+  if (/^evolve$/i.test(l)) return ["Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature."];
+  if (/^training$/i.test(l)) return ["Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature."];
   if ((m = /^bloodthirst (\d+)$/i.exec(l))) return [`If an opponent was dealt damage this turn, this creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`];
   if ((m = /^outlast ((?:\{[^}]+\})+)$/i.exec(l))) return [`${m[1]!}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.`];
   if ((m = /^scavenge ((?:\{[^}]+\})+)$/i.exec(l))) {

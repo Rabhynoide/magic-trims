@@ -2499,7 +2499,7 @@ function flushTriggers(g: GameState): boolean {
         if (trigger.ifUntapped && card.tapped) return;
         if (trigger.ifTapped && !card.tapped) return;
         if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined)) return;
-        if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId)) return;
+        if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined)) return;
         // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
         if (trigger.ifNoCounters && (event.type !== "dies" || (event.counters?.[trigger.ifNoCounters] ?? 0) > 0)) return;
         if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
@@ -2712,7 +2712,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
   const trigger = stackTrigger(g.cardData[card.cardId], ability);
   // Bloodchief Ascension : condition d'état revérifiée à la résolution (603.4).
   // Écho : la condition a été vérifiée avant la réponse du joueur (le drapeau est retiré à sa réponse).
-  if (trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId)) {
+  if (trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId, ability.eventCardId)) {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
@@ -3338,6 +3338,10 @@ export const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10
 /** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
 export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined): { player: PlayerState; seat: number }[] {
   if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [{ player: eventPlayer, seat: 0 }] : [];
+  if (who === "defending") {
+    const d = attackDefender(g, undefined, caster.id);
+    return d && g.players[d] && !g.players[d]!.hasConceded ? [{ player: g.players[d]!, seat: 0 }] : [];
+  }
   if (who === "you") return [{ player: caster, seat: 0 }];
   const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
   const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];

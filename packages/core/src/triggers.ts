@@ -176,7 +176,7 @@ export type TriggerCondition =
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife"; attached?: boolean; keyword?: string }
+  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked" }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -416,7 +416,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean };
+  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -604,6 +604,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   // Namor : « ~ attacks a player who has more life than you ».
   if (/^~ attacks a player who has more life than you$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "moreLife" };
+  // Détrôner (702.105a).
+  if (/^~ attacks the player with the most life or tied for most life$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "mostLife" };
+  if (/^~ attacks with another creature with greater power$/i.test(t)) return { on: "combat", attacks: true, blocks: false, withGreaterPower: true };
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
@@ -1261,6 +1264,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true };
         body = castNon[1]!;
       }
+      // Évolution : « if that creature has greater power or toughness than ~ ».
+      const evolve = /^if that creature has greater power or toughness than ~, (.+)$/i.exec(body);
+      if (evolve) {
+        ifState = { ...ifState, evolve: true };
+        body = evolve[1]!;
+      }
       const selfCounters = /^if ~ has (\w+) or more (\+1\/\+1|-1\/-1|\w+) counters on it, (.+)$/i.exec(body);
       if (selfCounters && NUMBER_WORDS_AND_DIGITS(selfCounters[1]!) !== undefined) {
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
@@ -1522,10 +1531,19 @@ export function conditionMatches(
         if (c.defender === "opponent" && !whoseMatches(g, "opponent", source.controllerId, attacked)) return false;
         if (c.defender === "monarch" && attacked !== g.monarch) return false;
         if (c.defender === "moreLife" && !((g.players[attacked]?.life ?? 0) > (g.players[source.controllerId]?.life ?? 0))) return false;
+        if (c.defender === "mostLife") {
+          const top = Math.max(...g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded).map((p) => p.life));
+          if (g.players[attacked]?.life !== top) return false;
+        }
       }
       if (c.keyword) {
         const attacker = g.cards[event.cardId];
         if (!attacker || !hasKeyword(g, attacker, c.keyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
+      }
+      if (c.withGreaterPower) {
+        if (event.type !== "attacks" || event.cardId !== source.instanceId) return false;
+        const mine = creatureStats(g, g.cards[source.instanceId]!).power;
+        return Object.keys(g.combat?.attackers ?? {}).some((id) => id !== source.instanceId && g.cards[id]?.zone === "battlefield" && creatureStats(g, g.cards[id]!).power > mine);
       }
       if (c.attached) return g.cards[source.instanceId]?.attachedTo === event.cardId;
       return c.anyCreature ? true : event.cardId === source.instanceId;
@@ -1681,8 +1699,16 @@ function NUMBER_WORDS_AND_DIGITS(word: string): number | undefined {
 }
 
 /** Les conditions d'état (`ifState`) d'une capacité sont-elles remplies ? */
-export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId): boolean {
+export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId): boolean {
   if (!ifState) return true;
+  if (ifState.evolve) {
+    const src = g.cards[sourceId];
+    const other = eventCardId ? g.cards[eventCardId] : undefined;
+    if (!src || !other || src.zone !== "battlefield" || other.zone !== "battlefield") return false;
+    const a = creatureStats(g, other);
+    const b = creatureStats(g, src);
+    if (!(a.power > b.power || a.toughness > b.toughness)) return false;
+  }
   if (ifState.opponentLostLife !== undefined) {
     const lost = g.turnOrder.some((id) => {
       const p = g.players[id]!;

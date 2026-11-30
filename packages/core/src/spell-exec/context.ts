@@ -153,6 +153,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "opponents") return opponentsOf(g, caster.id);
     if (who === "all") return g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
+    if (who === "defending") {
+      const d = attackDefender(g, ability?.sourceId, caster.id);
+      const p = d ? g.players[d] : undefined;
+      return p && !p.hasConceded ? [p] : [];
+    }
     if ("controllerOf" in who) {
       const id = legal[who.controllerOf] ? controllers[who.controllerOf] : undefined;
       const p = id ? g.players[id] : undefined;

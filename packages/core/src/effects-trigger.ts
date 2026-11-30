@@ -421,6 +421,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       return [{ type: m[1] === "~" ? "pumpSelf" : "pumpEvent", power: m[2] ? parseInt(m[2], 10) : 0, toughness: m[3] ? parseInt(m[3], 10) : 0, keywords }];
     }
   }
+  // Cri de guerre (702.91a) : « each other attacking creature gets +1/+0 until end of turn ».
+  if ((m = /^(?:each other attacking creature gets|other attacking creatures get) ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
+    return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking" }, keywords: [], power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), others: true }];
+  }
+  // Afflict (702.130a) : « defending player loses 2 life ».
+  if ((m = /^defending player loses (\d+) life$/i.exec(s))) return [{ type: "life", who: "defending", amount: -parseInt(m[1]!, 10) }];
   // Cultivator of Blades : « Have other attacking creatures get +X/+X until end of turn, where X is ~'s power. »
   if (/^have other attacking creatures get \+X\/\+X until end of turn, where X is ~'s power$/i.test(s)) {
     return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking" }, keywords: [], power: "X", toughness: "X", others: true, xFrom: { q: { stat: "power", of: "self" } } }];

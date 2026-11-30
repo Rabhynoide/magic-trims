@@ -15,6 +15,22 @@
     ]
   },
   {
+    "name": "Apprentice Sharpshooter",
+    "typeLine": "Creature — Human Archer",
+    "oracleText": "Reach\nTraining (Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "1",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Reach",
+      "Training"
+    ]
+  },
+  {
     "name": "Arcbound Worker",
     "typeLine": "Artifact Creature — Construct",
     "oracleText": "Modular 1 (This creature enters with a +1/+1 counter on it. When it dies, you may put its +1/+1 counters on target artifact creature.)",
@@ -322,6 +338,22 @@
     ]
   },
   {
+    "name": "Crocanura",
+    "typeLine": "Creature — Crocodile Frog",
+    "oracleText": "Reach (This creature can block creatures with flying.)\nEvolve (Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "1",
+    "toughness": "3",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Reach",
+      "Evolve"
+    ]
+  },
+  {
     "name": "Curious Forager",
     "typeLine": "Creature — Squirrel Druid",
     "oracleText": "When this creature enters, you may forage. When you do, return target permanent card from your graveyard to your hand. (To forage, exile three cards from your graveyard or sacrifice a Food.)",
@@ -607,6 +639,37 @@
     ]
   },
   {
+    "name": "Goblin Wardriver",
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "Battle cry (Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.)",
+    "manaCost": "{R}{R}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Battle Cry"
+    ]
+  },
+  {
+    "name": "Grenzo's Cutthroat",
+    "typeLine": "Creature — Goblin Rogue",
+    "oracleText": "First strike\nDethrone (Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Dethrone",
+      "First strike"
+    ]
+  },
+  {
     "name": "Herald of Hadar",
     "typeLine": "Creature — Human Warlock",
     "oracleText": "Circle of Death — {5}{B}: Roll a d20.\n1—9 | Each opponent loses 2 life.\n10—19 | Each opponent loses 2 life and you gain 2 life.\n20 | Each opponent loses 2 life and you gain 2 life. Create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")",
@@ -788,6 +851,21 @@
     "keywords": [
       "Flying",
       "Will of the council"
+    ]
+  },
+  {
+    "name": "Merciless Eternal",
+    "typeLine": "Creature — Zombie Cleric",
+    "oracleText": "Afflict 2 (Whenever this creature becomes blocked, defending player loses 2 life.)\n{2}{B}, Discard a card: This creature gets +2/+2 until end of turn.",
+    "manaCost": "{2}{B}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Afflict"
     ]
   },
   {
@@ -1129,6 +1207,22 @@
     ],
     "keywords": [
       "Will of the council"
+    ]
+  },
+  {
+    "name": "Scourge of the Throne",
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flying\nDethrone (Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)\nWhenever this creature attacks for the first time each turn, if it's attacking the player with the most life or tied for most life, untap all attacking creatures. After this phase, there is an additional combat phase.",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Flying",
+      "Dethrone"
     ]
   },
   {

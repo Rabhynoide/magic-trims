@@ -238,7 +238,8 @@ export type Quantity =
   | { graveyard: { types: string[]; notTypes: string[] } };
 
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
-export type Who = "you" | "opponents" | "all" | "event" | { target: number } | { controllerOf: number };
+/** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
+export type Who = "you" | "opponents" | "all" | "event" | "defending" | { target: number } | { controllerOf: number };
 
 /** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
 export type Effect = EffectBase & {
