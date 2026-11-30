@@ -24,6 +24,8 @@ jobs:
   installateur-windows:
     runs-on: windows-latest
     needs: tests
+    # Seulement sur main et à la demande : pas sur les PR.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     # Publier une release (mise à jour automatique des applis installées).
     permissions:
       contents: write
