@@ -91,6 +91,8 @@ export interface ActivatedAbility {
   onlyUpkeep?: boolean;
   /** Power-up (Immortus) : à n'activer qu'une fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour. */
   powerUp?: boolean;
+  /** « Activate only if you have the city's blessing. » (Arch of Orazca) */
+  ifBlessing?: boolean;
   /** « Activate only if you control three or more artifacts. » (Inventors' Fair, Spire of Industry) */
   ifControls?: { filter: PermanentFilter; atLeast: number };
 }
@@ -333,6 +335,11 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       body = body.slice(0, ctl.index);
     }
   }
+  let ifBlessing = false;
+  if (/\s*Activate only if you have the city's blessing\.?$/i.test(body)) {
+    ifBlessing = true;
+    body = body.replace(/\s*Activate only if you have the city's blessing\.?$/i, "");
+  }
   let ifCommander = false;
   if (/\s*Activate only if you control your commander\.?$/i.test(body)) {
     ifCommander = true;
@@ -351,7 +358,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && effects.targets.length === 0;
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
 }
 
 /**

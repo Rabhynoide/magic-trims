@@ -206,6 +206,11 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     // Mister Fantastic : une capacité déclenchée (pas activée) que l'on contrôle.
     if (spec.triggeredAbility) return !!card.ability && !card.ability.activated && card.controllerId === casterId;
     if (!spec.spell || card.ability) return false;
+    if (spec.spell.maxManaValue !== undefined) {
+      const face = faceData(g, card);
+      const xs = (face.data?.manaCost?.match(/\{X\}/g) ?? []).length;
+      if ((g.cardData[card.cardId]?.manaValue ?? 0) + xs * (card.xValue ?? 0) > spec.spell.maxManaValue) return false;
+    }
     return spellMatches(faceData(g, card).typeLine, spec.spell);
   }
   if (card.zone === "graveyard") {

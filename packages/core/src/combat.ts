@@ -4,6 +4,7 @@
  */
 import { computePT, textBoxOf } from "./layers.js";
 import { CANT_BE_BLOCKED, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
+import { DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
@@ -239,12 +240,12 @@ function hasRestriction(g: GameState, card: CardInstance, what: "attack" | "bloc
 
 /** « This creature can't block. » */
 export function cantBlock(g: GameState, card: CardInstance): boolean {
-  return hasRestriction(g, card, "block");
+  return hasRestriction(g, card, "block") || grantedTo(g, card).keywords.includes(DETAINED);
 }
 
 /** « This creature can't attack. » */
 export function cantAttack(g: GameState, card: CardInstance): boolean {
-  return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId);
+  return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId) || grantedTo(g, card).keywords.includes(DETAINED);
 }
 
 /**

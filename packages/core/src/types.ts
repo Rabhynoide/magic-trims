@@ -481,6 +481,8 @@ export interface PlayerState {
   name: string;
   life: number;
   poison: number;
+  /** Bénédiction de la cité (702.131, « ascend ») : acquise pour le reste de la partie. */
+  citysBlessing?: boolean;
   /** Blessures reçues de chaque commandant adverse (clé : instanceId du commandant). */
   commanderDamage: Record<CardInstanceId, number>;
   /** Autres marqueurs de joueur (énergie, expérience…). */

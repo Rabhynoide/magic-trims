@@ -1,5 +1,48 @@
 [
   {
+    "name": "Arch of Orazca",
+    "typeLine": "Land",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{T}: Add {C}.\n{5}, {T}: Draw a card. Activate only if you have the city's blessing.",
+    "manaCost": "",
+    "manaValue": 0.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Ashiok's Erasure",
+    "typeLine": "Enchantment",
+    "oracleText": "Flash\nWhen this enchantment enters, exile target spell.\nYour opponents can't cast spells with the same name as the exiled card.\nWhen this enchantment leaves the battlefield, return the exiled card to its owner's hand.",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flash"
+    ]
+  },
+  {
+    "name": "Azorius Arrester",
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "When this creature enters, detain target creature an opponent controls. (Until your next turn, that creature can't attack or block and its activated abilities can't be activated.)",
+    "manaCost": "{1}{W}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Detain"
+    ]
+  },
+  {
     "name": "Cached Defenses",
     "typeLine": "Sorcery",
     "oracleText": "Bolster 3. (Choose a creature with the least toughness among creatures you control and put three +1/+1 counters on it.)",
@@ -12,6 +55,36 @@
     ],
     "keywords": [
       "Bolster"
+    ]
+  },
+  {
+    "name": "Curious Forager",
+    "typeLine": "Creature — Squirrel Druid",
+    "oracleText": "When this creature enters, you may forage. When you do, return target permanent card from your graveyard to your hand. (To forage, exile three cards from your graveyard or sacrifice a Food.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Forage"
+    ]
+  },
+  {
+    "name": "Dusk Charger",
+    "typeLine": "Creature — Horse",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nThis creature gets +2/+2 as long as you have the city's blessing.",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Ascend"
     ]
   },
   {
@@ -28,6 +101,21 @@
     "keywords": [
       "Reach",
       "Endure"
+    ]
+  },
+  {
+    "name": "Enter the Unknown",
+    "typeLine": "Sorcery",
+    "oracleText": "Target creature you control explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on the creature, then put the card back or put it into your graveyard.)\nYou may play an additional land this turn.",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Explore"
     ]
   },
   {
@@ -78,6 +166,53 @@
     ]
   },
   {
+    "name": "Jadelight Ranger",
+    "typeLine": "Creature — Merfolk Scout Ranger",
+    "oracleText": "When this creature enters, it explores, then it explores again. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard. Then repeat this process.)",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
+    "name": "Lurking Chupacabra",
+    "typeLine": "Creature — Beast Horror",
+    "oracleText": "Whenever a creature you control explores, target creature an opponent controls gets -2/-2 until end of turn.",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "3",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
+    "name": "Lyev Skyknight",
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "Flying\nWhen this creature enters, detain target nonland permanent an opponent controls. (Until your next turn, that permanent can't attack or block and its activated abilities can't be activated.)",
+    "manaCost": "{1}{W}{U}",
+    "manaValue": 3.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Detain"
+    ]
+  },
+  {
     "name": "Magister Sphinx",
     "typeLine": "Artifact Creature — Sphinx",
     "oracleText": "Flying\nWhen this creature enters, target player's life total becomes 10.",
@@ -95,6 +230,49 @@
     ]
   },
   {
+    "name": "Merfolk Branchwalker",
+    "typeLine": "Creature — Merfolk Scout",
+    "oracleText": "When this creature enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard.)",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
+    "name": "Orazca Relic",
+    "typeLine": "Artifact",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{T}: Add {C}.\n{T}, Sacrifice this artifact: You gain 3 life and draw a card. Activate only if you have the city's blessing.",
+    "manaCost": "{3}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Path of Discovery",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a creature you control enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on the creature, then put the card back or put it into your graveyard.)",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
     "name": "Profane Transfusion",
     "typeLine": "Sorcery",
     "oracleText": "Two target players exchange life totals. You create an X/X colorless Horror artifact creature token, where X is the difference between those players' life totals.",
@@ -106,6 +284,36 @@
       "B"
     ],
     "keywords": []
+  },
+  {
+    "name": "Radiant Destiny",
+    "typeLine": "Enchantment",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAs this enchantment enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1. As long as you have the city's blessing, they also have vigilance.",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "River Herald Scout",
+    "typeLine": "Creature — Merfolk Scout",
+    "oracleText": "When this creature enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Explore"
+    ]
   },
   {
     "name": "Rootborn Defenses",
@@ -120,6 +328,83 @@
     ],
     "keywords": [
       "Populate"
+    ]
+  },
+  {
+    "name": "Secrets of the Golden City",
+    "typeLine": "Sorcery",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nDraw two cards. If you have the city's blessing, draw three cards instead.",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Skymarcher Aspirant",
+    "typeLine": "Creature — Vampire Soldier",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nThis creature has flying as long as you have the city's blessing.",
+    "manaCost": "{W}",
+    "manaValue": 1.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Slippery Scoundrel",
+    "typeLine": "Creature — Human Pirate",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAs long as you have the city's blessing, this creature has hexproof and can't be blocked.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Spell Queller",
+    "typeLine": "Creature — Spirit",
+    "oracleText": "Flash\nFlying\nWhen this creature enters, exile target spell with mana value 4 or less.\nWhen this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.",
+    "manaCost": "{1}{W}{U}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "3",
+    "colors": [
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Flash"
+    ]
+  },
+  {
+    "name": "Storm Fleet Swashbuckler",
+    "typeLine": "Creature — Human Pirate",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nThis creature has double strike as long as you have the city's blessing.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Ascend"
     ]
   },
   {
@@ -166,6 +451,37 @@
     "keywords": [
       "Investigate",
       "Landfall"
+    ]
+  },
+  {
+    "name": "Treetop Sentries",
+    "typeLine": "Creature — Squirrel Archer",
+    "oracleText": "Reach\nWhen this creature enters, you may forage. If you do, draw a card. (To forage, exile three cards from your graveyard or sacrifice a Food.)",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Forage",
+      "Reach"
+    ]
+  },
+  {
+    "name": "Wayward Swordtooth",
+    "typeLine": "Creature — Dinosaur",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nYou may play an additional land on each of your turns.\nThis creature can't attack or block unless you have the city's blessing.",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Ascend"
     ]
   },
   {

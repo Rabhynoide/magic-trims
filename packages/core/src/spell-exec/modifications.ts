@@ -2,7 +2,7 @@ import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { CREATURE_TYPE_OPTION, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, names, tapCard, untap } from "../reducer.js";
-import { OPPONENT_UNTARGETABLE } from "../text.js";
+import { DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -297,6 +297,13 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const [ca, cb] = [a.controllerId, b.controllerId];
       giveControl(g, a, cb);
       giveControl(g, b, ca);
+      break;
+    }
+    case "detain": {
+      const t = card(effect.target);
+      if (!t || t.zone !== "battlefield") break;
+      grantKeywords(g, t, [DETAINED], caster.id);
+      log(g, null, `${caster.name} détient ${cardName(g, t)} jusqu'à son prochain tour.`);
       break;
     }
     default:

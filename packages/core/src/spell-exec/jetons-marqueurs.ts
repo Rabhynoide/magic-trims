@@ -2,7 +2,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, emit, givePoison, log, moveCardTo, newInstance, opponentsOf, plural } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, playersCantGetCounters } from "../statics.js";
 import type { CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -147,6 +147,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
       });
       break;
+    case "ascend":
+      if (caster.zones.battlefield.length >= 10) grantCitysBlessing(g, caster);
+      break;
+    case "explore":
+      // Tout se joue au moment des choix (`startCardChoice`) : révélation, marqueur, cimetière.
+      break;
     case "investigate": {
       // 701.16a : enquêter = créer un jeton Indice ; « investigate twice » = deux actions, chacune avec son événement.
       const n = Math.max(0, amountOf(effect.count));
@@ -246,6 +252,15 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       moveCardTo(g, c.instanceId, "graveyard", "top");
       log(g, null, `${name} est contré(e).`);
+      break;
+    }
+    case "spellToZone": {
+      // Pas un contre : « can't be countered » n'empêche rien (701.6).
+      const c = card(effect.target);
+      if (!c || c.zone !== "stack" || c.ability) break;
+      const name = cardName(g, c);
+      moveCardTo(g, c.instanceId, effect.to, "top");
+      log(g, null, effect.to === "exile" ? `${name} est exilé(e) de la pile.` : `${name} retourne dans la main de son propriétaire.`);
       break;
     }
     case "counterTriggering": {

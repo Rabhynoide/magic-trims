@@ -1,5 +1,5 @@
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
-import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
+import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -7,7 +7,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -350,6 +350,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     assertCanHandle(g, actor, card);
     if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents produisent du mana.");
     if (card.tapped) throw new ActionError(`${cardName(g, card)} est déjà engagé.`);
+    if (grantedTo(g, card).keywords.includes(DETAINED)) throw new ActionError(`${cardName(g, card)} est détenu : ses capacités activées ne peuvent pas être activées.`);
     const options = cardManaOptions(g, card);
     if (options.length === 0) {
       throw new ActionError(`Le moteur ne sait pas quel mana produit ${cardName(g, card)} : ajoute-le à la main.`);
@@ -3253,6 +3254,8 @@ function noteSurveil(g: GameState, player: PlayerState): void {
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 export const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
+/** Explorer : marque l'exploration d'index `index` comme terminée (révélation faite, réponse appliquée). */
+const exploreKey = (index: number) => -(20000 + index);
 /** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
 /** Hurkyl : les types de carte des sorts non-créature que le joueur a lancés ce tour (dans l'ordre où ils sont apparus). */
 export function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
@@ -3442,6 +3445,57 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       delete card.loopState;
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
+    }
+    // Explorer (701.44) : la révélation, la carte de terrain en main et le marqueur ont lieu ici ; la réponse (cimetière ou non) s'applique au retour.
+    if (effect.type === "explore") {
+      const done = exploreKey(index);
+      if (card.choices?.[done]) continue;
+      const answer = card.choices?.[index];
+      if (answer) {
+        const top = controller.zones.library[0];
+        if (top && answer.includes(top)) {
+          moveCardTo(g, top, "graveyard", "top");
+          log(g, null, `${controller.name} met ${cardName(g, g.cards[top]!)} dans son cimetière.`);
+        }
+        card.choices = { ...card.choices, [done]: [] };
+        continue;
+      }
+      const explorer =
+        typeof effect.on === "object"
+          ? legal[effect.on.target] && targets[effect.on.target]?.kind === "card" ? g.cards[(targets[effect.on.target] as { id: string }).id] : undefined
+          : effect.on === "event" && card.ability?.eventCardId ? g.cards[card.ability.eventCardId] : card.ability ? g.cards[card.ability.sourceId] : undefined;
+      const explorerName = explorer ? cardName(g, explorer) : "La créature";
+      const owner = explorer && explorer.zone === "battlefield" ? g.players[explorer.controllerId]! : controller;
+      const top = owner.zones.library[0];
+      const finish = () => {
+        card.choices = { ...(card.choices ?? {}), [index]: [], [done]: [] };
+      };
+      if (!top) {
+        log(g, null, `${explorerName} explore : la bibliothèque est vide.`);
+        if (explorer && explorer.zone === "battlefield") addCounters(g, explorer, "+1/+1", 1);
+        if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
+        finish();
+        continue;
+      }
+      const revealed = g.cards[top]!;
+      addRevealed(revealed, g.turnOrder);
+      if (/\bLand\b/.test(currentTypeLine(g, revealed))) {
+        moveCardTo(g, top, "hand", "top");
+        log(g, null, `${explorerName} explore : ${cardName(g, revealed)} (terrain) va dans la main de ${owner.name}.`);
+        if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: true });
+        finish();
+        continue;
+      }
+      if (explorer && explorer.zone === "battlefield") addCounters(g, explorer, "+1/+1", 1);
+      log(g, null, `${explorerName} explore : ${cardName(g, revealed)} est révélée${explorer && explorer.zone === "battlefield" ? `, ${explorerName} reçoit un marqueur +1/+1` : ""}.`);
+      if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
+      if (owner.id !== controller.id) {
+        // La créature explorante appartient à un autre joueur : le choix revient à son contrôleur ; approximation : la carte reste sur le dessus.
+        finish();
+        continue;
+      }
+      card.cardChoice = { index, options: [top], min: 0, max: 1, label: `Mettre ${cardName(g, revealed)} dans ton cimetière ? (sinon elle reste sur le dessus de ta bibliothèque)`, confirm: true };
+      return true;
     }
     if (card.choices?.[index]) continue;
     // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.
@@ -4784,6 +4838,7 @@ function activateAbility(
   const name = cardName(g, card);
   if (ability.zone === "battlefield") {
     if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError(`Tu ne contrôles pas ${name}.`);
+    if (grantedTo(g, card).keywords.includes(DETAINED)) throw new ActionError(`${name} est détenu : ses capacités activées ne peuvent pas être activées.`);
   } else if (card.zone !== ability.zone || card.ownerId !== actor.id) {
     throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : `Cette capacité s'active depuis ton cimetière.`);
   }
@@ -4795,6 +4850,7 @@ function activateAbility(
   }
   if (ability.onlyUpkeep && g.turn.step !== "upkeep") throw new ActionError("Cette capacité ne s'active que pendant ton entretien.");
   if (ability.ifCommander && !controlsCommander(g, actor.id)) throw new ActionError("Il faut contrôler ton commandant pour activer cette capacité.");
+  if (ability.ifBlessing && !actor.citysBlessing) throw new ActionError("Il faut avoir la bénédiction de la cité pour activer cette capacité.");
   if (ability.ifControls) {
     const need = ability.ifControls;
     const have = actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...need.filter, controller: "you" }, actor.id)).length;
@@ -6021,6 +6077,7 @@ function checkStateBasedActions(g: GameState): void {
           log(g, null, `${name} a ${rule.count} marqueurs ${rule.counter} : elle est exilée.`);
         }
       }
+      ascendCheck(g);
       legendRule(g);
       illegalAttachments(g);
       // Un commandant au cimetière ou en exil retourne dans la zone de commandement (règle 903.9a).
@@ -6249,6 +6306,23 @@ function enterCopyData(g: GameState, selfDataId: string, copiedId: string, copie
     faces: undefined,
   } as CardData;
   return id;
+}
+
+/** Ascension (702.131b) : un joueur qui contrôle un permanent avec l'ascension et dix permanents ou plus obtient la bénédiction de la cité. */
+function ascendCheck(g: GameState): void {
+  for (const p of Object.values(g.players)) {
+    if (p.citysBlessing || p.hasConceded || p.zones.battlefield.length < 10) continue;
+    const hasAscend = p.zones.battlefield.some((id) => {
+      return staticsOf(g, g.cards[id]!).some((s) => s.kind === "ascend");
+    });
+    if (hasAscend) grantCitysBlessing(g, p);
+  }
+}
+
+export function grantCitysBlessing(g: GameState, p: PlayerState): void {
+  if (p.citysBlessing) return;
+  p.citysBlessing = true;
+  log(g, null, `${p.name} obtient la bénédiction de la cité.`);
 }
 
 /**

@@ -14,6 +14,8 @@ import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protecte
 import type { CardData, CardInstance, DamagePrevention, GameState, PlayerId } from "./types.js";
 
 export type StaticAbility =
+  /** Ascension (702.131b) : dix permanents ou plus → bénédiction de la cité (vérifiée avec les actions d'état). */
+  | { kind: "ascend" }
   /** « You have no maximum hand size. » */
   | { kind: "noMaxHandSize" }
   /** « Your opponents can't gain life. » */
@@ -331,7 +333,9 @@ export type StaticCondition =
   | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn"; min?: number; max?: number }
   | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
-  | { kind: "selfCounters"; counter: string; min?: number; max?: number };
+  | { kind: "selfCounters"; counter: string; min?: number; max?: number }
+  /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
+  | { kind: "designation"; which: "citysBlessing" | "monarch" };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -635,6 +639,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
+  if (/^ascend$/i.test(l)) return { kind: "ascend" };
   // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
   if ((m = /^each nonland card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[1]!.toLowerCase()]) {
     return { kind: "grantEscape", count: NUMBER_WORDS[m[1]!.toLowerCase()]! };
@@ -1240,6 +1245,8 @@ const pluralize = (np: string) => np.replace(/(\S+)$/, (w) => (/y$/.test(w) && !
 export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
+  if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
+  if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
   if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
@@ -1318,7 +1325,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance): boolean {
-  const within = (n: number) => (cond.kind === "self" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "count":
       return within(countValue(g, cond.count, source));
@@ -1334,6 +1341,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "selfCounters":
       return within(source.counters[cond.counter] ?? 0);
+    case "designation":
+      return cond.which === "citysBlessing" ? !!g.players[source.controllerId]?.citysBlessing : g.monarch === source.controllerId;
     case "self": {
       const attached = (type: RegExp) => Object.values(g.cards).some((c) => c.zone === "battlefield" && c.attachedTo === source.instanceId && type.test(g.cardData[c.cardId]?.typeLine ?? ""));
       switch (cond.state) {

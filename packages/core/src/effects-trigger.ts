@@ -1,6 +1,7 @@
 /** Lecture des phrases d'un déclencheur (« they lose 2 life », « you gain that much life »…). */
 import { NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { counterKind, parseToken } from "./effects-helpers.js";
+import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { type Amount, type Effect, type ExchangeRelation, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
@@ -25,6 +26,30 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const who: Who | undefined = w === "its controller" ? { controllerOf: lastTarget() } : w === "that player" || w === "they" ? "event" : undefined;
     if (typeof count === "number" && Number.isNaN(count)) return null;
     return [{ type: "investigate", count, ...(who ? { who } : {}) }];
+  }
+  if (/^(?:, )?(?:then )?(?:it|~) explores again$/i.test(s)) return [{ type: "explore", on: "event" }];
+  // Explorer (701.44) : « it explores », « ~ explores », « target creature you control explores », « it explores, then it explores again », « it explores two times ».
+  if ((m = /^(?:then )?(~|it|he|she|they|target creature you control) explores?(?:, then it explores again| (twice|two times|three times))?$/i.exec(s))) {
+    const who = m[1]!.toLowerCase();
+    const on: "self" | "event" | { target: number } =
+      who === "~" ? "self" : who === "target creature you control" ? { target: target({ label: "créature que tu contrôles", permanent: { types: ["creature"], notTypes: [], controller: "you" } }) } : "event";
+    const times = /again|twice|two/i.test(s) ? 2 : /three/i.test(m[2] ?? "") ? 3 : 1;
+    return Array.from({ length: times }, () => ({ type: "explore" as const, on }));
+  }
+  if (/^ascend$/i.test(s)) return [{ type: "ascend" }];
+  // Détenir (701.35) : « detain target creature an opponent controls », « detain up to two target nonland permanents your opponents control ».
+  if ((m = /^detain (up to (one|two|three) )?target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[3]!.replace(/permanents\b/, "permanent").replace(/creatures\b/, "creature").replace(/your opponents control$/, "an opponent controls"));
+    const n = m[2] ? { one: 1, two: 2, three: 3 }[m[2].toLowerCase()]! : 1;
+    if (filter) return Array.from({ length: n }, () => ({ type: "detain" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(m![1] ? { upTo: true, distinct: true } : {}) }) }));
+  }
+  // Ashiok's Erasure, Spell Queller : « exile target spell (with mana value 4 or less) » ; Take It Back : « return target spell to its owner's hand ».
+  if ((m = /^(exile|return) target (?:(.+) )?spell(?: with mana value (\d+) or less)?( to its owner's hand)?$/i.exec(s)) && (m[1]!.toLowerCase() === "exile") === !m[4]) {
+    const spec = m[2] ? parseSpellFilter(m[2]) : { types: [], notTypes: [] };
+    if (spec) {
+      const filter = m[3] ? { ...spec, maxManaValue: parseInt(m[3], 10) } : spec;
+      return [{ type: "spellToZone", target: target({ label: spellLabel(filter), spell: filter }), to: m[1]!.toLowerCase() === "exile" ? "exile" : "hand" }];
+    }
   }
   // Peupler (701.30) : Rootborn Defenses.
   if (/^(?:then )?populate$/i.test(s)) return [{ type: "populate" }];
