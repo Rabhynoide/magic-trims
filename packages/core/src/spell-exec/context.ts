@@ -23,6 +23,8 @@ export interface EffectState {
   lastObjects: CardInstanceId[];
   /** Quel effet les a produits (les effets consécutifs du même genre s'accumulent). */
   lastObjectsEffect: number;
+  /** Un coût « you may sacrifice / discard » a bien été payé (603.12 : la capacité réflexe « When you do » en dépend). */
+  paid: boolean;
   /** L'indice de l'effet en cours de résolution. */
   current: number;
 }
@@ -53,6 +55,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     exiledWithSource: false,
     lastObjects: [],
     lastObjectsEffect: -1,
+    paid: false,
     current: -1,
   };
   const given = () =>

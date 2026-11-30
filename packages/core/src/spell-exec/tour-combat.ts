@@ -7,7 +7,7 @@ import type { EffectContext } from "./context.js";
 
 /** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, eventAmount, self, whoOf, card } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, eventAmount, self, whoOf, card } = c;
   switch (effect.type) {
     case "playerUntilNextTurn": {
       const shield = (caster.untilNextTurn ??= {});
@@ -122,6 +122,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       break;
     }
     case "reflexive": {
+      if (effect.afterCost && !state.paid) break;
       // 603.12 : la capacité réflexe est mise sur la pile maintenant ; son contrôleur choisit ses cibles à ce moment-là.
       const origin = ability ? g.cards[ability.sourceId] : source;
       const reflex = newInstance(g, source.cardId, source.controllerId, "stack");
@@ -138,6 +139,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         ...(ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
         ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
         ...(ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
+        ...(ability?.sacrificedStats ? { sacrificedStats: ability.sacrificedStats } : {}),
       };
       if (!assignAbilityTargets(g, reflex, effect.effects.targets)) {
         log(g, null, `La capacité réflexe de ${origin ? cardName(g, origin) : sourceName} n'a pas de cible valide.`);

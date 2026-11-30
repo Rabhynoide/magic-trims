@@ -1,4 +1,4 @@
-import { isCreature } from "../combat.js";
+import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
 import { addCounters, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
@@ -260,6 +260,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const name = cardName(g, self2);
         const victim = self2.controllerId;
         sacrificePermanent(g, self2);
+        state.paid = true;
         log(g, null, `${g.players[victim]?.name ?? caster.name} sacrifie ${name}.`);
         // Bronze Bombshell : « If the player does, ~ deals 7 damage to the player. »
         if (effect.thenDamage) state.dealt += dealDamage(g, name, { kind: "player", id: victim }, effect.thenDamage, damageFrom);
@@ -439,7 +440,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       const name = cardName(g, chosen);
+      // 603.12 : la capacité réflexe qui suit lit la créature sacrifiée (« that creature's power »).
+      if (ability && isCreature(g, chosen)) ability.sacrificedStats = { ...creatureStats(g, chosen), manaValue: chosen.faceDown ? 0 : (g.cardData[chosen.cardId]?.manaValue ?? 0) };
       sacrificePermanent(g, chosen);
+      state.paid = true;
       log(g, null, `${caster.name} sacrifie ${name}.`);
       // Exploit : « quand ~ exploite une créature ».
       if (ability && ability.text === "Exploit") emit(g, { type: "exploits", cardId: ability.sourceId });
