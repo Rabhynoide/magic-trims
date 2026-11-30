@@ -262,7 +262,20 @@ export interface CardInstance {
    * Devenu créature-artefact par un effet (« becomes an artifact creature », Katsumasa, Tezzeret) : jusqu'à la fin
    * du tour, ou pour toujours si `forever`. `power` / `toughness` : sa force et son endurance de base (« 4/4 »).
    */
-  animated?: { power?: number; toughness?: number; forever?: boolean; /** Horodatage de l'effet (613.7) : un effet plus récent que celui d'une aura qui fixe la force et l'endurance l'emporte. */ timestamp?: number };
+  animated?: {
+    power?: number;
+    toughness?: number;
+    forever?: boolean;
+    /** Horodatage de l'effet (613.7) : un effet plus récent que celui d'une aura qui fixe la force et l'endurance l'emporte. */
+    timestamp?: number;
+    /** Inkmoth Nexus : types de carte en plus de « Creature » (« artifact creature », couche 4). */
+    types?: string[];
+    /** Sous-types gagnés (« Phyrexian Blinkmoth ») ; `replaceCreatureTypes` : ils remplacent les types de créature (Scale Up : « becomes a green Wurm », 205.1b). */
+    subtypes?: string[];
+    replaceCreatureTypes?: boolean;
+    /** Couleurs fixées (« becomes a green Wurm », couche 5). */
+    colors?: string[];
+  };
   /** Horodatage (613.7) : pris en arrivant sur le champ de bataille, ou en s'attachant (613.7e). */
   timestamp?: number;
   /** Nombre d'effets « switch power and toughness » jusqu'à la fin du tour (couche 7d) : un nombre impair échange force et endurance. */

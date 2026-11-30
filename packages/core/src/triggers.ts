@@ -42,6 +42,8 @@ export type TriggerEvent =
   | { type: "playerDamaged"; playerId: PlayerId; amount: number }
   | { type: "step"; step: TurnStep; playerId: PlayerId }
   | { type: "landPlayed"; playerId: PlayerId; cardId?: CardInstanceId }
+  /** Grafted Exoskeleton : un Équipement (ou une Aura) se détache du permanent `hostId` ; `dataId`, `faceIndex` : pour regarder en arrière s'il a quitté le champ de bataille (603.10a). */
+  | { type: "unattached"; cardId: CardInstanceId; hostId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }
   /** `spell` : ce qu'on sait du sort (couleurs, valeur de mana, d'où il est lancé). */
   | { type: "cast"; playerId: PlayerId; cardId: CardInstanceId; typeLine: string; spell?: CastRecord }
   | { type: "attacks"; cardId: CardInstanceId }
@@ -187,6 +189,8 @@ export type TriggerCondition =
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
   | { on: "crewed"; first?: boolean }
   | { on: "classLevel"; level: number }
+  /** Grafted Exoskeleton : « Whenever this Equipment becomes unattached from a permanent ». */
+  | { on: "unattached" }
   /**
    * « Whenever a creature deals combat damage to one of your opponents », « Whenever ~ deals combat damage to a player ».
    * `attached` : « equipped creature », « enchanted creature » (Robe of the Archmagi, Keen Sense) ;
@@ -616,6 +620,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     };
   }
   if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
+  if (/^~ becomes unattached from a permanent$/i.test(t)) return { on: "unattached" };
+  // Rancor : « When this Aura is put into a graveyard from the battlefield ».
+  if (/^~ is put into a graveyard from the battlefield$/i.test(t)) return { on: "leaves", to: ["graveyard"] };
   if ((m = /^(?:enchanted (?:permanent|creature)|equipped creature) (dies|is put into exile|dies or is put into exile|leaves the battlefield)$/i.exec(t))) {
     const what = m[1]!.toLowerCase();
     const to: Zone[] = what.startsWith("leaves") ? [] : [...(what.includes("dies") ? (["graveyard"] as Zone[]) : []), ...(what.includes("exile") ? (["exile"] as Zone[]) : [])];
@@ -1396,6 +1403,8 @@ export function conditionMatches(
       return c.on === "crewed" && event.cardId === source.instanceId && (!c.first || event.first);
     case "damaged":
       return c.on === "damaged" && event.cardId === source.instanceId;
+    case "unattached":
+      return c.on === "unattached" && event.cardId === source.instanceId;
     case "combatDamage":
     case "playerDamage": {
       if (c.on !== "combatDamage") return false;

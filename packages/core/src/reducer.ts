@@ -1157,9 +1157,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   attach(g, actor, { cardId, targetId }) {
     const card = getCard(g, cardId);
     assertCanHandle(g, actor, card);
+    const previousHost = card.attachedTo;
     if (targetId === null) {
       delete card.attachedTo;
       log(g, actor.id, `${actor.name} détache ${cardName(g, card)}.`);
+      emitUnattached(g, card, previousHost);
       return;
     }
     if (targetId === cardId) throw new ActionError("Une carte ne peut pas s'attacher à elle-même.");
@@ -1170,6 +1172,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     card.attachedTo = targetId;
     card.timestamp = nextTimestamp(g);
     log(g, actor.id, `${actor.name} attache ${cardName(g, card)} à ${cardName(g, target)}.`);
+    emitUnattached(g, card, previousHost);
   },
 
   changeControl(g, actor, { cardId, controllerId }) {
@@ -1990,12 +1993,16 @@ export function moveCardTo(
     }
     card.tapped = false;
     card.counters = {};
+    // 603.10a : « becomes unattached » regarde en arrière quand l'Équipement lui-même quitte le champ de bataille.
+    const leftHost = card.attachedTo;
     delete card.attachedTo;
+    if (leftHost) emit(g, { type: "unattached", cardId: card.instanceId, hostId: leftHost, controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex });
     delete card.attachedPlayer;
     delete card.chosenType;
     for (const other of Object.values(g.cards)) {
       if (other.attachedTo !== card.instanceId) continue;
       delete other.attachedTo;
+      emitUnattached(g, other, card.instanceId);
       // Une aura sans hôte va au cimetière (règle 704.5m).
       if (g.settings.enforceRules && other.zone === "battlefield" && /\bAura\b/.test(currentTypeLine(g, other))) {
         moveCardTo(g, other.instanceId, "graveyard", "top");
@@ -2325,6 +2332,12 @@ function noteLifeLost(g: GameState, playerId: PlayerId, amount: number): void {
   }
 }
 
+/** Grafted Exoskeleton : `card` vient de se détacher de `hostId` (« becomes unattached from a permanent »). */
+function emitUnattached(g: GameState, card: CardInstance, hostId: CardInstanceId | undefined): void {
+  if (!hostId || card.attachedTo === hostId) return;
+  emit(g, { type: "unattached", cardId: card.instanceId, hostId, controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex });
+}
+
 function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "lifeLoss") noteLifeLost(g, event.playerId, event.amount);
   if (!g.settings.enforceRules) return;
@@ -2467,6 +2480,11 @@ function flushTriggers(g: GameState): boolean {
     if (event.type === "controlChanged" && event.previousControllerId) {
       const moved = g.cards[event.cardId];
       if (moved?.zone === "battlefield" && !moved.faceDown) sources.push({ card: { ...moved, controllerId: event.previousControllerId }, dataId: moved.cardId, faceIndex: moved.faceIndex, lostControl: true });
+    }
+    // Grafted Exoskeleton : l'Équipement qui a quitté le champ de bataille regarde en arrière (603.10a).
+    if (event.type === "unattached" && g.cards[event.cardId]?.zone !== "battlefield") {
+      const gone = g.cards[event.cardId] ?? ({ instanceId: event.cardId, controllerId: event.controllerId } as CardInstance);
+      sources.push({ card: { ...gone, controllerId: event.controllerId }, dataId: event.dataId, faceIndex: event.faceIndex });
     }
     // Recyclage : la carte recyclée regarde en arrière depuis le cimetière (« When you cycle this card »).
     if (event.type === "cycled") {
@@ -2627,6 +2645,10 @@ function flushTriggers(g: GameState): boolean {
       // « that player » d'une attaque : le joueur attaqué (The Spear of Bashenga).
       const attacked = ev.type === "attacks" ? g.combat?.attackers[ev.cardId] : undefined;
       if (attacked) instance.ability.eventPlayerId = attacked;
+    } else if (ev.type === "unattached") {
+      // « that permanent » : celui dont l'Équipement s'est détaché.
+      instance.ability.eventCardId = ev.hostId;
+      instance.ability.eventZone = "battlefield";
     } else if (ev.type === "blockedBy") {
       // « that creature » : le bloqueur.
       instance.ability.eventCardId = ev.blockerId;
@@ -3466,6 +3488,15 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (c && c.zone === "battlefield") destroy(c);
         break;
       }
+      case "sacrificeEvent": {
+        const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        // On ne sacrifie que ce que l'on contrôle (701.21a).
+        if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) break;
+        const name = cardName(g, c);
+        sacrificePermanent(g, c);
+        log(g, null, `${caster.name} sacrifie ${name} (${sourceName}).`);
+        break;
+      }
       case "delayedDestroyTarget": {
         // Berserk : capacité retardée au début de la prochaine étape de fin (celle de ce tour, sauf si on y est déjà).
         const c = card(effect.target);
@@ -4122,6 +4153,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (effect.to === "libraryTop") {
           moveCardTo(g, c.instanceId, "library", "top");
           log(g, null, `${name} est mise sur le dessus de la bibliothèque de ${g.players[c.ownerId]!.name}.`);
+        } else if (effect.to === "libraryBottom") {
+          moveCardTo(g, c.instanceId, "library", "bottom");
+          log(g, null, `${name} est mise au-dessous de la bibliothèque de ${g.players[c.ownerId]!.name}.`);
         } else if (effect.to === "hand") {
           moveCardTo(g, c.instanceId, "hand", "top");
           log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
@@ -5046,15 +5080,26 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         break;
       }
       case "animate": {
-        const cards = effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!);
+        const cards = effect.self ? [self] : effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!);
         for (const c of cards) {
           if (!c || c.zone !== "battlefield" || c.faceDown) continue;
           const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
           const base = effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
-          c.animated = { ...c.animated, ...base, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
+          // Inkmoth Nexus, Scale Up : types, sous-types et couleurs de ce qu'il devient (couches 4 et 5).
+          const becomes = {
+            ...(effect.types ? { types: effect.types } : {}),
+            ...(effect.subtypes ? { subtypes: effect.subtypes } : {}),
+            ...(effect.replaceCreatureTypes ? { replaceCreatureTypes: true } : {}),
+            ...(effect.colors ? { colors: effect.colors } : {}),
+          };
+          c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
           grantKeywords(g, c, effect.keywords);
           const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
-          log(g, null, `${cardName(g, c)} devient une créature-artefact${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+          const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
+          const what = effect.subtypes || effect.colors
+            ? `une créature${effect.types?.includes("Artifact") ? "-artefact" : ""} ${[...(effect.subtypes ?? []), ...(effect.colors ?? []).map((k) => colorNames[k] ?? k)].join(" ")}`
+            : "une créature-artefact";
+          log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
         }
         break;
       }
@@ -5433,7 +5478,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         const equipment = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         const c = card(effect.target);
         if (!c || !equipment || c.zone !== "battlefield" || equipment.zone !== "battlefield") break;
+        const before = equipment.attachedTo;
         equipment.attachedTo = c.instanceId;
+        emitUnattached(g, equipment, before);
         equipment.timestamp = nextTimestamp(g);
         log(g, null, `${cardName(g, equipment)} est attaché(e) à ${cardName(g, c)}.`);
         break;
@@ -5442,7 +5489,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
       case "attach": {
         const c = effect.type === "attach" ? card(effect.target) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
+        const before = self.attachedTo;
         self.attachedTo = c.instanceId;
+        emitUnattached(g, self, before);
         self.timestamp = nextTimestamp(g);
         log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
         break;
@@ -5452,7 +5501,9 @@ function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[]
         if (!c || c.zone !== "battlefield") break;
         const equipment = allMatching({ types: [], notTypes: [], controller: "you", subtype: "Equipment" }).filter((e) => e.instanceId !== c.instanceId);
         for (const e of equipment) {
+          const before = e.attachedTo;
           e.attachedTo = c.instanceId;
+          emitUnattached(g, e, before);
           e.timestamp = nextTimestamp(g);
         }
         if (equipment.length > 0) log(g, null, `${equipment.map((e) => cardName(g, e)).join(", ")} ${equipment.length > 1 ? "sont attachés" : "est attaché"} à ${cardName(g, c)}.`);
@@ -8589,6 +8640,7 @@ function illegalAttachments(g: GameState): void {
       const legalHost = /\bFortification\b/.test(typeLine) ? /\bLand\b/.test(currentTypeLine(g, host)) : isCreature(g, host);
       if (!legalHost || protectedFromObject(g, host, card)) {
         delete card.attachedTo;
+        emitUnattached(g, card, host.instanceId);
         log(g, null, `${name} n'est plus attaché à un permanent légal : il se détache.`);
       }
     }
