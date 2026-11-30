@@ -24,7 +24,7 @@ export type TriggerEvent =
   | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; cast?: boolean; land?: boolean }
   /** `granted` : capacités données à la créature jusqu'à la fin du tour (Malakir Rebirth). */
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
-  | { type: "dies"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[] }
+  | { type: "dies"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number> }
   /** `nth` : combientième carte piochée par ce joueur ce tour-ci. */
   /** `drawStepNth` : combientième carte piochée pendant l'étape de pioche (absent hors de cette étape). */
   | { type: "draw"; playerId: PlayerId; nth?: number; drawStepNth?: number }
@@ -388,6 +388,11 @@ export interface TriggeredAbility {
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
   ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean };
+  /**
+   * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
+   * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
+   */
+  ifNoCounters?: string;
   onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
@@ -900,6 +905,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       });
       continue;
     }
+    // Résurrection (undying, 702.93a) et persistance (persist, 702.79a) : capacités déclenchées définies par leur texte de rappel.
+    // Chaque exemplaire du mot-clé est une capacité distincte (702.93b, 702.79b).
+    const undying = /^(undying|persist)$/i.exec(line);
+    if (undying) {
+      const kind = undying[1]!.toLowerCase() === "undying" ? "+1/+1" : "-1/-1";
+      const reminder = `When ${cardName} dies, if it had no ${kind} counters on it, return it to the battlefield under its owner's control with a ${kind} counter on it.`;
+      const trigger = parsePermanentAbilities(reminder, cardName, typeLine).triggers[0];
+      if (trigger) {
+        result.triggers.push({ ...trigger, text: undying[1]!.charAt(0).toUpperCase() + undying[1]!.slice(1).toLowerCase() });
+        continue;
+      }
+    }
     // Fabricate N : accepter = N marqueurs +1/+1, refuser = N jetons Servo.
     const fabricate = /^Fabricate (\d+)$/i.exec(line);
     if (fabricate) {
@@ -1083,6 +1100,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
         body = selfCounters[3]!;
       }
+      // Résurrection, persistance : « When ~ dies, if it had no +1/+1 counters on it, … » (dernière information connue de la créature).
+      let ifNoCounters: string | undefined;
+      const hadNo = /^if it had no (\+1\/\+1|-1\/-1) counters on it, (.+)$/i.exec(body);
+      if (hadNo && condition?.on === "dies" && condition.self) {
+        ifNoCounters = hadNo[1]!;
+        body = hadNo[2]!;
+      }
       const wasCast = /^if (?:it was cast|you cast it), (.+)$/i.exec(body);
       if (wasCast && condition?.on === "enters") {
         condition.ifCast = true;
@@ -1127,6 +1151,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield") ? { fromGraveyard: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
+        ...(ifNoCounters ? { ifNoCounters } : {}),
       });
       continue;
     }
