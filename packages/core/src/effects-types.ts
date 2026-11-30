@@ -457,6 +457,11 @@ type EffectBase =
   | { type: "clash"; optional?: boolean }
   /** Vote (701.38) : « starting with you, each player votes for grace or condemnation » ; chacun vote à son tour (Magister of Worth). */
   | { type: "vote"; options: string[] }
+  /**
+   * Deux tas (Fact or Fiction, Steam Augury) : révéler les N cartes du dessus ; `separator` les sépare en deux tas, l'autre joueur
+   * choisit ; le tas choisi va dans la main, l'autre au cimetière ou au-dessous de la bibliothèque. Un adversaire choisi par le contrôleur.
+   */
+  | { type: "twoPiles"; count: Amount; separator: "opponent" | "you"; rest: "graveyard" | "bottom" }
   /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
   | { type: "rollDie"; sides: number }
   /** Peupler (701.30) : créer un jeton copie d'un jeton de créature que l'on contrôle, choisi à la résolution (Rootborn Defenses). */

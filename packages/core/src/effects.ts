@@ -449,6 +449,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "manaBonus", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]!.toUpperCase() });
       continue;
     }
+    // Fact or Fiction : « Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard. »
+    // Steam Augury : « Reveal the top five cards of your library and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard. »
+    {
+      const piles = new RegExp(`^reveal the top ${NUM} cards of your library( and separate them into two piles)?$`, "i").exec(s);
+      const next = sentences[sentences.indexOf(sentence) + 1] ?? "";
+      const last = sentences[sentences.indexOf(sentence) + 2] ?? "";
+      const byOpponent = !piles?.[2] && /^an opponent separates those cards into two piles\.?$/i.test(next) && /^put one pile into your hand and the other /i.test(last);
+      const byYou = !!piles?.[2] && /^an opponent chooses one of those piles\.?$/i.test(next) && /^put that pile into your hand and the other /i.test(last);
+      const rest = /the other into your graveyard\.?$/i.test(last) ? "graveyard" : /the other on the bottom of your library in any order\.?$/i.test(last) ? "bottom" : null;
+      const count = piles ? amount(piles[1]!) : null;
+      if (piles && (byOpponent || byYou) && rest && count !== null) {
+        result.effects.push({ type: "twoPiles", count, separator: byOpponent ? "opponent" : "you", rest });
+        followUps.push(new RegExp(`^${escapeRe(next.replace(/\.$/, ""))}$`, "i"), new RegExp(`^${escapeRe(last.replace(/\.$/, ""))}$`, "i"));
+        continue;
+      }
+    }
     // Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times. »
     if (
       /^reveal the top card of your library and put that card into your hand$/i.test(s) &&

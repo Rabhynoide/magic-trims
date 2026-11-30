@@ -3300,6 +3300,11 @@ export function votersFrom(g: GameState, controllerId: PlayerId): PlayerState[] 
   return [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)].map((id) => g.players[id]!).filter((p) => !p.hasConceded);
 }
 
+/** Deux tas : l'adversaire désigné, le premier tas (choisi par celui qui sépare), puis le tas retenu (« choix:Tas 1 … »). */
+const pileOpponentKey = (index: number) => -(26000 + index);
+const pileSplitKey = (index: number) => -(27000 + index);
+const pilePickKey = (index: number) => -(28000 + index);
+
 /** Rang d'un joueur dans l'ordre APNAP (le joueur actif d'abord, puis dans l'ordre du tour). */
 function apnapRank(g: GameState, id: PlayerId): number {
   const n = g.turnOrder.length;
@@ -3588,6 +3593,61 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       return true;
     }
     // Affrontement : choix de l'adversaire, révélation, puis chacun (ordre APNAP) choisit dessus ou dessous ; les cartes bougent ensuite.
+    // Deux tas (Fact or Fiction) : révéler, séparer, choisir ; le tas retenu va dans la main, l'autre au cimetière ou dessous.
+    if (effect.type === "twoPiles") {
+      const cardNames = (_: GameState, ids: string[]) => ids.map((id) => cardName(g, g.cards[id]!)).join(", ");
+      if (card.choices?.[index]) continue;
+      const finish = () => {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+      };
+      const want = typeof effect.count === "number" ? effect.count : effect.count === "X" ? (card.xValue ?? 0) : 0;
+      const top = controller.zones.library.slice(0, Math.max(0, want));
+      const opps = opponentsOf(g, controller.id).filter((p) => !p.hasConceded);
+      if (top.length === 0 || opps.length === 0) {
+        finish();
+        continue;
+      }
+      for (const id of top) addRevealed(g.cards[id]!, g.turnOrder);
+      const oppKey = pileOpponentKey(index);
+      if (!card.choices?.[oppKey]) {
+        if (opps.length > 1) {
+          card.cardChoice = { index: oppKey, options: opps.map((p) => `${PROLIFERATE_PLAYER}${p.id}`), min: 1, max: 1, label: "Choisis l'adversaire qui intervient dans le partage en deux tas", shown: top };
+          return true;
+        }
+        card.choices = { ...(card.choices ?? {}), [oppKey]: [`${PROLIFERATE_PLAYER}${opps[0]!.id}`] };
+        log(g, null, `${controller.name} révèle ${cardNames(g, top)}.`);
+      }
+      const opp = g.players[card.choices![oppKey]![0]!.slice(PROLIFERATE_PLAYER.length)]!;
+      const separator = effect.separator === "opponent" ? opp : controller;
+      const chooser = effect.separator === "opponent" ? controller : opp;
+      if (!card.choices?.[pileSplitKey(index)]) {
+        card.cardChoice = { index: pileSplitKey(index), options: top, min: 0, max: top.length, label: "Sépare les cartes révélées en deux tas : choisis celles du premier tas (les autres forment le second)", playerId: separator.id };
+        return true;
+      }
+      const first = top.filter((id) => card.choices![pileSplitKey(index)]!.includes(id));
+      const second = top.filter((id) => !first.includes(id));
+      const label = (n: number, pile: string[]) => `${WORD_OPTION}Tas ${n} : ${pile.length > 0 ? cardNames(g, pile) : "(vide)"}`;
+      if (!card.choices?.[pilePickKey(index)]) {
+        card.cardChoice = {
+          index: pilePickKey(index),
+          options: [label(1, first), label(2, second)],
+          min: 1,
+          max: 1,
+          label: effect.separator === "opponent" ? "Choisis le tas à mettre dans ta main" : `Choisis le tas que ${controller.name} met dans sa main`,
+          playerId: chooser.id,
+          shown: top,
+        };
+        return true;
+      }
+      const kept = card.choices[pilePickKey(index)]![0]!.startsWith(`${WORD_OPTION}Tas 1`) ? first : second;
+      const other = kept === first ? second : first;
+      for (const id of kept) moveCardTo(g, id, "hand", "top");
+      // Approximation : « on the bottom of your library in any order » garde l'ordre révélé.
+      for (const id of other) moveCardTo(g, id, effect.rest === "graveyard" ? "graveyard" : "library", effect.rest === "graveyard" ? "top" : "bottom");
+      log(g, null, `${controller.name} met ${kept.length > 0 ? cardNames(g, kept) : "aucune carte"} dans sa main${other.length > 0 ? ` et ${cardNames(g, other)} ${effect.rest === "graveyard" ? "au cimetière" : "au-dessous de sa bibliothèque"}` : ""}.`);
+      finish();
+      continue;
+    }
     // Vote (701.38) : chacun vote à son tour, en partant du contrôleur ; les votes sont publics.
     if (effect.type === "vote") {
       if (card.choices?.[index]) continue;

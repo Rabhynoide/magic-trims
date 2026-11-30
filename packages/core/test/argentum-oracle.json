@@ -370,6 +370,19 @@
     ]
   },
   {
+    "name": "Fact or Fiction",
+    "typeLine": "Instant",
+    "oracleText": "Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Feywild Caretaker",
     "typeLine": "Creature — Orc Wizard",
     "oracleText": "When this creature enters, you take the initiative.\nAt the beginning of your end step, if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying.",
@@ -520,6 +533,19 @@
       "Manifest",
       "Manifest dread"
     ]
+  },
+  {
+    "name": "Jace, Architect of Thought",
+    "typeLine": "Legendary Planeswalker — Jace",
+    "oracleText": "+1: Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn.\n−2: Reveal the top three cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other on the bottom of your library in any order.\n−8: For each player, search that player's library for a nonland card and exile it, then that player shuffles. You may cast those cards without paying their mana costs.",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
   },
   {
     "name": "Jadelight Ranger",
@@ -1010,6 +1036,21 @@
     ]
   },
   {
+    "name": "Sphinx of Uthuun",
+    "typeLine": "Creature — Sphinx",
+    "oracleText": "Flying\nWhen this creature enters, reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard.",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7.0,
+    "power": "5",
+    "toughness": "6",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
     "name": "Spring Cleaning",
     "typeLine": "Instant",
     "oracleText": "Destroy target enchantment. Clash with an opponent. If you win, destroy all enchantments your opponents control. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
@@ -1038,6 +1079,20 @@
     "keywords": [
       "Clash"
     ]
+  },
+  {
+    "name": "Steam Augury",
+    "typeLine": "Instant",
+    "oracleText": "Reveal the top five cards of your library and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard.",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R",
+      "U"
+    ],
+    "keywords": []
   },
   {
     "name": "Storm Fleet Swashbuckler",
@@ -1209,6 +1264,21 @@
     ],
     "keywords": [
       "Will of the council"
+    ]
+  },
+  {
+    "name": "Unesh, Criosphinx Sovereign",
+    "typeLine": "Legendary Creature — Sphinx",
+    "oracleText": "Flying\nSphinx spells you cast cost {2} less to cast.\nWhenever Unesh or another Sphinx you control enters, reveal the top four cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard.",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying"
     ]
   },
   {
