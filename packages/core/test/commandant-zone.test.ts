@@ -40,23 +40,36 @@ describe("Commandant : règles 903.8, 903.9, 903.10a", () => {
     expect(refuse(g, "p2", { type: "commanderZone", cardId: cmd, accept: true })).toMatch(/propriétaire/);
   });
 
-  it("903.9b : un commandant qui va en main peut aller en zone de commandement à la place", () => {
+  it("903.9b : un commandant qui va en main peut aller en zone de commandement à la place, sans jamais passer par la main", () => {
     let [g, cmd] = onBattlefield(newTestGame(2));
+    const hand = [...g.players.p1!.zones.hand];
     g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "hand" });
-    expect(g.commanderChoices).toHaveLength(1);
-    const id = g.commanderChoices![0]!.cardId;
-    g = act(g, "p1", { type: "commanderZone", cardId: id, accept: true });
-    expect(g.cards[id]!.zone).toBe("command");
-    expect(g.players.p1!.zones.hand).not.toContain(id);
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    expect(g.replacementChoice?.options.map((o) => o.id)).toEqual(["command", "stay"]);
+    expect(g.cards[cmd]!.zone).toBe("battlefield");
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "command" });
+    expect(g.replacementChoice).toBeUndefined();
+    expect(g.cards[cmd]!.zone).toBe("command");
+    expect(g.players.p1!.zones.hand).toEqual(hand);
+    expect(g.commanderChoices).toBeUndefined();
   });
 
   it("903.9b : il peut aussi le laisser en bibliothèque", () => {
     let [g, cmd] = onBattlefield(newTestGame(2));
     g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "library" });
-    const id = g.commanderChoices![0]!.cardId;
-    g = act(g, "p1", { type: "commanderZone", cardId: id, accept: false });
-    expect(g.cards[id]!.zone).toBe("library");
-    expect(g.players.p1!.zones.library).toContain(id);
+    expect(refuse(g, "p2", { type: "chooseReplacement", optionId: "stay" })).toBeTruthy();
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "stay" });
+    const inLibrary = g.players.p1!.zones.library.map((id) => g.cards[id]!).find((c) => c.isCommander);
+    expect(inLibrary?.zone).toBe("library");
+    expect(g.players.p1!.zones.command).toHaveLength(0);
+  });
+
+  it("903.9b : un déclencheur « arrive en main » ne voit pas le commandant remplacé", () => {
+    let [g, cmd] = onBattlefield(newTestGame(2));
+    g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "hand" });
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "command" });
+    expect(g.stack).toHaveLength(0);
+    expect(g.log.some((l) => /zone de commandement à la place/.test(l.message))).toBe(true);
   });
 
   it("le bot remet toujours son commandant dans la zone de commandement", () => {

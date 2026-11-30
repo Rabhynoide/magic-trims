@@ -162,6 +162,7 @@ describe("actions", () => {
     const cmd = g.players.p1!.zones.command[0]!;
     g = act(g, "p1", { type: "adjustCommanderDamage", playerId: "p2", commanderId: cmd, delta: 6 });
     g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "library", position: "bottom" });
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "stay" });
     const newId = g.players.p1!.zones.library.at(-1)!;
     expect(newId).not.toBe(cmd);
     expect(g.players.p2!.commanderDamage[newId]).toBe(6);
