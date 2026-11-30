@@ -66,6 +66,7 @@ jobs:
           ls -la
           test -f latest.yml
           gh release create "v$VERSION" \
+            --latest=false \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Magic Trims $VERSION" \
@@ -73,6 +74,19 @@ jobs:
             "MagicTrims-Setup-$VERSION.exe" \
             "MagicTrims-Setup-$VERSION.exe.blockmap" \
             latest.yml
+      # Deux passages peuvent finir dans le désordre : la release « latest »
+      # (celle que lit l'appli) doit être celle du numéro le plus haut, pas la
+      # dernière publiée.
+      - name: Marquer la plus haute version comme dernière
+        if: env.PUBLIER == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          HAUT=$(gh api "repos/${{ github.repository }}/releases?per_page=100" \
+            --jq '[.[] | select(.draft|not) | .tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last')
+          echo "Plus haute version : $HAUT"
+          gh release edit "$HAUT" --repo "${{ github.repository }}" --latest
       - uses: actions/upload-artifact@v4
         with:
           name: MagicTrims-installateur-windows
