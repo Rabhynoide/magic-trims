@@ -112,6 +112,8 @@ export type GameAction =
       bargain?: CardInstanceId;
       /** Kicker : payer le coût supplémentaire facultatif (« Kicker {3} », règle 702.33). */
       kicked?: boolean;
+      /** Multikicker (702.33c) : combien de fois payer le kicker (au moins 1) ; sinon `kicked` vaut une fois. */
+      kickCount?: number;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
       /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */

@@ -401,6 +401,8 @@ export interface TriggeredAbility {
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
    */
   ifNoCounters?: string;
+  /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
+  ifKicked?: boolean;
   onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
@@ -1136,6 +1138,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifNoCounters = hadNo[1]!;
         body = hadNo[2]!;
       }
+      // Kicker (702.33d) : « When ~ enters, if it was kicked, … ».
+      let ifKicked = false;
+      const wasKicked = /^if (?:it|~|he|she) was kicked, (.+)$/i.exec(body);
+      if (wasKicked && condition?.on === "enters" && condition.self) {
+        ifKicked = true;
+        body = wasKicked[1]!;
+      }
       const wasCast = /^if (?:it was cast|you cast it), (.+)$/i.exec(body);
       if (wasCast && condition?.on === "enters") {
         condition.ifCast = true;
@@ -1181,6 +1190,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),
+        ...(ifKicked ? { ifKicked } : {}),
       });
       continue;
     }
