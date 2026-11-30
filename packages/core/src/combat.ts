@@ -173,6 +173,8 @@ export function isCreature(g: GameState, card: CardInstance): boolean {
  * de la face visible (« Flying », « Flying, vigilance »…).
  */
 export function hasKeyword(g: GameState, card: CardInstance, keyword: CombatKeyword): boolean {
+  // Suspecté (701.60c) : la menace vient de la désignation, même face cachée.
+  if (card.suspected && keyword.toLowerCase() === "menace" && card.zone === "battlefield") return true;
   if (card.faceDown) return false;
   if (grantedTo(g, card).keywords.includes(keyword.toLowerCase())) return true;
   // Les capacités imprimées sont perdues (Darksteel Mutation) : il ne reste que celles qu'on lui a données.
@@ -240,7 +242,7 @@ function hasRestriction(g: GameState, card: CardInstance, what: "attack" | "bloc
 
 /** « This creature can't block. » */
 export function cantBlock(g: GameState, card: CardInstance): boolean {
-  return hasRestriction(g, card, "block") || grantedTo(g, card).keywords.includes(DETAINED);
+  return hasRestriction(g, card, "block") || grantedTo(g, card).keywords.includes(DETAINED) || !!card.suspected;
 }
 
 /** « This creature can't attack. » */

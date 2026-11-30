@@ -2,7 +2,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, playersCantGetCounters } from "../statics.js";
 import type { CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -147,6 +147,30 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
       });
       break;
+    case "connive": {
+      // 701.50a : la défausse choisie ; un non-terrain donne un marqueur +1/+1 à la créature (si elle est encore là).
+      const who = actingPermanent(g, source, effect.on, targets, legal);
+      const [id] = (source.choices?.[effects.indexOf(effect)] ?? []).filter((x) => g.cards[x]?.zone === "hand");
+      if (!who) break;
+      const p = g.players[who.controllerId]!;
+      let nonland = false;
+      if (id) {
+        nonland = !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!));
+        const n = cardName(g, g.cards[id]!);
+        discardCard(g, id);
+        log(g, null, `${p.name} défausse ${n} (${cardName(g, who)} connive).`);
+      }
+      if (nonland && who.zone === "battlefield") addCounters(g, who, "+1/+1", 1);
+      emit(g, { type: "connived", cardId: who.instanceId, controllerId: p.id });
+      break;
+    }
+    case "suspect": {
+      const who = actingPermanent(g, source, effect.on, targets, legal);
+      if (!who || who.zone !== "battlefield" || !isCreature(g, who)) break;
+      who.suspected = true;
+      log(g, null, `${cardName(g, who)} est suspecté(e) : menace, et ne peut pas bloquer.`);
+      break;
+    }
     case "ascend":
       if (caster.zones.battlefield.length >= 10) grantCitysBlessing(g, caster);
       break;

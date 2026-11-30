@@ -28,6 +28,21 @@
     ]
   },
   {
+    "name": "Atlantean Skirmisher",
+    "typeLine": "Creature — Merfolk Rogue",
+    "oracleText": "Whenever this creature attacks, it connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Connive"
+    ]
+  },
+  {
     "name": "Azorius Arrester",
     "typeLine": "Creature — Human Soldier",
     "oracleText": "When this creature enters, detain target creature an opponent controls. (Until your next turn, that creature can't attack or block and its activated abilities can't be activated.)",
@@ -55,6 +70,50 @@
     ],
     "keywords": [
       "Bolster"
+    ]
+  },
+  {
+    "name": "Caught Red-Handed",
+    "typeLine": "Instant",
+    "oracleText": "This spell can't be countered. (This includes by the ward ability.)\nGain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. Suspect it. (It has menace and can't block.)",
+    "manaCost": "{4}{R}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Suspect"
+    ]
+  },
+  {
+    "name": "Chimil, the Inner Sun",
+    "typeLine": "Legendary Artifact",
+    "oracleText": "Spells you control can't be countered.\nAt the beginning of your end step, discover 5. (Exile cards from the top of your library until you exile a nonland card with mana value 5 or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)",
+    "manaCost": "{6}",
+    "manaValue": 6.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Discover"
+    ]
+  },
+  {
+    "name": "Convenient Target",
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, suspect enchanted creature. (It has menace and can't block.)\nEnchanted creature gets +1/+1.\n{2}{R}: Return this card from your graveyard to your hand.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Suspect",
+      "Enchant"
     ]
   },
   {
@@ -166,6 +225,53 @@
     ]
   },
   {
+    "name": "Frantic Scapegoat",
+    "typeLine": "Creature — Goat",
+    "oracleText": "Haste\nWhen this creature enters, suspect it. (It has menace and can't block.)\nWhenever one or more other creatures you control enter, if this creature is suspected, you may suspect one of the other creatures. If you do, this creature is no longer suspected.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Suspect",
+      "Haste"
+    ]
+  },
+  {
+    "name": "Glorious Purpose",
+    "typeLine": "Enchantment — Plan",
+    "oracleText": "Whenever a creature you control connives, put a +1/+1 counter on that creature and a plan counter on this enchantment.\nWhen the sixth plan counter is put on this enchantment, sacrifice it. If you do, exile the top four cards of your library. You may cast any number of spells from among them without paying their mana costs. Put the rest into your hand.",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Connive"
+    ]
+  },
+  {
+    "name": "Hit the Mother Lode",
+    "typeLine": "Sorcery",
+    "oracleText": "Discover 10. If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference. (To discover 10, exile cards from the top of your library until you exile a nonland card with mana value 10 or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)",
+    "manaCost": "{4}{R}{R}{R}",
+    "manaValue": 7.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Treasure",
+      "Discover"
+    ]
+  },
+  {
     "name": "Jadelight Ranger",
     "typeLine": "Creature — Merfolk Scout Ranger",
     "oracleText": "When this creature enters, it explores, then it explores again. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard. Then repeat this process.)",
@@ -245,6 +351,23 @@
     ]
   },
   {
+    "name": "Obscura Confluence",
+    "typeLine": "Instant",
+    "oracleText": "Choose three. You may choose the same mode more than once.\n• Until end of turn, target creature loses all abilities and has base power and toughness 1/1.\n• Target creature connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on that creature.)\n• Target player returns a creature card from their graveyard to their hand.",
+    "manaCost": "{1}{W}{U}{B}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B",
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Connive"
+    ]
+  },
+  {
     "name": "Orazca Relic",
     "typeLine": "Artifact",
     "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{T}: Add {C}.\n{T}, Sacrifice this artifact: You gain 3 life and draw a card. Activate only if you have the city's blessing.",
@@ -298,6 +421,21 @@
     ],
     "keywords": [
       "Ascend"
+    ]
+  },
+  {
+    "name": "Raffine's Silencer",
+    "typeLine": "Creature — Human Assassin",
+    "oracleText": "When this creature enters, it connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)\nWhen this creature dies, target creature an opponent controls gets -X/-X until end of turn, where X is this creature's power.",
+    "manaCost": "{2}{B}",
+    "manaValue": 3.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Connive"
     ]
   },
   {

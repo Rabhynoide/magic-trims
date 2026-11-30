@@ -51,6 +51,27 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       return [{ type: "spellToZone", target: target({ label: spellLabel(filter), spell: filter }), to: m[1]!.toLowerCase() === "exile" ? "exile" : "hand" }];
     }
   }
+  // Conniver (701.50) : « it connives », « ~ connives », « target creature (you control) connives ».
+  if ((m = /^(?:then )?(~|it|he|she|they|target creature(?: you control)?|up to one target creature you control) connives$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    const on: "self" | "event" | { target: number } =
+      w === "~" ? "self" : w.includes("target") ? { target: target({ label: w.includes("you control") ? "créature que tu contrôles" : "créature", permanent: { types: ["creature"], notTypes: [], ...(w.includes("you control") ? { controller: "you" as const } : {}) }, ...(w.startsWith("up to") ? { upTo: true } : {}) }) } : "event";
+    return [{ type: "connive", on }];
+  }
+  // Découvrir N (701.57) : « discover 4 », « that player discovers 3 ».
+  if ((m = new RegExp(`^(?:then )?(?:(you|that player|they) )?discovers? ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    const w = m[1]?.toLowerCase();
+    return [{ type: "discover", count: amount(m[2]!), ...(w === "that player" || w === "they" ? { who: "event" as const } : {}) }];
+  }
+  // Suspecter (701.60) : « suspect it », « suspect target creature an opponent controls », « suspect enchanted creature ».
+  if ((m = /^(?:then )?suspect (it|~|enchanted creature|(up to one )?target (.+))$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    if (w === "it") return [{ type: "suspect", on: lastTarget() >= 0 ? { target: lastTarget() } : "event" }];
+    if (w === "~") return [{ type: "suspect", on: "self" }];
+    if (w === "enchanted creature") return [{ type: "suspect", on: "enchanted" }];
+    const filter = parsePermanentFilter(m[3]!);
+    if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }) } }];
+  }
   // Peupler (701.30) : Rootborn Defenses.
   if (/^(?:then )?populate$/i.test(s)) return [{ type: "populate" }];
   // Renforcer N (701.39) : Cached Defenses.

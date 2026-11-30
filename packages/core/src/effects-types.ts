@@ -429,6 +429,12 @@ type EffectBase =
   | { type: "ascend" }
   /** Détenir (701.35) : jusqu'au prochain tour du contrôleur, le permanent ne peut ni attaquer, ni bloquer, ni activer ses capacités (Azorius Arrester). */
   | { type: "detain"; target: number }
+  /** Conniver (701.50) : piocher, défausser ; si la carte défaussée n'est pas un terrain, marqueur +1/+1 sur la créature (Raffine's Silencer). */
+  | { type: "connive"; on: "self" | "event" | { target: number } }
+  /** Découvrir N (701.57) : exiler jusqu'à une carte non-terrain de valeur de mana N ou moins, la lancer gratuitement ou la prendre en main (Hit the Mother Lode). `who` : « that player discovers ». */
+  | { type: "discover"; count: Amount; who?: Who }
+  /** Suspecter (701.60) : menace et ne peut pas bloquer (Frantic Scapegoat). `on` : la source, la créature de l'événement, une cible ou la créature enchantée. */
+  | { type: "suspect"; on: "self" | "event" | "enchanted" | { target: number } }
   /** Peupler (701.30) : créer un jeton copie d'un jeton de créature que l'on contrôle, choisi à la résolution (Rootborn Defenses). */
   | { type: "populate" }
   /** Renforcer N (701.39) : N marqueurs +1/+1 sur la créature d'endurance la plus faible que l'on contrôle (choix en cas d'égalité) (Cached Defenses). */

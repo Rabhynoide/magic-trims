@@ -27,14 +27,14 @@ describe("Lot 1 (argentum) : ascension, détention, sorts retirés de la pile", 
     let g = toMain(newTestGame(2));
     let aspirant: string;
     [g, aspirant] = put(g, "p1", real("Skymarcher Aspirant"));
-    expect(hasKeyword(g, g.cards[aspirant]!, "flying")).toBe(false);
+    expect(hasKeyword(g, g.cards[aspirant]!, "Flying")).toBe(false);
     let arch: string;
     [g, arch] = put(g, "p1", real("Arch of Orazca"));
     g = mana(g, "p1", "CCCCC");
     expect(refuse(g, "p1", { type: "activateAbility", cardId: arch, index: 0 })).toMatch(/bénédiction/);
     g = resolveAll(rocks(g, "p1", 8));
     expect(g.players.p1!.citysBlessing).toBe(true);
-    expect(hasKeyword(g, g.cards[aspirant]!, "flying")).toBe(true);
+    expect(hasKeyword(g, g.cards[aspirant]!, "Flying")).toBe(true);
     // Elle reste même sous dix permanents.
     g = act(g, "p1", { type: "moveCard", cardId: g.players.p1!.zones.battlefield.at(-1)!, to: "graveyard", force: true });
     expect(g.players.p1!.citysBlessing).toBe(true);

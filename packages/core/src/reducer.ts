@@ -1375,6 +1375,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     delete card.castPermission;
     log(g, actor.id, `${actor.name} ne lance pas ${cardName(g, card)}.`);
     if (pending.declined === "bottom") moveCardTo(g, cardId, "library", "bottom");
+    // Découvrir (701.57a) : la carte non lancée va dans la main.
+    if (pending.declined === "hand") moveCardTo(g, cardId, "hand", "top");
     promoteCastQueue(g, pending.playerId, pending.queue);
   },
 
@@ -1901,6 +1903,7 @@ export function moveCardTo(
       setMonarch(g, card.monarchOnDeath.playerId);
     }
     delete card.monarchOnDeath;
+    delete card.suspected;
     // Mysterious Limousine : les cartes exilées « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
     for (const other of Object.values(g.cards)) {
       if (other.zone !== "exile" || other.exiledUntilLeaves !== card.instanceId) continue;
@@ -3254,6 +3257,21 @@ function noteSurveil(g: GameState, player: PlayerState): void {
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 export const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
+/** Conniver : la pioche de l'action d'index `index` a eu lieu. */
+const conniveKey = (index: number) => -(21000 + index);
+
+/**
+ * La créature qui agit (explorer, conniver, suspecter) : « ~ » (la source), « it » (la créature de l'événement, à défaut la source),
+ * la créature enchantée par la source, ou une cible.
+ */
+export function actingPermanent(g: GameState, card: CardInstance, on: "self" | "event" | "enchanted" | { target: number }, targets: Target[], legal: boolean[]): CardInstance | undefined {
+  if (typeof on === "object") return legal[on.target] && targets[on.target]?.kind === "card" ? g.cards[(targets[on.target] as { id: string }).id] : undefined;
+  const source = card.ability ? g.cards[card.ability.sourceId] : card;
+  if (on === "enchanted") return source?.attachedTo ? g.cards[source.attachedTo] : undefined;
+  if (on === "event" && card.ability?.eventCardId) return g.cards[card.ability.eventCardId];
+  return source;
+}
+
 /** Explorer : marque l'exploration d'index `index` comme terminée (révélation faite, réponse appliquée). */
 const exploreKey = (index: number) => -(20000 + index);
 /** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
@@ -3460,10 +3478,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.choices = { ...card.choices, [done]: [] };
         continue;
       }
-      const explorer =
-        typeof effect.on === "object"
-          ? legal[effect.on.target] && targets[effect.on.target]?.kind === "card" ? g.cards[(targets[effect.on.target] as { id: string }).id] : undefined
-          : effect.on === "event" && card.ability?.eventCardId ? g.cards[card.ability.eventCardId] : card.ability ? g.cards[card.ability.sourceId] : undefined;
+      const explorer = actingPermanent(g, card, effect.on, targets, legal);
       const explorerName = explorer ? cardName(g, explorer) : "La créature";
       const owner = explorer && explorer.zone === "battlefield" ? g.players[explorer.controllerId]! : controller;
       const top = owner.zones.library[0];
@@ -3495,6 +3510,27 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options: [top], min: 0, max: 1, label: `Mettre ${cardName(g, revealed)} dans ton cimetière ? (sinon elle reste sur le dessus de ta bibliothèque)`, confirm: true };
+      return true;
+    }
+    // Conniver (701.50) : le contrôleur de la créature pioche, puis choisit la carte à défausser.
+    if (effect.type === "connive") {
+      if (card.choices?.[index]) continue;
+      const who = actingPermanent(g, card, effect.on, targets, legal);
+      if (!who) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      const p = g.players[who.controllerId]!;
+      if (!card.choices?.[conniveKey(index)]) {
+        drawCards(g, p, 1);
+        card.choices = { ...(card.choices ?? {}), [conniveKey(index)]: [] };
+      }
+      const options = [...p.zones.hand];
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: `${cardName(g, who)} connive : choisis la carte à défausser (si ce n'est pas un terrain, elle reçoit un marqueur +1/+1)`, playerId: p.id };
       return true;
     }
     if (card.choices?.[index]) continue;
