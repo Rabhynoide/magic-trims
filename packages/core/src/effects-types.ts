@@ -89,9 +89,10 @@ export function graveyardLabel(f: GraveyardFilter): string {
 
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
 export function parseGraveyardTarget(text: string): GraveyardFilter | null {
-  const sub = /^(another )?target ([A-Z][a-z]+) card from (your|a) graveyard$/.exec(text.trim());
+  // Soulshift : « target Spirit card with mana value 3 or less from your graveyard ».
+  const sub = /^(another )?target ([A-Z][a-z]+) card(?: with mana value (\d+) or less)? from (your|a) graveyard$/.exec(text.trim());
   if (sub && !/^(Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Permanent)$/.test(sub[2]!)) {
-    return { types: [], subtype: sub[2]!, whose: sub[3]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}) };
+    return { types: [], subtype: sub[2]!, whose: sub[4]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}), ...(sub[3] ? { maxManaValue: parseInt(sub[3], 10) } : {}) };
   }
   // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
   const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent|vehicle";
@@ -211,6 +212,8 @@ export type Quantity =
   | { sacrificed: "power" | "toughness" | "manaValue" }
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
   | { counters: string }
+  /** Multikicker (702.33c) : « for each time it was kicked » : le nombre de fois que le kicker de la source a été payé (0 sinon). */
+  | { kicks: true }
   /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
   | { chosenTypeOf: number }
   /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
@@ -241,6 +244,8 @@ export type Effect = EffectBase & {
   ifMainPhase?: boolean;
   /** Vines of Vastwood : « If ~ was kicked, … » (le sort a été lancé avec son kicker). */
   ifKicked?: boolean;
+  /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
+  ifNotKicked?: boolean;
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
@@ -733,7 +738,8 @@ type EffectBase =
    * `newTargets` : « You may choose new targets for the copy ».
    */
   /** `once` : « Do this only once each turn » (Cosmic Crucible : une seule copie par tour). */
-  | { type: "copySpell"; perCommanderCast?: boolean; newTargets?: boolean; once?: boolean }
+  /** `perSpellCast` : Tempête (702.40), une copie par sort lancé avant celui-ci ce tour-ci. */
+  | { type: "copySpell"; perCommanderCast?: boolean; perSpellCast?: boolean; newTargets?: boolean; once?: boolean }
   /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
   | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
   /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */

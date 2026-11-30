@@ -96,7 +96,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Texte de rappel entre parenthèses, nom de la carte remplacé par « ~ ».
   // Nom complet, faces d'une carte double, et nom court d'un légendaire (« Vito » pour « Vito, Thorn of the Dusk Rose »).
   // « When you cast this spell, … » (Ancestral Communion) : une capacité déclenchée du sort, lue par triggers.ts.
+  // Tempête (702.40) : « Storm » est la capacité déclenchée du sort, lue par triggers.ts.
   const isCastTrigger = (line: string) =>
+    /^storm$/i.test(line.trim()) ||
     /^When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self);
   const text = selfToTilde(oracleText, cardName)
     .split("\n")
@@ -146,8 +148,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (pendingKicked !== null) for (const e of result.effects.slice(pendingKicked)) e.ifKicked = true;
     pendingKicked = null;
   };
+  // Début des effets de la phrase courante et de la précédente (« If ~ was kicked, … instead » remplace la phrase d'avant).
+  let sentenceStart = 0;
+  let previousStart = 0;
   for (const sentence of sentences) {
     flushIf();
+    previousStart = sentenceStart;
+    sentenceStart = result.effects.length;
     let s = sentence.replace(/\.$/, "");
     if (HARMLESS.some((re) => re.test(sentence))) continue;
     // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
@@ -321,9 +328,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Vines of Vastwood : « If ~ was kicked, that creature gets +4/+4 until end of turn. »
-    if ((m = /^if (?:~|this spell) was kicked, (.+)$/i.exec(s))) {
+    if ((m = /^if (?:~|this spell|it) was kicked, (.+)$/i.exec(s))) {
       pendingKicked = result.effects.length;
-      s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+      s = m[1]!;
+      // « … instead » (702.33, 608.2e) : la phrase précédente n'a lieu que sans kicker (Primal Growth).
+      const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
+      if (instead) {
+        s = instead[1]!;
+        for (const e of result.effects.slice(previousStart, sentenceStart)) e.ifNotKicked = true;
+      }
+      s = s.charAt(0).toUpperCase() + s.slice(1);
     }
     // Addendum : « If you cast this spell during your main phase, … » (Unbreakable Formation).
     if ((m = /^(?:addendum — )?if you cast ~ during your main phase, (.+)$/i.exec(s))) {
@@ -938,8 +952,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.once = true;
       continue;
     }
-    if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game)?$/i.exec(s))) {
-      result.effects.push({ type: "copySpell", ...(m[1] ? { perCommanderCast: true } : {}) });
+    if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game| for each spell cast before it this turn)?$/i.exec(s))) {
+      result.effects.push({ type: "copySpell", ...(m[1] ? (/commander/.test(m[1]) ? { perCommanderCast: true } : { perSpellCast: true }) : {}) });
       continue;
     }
     if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copySpell") {

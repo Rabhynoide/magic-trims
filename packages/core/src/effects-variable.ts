@@ -13,6 +13,8 @@ function countOf(text: string): Amount | null {
   // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
   let mc: RegExpExecArray | null;
   if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
+  // Multikicker : « for each time it was kicked ».
+  if (/^time (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
   const onBattlefield = /^(.+?) on the battlefield$/i.exec(t);
   const filter = parsePermanentFilter(onBattlefield ? onBattlefield[1]! : t);
   if (!filter) return null;
@@ -62,6 +64,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return filter ? { q: { greatest: m[1]!.toLowerCase() as "power" | "toughness", filter } } : null;
   }
   if ((m = /^the number of (\+1\/\+1|-1\/-1|\w+) counters on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(m[1]!) } };
+  if (/^the number of times (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
   // Surgehacker Mech : « twice the number of Vehicles you control ».
   if ((m = /^twice the number of (.+)$/i.exec(t))) {
     const q = countOf(m[1]!);
@@ -194,6 +197,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   if ((m = new RegExp(`^(?:you )?create (?:a|an|one) (tapped )?${NAMED} token for each (.+)$`, "i").exec(s))) {
     const q = countOf(m[3]!);
     return q ? [{ type: "namedToken", name: named(m[2]!), count: q, tapped: !!m[1] }] : null;
+  }
+  // Multikicker (Wolfbriar Elemental) : « Create a 2/2 green Wolf creature token for each time it was kicked. »
+  if ((m = /^(?:you )?create (?:a|an|one) (tapped )?(.+? token) for each (.+)$/i.exec(s))) {
+    const token = parseToken(`${m[2]!}s`);
+    const q = token ? countOf(m[3]!) : null;
+    if (token && q && typeof q === "object" && "q" in q) return [{ type: "token", count: q, token, tapped: !!m[1] }];
   }
   // Blessures : « ~ deals damage equal to its power to target creature », « ~ deals 2 damage to each opponent for each … »
   // Human Torch : « ~ deals that much damage to each other opponent » (« each other opponent » : sauf le joueur de l'événement).
