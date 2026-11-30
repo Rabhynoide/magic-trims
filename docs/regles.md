@@ -207,7 +207,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 903.6 / 903.8 commandant en zone de commandement, lancable de là | R | `red.castSpell` (`fromCommand`) | | |
 | 903.8 taxe de commandant {2} par lancement depuis la zone | R | `moveCardTo` (`commanderCasts`, seulement command → pile) | | #174 |
 | 903.9a cimetière/exil → zone de commandement (« peut ») | R | `checkStateBasedActions`, `askCommanderZone`, action `commanderZone` | choix du propriétaire, la partie attend sa réponse | #174 |
-| 903.9b main/bibliothèque → remplacement optionnel | P | `moveCardTo`, `askCommanderZone` | la carte passe d'abord en main/bibliothèque puis revient si le propriétaire accepte (les déclencheurs « arrive en main » / pioche ne sont pas évités) | #174 |
+| 903.9b main/bibliothèque → remplacement optionnel | R | `moveCardTo` (`askReplacementChoice`, options `command` / `stay`) | le propriétaire choisit avant le déplacement : la carte ne passe jamais par la main ou la bibliothèque (aucun déclencheur d'arrivée en main) | #174, #231 |
 | 903.10a 21 blessures de commandant (par commandant) | R | `commanderDamage`, `applyCombatHit` | comptent aussi avec Infect | #174 |
 | 903.3 partenaires, arrière-plans | R | `validate.ts` (`Pairing`) | | |
 | 800.4 / 801 portée d'influence | A | | portée illimitée seulement (Commander standard) | |

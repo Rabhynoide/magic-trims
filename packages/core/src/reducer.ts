@@ -1749,6 +1749,24 @@ export function moveCardTo(
     const instead = entersInstead(g.cardData[card.cardId], card.faceIndex);
     if (instead && !paidEntersInstead(g, card, instead, options.controllerId ?? card.controllerId)) to = "graveyard";
   }
+  // Règle 903.9b : un commandant qui irait en main ou en bibliothèque (de n'importe où) peut aller en zone de commandement à la place.
+  // C'est un remplacement : le propriétaire choisit avant le déplacement, la carte n'arrive jamais en main (pas de déclencheur d'arrivée en main).
+  if (card.isCommander && !card.ability && !card.isToken && from !== to && (to === "hand" || to === "library") && !g.players[card.ownerId]!.hasConceded) {
+    const answer = askReplacementChoice(
+      card.ownerId,
+      `${cardName(g, card)} irait ${zoneTo(to)} : zone de commandement à la place ?`,
+      [
+        { id: "command", label: "Zone de commandement" },
+        { id: "stay", label: to === "hand" ? "En main" : "En bibliothèque" },
+      ],
+      "command",
+    );
+    if (answer === "command") {
+      log(g, card.ownerId, `${g.players[card.ownerId]!.name} met ${cardName(g, card)} dans la zone de commandement à la place.`);
+      to = "command";
+      position = "top";
+    }
+  }
   // Ses valeurs copiables au moment où il part (une copie reste une copie : Ratadrabik).
   const lastDataId = card.cardId;
   // Les capacités déclenchées qu'il avait gagnées, vues avant que les effets ne le quittent (dernière information connue).
@@ -2034,8 +2052,6 @@ export function moveCardTo(
   }
   const result = g.cards[id]!;
   if (from !== to) delete result.commanderDeclined;
-  // Règle 903.9b : un commandant qui irait en main ou en bibliothèque peut aller en zone de commandement à la place.
-  if (result.isCommander && from !== to && (to === "hand" || to === "library")) askCommanderZone(g, result);
   return result;
 }
 
