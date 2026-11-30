@@ -11,7 +11,7 @@ import { parseStaticLine } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
-import { COPY_COLORS, counterKind, damageTarget, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken } from "./effects-helpers.js";
+import { COPY_COLORS, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
@@ -1529,6 +1529,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter }) });
     } else if ((m = new RegExp(`^~ deals ${NUM} damage to each creature target player controls$`, "i").exec(s))) {
       result.effects.push({ type: "damageCreaturesOf", target: target({ label: "joueur", player: true }), amount: amount(m[1]!) });
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each (.+?)(?: and you gain ${NUM} life)?$`, "i").exec(s)) && parseDamageGroup(m[2]!)) {
+      // Blessures de zone (120.2 : infligées en même temps).
+      const group = parseDamageGroup(m[2]!)!;
+      result.effects.push({ type: "damageGroup", amount: amount(m[1]!), ...group });
+      if (m[3]) result.effects.push({ type: "life", who: "you", amount: amount(m[3]) });
     } else if ((m = new RegExp(`^~ deals ${NUM} damage to each (opponent|player|creature)$`, "i").exec(s))) {
       const who = ({ opponent: "opponents", player: "players", creature: "creatures" } as const)[
         m[2]!.toLowerCase() as "opponent" | "player" | "creature"

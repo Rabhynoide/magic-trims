@@ -182,6 +182,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     else filter.maxManaValue = parseInt(mv[1]!, 10);
     t = t.slice(0, mv.index);
   }
+  // « creature without flying ».
+  const withoutKw = / without (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|hexproof|indestructible)$/.exec(t);
+  if (withoutKw) {
+    filter.withoutKeyword = withoutKw[1]!;
+    t = t.slice(0, withoutKw.index);
+  }
   // « creature with flying ».
   const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|hexproof|indestructible)$/.exec(t);
   if (withKw) {
@@ -305,6 +311,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)" }[f.state];
+  if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";
   if (f.controller === "notYou") label += " d'un adversaire";
