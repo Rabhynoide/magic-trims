@@ -126,7 +126,7 @@ function singularSubtypeName(word: string): string {
   return /s$/.test(word) && !/ss$/.test(word) ? word.slice(0, -1) : word;
 }
 
-export function parsePermanentFilter(text: string): PermanentFilter | null {
+function parsePermanentFilterCore(text: string): PermanentFilter | null {
   // Sheoldred's Edict : « nontoken creature », « creature token » (jeton ou carte, en plus du type).
   const tokenWord = /^(?:(nontoken) (.+)|((?:artifact |creature |enchantment |land )?(?:creature|artifact|enchantment|land)) token)$/i.exec(text.trim());
   if (tokenWord && !/\b(?:that|with|named|you control)\b/i.test(text)) {
@@ -224,13 +224,13 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     t = t.slice(0, ofChosen.index);
   }
   // « creature without flying ».
-  const withoutKw = / without (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|hexproof|indestructible)$/.exec(t);
+  const withoutKw = / without (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow)$/.exec(t);
   if (withoutKw) {
     filter.withoutKeyword = withoutKw[1]!;
     t = t.slice(0, withoutKw.index);
   }
   // « creature with flying ».
-  const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|hexproof|indestructible)$/.exec(t);
+  const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow)$/.exec(t);
   if (withKw) {
     filter.withKeyword = withKw[1]!;
     t = t.slice(0, withKw.index);
@@ -338,6 +338,56 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     filter.types.push(w);
   }
   return filter;
+}
+
+/** Mots-clés lisibles dans « with … » (en minuscules). */
+const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow";
+
+/**
+ * Lecture d'un filtre de permanent. `parsePermanentFilterCore` lit les formes déjà connues ; ce qui lui échappe passe par
+ * le vocabulaire en plus (mots d'avant le nom : « nontoken », « multicolored », « colorless », « historic », « basic » ;
+ * « token » en fin ; « with X or Y », « with X and Y » ; un type de créature suivi de « with … »), sans changer une lecture existante.
+ */
+export function parsePermanentFilter(text: string): PermanentFilter | null {
+  const core = parsePermanentFilterCore(text);
+  if (core) return core;
+  const t = text.trim();
+  // « nontoken creature you control », « multicolored permanent », « colorless creature », « historic permanent », « basic land you control ».
+  const adj = /^(nontoken|multicolored|monocolored|colorless|historic|basic) (.+)$/i.exec(t);
+  if (adj) {
+    const inner = parsePermanentFilter(adj[2]!);
+    const key = adj[1]!.toLowerCase() as "nontoken" | "multicolored" | "monocolored" | "colorless" | "historic" | "basic";
+    if (inner && !inner[key]) return { ...inner, [key]: true };
+    return null;
+  }
+  // « creature token you control », « Elf creature tokens you control ».
+  const tok = /^(.+?) tokens?( you control| an opponent controls| your opponents control| you don't control)?$/i.exec(t);
+  // Les jetons non-créature (« Blood tokens », « Treasure tokens », « Clue tokens ») sont lus ailleurs : leur nom n'est pas un type de créature.
+  if (tok && !/^(?:Treasure|Food|Clue|Blood|Gold|Map|Powerstone|Junk|Incubator|Shard|Role|Lander|Mutagen|Walker|Dungeon|Aura|Equipment|Vehicle|Saga|Case|Class|Curse|Room|Shrine|Rune|Contraption|Attraction|Fortification|Background|Siege|Trap|Lesson|Arcane|Adventure)s?$/.test(tok[1]!.trim())) {
+    const inner = parsePermanentFilter(`${tok[1]}${tok[2] ?? ""}`);
+    if (inner && !inner.token && !inner.nontoken) return { ...inner, token: true };
+    return null;
+  }
+  // « creature with flying or reach », « creature you control with flying and haste ».
+  const kwList = new RegExp(`^(.+?) with ((?:${FILTER_KEYWORDS})(?:,? (?:or|and)(?:/or)? (?:${FILTER_KEYWORDS}))+?)( you control| an opponent controls| your opponents control| you don't control)?$`, "i").exec(t);
+  if (kwList) {
+    const inner = parsePermanentFilter(`${kwList[1]}${kwList[3] ?? ""}`);
+    const words = kwList[2]!.toLowerCase().split(/,? (?:or|and)(?:\/or)? /);
+    if (inner && !inner.withKeyword && !inner.withAnyKeyword && !inner.withAllKeywords) return /\bor\b|and\/or/i.test(kwList[2]!) ? { ...inner, withAnyKeyword: words } : { ...inner, withAllKeywords: words };
+    return null;
+  }
+  // « Elf with flying », « legendary Elf you control with power 3 or less » : le début est lu seul, la fin comme celle d'une créature.
+  const withTail = /^(.+?) ((?:you control |an opponent controls |your opponents control )?with(?:out)? .+)$/.exec(t);
+  if (withTail && !/^creatures?$/i.test(withTail[1]!)) {
+    const head = parsePermanentFilter(withTail[1]!);
+    const tail = parsePermanentFilter(`creature ${withTail[2]}`);
+    if (head && tail && tail.types.length === 1 && head.types.every((x) => tail.types.includes(x))) {
+      const { types: _t, notTypes: _n, ...rest } = tail;
+      for (const k of Object.keys(rest)) if ((head as unknown as Record<string, unknown>)[k] !== undefined) return null;
+      return { ...head, ...rest };
+    }
+  }
+  return null;
 }
 
 /** « creature », « artifact or land »… ; `null` si le texte n'est pas compris. */

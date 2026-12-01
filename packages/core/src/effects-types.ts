@@ -79,6 +79,16 @@ export interface GraveyardFilter {
   subtype?: string;
   /** « legendary card » (Kethis). */
   legendary?: boolean;
+  /** « nonlegendary creature card », « multicolored card », « monocolored », « colorless » (couleurs de la carte). */
+  notLegendary?: boolean;
+  multicolored?: boolean;
+  monocolored?: boolean;
+  colorless?: boolean;
+  /** « creature card with power 4 or greater » : force imprimée (carte dans un cimetière). */
+  minPower?: number;
+  maxPower?: number;
+  minToughness?: number;
+  maxToughness?: number;
   /** Winter Soldier : « mana value less than or equal to ~'s power » (la force de la source de la capacité). */
   maxManaValueSelfPower?: boolean;
   /** Night Nurse : « that was put there from anywhere this turn » (arrivée dans le cimetière ce tour-ci). */
@@ -104,7 +114,7 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   }
   // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
   const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent|vehicle";
-  const m = new RegExp(`^(another )?target (legendary )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn)?$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -115,10 +125,11 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
     types,
     ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
     ...(m[6] ? { maxManaValueSelfPower: true } : {}),
-    ...(m[8] ? { putThisTurn: true } : {}),
-    whose: m[7]!.toLowerCase() === "your" ? "you" : m[7]!.toLowerCase() === "a" ? "any" : "opponent",
+    ...(m[11] ? { putThisTurn: true } : {}),
+    whose: m[10]!.toLowerCase() === "your" ? "you" : m[10]!.toLowerCase() === "a" ? "any" : "opponent",
     ...(m[1] ? { another: true } : {}),
-    ...(m[2] ? { legendary: true } : {}),
+    ...(m[2] ? { [{ legendary: "legendary", nonlegendary: "notLegendary", multicolored: "multicolored", monocolored: "monocolored", colorless: "colorless" }[m[2].trim().toLowerCase()]!]: true } : {}),
+    ...(m[7] ? { [`${m[9] === "greater" ? "min" : "max"}${m[7]!.toLowerCase() === "power" ? "Power" : "Toughness"}`]: parseInt(m[8]!, 10) } : {}),
     ...(permanent ? { permanent: m[3] ? "nonland" : "any" } : {}),
   } as GraveyardFilter;
 }
@@ -168,6 +179,18 @@ export interface PermanentFilter {
   withKeyword?: string;
   /** « creature without flying » (Thunder Dragon) : n'a pas ce mot-clé (en minuscules). */
   withoutKeyword?: string;
+  /** « creature with flying or reach » : a l'un de ces mots-clés (en minuscules). */
+  withAnyKeyword?: string[];
+  /** « creature with flying and haste » : a tous ces mots-clés (en minuscules). */
+  withAllKeywords?: string[];
+  /** « multicolored permanent » (700.6 : au moins deux couleurs), « monocolored » (exactement une), « colorless » (aucune). */
+  multicolored?: boolean;
+  monocolored?: boolean;
+  colorless?: boolean;
+  /** « historic permanent » (700.6) : artefact, légendaire ou Saga. */
+  historic?: boolean;
+  /** « basic land » : supertype « Basic ». */
+  basic?: boolean;
   /** « nontoken Elf » : seulement les cartes ; `token` : seulement les jetons. */
   nontoken?: boolean;
   token?: boolean;
