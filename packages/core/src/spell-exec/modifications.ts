@@ -218,33 +218,42 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "pumpTarget": {
-      const c = card(effect.target);
-      if (!c || c.zone !== "battlefield") break;
-      // Bast, Storm : « +X/+X, where X is … », lu maintenant.
+      // Desperate Stand : « any number of target creatures each get … » : chaque cible encore légale à partir de `target`.
+      const pumped = effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)];
+      // Bast, Storm : « +X/+X, where X is … », lu maintenant (une seule fois pour toutes les cibles).
       const x = effect.x ? amountOf(effect.x.amount) : 0;
-      const power = effect.power + (effect.x?.power ? x : 0);
-      const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
-      if (power || toughness) {
-        const boost = c.ptBoost ?? { power: 0, toughness: 0 };
-        c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
+      for (const c of pumped) {
+        if (!c || c.zone !== "battlefield") continue;
+        const power = effect.power + (effect.x?.power ? x : 0);
+        const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
+        if (power || toughness) {
+          const boost = c.ptBoost ?? { power: 0, toughness: 0 };
+          c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
+        }
+        // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
+        grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k)), effect.untilNextTurn ? caster.id : undefined);
+        const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+        const parts = [
+          ...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []),
+          ...effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `« ne peut pas être la cible des sorts et capacités des adversaires de ${caster.name} »` : (KEYWORD_HELP[k]?.name.toLowerCase() ?? k))),
+        ];
+        log(g, null, `${cardName(g, c)} gagne ${parts.join(" et ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       }
-      // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
-      grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k)), effect.untilNextTurn ? caster.id : undefined);
-      const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-      const parts = [
-        ...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []),
-        ...effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `« ne peut pas être la cible des sorts et capacités des adversaires de ${caster.name} »` : (KEYWORD_HELP[k]?.name.toLowerCase() ?? k))),
-      ];
-      log(g, null, `${cardName(g, c)} gagne ${parts.join(" et ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       break;
     }
     case "grantAll": {
       const fromX = effect.xFrom ? amountOf(effect.xFrom) : null;
-      const power = fromX !== null && effect.power === "X" ? fromX : amountOf(effect.power ?? 0);
-      const toughness = fromX !== null && effect.toughness === "X" ? fromX : amountOf(effect.toughness ?? 0);
+      // « -X/-X, where X is … » : la quantité lue, en négatif.
+      const value = (v: number | "X" | "-X" | undefined) => (fromX !== null && v === "X" ? fromX : fromX !== null && v === "-X" ? -fromX : amountOf(v ?? 0));
+      const power = value(effect.power);
+      const toughness = value(effect.toughness);
+      // Marsh Casualties : « Creatures target player controls … » : seulement les permanents de ce joueur (s'il est encore une cible légale).
+      const ofPlayer = effect.ofTarget !== undefined ? player(effect.ofTarget) : undefined;
+      if (effect.ofTarget !== undefined && !ofPlayer) break;
       const sourceDefender = ability ? g.combat?.attackers[ability.sourceId] : undefined;
       const all = allMatching(effect.filter)
         .filter((c) => !(effect.others && c.instanceId === ability?.sourceId))
+        .filter((c) => !ofPlayer || c.controllerId === ofPlayer.id)
         .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
       for (const c of all) {
         if (power || toughness) {
