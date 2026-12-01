@@ -31,8 +31,11 @@ export type TriggerEvent =
   /** `nth` : combientième carte piochée par ce joueur ce tour-ci. */
   /** `drawStepNth` : combientième carte piochée pendant l'étape de pioche (absent hors de cette étape). */
   | { type: "draw"; playerId: PlayerId; nth?: number; drawStepNth?: number }
-  | { type: "lifeGain"; playerId: PlayerId; amount: number }
-  | { type: "lifeLoss"; playerId: PlayerId; amount: number }
+  /** `nth` : combientième gain (ou perte) de vie de ce joueur ce tour-ci (« for the first time each turn »). */
+  | { type: "lifeGain"; playerId: PlayerId; amount: number; nth?: number }
+  | { type: "lifeLoss"; playerId: PlayerId; amount: number; nth?: number }
+  /** Un permanent devient monstrueux (701.37b). */
+  | { type: "monstrous"; cardId: CardInstanceId }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
@@ -189,9 +192,12 @@ type TriggerConditionBase =
   /** `nth` : « draw your second card each turn ». */
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
-  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
+  /** `cardType` : « you discard a land card », « a noncreature, nonland card » (la carte défaussée a ces types, mots séparés par « , ») ; `notSelf` : « cycle or discard another card » (pas la source). */
+  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; cardType?: string; notSelf?: boolean; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
   /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
-  | { on: "cycled"; whose: Whose; self: boolean }
+  | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }
+  /** « When ~ becomes monstrous » (701.37b). */
+  | { on: "monstrous" }
   /** Rings of Brighthearth : « Whenever you activate an ability » ; Kurkesh : « … an ability of an artifact » (`artifact`). */
   | { on: "activated"; whose: Whose; artifact?: boolean; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
@@ -218,7 +224,7 @@ type TriggerConditionBase =
   /** Lurking Chupacabra : « Whenever a creature you control explores ». */
   | { on: "explored"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
-  | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
+  | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
   | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean } & CastFilter)
   /**
@@ -301,7 +307,7 @@ type TriggerConditionBase =
   | { on: "damaged"; /** Hercules : « for the first time each turn ». */ first?: boolean }
   /** Shang-Chi : « When the tenth +1/+1 counter is put on ~ » (`nth`) ; sans `nth` : à chaque pose de marqueurs. */
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
-  | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean }
+  | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** « you put one or more -1/-1 counters on a creature » (Nest of Scarabs) : sur n'importe quelle créature, par vous. */ byYouOnAny?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
   | { on: "targeted"; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean }
   /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
@@ -745,10 +751,16 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|an opponent|a player) draws? (?:your|their|his or her) (second|third) card each turn$/i.exec(t))) {
     return { on: "draw", whose: whose(m[1]!)!, nth: m[2]!.toLowerCase() === "second" ? 2 : 3 };
   }
-  if ((m = /^(you|an opponent|a player) gains? life$/i.exec(t))) return { on: "lifeGain", whose: whose(m[1]!)! };
-  if ((m = /^(you|an opponent|a player) loses? life$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)! };
+  if ((m = /^(you|an opponent|a player) gains? life( for the first time each turn)?$/i.exec(t))) return { on: "lifeGain", whose: whose(m[1]!)!, ...(m[2] ? { nth: 1 } : {}) };
+  if ((m = /^(you|an opponent|a player) loses? life( for the first time each turn)?$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)!, ...(m[2] ? { nth: 1 } : {}) };
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
+  // « you discard a land card » (Green Goblin) : la carte défaussée a ce type.
+  if ((m = /^(you|an opponent|a player) discards? an? ((?:non)?(?:land|creature|artifact|enchantment|instant|sorcery)(?:, (?:non)?(?:land|creature|artifact|enchantment|instant|sorcery))*) card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)!, cardType: m[2]!.toLowerCase() };
+  // Recyclage (702.29) : recycler, c'est défausser ; « cycle or discard a card » ne se déclenche qu'une fois par recyclage, sur la défausse.
+  if ((m = /^you cycle or discard (a|another) card$/i.exec(t))) return { on: "discarded", whose: "you", ...(m[1]!.toLowerCase() === "another" ? { notSelf: true } : {}) };
+  if (/^you cycle another card$/i.test(t)) return { on: "cycled", whose: "you", self: false, notSelf: true };
+  if (/^~ becomes monstrous$/i.test(t)) return { on: "monstrous" };
   // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
   if ((m = /^a creature (you control|an opponent controls) connives$/i.exec(t))) return { on: "connived", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
   if ((m = /^(you|a player|an opponent) discovers?$/i.exec(t))) return { on: "discovered", whose: whose(m[1]!)! };
@@ -868,6 +880,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "countersPut", kind: m[2]!.toLowerCase(), nth: ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"].indexOf(m[1]!.toLowerCase()) };
   }
   if ((m = /^one or more counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: "*", ...(m[1] ? { firstEachTurn: true } : {}) };
+  if ((m = /^one or more (\+1\/\+1|-1\/-1|[a-z]+) counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase(), ...(m[2] ? { firstEachTurn: true } : {}) };
+  if ((m = /^you put one or more (\+1\/\+1|-1\/-1) counters on a creature$/i.exec(t))) return { on: "countersPut", kind: m[1]!, byYouOnAny: true };
   if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
   if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
@@ -919,6 +933,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^the beginning of each combat$/i.test(t)) return { on: "step", step: "beginCombat", whose: "any" };
   if (/^the beginning of enchanted player's first upkeep each turn$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true, first: true };
   if (/^the beginning of enchanted player's upkeep$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true };
+  // Unstable Mutation, Cursed Land : « the upkeep of enchanted creature's controller ».
+  if (/^the beginning of the upkeep of enchanted (?:creature|land|enchantment|artifact|permanent)'s controller$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", attachedController: true };
   // Putrefax : « At the beginning of the end step » (celui de chaque tour).
   if (/^the beginning of the end step$/i.test(t)) return { on: "step", step: "end", whose: "any" };
   if ((m = /^the beginning of (your|each|each player's|each opponent's) (upkeep|draw step|end step)$/i.exec(t))) {
@@ -1467,7 +1483,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       continue;
     }
     // Sram : la liste « an Aura, Equipment, or Vehicle spell » contient des virgules : la condition va jusqu'à « spell, ».
-    const m = /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
+    // Waste Not : « discards a noncreature, nonland card, » : la virgule fait partie de la condition.
+    const m = /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
     const both = m && /^~ enters or (?:attacks|transforms into ~)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
@@ -1852,6 +1869,10 @@ export function conditionMatches(
     case "step":
       if (c.on !== "step" || c.step !== event.step) return false;
       if (c.enchanted && g.cards[source.instanceId]?.attachedPlayer !== event.playerId) return false;
+      if (c.attachedController) {
+        const host = g.cards[g.cards[source.instanceId]?.attachedTo ?? ""];
+        if (!host || host.zone !== "battlefield" || host.controllerId !== event.playerId) return false;
+      }
       if (c.first && (g.turn.upkeeps ?? 1) > 1) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cast": {
@@ -2002,6 +2023,10 @@ export function conditionMatches(
     case "damaged":
       return c.on === "damaged" && event.cardId === source.instanceId && (!c.first || !!event.first);
     case "countersPut":
+      if (c.on === "countersPut" && c.byYouOnAny) {
+        const target = g.cards[event.cardId];
+        return !!target && target.zone === "battlefield" && /\bCreature\b/.test(cardTypeLine(g, target)) && event.by === source.controllerId && event.kind === c.kind;
+      }
       if (c.on === "countersPut" && c.byYouOnOther) {
         const other = g.cards[event.cardId];
         return !!other && other.instanceId !== source.instanceId && other.zone === "battlefield" && /\bCreature\b/.test(cardTypeLine(g, other)) && event.by === source.controllerId;
@@ -2092,6 +2117,29 @@ export function conditionMatches(
     case "cycled":
       if (c.on !== "cycled") return false;
       if (c.self) return event.cardId === source.instanceId;
+      if (c.notSelf && event.cardId === source.instanceId) return false;
+      return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "monstrous":
+      return c.on === "monstrous" && event.cardId === source.instanceId;
+    case "discarded": {
+      if (c.on !== "discarded" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
+      if (c.notSelf && event.cardId === source.instanceId) return false;
+      if (c.cardType) {
+        const card = g.cards[event.cardId];
+        const data = card && g.cardData[card.cardId];
+        const type = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
+        // « noncreature, nonland card » : chaque mot doit tenir.
+        const ok = c.cardType.split(", ").every((w) => {
+          const neg = w.startsWith("non");
+          return new RegExp(`\\b${neg ? w.slice(3) : w}\\b`).test(type) !== neg;
+        });
+        if (!data || !ok) return false;
+      }
+      return true;
+    }
+    case "lifeGain":
+    case "lifeLoss":
+      if (c.on !== event.type || (c.nth !== undefined && event.nth !== c.nth)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     default:
       return c.on === event.type && whoseMatches(g, c.whose, source.controllerId, event.playerId);
