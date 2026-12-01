@@ -619,7 +619,7 @@ type EffectBase =
   | { type: "biteAll"; source: number }
   /** « Put a +1/+1 counter on each Plant creature you control. » */
   /** `player` : « each creature target player controls » (Collective Effort) : numéro de la cible joueur. */
-  | { type: "counterAll"; filter: PermanentFilter; kind: string; count: number; player?: number }
+  | { type: "counterAll"; filter: PermanentFilter; kind: string; count: number; player?: number; other?: boolean }
   /** Seize the Day : « Untap target creature. » */
   | { type: "untapTarget"; target: number }
   /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */

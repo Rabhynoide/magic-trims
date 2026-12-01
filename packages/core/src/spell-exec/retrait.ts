@@ -357,7 +357,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
             ? owner
               ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)
               : []
-            : allMatching(effect.filter);
+            : allMatching(effect.filter).filter((c) => !(effect.other && c.instanceId === (ability?.sourceId ?? source.instanceId)));
       // Flame On! : « where X is … », lu maintenant.
       const nCounters = effect.type === "counterTarget" && effect.x ? amountOf(effect.x) : amountOf(effect.count);
       const got = list.filter((c) => addCounters(g, c, effect.kind, nCounters) > 0);

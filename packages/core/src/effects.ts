@@ -10,7 +10,7 @@
 import { parseStaticLine } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
-import { CARD_TYPES, CARD_TYPE_LIST, COLORS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
+import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { COPY_COLORS, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
@@ -1364,8 +1364,6 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       else last.persist = true;
     } else if ((m = new RegExp(`^(?:you )?draw ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "draw", who: "you", count: amount(m[1]!) });
-    } else if ((m = new RegExp(`^target player draws ${NUM} cards?$`, "i").exec(s))) {
-      result.effects.push({ type: "draw", who: { target: target({ label: "joueur", player: true }) }, count: amount(m[1]!) });
     } else if ((m = new RegExp(`^two target players each draw ${NUM} cards?$`, "i").exec(s))) {
       // Huddle Up : deux joueurs ciblés différents (115.3) piochent chacun.
       for (let i = 0; i < 2; i++) result.effects.push({ type: "draw", who: { target: target({ label: `joueur (${i + 1}/2)`, player: true }) }, count: amount(m[1]!) });
@@ -1762,22 +1760,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "damage", target: target(spec), amount: amount(m[1]!) });
       // Dread Presence : « ~ deals 2 damage to any target and you gain 2 life ».
       if (m[3]) result.effects.push({ type: "life", who: "you", amount: amount(m[3]) });
-    } else if ((m = new RegExp(`^you gain ${NUM} life$`, "i").exec(s))) {
-      result.effects.push({ type: "life", who: "you", amount: amount(m[1]!) });
     } else if ((m = new RegExp(`^(?:you )?lose ${NUM} life$`, "i").exec(s))) {
       const n = amount(m[1]!);
       result.effects.push({ type: "life", who: "you", amount: n === "X" ? "-X" : -(n as number) });
-    } else if ((m = new RegExp(`^each opponent loses ${NUM} life$`, "i").exec(s))) {
-      const n = amount(m[1]!);
-      result.effects.push({ type: "life", who: "opponents", amount: n === "X" ? "-X" : -(n as number) });
-    } else if ((m = new RegExp(`^target (player|opponent) (gains|loses) ${NUM} life$`, "i").exec(s))) {
-      const n = amount(m[3]!);
-      const t = target(playerTarget(m[1]!));
-      const loses = m[2]!.toLowerCase() === "loses";
-      result.effects.push({ type: "life", who: { target: t }, amount: loses ? (n === "X" ? "-X" : -(n as number)) : n });
-    } else if ((m = new RegExp(`^target player creates ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(s))) {
-      const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
-      result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2], who: { target: target({ label: "joueur", player: true }) } });
     } else if ((m = /^create a token that's a copy of target (.+?)(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[1]!) && (!m[2] || parseCopyExcept(m[2]) !== null)) {
       // Quantum Misalignment : « …, except it isn't legendary ».
       const filter = parsePermanentFilter(m[1]!)!;
@@ -1819,6 +1804,27 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const count = amount(m[1]!) as number;
       if (m[3]!.toLowerCase() === "each") result.effects.push({ type: "counterAll", filter, kind: m[2]!, count });
       else result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[2]!, count });
+    } else if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on (?:up to ${NUM} )?(other |another )?target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[5]!) && typeof amount(m[1]!) === "number") {
+      // « put a flying counter on target creature », « put three +1/+1 counters on up to one target creature », « put a +1/+1 counter on another target creature » :
+      // le nombre de cibles (« up to two target creatures »), « another / other » et les marqueurs de mot-clé se lisent ici, une seule fois.
+      const filter = parsePermanentFilter(m[5]!)!;
+      const upTo = /^put \S+ .+? counters? on up to /i.test(s);
+      const targetsCount = m[3] ? (amount(m[3]) as number) : 1;
+      if (typeof targetsCount !== "number" || Number.isNaN(targetsCount)) {
+        result.unknown.push(sentence);
+        continue;
+      }
+      for (let i = 0; i < targetsCount; i++) {
+        result.effects.push({
+          type: "counterTarget",
+          target: target({ label: permanentLabel(filter), permanent: filter, ...(upTo ? { upTo: true } : {}), ...(m[4] ? { another: true } : {}) }),
+          kind: m[2]!.toLowerCase(),
+          count: amount(m[1]!) as number,
+        });
+      }
+    } else if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on each (other )?(.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!) && typeof amount(m[1]!) === "number") {
+      // « put a +1/+1 counter on each other creature you control » (Cathars' Crusade) : la source ne reçoit rien.
+      result.effects.push({ type: "counterAll", filter: parsePermanentFilter(m[4]!)!, kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number, ...(m[3] ? { other: true } : {}) });
     } else if ((m = /^[Cc]reate (?:a|an|one) (\d+\/\d+) ([A-Z][a-z]+) creature token that's all colors$/.exec(s)) && parseToken(`${m[1]!} white ${m[2]!} creature token`)) {
       // Planewide Celebration : « Create a 2/2 Citizen creature token that's all colors. »
       result.effects.push({ type: "token", count: 1, token: { ...parseToken(`${m[1]!} white ${m[2]!} creature token`)!, allColors: true, colors: ["W", "U", "B", "R", "G"] }, tapped: false });
