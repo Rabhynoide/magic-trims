@@ -4355,7 +4355,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      card.cardChoice = { index, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "carte")} de ta main piochées ce tour (à payer en points de vie ou à remettre sur le dessus de ta bibliothèque)` };
+      card.cardChoice = { index, options, min: effect.count, max: effect.count, label: `Étape 1/2 : choisis ${plural(effect.count, "carte")} de ta main piochées ce tour (à l'étape 2, tu paieras des points de vie pour chacune que tu gardes ; les autres iront sur le dessus de ta bibliothèque)` };
       return true;
     }
     if (effect.type === "payLifeOrTop") {
@@ -4367,7 +4367,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      card.cardChoice = { index, options, min: 0, max, label: `Choisis les cartes que tu gardes en payant ${effect.life} points de vie chacune (les autres vont sur le dessus de ta bibliothèque)` };
+      card.cardChoice = { index, options, min: 0, max, label: `Étape 2/2 : parmi les cartes choisies, coche celles que tu gardes en payant ${effect.life} points de vie chacune (les autres vont sur le dessus de ta bibliothèque ; ne coche rien pour tout remettre)` };
       return true;
     }
     // Pyre of Heroes : une créature qui partage un type avec la sacrifiée, de valeur de mana +1.
