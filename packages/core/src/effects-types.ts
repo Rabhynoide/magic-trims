@@ -756,6 +756,10 @@ type EffectBase =
   | { type: "extraUpkeep" }
   /** Time Warp : « target player takes an extra turn after this one » (500.7). */
   | { type: "extraTurn"; who: Who }
+  /** Mindslaver : « you control target player during that player's next turn » (722) */
+  | { type: "controlPlayerTurn"; target: number }
+  /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */
+  | { type: "controlThenExtraTurn" }
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
   | { type: "extraPhases"; phases: ("combat" | "main")[]; during: "main" | "combat" | "any" }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */

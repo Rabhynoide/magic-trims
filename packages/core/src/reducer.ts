@@ -1,3 +1,4 @@
+import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { counterKey, counterLabel } from "./counters.js";
 import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
@@ -48,11 +49,21 @@ export type ActionResult =
 /** Erreur de validation d'une action ; son message est affiché au joueur. */
 export class ActionError extends Error {}
 
+/** Actions qui restent celles de leur auteur pendant un tour contrôlé : abandonner (le contrôleur ne peut pas faire abandonner le joueur contrôlé) et ses propres arrêts. */
+const PERSONAL_ACTIONS = new Set<GameAction["type"]>(["concede", "setPriorityStops"]);
+
 /**
  * Applique une action à la partie. Ne modifie jamais `state` : retourne un
  * nouvel état, ou une erreur si l'action est refusée.
  */
-export function applyAction(state: GameState, envelope: ActionEnvelope): ActionResult {
+export function applyAction(state: GameState, original: ActionEnvelope): ActionResult {
+  // 722 : pendant un tour contrôlé, le joueur contrôlé ne décide plus de rien ; son contrôleur agit pour lui quand c'est à lui de jouer.
+  const control = activeTurnControl(state);
+  if (control && original.actorId === control.controlledId && !PERSONAL_ACTIONS.has(original.action.type)) {
+    return { ok: false, error: `${state.players[control.controllerId]!.name} contrôle ton tour : c'est lui qui prend tes décisions.` };
+  }
+  const acting = control && original.actorId === control.controllerId && !PERSONAL_ACTIONS.has(original.action.type) ? controlledToAct(state) : null;
+  const envelope: ActionEnvelope = acting ? { ...original, actorId: acting } : original;
   // Règle 616.1 : la réponse du joueur concerné relance l'action qui lui a posé la question, avec sa réponse.
   if (envelope.action.type === "chooseReplacement") {
     const pending = state.replacementChoice;
@@ -7475,6 +7486,20 @@ function startTurn(g: GameState, playerId: PlayerId, extra = false): void {
   delete g.turn.resumeStep;
   delete g.turn.cleanupAgain;
   g.turn.planarDieRolls = 0;
+  // 722 : le contrôle d'un tour finit avec lui ; un nouvel effet prend le relais si le joueur qui commence son tour en subit un (le dernier résolu l'emporte).
+  delete g.turnControl;
+  const taken = (g.turnControlPending ?? []).filter((c) => c.controlledId === playerId);
+  if (g.turnControlPending) {
+    g.turnControlPending = g.turnControlPending.filter((c) => c.controlledId !== playerId);
+    if (g.turnControlPending.length === 0) delete g.turnControlPending;
+  }
+  const control = taken.reverse().find((c) => !g.players[c.controllerId]?.hasConceded);
+  if (control) {
+    g.turnControl = control;
+    // Emrakul, the Promised End : le tour supplémentaire suit le tour contrôlé (il n'est pas contrôlé, 500.7).
+    if (control.extraTurnAfter) (g.extraTurns ??= []).push(playerId);
+    log(g, null, `${g.players[control.controllerId]!.name} contrôle le tour de ${g.players[playerId]!.name} : il prend toutes ses décisions.`);
+  }
   delete g.turn.extraUpkeeps;
   delete g.turn.upkeeps;
   for (const p of Object.values(g.players)) p.landsPlayed = 0;

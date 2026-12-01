@@ -1841,6 +1841,11 @@ function PlayerArea(props: {
         )}
         {active && <span className="badge badge-turn">son tour · {STEP_LABELS[view.turn.step]}</span>}
         {priority && <span className="badge badge-priority">priorité</span>}
+        {view.turnControl?.controlledId === playerId && (
+          <span className="badge badge-warn" title="Un effet comme Mindslaver : le contrôleur prend toutes les décisions de ce joueur pendant ce tour, avec ses cartes et ses ressources.">
+            tour contrôlé par {view.players[view.turnControl.controllerId]?.name ?? "un joueur"}
+          </span>
+        )}
         <PlayerTags view={view} playerId={playerId} />
         {eliminated && <span className="badge badge-warn">éliminé ({eliminated})</span>}
         {view.monarch === playerId && !manual ? (

@@ -738,6 +738,10 @@ export interface GameState {
   id: string;
   /** Tours supplémentaires à venir (500.7) : le dernier créé a lieu en premier. */
   extraTurns?: PlayerId[];
+  /** Contrôle du tour d'un autre joueur (722, Mindslaver) : effets résolus, qui s'appliqueront au prochain tour du joueur contrôlé (le plus récent l'emporte). */
+  turnControlPending?: { controllerId: PlayerId; controlledId: PlayerId; extraTurnAfter?: boolean }[];
+  /** Le tour en cours est contrôlé : `controllerId` prend toutes les décisions de `controlledId` jusqu'au début du tour suivant. */
+  turnControl?: { controllerId: PlayerId; controlledId: PlayerId; extraTurnAfter?: boolean };
   /** Incrémenté à chaque action appliquée. */
   version: number;
   settings: GameSettings;

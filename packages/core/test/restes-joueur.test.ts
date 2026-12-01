@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction, handSizeDiscards } from "../src/reducer.js";
 import type { GameState } from "../src/types.js";
-import { fakeCard, newTestGame } from "./helpers.js";
+import { chooseBotAction } from "../src/bot.js";
+import { timeoutAction } from "../src/clock.js";
+import { viewFor } from "../src/view.js";
+import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
@@ -124,5 +127,118 @@ describe("Sacrifice par un joueur ciblé et quantités propres à chaque joueur"
     expect(hand("p1")).toBe(before.p1);
     expect(hand("p2")).toBe(before.p2 + 2);
     expect(hand("p3")).toBe(before.p3 + 1);
+  });
+});
+
+// Lot 9 : contrôler le tour d'un autre joueur (règle 722).
+describe("Contrôler le tour d'un autre joueur (Mindslaver, Worst Fears, Sorin Markov, Emrakul)", () => {
+  it("cartes réelles : Mindslaver, Worst Fears et Sorin Markov passent en « full »", () => {
+    const cartes: [string, string, string][] = [
+      ["Mindslaver", "Legendary Artifact", "{4}, {T}, Sacrifice Mindslaver: You control target player during that player's next turn. (You see all cards that player could see and make all decisions for them.)"],
+      ["Worst Fears", "Sorcery", "You control target player during that player's next turn. Exile Worst Fears. (You see all cards that player could see and make all decisions for them.)"],
+      ["Sorin Markov", "Legendary Planeswalker — Sorin", "+2: Sorin Markov deals 2 damage to any target and you gain 2 life.\n−3: Target opponent's life total becomes 10.\n−7: You control target player during that player's next turn."],
+    ];
+    for (const [name, typeLine, oracleText] of cartes) expect(cardSupport({ name, typeLine, oracleText } as never), name).toMatchObject({ level: "full", unknown: [] });
+  });
+
+  it("Emrakul, the Promised End : « gain control of target opponent » puis tour supplémentaire", () => {
+    const r = parseSpellEffects("When you cast this spell, you gain control of target opponent during that player's next turn. After that turn, that player takes an extra turn.", "Emrakul, the Promised End");
+    expect(r.unknown).toEqual([]);
+  });
+
+  it("un seul effet « controlPlayerTurn » vise un joueur, une seule cible", () => {
+    const r = parseSpellEffects("You control target player during that player's next turn.", "Carte test");
+    expect(r.unknown).toEqual([]);
+    expect(r.targets).toHaveLength(1);
+    expect(r.effects).toEqual([{ type: "controlPlayerTurn", target: 0 }]);
+  });
+
+  function controlled() {
+    let g = structuredClone(newTestGame(3, 5));
+    const spell = g.players.p1!.zones.hand[0]!;
+    const sid = g.cards[spell]!.cardId;
+    g.cardData[sid] = { ...oracle("Esclavage", "Sorcery", "You control target player during that player's next turn."), id: sid };
+    g = act(g, "p1", { type: "nextStep", to: "main1" });
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "player", id: "p2" }] });
+    for (let i = 0; i < 20 && g.cards[spell]!.zone === "stack"; i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    return g;
+  }
+
+  it("le contrôle ne commence qu'au prochain tour du joueur ciblé, et finit avec lui", () => {
+    let g = controlled();
+    expect(g.turnControlPending).toEqual([{ controllerId: "p1", controlledId: "p2" }]);
+    expect(g.turnControl).toBeUndefined();
+    g = endTurn(g, "p1");
+    expect(g.turn.activePlayerId).toBe("p2");
+    expect(g.turnControl).toEqual({ controllerId: "p1", controlledId: "p2" });
+    expect(g.turnControlPending).toBeUndefined();
+    // Le tour de p3 n'est pas contrôlé, ni le suivant de p2 : p1 passe le tour de p2 (et défausse à sa place au nettoyage).
+    g = act(g, "p1", { type: "passTurn" });
+    const excess = handSizeDiscards(g, "p2");
+    if (excess > 0) g = act(g, "p1", { type: "discardToHandSize", cardIds: g.players.p2!.zones.hand.slice(-excess) });
+    expect(g.turn.activePlayerId).toBe("p3");
+    expect(g.turnControl).toBeUndefined();
+  });
+
+  it("pendant le tour contrôlé : le joueur contrôlé ne décide plus, son contrôleur joue sa main", () => {
+    let g = controlled();
+    g = endTurn(g, "p1");
+    const hand = g.players.p2!.zones.hand;
+    const land = hand.find((id) => /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]!.typeLine));
+    const landId = land ?? hand[0]!;
+    if (!land) g.cardData[g.cards[landId]!.cardId] = { ...fakeCard("Forêt test", { typeLine: "Basic Land — Forest", manaCost: "" }), id: g.cards[landId]!.cardId };
+    // Le joueur contrôlé est refusé ; abandonner reste possible (le contrôleur ne peut pas le faire abandonner).
+    const own = applyAction(g, { actorId: "p2", action: { type: "nextStep", to: "main1" } });
+    expect(own.ok).toBe(false);
+    g = act(g, "p1", { type: "nextStep", to: "main1" });
+    expect(g.turn.step).toBe("main1");
+    g = act(g, "p1", { type: "playLand", cardId: landId });
+    expect(g.cards[landId]!.zone).toBe("battlefield");
+    expect(g.cards[landId]!.controllerId).toBe("p2");
+    expect(g.players.p1!.landsPlayed).toBe(0);
+    expect(g.players.p2!.landsPlayed).toBe(1);
+  });
+
+  it("le contrôleur voit la main du joueur contrôlé, les autres non, et le joueur contrôlé sait qui le contrôle", () => {
+    let g = controlled();
+    g = endTurn(g, "p1");
+    const hand2 = g.players.p2!.zones.hand;
+    const hand3 = g.players.p3!.zones.hand;
+    const vp1 = viewFor(g, "p1");
+    expect(vp1.turnControl).toMatchObject({ controllerId: "p1", controlledId: "p2", viewingAs: "p2" });
+    expect(vp1.viewerId).toBe("p2");
+    expect(vp1.players.p2!.zones.hand.every((c) => !c.hidden)).toBe(true);
+    expect(vp1.players.p3!.zones.hand.every((c) => c.hidden)).toBe(true);
+    expect(hand2.length).toBeGreaterThan(0);
+    expect(hand3.length).toBeGreaterThan(0);
+    // p3 ne voit toujours rien de la main de p2 ; p2 voit sa propre main et le bandeau.
+    expect(viewFor(g, "p3").players.p2!.zones.hand.every((c) => c.hidden)).toBe(true);
+    expect(viewFor(g, "p2").turnControl).toMatchObject({ controllerId: "p1", controlledId: "p2" });
+    expect(viewFor(g, "p2").viewerId).toBe("p2");
+  });
+
+  it("le chrono n'attend plus le joueur contrôlé mais son contrôleur, avec l'action du joueur contrôlé", () => {
+    let g = controlled();
+    g = endTurn(g, "p1");
+    expect(timeoutAction(g, "p2")).toBeNull();
+    expect(timeoutAction(g, "p1")).not.toBeNull();
+  });
+
+  it("un bot contrôlé ne joue plus ; un bot qui contrôle joue le tour à sa place", () => {
+    let g = controlled();
+    g = endTurn(g, "p1");
+    expect(chooseBotAction(g, "p2")).toBeNull();
+    const action = chooseBotAction(g, "p1");
+    expect(action).not.toBeNull();
+    // L'action choisie « pour p2 » est bien acceptée quand p1 la soumet.
+    expect(applyAction(g, { actorId: "p1", action: action! }).ok).toBe(true);
+  });
+
+  it("si le contrôleur a quitté la partie, le tour n'est plus contrôlé", () => {
+    let g = controlled();
+    g = endTurn(g, "p1");
+    g = structuredClone(g);
+    g.players.p1!.hasConceded = true;
+    expect(applyAction(g, { actorId: "p2", action: { type: "nextStep", to: "main1" } }).ok).toBe(true);
   });
 });

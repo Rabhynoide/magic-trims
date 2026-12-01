@@ -13,6 +13,7 @@ import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf } from "./modes.js";
 import { applyAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
+import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { attackTaxPerCreature, combatDuties, crewCost, crewPower, hasNoMaxHandSize } from "./statics.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
@@ -20,6 +21,21 @@ import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.
 
 /** La prochaine action du bot, ou `null` s'il n'a rien à faire pour l'instant. */
 export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | null {
+  // Tour contrôlé (722) : un bot contrôlé ne décide plus ; un bot qui contrôle joue le tour de l'autre (le moteur transmet l'action au joueur contrôlé).
+  const control = activeTurnControl(g);
+  if (control?.controlledId === botId) return null;
+  const own = botActionFor(g, botId);
+  if (own || control?.controllerId !== botId || !controlledToAct(g)) return own;
+  return botActionFor(g, control.controlledId);
+}
+
+/** L'action serait-elle acceptée ? Pour un joueur dont un autre contrôle le tour, c'est le contrôleur qui la soumet (722). */
+function accepted(g: GameState, playerId: PlayerId, action: GameAction): boolean {
+  const control = activeTurnControl(g);
+  return applyAction(g, { actorId: control?.controlledId === playerId ? control.controllerId : playerId, action }).ok;
+}
+
+function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   const me = g.players[botId];
   if (!me || me.hasConceded) return null;
 
@@ -157,7 +173,7 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     const sacrifice = trigger?.effects.effects.some((e) => e.type === "sacrifice");
     const x = trigger?.payMana && /\{X\}/i.test(trigger.payMana) ? (deciding.ability!.eventAmount ?? 0) : undefined;
     const yes: GameAction = { type: "decideOptional", cardId: deciding.instanceId, accept: true, ...(x !== undefined ? { x } : {}) };
-    if (!sacrifice && applyAction(g, { actorId: botId, action: yes }).ok) return yes;
+    if (!sacrifice && accepted(g, botId, yes)) return yes;
     return { type: "decideOptional", cardId: deciding.instanceId, accept: false };
   }
 
@@ -215,7 +231,7 @@ function crewAction(g: GameState, botId: PlayerId): GameAction | null {
     }
     if (power < needed) continue;
     const action: GameAction = { type: "activateAbility", cardId: vehicle.instanceId, index, crew };
-    if (applyAction(g, { actorId: botId, action }).ok) return action;
+    if (accepted(g, botId, action)) return action;
   }
   return null;
 }
@@ -223,7 +239,7 @@ function crewAction(g: GameState, botId: PlayerId): GameAction | null {
 /** Le premier coup accepté par le moteur parmi les candidats. */
 function firstValid(g: GameState, botId: PlayerId, candidates: GameAction[]): GameAction | null {
   for (const action of candidates) {
-    if (applyAction(g, { actorId: botId, action }).ok) return action;
+    if (accepted(g, botId, action)) return action;
   }
   return null;
 }

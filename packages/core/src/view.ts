@@ -4,6 +4,7 @@ export { withLayerScope };
 import { creatureStats } from "./combat.js";
 import { cardTypeLine, morphInfo, noLoseAtZeroLife } from "./statics.js";
 import { evaluateOutcome, type Outcome } from "./modes.js";
+import { activeTurnControl, controlledToAct } from "./clock.js";
 import { canSee, handSizeDiscards } from "./reducer.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -60,6 +61,8 @@ export interface GameView {
   id: string;
   version: number;
   viewerId: PlayerId;
+  /** Tour contrôlé par un autre joueur (722) ; `viewingAs` : le contrôleur voit la partie comme le joueur contrôlé (`viewerId` vaut alors ce joueur). */
+  turnControl?: { controllerId: PlayerId; controlledId: PlayerId; viewingAs?: PlayerId };
   settings: GameState["settings"];
   turnOrder: PlayerId[];
   teams: PlayerId[][];
@@ -99,7 +102,13 @@ export interface GameView {
  * vues d'un même état, les appeler dans un seul `withLayerScope(g, …)` les calcule une seule fois.
  */
 export function viewFor(g: GameState, viewerId: PlayerId): GameView {
-  return withLayerScope(g, () => buildView(g, viewerId));
+  // Tour contrôlé (722) : quand c'est à lui de jouer pour le joueur contrôlé, le contrôleur voit la partie de son point de vue
+  // (sa main, ses choix) ; le moteur transmet ses actions au joueur contrôlé. `controlledView` dit à l'interface de qui il s'agit.
+  const control = activeTurnControl(g);
+  const acting = control && viewerId === control.controllerId ? controlledToAct(g) : null;
+  const view = withLayerScope(g, () => buildView(g, acting ?? viewerId));
+  if (control) view.turnControl = { ...control, ...(acting ? { viewingAs: acting } : {}) };
+  return view;
 }
 
 function buildView(g: GameState, viewerId: PlayerId): GameView {
