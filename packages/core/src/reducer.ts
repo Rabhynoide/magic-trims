@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
@@ -2344,6 +2344,7 @@ export function moveCardTo(
     forgetEffectsOn(g, card.instanceId);
   }
   card.zone = to;
+  if (to === "graveyard" && from !== "graveyard") card.graveyardTurn = g.turn.number;
   if (to === "battlefield" && from !== "battlefield") {
     card.timestamp = nextTimestamp(g);
     card.baseControllerId = card.controllerId;
@@ -2355,6 +2356,8 @@ export function moveCardTo(
   if (to === "battlefield" && from !== "battlefield" && g.settings.enforceRules && !card.faceDown && entersTapped(g.cardData[card.cardId], card.faceIndex)) {
     card.tapped = !entersUntapped(g, card, options.untapChoice ?? false);
   }
+  // Spider-Woman : « Artifacts and creatures your opponents control enter tapped. »
+  if (to === "battlefield" && from !== "battlefield" && g.settings.enforceRules && !card.faceDown && entersTappedByOthers(g, card)) card.tapped = true;
 
   if (card.faceDown) {
     card.revealedTo = [card.controllerId];
@@ -2825,7 +2828,7 @@ function flushTriggers(g: GameState): boolean {
     for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard)) {
       const gy = g.cards[id]!;
       const text = g.cardData[gy.cardId]?.oracleText ?? "";
-      if (/from your graveyard to the battlefield/i.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+      if (/from your graveyard to the battlefield|if this card is in your graveyard/i.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
     }
     // « When you cast this spell » : le sort lui-même, sur la pile.
     if (event.type === "cast") {
@@ -3426,7 +3429,8 @@ export function dealDamage(g: GameState, sourceName: string, t: Target, raw: num
     else card.damage = (card.damage ?? 0) + amount;
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
   }
-  emit(g, { type: "damaged", cardId: card.instanceId, amount });
+  emit(g, { type: "damaged", cardId: card.instanceId, amount, first: card.lastDamagedTurn !== g.turn.number });
+  card.lastDamagedTurn = g.turn.number;
   log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${cardName(g, card)}.`);
   return amount;
 }
@@ -3579,6 +3583,11 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
       if (n < need.atLeast) continue;
     }
     if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
+    if (effect.ifTargetType) {
+      const was = card(effect.ifTargetType.target);
+      if (!was || !new RegExp(`\\b${effect.ifTargetType.type}\\b`, "i").test(g.cardData[was.cardId]?.typeLine ?? "")) continue;
+    }
+    if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
     if (effect.ifOpponentCast) {
       const wanted = effect.ifOpponentCast.colors;
@@ -6796,7 +6805,8 @@ function applyCombatHit(
       if (isCreature(g, target) && !target.damagedBy?.includes(source.instanceId)) (target.damagedBy ??= []).push(source.instanceId);
     }
     if (hasKeyword(g, source, "Deathtouch")) target.deathtouched = true;
-    emit(g, { type: "damaged", cardId: target.instanceId, amount: hit.amount });
+    emit(g, { type: "damaged", cardId: target.instanceId, amount: hit.amount, first: target.lastDamagedTurn !== g.turn.number });
+    target.lastDamagedTurn = g.turn.number;
     log(g, null, `${sourceName} inflige ${plural(hit.amount, "blessure")} à ${cardName(g, target)}.`);
   } else if (hit.player) {
     const sharers = lifeSharers(g, hit.player).filter((p) => !p.hasConceded);
@@ -7101,7 +7111,9 @@ function checkStateBasedActions(g: GameState): void {
 export function addCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
   if (n <= 0 || countersForbiddenOn(g, card)) return 0;
   if (card.zone === "battlefield") n = counterCount(g, card, kind, n);
-  card.counters[kind] = (card.counters[kind] ?? 0) + n;
+  const before = card.counters[kind] ?? 0;
+  card.counters[kind] = before + n;
+  if (card.zone === "battlefield") emit(g, { type: "countersPut", cardId: card.instanceId, kind, amount: n, before });
   return n;
 }
 

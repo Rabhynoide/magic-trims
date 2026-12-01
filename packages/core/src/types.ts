@@ -241,6 +241,10 @@ export interface CardInstance {
   deathtouched?: boolean;
   /** Les sources qui ont blessé cette créature ce tour-ci (Rot Wolf : « a creature dealt damage by ~ this turn dies »). */
   damagedBy?: CardInstanceId[];
+  /** Numéro du dernier tour où ce permanent a subi des blessures (Hercules : « for the first time each turn »). */
+  lastDamagedTurn?: number;
+  /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
+  graveyardTurn?: number;
   /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */
   blockRequirements?: { attackerId: CardInstanceId; turn: number }[];
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */

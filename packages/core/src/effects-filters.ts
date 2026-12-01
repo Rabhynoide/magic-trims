@@ -174,6 +174,11 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     filter.owner = "you";
     filter.controller = "notYou";
   }
+  if (/ defending player controls$/.test(t)) {
+    t = t.replace(/ defending player controls$/, "");
+    filter.controller = "notYou";
+    filter.defendingPlayer = true;
+  }
   const suffixes: [RegExp, PermanentFilter["controller"]][] = [
     [/ (an opponent controls|your opponents control|each opponent controls|you don't control)$/, "notYou"],
     [/ you control$/, "you"],
@@ -190,6 +195,20 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     if (mv[2] === "greater") filter.minManaValue = parseInt(mv[1]!, 10);
     else filter.maxManaValue = parseInt(mv[1]!, 10);
     t = t.slice(0, mv.index);
+  }
+  // Wave Goodbye : « creature without a +1/+1 counter on it » ; Damning Verdict : « creatures with no counters on them » ; « creature with a counter on it ».
+  const counterSuffix = / (?:without an? (\+1\/\+1|-1\/-1|[a-z]+) counter on (?:it|them)|with (no counters|an? counter|an? (\+1\/\+1|-1\/-1|[a-z]+) counter) on (?:it|them))$/.exec(t);
+  if (counterSuffix) {
+    if (counterSuffix[1]) filter.withoutCounter = counterSuffix[1];
+    else if (counterSuffix[3]) filter.withCounter = counterSuffix[3];
+    else filter.counters = counterSuffix[2] === "no counters" ? "none" : "any";
+    t = t.slice(0, counterSuffix.index);
+  }
+  // Raise the Palisade : « creatures that aren't of the chosen type ».
+  const ofChosen = / that (aren't|are) of the chosen type$/.exec(t);
+  if (ofChosen) {
+    filter.chosenType = ofChosen[1] === "are" ? "is" : "isNot";
+    t = t.slice(0, ofChosen.index);
   }
   // « creature without flying ».
   const withoutKw = / without (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|hexproof|indestructible)$/.exec(t);
@@ -253,6 +272,10 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   if (state) {
     filter.state = (state[1] === "attacking or blocking" ? "attackingOrBlocking" : state[1]) as PermanentFilter["state"];
     t = t.slice(state[0].length);
+  }
+  if (/^modified [a-z]/.test(t)) {
+    filter.modified = true;
+    t = t.slice("modified ".length);
   }
   if (/^legendary [a-z]/.test(t)) {
     filter.legendary = true;
@@ -333,7 +356,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";
-  if (f.controller === "notYou") label += " d'un adversaire";
+  if (f.controller === "notYou") label += f.defendingPlayer ? " du joueur attaqué" : " d'un adversaire";
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
   if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;

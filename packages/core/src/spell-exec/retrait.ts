@@ -2,7 +2,7 @@ import { addContinuousEffect } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
-import { addCounters, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { addCounters, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
@@ -439,7 +439,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (!self || self.zone !== "graveyard") break;
       const name = cardName(g, self);
       const faceDown = effect.faceChoice && !!ability?.faceDown;
-      const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId, faceDown });
+      const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId, faceDown, ...(effect.tapped ? { tapped: true } : {}) });
+      // Jocasta : arrive attaquante sans avoir été déclarée (pas de déclencheur « attacks »), contre le même joueur que les autres attaquants.
+      if (effect.attacking && back.zone === "battlefield" && g.combat) {
+        const defender = attackDefender(g, undefined, back.controllerId);
+        if (defender) g.combat.attackers[back.instanceId] = defender;
+      }
       log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient du cimetière sur le champ de bataille.`);
       if (back.zone === "battlefield") {
         noteObject(back.instanceId);

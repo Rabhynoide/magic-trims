@@ -6,8 +6,8 @@
  * artifact »… du texte Oracle moderne. Retire aussi le texte de rappel.
  */
 export function selfToTilde(oracleText: string, cardName: string): string {
-  // « Rhys the Exiled » s'appelle « Rhys » dans son texte, comme « Vito, Thorn of the Dusk Rose » s'appelle « Vito ».
-  const shortThe = /^([A-Z][A-Za-z']{2,}) the [A-Z]/.exec(cardName)?.[1];
+  // « Rhys the Exiled » s'appelle « Rhys » dans son texte (« Shang-Chi and the Ten Rings » : « Shang-Chi »), comme « Vito, Thorn of the Dusk Rose » s'appelle « Vito ».
+  const shortThe = /^([A-Z][A-Za-z'-]{2,}) (?:and )?the [A-Z]/.exec(cardName)?.[1];
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : [])].filter(Boolean);
   let text = oracleText.replace(/\([^)]*\)/g, "");
   for (const n of names) text = text.split(n).join("~");
@@ -205,4 +205,13 @@ export function keywordReminderLines(line: string): string[] | null {
 /** Le texte d'une carte, chaque mot-clé défini par son rappel remplacé par ce rappel (voir `keywordReminderLines`). */
 export function expandKeywordReminders(text: string): string {
   return text.split("\n").flatMap((l) => keywordReminderLines(l) ?? [l]).join("\n");
+}
+
+/**
+ * Mot de capacité (« Venom Blast — », « Cosmic Awareness — », « Landfall — ») : un simple mot d'ambiance, sans effet de jeu.
+ * Retire le préfixe quand ce qui suit est une capacité (déclencheur, statique ou effet), jamais « Revolt — » ni « Choose one — ».
+ */
+export function stripAbilityWord(line: string): string {
+  const m = /^\s*(?!Revolt\b)[A-Z][a-z']+(?: [A-Za-z']+)* — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Whenever)\b|~ )/.exec(line);
+  return m ? line.slice(m[0].length) : line;
 }

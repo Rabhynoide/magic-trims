@@ -5,7 +5,7 @@ import { parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
-import { cardTypeLine, grantedTo, installFilterHooks, isCreatureSubtype, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, grantedTo, installFilterHooks, isCreatureSubtype, isModified, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 
@@ -120,6 +120,12 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   if (filter.withKeyword && !hasKeyword(g, card, (filter.withKeyword.charAt(0).toUpperCase() + filter.withKeyword.slice(1)) as CombatKeyword)) return false;
   if (filter.withoutKeyword && hasKeyword(g, card, (filter.withoutKeyword.charAt(0).toUpperCase() + filter.withoutKeyword.slice(1)) as CombatKeyword)) return false;
   const st = stateOf(g, card);
+  const total = Object.values(card.counters).reduce((a, n) => a + Math.max(0, n), 0);
+  if (filter.counters === "none" && total > 0) return false;
+  if (filter.counters === "any" && total === 0) return false;
+  if (filter.withoutCounter && (card.counters[filter.withoutCounter] ?? 0) > 0) return false;
+  if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
+  if (filter.modified && !isModified(g, card)) return false;
   const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
   return permanentMatches(
     {
@@ -193,6 +199,11 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
       if (!perm?.crewedBy?.includes(card.instanceId)) return false;
     }
     if (spec.eventPlayer && card.controllerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
+    if (spec.permanent.defendingPlayer) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      if (!perm || g.combat?.attackers[perm.instanceId] !== card.controllerId) return false;
+    }
     if (spec.permanent.lesserPowerThanSource) {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
@@ -246,6 +257,12 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     const typeLine = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
     if (f.types.length > 0 && !f.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     if (f.maxManaValue !== undefined && (data?.manaValue ?? 0) > f.maxManaValue) return false;
+    if (f.putThisTurn && card.graveyardTurn !== g.turn.number) return false;
+    if (f.maxManaValueSelfPower) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      if (!perm || perm.zone !== "battlefield" || (data?.manaValue ?? 0) > creatureStats(g, perm).power) return false;
+    }
     if (f.legendary && !/\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     if (f.subtype && !typeLineHasCreatureType(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", f.subtype)) return false;
     return true;

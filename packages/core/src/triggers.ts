@@ -11,8 +11,8 @@
  */
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
-import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
-import { cardTypeLine, hasCreatureType, isCreatureSubtype, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
+import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
+import { cardTypeLine, hasCreatureType, isCreatureSubtype, isModified, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
@@ -109,7 +109,9 @@ export type TriggerEvent =
   | { type: "classLevel"; cardId: CardInstanceId; level: number }
   | { type: "crewed"; cardId: CardInstanceId; crewIds: CardInstanceId[]; first: boolean }
   /** Un permanent subit des blessures (Body of Knowledge). */
-  | { type: "damaged"; cardId: CardInstanceId; amount: number }
+  | { type: "damaged"; cardId: CardInstanceId; amount: number; /** Première fois ce tour (Hercules). */ first?: boolean }
+  /** Des marqueurs sont mis sur un permanent (122.6) : `before` = le nombre de marqueurs de ce genre avant (Shang-Chi : « the tenth +1/+1 counter »). */
+  | { type: "countersPut"; cardId: CardInstanceId; kind: string; amount: number; before: number }
   /** Une créature inflige des blessures de combat à un joueur. */
   | { type: "combatDamage"; cardId: CardInstanceId; controllerId: PlayerId; playerId: PlayerId; amount: number }
   /** Un permanent inflige des blessures hors combat à un joueur (Keen Sense : « deals damage to an opponent »). */
@@ -215,7 +217,7 @@ export type TriggerCondition =
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
   | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
-  | { on: "becomesBlocked" }
+  | { on: "becomesBlocked"; /** She-Hulk : « a Hero you control becomes blocked » (une autre créature que la source). */ whose?: Whose; subtype?: string }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
   /** `withoutKeyword` : Flanking, « by a creature without flanking ». */
   | { on: "becomesBlockedBy"; withoutKeyword?: string }
@@ -225,7 +227,7 @@ export type TriggerCondition =
    */
   /** `commander` : « Whenever you attack with your commander » (W'Kabi) : un de vos commandants fait partie des attaquants. */
   /** Prodigy's Prototype : `vehicles` — « Whenever one or more Vehicles you control attack » (au moins un Véhicule parmi les attaquants). */
-  | { on: "attack"; whose: Whose; defender?: "you"; min?: number; commander?: boolean; vehicles?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean }
+  | { on: "attack"; whose: Whose; defender?: "you"; min?: number; commander?: boolean; vehicles?: boolean; /** Akki Battle Squad : « one or more modified creatures you control attack » (au moins un attaquant modifié). */ modified?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean }
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */
@@ -278,9 +280,15 @@ export type TriggerCondition =
       types?: string[];
       /** Fynn : « a creature you control with deathtouch » (mot-clé en minuscules). */
       keyword?: string;
+      /** Jocasta : « your commander deals combat damage to a player ». */
+      commander?: boolean;
+      /** Araña : « a modified creature you control deals combat damage » (modifiée, 700.9). */
+      modified?: boolean;
     }
   /** « Whenever ~ is dealt damage ». */
-  | { on: "damaged" }
+  | { on: "damaged"; /** Hercules : « for the first time each turn ». */ first?: boolean }
+  /** Shang-Chi : « When the tenth +1/+1 counter is put on ~ » (`nth`) ; sans `nth` : à chaque pose de marqueurs. */
+  | { on: "countersPut"; kind: string; nth?: number }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
   | { on: "targeted" }
   /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
@@ -646,6 +654,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Black Bolt : « ~ becomes the target of a spell or ability an opponent controls ».
   if (/^~ becomes the target of a spell or ability an opponent controls$/i.test(t)) return { on: "targeted" };
   if (/^~ becomes blocked(?: by one or more creatures)?$/i.test(t)) return { on: "becomesBlocked" };
+  if ((m = /^an? (creature|[A-Z][a-z]+) you control becomes blocked$/.exec(t))) return { on: "becomesBlocked", whose: "you", ...(m[1] !== "creature" ? { subtype: m[1]! } : {}) };
   if (/^~ becomes blocked by an? (?:creature|[a-z]+ creature)$/i.test(t) && /by a creature$/i.test(t)) return { on: "becomesBlockedBy" };
   // Rot Wolf : « a creature dealt damage by ~ this turn dies ».
   if (/^a creature dealt damage by ~ this turn dies$/i.test(t)) return { on: "dies", self: false, others: true, whose: "any", damagedBySelf: true };
@@ -694,6 +703,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true };
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
   if (/^one or more vehicles you control attack$/i.test(t)) return { on: "attack", whose: "you", vehicles: true };
+  // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
+  if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
   if (/^you attack with your commander$/i.test(t)) return { on: "attack", whose: "you", commander: true };
   if ((m = /^(an opponent|a player) attacks you with (two|three|four|five) or more creatures$/i.exec(t))) {
     return { on: "attack", whose: whose(m[1]!)!, defender: "you", min: NUMBER_WORDS[m[2]!.toLowerCase()]! };
@@ -708,15 +719,23 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }) };
   }
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
+  if (/^~ is dealt damage for the first time each turn$/i.test(t)) return { on: "damaged", first: true };
+  if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {
+    return { on: "countersPut", kind: m[2]!.toLowerCase(), nth: ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"].indexOf(m[1]!.toLowerCase()) };
+  }
   if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
+  }
+  // Jocasta : « your commander deals combat damage to a player ».
+  if ((m = /^your commander deals combat damage to (a player|an opponent|one of your opponents)$/i.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "you", player: m[1] === "a player" ? "any" : "opponent", commander: true };
   }
   // Cosima (Omenkeel) : « a Vehicle you control deals combat damage to a player ».
   if ((m = /^a Vehicle you control deals combat damage to (a player|an opponent|one of your opponents)$/.exec(t))) {
     return { on: "combatDamage", self: false, creature: "you", player: m[1] === "a player" ? "any" : "opponent", types: ["vehicle"] };
   }
   // « ~ », « equipped creature », « a nontoken creature you control », « an artifact creature you control », « a creature token you control »…
-  if ((m = /^(~|equipped creature|enchanted creature|an? ((?:(?:nontoken|token|legendary|artifact) )*)creature( token)?( you control| an opponent controls)?(?: with (deathtouch|flying|trample|lifelink|infect|menace|first strike|double strike|haste|vigilance|reach))?) deals (combat )?damage to (a player|an opponent|one of your opponents|you)$/.exec(t))) {
+  if ((m = /^(~|equipped creature|enchanted creature|an? ((?:(?:nontoken|token|legendary|artifact|modified) )*)creature( token)?( you control| an opponent controls)?(?: with (deathtouch|flying|trample|lifelink|infect|menace|first strike|double strike|haste|vigilance|reach))?) deals? (combat )?damage to (a player|an opponent|one of your opponents|you)$/.exec(t))) {
     const who = m[1]!.replace(/ with [a-z ]+$/, "");
     const to = m[7]!.toLowerCase();
     const adj = (m[2] ?? "").trim().split(/\s+/);
@@ -734,6 +753,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(adj.includes("nontoken") ? { nontoken: true } : {}),
       ...(adj.includes("legendary") ? { legendary: true } : {}),
       ...(adj.includes("artifact") ? { types: ["artifact"] } : {}),
+      ...(adj.includes("modified") ? { modified: true } : {}),
     };
   }
   if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
@@ -978,7 +998,7 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Power Pack (capacité retardée) : « you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead. »
   if (/^you may cast that card without paying its mana cost(?:\. If that spell would be put into your graveyard, exile it instead)?\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
-  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, ""))) return null;
+  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 
@@ -1061,7 +1081,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Umbral Mantle : « Equipped creature has "{3}, {Q}: This creature gets +2/+2 until end of turn." » : une capacité de l'équipement, dont le coût dégage la créature équipée.
     const grantedQ = /^Equipped creature has "((?:\{[^}]+\}, )*\{Q\}(?:, \{[^}]+\})*: .+?)\.?"\.?(?: \(.*\))?$/.exec(raw.trim());
     if (grantedQ) return [`${grantedQ[1]!.replace(/\b[Tt]his creature\b/, "equipped creature")}.`];
-    const given = /^(Equipped creature .+?)(?: and|,) "((?:When|Whenever|At) (?:this creature|~) .+?)\.?"\.?$/.exec(raw.trim());
+    const given = /^(Equipped creature .+?)(?: and(?: has)?|,) "((?:When|Whenever|At) (?:this creature|~) .+?)\.?"\.?$/.exec(raw.trim());
     return given ? [`${given[1]!}.`, `${given[2]!.replace(/ (?:this creature|~)/, " equipped creature")}.`] : [raw];
   });
   const chosenLines = new Map<string, string>();
@@ -1092,8 +1112,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Mot de capacité (« Inspired — … », « Landfall — … ») : sans effet de jeu.
     // Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage would be dealt … ».
     // « Revolt — » reste : la lecture de Narnam Renegade (statics.ts) s'appuie dessus.
-    const abilityWord = /^\s*(?!Revolt\b)[A-Z][a-z']+(?: [A-Za-z']+)* — (?=(?:When|Whenever|At|If)\b|~ )/.exec(tilde);
-    if (abilityWord) tilde = tilde.slice(abilityWord[0].length);
+    tilde = stripAbilityWord(tilde);
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);
       continue;
@@ -1311,6 +1330,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Rings of Brighthearth : « if it isn't a mana ability » : les capacités de mana ne passent pas par la pile et n'émettent pas l'événement (605.3).
       const notMana = /^if it isn't a mana ability, (.+)$/i.exec(body);
       if (notMana && condition?.on === "activated") body = notMana[1]!;
+      // Jocasta : « if this card is in your graveyard, you may return it … » : la capacité fonctionne depuis le cimetière (fromGraveyard).
+      const inGraveyard = /^if ~ is in your graveyard, (.+)$/i.exec(body);
+      if (inGraveyard) body = inGraveyard[1]!;
       // Aerial Surveyor : « if defending player controls more lands than you ».
       const defenderLands = /^if defending player controls more lands than you, (.+)$/i.exec(body);
       if (defenderLands && condition?.on === "combat") {
@@ -1655,6 +1677,10 @@ export function conditionMatches(
       return c.anyCreature ? true : event.cardId === source.instanceId;
     case "blocked":
       if (c.on === "combat") return !!c.orBecomesBlocked && event.cardId === source.instanceId;
+      if (c.on === "becomesBlocked" && c.whose) {
+        const attacker = g.cards[event.cardId];
+        return !!attacker && whoseMatches(g, c.whose, source.controllerId, attacker.controllerId) && (!c.subtype || hasCreatureType(g, attacker, c.subtype));
+      }
       return c.on === "becomesBlocked" && event.cardId === source.instanceId;
     case "blockedBy": {
       if (c.on !== "becomesBlockedBy" || event.cardId !== source.instanceId) return false;
@@ -1667,6 +1693,7 @@ export function conditionMatches(
     case "attackDeclared": {
       if (c.on !== "attack" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (c.commander && !Object.keys(event.attackers).some((id) => g.cards[id]?.isCommander && g.cards[id]!.ownerId === source.controllerId)) return false;
+      if (c.modified && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && isModified(g, g.cards[id]!))) return false;
       if (c.vehicles && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && /\bVehicle\b/.test((g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))) return false;
       if (c.alone) {
         const ids = Object.keys(event.attackers);
@@ -1714,7 +1741,9 @@ export function conditionMatches(
     case "crewed":
       return c.on === "crewed" && event.cardId === source.instanceId && (!c.first || event.first);
     case "damaged":
-      return c.on === "damaged" && event.cardId === source.instanceId;
+      return c.on === "damaged" && event.cardId === source.instanceId && (!c.first || !!event.first);
+    case "countersPut":
+      return c.on === "countersPut" && event.cardId === source.instanceId && event.kind === c.kind && (c.nth === undefined || (event.before < c.nth && event.before + event.amount >= c.nth));
     case "unattached":
       return c.on === "unattached" && event.cardId === source.instanceId;
     case "combatDamage":
@@ -1726,6 +1755,11 @@ export function conditionMatches(
       if (c.keyword) {
         const dealer = g.cards[event.cardId];
         if (!dealer || !hasKeyword(g, dealer, c.keyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
+      }
+      if (c.commander && !g.cards[event.cardId]?.isCommander) return false;
+      if (c.modified) {
+        const dealer = g.cards[event.cardId];
+        if (!dealer || !isModified(g, dealer)) return false;
       }
       if (c.token || c.nontoken || c.legendary || c.types) {
         const dealer = g.cards[event.cardId];
