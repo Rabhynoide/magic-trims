@@ -121,8 +121,8 @@ describe("Fynn v2 : combat, bonus et statiques", () => {
     [g, walker] = put(g, "p2", fakeCard("Arpenteur", { typeLine: "Legendary Planeswalker — Test", loyalty: "6" }));
     [g, mine] = put(g, "p1", fakeCard("Mon arpenteur", { typeLine: "Legendary Planeswalker — Autre", loyalty: "6" }));
     g = structuredClone(g);
-    g.cards[walker]!.counters["loyauté"] = 6;
-    g.cards[mine]!.counters["loyauté"] = 6;
+    g.cards[walker]!.counters["loyalty"] = 6;
+    g.cards[mine]!.counters["loyalty"] = 6;
     const life = g.players.p2!.life;
     g = toAttackers(g);
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: beast, defender: "p2" }] });
@@ -130,8 +130,8 @@ describe("Fynn v2 : combat, bonus et statiques", () => {
     g = resolveAll(g);
     expect(g.players.p2!.life).toBe(life - 4);
     // Une seule cible légale (le planeswalker de Bruno, pas celui d'Alice) : choisie d'office ; 4 blessures, 4 marqueurs de loyauté en moins.
-    expect(g.cards[walker]!.counters["loyauté"]).toBe(2);
-    expect(g.cards[mine]!.counters["loyauté"]).toBe(6);
+    expect(g.cards[walker]!.counters["loyalty"]).toBe(2);
+    expect(g.cards[mine]!.counters["loyalty"]).toBe(6);
   });
 
   it("Questing Beast : sans lui, la prévention s'applique toujours", () => {

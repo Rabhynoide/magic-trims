@@ -212,6 +212,6 @@ function Attachment(props: { view: GameView; card: CardView; host: CardView } & 
 function counterBadge(kind: string, n: number): { label: string; tone: string } {
   if (kind === "+1/+1") return { label: `+${n}`, tone: "plus" };
   if (kind === "-1/-1") return { label: `−${n}`, tone: "minus" };
-  if (kind === "loyalty" || kind === "loyauté") return { label: `◆${n}`, tone: "loyalty" };
+  if (kind === "loyalty") return { label: `◆${n}`, tone: "loyalty" };
   return { label: `${n} ${counterLabel(kind)}`, tone: "" };
 }

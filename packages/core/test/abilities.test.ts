@@ -137,10 +137,10 @@ describe("Capacités activées", () => {
     let ob: string, victim: string;
     [g, ob] = put(g, "p1", real("Ob Nixilis, the Hate-Twisted"));
     [g, victim] = put(g, "p2", bear());
-    expect(g.cards[ob]!.counters["loyauté"]).toBe(5);
+    expect(g.cards[ob]!.counters["loyalty"]).toBe(5);
     const hand = g.players.p2!.zones.hand.length;
     g = act(g, "p1", { type: "activateAbility", cardId: ob, index: 0, targets: [{ kind: "card", id: victim }] });
-    expect(g.cards[ob]!.counters["loyauté"]).toBe(3);
+    expect(g.cards[ob]!.counters["loyalty"]).toBe(3);
     g = resolveAll(g);
     expect(g.cards[victim]!.zone).toBe("graveyard");
     // Les deux cartes piochées déclenchent aussi Ob Nixilis (1 blessure par carte).
@@ -657,7 +657,7 @@ describe("Fenêtre de choix : cimetière, bibliothèque, main révélée, saga",
     g = mana(g, "p1", "BBB");
     g = act(g, "p1", { type: "castSpell", cardId: saga });
     g = resolveAll(g);
-    expect(g.cards[saga]!.counters["savoir"]).toBe(1);
+    expect(g.cards[saga]!.counters["lore"]).toBe(1);
     const ability = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
     expect(ability.cardChoice!.options).toEqual([victim]);
     expect(g.cards[victim]!.revealedTo).toContain("p1");
@@ -669,7 +669,7 @@ describe("Fenêtre de choix : cimetière, bibliothèque, main révélée, saga",
     g = resolveAll(g);
     if (g.turn.step !== "main1") g = act(g, "p1", { type: "nextStep", to: "main1" });
     g = resolveAll(g);
-    expect(g.cards[saga]!.counters["savoir"]).toBe(2);
+    expect(g.cards[saga]!.counters["lore"]).toBe(2);
     const search = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
     expect(search.cardChoice!.options.length).toBeGreaterThan(10);
     g = act(g, "p1", { type: "chooseCards", cardId: search.instanceId, cardIds: [search.cardChoice!.options[3]!] });

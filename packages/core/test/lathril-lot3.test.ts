@@ -169,7 +169,7 @@ describe("Lathril : lot 3 (reste du deck)", () => {
     let g = toMain(newTestGame(2));
     let tyvar: string;
     [g, tyvar] = put(g, "p1", real("Tyvar, Jubilant Brawler"));
-    g.cards[tyvar]!.counters["loyauté"] = 4;
+    g.cards[tyvar]!.counters["loyalty"] = 4;
     let ids: string[];
     [g, ids] = library(g, "p1", [creature("Petite", 2), creature("Grosse", 5), fakeCard("Rituel", { typeLine: "Sorcery" })]);
     g = act(g, "p1", { type: "activateAbility", cardId: tyvar, index: 1 });

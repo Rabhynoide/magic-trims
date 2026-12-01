@@ -120,9 +120,9 @@ describe("Dessus de la bibliothèque et sorts gratuits depuis l'exil : en partie
     const top = stackLibrary(g, "p1", [legendary("Héros", 3), plain("Soldat", 2), land("Forêt"), legendary("Reine", 5)]);
     let dihada: string;
     [g, dihada] = put(g, "p1", real("Dihada, Binder of Wills"));
-    expect(g.cards[dihada]!.counters["loyauté"]).toBe(5);
+    expect(g.cards[dihada]!.counters["loyalty"]).toBe(5);
     g = act(g, "p1", { type: "activateAbility", cardId: dihada, index: 1 });
-    expect(g.cards[dihada]!.counters["loyauté"]).toBe(2);
+    expect(g.cards[dihada]!.counters["loyalty"]).toBe(2);
     g = resolveAll(g);
     const choice = choosing(g)!;
     // Seules les légendaires se choisissent, autant qu'on veut ; tout le monde les voit.

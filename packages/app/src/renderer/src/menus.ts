@@ -174,16 +174,16 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       },
       {
         label: "Ajouter un marqueur loyauté",
-        onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: "loyauté", delta: 1 }),
+        onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: "loyalty", delta: 1 }),
       },
       {
         label: "Retirer un marqueur loyauté",
-        disabled: !card.counters["loyauté"],
-        onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: "loyauté", delta: -1 }),
+        disabled: !card.counters["loyalty"],
+        onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: "loyalty", delta: -1 }),
       },
       { label: "Autre marqueur…", onClick: () => void askCounter(id) },
       ...Object.keys(card.counters)
-        .filter((k) => k !== "+1/+1" && k !== "loyauté")
+        .filter((k) => k !== "+1/+1" && k !== "loyalty")
         .map((k) => ({
           label: `Retirer un marqueur ${counterLabel(k)}`,
           onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: k, delta: -1 }),

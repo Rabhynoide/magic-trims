@@ -13,7 +13,7 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
   return r.state;
 }
 
-// Un marqueur n'a qu'une clé, quelle que soit la façon de le nommer (texte Oracle, saisie en français, ancien nom).
+// Un marqueur n'a qu'une clé (le nom anglais), quelle que soit la façon de le nommer (texte Oracle, saisie en français).
 describe("Noms des marqueurs (counters.ts)", () => {
   it.each([
     ["stun", "stun"],
@@ -28,13 +28,13 @@ describe("Noms des marqueurs (counters.ts)", () => {
     ["charge", "charge"],
     ["flying", "flying"],
     ["+1/+1", "+1/+1"],
-    // Stockés en français depuis toujours (parties sauvegardées, interface, tests) : la clé ne change pas.
-    ["loyalty", "loyauté"],
-    ["loyauté", "loyauté"],
-    ["lore", "savoir"],
-    ["savoir", "savoir"],
-    ["age", "âge"],
-    ["âge", "âge"],
+    // Plus aucun marqueur n'est stocké en français : « loyauté », « savoir » et « âge » ne sont que des libellés.
+    ["loyalty", "loyalty"],
+    ["loyauté", "loyalty"],
+    ["lore", "lore"],
+    ["savoir", "lore"],
+    ["age", "age"],
+    ["âge", "age"],
   ])("« %s » → clé « %s »", (word, key) => {
     expect(counterKey(word)).toBe(key);
   });
@@ -44,7 +44,9 @@ describe("Noms des marqueurs (counters.ts)", () => {
     expect(counterLabel("shield")).toBe("bouclier");
     expect(counterLabel("time")).toBe("temps");
     expect(counterLabel("charge")).toBe("charge");
-    expect(counterLabel("loyauté")).toBe("loyauté");
+    expect(counterLabel("loyalty")).toBe("loyauté");
+    expect(counterLabel("lore")).toBe("savoir");
+    expect(counterLabel("age")).toBe("âge");
     expect(counterLabel("flying")).toBe("flying");
   });
 

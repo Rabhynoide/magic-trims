@@ -114,7 +114,7 @@ describe("Kotori : devenir créature (#69)", () => {
     let tez: string, rock: string;
     [g, tez] = place(g, real("Tezzeret, Betrayer of Flesh"), "battlefield");
     [g, rock] = place(g, ROCK, "battlefield");
-    g.cards[tez]!.counters["loyauté"] = 4;
+    g.cards[tez]!.counters["loyalty"] = 4;
     g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: tez, index: abilityIndex(g, tez, "becomes"), targets: [{ kind: "card", id: rock }] }));
     expect(creatureStats(g, g.cards[rock]!)).toEqual({ power: 4, toughness: 4 });
     g = endTurn(g, "p1");
