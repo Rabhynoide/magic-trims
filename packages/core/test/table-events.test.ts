@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { tableEventFromLog } from "../src/table-events.js";
+
+describe("Événements publics de la table", () => {
+  it("pile ou face", () => {
+    expect(tableEventFromLog("Alice tire à pile ou face et gagne.")).toMatchObject({ kind: "coin", won: true });
+    expect(tableEventFromLog("Bob tire à pile ou face et perd.")).toMatchObject({ kind: "coin", won: false });
+    expect(tableEventFromLog("Alice lance une pièce pour Frenetic Efreet : perdu.")).toMatchObject({ kind: "coin", won: false });
+  });
+  it("dé", () => {
+    expect(tableEventFromLog("Alice lance un d20 : 13.")).toMatchObject({ kind: "die", sides: 20, value: 13 });
+  });
+  it("vote", () => {
+    expect(tableEventFromLog("Résultat du vote : sprout 2, harvest 1.")).toMatchObject({ kind: "vote", text: "Vote : sprout 2, harvest 1" });
+  });
+  it("le reste du journal est ignoré", () => {
+    expect(tableEventFromLog("Alice pioche une carte.")).toBeNull();
+  });
+});

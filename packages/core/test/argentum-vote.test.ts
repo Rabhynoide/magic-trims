@@ -27,7 +27,12 @@ describe("Vote (lot 3 argentum)", () => {
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: orchard }));
     // Les votants, en partant du contrôleur.
     expect(g.cards[pending(g)!]!.cardChoice!.playerId).toBe("p1");
-    g = vote(g, ["sprout", "harvest", "sprout"]);
+    expect(g.cards[pending(g)!]!.cardChoice!.kind).toBe("vote");
+    expect(g.cards[pending(g)!]!.cardChoice!.votes).toEqual([]);
+    // Le deuxième votant voit déjà le vote du premier (les votes sont publics).
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g)!, cardIds: ["choix:sprout"] });
+    expect(g.cards[pending(g)!]!.cardChoice!.votes).toEqual([{ name: g.players.p1!.name, option: "sprout" }]);
+    g = vote(g, ["harvest", "sprout"]);
     expect(g.cards[orchard]!.counters["+1/+1"]).toBe(4);
     expect(g.players.p1!.life).toBe(43);
     expect(g.log.some((l) => /Résultat du vote : sprout 2, harvest 1/.test(l.message))).toBe(true);

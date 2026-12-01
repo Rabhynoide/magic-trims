@@ -27,10 +27,14 @@ describe("Deux tas (lot 3 argentum)", () => {
     g = answer(g, ["joueur:p3"]);
     // p3 sépare : deux cartes dans le premier tas.
     expect(g.cards[pending(g)!]!.cardChoice!.playerId).toBe("p3");
+    // L'interface sépare les cartes en deux colonnes.
+    expect(g.cards[pending(g)!]!.cardChoice!.kind).toBe("pilesSplit");
     g = answer(g, top.slice(0, 2));
-    // Le lanceur prend le second tas (trois cartes).
+    // Le lanceur prend le second tas (trois cartes) ; les deux tas sont visibles en colonnes.
     const pick = g.cards[pending(g)!]!.cardChoice!;
     expect(pick.playerId).toBe("p1");
+    expect(pick.kind).toBe("pilesPick");
+    expect(pick.piles).toEqual([top.slice(0, 2), top.slice(2)]);
     g = resolveAll(answer(g, [pick.options[1]!]));
     for (const id of top.slice(2)) expect(g.cards[id]!.zone).toBe("hand");
     for (const id of top.slice(0, 2)) expect(g.cards[id]!.zone).toBe("graveyard");

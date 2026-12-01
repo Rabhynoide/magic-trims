@@ -6,6 +6,9 @@ import {
   MANA_TYPES,
   RESPONSE_STEPS,
   STEP_LABELS,
+  dungeonRooms,
+  tableEventFromLog,
+  type TableEvent,
   abilitiesOf,
   isLegalTarget,
   modesMax,
@@ -516,6 +519,8 @@ function CardPicker(props: {
   players?: { id: string; label: string }[];
   /** Cartes regardées mais non choisissables (affichées grisées à côté des options). */
   shown?: VisibleCardView[];
+  /** La carte (sort ou capacité) qui pose la question, montrée en tête. */
+  sourceCard?: VisibleCardView;
   min: number;
   max: number;
   onConfirm: (ids: string[]) => void;
@@ -529,8 +534,15 @@ function CardPicker(props: {
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : max === 1 ? [id] : p.length < max ? [...p, id] : p));
   const ok = picked.length >= min && picked.length <= max;
   return (
-    <Modal title={props.title} onClose={props.onCancel ?? (() => {})} wide>
-      <p className="hint">{props.hint}</p>
+    <Modal title={props.title} onClose={props.onCancel ?? (() => {})} wide peek>
+      {props.sourceCard ? (
+        <div className="choice-source">
+          <Card view={view} card={props.sourceCard} size="small" />
+          <p className="hint">{props.hint}</p>
+        </div>
+      ) : (
+        <p className="hint">{props.hint}</p>
+      )}
       <div className="zone-grid">
         {options.map((c) => (
           <Card key={c.instanceId} view={view} card={c} size="medium" selected={picked.includes(c.instanceId)} onSelect={() => toggle(c.instanceId)} />
@@ -582,7 +594,7 @@ function CardChoicePanel(props: { view: GameView }) {
   // Oui / non (Ad Nauseam : répéter ?) : l'unique option est le sort ; la choisir répond « oui ».
   if (choice.confirm) {
     return (
-      <Modal title={name} onClose={() => {}}>
+      <Modal title={name} onClose={() => {}} peek>
         <p className="hint">{choice.label}</p>
         <div className="row">
           <button className="primary" onClick={() => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: [waiting.instanceId!] })}>
@@ -596,6 +608,15 @@ function CardChoicePanel(props: { view: GameView }) {
   const cards = visibleCards(view);
   const options = choice.options.map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
   const shown = (choice.shown ?? []).map((id) => cards.get(id)).filter((c): c is VisibleCardView => Boolean(c));
+  const respond = (ids: string[]) => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: ids });
+  if (choice.kind === "pilesSplit") return <PilesSplitChoice view={view} title={name} hint={choice.label} cards={options} source={waiting} onConfirm={respond} />;
+  if (choice.kind === "pilesPick") return <PilesPickChoice view={view} title={name} hint={choice.label} choice={choice} cards={cards} source={waiting} onPick={(i) => respond([choice.options[i]!])} />;
+  if (choice.kind === "venture") return <VentureChoice view={view} title={name} hint={choice.label} choice={choice} source={waiting} playerId={chooser} onPick={(id) => respond([id])} />;
+  if (choice.kind === "vote") return <VoteChoice title={name} hint={choice.label} choice={choice} source={waiting} view={view} onVote={(id) => respond([id])} />;
+  // Des permanents du champ de bataille : on les choisit en cliquant dessus, la table reste visible.
+  if (options.length === choice.options.length && options.length > 0 && shown.length === 0 && options.every((c) => c.zone === "battlefield")) {
+    return <BoardChoice key={`${waiting.instanceId}:${choice.index}`} view={view} title={name} hint={choice.label} options={options} min={choice.min} max={choice.max} source={waiting} onConfirm={respond} />;
+  }
   // Prolifération : les joueurs qui ont des marqueurs se choisissent dans la même fenêtre.
   const players = [
     ...choice.options
@@ -619,10 +640,217 @@ function CardChoicePanel(props: { view: GameView }) {
       players={players}
       options={options}
       shown={shown}
+      sourceCard={waiting}
       min={choice.min}
       max={choice.max}
-      onConfirm={(ids) => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: ids })}
+      onConfirm={respond}
     />
+  );
+}
+
+/** Permanents à choisir sur la table : bandeau, cartes entourées, et la fenêtre de liste en secours. */
+function BoardChoice(props: { view: GameView; title: string; hint: string; options: VisibleCardView[]; min: number; max: number; source: VisibleCardView; onConfirm: (ids: string[]) => void }) {
+  const { view, options, min, max } = props;
+  const { boardPick } = useUi();
+  const [asList, setAsList] = useState(false);
+  const ids = options.map((c) => c.instanceId!).join(",");
+  useEffect(() => {
+    if (asList) return;
+    ui.startBoardPick(ids.split(","), min, max);
+    return () => ui.clearBoardPick();
+  }, [ids, min, max, asList]);
+  if (asList) {
+    return <CardPicker view={view} title={props.title} hint={`${props.hint}.`} options={options} sourceCard={props.source} min={min} max={max} onConfirm={props.onConfirm} />;
+  }
+  const picked = boardPick?.picked ?? [];
+  const ok = picked.length >= min && picked.length <= max;
+  return (
+    <div className="targeting-banner" role="status">
+      <span>
+        <strong>{props.title}</strong> : {props.hint}. Clique sur les cartes entourées ({picked.length}/{min === max ? max : `${min}–${max}`}).
+      </span>
+      <button className="primary" disabled={!ok} onClick={() => props.onConfirm(picked)}>
+        Valider
+      </button>
+      <button onClick={() => setAsList(true)}>Voir la liste</button>
+    </div>
+  );
+}
+
+/** Deux tas (Fact or Fiction) : on répartit les cartes révélées entre deux colonnes. */
+function PilesSplitChoice(props: { view: GameView; title: string; hint: string; cards: VisibleCardView[]; source: VisibleCardView; onConfirm: (ids: string[]) => void }) {
+  const { view, cards } = props;
+  const [second, setSecond] = useState<string[]>([]);
+  const pile = (n: 1 | 2) => cards.filter((c) => second.includes(c.instanceId!) === (n === 2));
+  const move = (id: string) => setSecond((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  return (
+    <Modal title={props.title} onClose={() => {}} wide peek>
+      <div className="choice-source">
+        <Card view={view} card={props.source} size="small" />
+        <p className="hint">{props.hint}. Clique une carte pour la passer dans l'autre tas.</p>
+      </div>
+      <div className="piles">
+        {([1, 2] as const).map((n) => (
+          <div key={n} className="pile">
+            <h4>
+              Tas {n} ({pile(n).length})
+            </h4>
+            <div className="zone-grid">
+              {pile(n).map((c) => (
+                <Card key={c.instanceId} view={view} card={c} size="medium" onSelect={() => move(c.instanceId!)} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="row">
+        <button className="primary" onClick={() => props.onConfirm(pile(1).map((c) => c.instanceId!))}>
+          Valider le partage
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Choix d'un des deux tas : les cartes de chaque tas sont visibles, un clic sur le tas répond. */
+function PilesPickChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; cards: Map<string, VisibleCardView>; source: VisibleCardView; onPick: (index: number) => void }) {
+  const { view } = props;
+  return (
+    <Modal title={props.title} onClose={() => {}} wide peek>
+      <div className="choice-source">
+        <Card view={view} card={props.source} size="small" />
+        <p className="hint">{props.hint}. Clique sur le tas voulu.</p>
+      </div>
+      <div className="piles">
+        {(props.choice.piles ?? []).map((ids, i) => (
+          <button key={i} className="pile pick" onClick={() => props.onPick(i)}>
+            <h4>
+              Tas {i + 1} ({ids.length})
+            </h4>
+            <div className="zone-grid">
+              {ids
+                .map((id) => props.cards.get(id))
+                .filter((c): c is VisibleCardView => Boolean(c))
+                .map((c) => (
+                  <Card key={c.instanceId} view={view} card={c} size="medium" />
+                ))}
+            </div>
+          </button>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+/** Carte d'un donjon (309) : ses salles, la salle du marqueur d'aventure et, au choix, les salles atteignables. */
+function DungeonMap(props: { name: string; here?: string; selectable?: string[]; selected?: string | null; onSelect?: (room: string) => void }) {
+  const rooms = dungeonRooms(props.name);
+  return (
+    <div className="dungeon-map">
+      {rooms.map((r) => {
+        const next = props.selectable?.includes(r.name);
+        return (
+          <button
+            key={r.name}
+            disabled={!next}
+            className={`dungeon-room ${props.here === r.name ? "here" : ""} ${next ? "next" : ""} ${props.selected === r.name ? "on" : ""}`}
+            onClick={() => next && props.onSelect?.(r.name)}
+          >
+            <strong>{r.name}</strong>
+            {props.here === r.name && " (marqueur ici)"}
+            <small>{r.effect}</small>
+            {r.leadsTo.length > 0 && <small>Mène à : {r.leadsTo.join(", ")}</small>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Pastille de donjon d'un joueur ; un clic ouvre la carte du donjon (salles et salle courante). */
+function DungeonBadge(props: { player: PlayerView }) {
+  const p = props.player;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        className="badge link"
+        onClick={() => setOpen(true)}
+        title={`${p.dungeon ? `Donjon : ${p.dungeon.name}, salle « ${p.dungeon.room} »` : "Aucun donjon en cours"}${p.completedDungeons?.length ? ` ; terminés : ${p.completedDungeons.join(", ")}` : ""}. Clique pour voir la carte.`}
+      >
+        donjon{p.dungeon ? ` : ${p.dungeon.room}` : ""}{p.completedDungeons?.length ? ` (${p.completedDungeons.length} terminé${p.completedDungeons.length > 1 ? "s" : ""})` : ""}
+      </button>
+      {open && (
+        <Modal title={p.dungeon ? `${p.name} : ${p.dungeon.name}` : `Donjons de ${p.name}`} onClose={() => setOpen(false)}>
+          {p.dungeon ? <DungeonMap name={p.dungeon.name} here={p.dungeon.room} /> : <p className="hint">Aucun donjon en cours.</p>}
+          {p.completedDungeons?.length ? <p className="hint">Terminés : {p.completedDungeons.join(", ")}.</p> : null}
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/** S'aventurer (701.49) : choix du donjon (ses salles) ou de la salle suivante (sur la carte du donjon). */
+function VentureChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; source: VisibleCardView; playerId: string; onPick: (optionId: string) => void }) {
+  const { choice } = props;
+  const word = (id: string) => id.slice("choix:".length);
+  const current = props.view.players[props.playerId]?.dungeon;
+  const [picked, setPicked] = useState<string | null>(null);
+  const rooms = Boolean(current) && choice.options.every((o) => dungeonRooms(current!.name).some((r) => r.name === word(o)));
+  return (
+    <Modal title={props.title} onClose={() => {}} wide peek>
+      <div className="choice-source">
+        <Card view={props.view} card={props.source} size="small" />
+        <p className="hint">{props.hint}</p>
+      </div>
+      {rooms ? (
+        <DungeonMap name={current!.name} here={current!.room} selectable={choice.options.map(word)} selected={picked} onSelect={setPicked} />
+      ) : (
+        <div className="piles">
+          {choice.options.map((o) => (
+            <button key={o} className={`pile pick ${picked === word(o) ? "on" : ""}`} onClick={() => setPicked(word(o))}>
+              <h4>{word(o)}</h4>
+              <DungeonMap name={word(o)} />
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row">
+        <button className="primary" disabled={!picked} onClick={() => picked && props.onPick(`choix:${picked}`)}>
+          {picked ? `S'aventurer : ${picked}` : "Choisis une option"}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Vote (701.38) : le décompte des votes déjà exprimés est public. */
+function VoteChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; source: VisibleCardView; onVote: (optionId: string) => void }) {
+  const { choice } = props;
+  const votes = choice.votes ?? [];
+  const word = (id: string) => id.slice("choix:".length);
+  return (
+    <Modal title={props.title} onClose={() => {}} peek>
+      <div className="choice-source">
+        <Card view={props.view} card={props.source} size="small" />
+        <p className="hint">{props.hint}</p>
+      </div>
+      <div className="vote-tally">
+        {choice.options.map((o) => (
+          <div key={o}>
+            <strong>{votes.filter((v) => v.option === word(o)).length}</strong> {word(o)}
+            <small> {votes.filter((v) => v.option === word(o)).map((v) => v.name).join(", ")}</small>
+          </div>
+        ))}
+      </div>
+      <div className="row">
+        {choice.options.map((o) => (
+          <button key={o} className="primary" onClick={() => props.onVote(o)}>
+            Voter « {word(o)} »
+          </button>
+        ))}
+      </div>
+    </Modal>
   );
 }
 
@@ -880,7 +1108,7 @@ function ScryPanel(props: { view: GameView }) {
       );
     });
   return (
-    <Modal title={topOnly ? `Dessus de la bibliothèque (${name})` : `${surveil ? "Surveillance" : "Regard"} ${scrying.scry!.count} (${name})`} onClose={() => {}} wide>
+    <Modal title={topOnly ? `Dessus de la bibliothèque (${name})` : `${surveil ? "Surveillance" : "Regard"} ${scrying.scry!.count} (${name})`} onClose={() => {}} peek wide>
       <p className="hint">
         {topOnly
           ? "Remets les cartes au-dessus de ta bibliothèque dans l'ordre de ton choix. À gauche, la carte la plus haute."
@@ -940,7 +1168,7 @@ function TriggerOrderPanel(props: { view: GameView }) {
   return (
     <>
       {banner}
-      <Modal title="Ordre de tes capacités déclenchées" onClose={() => {}}>
+      <Modal title="Ordre de tes capacités déclenchées" onClose={() => {}} peek>
         <p className="hint">
           Plusieurs de tes capacités se déclenchent en même temps. Choisis leur ordre de résolution : la première de la liste se résout en
           premier (elle est donc mise sur la pile en dernier). Glisse les lignes ou utilise les flèches.
@@ -1000,7 +1228,7 @@ function ReplacementChoicePanel(props: { view: GameView }) {
     );
   }
   return (
-    <Modal title="Effets de remplacement" onClose={() => {}}>
+    <Modal title="Effets de remplacement" onClose={() => {}} peek>
       <p>
         {pending.kind === "choice" ? (
           <>
@@ -1038,7 +1266,7 @@ function ManaChoicePanel(props: { view: GameView }) {
   }
   const done = picked.length === pending.count;
   return (
-    <Modal title={pending.sourceName} onClose={() => {}}>
+    <Modal title={pending.sourceName} onClose={() => {}} peek>
       <p>
         Choisis la couleur de chaque mana ({picked.length}/{pending.count}) : <ManaText text={picked.map((m) => `{${m}}`).join("")} />
       </p>
@@ -1080,7 +1308,7 @@ function LegendRulePanel(props: { view: GameView }) {
     );
   }
   return (
-    <Modal title="Règle des légendes" onClose={() => {}}>
+    <Modal title="Règle des légendes" onClose={() => {}} peek>
       <p>
         Tu contrôles plusieurs exemplaires de <strong>{mine.name}</strong>. Choisis celui que tu gardes : les autres vont au cimetière.
       </p>
@@ -1118,7 +1346,7 @@ function CommanderZonePanel(props: { view: GameView }) {
   const name = card && !card.hidden ? cardName(view, card) : "Ton commandant";
   const place = where[mine.zone] ?? "hors du jeu";
   return (
-    <Modal title="Ton commandant" onClose={() => {}}>
+    <Modal title="Ton commandant" onClose={() => {}} peek>
       <p>
         <strong>{name}</strong> est {place}. Tu peux le mettre dans la zone de commandement.
       </p>
@@ -1169,7 +1397,7 @@ function ModesPanel(props: { view: GameView }) {
   const add = (i: number) => setPicked((p) => (p.length < max ? [...p, i] : p));
   const remove = (i: number) => setPicked((p) => (p.includes(i) ? [...p.slice(0, p.lastIndexOf(i)), ...p.slice(p.lastIndexOf(i) + 1)] : p));
   return (
-    <Modal title={`Modes de ${ability?.sourceName ?? name}`} onClose={() => {}}>
+    <Modal title={`Modes de ${ability?.sourceName ?? name}`} onClose={() => {}} peek>
       <p className="hint">{min === max ? `Choisis ${min} mode${min > 1 ? "s" : ""}${spec.repeat ? " (le même mode peut être choisi plusieurs fois)" : ""}.` : `Choisis de ${min} à ${max} modes.`}</p>
       <div className="modes-list">
         {spec.list.map((mode, i) =>
@@ -1639,14 +1867,7 @@ function PlayerArea(props: {
             initiative
           </span>
         )}
-        {(p.dungeon || p.completedDungeons?.length) && (
-          <span
-            className="badge"
-            title={`${p.dungeon ? `Donjon : ${p.dungeon.name}, salle « ${p.dungeon.room} »` : "Aucun donjon en cours"}${p.completedDungeons?.length ? ` ; terminés : ${p.completedDungeons.join(", ")}` : ""}`}
-          >
-            donjon{p.dungeon ? ` : ${p.dungeon.room}` : ""}{p.completedDungeons?.length ? ` (${p.completedDungeons.length} terminé${p.completedDungeons.length > 1 ? "s" : ""})` : ""}
-          </span>
-        )}
+        {(p.dungeon || p.completedDungeons?.length) && <DungeonBadge player={p} />}
         {p.ring && (
           <span
             className="badge badge-ok"
@@ -2118,6 +2339,31 @@ function Hand(props: { view: GameView }) {
   );
 }
 
+/** Dernier événement public du journal (pile ou face, dé, vote), gardé quelques secondes au centre de la table. */
+function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
+  const last = view.log.length > 0 ? view.log[view.log.length - 1]!.seq : 0;
+  const seen = useRef(last);
+  const [event, setEvent] = useState<(TableEvent & { key: number }) | null>(null);
+  useEffect(() => {
+    if (last <= seen.current) {
+      seen.current = last;
+      return;
+    }
+    const fresh = view.log.filter((e) => e.seq > seen.current);
+    seen.current = last;
+    for (const e of fresh.reverse()) {
+      const found = tableEventFromLog(e.message);
+      if (found) return setEvent({ ...found, key: e.seq });
+    }
+  }, [last]);
+  useEffect(() => {
+    if (!event) return;
+    const t = setTimeout(() => setEvent(null), 4000);
+    return () => clearTimeout(t);
+  }, [event?.key]);
+  return event;
+}
+
 /**
  * Bande centrale, entre les adversaires et soi : à qui est le tour, l'étape en
  * cours et la phase (pastilles), et qui a la priorité. Information publique :
@@ -2130,12 +2376,25 @@ function TurnBand(props: { view: GameView }) {
   const holder = view.priority && !view.outcome.winners ? view.players[view.priority.playerId] : undefined;
   const currentPhase = TURN_PHASES.find((p) => p.steps.includes(view.turn.step));
   const phaseIndex = TURN_PHASES.findIndex((p) => p === currentPhase);
+  const event = useTableEvent(view);
   return (
     <div className={`turn-band ${mine ? "mine" : ""}`} role="status" aria-label="Étape en cours">
       <span className="turn-band-owner">
         {mine ? "Ton tour" : `Tour de ${active?.name ?? "?"}`}
         <small> · n°{view.turn.number}</small>
-        {view.dayNight && <small title="Jour et nuit (règle 726)"> · {view.dayNight === "day" ? "☀ jour" : "☾ nuit"}</small>}
+        {view.dayNight && (
+          <small
+            className="dayNight-chip"
+            title={
+              view.dayNight === "day"
+                ? "Jour (règle 726). Au début de l'étape de relevage, il devient nuit si le joueur actif précédent n'a lancé aucun sort pendant son propre tour."
+                : "Nuit (règle 726). Au début de l'étape de relevage, il devient jour si le joueur actif précédent a lancé au moins deux sorts pendant son propre tour."
+            }
+          >
+            {" "}
+            · {view.dayNight === "day" ? "☀ jour" : "☾ nuit"}
+          </small>
+        )}
       </span>
       <span className="turn-band-center">
         <span className="turn-band-step">{STEP_LABELS[view.turn.step]}</span>
@@ -2148,6 +2407,14 @@ function TurnBand(props: { view: GameView }) {
       <span className="turn-band-priority">
         {holder ? (holder.id === view.viewerId ? "Tu as la priorité" : `Priorité : ${holder.name}`) : ""}
       </span>
+      {event && (
+        <span className="turn-band-event" key={event.key} role="status">
+          {event.kind === "coin" && <span className="coin">🪙 </span>}
+          {event.kind === "die" && "🎲 "}
+          {event.kind === "vote" && "🗳 "}
+          {event.text}
+        </span>
+      )}
     </div>
   );
 }
