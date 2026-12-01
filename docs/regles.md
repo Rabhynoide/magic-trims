@@ -1,5 +1,7 @@
 # Règles officielles (Comprehensive Rules) : état du moteur
 
+**Texte officiel en local** : les Comprehensive Rules complètes sont dans `docs/cr/` (une section par fichier : `docs/cr/603.md`). Ne lire que la section utile via `docs/cr/INDEX.md` ou `grep -rn "^616.1" docs/cr/`, plutôt que le web ou la mémoire. Mise à jour : `node scripts/regles-cr.mjs`.
+
 Audit du 2026-11-29, `packages/core` sur `main` (2e passage après PR #210 : lignes de combat, batailles, ordre des déclencheurs et rebond remises à jour). **Exigence du user : tout ce qui est implémenté doit respecter les règles complètes actuelles.** Avant d'ajouter un effet, lire la ligne de la section concernée : elle dit où est le code et quel écart connu éviter d'aggraver.
 
 Statut : **R** respectée · **P** partielle · **A** absente. Une issue GitHub (`bug`, `area: engine`) existe pour chaque écart important (colonne Issue). Fichiers dans `packages/core/src/` ; `red.` = `reducer.ts`.
