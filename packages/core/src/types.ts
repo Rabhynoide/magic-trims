@@ -592,6 +592,8 @@ export interface PlayerState {
   surveilsThisTurn?: { turn: number; count: number };
   /** Points de vie gagnés ce tour (Sanguine Indulgence : « if you've gained 3 or more life this turn »). */
   lifeGainedThisTurn?: { turn: number; amount: number };
+  /** Nombre de gains et de pertes de vie de ce joueur ce tour (« for the first time each turn » : Vanguard Seraph). */
+  lifeEvents?: { turn: number; gains: number; losses: number };
   /** Sorts lancés ce tour (Moderation…). */
   spellsCast?: { turn: number; count: number };
   /** Dernier tour pendant lequel un permanent de ce joueur a quitté le champ de bataille (révolte, règle 207.2). */

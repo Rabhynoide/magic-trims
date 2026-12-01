@@ -2639,6 +2639,12 @@ export function emitUnattached(g: GameState, card: CardInstance, hostId: CardIns
 }
 
 export function emit(g: GameState, event: TriggerEvent): void {
+  if ((event.type === "lifeGain" || event.type === "lifeLoss") && event.amount > 0 && g.players[event.playerId]) {
+    const p = g.players[event.playerId]!;
+    const seen = p.lifeEvents?.turn === g.turn.number ? p.lifeEvents : { turn: g.turn.number, gains: 0, losses: 0 };
+    p.lifeEvents = event.type === "lifeGain" ? { ...seen, gains: seen.gains + 1 } : { ...seen, losses: seen.losses + 1 };
+    event = { ...event, nth: event.type === "lifeGain" ? p.lifeEvents.gains : p.lifeEvents.losses };
+  }
   if (event.type === "lifeLoss") noteLifeLost(g, event.playerId, event.amount);
   if (event.type === "lifeLoss" && event.amount > 0) speedUp(g, event.playerId);
   // Soif de sang (702.54) : un joueur a reçu des blessures ce tour.
@@ -3033,6 +3039,8 @@ function flushTriggers(g: GameState): boolean {
     }
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
+    // Unstable Mutation : « the upkeep of enchanted creature's controller, put a -1/-1 counter on that creature » : le permanent enchanté.
+    if (ev.type === "step" && trigger.condition.on === "step" && trigger.condition.attachedController && g.cards[p.source.instanceId]?.attachedTo) instance.ability.eventCardId = g.cards[p.source.instanceId]!.attachedTo;
     // Voracious Bibliophile : « a spell with one or more targets, draw that many cards » : le nombre de cibles du sort.
     if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.targets?.any) instance.ability.eventAmount = g.cards[ev.cardId]?.targets?.length ?? 0;
     if (ev.type === "dies" && ev.counters) instance.ability.eventCounters = { ...ev.counters };

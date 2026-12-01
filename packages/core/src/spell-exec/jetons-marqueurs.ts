@@ -123,6 +123,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (!self || self.zone !== "battlefield" || self.monstrous) break;
       self.monstrous = true;
       addCounters(g, self, "+1/+1", effect.count);
+      emit(g, { type: "monstrous", cardId: self.instanceId });
       log(g, null, `${cardName(g, self)} devient monstrueux (${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}).`);
       break;
     }
