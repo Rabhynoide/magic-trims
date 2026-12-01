@@ -248,6 +248,18 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | 702.109 précipitation, 702.152 blitz, 702.137 spectacle, 702.117 déferlement, « if its surge cost was paid » | P | `castSpell.castAlt`, `keywordAltCost`, `ifCastAlt` | le renvoi en main / sacrifice de fin de tour passe par `delayedActions` (sans capacité sur la pile, comme l'existant) | #231 |
 | 702.53 transmutation | R | `keywordReminderLines`, `search.mv.ofSource` | | |
 | 702.153 victime, 702.56 réplique | P | `castSpell.casualty`, `kickerInfo.replicate`, `copySpellOnStack` | les copies sont créées tout de suite, sans la capacité déclenchée intermédiaire ; réplique et victime autres qu'en mana non lues | #231 |
+| Marqueurs rad (Fallout) | P | `playerCounters`, `enterStep` (main1) | la meule de début de phase principale se fait sans capacité déclenchée sur la pile | #231 |
+| 701.54 l'Anneau vous tente, porteur de l'Anneau | P | `ringTempts`, `PlayerState.ring`, `layers.ts` (`RING_LEVELS`), `blockRestriction` | les niveaux 2 à 4 sont portés par le porteur, pas par un emblème | #231 |
+| 309 donjons, s'aventurer ; 725 initiative | P | `dungeons.ts`, `ventureInto`, `takeInitiative`, 704.5t dans `checkStateBasedActions` | salles non lues : Twisted Caverns, Runestone Caverns, Mad Wizard's Lair, Veils of Fear, Sandfall Cell, Oubliette, Throne of the Dead Three ; l'initiative est prise au combat tout de suite, sans capacité déclenchée sur la pile | #231 |
+| 701.15 « goad target creature » | P | `goad` | une créature de son propre contrôleur n'est pas provoquée | #231 |
+| 701.6 contrecarrer une capacité activée ou déclenchée (Stifle, Disallow) | R | `TargetSpec.stackAbility`, case `counter` | | |
+| 115.7 changer les cibles d'un sort (Redirect, Misdirection) | P | `changeTargets`, `card.retargetBy`, `chooseCopyTargets` | « change the target » laisse garder la même cible (115.7a demande d'en changer si possible) ; pas encore pour une capacité (Deflecting Swat, Spellskite) | #231 |
+| 614 / 616 doublement de jetons (Parallel Lives, Doubling Season) et de marqueurs (Hardened Scales, Corpsejack Menace) | R | `tokenCount`, `counterCount` (`resolveReplacements`, le contrôleur choisit l'ordre) | | |
+| 614 pioches remplacées (Laboratory Maniac, Notion Thief) | P | `drawReplacement` | une pioche déjà volée par un Notion Thief n'est pas revolée par le même (évite une boucle entre deux Notion Thief) | #231 |
+| 701.28 transformer, « transforms into », loups-garous d'Innistrad | P | `transformPermanent`, `transformSelf`, `onlyIf` (`noSpellsLastTurn`, `twoSpellsLastTurn`) | 701.28f non vérifié (un permanent déjà transformé depuis la mise sur la pile se transforme quand même) ; carte transformable = face arrière sans coût de mana | #231 |
+| 726 jour et nuit, 702.145 daybound / nightbound | R | `setDayNight`, `dayNightBound`, `enterStep` (dégagement) | | |
+| 702.151 reconfigurer | R | `keywordReminderLines`, `ifAttached`, `layers.ts` (`reconfiguredAttached`) | | |
+| 702.171 seller, « attacks while saddled » | P | `activated.ts` (`Saddle N`), `card.saddled` | le coût reprend celui de l'équipage : un bonus « crews as though its power were greater » compte aussi pour seller | #231 |
 
 ## Écarts connus hors tableau
 
