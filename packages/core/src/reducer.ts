@@ -342,7 +342,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       assertCanHandle(g, actor, card);
       if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents s'engagent.");
       if (tapped) tapCard(g, card);
-      else untap(g, card);
+      else untap(g, card, { ignoreStun: true });
       names.push(cardName(g, card));
     }
     log(g, actor.id, `${actor.name} ${tapped ? "engage" : "dégage"} ${names.join(", ")}.`);
@@ -1194,7 +1194,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   },
 
   untapAll(g, actor) {
-    for (const id of actor.zones.battlefield) untap(g, g.cards[id]!);
+    for (const id of actor.zones.battlefield) untap(g, g.cards[id]!, { ignoreStun: true });
     log(g, actor.id, `${actor.name} dégage ses permanents.`);
   },
 
@@ -5440,8 +5440,18 @@ export function tapCard(g: GameState, card: CardInstance): void {
   emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId });
 }
 
-export function untap(g: GameState, card: CardInstance): void {
+/**
+ * Dégage un permanent. 122.1g : s'il porte un marqueur d'étourdissement, il reste engagé et perd un de ces marqueurs
+ * (`ignoreStun` : correction manuelle d'un joueur, qui n'est pas un dégagement du jeu).
+ */
+export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?: boolean }): void {
   if (!card.tapped) return;
+  if (!options?.ignoreStun && (card.counters.stun ?? 0) > 0) {
+    if (card.counters.stun! > 1) card.counters.stun!--;
+    else delete card.counters.stun;
+    log(g, null, `${cardName(g, card)} reste engagé : un marqueur d'étourdissement est retiré.`);
+    return;
+  }
   card.tapped = false;
   emit(g, { type: "untapped", cardId: card.instanceId });
 }

@@ -622,6 +622,9 @@ type EffectBase =
   | { type: "counterAll"; filter: PermanentFilter; kind: string; count: number; player?: number; other?: boolean }
   /** Seize the Day : « Untap target creature. » */
   | { type: "untapTarget"; target: number }
+  /** « Untap all lands you control. », « Tap all creatures your opponents control. » : tous les permanents du filtre (un marqueur d'étourdissement retenu à la place d'un dégagement, 122.1g). */
+  | { type: "tapAll"; filter: PermanentFilter }
+  | { type: "untapAll"; filter: PermanentFilter }
   /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */
   | { type: "distributeCounters"; filter: PermanentFilter; kind: string }
   /** The Thing : « double the number of each kind of counter on any number of target permanents you control » (cibles choisies à la résolution, comme Numa). */

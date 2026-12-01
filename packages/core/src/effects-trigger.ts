@@ -220,6 +220,26 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const upTo = /^up to one/i.test(m[1] ?? "");
     if (filter) return [{ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] && !upTo ? { another: true } : {}), ...(upTo ? { upTo: true } : {}) }) }];
   }
+  // « Tap target creature an opponent controls. Put a stun counter on it. » : le marqueur va sur la cible déjà choisie.
+  if ((m = new RegExp(`^put ${NUM} (stun|shield|charge) counters? on (?:it|that creature|that permanent)$`, "i").exec(s)) && lastTarget() >= 0 && typeof amount(m[1]!) === "number") {
+    return [{ type: "counterTarget", target: lastTarget(), kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number }];
+  }
+  // « Untap all lands you control. », « Tap all creatures your opponents control. », « Tap each creature an opponent controls. »
+  if ((m = /^(tap|untap) (?:all|each) (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter }];
+  }
+  // « Tap up to two target creatures. », « Untap two target lands. » : une cible par nombre (facultatives avec « up to »).
+  if ((m = new RegExp(`^(tap|untap) (up to )?${NUM} target (.+)$`, "i").exec(s)) && typeof amount(m[3]!) === "number" && (amount(m[3]!) as number) > 1) {
+    const filter = parsePermanentFilter(m[4]!);
+    if (filter) {
+      const tapping = /^tap$/i.test(m[1]!);
+      return Array.from({ length: amount(m[3]!) as number }, () => ({
+        type: tapping ? ("tap" as const) : ("untapTarget" as const),
+        target: target({ label: permanentLabel(filter), permanent: filter, ...(m![2] ? { upTo: true } : {}) }),
+      }));
+    }
+  }
   // Dispatch : « Tap target creature. … exile that creature. » (la cible déjà choisie).
   if ((m = /^tap target (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);

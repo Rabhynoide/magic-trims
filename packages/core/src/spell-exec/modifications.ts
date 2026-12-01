@@ -124,6 +124,22 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       break;
     }
+    case "tapAll":
+    case "untapAll": {
+      const tapping = effect.type === "tapAll";
+      const done: string[] = [];
+      for (const c of allMatching(effect.filter)) {
+        if (tapping && !c.tapped) {
+          tapCard(g, c);
+          done.push(cardName(g, c));
+        } else if (!tapping && c.tapped) {
+          untap(g, c);
+          if (!c.tapped) done.push(cardName(g, c));
+        }
+      }
+      if (done.length > 0) log(g, null, `${done.join(", ")} ${done.length > 1 ? (tapping ? "s'engagent" : "se dégagent") : tapping ? "s'engage" : "se dégage"}.`);
+      break;
+    }
     case "tapSelf":
       if (self?.zone === "battlefield" && !self.tapped) {
         tapCard(g, self);
