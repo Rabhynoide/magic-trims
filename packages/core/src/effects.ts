@@ -14,6 +14,7 @@ import { CARD_TYPES, CARD_TYPE_LIST, COLORS, HARMLESS, NUM, amount, cardTypeList
 import { COPY_COLORS, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
+import { parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
 import { type Amount, type Effect, type GraveyardFilter, type PermanentFilter, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { negate, parseVariableSentence, quantityOf } from "./effects-variable.js";
@@ -1894,7 +1895,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
       result.effects.push({ type: "counter", target: target({ label: spellLabel(spec), spell: spec }), ...(m[3] ? { unlessPay: m[3] } : {}) });
     } else {
-      result.unknown.push(sentence);
+      // Dernier recours : sujet joueur normalisé (« each player gains 3 life », « target opponent draws two cards »…).
+      const player = parsePlayerSentence(s, target, () => result.targets.length - 1);
+      if (player) result.effects.push(...player);
+      else result.unknown.push(sentence);
     }
   }
   flushIf();
