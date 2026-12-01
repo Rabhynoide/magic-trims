@@ -128,9 +128,16 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "counterSelf": {
       if (!self || self.zone !== "battlefield") break;
-      const count = effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
+      let count = effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
       if (count === 0) break;
       const had = self.counters[effect.kind] ?? 0;
+      // Mettre des marqueurs passe par les remplacements (Hardened Scales, Doubling Season) et prévient les déclencheurs (« counter is put on »).
+      if (count > 0) {
+        count = addCounters(g, self, effect.kind, count);
+        if (count === 0) break;
+        log(g, null, `${cardName(g, self)} reçoit ${plural(count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+        break;
+      }
       // Fading : pas de marqueur à retirer → le permanent est sacrifié.
       if (effect.orSacrifice && count < 0 && had < -count) {
         const name = cardName(g, self);
@@ -348,8 +355,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "counterEvent": {
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!c || c.zone !== "battlefield") break;
-      if (addCounters(g, c, effect.kind, effect.count) === 0) break;
-      log(g, null, `${cardName(g, c)} reçoit ${plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      const blockers = effect.perBlocker ? Object.values(g.combat?.blockers ?? {}).filter((attackerId) => attackerId === c.instanceId).length : 1;
+      const put = addCounters(g, c, effect.kind, effect.count * blockers);
+      if (put === 0) break;
+      log(g, null, `${cardName(g, c)} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
     default:

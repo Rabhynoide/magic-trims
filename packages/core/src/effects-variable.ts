@@ -171,7 +171,7 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   if ((m = new RegExp(`^(?:you )?create that many (tapped )?${NAMED} tokens$`, "i").exec(s))) {
     return [{ type: "namedToken", name: named(m[2]!), count: "event", tapped: !!m[1] }];
   }
-  if ((m = /^(?:you )?create that many (tapped )?(.+ tokens)$/i.exec(s)) && parseToken(m[2]!)) {
+  if ((m = /^(?:you )?create that many (tapped )?(.+ tokens(?: with .+)?)$/i.exec(s)) && parseToken(m[2]!)) {
     return [{ type: "token", count: "event", token: parseToken(m[2]!)!, tapped: !!m[1] }];
   }
   if ((m = /^(?:you )?create a number of (tapped )?(.+? tokens) equal to (.+)$/i.exec(s))) {

@@ -79,6 +79,10 @@ export interface GraveyardFilter {
   subtype?: string;
   /** « legendary card » (Kethis). */
   legendary?: boolean;
+  /** Winter Soldier : « mana value less than or equal to ~'s power » (la force de la source de la capacité). */
+  maxManaValueSelfPower?: boolean;
+  /** Night Nurse : « that was put there from anywhere this turn » (arrivée dans le cimetière ce tour-ci). */
+  putThisTurn?: boolean;
   /** « permanent card » / « nonland permanent card » : seulement pour le libellé (les types sont déjà développés). */
   permanent?: "any" | "nonland";
 }
@@ -100,7 +104,7 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   }
   // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
   const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent|vehicle";
-  const m = new RegExp(`^(another )?target (legendary )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less)? (?:from|in) (your|a) graveyard$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power))? (?:from|in) (your|a) graveyard( that was put there from anywhere this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -110,7 +114,9 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   return {
     types,
     ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
-    whose: m[6]!.toLowerCase() === "your" ? "you" : "any",
+    ...(m[6] ? { maxManaValueSelfPower: true } : {}),
+    ...(m[8] ? { putThisTurn: true } : {}),
+    whose: m[7]!.toLowerCase() === "your" ? "you" : "any",
     ...(m[1] ? { another: true } : {}),
     ...(m[2] ? { legendary: true } : {}),
     ...(permanent ? { permanent: m[3] ? "nonland" : "any" } : {}),
@@ -165,6 +171,18 @@ export interface PermanentFilter {
   /** « nontoken Elf » : seulement les cartes ; `token` : seulement les jetons. */
   nontoken?: boolean;
   token?: boolean;
+  /** The Wasp : « creature defending player controls » : contrôlée par le joueur que la source attaque. */
+  defendingPlayer?: boolean;
+  /** Modifiée (700.9) : a un marqueur, est équipée, ou est enchantée par une Aura de son contrôleur (Iron Man, Araña). */
+  modified?: boolean;
+  /** « with no counters on them » (Damning Verdict) : `none` ; « with a counter on it » : `any`. */
+  counters?: "none" | "any";
+  /** « without a +1/+1 counter on it » (Wave Goodbye) : pas de marqueur de ce genre. */
+  withoutCounter?: string;
+  /** « with a +1/+1 counter on it » : au moins un marqueur de ce genre. */
+  withCounter?: string;
+  /** « that aren't of the chosen type » (Raise the Palisade) : exclut / exige le type choisi à la résolution. */
+  chosenType?: "is" | "isNot";
 }
 
 /** Condition entre les deux permanents échangés, vérifiée à la résolution. */
@@ -269,6 +287,10 @@ export type Effect = EffectBase & {
   ifGraveyard?: { types: string[]; atLeast: number };
   /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
   ifSelfNoCounters?: string;
+  /** Rescue : « If it was an artifact, … » : la cible (déjà retournée en main) avait ce type de carte. */
+  ifTargetType?: { target: number; type: string };
+  /** Daredevil : « If that card is a Hero card, … » : l'une des cartes exilées par l'effet précédent a ce sous-type. */
+  ifExiledSubtype?: string;
   /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */
   ifMainPhase?: boolean;
   /** Vines of Vastwood : « If ~ was kicked, … » (le sort a été lancé avec son kicker). */
@@ -561,7 +583,7 @@ type EffectBase =
   | { type: "miracleCast" }
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
   /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
-  | { type: "returnSelfToBattlefield"; faceChoice: boolean; haste?: boolean; exileIfLeaves?: boolean }
+  | { type: "returnSelfToBattlefield"; faceChoice: boolean; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean }
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
   | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[] }
@@ -732,7 +754,7 @@ type EffectBase =
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
   | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[] }
   /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
-  | { type: "counterEvent"; kind: string; count: number }
+  | { type: "counterEvent"; kind: string; count: number; /** She-Hulk : « for each creature blocking it » (multiplie par le nombre de bloqueurs). */ perBlocker?: boolean }
   /** Odric, Lunarch Marshal : chaque mot-clé qu'a une de vos créatures est donné à toutes jusqu'à la fin du tour. */
   | { type: "shareKeywords"; keywords: string[] }
   /** « Target opponent gains control of target permanent you control » ; `permanent` : une cible, ou la source. */
@@ -821,7 +843,7 @@ type EffectBase =
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
   /** `finality` : avec un marqueur de finalité (s'il devait aller au cimetière, il est exilé à la place). */
   /** `libraryBottom` : Bow of Nylea, « on the bottom of your library in any order » (dans l'ordre des cibles choisies). */
-  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean }
+  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; /** Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter ». */ extraCounter?: { subtype: string; kind: string }; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean }
   /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */
   /**
    * `types` : au moins un de ces types ou sous-types (« Forest or Island ») ; `basic` : terrain de base ;

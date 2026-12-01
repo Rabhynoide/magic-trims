@@ -248,6 +248,14 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^(destroy|exile) (?:it|that creature|that permanent)$/i.exec(s)) && lastTarget() >= 0) {
     return [{ type: m[1]!.toLowerCase() === "destroy" ? "destroy" : "exile", target: lastTarget() }];
   }
+  // She-Hulk : « put a +1/+1 counter on that Hero for each creature blocking it ».
+  if ((m = /^put an? (\+1\/\+1|-1\/-1) counter on (?:it|that creature|that [A-Z][a-z]+) for each creature blocking it$/i.exec(s)) && lastTarget() < 0) {
+    return [{ type: "counterEvent", kind: counterKind(m[1]!), count: 1, perBlocker: true }];
+  }
+  // Captain America : « put a +1/+1 counter on that Hero and a +1/+1 counter on ~ » (la créature arrivée, puis la source).
+  if ((m = /^put an? (\+1\/\+1|-1\/-1) counter on (?:it|that creature|that [A-Z][a-z]+) and an? (\+1\/\+1|-1\/-1) counter on ~$/i.exec(s)) && lastTarget() < 0) {
+    return [{ type: "counterEvent", kind: counterKind(m[1]!), count: 1 }, { type: "counterSelf", kind: counterKind(m[2]!), count: 1 }];
+  }
   // The Great Henge : « put a +1/+1 counter on it and draw a card » (la créature arrivée).
   if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature)(?: and draw ${NUM} cards?)?$`, "i").exec(s)) && lastTarget() < 0) {
     const n = amount(m[1]!);
@@ -276,6 +284,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Jeska's Will : « Exile the top three cards of your library. You may play them this turn. »
   if ((m = new RegExp(`^exile the top ${NUM} cards? of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
     return [{ type: "exileTop", who: "you", count: amount(m[1]!) }];
+  }
+  if (/^exile the top card of your library$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1 }];
+  // Daredevil : « If that card is a Hero card, ~ gets +2/+1 until end of turn » (la carte exilée par l'effet précédent).
+  if ((m = /^if that card is an? ([a-z]+) card, ~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
+    return [{ type: "pumpSelf", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [], ifExiledSubtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() }];
   }
   if (/^you may play (?:them|the exiled cards?|that card) this turn$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   if ((m = new RegExp(`^exile the top ${NUM} cards? of (target opponent|target player)'s library$`, "i").exec(s))) {
@@ -434,6 +447,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^cast ~ by paying its madness cost$/i.test(s)) return [{ type: "madnessCast" }];
   if (/^(?:you may )?cast ~ by paying its miracle cost$/i.test(s)) return [{ type: "miracleCast" }];
   if ((m = /^return ~ from your graveyard to the battlefield( face up or face down)?$/i.exec(s))) return [{ type: "returnSelfToBattlefield", faceChoice: !!m[1] }];
+  // Jocasta : « return it to the battlefield tapped and attacking » (de son cimetière, la source étant déjà dans le texte du déclencheur).
+  if (/^return (?:~|it) to the battlefield tapped and attacking$/i.test(s)) return [{ type: "returnSelfToBattlefield", faceChoice: false, tapped: true, attacking: true }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
   }
@@ -450,7 +465,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // « ~ gains double strike and trample until end of turn » (Okoye), « that creature gets +1/+1 and gains trample until end of turn » (M'Baku).
   // « That creature gains haste » seul reste aux effets qui le complètent (Incandescent Soulstoke).
-  if ((m = /^(~|it|that creature) (?:gets ([+-]\d+)\/([+-]\d+) and gains (.+?)|gains (.+?)) until end of turn$/i.exec(s)) && (m[1] === "~" || (lastTarget() < 0 && m[2] !== undefined))) {
+  if ((m = /^(~|it|that creature|that [A-Z][a-z]+) (?:gets ([+-]\d+)\/([+-]\d+) and gains (.+?)|gains (.+?)) until end of turn$/i.exec(s)) && (m[1] === "~" || (lastTarget() < 0 && m[2] !== undefined))) {
     const keywords = keywordList(m[4] ?? m[5] ?? "");
     if (keywords.length > 0 && keywords.every((k) => KEYWORD_HELP[k])) {
       return [{ type: m[1] === "~" ? "pumpSelf" : "pumpEvent", power: m[2] ? parseInt(m[2], 10) : 0, toughness: m[3] ? parseInt(m[3], 10) : 0, keywords }];
@@ -463,8 +478,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Afflict (702.130a) : « defending player loses 2 life ».
   if ((m = /^defending player loses (\d+) life$/i.exec(s))) return [{ type: "life", who: "defending", amount: -parseInt(m[1]!, 10) }];
   // Cultivator of Blades : « Have other attacking creatures get +X/+X until end of turn, where X is ~'s power. »
-  if (/^have other attacking creatures get \+X\/\+X until end of turn, where X is ~'s power$/i.test(s)) {
-    return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking" }, keywords: [], power: "X", toughness: "X", others: true, xFrom: { q: { stat: "power", of: "self" } } }];
+  // Firebird : « other attacking creatures get +X/+0 until end of turn, where X is ~'s power ».
+  if ((m = /^(?:have )?other attacking creatures get \+X\/\+(X|0) until end of turn, where X is ~'s power$/i.exec(s))) {
+    return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking" }, keywords: [], power: "X", toughness: m[1]!.toUpperCase() === "X" ? "X" : 0, others: true, xFrom: { q: { stat: "power", of: "self" } } }];
   }
   // Namor : « other creatures you control attacking that player get +2/+0 until end of turn » (mêmes défenseurs que la source).
   if ((m = /^other creatures you control attacking that player get ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
@@ -515,6 +531,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^sacrifice (?:a|an) (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) return [{ type: "sacrifice", filter: { ...filter, controller: "you" } }];
+  }
+  // Hercules : « put that many +1/+1 counters on him » (la quantité de l'événement : les blessures subies).
+  if ((m = /^put that many (\+1\/\+1|-1\/-1|\w+) counters on ~$/i.exec(s))) {
+    return [{ type: "counterSelf", kind: counterKind(m[1]!), count: 1, times: "event" }];
   }
   if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|\\w+) counters? on ~$`, "i").exec(s))) {
     return [{ type: "counterSelf", kind: counterKind(m[2]!), count: amount(m[1]!) as number }];

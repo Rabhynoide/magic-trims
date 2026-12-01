@@ -282,6 +282,23 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | 702.134 mentor, 702.112 renommée, 702.23 rampage, 702.58 greffe | R | `keywordReminderLines`, `lesserPowerThanSource`, cases `rampage`, `becomeRenowned`, `moveCounterToEvent` | | |
 | 702.179 vitesse, « Start your engines! », « Max speed — » | P | `PlayerState.speed`, `speedUp`, `startEngines`, `keywordReminderLines`, `activated.ts` (`maxSpeed`) | l'augmentation de vitesse est une capacité déclenchée sur la pile (désignation « Speed », effet `increaseSpeed`) ; « Max speed — {T}: Add … » (capacités de mana) n'est pas lu | #231 |
 
+## Deck Captain America, Team Leader
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 700.9 permanent modifié (marqueur, Équipement attaché, Aura attachée contrôlée par son contrôleur) | R | `isModified` (`statics.ts`), `PermFilter.modified`, `PermanentFilter.modified`, `TriggerCondition` (`combatDamage.modified`, `attack.modified`) | | |
+| 122.6 / 603 « when the tenth +1/+1 counter is put on », « put that many counters » | P | `addCounters` émet `countersPut` (`before`, `amount`), condition `countersPut` (`nth`), `counterSelf` passe par `addCounters` (Hardened Scales, Doubling Season) | seuls les marqueurs posés par `addCounters` ou `counterSelf` / `counterEvent` émettent l'événement ; « whenever you put one or more counters on another creature » (Captain Marvel, Apex Avenger) et « counters are put for the first time each turn » (Danny Pink) ne sont pas lus | |
+| 120.3 « is dealt damage for the first time each turn » | R | événement `damaged` (`first`), `CardInstance.lastDamagedTurn` | | |
+| 614 + 616 Thor : « another source you control would deal damage … plus 1 » | R | `StaticAbility` `otherSourceDamageBonus`, `modifyDamage` (remplacement pris dans l'ordre de 616.1) | | |
+| 614.12 / 603.6e « artifacts and creatures your opponents control enter tapped » | R | `StaticAbility` `othersEnterTapped`, `entersTappedByOthers`, `moveCardTo` | | |
+| 509.1b Ant-Man : « can't be blocked by creatures with greater power » | R | `cantBeBlocked.by` (`gtSelf`), `unblockableBy` | | |
+| 113.6 Jocasta : revenir du cimetière engagée et attaquante | P | `returnSelfToBattlefield` (`tapped`, `attacking`), source « graveyard » du moteur de déclencheurs | l'attaquante arrivée ainsi attaque le même joueur que les autres attaquants (508.4 : le joueur qui l'a mise en jeu choisit ; ici le premier défenseur déjà attaqué) | #231 |
+| 601.3b flash conditionnel (Quicksilver, Captain Mar-Vell) | R | `flashFor` (`whileTapped`, `afterOpponentCast`), `flashAllowed` | | |
+| 510.1 / 603.2 She-Hulk : « for each creature blocking it » | R | condition `becomesBlocked` (`whose`, `subtype`), `counterEvent.perBlocker` | | |
+| Mots de capacité (« Venom Blast — », « Cosmic Awareness — ») : sans effet de jeu | R | `stripAbilityWord` (`text.ts`), utilisé par `parseStatics` et `parsePermanentAbilities` | | |
+| Daredevil, Winter Soldier, Night Nurse, Rescue, Raise the Palisade, Damning Verdict, Wave Goodbye | R | `ifExiledSubtype`, `GraveyardFilter` (`putThisTurn`, `maxManaValueSelfPower`), `fromGraveyard.extraCounter`, `ifTargetType`, `PermanentFilter` (`chosenType`, `counters`, `withoutCounter`) | « enters with an additional counter » (Winter Soldier) : le marqueur est posé juste après l'arrivée, avant que les capacités déclenchées par l'arrivée ne se résolvent, ce qui revient au même ; « tap target creature defending player controls » (The Wasp) vise le joueur que la source attaque (`defendingPlayer`) | |
+| Non lus (restent « manuels ») : Matt Murdock (garde donnée aux créatures avec un marqueur), Danny Pink / Folk Hero (capacité donnée à un groupe), Captain Marvel (Apex Avenger) et (Shooting Star), Photon (mana conservé), Ripples of Potential (phase), Heroic Sacrifice, Gift of Immortality, Kindred Discovery / Door of Destinies (type choisi), West Coast Expansion, Avengers Assemble, Scarlet Witch, Director Nick Fury | | | | |
+
 ## Écarts connus hors tableau
 
 | Écart | Règle | Où | Issue |

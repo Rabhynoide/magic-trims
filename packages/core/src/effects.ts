@@ -233,6 +233,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const both = /^(create .+? tokens?) and you gain (\w+) life(\.?)$/i.exec(s);
       return both ? [`${both[1]!}.`, `You gain ${both[2]!} life${both[3]!}`] : [s];
     })
+    // Black Widow : « put a +1/+1 counter on ~ and you draw a card » : deux phrases (le sujet change).
+    .flatMap((s) => {
+      const both = /^(put .+? counters? on (?:~|him|her)) and (you (?:draw|gain|lose) .+)$/i.exec(s);
+      return both ? [`${both[1]!}.`, `${both[2]!.charAt(0).toUpperCase()}${both[2]!.slice(1)}`] : [s];
+    })
+    // Hercules : « put a +1/+1 counter on him. He gains indestructible until end of turn. » : « him » et « he » sont la source.
+    // « He gains … » ne vise la source que juste après une phrase sur « him / her » (seule, la phrase reste inconnue).
+    .map((s, i, all) => {
+      const fixed = s.replace(/^(put .+? counters? on) (?:him|her)(\.?)$/i, "$1 ~$2");
+      const afterHim = i > 0 && /^put .+? counters? on (?:him|her)\.?$/i.test(all[i - 1]!);
+      return afterHim ? fixed.replace(/^(?:he|she) (gains|gets|has|can) /i, "~ $1 ") : fixed;
+    })
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -1423,6 +1435,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       };
       continue;
     }
+    // Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter on it » complète la phrase précédente.
+    const extra = /^if an? ([a-z]+) enters this way, it enters with an additional (\+1\/\+1|-1\/-1) counter on it$/i.exec(s);
+    if (extra && result.effects.at(-1)?.type === "fromGraveyard") {
+      (result.effects.at(-1) as Extract<Effect, { type: "fromGraveyard" }>).extraCounter = { subtype: extra[1]!.charAt(0).toUpperCase() + extra[1]!.slice(1).toLowerCase(), kind: extra[2]! };
+      continue;
+    }
     const triggered = parseTriggerSentence(s, target, () => result.targets.length - 1);
     if (triggered) {
       result.effects.push(...triggered);
@@ -1626,6 +1644,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const filter = parseGraveyardTarget(m[1]!)!;
       result.effects.push({ type: "castFromGraveyardAlone", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
       followUps.push(/^if you haven't cast a spell this turn, you may cast that card$/i, /^if you do, you can't cast additional spells this turn$/i);
+    } else if (
+      // Night Nurse : « choose target permanent card in your graveyard that was put there from anywhere this turn. Return it to your hand. »
+      (m = /^choose (target .+ card in your graveyard that was put there from anywhere this turn)$/i.exec(s)) &&
+      parseGraveyardTarget(m[1]!) &&
+      /^return it to your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      const filter = parseGraveyardTarget(m[1]!)!;
+      result.effects.push({ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to: "hand" });
+      followUps.push(/^return it to your hand$/i);
     } else if (
       (m = /^choose (target .+ card in your graveyard)$/i.exec(s)) &&
       parseGraveyardTarget(m[1]!) &&
@@ -1847,6 +1874,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).untap = true;
     } else if (/^(?:they|it|that creature) gains? haste until end of turn$/i.test(s) && result.effects.at(-1)?.type === "takeControl") {
       (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).haste = true;
+    } else if (
+      // Captain America : « it gains vigilance and haste until end of turn » (la créature de l'événement, sans cible).
+      (m = /^(?:it|that creature|that [A-Z][a-z]+) gains (.+?) until end of turn$/i.exec(s)) &&
+      result.targets.length === 0 &&
+      keywordList(m[1]!).length > 0 &&
+      keywordList(m[1]!).every((k) => KEYWORD_HELP[k])
+    ) {
+      result.effects.push({ type: "pumpEvent", power: 0, toughness: 0, keywords: keywordList(m[1]!) });
     } else if ((m = /^(destroy|exile) (?:all|each) (.+)$/i.exec(s))) {
       const filter = parsePermanentFilter(m[2]!.replace(/^(\w+) and (\w+)$/, "$1 or $2"));
       if (!filter) {
@@ -1863,6 +1898,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "bounceAll", filter });
     } else if ((m = /^return an? (.+?) you control to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
       result.effects.push({ type: "bounceOwnChoose", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
+    } else if ((m = /^return up to one (other )?target (.+?) to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[2]!.replace(/ or /g, " or "))) {
+      // Rescue : « return up to one other target artifact or creature you control to its owner's hand ».
+      const filter = parsePermanentFilter(m[2]!)!;
+      result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, ...(m[1] ? { another: true } : {}) }) });
+    } else if ((m = /^if it was an? (artifact|creature|land|enchantment) ?, put an? (\+1\/\+1|-1\/-1) counter on ~$/i.exec(s)) && result.effects.at(-1)?.type === "bounce") {
+      result.effects.push({ type: "counterSelf", kind: m[2]!, count: 1, ifTargetType: { target: (result.effects.at(-1) as Extract<Effect, { type: "bounce" }>).target, type: m[1]!.toLowerCase() } });
     } else if ((m = /^return target (.+?) to its owner's hand$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
       if (!filter) {

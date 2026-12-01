@@ -3,7 +3,7 @@ import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
-import { type DamageSource, colorsAmongPermanents, greatestCommonTypeCount, typeLineHasCreatureType } from "../statics.js";
+import { type DamageSource, colorsAmongPermanents, greatestCommonTypeCount, hasCreatureType, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
@@ -197,7 +197,14 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     g.turnOrder
       .flatMap((id) => g.players[id]!.zones.battlefield)
       .map((id) => g.cards[id]!)
-      .filter((c) => matchesPermanent(g, c, filter, caster.id));
+      .filter((c) => matchesPermanent(g, c, filter, caster.id))
+      // Raise the Palisade : le type choisi en lançant le sort (« that aren't of the chosen type »).
+      .filter((c) => {
+        if (!filter.chosenType) return true;
+        const chosen = source.chosenType;
+        const has = !!chosen && hasCreatureType(g, c, chosen);
+        return filter.chosenType === "is" ? has : !has;
+      });
 
   const created = new Set<CardInstanceId>();
   /** Note un objet touché par l'effet en cours (jeton créé, carte exilée) : l'effet suivant peut le retarder (603.7). */

@@ -1,0 +1,207 @@
+[
+ {
+  "name": "Captain America, Team Leader",
+  "typeLine": "Legendary Creature — Human Soldier Hero",
+  "oracleText": "Whenever another Hero you control enters, it gains vigilance and haste until end of turn. Put a +1/+1 counter on that Hero and a +1/+1 counter on Captain America."
+ },
+ {
+  "name": "Akki Battle Squad",
+  "typeLine": "Creature — Goblin Samurai",
+  "oracleText": "Whenever one or more modified creatures you control attack, untap all modified creatures you control. After this phase, there is an additional combat phase. This ability triggers only once each turn. (Equipment, Auras you control, and counters are modifications.)"
+ },
+ {
+  "name": "Araña, Heart of the Spider",
+  "typeLine": "Legendary Creature — Spider Human Hero",
+  "oracleText": "Whenever you attack, put a +1/+1 counter on target attacking creature.\nWhenever a modified creature you control deals combat damage to a player, exile the top card of your library. You may play that card this turn. (Equipment, Auras you control, and counters are modifications.)"
+ },
+ {
+  "name": "Avengers Assemble!",
+  "typeLine": "Enchantment",
+  "oracleText": "Flash\nHeroes you control get +2/+2.\nAt the beginning of each end step, if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn, draw a card."
+ },
+ {
+  "name": "Biorganic Carapace",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "When this Equipment enters, attach it to target creature you control.\nEquipped creature gets +2/+2 and has \"Whenever this creature deals combat damage to a player, draw a card for each modified creature you control.\" (Equipment, Auras you control, and counters are modifications.)\nEquip {2}"
+ },
+ {
+  "name": "Captain Marvel, Shooting Star",
+  "typeLine": "Legendary Creature — Human Kree Hero",
+  "oracleText": "Flying\nWhenever Captain Marvel enters or attacks, exile up to one target creature. That creature's controller gains life equal to its power.\nWhenever a creature other than Captain Marvel is exiled from the battlefield, you gain life equal to its power."
+ },
+ {
+  "name": "Danny Pink",
+  "typeLine": "Legendary Creature — Human Soldier Advisor",
+  "oracleText": "Mentor (Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.)\nCreatures you control have \"Whenever one or more counters are put on this creature for the first time each turn, draw a card.\""
+ },
+ {
+  "name": "Damning Verdict",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all creatures with no counters on them."
+ },
+ {
+  "name": "Daredevil, Man Without Fear",
+  "typeLine": "Legendary Creature — Human Hero",
+  "oracleText": "Vigilance, haste\nRadar Sense — You may look at the top card of your library any time.\nWhenever you attack, you may exile the top card of your library. If that card is a Hero card, Daredevil gets +2/+1 until end of turn. You may play that card this turn."
+ },
+ {
+  "name": "Matt Murdock, Justice Seeker",
+  "typeLine": "Legendary Creature — Human Advisor Hero",
+  "oracleText": "At the beginning of combat on your turn, you may pay {1}. When you do, put a +1/+1 counter on target creature you control.\nEach creature you control with a counter on it has ward {1}. (Whenever it becomes the target of a spell or ability an opponent controls, counter it unless that player pays {1}.)"
+ },
+ {
+  "name": "Night Nurse, Healer of Heroes",
+  "typeLine": "Legendary Creature — Human Doctor Hero",
+  "oracleText": "Flash\nLifelink\nWhen Night Nurse enters, choose target permanent card in your graveyard that was put there from anywhere this turn. Return it to your hand."
+ },
+ {
+  "name": "Ripples of Potential",
+  "typeLine": "Instant",
+  "oracleText": "Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out. (To proliferate, choose any number of permanents and/or players, then give each another counter of each kind already there. Treat phased-out permanents and anything attached to them as though they don't exist until their controller's next turn.)"
+ },
+ {
+  "name": "Wave Goodbye",
+  "typeLine": "Sorcery",
+  "oracleText": "Return each creature without a +1/+1 counter on it to its owner's hand."
+ },
+ {
+  "name": "Spider-Woman, Stunning Savior",
+  "typeLine": "Legendary Creature — Spider Human Hero",
+  "oracleText": "Flying\nVenom Blast — Artifacts and creatures your opponents control enter tapped."
+ },
+ {
+  "name": "Ant-Man, Elusive Avenger",
+  "typeLine": "Legendary Creature — Human Rogue Hero",
+  "oracleText": "Ant-Man can't be blocked by creatures with greater power.\nWhenever Ant-Man deals combat damage to a player, create that many Treasure tokens."
+ },
+ {
+  "name": "Black Widow, Agile Avenger",
+  "typeLine": "Legendary Creature — Human Spy Hero",
+  "oracleText": "Menace\nWhenever an opponent draws their second card each turn, put a +1/+1 counter on Black Widow and you draw a card."
+ },
+ {
+  "name": "Captain Marvel, Apex Avenger",
+  "typeLine": "Legendary Creature — Human Kree Hero",
+  "oracleText": "Flying, double strike, indestructible\nWhenever you put one or more counters on another creature, if it's not a Kree, you may put the same number and kind of counters on Captain Marvel."
+ },
+ {
+  "name": "Captain Mar-Vell, Space-Born",
+  "typeLine": "Legendary Creature — Kree Soldier Hero",
+  "oracleText": "Flying, vigilance\nCosmic Awareness — As long as an opponent has cast a spell this turn, you may cast spells as though they had flash."
+ },
+ {
+  "name": "Director Nick Fury",
+  "typeLine": "Legendary Creature — Human Spy Hero",
+  "oracleText": "Hero spells you cast cost {1} less to cast.\nWhenever you attack, look at the top four cards of your library. You may reveal a Hero card from among them and put that card into your hand. Put the rest on the bottom of your library in a random order."
+ },
+ {
+  "name": "Falcon and Redwing",
+  "typeLine": "Legendary Creature — Human Bird Hero",
+  "oracleText": "Flying\nWhenever Falcon and Redwing deal combat damage to a player, create that many 1/1 white Bird creature tokens with flying, then put a +1/+1 counter on Falcon and Redwing."
+ },
+ {
+  "name": "Firebird, Blazing Ranger",
+  "typeLine": "Legendary Creature — Human Ranger Hero",
+  "oracleText": "Flying\nWhenever Firebird attacks, other attacking creatures get +X/+0 until end of turn, where X is Firebird's power."
+ },
+ {
+  "name": "Hercules, Olympian Hero",
+  "typeLine": "Legendary Creature — Demigod Warrior Hero",
+  "oracleText": "Whenever Hercules attacks, put a +1/+1 counter on him. He gains indestructible until end of turn.\nWhenever Hercules is dealt damage for the first time each turn, put that many +1/+1 counters on him. (He must survive the damage to get the counters.)"
+ },
+ {
+  "name": "Iron Man, Armored Avenger",
+  "typeLine": "Legendary Artifact Creature — Human Hero",
+  "oracleText": "Flying\nWhenever you draw a card, put a +1/+1 counter on target creature.\nWhenever Iron Man attacks, other attacking modified creatures gain flying until end of turn. (Equipment, Auras you control, and counters are modifications.)"
+ },
+ {
+  "name": "Jocasta, Automaton Avenger",
+  "typeLine": "Legendary Artifact Creature — Robot Hero",
+  "oracleText": "Flying\nWhenever your commander deals combat damage to a player, put a +1/+1 counter on Jocasta.\nWhenever you attack with your commander, if this card is in your graveyard, you may return it to the battlefield tapped and attacking."
+ },
+ {
+  "name": "Photon, Mighty Marvel",
+  "typeLine": "Legendary Creature — Human Hero",
+  "oracleText": "Flying\nWhenever Photon deals combat damage to a player, add that much mana of any one color. Until end of turn, you don't lose this mana as steps and phases end."
+ },
+ {
+  "name": "Quicksilver, Speedster",
+  "typeLine": "Legendary Creature — Mutant Hero",
+  "oracleText": "Flash\nDouble strike, haste\nAs long as Quicksilver is tapped, you may cast spells as though they had flash."
+ },
+ {
+  "name": "Rescue, Pepper Potts",
+  "typeLine": "Legendary Artifact Creature — Human Hero",
+  "oracleText": "Flash\nFlying\nWhen Rescue enters, return up to one other target artifact or creature you control to its owner's hand. If it was an artifact, put a +1/+1 counter on Rescue."
+ },
+ {
+  "name": "Scarlet Witch, Chaotic Avenger",
+  "typeLine": "Legendary Creature — Mutant Warlock Hero",
+  "oracleText": "Flying\nWhenever Scarlet Witch deals combat damage to a player, look at the top two cards of your library, then exile them face down. Then you may cast a Hero or noncreature spell from among cards exiled with Scarlet Witch without paying its mana cost."
+ },
+ {
+  "name": "Shang-Chi and the Ten Rings",
+  "typeLine": "Legendary Creature — Human Warrior Hero",
+  "oracleText": "First strike\nWhenever you draw a card, put a +1/+1 counter on Shang-Chi.\nWhen the tenth +1/+1 counter is put on Shang-Chi, you draw five cards and gain 5 life."
+ },
+ {
+  "name": "She-Hulk, Wallbreaker",
+  "typeLine": "Legendary Creature — Gamma Hero",
+  "oracleText": "Trample\nOther Heroes you control have trample.\nWhenever a Hero you control becomes blocked, put a +1/+1 counter on that Hero for each creature blocking it."
+ },
+ {
+  "name": "The Wasp, Winsome Avenger",
+  "typeLine": "Legendary Creature — Human Hero",
+  "oracleText": "Flash\nFlying\nWhen The Wasp enters, target Hero gains hexproof until end of turn.\nWhenever The Wasp attacks, tap target creature defending player controls."
+ },
+ {
+  "name": "Thor, Asgard's Avenger",
+  "typeLine": "Legendary Creature — God Warrior Hero",
+  "oracleText": "Flying\nIf another source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead."
+ },
+ {
+  "name": "War Machine, Avenging Arsenal",
+  "typeLine": "Legendary Artifact Creature — Human Hero",
+  "oracleText": "Flying\nWhenever War Machine attacks, attacking modified creatures you control gain double strike until end of turn. (Equipment, Auras you control, and counters are modifications.)"
+ },
+ {
+  "name": "Winter Soldier, Reborn Avenger",
+  "typeLine": "Legendary Creature — Human Soldier Hero",
+  "oracleText": "Whenever Winter Soldier attacks, return target creature card with mana value less than or equal to Winter Soldier's power from your graveyard to the battlefield. If a Hero enters this way, it enters with an additional +1/+1 counter on it."
+ },
+ {
+  "name": "Heroic Sacrifice",
+  "typeLine": "Instant",
+  "oracleText": "Choose target creature you control. Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead (if it's still on the battlefield). When that creature dies this turn, put its counters on up to one target creature you control and draw a card."
+ },
+ {
+  "name": "Raise the Palisade",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose a creature type. Return all creatures that aren't of the chosen type to their owners' hands."
+ },
+ {
+  "name": "West Coast Expansion",
+  "typeLine": "Sorcery",
+  "oracleText": "Draw X cards. If X is 5 or more, you may cast a Hero spell from your hand without paying its mana cost."
+ },
+ {
+  "name": "Folk Hero",
+  "typeLine": "Legendary Enchantment — Background",
+  "oracleText": "Commander creatures you own have \"Whenever you cast a spell that shares a creature type with this creature, draw a card. This ability triggers only once each turn.\""
+ },
+ {
+  "name": "Gift of Immortality",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nWhen enchanted creature dies, return that card to the battlefield under its owner's control. Return this card to the battlefield attached to that creature at the beginning of the next end step."
+ },
+ {
+  "name": "Kindred Discovery",
+  "typeLine": "Enchantment",
+  "oracleText": "As this enchantment enters, choose a creature type.\nWhenever a creature you control of the chosen type enters or attacks, draw a card."
+ },
+ {
+  "name": "Door of Destinies",
+  "typeLine": "Artifact",
+  "oracleText": "As this artifact enters, choose a creature type.\nWhenever you cast a spell of the chosen type, put a charge counter on this artifact.\nCreatures you control of the chosen type get +1/+1 for each charge counter on this artifact."
+ }
+]

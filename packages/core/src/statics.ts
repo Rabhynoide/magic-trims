@@ -9,7 +9,7 @@ import { counterKey } from "./counters.js";
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
@@ -61,7 +61,9 @@ export type StaticAbility =
    * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
    * or less »).
    */
-  | { kind: "cantBeBlocked"; by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } }
+  /** Spider-Woman : « Artifacts and creatures your opponents control enter tapped » (l'un ou l'autre des filtres). */
+  | { kind: "othersEnterTapped"; filters: PermFilter[] }
+  | { kind: "cantBeBlocked"; by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } | { stat: "power"; cmp: "gtSelf" } }
   /**
    * Queen Mother Ramonda : « As long as you're the monarch, creatures with power 2 or less can't attack you. »
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
@@ -198,7 +200,7 @@ export type StaticAbility =
   /** Conduit of Worlds : « You may play lands from your graveyard. » */
   | { kind: "landsFromGraveyard" }
   /** « You may cast artifact spells as though they had flash » (Shimmer Myr) ; `historic` : artefacts, légendaires, sagas (Raff Capashen). */
-  | { kind: "flashFor"; types: string[]; historic?: boolean }
+  | { kind: "flashFor"; types: string[]; historic?: boolean; /** Quicksilver : « as long as ~ is tapped ». */ whileTapped?: boolean; /** Captain Mar-Vell : « as long as an opponent has cast a spell this turn ». */ afterOpponentCast?: boolean }
   /** « You can't cast more than one spell each turn. » */
   | { kind: "oneSpellPerTurn" }
   /** « If a source would deal damage to you, it deals double that damage to you instead. » (`self` : à ce permanent) */
@@ -241,6 +243,8 @@ export type StaticAbility =
   | { kind: "spellDamageBonus"; amount: number }
   /** Artist's Talent : blessures non liées au combat infligées par une source que tu contrôles à un adversaire ou à son permanent, plus N. */
   | { kind: "noncombatDamageBonus"; amount: number }
+  /** Thor : « If another source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead » (combat compris). */
+  | { kind: "otherSourceDamageBonus"; amount: number }
   /** « When there are nine or more incarnation counters on ~, exile it. » */
   | { kind: "exileAtCounters"; counter: string; count: number }
   | { kind: "playerShroud" }
@@ -331,6 +335,10 @@ export interface PermFilter {
   notSubtype?: string;
   /** « creature you control with a +1/+1 counter on it » (Hamza) : au moins un marqueur de ce genre. */
   withCounter?: string;
+  /** Wave Goodbye, Damning Verdict : sans marqueur (`none`), avec un marqueur quelconque (`any`). */
+  counters?: "none" | "any";
+  /** Matt Murdock, Iron Man : permanent modifié (700.9). */
+  modified?: boolean;
   /** À qui sont les permanents (par rapport au contrôleur de la source). */
   whose: "you" | "opponents" | "all";
 }
@@ -384,7 +392,7 @@ export type StaticCondition =
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
 /** Pluriels irréguliers des types de créature. */
-const IRREGULAR_PLURALS: Record<string, string> = { elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus" };
+const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus" };
 
 function capitalize(w: string): string {
   return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
@@ -432,6 +440,7 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
     else if (/^non-[a-z]/i.test(w) && !filter.notSubtype) filter.notSubtype = capitalize(w.slice(4));
     else if (lw === "token") filter.token = true;
     else if (lw === "commander") filter.commander = true;
+    else if (lw === "modified") filter.modified = true;
     else if (lw === "attacking") filter.attacking = true;
     else if (lw === "tapped") filter.tapped = true;
     else if (lw === "untapped") filter.untapped = true;
@@ -449,6 +458,11 @@ function parsePermanentSubject(text: string): PermFilter | null {
   let m: RegExpExecArray | null;
   let t = text.trim();
   // « creatures you control with a +1/+1 counter on it ».
+  const anyCounter = / with (an? counter|no counters) on (?:it|them)$/i.exec(t);
+  if (anyCounter) {
+    const base = parsePermanentSubject(t.slice(0, anyCounter.index));
+    return base ? { ...base, counters: /^no/i.test(anyCounter[1]!) ? "none" : "any" } : null;
+  }
   const withCounter = / with an? (\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|them)$/i.exec(t);
   if (withCounter) {
     const base = parsePermanentSubject(t.slice(0, withCounter.index));
@@ -697,6 +711,15 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   if (/^players have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSizeAll" };
   if (/^~ enters tapped$/i.test(l)) return { kind: "entersTapped" };
+  // Spider-Woman (Authority of the Consuls, Blind Hunter) : « Artifacts and creatures your opponents control enter tapped. »
+  if ((m = /^(.+?) enter tapped$/i.exec(l)) && !/~|\bthey\b|\bit\b/i.test(m[1]!)) {
+    const whose = / your opponents control$/i.test(m[1]!) ? "opponents" : / you control$/i.test(m[1]!) ? "you" : null;
+    const nouns = m[1]!.replace(/ (?:your opponents|you) control$/i, "").split(/,? and |, /i);
+    if (whose) {
+      const filters = nouns.map((n) => parsePermanentGroup(n, whose));
+      if (filters.every((f): f is PermFilter => !!f)) return { kind: "othersEnterTapped", filters };
+    }
+  }
   if ((m = /^~ enters with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+1\/\+1|-1\/-1|charge|time|fade|level|shield|stun|oil|ice|quest) counters? on it$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[1]!.toLowerCase();
@@ -793,6 +816,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const w = m[1]!.toLowerCase();
     return w === "historic" ? { kind: "flashFor", types: [], historic: true } : { kind: "flashFor", types: [w] };
   }
+  // Quicksilver, Captain Mar-Vell : « As long as …, you may cast spells as though they had flash. »
+  if ((m = /^as long as (~ is tapped|an opponent has cast a spell this turn), you may cast spells as though they had flash$/i.exec(l))) {
+    return { kind: "flashFor", types: [], ...(/tapped/i.test(m[1]!) ? { whileTapped: true } : { afterOpponentCast: true }) };
+  }
   if (/^you can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn" };
   if ((m = /^you can't cast (creature|noncreature|artifact|enchantment|instant|sorcery) spells$/i.exec(l))) return { kind: "cantCast", types: [m[1]!.toLowerCase()] };
   if (
@@ -813,6 +840,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
   if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
   if (/^if an opponent would lose life during your turn, they lose twice that much life instead$/i.test(l)) return { kind: "opponentsLoseDoubleLife" };
+  if ((m = /^if another source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i.exec(l))) return { kind: "otherSourceDamageBonus", amount: parseInt(m[1]!, 10) };
   if (/^if a source would deal damage to you, it deals double that damage to you instead$/i.test(l)) return { kind: "doubleDamage", self: false };
   if (/^if a source would deal damage to ~, it deals double that damage to ~ instead$/i.test(l)) return { kind: "doubleDamage", self: true };
   if (/^prevent all damage that would be dealt to you$/i.test(l)) return { kind: "preventToYou" };
@@ -913,6 +941,8 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const count = parseCount(`${m[4]!} you control`);
     return count && Number.isInteger(min) ? { ...out, unless: { count, min } } : null;
   }
+  // Ant-Man : « can't be blocked by creatures with greater power » (plus de force que la créature elle-même).
+  if (/^~ can't be blocked by creatures with greater power$/i.test(l)) return { kind: "cantBeBlocked", by: { stat: "power", cmp: "gtSelf" } };
   if ((m = /^~ can't be blocked(?: by creatures with (power|toughness) (\d+) or (less|greater))?$/i.exec(l))) {
     return m[1] ? { kind: "cantBeBlocked", by: { stat: m[1].toLowerCase() as "power" | "toughness", cmp: m[3]!.toLowerCase() === "less" ? "le" : "ge", n: parseInt(m[2]!, 10) } } : { kind: "cantBeBlocked" };
   }
@@ -1150,7 +1180,7 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   if (cached) return cached;
   const result: StaticAbility[] = [];
   for (const line of oracleLines(selfToTilde(expandKeywordReminders(oracleText), cardName))) {
-    const s = parseStaticLine(line);
+    const s = parseStaticLine(stripAbilityWord(line));
     if (s) result.push(s);
   }
   cache.set(key, result);
@@ -1225,6 +1255,16 @@ export function stateOf(g: GameState, card: CardInstance): CardState {
   return card.zone === "battlefield" ? characteristics(g, card) : printedState(g, card);
 }
 
+/** Permanent modifié (700.9) : un marqueur, un Équipement attaché, ou une Aura attachée que son contrôleur contrôle. */
+export function isModified(g: GameState, card: CardInstance): boolean {
+  if (Object.values(card.counters).some((n) => n > 0)) return true;
+  return Object.values(g.cards).some((c) => {
+    if (c.zone !== "battlefield" || c.attachedTo !== card.instanceId) return false;
+    const tl = g.cardData[c.cardId]?.typeLine ?? "";
+    return /\bEquipment\b/.test(tl) || (/\bAura\b/.test(tl) && c.controllerId === card.controllerId);
+  });
+}
+
 /** Le permanent correspond-il au filtre ? `source` : le permanent qui porte l'effet. */
 export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
   return matchesFilterState(g, card, stateOf(g, card), filter, source);
@@ -1256,6 +1296,8 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.chosenType && (!source.chosenType || !stateHasCreatureType(st, source.chosenType))) return false;
   if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
+  if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
+  if (filter.modified && !isModified(g, card)) return false;
   return true;
 }
 
@@ -1762,6 +1804,11 @@ export function doesntUntap(g: GameState, card: CardInstance): boolean {
   return battlefield(g).some((other) => other.attachedTo === card.instanceId && staticsOf(g, other).some((s) => s.kind === "doesntUntap" && s.attached));
 }
 
+/** Un permanent qui arrive : un effet statique d'un autre permanent le fait-il arriver engagé (Spider-Woman) ? */
+export function entersTappedByOthers(g: GameState, card: CardInstance): boolean {
+  return battlefield(g).some((other) => other.instanceId !== card.instanceId && staticsOf(g, other).some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
+}
+
 export type EntersTappedStatic = Extract<StaticAbility, { kind: "entersTapped" }>;
 
 /** La condition « arrive engagé sauf si… » de la carte, ou undefined. */
@@ -1850,6 +1897,8 @@ export function flashAllowed(g: GameState, playerId: PlayerId, typeLine: string)
   for (const id of g.players[playerId]!.zones.battlefield) {
     for (const s of staticsOf(g, g.cards[id]!)) {
       if (s.kind !== "flashFor") continue;
+      if (s.whileTapped && !g.cards[id]!.tapped) continue;
+      if (s.afterOpponentCast && !g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && g.players[id]!.castHistory?.turn === g.turn.number && (g.players[id]!.castHistory?.spells.length ?? 0) > 0)) continue;
       if (s.historic ? historic : s.types.every((t) => (t.startsWith("non") ? !type.includes(t.slice(3)) : new RegExp(`\\b${t}\\b`).test(type)))) return true;
     }
   }
@@ -2254,6 +2303,19 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "spellDamageBonus") add(`spellDamageBonus:${c.instanceId}:${i}`, `${nm(g, c)} : +${s.amount} blessures`, (n) => n + s.amount);
       });
+    }
+  }
+  // Thor : +1 pour toute autre source que contrôle son contrôleur (combat compris), vers un adversaire ou un permanent adverse.
+  {
+    const victim = target.player ?? target.card?.controllerId;
+    if (victim !== undefined && victim !== source.controllerId && !areTeammates(g, victim, source.controllerId)) {
+      const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+      const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
+      for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
+        staticsOf(g, c).forEach((s, i) => {
+          if (s.kind === "otherSourceDamageBonus" && srcPerm?.instanceId !== c.instanceId) add(`otherSourceDamageBonus:${c.instanceId}:${i}`, `${nm(g, c)} : +${s.amount} blessure`, (n) => n + s.amount);
+        });
+      }
     }
   }
   // Artist's Talent : +N aux blessures non liées au combat qu'une source du contrôleur inflige à un adversaire ou à un permanent adverse.

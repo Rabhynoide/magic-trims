@@ -4,7 +4,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, grantKeywords, keepKey, log, moveCardTo, noncreatureSpellTypes, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
-import { searchHijacker } from "../statics.js";
+import { hasCreatureType, searchHijacker } from "../statics.js";
 import type { CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -357,6 +357,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       } else {
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
         if (effect.finality) setCounter(entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
+        if (effect.extraCounter && entered.zone === "battlefield" && hasCreatureType(g, entered, effect.extraCounter.subtype)) addCounters(g, entered, effect.extraCounter.kind, 1);
         if (entered.zone === "battlefield") {
           c_noteObject(entered.instanceId);
           if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });

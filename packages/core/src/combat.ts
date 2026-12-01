@@ -261,6 +261,7 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
     if (!s.by) return true;
     if (!blocker) return false;
     const v = creatureStats(g, blocker)[s.by.stat];
+    if (s.by.cmp === "gtSelf") return v > creatureStats(g, attacker).power;
     return s.by.cmp === "le" ? v <= s.by.n : v >= s.by.n;
   });
 }
