@@ -155,10 +155,17 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   // Contrôleurs des cibles au début de la résolution (« its controller » après « destroy target creature »).
   const controllers = targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.controllerId : undefined));
   const self = ability ? g.cards[ability.sourceId] : undefined;
+  // 101.4 : plusieurs joueurs concernés par un même effet sont pris dans l'ordre APNAP (joueur actif d'abord, puis sens du tour).
+  const apnap = (players: PlayerState[]): PlayerState[] => {
+    const n = g.turnOrder.length;
+    const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
+    const rank = (p: PlayerState) => (g.turnOrder.indexOf(p.id) - start + n) % n;
+    return [...players].sort((a, b) => rank(a) - rank(b));
+  };
   const whoOf = (who: Who): PlayerState[] => {
     if (who === "you") return [caster];
-    if (who === "opponents") return opponentsOf(g, caster.id);
-    if (who === "all") return g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+    if (who === "opponents") return apnap(opponentsOf(g, caster.id));
+    if (who === "all") return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
     if (who === "defending") {
       const d = attackDefender(g, ability?.sourceId, caster.id);

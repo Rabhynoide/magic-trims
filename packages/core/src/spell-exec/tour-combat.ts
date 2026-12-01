@@ -108,11 +108,10 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "goad": {
       let power = 0;
-      const seen = new Set<PlayerId>();
       for (const i of effect.targets) {
         const c = card(i);
-        if (!c || c.zone !== "battlefield" || c.controllerId === caster.id || seen.has(c.controllerId)) continue;
-        seen.add(c.controllerId);
+        // 701.15 : on peut provoquer n'importe quelle créature, même l'une des siennes (elle doit alors attaquer un autre joueur que soi).
+        if (!c || c.zone !== "battlefield") continue;
         c.goadedBy = [...new Set([...(c.goadedBy ?? []), caster.id])];
         power += Math.max(0, creatureStats(g, c).power);
         log(g, null, `${cardName(g, c)} est provoqué(e) par ${caster.name}.`);
