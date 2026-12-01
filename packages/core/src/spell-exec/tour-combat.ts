@@ -1,8 +1,9 @@
 import { creatureStats } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
-import { COMBAT_STEPS, addCounters, assignAbilityTargets, cardName, changeLife, emit, emitEnters, leaveGame, log, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
-import type { PlayerId } from "../types.js";
+import { meldResultData } from "../meld.js";
+import { COMBAT_STEPS, addCounters, assignAbilityTargets, cardName, changeLife, currentTypeLine, emit, emitEnters, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import type { CardInstance, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
 /** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
@@ -172,6 +173,26 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [], first });
       }
       break;
+    case "meld": {
+      // Fusion : la source et la carte nommée, que le lanceur possède et contrôle toutes deux.
+      const src = ability ? g.cards[ability.sourceId] : self;
+      const mine = (c: CardInstance) => c.zone === "battlefield" && c.ownerId === caster.id && c.controllerId === caster.id && !c.faceDown && !c.merged;
+      if (!src || !mine(src)) {
+        log(g, null, "La fusion n'a pas lieu.");
+        break;
+      }
+      const partner = caster.zones.battlefield
+        .map((id) => g.cards[id]!)
+        .find((c) => c !== src && mine(c) && cardName(g, c) === effect.partner && new RegExp(`\\b${effect.partnerType}\\b`, "i").test(currentTypeLine(g, c)));
+      const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
+      const data = partner ? meldResultData(effect.into, mv(src) + mv(partner)) : undefined;
+      if (!partner || !data) {
+        log(g, null, partner ? `${effect.into} : carte de fusion inconnue, à gérer à la main.` : `La fusion n'a pas lieu : il faut aussi ${effect.partner}.`);
+        break;
+      }
+      meldInto(g, src, partner, data);
+      break;
+    }
     case "craftReturn": {
       // Fabrication : la carte exilée pour le coût revient transformée sous le contrôle de son propriétaire.
       const src = ability ? g.cards[ability.sourceId] : undefined;

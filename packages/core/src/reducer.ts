@@ -1904,7 +1904,7 @@ export function moveCardTo(
   const splitting = from === "battlefield" && to !== "battlefield" && to !== "phasedOut" && card.merged ? card.merged.length : 0;
   if (splitting) {
     const self = card.merged!.find((m) => m.self);
-    if (self && card.cardId.startsWith("mut:")) {
+    if (self && /^(mut|meld):/.test(card.cardId)) {
       card.cardId = self.cardId;
       card.faceIndex = self.faceIndex;
     }
@@ -4831,12 +4831,33 @@ function mergeOnto(g: GameState, spell: CardInstance, host: CardInstance, onTop:
   emit(g, { type: "mutated", cardId: host.instanceId, controllerId: host.controllerId });
 }
 
+/**
+ * Fusion (701.42, 712.4) : les deux cartes exilées deviennent un seul permanent, la carte résultat ; il arrive sur le champ de bataille
+ * (c'est un nouvel objet). Comme un permanent muté, il part avec ses deux cartes.
+ */
+export function meldInto(g: GameState, a: CardInstance, b: CardInstance, data: CardData): CardInstance | undefined {
+  g.cardData[data.id] ??= data;
+  const first = moveCardTo(g, a.instanceId, "exile", "top");
+  const second = moveCardTo(g, b.instanceId, "exile", "top");
+  if (first.zone !== "exile" || second.zone !== "exile") return undefined;
+  const entry = (c: CardInstance, self: boolean) => ({ cardId: c.cardId, faceIndex: c.faceIndex, ownerId: c.ownerId, isCommander: c.isCommander, isToken: c.isToken, ...(self ? { self: true } : {}) });
+  const merged = [entry(first, true), entry(second, false)];
+  removeFromZone(g, second);
+  delete g.cards[second.instanceId];
+  first.cardId = data.id;
+  first.faceIndex = 0;
+  first.merged = merged;
+  const melded = moveCardTo(g, first.instanceId, "battlefield", "top", { controllerId: first.ownerId });
+  log(g, null, `${g.cardData[merged[0]!.cardId]?.name ?? "?"} et ${g.cardData[merged[1]!.cardId]?.name ?? "?"} fusionnent en ${cardName(g, melded)}.`);
+  return melded;
+}
+
 /** Un permanent fusionné quitte le champ de bataille : chacune de ses cartes va dans la même zone (702.140f) ; les jetons cessent d'exister. */
 function splitMerged(g: GameState, card: CardInstance, to: Zone, position: "top" | "bottom" | number): void {
   const merged = card.merged!;
   delete card.merged;
   const self = merged.find((m) => m.self);
-  if (self && card.cardId.startsWith("mut:")) {
+  if (self && /^(mut|meld):/.test(card.cardId)) {
     card.cardId = self.cardId;
     card.faceIndex = self.faceIndex;
   }

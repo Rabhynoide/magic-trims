@@ -77,3 +77,26 @@ describe("Mutation (lot 8 argentum)", () => {
     expect(g.cards[heron]!.merged).toBeUndefined();
   });
 });
+
+describe("Fusion (lot 8 argentum)", () => {
+  it("Graf Rats et Midnight Scavengers fusionnent en Chittering Host, qui part avec ses deux cartes", () => {
+    for (const name of ["Graf Rats", "Midnight Scavengers"]) expect(cardSupport(real(name)), name).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let rats: string, scavengers: string;
+    [g, rats] = put(g, "p1", real("Graf Rats"));
+    [g, scavengers] = put(g, "p1", real("Midnight Scavengers"));
+    g = resolveAll(g);
+    g = resolveAll(act(g, "p1", { type: "nextStep", to: "beginCombat" }));
+    const host = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).find((c) => g.cardData[c.cardId]!.name === "Chittering Host")!;
+    expect(host).toBeDefined();
+    expect(host.instanceId).toBe(rats);
+    expect(g.cards[scavengers]).toBeUndefined();
+    expect(creatureStats(g, host)).toEqual({ power: 5, toughness: 6 });
+    expect(hasKeyword(g, host, "Menace")).toBe(true);
+    const graveyard = g.players.p1!.zones.graveyard.length;
+    g = act(g, "p1", { type: "moveCard", cardId: host.instanceId, to: "graveyard", force: true });
+    const names = g.players.p1!.zones.graveyard.map((id) => g.cardData[g.cards[id]!.cardId]!.name);
+    expect(g.players.p1!.zones.graveyard.length).toBe(graveyard + 2);
+    expect(names).toEqual(expect.arrayContaining(["Graf Rats", "Midnight Scavengers"]));
+  });
+});

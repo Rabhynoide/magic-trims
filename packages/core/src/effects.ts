@@ -108,7 +108,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     .split("\n")
     .flatMap((line) => line.split(/(?<=\.)\s+/))
     // « Scry 2, then draw two cards. »
-    .flatMap((s) => s.split(/,\s*then\s+/i))
+    // La fusion (« exile them, then meld them into … ») reste une seule phrase.
+    .flatMap((s) => (/then meld them into/i.test(s) ? [s] : s.split(/,\s*then\s+/i)))
     // Vivi Ornitier : « put a +1/+1 counter on ~ and it deals 1 damage to each opponent » : deux phrases (la source inflige).
     .flatMap((s) => {
       const both = /^(put .+? counters? on ~) and it (deals .+)$/i.exec(s);
@@ -943,6 +944,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^choose an? ([A-Za-z]+) you control$/i.exec(s)) && parsePermanentFilter(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} you control`)) {
       const filter = parsePermanentFilter(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} you control`)!;
       target({ label: permanentLabel(filter), permanent: filter, choice: true, upTo: true });
+      continue;
+    }
+    // Fusion (701.42) : « If you both own and control ~ and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares. »
+    if ((m = /^if you both own and control ~ and (?:a|an) (creature|land|artifact) named (.+?), exile them, then meld them into (.+?)(?:\. it enters tapped and attacking)?$/i.exec(s))) {
+      result.effects.push({ type: "meld", partner: m[2]!, partnerType: m[1]!.toLowerCase(), into: m[3]! });
       continue;
     }
     // Reconfigurer (702.151a) : « Attach this permanent to another target creature you control. » / « Unattach this permanent. »

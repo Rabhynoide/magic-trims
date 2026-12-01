@@ -952,6 +952,21 @@
     "keywords": []
   },
   {
+    "name": "Graf Rats",
+    "typeLine": "Creature — Rat",
+    "oracleText": "At the beginning of combat on your turn, if you both own and control this creature and a creature named Midnight Scavengers, exile them, then meld them into Chittering Host.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Meld"
+    ]
+  },
+  {
     "name": "Grenzo's Cutthroat",
     "typeLine": "Creature — Goblin Rogue",
     "oracleText": "First strike\nDethrone (Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)",
@@ -1318,6 +1333,19 @@
       "Flying",
       "Council's dilemma"
     ]
+  },
+  {
+    "name": "Midnight Scavengers",
+    "typeLine": "Creature — Human Rogue",
+    "oracleText": "When this creature enters, you may return target creature card with mana value 3 or less from your graveyard to your hand.\n(Melds with Graf Rats.)",
+    "manaCost": "{4}{B}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "B"
+    ],
+    "keywords": []
   },
   {
     "name": "Mind Rot",

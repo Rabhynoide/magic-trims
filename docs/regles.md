@@ -260,6 +260,10 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | 726 jour et nuit, 702.145 daybound / nightbound | R | `setDayNight`, `dayNightBound`, `enterStep` (dégagement) | | |
 | 702.151 reconfigurer | R | `keywordReminderLines`, `ifAttached`, `layers.ts` (`reconfiguredAttached`) | | |
 | 702.171 seller, « attacks while saddled » | P | `activated.ts` (`Saddle N`), `card.saddled` | le coût reprend celui de l'équipage : un bonus « crews as though its power were greater » compte aussi pour seller | #231 |
+| 702.140 mutation, « whenever this creature mutates » | P | `castSpell.castAlt` (`mutate`), `mergeOnto`, `card.merged`, `splitMerged` | un commandant sous un permanent muté qui irait en main ou en bibliothèque n'a pas le choix de la zone de commandement ; « number of times this creature has mutated » non lu | #231 |
+| Station (vaisseaux, marqueurs de charge, « N+ \| ») | P | `activated.ts` (`Station`), `stationText`, `layers.ts` (`stationOf`) | la force de la créature engagée est lue en payant le coût, pas à la résolution | #231 |
+| 702.167 fabrication (craft) | P | `activated.ts` (`craftMaterials`), case `craftReturn` | matériaux simples seulement (« artifact », « two creatures », « one or more Dinosaurs ») ; « the exiled cards used to craft it » non lu | #231 |
+| 701.42 fusion (meld) | P | `meld.ts` (textes des cartes résultat), `meldInto` | la condition « if you both own and control … » est vérifiée à la résolution, pas au déclenchement (603.4) ; Mishra, Titania et Vanille non lues | #231 |
 
 ## Écarts connus hors tableau
 
