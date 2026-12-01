@@ -95,6 +95,8 @@ export interface ActivatedAbility {
   exhaust?: boolean;
   /** « Activate only if you have the city's blessing. » (Arch of Orazca) */
   ifBlessing?: boolean;
+  /** Reconfigurer : « Activate only if this permanent is attached to a creature » (702.151a). */
+  ifAttached?: boolean;
   /** « Activate only if you control three or more artifacts. » (Inventors' Fair, Spire of Industry) */
   ifControls?: { filter: PermanentFilter; atLeast: number };
 }
@@ -303,6 +305,12 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   let body = m[2]!.trim();
   let sorcery = cost.loyalty !== undefined;
   let oncePerTurn = cost.loyalty !== undefined;
+  let ifAttached = false;
+  if (/\s*Activate only if (?:~|this permanent) is attached to a creature and only as a sorcery\.?$/i.test(body)) {
+    ifAttached = true;
+    sorcery = true;
+    body = body.replace(/\s*Activate only if (?:~|this permanent) is attached to a creature and only as a sorcery\.?$/i, "");
+  }
   if (/\s*Activate only as a sorcery\.?$/i.test(body)) {
     sorcery = true;
     body = body.replace(/\s*Activate only as a sorcery\.?$/i, "");
@@ -371,7 +379,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf" || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && effects.targets.length === 0;
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
 }
 
 /**

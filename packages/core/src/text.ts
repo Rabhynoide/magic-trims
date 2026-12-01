@@ -116,6 +116,13 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^transmute ((?:\{[^}]+\})+)$/i.exec(l))) {
     return [`${m[1]!}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Activate only as a sorcery.`];
   }
+  // Reconfigurer (702.151a) : deux capacités activées.
+  if ((m = /^reconfigure ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [
+      `${m[1]!}: Attach this permanent to another target creature you control. Activate only as a sorcery.`,
+      `${m[1]!}: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a sorcery.`,
+    ];
+  }
   if (/^living weapon$/i.test(l)) return ["When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it."];
   if ((m = /^vanishing (\d+)$/i.exec(l))) {
     return [`This permanent enters with ${counters(n(m[1]!), "time")} on it.`, "At the beginning of your upkeep, remove a time counter from this permanent.", "When the last time counter is removed from this permanent, sacrifice this permanent."];

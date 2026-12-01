@@ -225,6 +225,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
       break;
     }
+    case "unattachSelf": {
+      if (!self || self.zone !== "battlefield" || !self.attachedTo) break;
+      const before = self.attachedTo;
+      delete self.attachedTo;
+      emitUnattached(g, self, before);
+      self.timestamp = nextTimestamp(g);
+      log(g, null, `${cardName(g, self)} se détache et redevient une créature.`);
+      break;
+    }
     case "attachAllEquipment": {
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;

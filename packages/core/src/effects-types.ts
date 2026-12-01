@@ -631,6 +631,8 @@ type EffectBase =
   | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean }
   /** Équiper : attache la source à la cible. */
   | { type: "attach"; target: number }
+  /** Reconfigurer (702.151a) : « Unattach this permanent » (Lizard Blades). */
+  | { type: "unattachSelf" }
   /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
   | { type: "attachEventTo"; target: number }
   /** Hero's Blade : « attach ~ to it » (la créature de l'événement). */

@@ -945,6 +945,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       target({ label: permanentLabel(filter), permanent: filter, choice: true, upTo: true });
       continue;
     }
+    // Reconfigurer (702.151a) : « Attach this permanent to another target creature you control. » / « Unattach this permanent. »
+    if (/^attach ~ to another target creature you control$/i.test(s)) {
+      const filter = { types: ["creature"], notTypes: [], controller: "you" as const };
+      result.effects.push({ type: "attach", target: target({ label: "autre créature que vous contrôlez", permanent: filter, another: true }) });
+      continue;
+    }
+    if (/^unattach ~$/i.test(s)) {
+      result.effects.push({ type: "unattachSelf" });
+      continue;
+    }
     if (/^attach any number of equipment you control to it$/i.test(s) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.choice) {
       result.effects.push({ type: "attachAllEquipment", target: result.targets.length - 1 });
       continue;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creatureStats } from "../src/combat.js";
+import { creatureStats, hasKeyword, isCreature } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
@@ -62,5 +62,25 @@ describe("Transformer et jour/nuit (lot 8 argentum)", () => {
     let other: string;
     [g, other] = put(g, "p2", real("Brutal Cathar // Moonrage Brute"));
     expect(g.cards[other]!.faceIndex).toBe(1);
+  });
+});
+
+describe("Reconfigurer (lot 8 argentum)", () => {
+  it("Lizard Blades : attaché, ce n'est plus une créature ; détaché, il en redevient une", () => {
+    expect(cardSupport(real("Lizard Blades"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let blades: string, bear: string;
+    [g, blades] = put(g, "p1", real("Lizard Blades"));
+    [g, bear] = put(g, "p1", fakeCard("Grizzly Bears", { typeLine: "Creature — Bear", manaCost: "{1}{G}", power: "2", toughness: "2" }));
+    g = mana(g, "p1", "RRRR");
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: blades, index: 1 })).toMatch(/attaché/);
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: blades, index: 0, targets: [{ kind: "card", id: blades }] })).toBeTruthy();
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: blades, index: 0, targets: [{ kind: "card", id: bear }] }));
+    expect(g.cards[blades]!.attachedTo).toBe(bear);
+    expect(isCreature(g, g.cards[blades]!)).toBe(false);
+    expect(hasKeyword(g, g.cards[bear]!, "double strike")).toBe(true);
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: blades, index: 1 }));
+    expect(g.cards[blades]!.attachedTo).toBeUndefined();
+    expect(isCreature(g, g.cards[blades]!)).toBe(true);
   });
 });
