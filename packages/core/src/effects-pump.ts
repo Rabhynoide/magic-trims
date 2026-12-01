@@ -1,0 +1,249 @@
+/**
+ * Normalisation des bonus temporaires de force / d'endurance (611.2a, 613.4c) :
+ * « [sujet] gets +N/+M [and gains <mots-clés>] until end of turn [and can't be blocked this turn] [for each … | , where X is …] ».
+ *
+ * Le sujet (la source, une ou plusieurs cibles, un groupe, les créatures d'un joueur ciblé), le bonus (nombres ou X),
+ * les mots-clés conférés, la durée et la quantité variable sont lus séparément puis combinés : un effet n'a pas besoin
+ * d'un motif par combinaison. Les briques communes servent : filtre (`parsePermanentFilter`), quantités (`countOf`,
+ * `quantityOf`), mots-clés (`keywordList`, `KEYWORD_HELP`).
+ *
+ * Essayé en dernier recours (après les motifs particuliers et `parseGroupSentence`) : aucune phrase déjà lue ne change.
+ */
+import { NUM, amount, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
+import { KEYWORD_HELP } from "./effects-support.js";
+import type { Amount, Effect, TargetSpec } from "./effects-types.js";
+import { countOf, negate, quantityOf } from "./effects-variable.js";
+import { CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList } from "./text.js";
+
+const PT = "([+-])(\\d+|X)\\/([+-])(\\d+|X)";
+
+/** Bonus lu : partie fixe, et partie variable (X) appliquée à la force et / ou à l'endurance. */
+interface Boost {
+  power: number;
+  toughness: number;
+  x: { amount: Amount; power: boolean; toughness: boolean } | null;
+}
+
+/**
+ * Le bonus « +N/+M » et sa quantité : X seul (le X payé), « where X is … », ou « for each … » (N et M multipliés).
+ * `null` si la combinaison n'a pas de sens pour le moteur (signes différents sur X, quantité inconnue).
+ */
+function readBoost(ps: string, pv: string, ts: string, tv: string, forEach: string | undefined, whereX: string | undefined, lastTarget: number): Boost | null {
+  const pX = /x/i.test(pv);
+  const tX = /x/i.test(tv);
+  if (forEach !== undefined) {
+    if (pX || tX) return null;
+    const p = parseInt(pv, 10);
+    const t = parseInt(tv, 10);
+    // « +2/+0 for each … », « -1/-1 for each … » : un seul multiplicateur et un seul signe pour les deux.
+    const steps = [p ? { n: p, s: ps } : null, t ? { n: t, s: ts } : null].filter((v): v is { n: number; s: string } => v !== null);
+    if (steps.length === 0 || steps.some((v) => v.n !== steps[0]!.n || v.s !== steps[0]!.s)) return null;
+    const q = countOf(forEach);
+    if (!q || typeof q !== "object") return null;
+    const times = steps[0]!.n;
+    const scaled: Amount = { ...q, times: (q.times ?? 1) * times };
+    const signed = steps[0]!.s === "-" ? negate(scaled) : scaled;
+    return signed === null
+      ? null
+      : {
+          power: 0,
+          toughness: 0,
+          x: { amount: signed, power: p !== 0, toughness: t !== 0 },
+        };
+  }
+  const fixed = (s: string, v: string) => (/x/i.test(v) ? 0 : (s === "-" ? -1 : 1) * parseInt(v, 10));
+  if (!pX && !tX) return whereX === undefined ? { power: fixed(ps, pv), toughness: fixed(ts, tv), x: null } : null;
+  // Les deux X doivent avoir le même signe (« -X/+X » : non lu).
+  if (pX && tX && ps !== ts) return null;
+  const sign = pX ? ps : ts;
+  let q: Amount | null;
+  if (whereX !== undefined) {
+    q = quantityOf(whereX, lastTarget);
+    if (q === null || typeof q === "number") return null;
+  } else q = "X";
+  const signed = sign === "-" ? negate(q) : q;
+  if (signed === null) return null;
+  return {
+    power: fixed(ps, pv),
+    toughness: fixed(ts, tv),
+    x: { amount: signed, power: pX, toughness: tX },
+  };
+}
+
+/** « and gains flying », « gains trample and » : mots-clés que le moteur connaît, sinon `null`. */
+function readKeywords(text: string | undefined): string[] | null {
+  if (!text) return [];
+  const kws = keywordList(text);
+  return kws.length > 0 && kws.every((k) => KEYWORD_HELP[k]) ? kws : null;
+}
+
+/** Lit une phrase de bonus temporaire ; `target` enregistre une cible et rend son numéro. */
+export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) => number, lastTarget: () => number): Effect[] | null {
+  let s = sentence.replace(/\.$/, "");
+  // « you may have target creature get +2/+0 until end of turn » (le « may » est porté par la capacité déclenchée) : « Have target … get ».
+  s = s.replace(/^have ((?:another |up to one (?:other )?)?target .+?) get /i, "$1 gets ");
+  // « Until end of turn, target creature gets +1/+1 and gains trample » : la durée en tête.
+  let lead: string | null = null;
+  const leading = /^until (end of turn|your next turn), (.+)$/i.exec(s);
+  if (leading) {
+    lead = leading[1]!;
+    s = leading[2]!;
+  }
+  // « gains trample and gets +X/+X » : l'ordre habituel.
+  s = s.replace(new RegExp(`^(.+?) (gains?) ([a-z ,]+?) and (gets?) (${PT.replace(/\(/g, "(?:")})`, "i"), "$1 $4 $5 and $2 $3");
+  const m = new RegExp(
+    `^(.+?) (?:each )?(gets?) ${PT}(?: and gains? ([a-z ,]+?))?( until end of turn| until your next turn)?( and can't be blocked this turn| and must be blocked this turn if able)?(?: for each (.+)|, where X is (.+))?$`,
+    "i",
+  ).exec(s);
+  if (!m) return null;
+  const [, subject, verb, ps, pv, ts, tv, kwText, tail, extra, forEach, whereX] = m as unknown as string[];
+  // Une seule durée, en tête ou en fin.
+  if (!lead === !tail) return null;
+  const nextTurn = /next turn/i.test(lead ?? tail ?? "");
+  const keywords = readKeywords(kwText);
+  if (!keywords) return null;
+  const kws: string[] = keywords;
+  if (extra) keywords.push(/blocked this turn$/i.test(extra) && /can't/i.test(extra) ? CANT_BE_BLOCKED : MUST_BE_BLOCKED);
+  const subj = subject!;
+  // « gets » pour un seul objet, « get » pour plusieurs (« Target creatures get … » n'est pas une tournure Oracle).
+  const singular = /^gets$/i.test(verb!);
+
+  // La source : « ~ gets +1/+0 until end of turn and can't be blocked this turn ».
+  if (/^~$/.test(subj) && singular) {
+    if (nextTurn) return null;
+    const b = readBoost(ps!, pv!, ts!, tv!, forEach, whereX, -1);
+    if (!b) return null;
+    return [
+      {
+        type: "pumpSelf",
+        power: b.power,
+        toughness: b.toughness,
+        keywords,
+        ...(b.x ? { x: b.x } : {}),
+      },
+    ];
+  }
+
+  // Une cible : « target creature », « up to one other target creature you control », « another target attacking creature ».
+  let t: RegExpExecArray | null;
+  if ((t = /^(up to one (?:other )?|another )?target (.+)$/i.exec(subj)) && !/\b(?:and|or)\b.*\btarget\b/i.test(subj)) {
+    if (!singular) return null;
+    const filter = parsePermanentFilter(t[2]!);
+    if (!filter?.types.includes("creature")) return null;
+    // « where X is its power » : la cible que la phrase va enregistrer (aucune cible n'est ajoutée si la lecture échoue).
+    const b = readBoost(ps!, pv!, ts!, tv!, forEach, whereX, lastTarget() + 1);
+    if (!b) return null;
+    const i = target({
+      label: permanentLabel(filter),
+      permanent: filter,
+      ...(/up to/i.test(t[1] ?? "") ? { upTo: true } : {}),
+      ...(/other|another/i.test(t[1] ?? "") ? { another: true } : {}),
+    });
+    return [
+      {
+        type: "pumpTarget",
+        target: i,
+        power: b.power,
+        toughness: b.toughness,
+        keywords,
+        ...(nextTurn ? { untilNextTurn: true } : {}),
+        ...(b.x ? { x: b.x } : {}),
+      },
+    ];
+  }
+
+  // Plusieurs cibles : « two target creatures each get … », « up to three target creatures each get … » (115.3 : toutes différentes).
+  if ((t = new RegExp(`^(up to )?${NUM} target (.+?)s$`, "i").exec(subj))) {
+    const n = amount(t[2]!);
+    const filter = parsePermanentFilter(t[3]!);
+    if (typeof n !== "number" || n < 2 || n > 10 || !filter?.types.includes("creature")) return null;
+    const b = readBoost(ps!, pv!, ts!, tv!, forEach, whereX, -1);
+    if (!b || (b.x && typeof b.x.amount === "object" && "q" in b.x.amount && "of" in b.x.amount.q)) return null;
+    const out: Effect[] = [];
+    for (let k = 0; k < n; k++) {
+      const i = target({
+        label: permanentLabel(filter),
+        permanent: filter,
+        distinct: true,
+        ...(t[1] ? { upTo: true } : {}),
+      });
+      out.push({
+        type: "pumpTarget",
+        target: i,
+        power: b.power,
+        toughness: b.toughness,
+        keywords,
+        ...(nextTurn ? { untilNextTurn: true } : {}),
+        ...(b.x ? { x: b.x } : {}),
+      });
+    }
+    return out;
+  }
+
+  // « any number of target creatures each get +1/+1 and gain trample until end of turn » (115.1, 601.2c).
+  if ((t = /^any number of target (.+?)s$/i.exec(subj))) {
+    const filter = parsePermanentFilter(t[1]!);
+    if (!filter?.types.includes("creature")) return null;
+    const b = readBoost(ps!, pv!, ts!, tv!, forEach, whereX, -1);
+    if (!b) return null;
+    const i = target({
+      label: permanentLabel(filter),
+      permanent: filter,
+      anyNumber: true,
+      distinct: true,
+    });
+    return [
+      {
+        type: "pumpTarget",
+        target: i,
+        power: b.power,
+        toughness: b.toughness,
+        keywords,
+        each: true,
+        ...(nextTurn ? { untilNextTurn: true } : {}),
+        ...(b.x ? { x: b.x } : {}),
+      },
+    ];
+  }
+
+  // Les créatures d'un joueur ciblé : « Creatures target player controls get -1/-1 until end of turn ».
+  if ((t = /^(?:all |each )?(.+?) target (player|opponent) controls?$/i.exec(subj))) {
+    const filter = parsePermanentFilter(t[1]!.replace(/^creatures$/i, "creature").replace(/^(.+) creatures$/i, "$1 creature"));
+    if (!filter?.types.includes("creature") || filter.controller) return null;
+    const read = group(filter, lastTarget() + 1);
+    if (read) target(playerTarget(t[2]!));
+    return read;
+  }
+
+  // Un groupe : « All creatures get -X/-X until end of turn, where X is … », « Creatures you control get +1/+0 until end of turn for each … ».
+  if (/\b(?:target|it|its|they|them|that|those|this|each of|up to|he|she)\b/i.test(subj)) return null;
+  const others = /^(?:(?:all|each) )?other /i.test(subj);
+  const filter = parsePermanentFilter(subj.replace(/^(?:all|each) /i, "").replace(/^other /i, ""));
+  if (!filter?.types.includes("creature")) return null;
+  // Comme pour parseGroupSentence : un type de créature seul doit être marqué (« all », un contrôleur, « creatures »).
+  if (filter.subtype && !(/^(?:all|each) /i.test(subj) || / (?:you control|your opponents control|an opponent controls|you don't control)$/i.test(subj) || /\bcreatures?\b/i.test(subj))) return null;
+  return group(filter, undefined, others);
+
+  function group(filter: NonNullable<ReturnType<typeof parsePermanentFilter>>, ofTarget?: number, others = false): Effect[] | null {
+    const b = readBoost(ps!, pv!, ts!, tv!, forEach, whereX, -1);
+    if (!b) return null;
+    // Une partie fixe et une partie variable à la fois (« +X/+1 ») ne se lit pas pour un groupe.
+    if (b.x && (b.power || b.toughness)) return null;
+    const xNeg = b.x ? (typeof b.x.amount === "object" ? !!b.x.amount.negative : b.x.amount === "-X") : false;
+    const xs: "X" | "-X" = xNeg ? "-X" : "X";
+    const xFrom: Amount | undefined = b.x && b.x.amount !== "X" && b.x.amount !== "-X" ? (typeof b.x.amount === "object" ? { ...b.x.amount, negative: false } : b.x.amount) : undefined;
+    return [
+      {
+        type: "grantAll",
+        filter,
+        keywords: kws,
+        power: b.x?.power ? xs : b.power,
+        toughness: b.x?.toughness ? xs : b.toughness,
+        ...(xFrom !== undefined ? { xFrom } : {}),
+        ...(others ? { others: true } : {}),
+        ...(nextTurn ? { untilNextTurn: true } : {}),
+        ...(ofTarget !== undefined ? { ofTarget } : {}),
+      },
+    ];
+  }
+}

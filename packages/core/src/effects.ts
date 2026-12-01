@@ -16,6 +16,7 @@ import { COPY_COLORS, parseAdditionalCost, counterKind, damageTarget, parseDamag
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { parseGroupSentence } from "./effects-group.js";
+import { parsePumpSentence } from "./effects-pump.js";
 import { splitPropositions, splitSentence } from "./effects-clauses.js";
 import { rewriteSentence } from "./effects-synonyms.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
@@ -2255,7 +2256,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         for (let i = result.targets.length - 1; i >= 0; i--) if (result.targets[i]!.player && !result.targets[i]!.permanent) return i;
         return -1;
       };
-      const player = parsePlayerSentence(s, target, () => result.targets.length - 1, lastPlayer) ?? parseElidedVerb(s, result.effects.at(-1), () => result.targets.length - 1) ?? parseGroupSentence(s);
+      const player = parsePlayerSentence(s, target, () => result.targets.length - 1, lastPlayer) ?? parseElidedVerb(s, result.effects.at(-1), () => result.targets.length - 1) ?? parseGroupSentence(s) ?? parsePumpSentence(s, target, () => result.targets.length - 1);
       if (player) result.effects.push(...player);
       else result.unknown.push(sentence);
     }
