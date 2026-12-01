@@ -459,6 +459,8 @@ type EffectBase =
   /** Mise hors phase (règle 702.26) : « target creature phases out », « All permanents you control phase out ». */
   | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean }
   | { type: "phaseOutAll"; filter: PermanentFilter }
+  /** Ripples of Potential : « Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out. » (parmi ceux qui prolifèrent). */
+  | { type: "phaseOutProliferated" }
   /** Teferi's Protection : « Until your next turn, your life total can't change and you gain protection from everything. » */
   | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean; protectionFromOpponents?: boolean }
   | { type: "bounce"; target: number }
@@ -507,7 +509,11 @@ type EffectBase =
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
   | { type: "castExiledFree"; maxMv: number }
   /** Rishkar's Expertise : « You may cast a spell with mana value 5 or less from your hand without paying its mana cost. » (`drawFirst` : la pioche qui précède). */
-  | { type: "castFromHandFree"; maxMv: number; drawFirst?: Amount }
+  /**
+   * `maxMv` absent : toute valeur de mana ; `subtype` : West Coast Expansion, « a Hero spell » ; `ifX` : « If X is 5 or more, … »
+   * (rien à lancer si X est plus petit).
+   */
+  | { type: "castFromHandFree"; maxMv?: number; subtype?: string; ifX?: number; drawFirst?: Amount }
   /** Beseech the Mirror : « put the exiled card into your hand if it wasn't cast this way ». */
   | { type: "exiledToHandUnlessCast" }
   /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
@@ -565,7 +571,7 @@ type EffectBase =
   /** `restrict` : « Spend this mana only to cast noncreature spells » (Immortus) : mot de type, éventuellement « Noncreature ». */
   | { type: "manaPer"; mana: string; amount: Amount; restrict?: string }
   /** « Add four mana in any combination of colors » (Baxter Building), « Add X mana in any combination of {U} and/or {R} » (Vivi) : le joueur choisit chaque mana (`GameState.pendingMana`). */
-  | { type: "manaCombo"; count: Amount; allowed: string[] }
+  | { type: "manaCombo"; count: Amount; allowed: string[]; /** Photon : « add that much mana of any one color » : tout le mana est de la même couleur. */ sameColor?: boolean; /** Photon : « you don't lose this mana as steps and phases end ». */ persist?: boolean }
   /**
    * « Return ~ from your graveyard to your hand. » ; `anyZone` : « Return ~ to its owner's hand » (Research the Deep : le sort en
    * cours de résolution ; Ringskipper : la carte au cimetière ; un permanent sur le champ de bataille).
@@ -616,7 +622,10 @@ type EffectBase =
   | { type: "exileTopEachCastFree" }
   /** Gix : exiler les N cartes du dessus de la bibliothèque d'un joueur ; les phrases suivantes parlent de « cartes exilées ainsi ». */
   /** `faceDown` : Necropotence, « Exile the top card of your library face down » (seul son propriétaire la voit). */
-  | { type: "exileTop"; who: Who; count: Amount; faceDown?: boolean }
+  /** `linked` : Scarlet Witch, « exile them face down » : les cartes restent liées à la source (« cards exiled with ~ »). */
+  | { type: "exileTop"; who: Who; count: Amount; faceDown?: boolean; linked?: boolean }
+  /** Scarlet Witch : « you may cast a Hero or noncreature spell from among cards exiled with ~ without paying its mana cost » (`types` : l'un ou l'autre). */
+  | { type: "castExiledWithFree"; types: string[]; /** Nombre de cartes du dessus de la bibliothèque exilées face cachée (et liées à la source) juste avant le choix. */ exileFirst?: number }
   /**
    * Necropotence : « Put that card into your hand at the beginning of your next end step. » Crée une capacité déclenchée retardée (603.7)
    * pour les cartes exilées par l'effet précédent ; elle met la carte de l'événement dans la main de son propriétaire (`eventCardToHand`).
@@ -820,8 +829,20 @@ type EffectBase =
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
   /** `counters` : « with a +1/+1 counter on it » (Résurrection : Vorapede ; persistance : Glen Elendra Archmage). */
   | { type: "returnEventCard"; tapped: boolean; owner: boolean; counters?: { kind: string; count: number } }
+  /**
+   * Gift of Immortality : « Return this card to the battlefield attached to that creature at the beginning of the next end step. »
+   * (`delayReturnSelfAttached` programme la capacité retardée, `returnSelfAttached` la résout : l'Aura revient depuis le cimetière, attachée à la créature revenue).
+   */
+  | { type: "delayReturnSelfAttached" }
+  /** Captain Marvel, Apex Avenger : « put the same number and kind of counters on ~ » (ceux de l'événement). */
+  | { type: "counterSelfEvent" }
+  | { type: "returnSelfAttached" }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }
+  /** Heroic Sacrifice : « Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead » (`target` : la créature choisie). */
+  | { type: "redirectDamageTo"; target: number }
+  /** Heroic Sacrifice : « put its counters on up to one target creature you control » (les marqueurs que portait la créature morte, dernière information connue). */
+  | { type: "counterEventTo"; target: number }
   /** Improvisation Capstone : « Exile cards from the top of your library until you exile cards with total mana value 4 or greater. » */
   | { type: "exileUntilTotalMv"; mv: number }
   /** Improvisation Capstone : « You may cast any number of spells from among them without paying their mana costs. » (les cartes exilées par l'effet précédent) */

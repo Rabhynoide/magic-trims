@@ -1272,7 +1272,7 @@ function ManaChoicePanel(props: { view: GameView }) {
       </p>
       <div className="row">
         {pending.allowed.map((m) => (
-          <button key={m} disabled={done} onClick={() => setPicked([...picked, m])}>
+          <button key={m} disabled={done} onClick={() => setPicked(pending.sameColor ? Array(pending.count).fill(m) : [...picked, m])}>
             <ManaText text={`{${m}}`} />
           </button>
         ))}

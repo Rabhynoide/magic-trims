@@ -505,6 +505,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const n = amountOf(effect.count);
         for (let i = 0; i < n && p.zones.library.length > 0; i++) {
           const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
+          if (effect.linked) c.exiledWith = ability?.sourceId ?? source.instanceId;
           if (effect.faceDown) c.revealedTo = [p.id];
           else addRevealed(c, g.turnOrder);
           state.exiledThisWay.push(c.instanceId);

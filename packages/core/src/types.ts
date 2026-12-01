@@ -404,6 +404,8 @@ export interface CardInstance {
   monstrous?: boolean;
   /** Cavalier of Gales : la pioche qui précède le choix des cartes à remettre est faite. */
   drewFirst?: boolean;
+  /** Scarlet Witch : les cartes du dessus ont déjà été exilées avant le choix du sort à lancer. */
+  exiledFirst?: boolean;
   /** Les effets d'index inférieur ont déjà été appliqués pendant les choix (Research the Deep : la pioche avant l'affrontement). */
   appliedBefore?: number;
   /** Chrome Mox : la carte exilée avec l'empreinte (ses couleurs donnent le mana). */
@@ -443,6 +445,8 @@ export interface CardInstance {
   xValue?: number;
   /** Berserk : numéro du tour où ce permanent a été déclaré attaquant (« if it attacked this turn », 508.1). */
   attackedTurn?: number;
+  /** Dernier tour où des marqueurs ont été mis sur ce permanent (Danny Pink : « for the first time each turn »). */
+  countersPutTurn?: number;
   /** Sort lancé en sacrifiant une créature pour son coût supplémentaire : ses caractéristiques juste avant (Eldritch Evolution). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Copie d'un sort sur la pile (Hatut Zeraze, Ancestral Communion) : elle n'a pas été lancée et disparaît hors de la pile. */
@@ -563,6 +567,8 @@ export interface PlayerState {
   lifeLost?: { turn: number; amount: number };
   /** Rôder (702.76) : types de créature des sources de ce joueur qui ont infligé des blessures de combat à un joueur ce tour (« * » : changelin). */
   combatDamageTypes?: { turn: number; types: string[] };
+  /** Avengers Assemble! : types de créature des créatures de ce joueur qui ont attaqué / sont arrivées sous son contrôle ce tour (« * » : changelin). */
+  turnSeen?: { turn: number; attacked: string[]; entered: string[] };
   /** Aide (assist, 702.132) : un autre joueur accepte de payer jusqu'à `amount` mana générique d'un sort avec l'aide. */
   assistOffer?: { from: PlayerId; amount: number; turn: number };
   /** Vitesse (702.179) : de 1 à 4 une fois démarrée (« Start your engines! ») ; `speedUpTurn` : le tour où elle a augmenté. */
@@ -752,6 +758,8 @@ export interface GameState {
    */
   /** Préventions de blessures actives jusqu'à la fin du tour (615). */
   damagePreventions?: DamagePrevention[];
+  /** Heroic Sacrifice : jusqu'à la fin du tour, les blessures destinées à `controllerId` et à ses créatures vont à la créature choisie (615 : remplacement, tant qu'elle est sur le champ de bataille). */
+  damageRedirects?: { controllerId: PlayerId; toCardId: CardInstanceId; sourceName: string }[];
   /**
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
@@ -809,7 +817,7 @@ export interface GameState {
   replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; kind?: "order" | "choice"; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
   legendChoices?: { playerId: PlayerId; name: string; ids: CardInstanceId[] }[];
   /** « Add four mana in any combination of colors » : le joueur répartit les `count` mana entre les couleurs `allowed` (action `chooseMana`). */
-  pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string };
+  pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string; /** Tout le mana est de la même couleur (« any one color »). */ sameColor?: boolean; /** Le mana reste jusqu'à la fin du tour (Photon). */ persist?: boolean };
   /**
    * Règles 903.9a et 903.9b : un commandant qui vient d'arriver au cimetière, en exil, en main ou
    * en bibliothèque : son propriétaire peut le mettre dans la zone de commandement (`commanderZone`).

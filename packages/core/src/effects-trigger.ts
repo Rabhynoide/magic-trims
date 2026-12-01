@@ -336,6 +336,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^~ deals ${NUM} damage to each other creature you control$`, "i").exec(s))) {
     return [{ type: "damageEach", who: "yourOtherCreatures", amount: amount(m[1]!) }];
   }
+  if (/^put the same number and kind of counters on ~$/i.test(s)) return [{ type: "counterSelfEvent" }];
+  if (/^return ~ to the battlefield attached to that creature at the beginning of the next end step$/i.test(s)) return [{ type: "delayReturnSelfAttached" }];
+  if (/^return ~ to the battlefield attached to that creature$/i.test(s)) return [{ type: "returnSelfAttached" }];
   if ((m = /^return (?:it|that card) to the battlefield( tapped)? under (your|its owner's) control(?: with an? (\+1\/\+1|-1\/-1) counter on it)?$/i.exec(s))) {
     return [{ type: "returnEventCard", tapped: !!m[1], owner: /owner/i.test(m[2]!), ...(m[3] ? { counters: { kind: m[3], count: 1 } } : {}) }];
   }

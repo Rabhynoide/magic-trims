@@ -22,6 +22,17 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} peut lancer ce tour ${granted.length > 0 ? granted.join(", ") : "aucune carte"} depuis l'exil (${sourceName}).`);
       break;
     }
+    case "castExiledWithFree": {
+      const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
+      if (!c || c.zone !== "exile") {
+        log(g, null, `${caster.name} ne lance aucun sort exilé avec ${sourceName}.`);
+        break;
+      }
+      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      log(g, null, `${caster.name} peut lancer un sort exilé avec ${sourceName} sans payer son coût de mana.`);
+      break;
+    }
     case "castFromHandFree": {
       const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
       if (!c || c.zone !== "hand" || c.ownerId !== caster.id) {

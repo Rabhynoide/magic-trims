@@ -135,6 +135,8 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   if ((m = new RegExp(`^add ${NUM} mana in any combination of colors$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
     return [{ type: "manaCombo", count: amount(m[1]!), allowed: ["W", "U", "B", "R", "G"] }];
   }
+  // Photon : « add that much mana of any one color » (autant que les blessures infligées, d'une seule couleur).
+  if (/^add that much mana of any one color$/i.test(s)) return [{ type: "manaCombo", count: { q: { eventAmount: true } }, allowed: ["W", "U", "B", "R", "G"], sameColor: true }];
   // Vivi Ornitier : « Add X mana in any combination of {U} and/or {R}, where X is ~'s power. »
   if ((m = /^add X mana in any combination of ((?:\{[WUBRG]\}(?:,? and\/or |, | and\/or )?)+), where X is (.+)$/i.exec(s))) {
     const q = quantityOf(m[2]!, -1);
