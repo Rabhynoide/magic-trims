@@ -1,4 +1,5 @@
 import { cardSupport, type SupportCardData } from "../effects.js";
+import { COMMANDER_INVENTORY, COMMANDER_INVENTORY_DATE } from "./inventory.js";
 import { cardsSupport, deckSupportPercent } from "./support.js";
 
 /**
@@ -163,11 +164,88 @@ export function engineGaps(
   return { total: support.total, full: support.full, gaps, families };
 }
 
+/** Motif normalisé d'une phrase non lue (même forme que `COMMANDER_INVENTORY`) : nom de carte, coûts et nombres remplacés. */
+export function normalizeGap(line: string, cardName: string): string {
+  return line
+    .toLowerCase()
+    .split(cardName.toLowerCase())
+    .join("~")
+    .replace(/\{[^}]*\}/g, "{m}")
+    .replace(/\b(\d+|x|one|two|three|four|five|six|seven)\b/g, "N")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Notions qui reviennent dans plusieurs phrases (souvent de familles différentes) : une brique commune à écrire une fois. */
+const NOTIONS: { label: string; hint: string; re: RegExp }[] = [
+  { label: "créature « modified »", hint: "créature équipée, enchantée par votre aura ou portant un marqueur : un prédicat de filtre à ajouter", re: /\bmodified\b/ },
+  { label: "type / couleur « choisi »", hint: "le choix fait à l'arrivée doit être relu par les autres phrases de la carte", re: /\bthe chosen (type|color|creature type|name)\b|\bof the chosen\b|\bchosen type\b/ },
+  { label: "« première fois ce tour » / « une fois par tour »", hint: "limite par tour sur un déclencheur", re: /first time each turn|only once each turn|once each turn/ },
+  { label: "lancer sans payer le coût de mana", hint: "lancer gratuitement une carte exilée, en main ou en bibliothèque", re: /without paying (its|their) mana cost/ },
+  { label: "marqueur +1/+1 posé par un déclencheur", hint: "pose de marqueurs sur soi, une cible ou un filtre", re: /\+1\/\+1 counters? (on|from)|put (a|an|that many|one or more) \+1\/\+1/ },
+  { label: "commandant", hint: "filtre « votre commandant » / « créatures commandants »", re: /\bcommanders?\b/ },
+  { label: "à l'attaque : « whenever you attack »", hint: "déclencheur quand le joueur attaque (pas seulement la créature)", re: /whenever you attack|attacked with/ },
+  { label: "carte exilée face cachée / « exiled with »", hint: "suivre les cartes exilées par une source donnée", re: /exiled with|face down|exile (them|it) face/ },
+];
+
+/** Sous-types de créature (après « — ») d'une ligne de types. */
+function subtypes(typeLine: string): string[] {
+  return (typeLine.split("//")[0] ?? "").split("—")[1]?.trim().split(/\s+/).filter(Boolean) ?? [];
+}
+
+export interface Notion {
+  label: string;
+  hint: string;
+  cards: string[];
+  families: string[];
+}
+
+/** Notions transverses : mêmes briques présentes dans au moins 3 cartes, ou 2 cartes de 2 familles. */
+export function transverseNotions(gaps: GapCard[]): Notion[] {
+  const lineFamilies = gaps.flatMap((card) => (card.unknown.length > 0 ? card.unknown : [card.oracleText]).map((line) => ({ card, line, slug: classifyGap(line).slug })));
+  const candidates: { label: string; hint: string; test: (line: string) => boolean }[] = NOTIONS.map((n) => ({ label: n.label, hint: n.hint, test: (l: string) => n.re.test(l.toLowerCase()) }));
+  // Sous-types présents dans les types des cartes et cités (avec une majuscule) dans une phrase manquante : « Hero », « Goblin »…
+  const types = new Set(gaps.flatMap((g) => subtypes(g.typeLine)).filter((t) => t.length > 3));
+  for (const t of types) {
+    const re = new RegExp(`\\b${t}s?\\b`);
+    candidates.push({ label: `type de créature « ${t} »`, hint: `filtre par sous-type (« ${t} ») dans les déclencheurs et les bonus`, test: (l) => re.test(l) });
+  }
+  const out: Notion[] = [];
+  for (const c of candidates) {
+    const hit = lineFamilies.filter((x) => c.test(x.line.split(x.card.name).join("~")));
+    const cards = [...new Set(hit.map((x) => x.card.name))];
+    const families = [...new Set(hit.map((x) => x.slug))];
+    if (cards.length >= 3 || (cards.length >= 2 && families.length >= 2)) out.push({ label: c.label, hint: c.hint, cards, families });
+  }
+  return out.sort((a, b) => b.cards.length - a.cards.length || b.families.length - a.families.length);
+}
+
+/** Cartes inventoriées (Commander) d'une phrase : nombre exact si le motif est connu. */
+function inventoryCount(slug: string, line: string, cardName: string): number | undefined {
+  const norm = normalizeGap(line, cardName);
+  return COMMANDER_INVENTORY[slug]?.patterns.find(([p]) => p === norm)?.[1];
+}
+
 export interface EnginePromptInput {
   name: string;
   commanders: string;
   entries: { card: SupportCardData; quantity: number }[];
+  /** Moteur utilisé pour l'analyse : permet de revérifier les manques quand `main` a avancé. */
+  engine?: { version?: string; commit?: string };
 }
+
+/** Texte Oracle d'une carte sans les phrases déjà listées comme manquantes (elles sont dans la famille). */
+function handledText(card: GapCard): string {
+  let text = card.oracleText;
+  for (const u of card.unknown) text = text.split(u).join("");
+  return text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l !== "" && l !== "//")
+    .join("\n");
+}
+
+const cardsWord = (n: number) => `carte${n > 1 ? "s" : ""}`;
 
 /** Texte du « Prompt moteur » d'un deck (voir plus haut). */
 export function enginePrompt(input: EnginePromptInput): string {
@@ -176,32 +254,96 @@ export function enginePrompt(input: EnginePromptInput): string {
   const out: string[] = [];
   out.push(`# Prompt moteur : ${input.name}`);
   out.push(``);
-  out.push(`Consigne : fais gérer par le moteur les effets ci-dessous, pour que ce deck soit entièrement automatique. Lis le texte Oracle par motifs (aucune carte codée à la main), commence par les familles qui touchent le plus de cartes, ajoute des tests. Les cartes ci-dessous sont déjà analysées : ne relis pas tout le deck. Pour une issue \`effet\` : « Refs #N » si la PR est partielle, « Closes #N » seulement quand plus aucune carte des préconstruits n'est concernée.`);
+  out.push(`Consigne : fais gérer par le moteur les effets ci-dessous, pour que ce deck soit entièrement automatique. Lis le texte Oracle par motifs (aucune carte codée à la main), commence par les notions transverses puis les familles les plus répandues, ajoute des tests. Les cartes ci-dessous sont déjà analysées : ne relis pas tout le deck. Pour une issue \`effet\` : « Refs #N » si la PR est partielle, « Closes #N » seulement quand plus aucune carte des préconstruits n'est concernée.`);
   out.push(``);
   out.push(`Deck : ${input.name}${input.commanders ? ` (commandant : ${input.commanders})` : ""}`);
+  const eng = input.engine;
+  if (eng?.commit || eng?.version) {
+    out.push(`Analyse faite avec le moteur ${[eng.version ? `v${eng.version}` : "", eng.commit ? `commit ${eng.commit.slice(0, 7)}` : ""].filter(Boolean).join(", ")} : si \`main\` a avancé (\`git log ${eng.commit ? eng.commit.slice(0, 7) + ".." : ""}origin/main\`), revérifie avec \`cardSupport(carte)\` les manques qui pourraient être déjà réglés.`);
+  }
   out.push(`Gérées automatiquement : ${full} cartes sur ${total}${percent === null ? "" : ` (${percent} %)`}. Non entièrement gérées : ${gaps.length} cartes uniques.`);
   if (gaps.length === 0) {
     out.push(``);
     out.push(`Tout est géré, rien à faire.`);
     return out.join("\n") + "\n";
   }
+
+  // Cartes dont un manque est très particulier : une seule carte du deck pour cette famille, motif absent de l'inventaire Commander et aucune notion partagée.
+  const notions = transverseNotions(gaps);
+  const sharedCards = new Set(notions.flatMap((n) => n.cards));
+  const familySize = new Map(families.map((f) => [f.family.slug, f.cards.length]));
+  const isUnique = (card: GapCard, slug: string, line: string): boolean =>
+    (familySize.get(slug) ?? 0) === 1 && !sharedCards.has(card.name) && (slug === OTHER.slug || inventoryCount(slug, line, card.name) === undefined);
+  const aside = new Map<string, { card: GapCard; lines: string[] }>();
+  const keep: GapFamily[] = [];
+  for (const g of families) {
+    const kept: GapFamily["cards"] = [];
+    for (const entry of g.cards) {
+      const unique = entry.lines.every((l) => isUnique(entry.card, g.family.slug, l));
+      if (unique && entry.card.unknown.length === entry.lines.length) {
+        const prev = aside.get(entry.card.name);
+        aside.set(entry.card.name, { card: entry.card, lines: [...(prev?.lines ?? []), ...entry.lines] });
+      } else kept.push(entry);
+    }
+    if (kept.length > 0) keep.push({ ...g, cards: kept });
+  }
+  keep.sort((a, b) => b.cards.length - a.cards.length || (COMMANDER_INVENTORY[b.family.slug]?.cards ?? 0) - (COMMANDER_INVENTORY[a.family.slug]?.cards ?? 0));
+
+  const manual = gaps.filter((g) => g.level === "manual").length;
+  const partial = gaps.length - manual;
+  const oneLine = gaps.filter((g) => g.level === "partial" && g.unknown.length === 1).length;
   out.push(``);
-  out.push(`## Effets manquants, par famille`);
-  const placed = new Set<string>();
-  for (const { family, cards } of families) {
+  out.push(`## Vue d'ensemble`);
+  out.push(`- ${manual} ${cardsWord(manual)} « rien de géré » (aucune ligne lue : tout le texte est à faire).`);
+  out.push(`- ${partial} ${cardsWord(partial)} partielle${partial > 1 ? "s" : ""}, dont ${oneLine} avec une seule phrase manquante (gain direct dès que le motif est lu).`);
+  if (aside.size > 0) out.push(`- ${aside.size} ${cardsWord(aside.size)} avec un effet très unique, à laisser de côté (section dédiée en bas).`);
+
+  if (notions.length > 0) {
     out.push(``);
-    out.push(`### ${family.label}${family.issue ? ` (issue #${family.issue}, effet:${family.slug})` : family.slug === "autre" ? "" : " (pas d'issue)"} : ${cards.length} carte${cards.length > 1 ? "s" : ""}`);
-    for (const { card, lines } of cards) {
-      out.push(`- ${card.name}${card.level === "manual" ? " [rien de géré]" : ""} — manque : ${lines.map((l) => `« ${l.replace(/\s*\n\s*/g, " ")} »`).join(" ; ")}`);
-      placed.add(card.name);
+    out.push(`## Notions transverses (briques communes à faire en premier)`);
+    for (const n of notions) {
+      out.push(`- ${n.label} : ${n.cards.length} ${cardsWord(n.cards.length)} (${n.cards.join(", ")}) réparties sur ${n.families.length} famille${n.families.length > 1 ? "s" : ""}. ${n.hint}.`);
     }
   }
+
   out.push(``);
-  out.push(`## Texte Oracle des cartes concernées`);
-  for (const c of gaps) {
+  out.push(`## Effets manquants, par famille`);
+  out.push(`Entre crochets : cartes légales en Commander touchées par la famille, dont celles où c'est le seul manque (inventaire du ${COMMANDER_INVENTORY_DATE}) ; un motif très répandu passe avant un motif rare.`);
+  for (const { family, cards } of keep) {
+    const inv = COMMANDER_INVENTORY[family.slug];
     out.push(``);
-    out.push(`${c.name}${c.quantity > 1 ? ` (×${c.quantity})` : ""} — ${c.typeLine}`);
-    out.push(c.oracleText);
+    out.push(
+      `### ${family.label}${family.issue ? ` (issue #${family.issue}, effet:${family.slug})` : family.slug === "autre" ? "" : " (pas d'issue)"} : ${cards.length} ${cardsWord(cards.length)} du deck${inv ? ` [${inv.cards} Commander, ${inv.sole} seules]` : ""}`,
+    );
+    for (const { card, lines } of cards) {
+      const text = lines
+        .map((l) => {
+          const n = inventoryCount(family.slug, l, card.name);
+          return `« ${l.replace(/\s*\n\s*/g, " ")} »${n ? ` [motif sur ${n} cartes Commander]` : ""}`;
+        })
+        .join(" ; ");
+      out.push(`- ${card.name} (${card.typeLine})${card.level === "manual" ? " [rien de géré]" : ""} — manque : ${text}`);
+    }
+  }
+
+  if (aside.size > 0) {
+    out.push(``);
+    out.push(`## À laisser de côté (effets très uniques, une seule carte, aucun motif commun)`);
+    out.push(`À ne traiter qu'en dernier, et seulement si l'effet reste simple à lire.`);
+    for (const { card, lines } of aside.values()) {
+      out.push(`- ${card.name}${card.level === "manual" ? " [rien de géré]" : ""} — ${lines.map((l) => `« ${l.replace(/\s*\n\s*/g, " ")} »`).join(" ; ")}`);
+    }
+  }
+
+  const context = gaps.filter((g) => g.level === "partial" && handledText(g) !== "");
+  if (context.length > 0) {
+    out.push(``);
+    out.push(`## Lignes déjà gérées des cartes partielles (le reste du texte Oracle est dans les sections ci-dessus)`);
+    for (const c of context) {
+      out.push(``);
+      out.push(`${c.name}${c.quantity > 1 ? ` (×${c.quantity})` : ""}`);
+      out.push(handledText(c));
+    }
   }
   return out.join("\n") + "\n";
 }

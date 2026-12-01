@@ -26,3 +26,30 @@ describe("prompt moteur", () => {
     expect(text).toContain("Refs #N");
   });
 });
+
+describe("prompt moteur : sections utiles à l'IA", () => {
+  const entries = [
+    { card: { name: "Hero One", typeLine: "Legendary Creature — Human Hero", oracleText: "Vigilance\nWhenever another Hero you control enters, it gains vigilance and haste until end of turn. Put a +1/+1 counter on that Hero." }, quantity: 1 },
+    { card: { name: "Hero Two", typeLine: "Creature — Human Hero", oracleText: "Whenever a modified Hero you control deals combat damage to a player, exile the top card of your library. You may play that card this turn." }, quantity: 1 },
+    { card: { name: "Hero Three", typeLine: "Creature — Hero", oracleText: "Whenever Hero Three attacks, other attacking modified creatures gain flying until end of turn." }, quantity: 1 },
+    { card: { name: "Odd Spell", typeLine: "Sorcery", oracleText: "Those permanents phase out." }, quantity: 1 },
+  ];
+
+  it("indique le commit, les notions transverses, le texte une seule fois et les effets uniques", () => {
+    const text = enginePrompt({ name: "Test", commanders: "", entries, engine: { version: "0.1.5", commit: "abcdef1234567" } });
+    expect(text).toContain("commit abcdef1");
+    expect(text).toContain("## Vue d'ensemble");
+    expect(text).toContain("## Notions transverses");
+    expect(text).toContain("créature « modified »");
+    expect(text).toContain("type de créature « Hero »");
+    expect(text).toContain("Commander");
+    // Une phrase manquante n'apparaît qu'une fois (pas de seconde section Oracle).
+    expect(text.split("Those permanents phase out").length - 1).toBe(1);
+    expect(text).toContain("## À laisser de côté");
+    expect(text.indexOf("## À laisser de côté")).toBeLessThan(text.indexOf("Odd Spell") + 1);
+  });
+
+  it("ne mentionne pas le moteur quand il est inconnu", () => {
+    expect(enginePrompt({ name: "Test", commanders: "", entries })).not.toContain("Analyse faite avec le moteur");
+  });
+});

@@ -7,7 +7,8 @@ export async function copyEnginePrompt(
   commanders: string,
   entries: { card: SupportCardData; quantity: number }[],
 ): Promise<void> {
-  const text = enginePrompt({ name, commanders, entries });
+  const info = await window.magic?.appInfo().catch(() => undefined);
+  const text = enginePrompt({ name, commanders, entries, ...(info ? { engine: { version: info.version, ...(info.commit ? { commit: info.commit } : {}) } } : {}) });
   try {
     await navigator.clipboard.writeText(text);
     session.toast("Prompt moteur copié : colle-le à Claude.");
