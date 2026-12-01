@@ -326,6 +326,12 @@ export interface CastFilter {
   /** Aucun de ces types. */
   notTypes: string[];
   legendary?: boolean;
+  /** « nonlegendary creature spell » : pas légendaire. */
+  notLegendary?: boolean;
+  /** « monocolored spell » : exactement une couleur. */
+  monocolored?: boolean;
+  /** « spell with mana value 3 or less ». */
+  maxManaValue?: number;
   /** Artefact, légendaire ou saga. */
   historic?: boolean;
   /** Au moins une de ces couleurs. */
@@ -378,6 +384,7 @@ function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / from your hand$/i.exec(t))) f.from = "hand";
     else if ((m = / from anywhere other than your hand$/i.exec(t))) f.from = "notHand";
     else if ((m = / with mana value (\d+) or greater$/i.exec(t))) f.minManaValue = parseInt(m[1]!, 10);
+    else if ((m = / with mana value (\d+) or less$/i.exec(t))) f.maxManaValue = parseInt(m[1]!, 10);
     else if ((m = / with \{X\} in its mana cost$/i.exec(t))) f.hasX = true;
     else break;
     t = t.slice(0, m.index);
@@ -402,6 +409,8 @@ function parseCastFilter(text: string): CastFilter | null {
   for (const word of words.split(/\s+/)) {
     const w = word.toLowerCase();
     if (w === "legendary") f.legendary = true;
+    else if (w === "nonlegendary") f.notLegendary = true;
+    else if (w === "monocolored") f.monocolored = true;
     else if (w === "historic") f.historic = true;
     else if (w === "multicolored") f.multicolored = true;
     else if (w === "colorless") f.colorless = true;
@@ -423,6 +432,9 @@ function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
   if (f.types.length > 0 && !f.types.some(has)) return false;
   if (f.notTypes.some(has)) return false;
   if (f.legendary && !has("legendary")) return false;
+  if (f.notLegendary && has("legendary")) return false;
+  if (f.monocolored && spell.colors.length !== 1) return false;
+  if (f.maxManaValue !== undefined && spell.manaValue > f.maxManaValue) return false;
   if (f.historic && !has("artifact") && !has("legendary") && !has("saga")) return false;
   if (f.colors && !f.colors.some((c) => spell.colors.includes(c))) return false;
   if (f.multicolored && spell.colors.length < 2) return false;

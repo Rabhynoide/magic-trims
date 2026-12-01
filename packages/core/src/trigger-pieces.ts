@@ -74,7 +74,7 @@ function parseSubject(text: string): Subject | null {
 
 /** Ces précisions ne se lisent que sur le champ de bataille : refusées pour un objet qui l'a quitté (mourir, quitter). */
 function needsBattlefield(f: PermanentFilter): boolean {
-  return !!(f.withKeyword || f.withoutKeyword || f.modified || f.state || f.counters || f.withoutCounter || f.chosenType || f.lesserPowerThanSource || f.defendingPlayer || f.maxTotalPT !== undefined);
+  return !!(f.withKeyword || f.withoutKeyword || f.withAnyKeyword || f.withAllKeywords || f.modified || f.state || f.counters || f.withoutCounter || f.chosenType || f.lesserPowerThanSource || f.defendingPlayer || f.maxTotalPT !== undefined);
 }
 
 const PLAYER = /^(a player|an opponent|one of your opponents|you)$/i;

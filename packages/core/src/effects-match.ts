@@ -105,6 +105,11 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
   if (filter.legendary && !/\bLegendary\b/.test(facts.typeLine)) return false;
   if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
+  if (filter.multicolored && (facts.colors?.length ?? 0) < 2) return false;
+  if (filter.monocolored && facts.colors?.length !== 1) return false;
+  if (filter.colorless && (facts.colors?.length ?? 0) > 0) return false;
+  if (filter.historic && !/\b(Artifact|Legendary|Saga)\b/.test(facts.typeLine)) return false;
+  if (filter.basic && !/\bBasic\b/.test(facts.typeLine)) return false;
   if (filter.nontoken && facts.isToken) return false;
   if (filter.token && facts.isToken === false) return false;
   return true;
@@ -118,6 +123,9 @@ export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
 export function matchesPermanent(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
   if (filter.withKeyword && !hasKeyword(g, card, (filter.withKeyword.charAt(0).toUpperCase() + filter.withKeyword.slice(1)) as CombatKeyword)) return false;
+  const kwOf = (k: string) => (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword;
+  if (filter.withAnyKeyword && !filter.withAnyKeyword.some((k) => hasKeyword(g, card, kwOf(k)))) return false;
+  if (filter.withAllKeywords && !filter.withAllKeywords.every((k) => hasKeyword(g, card, kwOf(k)))) return false;
   if (filter.withoutKeyword && hasKeyword(g, card, (filter.withoutKeyword.charAt(0).toUpperCase() + filter.withoutKeyword.slice(1)) as CombatKeyword)) return false;
   const st = stateOf(g, card);
   const total = Object.values(card.counters).reduce((a, n) => a + Math.max(0, n), 0);
@@ -265,6 +273,18 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
       if (!perm || perm.zone !== "battlefield" || (data?.manaValue ?? 0) > creatureStats(g, perm).power) return false;
     }
     if (f.legendary && !/\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
+    if (f.notLegendary && /\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
+    const colorCount = (data?.colors ?? []).length;
+    if (f.multicolored && colorCount < 2) return false;
+    if (f.monocolored && colorCount !== 1) return false;
+    if (f.colorless && colorCount > 0) return false;
+    const printed = (v: string | undefined) => (v === undefined || !/^-?\d+$/.test(v) ? undefined : parseInt(v, 10));
+    const pw = printed(data?.faces?.[0]?.power ?? data?.power);
+    const th = printed(data?.faces?.[0]?.toughness ?? data?.toughness);
+    if (f.minPower !== undefined && (pw === undefined || pw < f.minPower)) return false;
+    if (f.maxPower !== undefined && (pw === undefined || pw > f.maxPower)) return false;
+    if (f.minToughness !== undefined && (th === undefined || th < f.minToughness)) return false;
+    if (f.maxToughness !== undefined && (th === undefined || th > f.maxToughness)) return false;
     if (f.subtype && !typeLineHasCreatureType(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", f.subtype)) return false;
     return true;
   }
