@@ -16,6 +16,7 @@ import { COPY_COLORS, parseAdditionalCost, counterKind, damageTarget, parseDamag
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { parseGroupSentence } from "./effects-group.js";
+import { splitPropositions, splitSentence } from "./effects-clauses.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
 import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
@@ -218,26 +219,6 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // « Scry 2, then draw two cards. »
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
     .flatMap((s) => (/then meld them into/i.test(s) ? [s] : s.split(/,\s*then\s+/i)))
-    // Vivi Ornitier : « put a +1/+1 counter on ~ and it deals 1 damage to each opponent » : deux phrases (la source inflige).
-    .flatMap((s) => {
-      const both = /^(put .+? counters? on ~) and it (deals .+)$/i.exec(s);
-      return both ? [both[1]!, `~ ${both[2]!}`] : [s];
-    })
-    // Favored Hoplite : « put a +1/+1 counter on ~ and prevent all damage that would be dealt to it this turn » : deux phrases.
-    .flatMap((s) => {
-      const both = /^(put .+? counters? on (?:~|it)) and (prevent all damage that would be dealt to (?:~|it) this turn)(\.?)$/i.exec(s);
-      return both ? [`${both[1]!}.`, `${both[2]!.replace(/to it/i, "to ~")}${both[3]!}`] : [s];
-    })
-    // Huntmaster of the Fells : « create a 2/2 green Wolf creature token and you gain 2 life » : deux phrases.
-    .flatMap((s) => {
-      const both = /^(create .+? tokens?) and you gain (\w+) life(\.?)$/i.exec(s);
-      return both ? [`${both[1]!}.`, `You gain ${both[2]!} life${both[3]!}`] : [s];
-    })
-    // Black Widow : « put a +1/+1 counter on ~ and you draw a card » : deux phrases (le sujet change).
-    .flatMap((s) => {
-      const both = /^(put .+? counters? on (?:~|him|her)) and (you (?:draw|gain|lose) .+)$/i.exec(s);
-      return both ? [`${both[1]!}.`, `${both[2]!.charAt(0).toUpperCase()}${both[2]!.slice(1)}`] : [s];
-    })
     // Hercules : « put a +1/+1 counter on him. He gains indestructible until end of turn. » : « him » et « he » sont la source.
     // « He gains … » ne vise la source que juste après une phrase sur « him / her » (seule, la phrase reste inconnue).
     .map((s, i, all) => {
@@ -318,10 +299,55 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Début des effets de la phrase courante et de la précédente (« If ~ was kicked, … instead » remplace la phrase d'avant).
   let sentenceStart = 0;
   let previousStart = 0;
-  for (const sentence of sentences) {
-    flushIf();
-    previousStart = sentenceStart;
-    sentenceStart = result.effects.length;
+  // Phrase non reconnue : elle est relue découpée en propositions (effects-clauses.ts), à la suite et dans le même contexte
+  // (cibles, condition de tête portée par toutes les propositions). Si l'une n'est pas lue, l'état d'avant la phrase est rétabli
+  // et la phrase entière reste « non reconnue » : jamais d'effet ni de cible partiels. L'état est copié, car une proposition peut
+  // compléter un effet déjà lu (« untap it » après « gain control of target creature »).
+  type Snapshot = { index: number; sentence: string; effects: Effect[]; targets: TargetSpec[]; unknown: number; followUps: RegExp[] };
+  const snapshot = (index: number, sentence: string): Snapshot => ({
+    index,
+    sentence,
+    effects: structuredClone(result.effects),
+    targets: structuredClone(result.targets),
+    unknown: result.unknown.length,
+    followUps: [...followUps],
+  });
+  const restore = (snap: Snapshot) => {
+    result.effects.splice(0, result.effects.length, ...structuredClone(snap.effects));
+    result.targets.splice(0, result.targets.length, ...structuredClone(snap.targets));
+    followUps.splice(0, followUps.length, ...snap.followUps);
+    result.unknown.length = snap.unknown;
+    pendingIf = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = null;
+    pendingMainPhase = pendingKicked = null;
+  };
+  let current: Snapshot | null = null;
+  let group: (Snapshot & { end: number }) | null = null;
+  for (let index = 0; ; index++) {
+    if (group && index > group.end) {
+      // Fin d'un découpage : gardé seulement si toutes les propositions ont été lues.
+      if (result.unknown.length > group.unknown) {
+        restore(group);
+        result.unknown.push(group.sentence);
+      }
+      group = null;
+    } else if (!group && current && result.unknown.length > current.unknown && result.unknown.at(-1) === current.sentence) {
+      const pieces = splitSentence(current.sentence);
+      if (pieces) {
+        restore(current);
+        sentences.splice(current.index + 1, 0, ...pieces);
+        group = { ...current, index: current.index + 1, end: current.index + pieces.length };
+      }
+    }
+    current = null;
+    if (index >= sentences.length) break;
+    const sentence = sentences[index]!;
+    // Dans un découpage, la condition de tête (« If you control a Wizard, … ») porte sur toutes les propositions : pas de clôture entre elles.
+    if (!group) {
+      flushIf();
+      previousStart = sentenceStart;
+      sentenceStart = result.effects.length;
+      current = snapshot(index, sentence);
+    }
     let s = sentence.replace(/\.$/, "");
     // Pile ou face (705) : « If you win the flip, … » / « If you lose the flip, … ».
     const flipIf = /^if you (win|lose) the flip, (.+)$/i.exec(s);
@@ -398,8 +424,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     s = s.replace(/^metalcraft — (?=if you control )/i, "");
     // Vote : « Will of the council — Starting with you, … », « Council's dilemma — … » (mots de capacité, sans effet de jeu).
     s = s.replace(/^(?:will of the council|council's dilemma) — (?=starting with you, )/i, "");
-    // Shuri : « Then if you control six or more artifacts, … » ; « draw a card if you control three or more artifacts ».
-    s = s.replace(/^then (?=if )/i, "");
+    // Shuri : « draw a card if you control three or more artifacts » (« Then if you control … » : relu sans « Then » par le découpage en propositions).
     if ((m = /^(draw (?:a|an|one|two|three) cards?) if you control (\w+ or more .+)$/i.exec(s))) s = `If you control ${m[2]!}, ${m[1]!}`;
     // The One Ring : « you gain protection from everything until your next turn » (même effet que la forme « Until your next turn, … »).
     if ((m = /^(you gain protection from everything) until your next turn$/i.exec(s))) s = `Until your next turn, ${m[1]!}`;
@@ -1101,18 +1126,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     if ((m = /^if you can't, (.+)$/i.exec(s)) && prev?.type === "sacrifice" && !prev.orElse) {
-      const parts = m[1]!.split(/ and (?=you |tap |~ )/i).map((p) => parseSpellEffects(p.charAt(0).toUpperCase() + p.slice(1), "~"));
+      const parts = (splitPropositions(m[1]!) ?? [m[1]!]).map((p) => parseSpellEffects(p.charAt(0).toUpperCase() + p.slice(1), "~"));
       if (parts.every((p) => p.unknown.length === 0 && p.targets.length === 0 && p.effects.length > 0)) {
         prev.orElse = parts.flatMap((p) => p.effects);
         continue;
       }
     }
     // Heroic Sacrifice (capacité donnée) : « put its counters on up to one target creature you control and draw a card ».
-    if ((m = /^put its counters on up to one target (creature you control)(?: and (draw a card))?$/i.exec(s))) {
+    if ((m = /^put its counters on up to one target (creature you control)$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!)!;
       const t = target({ label: permanentLabel(filter), permanent: filter, upTo: true });
       result.effects.push({ type: "counterEventTo", target: t });
-      if (m[2]) result.effects.push({ type: "draw", who: "you", count: 1 });
       continue;
     }
     // Scarlet Witch : « Look at the top two cards of your library, then exile them face down. » (les cartes restent liées à la source).
@@ -2024,11 +2048,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter }) });
     } else if ((m = new RegExp(`^~ deals ${NUM} damage to each creature target player controls$`, "i").exec(s))) {
       result.effects.push({ type: "damageCreaturesOf", target: target({ label: "joueur", player: true }), amount: amount(m[1]!) });
-    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each (.+?)(?: and you gain ${NUM} life)?$`, "i").exec(s)) && parseDamageGroup(m[2]!)) {
-      // Blessures de zone (120.2 : infligées en même temps).
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each (.+?)$`, "i").exec(s)) && parseDamageGroup(m[2]!)) {
+      // Blessures de zone (120.2 : infligées en même temps). « … and you gain 2 life » : découpage en propositions.
       const group = parseDamageGroup(m[2]!)!;
       result.effects.push({ type: "damageGroup", amount: amount(m[1]!), ...group });
-      if (m[3]) result.effects.push({ type: "life", who: "you", amount: amount(m[3]) });
     } else if ((m = new RegExp(`^~ deals ${NUM} damage to each (opponent|player|creature)$`, "i").exec(s))) {
       const who = ({ opponent: "opponents", player: "players", creature: "creatures" } as const)[
         m[2]!.toLowerCase() as "opponent" | "player" | "creature"
@@ -2062,16 +2085,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       for (let i = 0; i < specs.count; i++) {
         result.effects.push({ type: "damage", target: target({ ...specs.spec, distinct: true, ...(m[2] ? { upTo: true } : {}) }), amount: amount(m[1]!) });
       }
-    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?)(?: and you gain ${NUM} life)?$`, "i").exec(s))) {
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?)$`, "i").exec(s))) {
       // Eiganjo (canalisation) : « It deals 4 damage to target attacking or blocking creature » (« it » : la carte défaussée).
       const spec = damageTarget(m[2]!);
       if (!spec) {
         result.unknown.push(sentence);
         continue;
       }
+      // Dread Presence : « ~ deals 2 damage to any target and you gain 2 life » : découpage en propositions.
       result.effects.push({ type: "damage", target: target(spec), amount: amount(m[1]!) });
-      // Dread Presence : « ~ deals 2 damage to any target and you gain 2 life ».
-      if (m[3]) result.effects.push({ type: "life", who: "you", amount: amount(m[3]) });
     } else if ((m = new RegExp(`^(?:you )?lose ${NUM} life$`, "i").exec(s))) {
       const n = amount(m[1]!);
       result.effects.push({ type: "life", who: "you", amount: n === "X" ? "-X" : -(n as number) });

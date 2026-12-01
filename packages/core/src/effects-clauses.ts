@@ -1,0 +1,66 @@
+/**
+ * Découpage d'une phrase Oracle en propositions (première brique d'une lecture « grammaticale » :
+ * condition, puis une suite d'actions, chacune lue par les motifs existants).
+ *
+ * « Tap target creature an opponent controls and put a stun counter on it. » → « Tap target creature an opponent controls. »
+ * + « Put a stun counter on it. ». « Then each player draws a card. » → « Each player draws a card. ».
+ * La condition de tête (« If you control a Wizard, … », « If ~ was kicked, … ») est déjà retirée par `parseSpellEffects`
+ * avant d'arriver ici : elle s'applique à toutes les propositions.
+ *
+ * Le découpage n'est essayé qu'en dernier recours, sur une phrase qu'aucun motif ne lit entière, et il n'est gardé que
+ * si **chaque** proposition est lue (sinon la phrase reste « non reconnue », sans effet ni cible partiels).
+ */
+
+/** Verbes d'action à l'impératif (« draw », « put »…) qui peuvent ouvrir une proposition sans sujet. */
+const ACTION = "prevent|draw|discard|mill|scry|surveil|lose|put|create|return|exile|destroy|sacrifice|tap|untap|shuffle|search|reveal|attach|investigate|proliferate|populate|explore|connive|amass|venture into|goad|regenerate|transform|remove|double|manifest|incubate|clash";
+
+/** Sujets explicites d'une proposition (le joueur ou l'objet qui agit). */
+const SUBJECT = "you|it|~|they|that player|each player|each opponent|target player|target opponent|its controller|that creature|its owner";
+
+/** Verbes à la troisième personne après un sujet explicite (« it deals », « you gain », « that creature gains »). */
+const THIRD = `(?:${ACTION})s?|deals|gains?|gets|loses|draws|creates|fights`;
+
+/** Début d'une proposition : verbe d'action, ou sujet explicite puis verbe. */
+const START = `(?:(?:${ACTION})\\b|(?:${SUBJECT}) (?:${THIRD})\\b)`;
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * Les propositions d'une phrase (sans le point final), ou `null` s'il n'y a rien à découper.
+ * - « Then X » en tête : « X » (l'ordre des phrases suffit à dire « ensuite ») ;
+ * - « X and Y », « X, and Y », « X, Y, and Z », « X and then Y » quand Y (et Z) commencent par un verbe d'action ;
+ * - jamais quand une proposition de gauche est facultative (« you may X and Y ») : le choix porterait sur les deux.
+ */
+export function splitPropositions(s: string): string[] | null {
+  const text = s.trim().replace(/\.$/, "");
+  // Un préfixe qui n'est pas une condition porte sur toute la phrase : coût (« As an additional cost to cast ~, discard a card and sacrifice a creature »),
+  // durée (« Until end of turn, … »), répétition (« For each … ») : rien à couper.
+  if (/^(?:as |until |during |for each |each time |starting )/i.test(text)) return null;
+  const then = /^then,? (.+)$/i.exec(text);
+  if (then) return [`${cap(then[1]!)}.`];
+  // Points de coupe : « , and then », « and then », « , and », « and » devant un début de proposition ; « , » seulement dans une énumération qui finit par « , and ».
+  const serial = new RegExp(`, and (?:then )?${START}`, "i").test(text);
+  const cut = new RegExp(`(?:,? and (?:then )?${serial ? `|, (?:then )?` : ""})(?=${START})`, "gi");
+  const pieces = text.split(cut).map((p) => p.trim()).filter(Boolean);
+  if (pieces.length < 2) return null;
+  // Une proposition facultative ou conditionnelle ne se coupe pas : « you may tap it and draw a card » n'est pas « tap it » + « draw a card ».
+  if (pieces.slice(0, -1).some((p) => /\b(?:may|unless|if|where|for each)\b/i.test(p))) return null;
+  // « You draw X cards and ~ deals X damage to each opponent, where X is … » : le X de la fin vaut pour toutes les propositions.
+  if (/\bwhere X is\b/i.test(pieces.at(-1)!) && pieces.slice(0, -1).some((p) => /\bX\b/.test(p))) return null;
+  // « gets / gains » n'ouvrent une proposition qu'après un sujet explicite : « target creature gets +2/+2 and gains flying until end of turn » garde sa durée commune.
+  return pieces.map((p) => `${cap(p)}.`);
+}
+
+/**
+ * Une phrase entière (avec son point) découpée en propositions, ou `null`. Le préfixe de tête (mot de capacité « Metalcraft — »,
+ * condition « If you control a Wizard, », « Otherwise, », ligne de dé « 1—9 | ») reste sur la première proposition : la condition
+ * est alors lue comme d'habitude et porte sur toutes les propositions du découpage.
+ */
+export function splitSentence(sentence: string): string[] | null {
+  const m = /^((?:[A-Z][\w' ]*? — )?(?:\d+(?:\s*[—–-]\s*\d+)? \| )?(?:(?:if|otherwise)\b[^,]*, )?)(.+?)\.?$/i.exec(sentence.trim());
+  if (!m) return null;
+  const pieces = splitPropositions(m[2]!);
+  if (!pieces) return null;
+  if (!m[1]) return pieces;
+  return [`${m[1]}${pieces[0]!.charAt(0).toLowerCase()}${pieces[0]!.slice(1)}`, ...pieces.slice(1)];
+}

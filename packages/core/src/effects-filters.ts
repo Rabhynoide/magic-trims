@@ -15,12 +15,23 @@ const NUMBERS: Record<string, number> = {
   eight: 8,
   nine: 9,
   ten: 10,
+  // Nombres en lettres jusqu'à vingt (« create twenty 1/1 … tokens », « mills thirteen cards »).
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
 };
 
 /** Les marqueurs qui se posent par « put N <marqueur> counters » : ±1/±1 et marqueurs de mot-clé (layers.ts). */
 export const COUNTER_KIND_WORDS = "\\+1/\\+1|-1/-1|flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|charge|shield|stun";
 
-export const NUM = "(a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\\d+)";
+export const NUM = "(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|x|\\d+)";
 
 const CARD_TYPE_WORD = "(?:legendary |nonland |basic |noncreature )?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle|nonland)";
 
