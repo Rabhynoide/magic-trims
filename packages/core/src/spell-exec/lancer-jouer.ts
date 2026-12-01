@@ -1,7 +1,7 @@
 import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
 import { addRevealed, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
-import { madnessCost } from "../statics.js";
+import { madnessCost, miracleCost } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -286,6 +286,16 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       // 702.62a : pendant la résolution de la capacité ; sinon elle reste exilée.
       g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
       log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} sans payer son coût (suspension) ; sinon elle reste exilée.`);
+      break;
+    }
+    case "miracleCast": {
+      if (!self || self.zone !== "hand") break;
+      const cost = miracleCost(g.cardData[self.cardId]);
+      if (!cost) break;
+      // 702.94a : lancée pendant la résolution, en ignorant le moment ; sinon elle reste en main.
+      self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, altCost: cost, reason: "miracle" };
+      g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
+      log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} pour son coût de miracle ${cost}.`);
       break;
     }
     case "madnessCast": {

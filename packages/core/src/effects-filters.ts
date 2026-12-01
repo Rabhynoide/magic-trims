@@ -97,7 +97,7 @@ export const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B
 export const CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
 
 /** Phrases sans effet de jeu à appliquer (rappels, précisions). */
-export const HARMLESS = [/^bargain\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^delve\.?$/i, /^retrace\.?$/i, /^casualty (?:\d+|X)\.?$/i, /^replicate (?:\{[^}]+\})+\.?$/i, /^transmute (?:\{[^}]+\})+\.?$/i, /^jump-start\.?$/i, /^convoke\.?$/i, /^flashback (?:\{[^}]+\})+\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^plot (?:\{[^}]+\})+\.?$/i, /^aftermath\.?$/i, /^assist\.?$/i, /^splice onto arcane (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^multikicker (?:\{[^}]+\})+\.?$/i, /^buyback (?:\{[^}]+\})+\.?$/i, /^madness (?:\{[^}]+\})+\.?$/i, /^(?:dash|blitz|spectacle|surge|mutate|emerge|prowl) (?:\{[^}]+\})+\.?$/i, /^escape\s*[—–-]\s*(?:\{[^}]+\})+, exile \w+ other cards from your graveyard\.?$/i, /^kicker\s*[—–-]\s*(?:sacrifice (?:a|an) [A-Za-z -]+|tap an untapped [A-Za-z -]+?(?: you control)?)\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
+export const HARMLESS = [/^bargain\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^delve\.?$/i, /^retrace\.?$/i, /^casualty (?:\d+|X)\.?$/i, /^replicate (?:\{[^}]+\})+\.?$/i, /^transmute (?:\{[^}]+\})+\.?$/i, /^jump-start\.?$/i, /^convoke\.?$/i, /^flashback (?:\{[^}]+\})+\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^plot (?:\{[^}]+\})+\.?$/i, /^aftermath\.?$/i, /^miracle (?:\{[^}]+\})+\.?$/i, /^assist\.?$/i, /^splice onto arcane (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^multikicker (?:\{[^}]+\})+\.?$/i, /^buyback (?:\{[^}]+\})+\.?$/i, /^madness (?:\{[^}]+\})+\.?$/i, /^(?:dash|blitz|spectacle|surge|mutate|emerge|prowl) (?:\{[^}]+\})+\.?$/i, /^escape\s*[—–-]\s*(?:\{[^}]+\})+, exile \w+ other cards from your graveyard\.?$/i, /^kicker\s*[—–-]\s*(?:sacrifice (?:a|an) [A-Za-z -]+|tap an untapped [A-Za-z -]+?(?: you control)?)\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
 
 /**
  * « creature », « nonland permanent an opponent controls », « artifact or
@@ -310,7 +310,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
-  if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)" }[f.state];
+  if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];
   if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";

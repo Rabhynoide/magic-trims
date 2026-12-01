@@ -723,6 +723,22 @@ function CopyTargetsBanner(props: { view: GameView }) {
   );
 }
 
+/** Miracle : ma première carte piochée ce tour peut être révélée (seul moi le vois). */
+function MiracleBanner(props: { view: GameView }) {
+  const { view } = props;
+  const offer = view.players[view.viewerId]?.miracleOffer;
+  const card = offer && offer.turn === view.turn.number ? view.players[view.viewerId]?.zones.hand.find((c) => c.instanceId === offer.cardId) : undefined;
+  if (!offer || !card) return null;
+  return (
+    <div className="targeting-banner" role="status">
+      <span>
+        Miracle : tu peux révéler <strong>{cardName(view, card)}</strong> pour la lancer à son coût de miracle (sinon, ta prochaine action y renonce).
+      </span>
+      <button onClick={() => void act({ type: "revealMiracle", cardId: offer.cardId })}>Révéler</button>
+    </div>
+  );
+}
+
 /**
  * Une de mes capacités facultatives (« you may ») attend ma réponse : Oui ou
  * Non (avec le choix de la créature à sacrifier pour l'exploitation).
@@ -1436,6 +1452,7 @@ export function Table() {
         <TargetingBanner />
         {!targeting && <DecisionBanner view={view} />}
         {!targeting && <CopyTargetsBanner view={view} />}
+        {!targeting && <MiracleBanner view={view} />}
         {!targeting && <CastPermissionBanner view={view} />}
         {!targeting && <PendingCastBanner view={view} />}
         <ScryPanel view={view} />
@@ -1677,6 +1694,23 @@ function PlayerArea(props: {
             onChange={manual ? (delta) => void act({ type: "adjustPlayerCounter", playerId, kind, delta }) : undefined}
           />
         ))}
+        {p.assistOffer && p.assistOffer.turn === view.turn.number && (
+          <span className="badge badge-ok" title="Aide (assist) : cet autre joueur paiera une part du coût générique de son prochain sort avec l'aide.">
+            aide de {view.players[p.assistOffer.from]?.name} : {"{"}{p.assistOffer.amount}{"}"}
+          </span>
+        )}
+        {!isMe && view.settings.enforceRules && (
+          <button
+            className="link small"
+            title="Aide (assist) : proposer de payer une part du coût générique de son prochain sort avec l'aide, depuis ta réserve de mana."
+            onClick={async () => {
+              const value = await ui.ask(`Aider ${p.name} : combien de mana générique payer au plus (0 pour retirer) ?`, "2", "number");
+              if (value !== null) void act({ type: "offerAssist", playerId, amount: Math.max(0, Math.floor(Number(value) || 0)) });
+            }}
+          >
+            aider
+          </button>
+        )}
         {isMe && manual && (
           <button
             className="link small"

@@ -323,7 +323,9 @@ export interface CardInstance {
   /** Lancé pour son coût de précipitation, de blitz, de spectacle ou de déferlement. */
   /** Prototype (702.160) : les données d'origine, la carte portant les données du prototype tant qu'elle est sur la pile ou le champ de bataille. */
   originalCardId?: string;
-  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl";
+  /** Grâce (702.103) : lancée ou sur le champ de bataille comme une Aura (données `bestow:` tant que `originalCardId` est là). */
+  bestowed?: boolean;
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow";
   /**
    * Mutation (702.140) : les cartes d'un permanent fusionné, de celle du dessus à celle du dessous. `self` : la carte (ou le jeton)
    * qui était déjà ce permanent ; les autres n'ont plus d'objet à elles tant qu'elles sont fusionnées.
@@ -471,6 +473,8 @@ export interface StackAbility {
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Créatures engagées pour piloter ce Véhicule (« Crew N »). */
   crewIds?: CardInstanceId[];
+  /** Ninjutsu : ce qu'attaquait la créature renvoyée (joueur, et planeswalker ou bataille). */
+  attackAs?: { player: PlayerId; target?: CardInstanceId };
   /** Station : la force de la créature engagée en payant le coût (dernière information connue). */
   stationPower?: number;
   eventFaceIndex?: number;
@@ -553,6 +557,8 @@ export interface PlayerState {
   combatDamageTypes?: { turn: number; types: string[] };
   /** Aide (assist, 702.132) : un autre joueur accepte de payer jusqu'à `amount` mana générique d'un sort avec l'aide. */
   assistOffer?: { from: PlayerId; amount: number; turn: number };
+  /** Miracle (702.94a) : la première carte piochée ce tour, qu'il peut encore révéler (vue seulement par lui). */
+  miracleOffer?: { cardId: CardInstanceId; turn: number };
   /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
   damagedTurn?: number;
   /** Cartes piochées ce tour (Gixian Puppeteer). */

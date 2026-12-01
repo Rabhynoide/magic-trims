@@ -7,7 +7,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
@@ -117,6 +117,8 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
       const waiting = [...new Set(draft.legendChoices.map((c) => draft.players[c.playerId]!.name))].join(", ");
       throw new ActionError(`En attente du choix de ${waiting} pour la règle des légendes.`);
     }
+    // Miracle (702.94a) : la révélation se fait tout de suite ; toute autre action du joueur y renonce.
+    if (actor.miracleOffer && envelope.action.type !== "revealMiracle") delete actor.miracleOffer;
     handlers[envelope.action.type](draft, actor, envelope.action as never);
     if (draft.commanderChoices) {
       // Un choix devient sans objet si la carte a changé de zone entre-temps, ou si son propriétaire a abandonné.
@@ -614,6 +616,18 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);
   },
 
+  revealMiracle(g, actor, { cardId }) {
+    const offer = actor.miracleOffer;
+    const card = getCard(g, cardId);
+    if (!offer || offer.cardId !== cardId || offer.turn !== g.turn.number || card.zone !== "hand" || card.ownerId !== actor.id) {
+      throw new ActionError("Miracle : seule la première carte piochée ce tour se révèle, au moment de la pioche.");
+    }
+    delete actor.miracleOffer;
+    card.revealedTo = [...g.turnOrder];
+    log(g, actor.id, `${actor.name} révèle ${cardName(g, card)} (miracle).`);
+    emit(g, { type: "miracleRevealed", cardId });
+  },
+
   offerAssist(g, actor, { playerId, amount }) {
     const target = g.players[playerId];
     if (!target || target.id === actor.id) throw new ActionError("Aide : choisis un autre joueur.");
@@ -748,9 +762,15 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (castAlt) {
       // Prototype (702.160) : d'autres caractéristiques, pas un coût alternatif ; il se combine avec « sans payer son coût ».
       if ((permission && !(castAlt === "prototype" && permission.free)) || gyCast || evoke || alternative) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
-      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)" } as const;
+      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)" } as const;
       altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
+      // Grâce (702.103b) : lancée comme une Aura avec « Enchant creature », sans être une créature (même coût de mana).
+      if (castAlt === "bestow") {
+        card.originalCardId = card.cardId;
+        card.cardId = bestowData(g, card.cardId);
+        card.bestowed = true;
+      }
       // Spectacle (702.137a) : un adversaire a perdu des points de vie ce tour.
       if (castAlt === "spectacle" && g.settings.enforceRules && !opponentsOf(g, actor.id).some((o) => o.lifeLost?.turn === g.turn.number && o.lifeLost.amount > 0)) {
         throw new ActionError("Spectacle : aucun adversaire n'a perdu de points de vie ce tour.");
@@ -1877,6 +1897,7 @@ export function moveCardTo(
   if (card.originalCardId && (from === "stack" || from === "battlefield") && to !== "battlefield") {
     card.cardId = card.originalCardId;
     delete card.originalCardId;
+    delete card.bestowed;
   }
   // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
   if (from === "stack" && card.exileIfLeaves && to === "graveyard") {
@@ -2126,6 +2147,11 @@ export function moveCardTo(
       if (other.attachedTo !== card.instanceId) continue;
       delete other.attachedTo;
       emitUnattached(g, other, card.instanceId);
+      // Grâce (702.103f) : l'Aura n'est plus attachée et redevient une créature.
+      if (other.bestowed && other.zone === "battlefield") {
+        unbestow(g, other);
+        continue;
+      }
       // Une aura sans hôte va au cimetière (règle 704.5m).
       if (g.settings.enforceRules && other.zone === "battlefield" && /\bAura\b/.test(currentTypeLine(g, other))) {
         moveCardTo(g, other.instanceId, "graveyard", "top");
@@ -2510,6 +2536,7 @@ const SUSPEND_TICK = "At the beginning of your upkeep, remove a time counter fro
 const SUSPEND_CAST = "When the last time counter is removed from ~, cast ~ without paying its mana cost.";
 /** Folie (702.35a) : la capacité déclenchée que donne le mot-clé à la carte défaussée en exil. */
 const MADNESS_CAST = "When you discard ~ this way, cast ~ by paying its madness cost.";
+const MIRACLE_CAST = "When you reveal ~ this way, you may cast ~ by paying its miracle cost.";
 
 /** Au plus autant de capacités déclenchées par action : garde-fou contre les boucles sans fin. */
 const MAX_TRIGGERS_PER_ACTION = 50;
@@ -2648,6 +2675,10 @@ function flushTriggers(g: GameState): boolean {
     const initiative = g.initiativeCardId ? g.cards[g.initiativeCardId] : undefined;
     if (initiative && g.initiative && (event.type === "tookInitiative" || (event.type === "step" && event.step === "upkeep" && event.playerId === g.initiative && isActivePlayer(g, g.initiative)))) {
       sources.push({ card: initiative, dataId: initiative.cardId, faceIndex: 0, granted: [event.type === "tookInitiative" ? "Whenever you take the initiative, venture into Undercity." : INITIATIVE_TEXT], suspendOnly: true });
+    }
+    if (event.type === "miracleRevealed") {
+      const mir = g.cards[event.cardId];
+      if (mir?.zone === "hand") sources.push({ card: mir, dataId: mir.cardId, faceIndex: mir.faceIndex, granted: [MIRACLE_CAST], suspendOnly: true });
     }
     if (event.type === "madnessExiled") {
       const mad = g.cards[event.cardId];
@@ -4895,6 +4926,28 @@ function splicedData(g: GameState, dataId: string, faceIndex: number, spliced: s
   return id;
 }
 
+/** Grâce (702.103b) : les données d'Aura d'une carte lancée pour son coût de grâce (sans types ni sous-types de créature). */
+function bestowData(g: GameState, dataId: string): string {
+  const id = `bestow:${dataId}`;
+  if (g.cardData[id]) return id;
+  const data = g.cardData[dataId]!;
+  const [types] = data.typeLine.split(/\s+[—–-]\s+/);
+  const typeLine = `${types!.replace(/\bCreature\s*/, "").trim()} — Aura`;
+  const oracleText = `Enchant creature\n${data.oracleText}`;
+  const { power: _p, toughness: _t, ...rest } = data;
+  g.cardData[id] = { ...rest, id, typeLine, oracleText };
+  return id;
+}
+
+/** Grâce (702.103e, f) : l'Aura cesse d'être « bestowed » et redevient une créature enchantement. */
+function unbestow(g: GameState, card: CardInstance): void {
+  if (!card.originalCardId) return;
+  card.cardId = card.originalCardId;
+  delete card.originalCardId;
+  delete card.bestowed;
+  log(g, null, `${cardName(g, card)} n'enchante plus rien : elle redevient une créature (grâce).`);
+}
+
 /** Les sous-types d'une ligne de type (après le tiret). */
 function subtypesOf(typeLine: string): string[] {
   const part = typeLine.split(/\s+[—–-]\s+/)[1];
@@ -5037,6 +5090,16 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     if (lateSurveilPending(g.cards[id])) return;
     if (g.cards[id]?.zone === "stack") finishSpell(g, g.cards[id]!);
   } else {
+    // Grâce (702.103e) : cible illégale → le sort cesse d'être une Aura et se résout comme une créature.
+    if (card.bestowed) {
+      const d = g.cardData[card.cardId];
+      const spec = d ? auraTarget(currentTypeLine(g, card), d.oracleText) : null;
+      const t = card.targets?.[0];
+      if (!spec || !t || !isLegalTarget(g, spec, t, card.controllerId, id)) {
+        unbestow(g, card);
+        card.targets = [];
+      }
+    }
     // Une aura dont la cible est devenue invalide va au cimetière (règle 608.3b).
     const data0 = g.cardData[card.cardId];
     const aura = card.targets?.length && data0 ? auraTarget(typeLine, data0.faces?.[card.faceIndex]?.oracleText ?? data0.oracleText) : null;
@@ -5501,7 +5564,7 @@ function activateAbility(
   if (ability.zone === "battlefield") {
     if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError(`Tu ne contrôles pas ${name}.`);
     if (grantedTo(g, card).keywords.includes(DETAINED)) throw new ActionError(`${name} est détenu : ses capacités activées ne peuvent pas être activées.`);
-  } else if (card.zone !== ability.zone || card.ownerId !== actor.id) {
+  } else if ((card.zone !== ability.zone && !(ability.commandZone && card.zone === "command" && card.isCommander)) || card.ownerId !== actor.id) {
     throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : `Cette capacité s'active depuis ton cimetière.`);
   }
   // Moment : vitesse de rituel, ou dès qu'on a la priorité (les capacités de mana, à tout moment).
@@ -5719,6 +5782,8 @@ function activateAbility(
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
     ...(sacrificed && isCreature(g, sacrificed) ? { sacrificedStats: creatureStats(g, sacrificed) } : {}),
     ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),
+    // Ninjutsu : le joueur (et le planeswalker ou la bataille) qu'attaquait la créature renvoyée.
+    ...(cost.sacrificeReturn && sacrificed && g.combat?.attackers[sacrificed.instanceId] ? { attackAs: { player: g.combat.attackers[sacrificed.instanceId]!, ...(g.combat.attackTargets?.[sacrificed.instanceId] ? { target: g.combat.attackTargets[sacrificed.instanceId]! } : {}) } } : {}),
     ...(cost.station && crew[0] ? { stationPower: Math.max(0, creatureStats(g, crew[0]).power) } : {}),
   };
   if (sacrificed) {
@@ -7167,7 +7232,12 @@ function illegalAttachments(g: GameState): void {
       const oracle = data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "";
       const spec = auraTarget(typeLine, oracle);
       const illegal = (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || protectedFromObject(g, host, card);
-      if (illegal) {
+      if (illegal && card.bestowed) {
+        // Grâce (702.103f) : elle se détache et reste sur le champ de bataille, comme une créature.
+        delete card.attachedTo;
+        emitUnattached(g, card, host.instanceId);
+        unbestow(g, card);
+      } else if (illegal) {
         moveCardTo(g, card.instanceId, "graveyard", "top");
         log(g, null, `${name} est attachée à un objet illégal et va au cimetière.`);
       }
@@ -7716,6 +7786,8 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
     const inStep = g.turn.step === "draw" ? (player.drawStepDraws?.turn === g.turn.number ? player.drawStepDraws.count : 0) + 1 : 0;
     if (inStep > 0) player.drawStepDraws = { turn: g.turn.number, count: inStep };
     emit(g, { type: "draw", playerId: player.id, nth: before + 1, ...(inStep > 0 ? { drawStepNth: inStep } : {}) });
+    // Miracle (702.94a) : la première carte piochée du tour peut être révélée (choix caché du joueur, action « revealMiracle »).
+    if (before === 0 && g.settings.enforceRules && miracleCost(g.cardData[g.cards[drawnId]!.cardId])) player.miracleOffer = { cardId: drawnId, turn: g.turn.number };
   }
   if (drawn > 0 || empty || count === 0) log(g, player.id, `${player.name} pioche ${plural(drawn, "carte")}.`);
   if (empty) {

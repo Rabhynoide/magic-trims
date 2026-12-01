@@ -99,7 +99,7 @@ export type GameAction =
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
       alternative?: boolean;
       /** Coût alternatif de mot-clé : précipitation (dash), blitz, spectacle, déferlement (surge). */
-      castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl";
+      castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow";
       /** Lancer pour son coût d'évocation : `true` celui de la carte, `"granted"` celui donné par un permanent (Ashling). */
       evoke?: boolean | "granted";
       /** Évocation « Exile a green card from your hand », Force of Vigor (coût alternatif) : la carte de la main exilée. */
@@ -148,6 +148,8 @@ export type GameAction =
   | { type: "plot"; cardId: CardInstanceId }
   /** Aide (assist, 702.132) : proposer de payer jusqu'à `amount` mana générique du prochain sort avec l'aide de ce joueur. */
   | { type: "offerAssist"; playerId: PlayerId; amount: number }
+  /** Miracle (702.94a) : révéler la première carte piochée ce tour (choix caché du joueur). */
+  | { type: "revealMiracle"; cardId: CardInstanceId }
   /** Suspension (« Suspend 2—{G} », règle 702.62) : action spéciale, la carte de la main part en exil avec des marqueurs de temps. */
   | { type: "suspend"; cardId: CardInstanceId }
   /** Face cachée (« Morph », « Megamorph », règle 702.37) : lancer la carte face cachée comme une créature 2/2 pour {3}. */

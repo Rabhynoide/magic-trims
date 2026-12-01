@@ -209,6 +209,19 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         log(g, null, `${cardName(g, self)} reçoit ${plural(n, "marqueur")} de charge (${self.counters["charge"] ?? 0} au total).`);
       }
       break;
+    case "ninjutsu": {
+      // 702.49a : la carte doit encore être dans la main (ou la zone de commandement) ; elle n'a pas été déclarée attaquante (pas de « whenever attacks »).
+      const ninja = ability ? g.cards[ability.sourceId] : undefined;
+      if (!ninja || (ninja.zone !== "hand" && ninja.zone !== "command")) break;
+      const entered = moveCardTo(g, ninja.instanceId, "battlefield", "top", { controllerId: caster.id, tapped: true });
+      const as = ability?.attackAs;
+      if (as && g.combat && entered.zone === "battlefield") {
+        g.combat.attackers[entered.instanceId] = as.player;
+        if (as.target) (g.combat.attackTargets ??= {})[entered.instanceId] = as.target;
+      }
+      log(g, null, `${caster.name} met ${cardName(g, entered)} sur le champ de bataille (ninjutsu)${as && g.combat ? `, engagé(e) et attaquant ${g.players[as.player]!.name}` : ""}.`);
+      break;
+    }
     case "saddled":
       if (self?.zone === "battlefield") {
         if (!self.saddled) log(g, null, `${cardName(g, self)} est sellé jusqu'à la fin du tour.`);

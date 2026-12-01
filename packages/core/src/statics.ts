@@ -2006,10 +2006,10 @@ export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string
  * Coûts alternatifs de mot-clé (« Dash {2}{B} », « Blitz {2}{R}{R} », « Spectacle {R} », « Surge {1}{R} ») :
  * le coût de mana à payer à la place du coût de mana du sort (702.109, 702.152, 702.137, 702.117).
  */
-export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl"): string | null {
+export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow"): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   if (kind === "prototype") return prototypeInfo(data)?.cost ?? null;
-  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl" }[kind];
+  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl", bestow: "Bestow" }[kind];
   return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
 }
 
@@ -2040,6 +2040,12 @@ export function aftermathFace(data: CardData | undefined): number | null {
 /** Raccord (702.47a) : « Splice onto Arcane {1}{R} ». */
 export function spliceCost(data: CardData | undefined): string | null {
   const m = /^Splice onto Arcane ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
+/** Miracle (702.94a) : « Miracle {1}{W} ». */
+export function miracleCost(data: CardData | undefined): string | null {
+  const m = /^Miracle ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
   return m ? m[1]! : null;
 }
 

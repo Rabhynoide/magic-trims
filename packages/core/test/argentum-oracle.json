@@ -237,6 +237,22 @@
     ]
   },
   {
+    "name": "Boon Satyr",
+    "typeLine": "Enchantment Creature — Satyr",
+    "oracleText": "Flash\nBestow {3}{G}{G} (If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It becomes a creature again if it's not attached.)\nEnchanted creature gets +4/+2.",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3.0,
+    "power": "4",
+    "toughness": "2",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Bestow",
+      "Flash"
+    ]
+  },
+  {
     "name": "Branching Evolution",
     "typeLine": "Enchantment",
     "oracleText": "If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on that creature instead.",
@@ -1559,6 +1575,21 @@
     ]
   },
   {
+    "name": "Ninja of the Deep Hours",
+    "typeLine": "Creature — Human Ninja",
+    "oracleText": "Ninjutsu {1}{U} ({1}{U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, you may draw a card.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Ninjutsu"
+    ]
+  },
+  {
     "name": "Notion Thief",
     "typeLine": "Creature — Human Rogue",
     "oracleText": "Flash\nIf an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card.",
@@ -2307,6 +2338,21 @@
     ],
     "keywords": [
       "Adapt"
+    ]
+  },
+  {
+    "name": "Temporal Mastery",
+    "typeLine": "Sorcery",
+    "oracleText": "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Miracle"
     ]
   },
   {

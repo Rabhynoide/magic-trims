@@ -91,6 +91,8 @@ export type TriggerEvent =
   | { type: "lastTimeCounter"; cardId: CardInstanceId }
   /** Une carte avec la folie est défaussée en exil (702.35a). */
   | { type: "madnessExiled"; cardId: CardInstanceId }
+  /** Miracle (702.94a) : la première carte piochée du tour est révélée. */
+  | { type: "miracleRevealed"; cardId: CardInstanceId }
   /** Un permanent se transforme (701.28) ; `dayNight` : le jour ou la nuit a changé (726). */
   | { type: "transformed"; cardId: CardInstanceId; controllerId: PlayerId }
   | { type: "dayNightChanged"; to: "day" | "night" }
@@ -234,6 +236,8 @@ export type TriggerCondition =
   | { on: "timeCounter" }
   /** « When you discard ~ this way » (folie, 702.35a). */
   | { on: "madness" }
+  /** « When you reveal ~ this way » (miracle, 702.94a). */
+  | { on: "miracle" }
   /** « Whenever this creature transforms into ~ » (le texte est sur la face où il arrive). */
   | { on: "transformed" }
   /** « Whenever day becomes night or night becomes day ». */
@@ -657,6 +661,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
   if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
   if (/^you discard ~ this way$/i.test(t)) return { on: "madness" };
+  if (/^you reveal ~ this way$/i.test(t)) return { on: "miracle" };
   if (/^~ transforms(?: into ~)?$/i.test(t)) return { on: "transformed" };
   if (/^day becomes night or night becomes day$/i.test(t)) return { on: "dayNight" };
   if (/^~ mutates$/i.test(t)) return { on: "mutated" };
@@ -1658,6 +1663,8 @@ export function conditionMatches(
       return c.on === "untapped" && event.cardId === source.instanceId;
     case "lastTimeCounter":
       return c.on === "timeCounter" && event.cardId === source.instanceId;
+    case "miracleRevealed":
+      return c.on === "miracle" && event.cardId === source.instanceId;
     case "madnessExiled":
       return c.on === "madness" && event.cardId === source.instanceId;
     case "transformed":

@@ -130,7 +130,7 @@ export interface PermanentFilter {
   /** Coveted Falcon : « permanent you own but don't control » (le propriétaire est le lanceur). */
   owner?: "you";
   /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */
-  state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped";
+  state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped" | "unblocked";
   /** « with total power and toughness 5 or less » (Cut Down). */
   maxTotalPT?: number;
   /** Un sous-type (« Enchant Forest »). */
@@ -532,6 +532,10 @@ type EffectBase =
   | { type: "suspendCast" }
   /** Folie (702.35a) : la carte défaussée en exil peut être lancée pour son coût de folie, sinon elle va au cimetière. */
   | { type: "madnessCast" }
+  /** Ninjutsu (702.49a) : la carte arrive de la main (ou de la zone de commandement) engagée et attaquante, comme l'attaquant renvoyé. */
+  | { type: "ninjutsu" }
+  /** Miracle (702.94a) : lancer la carte révélée pour son coût de miracle, pendant la résolution. */
+  | { type: "miracleCast" }
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
   /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
   | { type: "returnSelfToBattlefield"; faceChoice: boolean; haste?: boolean; exileIfLeaves?: boolean }

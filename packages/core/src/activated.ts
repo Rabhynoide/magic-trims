@@ -78,6 +78,8 @@ export interface ActivatedAbility {
   effects: SpellEffects;
   /** D'où on l'active : le champ de bataille, le cimetière (« Return this card from your graveyard… ») ou la main (recyclage). */
   zone: "battlefield" | "graveyard" | "hand";
+  /** Commander ninjutsu (702.49d) : aussi depuis la zone de commandement. */
+  commandZone?: boolean;
   /** Seulement à la vitesse d'un rituel (équipement, loyauté, « Activate only as a sorcery »). */
   sorcery: boolean;
   /** Une fois par tour (« Activate only once each turn », loyauté). */
@@ -228,6 +230,22 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       cost: { mana: cycling[1]!.replace(/\{0\}/g, ""), tap: false, life: 0, sacrificeSelf: false, discardSelf: true },
       effects: { targets: [], effects: [{ type: "draw", who: "you", count: 1 }], unknown: [] },
       zone: "hand",
+      sorcery: false,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+    };
+  }
+  // Ninjutsu (702.49a) : depuis la main (ou la zone de commandement), renvoyer un attaquant non bloqué ; la carte arrive engagée et attaquante.
+  const ninjutsu = /^(Commander )?Ninjutsu ((?:\{[^}]+\})+)$/i.exec(line);
+  if (ninjutsu) {
+    return {
+      text: line,
+      costText: `${ninjutsu[2]!}, Return an unblocked attacker you control to hand`,
+      cost: { mana: ninjutsu[2]!, tap: false, life: 0, sacrificeSelf: false, sacrifice: { types: ["creature"], notTypes: [], controller: "you", state: "unblocked" }, sacrificeReturn: true },
+      effects: { targets: [], effects: [{ type: "ninjutsu" }], unknown: [] },
+      zone: "hand",
+      ...(ninjutsu[1] ? { commandZone: true } : {}),
       sorcery: false,
       oncePerTurn: false,
       mana: false,
