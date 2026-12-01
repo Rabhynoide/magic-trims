@@ -197,6 +197,17 @@ export type StaticAbility =
   | { kind: "damageToCounters" }
   /** Divine Visitation : les jetons de créature que vous créez sont remplacés par ce jeton (texte de la forme « 4/4 white Angel creature tokens with flying and vigilance »). */
   | { kind: "tokenReplace"; token: string }
+  /** Parallel Lives, Doubling Season : « it creates twice that many of those tokens instead » (616). */
+  | { kind: "tokenDouble" }
+  /** Laboratory Maniac : « If you would draw a card while your library has no cards in it, you win the game instead. » */
+  | { kind: "drawEmptyWins" }
+  /** Notion Thief : les pioches d'un adversaire (sauf la première de son étape de pioche) deviennent les vôtres. */
+  | { kind: "stealDraws" }
+  /**
+   * Hardened Scales (« that many plus one »), Corpsejack Menace, Doubling Season (« twice that many ») : les marqueurs mis
+   * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
+   */
+  | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
   /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
@@ -774,6 +785,12 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^as long as ~ is monstrous, it has ((?:[a-z]+)(?:(?:,| and|, and) [a-z]+)*)$/i.exec(l))) return { kind: "monstrousKeywords", keywords: keywordList(m[1]!).map((k) => k.toLowerCase()) };
   if ((m = /^if a source an opponent controls would deal damage to you, prevent (\d+) of that damage$/i.exec(l))) return { kind: "preventSome", amount: parseInt(m[1]!, 10) };
   if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
+  if (/^if you would draw a card while your library has no cards in it, you win the game instead$/i.test(l)) return { kind: "drawEmptyWins" };
+  if (/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card$/i.test(l)) return { kind: "stealDraws" };
+  if (/^if (?:an effect would create one or more tokens under your control, it creates|one or more tokens would be created under your control,) twice that many of those tokens(?: are created)? instead$/i.test(l)) return { kind: "tokenDouble" };
+  if ((m = /^if one or more \+1\/\+1 counters would be put on (a creature|a permanent) you control, (that many plus one|twice that many) \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead$/i.exec(l)))
+    return { kind: "counterModify", counter: "+1/+1", creature: m[1] === "a creature", plusOne: m[2] === "that many plus one" };
+  if (/^if an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead$/i.test(l)) return { kind: "counterModify", creature: false, plusOne: false };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if (/^prevent all combat damage that would be dealt to and dealt by ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true, bySelf: true };

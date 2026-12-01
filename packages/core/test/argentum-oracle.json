@@ -15,6 +15,19 @@
     ]
   },
   {
+    "name": "Anointed Procession",
+    "typeLine": "Enchantment",
+    "oracleText": "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.",
+    "manaCost": "{3}{W}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Apprentice Sharpshooter",
     "typeLine": "Creature — Human Archer",
     "oracleText": "Reach\nTraining (Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.)",
@@ -174,6 +187,19 @@
       "Shroud",
       "Fading"
     ]
+  },
+  {
+    "name": "Branching Evolution",
+    "typeLine": "Enchantment",
+    "oracleText": "If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on that creature instead.",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
   },
   {
     "name": "Brighthearth Banneret",
@@ -380,6 +406,20 @@
     ]
   },
   {
+    "name": "Corpsejack Menace",
+    "typeLine": "Creature — Fungus",
+    "oracleText": "If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on it instead.",
+    "manaCost": "{2}{B}{G}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Crocanura",
     "typeLine": "Creature — Crocodile Frog",
     "oracleText": "Reach (This creature can block creatures with flying.)\nEvolve (Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.)",
@@ -496,6 +536,19 @@
       "Scry",
       "Flying"
     ]
+  },
+  {
+    "name": "Doubling Season",
+    "typeLine": "Enchantment",
+    "oracleText": "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.\nIf an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead.",
+    "manaCost": "{4}{G}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
   },
   {
     "name": "Dregscape Zombie",
@@ -811,6 +864,19 @@
     ]
   },
   {
+    "name": "Hardened Scales",
+    "typeLine": "Enchantment",
+    "oracleText": "If one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead.",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Herald of Hadar",
     "typeLine": "Creature — Human Warlock",
     "oracleText": "Circle of Death — {5}{B}: Roll a d20.\n1—9 | Each opponent loses 2 life.\n10—19 | Each opponent loses 2 life and you gain 2 life.\n20 | Each opponent loses 2 life and you gain 2 life. Create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")",
@@ -899,6 +965,19 @@
     "keywords": [
       "Explore"
     ]
+  },
+  {
+    "name": "Laboratory Maniac",
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "If you would draw a card while your library has no cards in it, you win the game instead.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": []
   },
   {
     "name": "Lae'zel's Acrobatics",
@@ -1172,6 +1251,22 @@
     ]
   },
   {
+    "name": "Notion Thief",
+    "typeLine": "Creature — Human Rogue",
+    "oracleText": "Flash\nIf an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card.",
+    "manaCost": "{2}{U}{B}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "B",
+      "U"
+    ],
+    "keywords": [
+      "Flash"
+    ]
+  },
+  {
     "name": "Nuka-Cola Vending Machine",
     "typeLine": "Artifact",
     "oracleText": "{1}, {T}: Create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nWhenever you sacrifice a Food, create a tapped Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
@@ -1272,6 +1367,19 @@
     "keywords": [
       "Escape"
     ]
+  },
+  {
+    "name": "Parallel Lives",
+    "typeLine": "Enchantment",
+    "oracleText": "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
   },
   {
     "name": "Path of Discovery",
@@ -1421,6 +1529,19 @@
     "keywords": [
       "Connive"
     ]
+  },
+  {
+    "name": "Raise the Alarm",
+    "typeLine": "Instant",
+    "oracleText": "Create two 1/1 white Soldier creature tokens.",
+    "manaCost": "{1}{W}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": []
   },
   {
     "name": "Raven's Crime",

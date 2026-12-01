@@ -2,7 +2,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type TokenSpec, type Who, matchesPermanent, resolveAmount } from "../effects.js";
 import { isManaType } from "../mana.js";
-import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenReplacement } from "../reducer.js";
+import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
 import { type DamageSource, colorsAmongPermanents, greatestCommonTypeCount, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
@@ -203,6 +203,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return;
     }
     let token = original;
+    if (owners[0]) n = tokenCount(g, owners[0].id, n);
     const replacement = owners[0] ? tokenReplacement(g, owners[0].id) : undefined;
     if (replacement && n > 0) token = replacement;
     const sizeX = combat.sizeX ?? x;

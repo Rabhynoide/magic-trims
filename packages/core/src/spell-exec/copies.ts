@@ -1,5 +1,5 @@
 import type { Effect } from "../effects.js";
-import { cardName, copiable, copyDataWith, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural } from "../reducer.js";
+import { cardName, copiable, copyDataWith, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
@@ -14,30 +14,34 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       if (!dataId || !g.cardData[dataId]) break;
       const faceIndex = ability?.eventFaceIndex ?? entered?.faceIndex ?? 0;
       const copyId = effect.except ? copyDataWith(g, dataId, faceIndex, effect.except) : dataId;
-      const instance = newInstance(g, copyId, caster.id, "battlefield");
-      instance.faceIndex = copyId === dataId ? faceIndex : 0;
-      instance.isToken = true;
-      instance.summoningSick = true;
-      if (effect.haste || effect.except?.haste) grantKeywords(g, instance, ["haste"]);
-      if (effect.endStepUnless) grantAbilityText(g, instance, `At the beginning of your end step, sacrifice this permanent unless you pay ${effect.endStepUnless}.`);
-      if (effect.sacrificeAtEnd) grantAbilityText(g, instance, "At the beginning of each end step, sacrifice this permanent.");
-      caster.zones.battlefield.push(instance.instanceId);
-      emitEnters(g, instance);
-      log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)}.`);
+      for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+        const instance = newInstance(g, copyId, caster.id, "battlefield");
+        instance.faceIndex = copyId === dataId ? faceIndex : 0;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        if (effect.haste || effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+        if (effect.endStepUnless) grantAbilityText(g, instance, `At the beginning of your end step, sacrifice this permanent unless you pay ${effect.endStepUnless}.`);
+        if (effect.sacrificeAtEnd) grantAbilityText(g, instance, "At the beginning of each end step, sacrifice this permanent.");
+        caster.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)}.`);
+      }
       break;
     }
     case "copyEquipped": {
       const equipped = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
       if (!equipped || equipped.zone !== "battlefield" || equipped.faceDown) break;
       const data = effect.nonLegendary ? copyDataWith(g, equipped.cardId, equipped.faceIndex, { nonLegendary: true }) : equipped.cardId;
-      const instance = newInstance(g, data, caster.id, "battlefield");
-      instance.faceIndex = data === equipped.cardId ? equipped.faceIndex : 0;
-      instance.isToken = true;
-      instance.summoningSick = true;
-      if (effect.haste) grantKeywords(g, instance, ["haste"]);
-      caster.zones.battlefield.push(instance.instanceId);
-      emitEnters(g, instance);
-      log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, equipped)}.`);
+      for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+        const instance = newInstance(g, data, caster.id, "battlefield");
+        instance.faceIndex = data === equipped.cardId ? equipped.faceIndex : 0;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        if (effect.haste) grantKeywords(g, instance, ["haste"]);
+        caster.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, equipped)}.`);
+      }
       break;
     }
     case "copyTarget": {
@@ -45,15 +49,17 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;
       const copyId = effect.except ? copyDataWith(g, c.cardId, c.faceIndex, effect.except) : c.cardId;
-      const instance = newInstance(g, copyId, caster.id, "battlefield");
-      instance.faceIndex = copyId === c.cardId ? c.faceIndex : 0;
-      instance.isToken = true;
-      instance.summoningSick = true;
-      if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
-      caster.zones.battlefield.push(instance.instanceId);
-      noteObject(instance.instanceId);
-      emitEnters(g, instance);
-      log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
+      for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+        const instance = newInstance(g, copyId, caster.id, "battlefield");
+        instance.faceIndex = copyId === c.cardId ? c.faceIndex : 0;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+        caster.zones.battlefield.push(instance.instanceId);
+        noteObject(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
+      }
       break;
     }
     case "copySelf": {
@@ -61,14 +67,16 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const src = ability ? g.cards[ability.sourceId] : self;
       if (!src || src.faceDown) break;
       const copyId = effect.except ? copyDataWith(g, src.cardId, src.faceIndex, effect.except) : src.cardId;
-      const instance = newInstance(g, copyId, caster.id, "battlefield");
-      instance.faceIndex = copyId === src.cardId ? src.faceIndex : 0;
-      instance.isToken = true;
-      instance.summoningSick = true;
-      if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
-      caster.zones.battlefield.push(instance.instanceId);
-      emitEnters(g, instance);
-      log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, src)}.`);
+      for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+        const instance = newInstance(g, copyId, caster.id, "battlefield");
+        instance.faceIndex = copyId === src.cardId ? src.faceIndex : 0;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+        caster.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, src)}.`);
+      }
       break;
     }
     case "copySpell": {
@@ -161,13 +169,15 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       for (const pid of order) {
         const p = g.players[pid];
         if (!p || p.hasConceded || pid === info.controllerId) continue;
-        const instance = newInstance(g, info.values.dataId, pid, "battlefield");
-        instance.faceIndex = info.values.faceIndex;
-        instance.isToken = true;
-        instance.summoningSick = true;
-        p.zones.battlefield.push(instance.instanceId);
-        emitEnters(g, instance);
-        log(g, null, `${p.name} crée un jeton copie de ${info.name}.`);
+        for (let k = 0, made = tokenCount(g, pid, 1); k < made; k++) {
+          const instance = newInstance(g, info.values.dataId, pid, "battlefield");
+          instance.faceIndex = info.values.faceIndex;
+          instance.isToken = true;
+          instance.summoningSick = true;
+          p.zones.battlefield.push(instance.instanceId);
+          emitEnters(g, instance);
+          log(g, null, `${p.name} crée un jeton copie de ${info.name}.`);
+        }
       }
       break;
     }
@@ -177,13 +187,15 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const tok = id ? g.cards[id] : undefined;
       if (!tok || tok.zone !== "battlefield" || !tok.isToken || tok.controllerId !== caster.id) break;
       const values = copiable(g, tok);
-      const instance = newInstance(g, values.dataId, caster.id, "battlefield");
-      instance.faceIndex = values.faceIndex;
-      instance.isToken = true;
-      instance.summoningSick = true;
-      caster.zones.battlefield.push(instance.instanceId);
-      emitEnters(g, instance);
-      log(g, null, `${caster.name} peuple : un jeton copie de ${cardName(g, tok)}.`);
+      for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+        const instance = newInstance(g, values.dataId, caster.id, "battlefield");
+        instance.faceIndex = values.faceIndex;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        caster.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${caster.name} peuple : un jeton copie de ${cardName(g, tok)}.`);
+      }
       break;
     }
     case "copyToken": {
@@ -192,13 +204,15 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       if (!t || t.kind !== "player" || !self3) break;
       const owner = g.players[t.id]!;
       const values = copiable(g, self3);
-      const instance = newInstance(g, values.dataId, owner.id, "battlefield");
-      instance.faceIndex = values.faceIndex;
-      instance.isToken = true;
-      instance.summoningSick = true;
-      owner.zones.battlefield.push(instance.instanceId);
-      emitEnters(g, instance);
-      log(g, null, `${owner.name} crée un jeton copie de ${cardName(g, self3)}.`);
+      for (let k = 0, made = tokenCount(g, owner.id, 1); k < made; k++) {
+        const instance = newInstance(g, values.dataId, owner.id, "battlefield");
+        instance.faceIndex = values.faceIndex;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        owner.zones.battlefield.push(instance.instanceId);
+        emitEnters(g, instance);
+        log(g, null, `${owner.name} crée un jeton copie de ${cardName(g, self3)}.`);
+      }
       break;
     }
     case "becomeCopy": {

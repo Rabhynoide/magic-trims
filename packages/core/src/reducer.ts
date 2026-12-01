@@ -3226,6 +3226,7 @@ export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
 
 /** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium) créés sous le contrôle du joueur. */
 export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean): void {
+  n = tokenCount(g, owner.id, n);
   if (n <= 0) return;
   const id = `token:${name}`;
   g.cardData[id] ??= {
@@ -6528,8 +6529,47 @@ function checkStateBasedActions(g: GameState): void {
 /** Met des marqueurs sur un permanent (rien si Solemnity l'interdit) ; rend le nombre de marqueurs mis. */
 export function addCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
   if (n <= 0 || countersForbiddenOn(g, card)) return 0;
+  if (card.zone === "battlefield") n = counterCount(g, card, kind, n);
   card.counters[kind] = (card.counters[kind] ?? 0) + n;
   return n;
+}
+
+/**
+ * Hardened Scales, Corpsejack Menace, Doubling Season : le nombre de marqueurs réellement mis (614, 616). Quand l'ordre change
+ * le résultat (Hardened Scales et un doublement), le contrôleur du permanent choisit (616.1).
+ */
+function counterCount(g: GameState, card: CardInstance, kind: string, n: number): number {
+  const owner = g.players[card.controllerId];
+  if (!owner) return n;
+  const effects: Replacement<{ n: number }>[] = [];
+  for (const id of owner.zones.battlefield) {
+    const source = g.cards[id]!;
+    staticsOf(g, source).forEach((s, i) => {
+      if (s.kind !== "counterModify" || (s.counter && s.counter !== kind) || (s.creature && !isCreature(g, card))) return;
+      effects.push({
+        id: `counterModify:${id}:${i}`,
+        label: `${cardName(g, source)} : ${s.plusOne ? "un marqueur de plus" : "deux fois plus de marqueurs"}`,
+        applies: (e) => e.n > 0,
+        apply: (e) => ({ n: s.plusOne ? e.n + 1 : e.n * 2 }),
+      });
+    });
+  }
+  if (effects.length === 0) return n;
+  const harmful = kind === "-1/-1";
+  return resolveReplacements({ n }, effects, { score: (e) => (harmful ? e.n : -e.n), chooser: { playerId: owner.id, what: `Marqueurs ${kind} sur ${cardName(g, card)}` } }).event.n;
+}
+
+/** Parallel Lives, Anointed Procession, Doubling Season : le nombre de jetons réellement créés par ce joueur (chaque doublement s'applique une fois, 614.5). */
+export function tokenCount(g: GameState, playerId: PlayerId, n: number): number {
+  const player = g.players[playerId];
+  if (!player || n <= 0) return n;
+  const effects: Replacement<{ n: number }>[] = [];
+  for (const id of player.zones.battlefield) {
+    staticsOf(g, g.cards[id]!).forEach((s, i) => {
+      if (s.kind === "tokenDouble") effects.push({ id: `tokenDouble:${id}:${i}`, label: `${cardName(g, g.cards[id]!)} : deux fois plus de jetons`, applies: () => true, apply: (e) => ({ n: e.n * 2 }) });
+    });
+  }
+  return effects.length ? resolveReplacements({ n }, effects, { score: (e) => -e.n }).event.n : n;
 }
 
 /** Donne des marqueurs poison (rien si Solemnity l'interdit : « Players can't get counters »). */
@@ -7277,10 +7317,57 @@ export function setMonarch(g: GameState, playerId: PlayerId): void {
   }
 }
 
-export function drawCards(g: GameState, player: PlayerState, count: number): void {
+/**
+ * Laboratory Maniac, Notion Thief : ce que devient une pioche (614, 616 ; chaque carte piochée est un événement, 121.2).
+ * `stolen` : les Notion Thief déjà appliqués dans cette chaîne de pioches (une pioche volée n'est pas revolée par le même voleur).
+ */
+function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>): { result: "draw" | "win" | "skip"; thief?: PlayerId; via?: string } {
+  const effects: Replacement<{ result: "draw" | "win" | "skip"; thief?: PlayerId; via?: string }>[] = [];
+  const firstInDrawStep = g.turn.step === "draw" && g.turn.activePlayerId === player.id && !(player.drawStepDraws?.turn === g.turn.number && player.drawStepDraws.count > 0);
+  for (const p of Object.values(g.players)) {
+    if (p.hasConceded) continue;
+    for (const id of p.zones.battlefield) {
+      const source = g.cards[id]!;
+      staticsOf(g, source).forEach((s, i) => {
+        const rid = `${s.kind}:${id}:${i}`;
+        if (s.kind === "drawEmptyWins" && p.id === player.id) {
+          effects.push({ id: rid, label: `${cardName(g, source)} : gagner la partie`, applies: (e) => e.result === "draw" && player.zones.library.length === 0, apply: () => ({ result: "win", via: cardName(g, source) }) });
+        }
+        if (s.kind === "stealDraws" && p.id !== player.id && !areTeammates(g, p.id, player.id) && !firstInDrawStep && !stolen.has(rid)) {
+          effects.push({ id: rid, label: `${cardName(g, source)} : ${p.name} pioche à la place`, applies: (e) => e.result === "draw", apply: () => ({ result: "skip", thief: p.id, via: rid }) });
+        }
+      });
+    }
+  }
+  if (effects.length === 0) return { result: "draw" };
+  const rank = { win: -1, draw: 0, skip: 1 };
+  return resolveReplacements<{ result: "draw" | "win" | "skip"; thief?: PlayerId; via?: string }>({ result: "draw" }, effects, { score: (e) => rank[e.result], chooser: { playerId: player.id, what: `Pioche de ${player.name}` } }).event;
+}
+
+export function drawCards(g: GameState, player: PlayerState, count: number, stolen: Set<string> = new Set()): void {
   const library = player.zones.library;
-  const drawn = Math.min(count, library.length);
-  for (let i = 0; i < drawn; i++) {
+  let drawn = 0;
+  let empty = false;
+  for (let i = 0; i < count; i++) {
+    if (player.hasConceded) break;
+    const rep = drawReplacement(g, player, stolen);
+    if (rep.result === "win") {
+      const losers = opponentsOf(g, player.id);
+      for (const p of losers) p.lostReason = `${player.name} gagne avec ${rep.via}`;
+      log(g, null, `${player.name} gagne la partie grâce à ${rep.via} !`);
+      leaveGame(g, losers);
+      break;
+    }
+    if (rep.result === "skip" && rep.thief) {
+      log(g, null, `${player.name} ne pioche pas : ${g.players[rep.thief]!.name} pioche à sa place.`);
+      drawCards(g, g.players[rep.thief]!, 1, new Set([...stolen, rep.via!]));
+      continue;
+    }
+    if (library.length === 0) {
+      empty = true;
+      continue;
+    }
+    drawn++;
     const drawnId = library[0]!;
     moveCardTo(g, drawnId, "hand", "top");
     const before = player.drawsThisTurn?.turn === g.turn.number ? player.drawsThisTurn.count : 0;
@@ -7291,8 +7378,8 @@ export function drawCards(g: GameState, player: PlayerState, count: number): voi
     if (inStep > 0) player.drawStepDraws = { turn: g.turn.number, count: inStep };
     emit(g, { type: "draw", playerId: player.id, nth: before + 1, ...(inStep > 0 ? { drawStepNth: inStep } : {}) });
   }
-  log(g, player.id, `${player.name} pioche ${plural(drawn, "carte")}.`);
-  if (drawn < count) {
+  if (drawn > 0 || empty || count === 0) log(g, player.id, `${player.name} pioche ${plural(drawn, "carte")}.`);
+  if (empty) {
     player.drewFromEmpty = true;
     log(g, player.id, `${player.name} tente de piocher dans une bibliothèque vide.`);
   }
