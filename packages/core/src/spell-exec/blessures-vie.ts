@@ -1,7 +1,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { lifeSharers } from "../modes.js";
-import { WORD_OPTION, cardName, changeLife, clashResultKey, emit, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
+import { WORD_OPTION, cardName, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 import type { CardInstance } from "../types.js";
@@ -134,6 +134,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       emit(g, { type: "ringTempted", playerId: caster.id, ...(chosen ? { bearer: chosen } : {}) });
       break;
     }
+    case "venture": {
+      const chosen = (source.choices?.[c.effects.indexOf(effect)] ?? [])[0];
+      ventureInto(g, caster, chosen?.startsWith(WORD_OPTION) ? chosen.slice(WORD_OPTION.length) : undefined, effect.undercity);
+      break;
+    }
+    case "takeInitiative":
+      for (const p of whoOf(effect.who)) takeInitiative(g, p.id);
+      break;
     case "sacrificeEventAtEndOfCombat": {
       const id = c.ability?.eventCardId;
       if (id && g.cards[id]?.zone === "battlefield") (g.endOfCombatSacrifice ??= []).push(id);

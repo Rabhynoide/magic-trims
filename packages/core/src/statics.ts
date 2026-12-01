@@ -337,7 +337,7 @@ export type StaticCondition =
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
-  | { kind: "designation"; which: "citysBlessing" | "monarch" };
+  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -1263,6 +1263,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   let m: RegExpExecArray | null;
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
+  if (/^you(?:'ve| have) completed a dungeon$/i.test(t)) return { kind: "designation", which: "completedDungeon" };
+  if (/^you have the initiative$/i.test(t)) return { kind: "designation", which: "initiative" };
   if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
   if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
@@ -1364,6 +1366,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     case "selfCounters":
       return within(source.counters[cond.counter] ?? 0);
     case "designation":
+      if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;
+      if (cond.which === "initiative") return g.initiative === source.controllerId;
       return cond.which === "citysBlessing" ? !!g.players[source.controllerId]?.citysBlessing : g.monarch === source.controllerId;
     case "self": {
       const attached = (type: RegExp) => Object.values(g.cards).some((c) => c.zone === "battlefield" && c.attachedTo === source.instanceId && type.test(g.cardData[c.cardId]?.typeLine ?? ""));

@@ -8,6 +8,7 @@ import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, pa
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, casualtyPower, keywordAltCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -2533,6 +2534,18 @@ function flushTriggers(g: GameState): boolean {
       const sus = g.cards[event.cardId];
       if (sus?.zone === "exile") sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });
     }
+    // Salle de donjon (309.4c) : sa capacité se déclenche quand le marqueur y entre.
+    if (event.type === "roomEntered") {
+      const dungeon = g.cards[event.cardId];
+      const owner = g.players[event.playerId];
+      const room = owner?.dungeon ? dungeonRooms(owner.dungeon.name).find((r) => r.name === event.room) : undefined;
+      if (dungeon && room) sources.push({ card: dungeon, dataId: dungeon.cardId, faceIndex: 0, granted: [roomTriggerText(room)], suspendOnly: true });
+    }
+    // Initiative (725.2) : « Whenever you take the initiative and at the beginning of your upkeep, venture into Undercity. »
+    const initiative = g.initiativeCardId ? g.cards[g.initiativeCardId] : undefined;
+    if (initiative && g.initiative && (event.type === "tookInitiative" || (event.type === "step" && event.step === "upkeep" && event.playerId === g.initiative && isActivePlayer(g, g.initiative)))) {
+      sources.push({ card: initiative, dataId: initiative.cardId, faceIndex: 0, granted: [event.type === "tookInitiative" ? "Whenever you take the initiative, venture into Undercity." : INITIATIVE_TEXT], suspendOnly: true });
+    }
     if (event.type === "madnessExiled") {
       const mad = g.cards[event.cardId];
       if (mad?.zone === "exile") sources.push({ card: mad, dataId: mad.cardId, faceIndex: mad.faceIndex, granted: [MADNESS_CAST], suspendOnly: true });
@@ -3739,6 +3752,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       continue;
     }
     // Vote (701.38) : chacun vote à son tour, en partant du contrôleur ; les votes sont publics.
+    // S'aventurer (701.49) : choisir le donjon (s'il y en a plusieurs) ou la salle suivante (s'il y a un embranchement).
+    if (effect.type === "venture") {
+      if (card.choices?.[index]) continue;
+      const options = ventureOptions(g, controller, effect.undercity);
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options.map((o) => `${WORD_OPTION}${o}`) };
+        continue;
+      }
+      card.cardChoice = { index, options: options.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: controller.dungeon && !atBottomRoom(controller) ? `Choisis la salle suivante de ${controller.dungeon.name}` : "Choisis le donjon où entrer" };
+      return true;
+    }
     // L'Anneau (701.54a) : le joueur choisit une créature qu'il contrôle comme porteur (il peut garder le même).
     if (effect.type === "ringTempts") {
       if (card.choices?.[index]) continue;
@@ -6264,6 +6288,9 @@ function applyCombatHit(
     log(g, null, `${sourceName} inflige ${what} à ${names(sharers)}${infect ? "" : ` (${sharers[0]?.life ?? 0} PV)`}.`);
     // Monarque : le contrôleur d'une créature qui inflige des blessures de combat au monarque le devient (règle 724.2).
     if (g.monarch && sharers.some((p) => p.id === g.monarch)) setMonarch(g, source.controllerId);
+    // Initiative (725.2) : le joueur dont des créatures blessent au combat celui qui l'a la prend.
+    // Approximation : prise tout de suite, sans capacité déclenchée sur la pile (comme le monarque).
+    if (g.initiative && g.initiative !== source.controllerId && sharers.some((p) => p.id === g.initiative) && g.settings.enforceRules) takeInitiative(g, source.controllerId);
   }
   if (hasKeyword(g, source, "Lifelink") && (cantGainLife(g, source.controllerId) || lifeLocked(g, source.controllerId))) {
     log(g, null, `${g.players[source.controllerId]!.name} ne peut pas gagner de points de vie.`);
@@ -6308,6 +6335,13 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     if (alive.length > 0) log(g, null, `${names(alive)} ${alive.length > 1 ? "gagnent" : "gagne"} la partie.`);
   }
   // Le monarque quitte la partie : le joueur actif le devient, ou le suivant dans l'ordre du tour si c'est lui qui part (règle 724.4).
+  // L'initiative quitte la partie avec son joueur : le joueur actif la prend, ou le suivant (725.4).
+  if (g.initiative && leaving.some((p) => p.id === g.initiative)) {
+    const from = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
+    const next = [...g.turnOrder.slice(from), ...g.turnOrder.slice(0, from)].map((id) => g.players[id]!).find((p) => !p.hasConceded);
+    delete g.initiative;
+    if (next) takeInitiative(g, next.id);
+  }
   if (g.monarch && leaving.some((p) => p.id === g.monarch)) {
     const from = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
     const next = [...g.turnOrder.slice(from), ...g.turnOrder.slice(0, from)].map((id) => g.players[id]!).find((p) => !p.hasConceded);
@@ -6370,6 +6404,13 @@ function evaluateOutcomeOver(g: GameState): boolean {
  * reste seulement quand l'hôte fait respecter les règles.
  */
 function checkStateBasedActions(g: GameState): void {
+  // 704.5t : un donjon dont le marqueur est sur la dernière salle est terminé, une fois la capacité de cette salle partie de la pile.
+  for (const p of Object.values(g.players)) {
+    const d = p.dungeon;
+    if (!d || !atBottomRoom(p)) continue;
+    const pending = (g.events ?? []).some((e) => e.type === "roomEntered" && e.cardId === d.cardId) || g.stack.some((id) => g.cards[id]?.ability?.sourceId === d.cardId);
+    if (!pending) completeDungeon(g, p);
+  }
   for (let guard = 0; guard < 20; guard++) {
     const before = g.log.length;
     syncControl(g);
@@ -7158,6 +7199,67 @@ function skipsFirstDraw(g: GameState): boolean {
  * Un joueur devient le monarque (règle 724). Les cartes exilées par Palace Jailer
  * reviennent quand un adversaire de celui qui les a exilées le devient.
  */
+/** Le donjon en cours du joueur est-il sur sa dernière salle ? */
+function atBottomRoom(player: PlayerState): boolean {
+  const d = player.dungeon;
+  return !!d && (dungeonRooms(d.name).find((r) => r.name === d.room)?.leadsTo.length ?? 0) === 0;
+}
+
+/**
+ * Ce que le joueur choisit en s'aventurant (701.49) : le donjon où entrer (s'il n'est dans aucun, ou s'il est sur la
+ * dernière salle : le donjon est alors terminé d'abord), sinon la salle suivante.
+ */
+export function ventureOptions(g: GameState, player: PlayerState, undercity?: boolean): string[] {
+  if (!player.dungeon || atBottomRoom(player)) return undercity ? ["Undercity"] : VENTURE_DUNGEONS;
+  return dungeonRooms(player.dungeon.name).find((r) => r.name === player.dungeon!.room)?.leadsTo ?? [];
+}
+
+/** Retire le donjon terminé (309.7, 704.5t). */
+function completeDungeon(g: GameState, player: PlayerState): void {
+  const d = player.dungeon;
+  if (!d) return;
+  delete g.cards[d.cardId];
+  delete player.dungeon;
+  (player.completedDungeons ??= []).push(d.name);
+  log(g, null, `${player.name} termine le donjon ${d.name}.`);
+  emit(g, { type: "dungeonCompleted", playerId: player.id, name: d.name });
+}
+
+/** S'aventurer (701.49) : entrer dans un donjon ou avancer d'une salle ; la capacité de la salle se déclenche. */
+export function ventureInto(g: GameState, player: PlayerState, chosen: string | undefined, undercity?: boolean): void {
+  if (player.dungeon && atBottomRoom(player)) completeDungeon(g, player);
+  const options = ventureOptions(g, player, undercity);
+  const pick = chosen && options.includes(chosen) ? chosen : options[0];
+  if (!pick) return;
+  if (!player.dungeon) {
+    const dataId = `dungeon:${pick}`;
+    g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: pick, manaCost: "", manaValue: 0, typeLine: "Dungeon", oracleText: DUNGEON_TEXTS[pick] ?? "", colors: [], colorIdentity: [], keywords: [] } as unknown as CardData;
+    const card = newInstance(g, dataId, player.id, "command");
+    const first = dungeonRooms(pick)[0]!;
+    player.dungeon = { cardId: card.instanceId, name: pick, room: first.name };
+    log(g, null, `${player.name} entre dans le donjon ${pick} : ${first.name}.`);
+  } else {
+    player.dungeon.room = pick;
+    log(g, null, `${player.name} avance dans ${player.dungeon.name} : ${pick}.`);
+  }
+  emit(g, { type: "roomEntered", playerId: player.id, cardId: player.dungeon.cardId, room: player.dungeon.room });
+}
+
+/** Prendre l'initiative (725.2) : ses capacités se déclenchent (« Whenever you take the initiative, venture into Undercity »). */
+export function takeInitiative(g: GameState, playerId: PlayerId): void {
+  g.initiative = playerId;
+  if (!g.initiativeCardId || !g.cards[g.initiativeCardId]) {
+    const dataId = "designation:initiative";
+    g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: "The Initiative", manaCost: "", manaValue: 0, typeLine: "Card", oracleText: INITIATIVE_TEXT, colors: [], colorIdentity: [], keywords: [] } as unknown as CardData;
+    g.initiativeCardId = newInstance(g, dataId, playerId, "command").instanceId;
+  }
+  const card = g.cards[g.initiativeCardId]!;
+  card.ownerId = playerId;
+  card.controllerId = playerId;
+  log(g, null, `${g.players[playerId]!.name} prend l'initiative.`);
+  emit(g, { type: "tookInitiative", playerId });
+}
+
 export function setMonarch(g: GameState, playerId: PlayerId): void {
   const p = g.players[playerId];
   if (!p || p.hasConceded) return;

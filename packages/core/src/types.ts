@@ -501,6 +501,10 @@ export interface PlayerState {
   citysBlessing?: boolean;
   /** L'Anneau (701.54) : nombre de tentations (ses capacités jusqu'au niveau 4) et le porteur de l'Anneau choisi. */
   ring?: { tempted: number; bearer?: CardInstanceId };
+  /** Donjon en cours (309) : la carte de donjon (dans la zone de commandement, hors des zones affichées) et la salle du marqueur. */
+  dungeon?: { cardId: CardInstanceId; name: string; room: string };
+  /** Donjons terminés (309.7), par nom. */
+  completedDungeons?: string[];
   /** Blessures reçues de chaque commandant adverse (clé : instanceId du commandant). */
   commanderDamage: Record<CardInstanceId, number>;
   /** Autres marqueurs de joueur (énergie, expérience…). */
@@ -720,6 +724,9 @@ export interface GameState {
    * joueur dont une créature lui inflige des blessures de combat le devient. Absent : personne.
    */
   monarch?: PlayerId;
+  /** L'initiative (725) : le joueur qui l'a, et l'objet qui porte ses capacités déclenchées. */
+  initiative?: PlayerId;
+  initiativeCardId?: CardInstanceId;
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
   /**

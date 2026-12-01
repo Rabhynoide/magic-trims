@@ -42,6 +42,12 @@ export type TriggerEvent =
   | { type: "clashed"; playerId: PlayerId; won: boolean }
   /** L'Anneau tente un joueur (701.54) ; `bearer` : la créature choisie comme porteur, s'il y en a une. */
   | { type: "ringTempted"; playerId: PlayerId; bearer?: CardInstanceId }
+  /** Le marqueur d'aventure entre dans une salle de donjon (309.4c) : `cardId` est le donjon dans la zone de commandement. */
+  | { type: "roomEntered"; playerId: PlayerId; cardId: CardInstanceId; room: string }
+  /** Un joueur a terminé un donjon (309.7). */
+  | { type: "dungeonCompleted"; playerId: PlayerId; name: string }
+  /** Un joueur prend l'initiative (725.2). */
+  | { type: "tookInitiative"; playerId: PlayerId }
   /** Une créature a connivé (701.50). */
   | { type: "connived"; cardId: CardInstanceId; controllerId: PlayerId }
   /** `playerId` a découvert (701.57). */
@@ -166,6 +172,12 @@ export type TriggerCondition =
   | { on: "clashed"; whose: Whose; won?: boolean }
   /** « Whenever the Ring tempts you » ; `chosen` : « Whenever you choose a creature as your Ring-bearer ». */
   | { on: "ringTempted"; whose: Whose; chosen?: boolean }
+  /** Capacité de salle de donjon : « When you venture into this room ». */
+  | { on: "roomEntered" }
+  /** « Whenever you take the initiative » (725.2). */
+  | { on: "tookInitiative"; whose: Whose }
+  /** « Whenever you complete a dungeon ». */
+  | { on: "dungeonCompleted"; whose: Whose }
   /** Glorious Purpose : « Whenever a creature you control connives ». */
   | { on: "connived"; whose: Whose }
   /** « Whenever you discover ». */
@@ -576,6 +588,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^a creature (you control|an opponent controls) explores$/i.exec(t))) return { on: "explored", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
   if ((m = /^(you|a player|an opponent) investigates?$/i.exec(t))) return { on: "investigated", whose: whose(m[1]!)! };
   if (/^the ring tempts you$/i.test(t)) return { on: "ringTempted", whose: "you" };
+  if (/^you venture into this room$/i.test(t)) return { on: "roomEntered" };
+  if (/^you take the initiative$/i.test(t)) return { on: "tookInitiative", whose: "you" };
+  if (/^you complete a dungeon$/i.test(t)) return { on: "dungeonCompleted", whose: "you" };
   if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
@@ -1669,6 +1684,12 @@ export function conditionMatches(
     case "connived":
       if (c.on !== "connived") return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
+    case "roomEntered":
+      return c.on === "roomEntered" && event.cardId === source.instanceId;
+    case "tookInitiative":
+      return c.on === "tookInitiative" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "dungeonCompleted":
+      return c.on === "dungeonCompleted" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "ringTempted":
       if (c.on !== "ringTempted" || (c.chosen && !event.bearer)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);

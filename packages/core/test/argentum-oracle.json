@@ -711,6 +711,19 @@
     ]
   },
   {
+    "name": "Gloom Stalker",
+    "typeLine": "Creature — Dwarf Ranger",
+    "oracleText": "As long as you've completed a dungeon, this creature has double strike.",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "3",
+    "colors": [
+      "W"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Glorious Purpose",
     "typeLine": "Enchantment — Plan",
     "oracleText": "Whenever a creature you control connives, put a +1/+1 counter on that creature and a plan counter on this enchantment.\nWhen the sixth plan counter is put on this enchantment, sacrifice it. If you do, exile the top four cards of your library. You may cast any number of spells from among them without paying their mana costs. Put the rest into your hand.",
@@ -1100,6 +1113,22 @@
     ],
     "keywords": [
       "Transmute"
+    ]
+  },
+  {
+    "name": "Nadaar, Selfless Paladin",
+    "typeLine": "Legendary Creature — Dragon Knight",
+    "oracleText": "Vigilance\nWhenever Nadaar enters or attacks, venture into the dungeon. (Enter the first room or advance to the next room.)\nOther creatures you control get +1/+1 as long as you've completed a dungeon.",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Vigilance",
+      "Venture into the dungeon"
     ]
   },
   {
@@ -1918,6 +1947,21 @@
     "keywords": [
       "Toxic",
       "Haste"
+    ]
+  },
+  {
+    "name": "Undermountain Adventurer",
+    "typeLine": "Creature — Giant Warrior",
+    "oracleText": "Vigilance\nWhen this creature enters, you take the initiative.\n{T}: Add {G}{G}. If you've completed a dungeon, add six {G} instead.",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Vigilance"
     ]
   },
   {

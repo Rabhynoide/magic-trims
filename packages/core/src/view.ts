@@ -66,6 +66,8 @@ export interface GameView {
   archenemyId?: PlayerId;
   /** Le monarque, s'il y en a un. */
   monarch?: PlayerId;
+  /** L'initiative (725). */
+  initiative?: PlayerId;
   turn: GameState["turn"];
   priority: GameState["priority"];
   combat: GameState["combat"];
@@ -166,6 +168,7 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
   };
   if (g.archenemyId) view.archenemyId = g.archenemyId;
   if (g.monarch) view.monarch = g.monarch;
+  if (g.initiative) view.initiative = g.initiative;
   if (g.triggerOrder?.length) view.triggerOrder = structuredClone(g.triggerOrder);
   if (g.pendingCast) view.pendingCast = { ...g.pendingCast };
   if (g.commanderChoices?.length) view.commanderChoices = structuredClone(g.commanderChoices);

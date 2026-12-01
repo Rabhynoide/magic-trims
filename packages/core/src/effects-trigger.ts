@@ -272,6 +272,13 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
   if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
+  if ((m = /^(?:you )?venture into (the dungeon|undercity)$/i.exec(s))) return [{ type: "venture", ...(/undercity/i.test(m[1]!) ? { undercity: true } : {}) }];
+  if ((m = /^(you|that player|target player|target opponent) takes? the initiative$/i.exec(s)) || /^take the initiative$/i.test(s)) {
+    const w = (m?.[1] ?? "you").toLowerCase();
+    return [{ type: "takeInitiative", who: w === "you" ? "you" : w === "that player" ? "event" : { target: target(playerTarget(w)) } }];
+  }
+  // Provocation (701.15) : « Goad target creature. »
+  if (/^goad target creature$/i.test(s)) return [{ type: "goad", targets: [target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } })] }];
   if (/^that creature's controller sacrifices it at end of combat$/i.test(s)) return [{ type: "sacrificeEventAtEndOfCombat" }];
   // Radiation : « each opponent gets two rad counters », « you get a rad counter ».
   if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} rad counters?$`, "i").exec(s))) {
@@ -308,8 +315,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^you gain ${AMT} life$`, "i").exec(s))) {
     return [{ type: "life", who: "you", amount: much(m[1]!) }];
   }
-  if ((m = new RegExp(`^(target player|target opponent|each opponent) loses ${AMT} life(?: and you gain ${AMT} life)?$`, "i").exec(s))) {
-    const who: Who = /each/i.test(m[1]!) ? "opponents" : { target: target(playerTarget(m[1]!)) };
+  if ((m = new RegExp(`^(target player|target opponent|each opponent|each player) loses ${AMT} life(?: and you gain ${AMT} life)?$`, "i").exec(s))) {
+    const who: Who = /each player/i.test(m[1]!) ? "all" : /each/i.test(m[1]!) ? "opponents" : { target: target(playerTarget(m[1]!)) };
     const effects: Effect[] = [{ type: "life", who, amount: neg(much(m[2]!)) }];
     if (m[3]) effects.push({ type: "life", who: "you", amount: much(m[3]) });
     return effects;

@@ -305,6 +305,10 @@ type EffectBase =
   /** Marqueurs de joueur : « each opponent gets two rad counters » (Nuka-Cola Vending Machine, radiation). */
   /** « The Ring tempts you » (701.54) : le joueur choisit une créature qu'il contrôle comme porteur de l'Anneau. */
   | { type: "ringTempts" }
+  /** « Venture into the dungeon » (701.49) ; `undercity` : « venture into Undercity » (725.2). */
+  | { type: "venture"; undercity?: boolean }
+  /** « You take the initiative » (725.2). */
+  | { type: "takeInitiative"; who: Who }
   /** L'Anneau (niveau 3) : « that creature's controller sacrifices it at end of combat » (la créature de l'événement). */
   | { type: "sacrificeEventAtEndOfCombat" }
   | { type: "playerCounters"; who: Who; kind: string; count: Amount }

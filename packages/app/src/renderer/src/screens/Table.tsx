@@ -1604,6 +1604,19 @@ function PlayerArea(props: {
             </button>
           )
         )}
+        {view.initiative === playerId && (
+          <span className="badge badge-ok" title="Initiative : s'aventure dans Undercity au début de son entretien ; un joueur dont les créatures le blessent au combat la prend.">
+            initiative
+          </span>
+        )}
+        {(p.dungeon || p.completedDungeons?.length) && (
+          <span
+            className="badge"
+            title={`${p.dungeon ? `Donjon : ${p.dungeon.name}, salle « ${p.dungeon.room} »` : "Aucun donjon en cours"}${p.completedDungeons?.length ? ` ; terminés : ${p.completedDungeons.join(", ")}` : ""}`}
+          >
+            donjon{p.dungeon ? ` : ${p.dungeon.room}` : ""}{p.completedDungeons?.length ? ` (${p.completedDungeons.length} terminé${p.completedDungeons.length > 1 ? "s" : ""})` : ""}
+          </span>
+        )}
         {p.ring && (
           <span
             className="badge badge-ok"

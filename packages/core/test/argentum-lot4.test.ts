@@ -3,6 +3,8 @@ import { cardSupport } from "../src/effects.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { act, creature, inHand, inLibrary, mana, pending, put, real, resolveAll, toMain } from "./argentum-helpers.js";
 import { currentTypeLine } from "../src/reducer.js";
+import { hasKeyword } from "../src/combat.js";
+import type { GameState } from "../src/types.js";
 import { blockRestriction } from "../src/combat.js";
 import { grantedAbilityTexts, RING_LEVELS } from "../src/layers.js";
 
@@ -59,5 +61,59 @@ describe("L'Anneau te tente (lot 4 argentum)", () => {
     [g, gollum] = put(g, "p1", real("Gollum, Patient Plotter"));
     g = resolveAll(act(g, "p1", { type: "moveCard", cardId: gollum, to: "graveyard", force: true }));
     expect(g.players.p1!.ring).toEqual({ tempted: 1 });
+  });
+});
+
+describe("Donjons et initiative (lot 4 argentum)", () => {
+  const venture = fakeCard("S'aventurer", { typeLine: "Sorcery", manaCost: "{0}", oracleText: "Venture into the dungeon." });
+  /** Lance la carte « Venture into the dungeon » (remise en main) et répond au choix éventuel. */
+  function ventureOnce(g: GameState, id: string, choice?: string): GameState {
+    if (g.cards[id]!.zone !== "hand") g = act(g, "p1", { type: "moveCard", cardId: id, to: "hand", force: true });
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: id }));
+    const p = pending(g);
+    if (p && choice) g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: p, cardIds: [`choix:${choice}`] }));
+    return g;
+  }
+
+  it("Tomb of Annihilation : chaque salle se déclenche, puis le donjon est terminé (Gloom Stalker gagne la double initiative)", () => {
+    for (const name of ["Nadaar, Selfless Paladin", "Gloom Stalker", "Undermountain Adventurer"]) expect(cardSupport(real(name)), name).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let stalker: string, spell: string;
+    [g, stalker] = put(g, "p1", real("Gloom Stalker"));
+    [g, spell] = inHand(g, "p1", venture);
+    g = ventureOnce(g, spell, "Tomb of Annihilation");
+    expect(g.players.p1!.dungeon).toMatchObject({ name: "Tomb of Annihilation", room: "Trapped Entry" });
+    expect(g.players.p1!.life).toBe(39);
+    expect(g.players.p2!.life).toBe(39);
+    g = ventureOnce(g, spell, "Oubliette");
+    expect(g.players.p1!.dungeon!.room).toBe("Oubliette");
+    expect(hasKeyword(g, g.cards[stalker]!, "Double strike")).toBe(false);
+    g = ventureOnce(g, spell);
+    // Cradle of the Death God : The Atropal, puis le donjon est terminé.
+    expect(g.players.p1!.zones.battlefield.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "The Atropal")).toBe(true);
+    expect(g.players.p1!.dungeon).toBeUndefined();
+    expect(g.players.p1!.completedDungeons).toEqual(["Tomb of Annihilation"]);
+    expect(hasKeyword(g, g.cards[stalker]!, "Double strike")).toBe(true);
+  });
+
+  it("Initiative : Undermountain Adventurer entre dans Undercity ; un adversaire qui blesse au combat la prend", () => {
+    let g = toMain(newTestGame(2));
+    let adventurer: string, attacker: string;
+    [g, attacker] = put(g, "p2", creature("Attaquant", 2, 2));
+    [g, adventurer] = inHand(g, "p1", real("Undermountain Adventurer"));
+    g = mana(g, "p1", "GGGG");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: adventurer }));
+    expect(g.initiative).toBe("p1");
+    expect(g.players.p1!.dungeon).toMatchObject({ name: "Undercity", room: "Secret Entrance" });
+    // Secret Entrance : chercher un terrain de base (le choix est proposé, on n'en prend aucun ici).
+    g = endTurn(resolveAll(g), "p1");
+    g = act(g, "p2", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p2", { type: "declareAttackers", attackers: [{ cardId: attacker, defender: "p1" }] });
+    g = act(g, "p2", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p1", { type: "declareBlockers", blocks: [] });
+    g = resolveAll(act(g, "p2", { type: "nextStep", to: "combatDamage" }));
+    expect(g.players.p1!.life).toBe(38);
+    expect(g.initiative).toBe("p2");
+    expect(g.players.p2!.dungeon).toMatchObject({ name: "Undercity", room: "Secret Entrance" });
   });
 });
