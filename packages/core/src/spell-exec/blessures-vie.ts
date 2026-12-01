@@ -1,7 +1,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import type { Effect, Target } from "../effects.js";
 import { lifeSharers } from "../modes.js";
-import { WORD_OPTION, cardName, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, setDayNight, transformPermanent } from "../reducer.js";
+import { WORD_OPTION, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 import type { CardInstance, DamagePrevention } from "../types.js";
@@ -188,6 +188,32 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "venture": {
       const chosen = (source.choices?.[c.effects.indexOf(effect)] ?? [])[0];
       ventureInto(g, caster, chosen?.startsWith(WORD_OPTION) ? chosen.slice(WORD_OPTION.length) : undefined, effect.undercity);
+      break;
+    }
+    case "increaseSpeed":
+      if (caster.speed !== undefined && caster.speed < 4) {
+        caster.speed += 1;
+        log(g, null, `La vitesse de ${caster.name} passe à ${caster.speed}${caster.speed === 4 ? " (vitesse maximale)" : ""}.`);
+      }
+      break;
+    case "radiation": {
+      // Les cartes meulées une à une : chaque non-terrain fait perdre 1 PV et retire un marqueur rad.
+      const rad = caster.counters.rad ?? 0;
+      if (rad <= 0) break;
+      let nonland = 0;
+      const milled: string[] = [];
+      for (let i = 0; i < rad && caster.zones.library.length > 0; i++) {
+        const m = moveCardTo(g, caster.zones.library[0]!, "graveyard", "top");
+        milled.push(cardName(g, m));
+        if (!/\bLand\b/.test(currentTypeLine(g, m))) nonland++;
+      }
+      log(g, null, `Radiation : ${caster.name} meule ${milled.length > 0 ? milled.join(", ") : "aucune carte"}.`);
+      if (nonland > 0) {
+        changeLife(g, caster.id, -nonland);
+        caster.counters.rad = Math.max(0, (caster.counters.rad ?? 0) - nonland);
+        if (caster.counters.rad <= 0) delete caster.counters.rad;
+        log(g, null, `${caster.name} perd ${nonland} PV et retire ${plural(nonland, "marqueur")} de radiation.`);
+      }
       break;
     }
     case "takeInitiative":

@@ -22,7 +22,6 @@ import {
   type CardInstance,
   type CardInstanceId,
   type CastRecord,
-  type DelayedAction,
   type EffectDuration,
   type GameState,
   type PlayerId,
@@ -2726,6 +2725,7 @@ function flushTriggers(g: GameState): boolean {
     batch?: CardInstanceId[];
     /** Capacité retardée (603.7) : la carte dont elle parle. */
     delayedCardId?: CardInstanceId;
+    delayedZone?: Zone;
   };
   const pending: Pending[] = [];
   const permanents = g.turnOrder
@@ -2800,6 +2800,18 @@ function flushTriggers(g: GameState): boolean {
     const initiative = g.initiativeCardId ? g.cards[g.initiativeCardId] : undefined;
     if (initiative && g.initiative && (event.type === "tookInitiative" || (event.type === "step" && event.step === "upkeep" && event.playerId === g.initiative && isActivePlayer(g, g.initiative)))) {
       sources.push({ card: initiative, dataId: initiative.cardId, faceIndex: 0, granted: [event.type === "tookInitiative" ? "Whenever you take the initiative, venture into Undercity." : INITIATIVE_TEXT], suspendOnly: true });
+    }
+    if (event.type === "initiativeHit" && initiative && g.initiative === event.holderId) {
+      sources.push({ card: initiative, dataId: initiative.cardId, faceIndex: 0, granted: ["Whenever one or more creatures a player controls deal combat damage to you, that player takes the initiative."], suspendOnly: true });
+    }
+    // Radiation : « At the beginning of your precombat main phase, … » : désignation par joueur ayant des marqueurs rad.
+    if (event.type === "step" && event.step === "main1" && (g.players[event.playerId]?.counters.rad ?? 0) > 0) {
+      const rad = designationCard(g, "radiation", event.playerId);
+      sources.push({ card: rad, dataId: rad.cardId, faceIndex: 0, granted: [RADIATION_TEXT], suspendOnly: true });
+    }
+    if (event.type === "speedTrigger") {
+      const sp = designationCard(g, "speed", event.playerId);
+      sources.push({ card: sp, dataId: sp.cardId, faceIndex: 0, granted: [SPEED_TEXT], suspendOnly: true });
     }
     if (event.type === "miracleRevealed") {
       const mir = g.cards[event.cardId];
@@ -2903,7 +2915,7 @@ function flushTriggers(g: GameState): boolean {
       if (!d.repeat || !src || src.zone !== "exile") fired.add(i);
       if (!src || !trigger) return;
       const event = events.find((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)!;
-      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event, trigger, grantedText: d.text, delayedCardId: d.cardId });
+      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event, trigger, grantedText: d.text, delayedCardId: d.cardId, ...(d.cardIds ? { batch: [...d.cardIds] } : {}), ...(d.zone ? { delayedZone: d.zone } : {}) });
     });
     g.delayedTriggers = g.delayedTriggers.filter((_, i) => !fired.has(i));
     if (g.delayedTriggers.length === 0) delete g.delayedTriggers;
@@ -2979,7 +2991,7 @@ function flushTriggers(g: GameState): boolean {
     if (p.batch) instance.ability.batch = [...p.batch];
     if (p.delayedCardId) {
       instance.ability.eventCardId = p.delayedCardId;
-      instance.ability.eventZone = "exile";
+      instance.ability.eventZone = p.delayedZone ?? "exile";
     }
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
@@ -4892,43 +4904,27 @@ export function grantAbilityText(g: GameState, card: CardInstance, text: string)
   addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
 }
 
-/** Enregistre une action retardée sur des objets précis (603.7) pour la prochaine étape de fin. */
-export function addDelayedAction(g: GameState, action: Omit<DelayedAction, "turn" | "createdInEnd">): void {
-  (g.delayedActions ??= []).push({ ...action, turn: g.turn.number, createdInEnd: g.turn.step === "end" });
-}
-
 /**
- * Début d'une étape de fin : les actions retardées dues s'appliquent (603.7). Une action créée pendant l'étape de fin elle-même attend
- * la suivante (603.7b) ; une action dont le contrôleur a quitté la partie disparaît (800.4a).
+ * Capacité retardée sur des objets précis (603.7) : « At the beginning of the next end step, exile / sacrifice / return that … ».
+ * Une vraie capacité déclenchée, une par objet, qui passe par la pile à la prochaine étape de fin (ou celle de `player`).
+ * Celle qui serait déclenchée pendant l'étape de fin elle-même attend la suivante (603.7b) ; elle disparaît avec son contrôleur (800.4a).
  */
-function runDelayedActions(g: GameState): void {
-  const all = g.delayedActions ?? [];
-  const isDue = (d: DelayedAction) => (d.player === "any" || isActivePlayer(g, d.player)) && !(d.turn === g.turn.number && d.createdInEnd);
-  const due = all.filter(isDue);
-  const rest = all.filter((d) => !isDue(d) && !g.players[d.controllerId]?.hasConceded);
-  if (rest.length > 0) g.delayedActions = rest;
-  else delete g.delayedActions;
-  for (const d of due) {
-    if (g.players[d.controllerId]?.hasConceded) continue;
-    for (const id of d.cardIds) {
-      const c = g.cards[id];
-      if (!c) continue;
-      const name = cardName(g, c);
-      if (d.action === "exile" && c.zone === "battlefield") {
-        moveCardTo(g, id, "exile", "top");
-        log(g, null, `${name} est exilé(e).`);
-      } else if (d.action === "sacrifice" && c.zone === "battlefield") {
-        sacrificePermanent(g, c);
-        log(g, null, `${name} est sacrifié(e).`);
-      } else if (d.action === "returnHand" && c.zone === "battlefield") {
-        moveCardTo(g, id, "hand", "top");
-        log(g, null, `${name} retourne dans la main de son propriétaire.`);
-      } else if (d.action === "returnBattlefield" && c.zone === "exile" && !c.isToken) {
-        const back = moveCardTo(g, id, "battlefield", "top", { controllerId: c.ownerId, ...(d.tapped ? { tapped: true } : {}) });
-        log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
-      }
-    }
-  }
+export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId }): void {
+  const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
+  const next = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
+  const playerId = action.player === "any" ? (inEnd ? next : g.turn.activePlayerId) : action.player;
+  const text = `At the beginning of the end step, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects.`;
+  if (action.cardIds.length === 0) return;
+  (g.delayedTriggers ??= []).push({
+    text,
+    sourceId: action.sourceId ?? action.cardIds[0]!,
+    controllerId: action.controllerId,
+    cardId: action.cardIds[0]!,
+    cardIds: [...action.cardIds],
+    step: "end",
+    playerId,
+    zone: action.action === "returnBattlefield" ? "exile" : "battlefield",
+  });
 }
 
 /** Un sort ou une capacité modale (« Choose one or more — ») attend le choix de son contrôleur. */
@@ -6809,8 +6805,16 @@ function applyCombatHit(
     // Monarque : le contrôleur d'une créature qui inflige des blessures de combat au monarque le devient (règle 724.2).
     if (g.monarch && sharers.some((p) => p.id === g.monarch)) setMonarch(g, source.controllerId);
     // Initiative (725.2) : le joueur dont des créatures blessent au combat celui qui l'a la prend.
-    // Approximation : prise tout de suite, sans capacité déclenchée sur la pile (comme le monarque).
-    if (g.initiative && g.initiative !== source.controllerId && sharers.some((p) => p.id === g.initiative) && g.settings.enforceRules) takeInitiative(g, source.controllerId);
+    // C'est une capacité déclenchée de la désignation (« Whenever one or more creatures a player controls deal combat damage to you »),
+    // une seule fois par joueur et par étape de dégâts.
+    if (g.initiative && g.initiative !== source.controllerId && sharers.some((p) => p.id === g.initiative) && g.settings.enforceRules) {
+      const key = `${g.turn.number}:${g.turn.step}:${g.initiative}`;
+      const marks = ((g.initiativeHitMarks ??= {}) as Record<string, string>);
+      if (marks[source.controllerId] !== key) {
+        marks[source.controllerId] = key;
+        emit(g, { type: "initiativeHit", playerId: source.controllerId, holderId: g.initiative });
+      }
+    }
   }
   if (hasKeyword(g, source, "Lifelink") && (cantGainLife(g, source.controllerId) || lifeLocked(g, source.controllerId))) {
     log(g, null, `${g.players[source.controllerId]!.name} ne peut pas gagner de points de vie.`);
@@ -6879,8 +6883,6 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     // 800.4a : les effets qui donnent à un joueur qui part le contrôle d'objets prennent fin ; les permanents reviennent au contrôleur suivant.
     if (g.continuousEffects) g.continuousEffects = g.continuousEffects.filter((e) => !(e.mod.kind === "control" && ids.has(e.mod.playerId)));
     // 800.4a : les capacités déclenchées retardées que contrôlait un joueur qui part cessent d'exister.
-    if (g.delayedActions) g.delayedActions = g.delayedActions.filter((d) => !ids.has(d.controllerId));
-    if (g.delayedActions?.length === 0) delete g.delayedActions;
     if (g.delayedTriggers) g.delayedTriggers = g.delayedTriggers.filter((d) => !ids.has(d.controllerId));
     if (g.delayedTriggers?.length === 0) delete g.delayedTriggers;
     for (const card of Object.values(g.cards)) {
@@ -6931,9 +6933,9 @@ function speedUp(g: GameState, loserId: PlayerId): void {
   const active = g.players[g.turn.activePlayerId];
   if (!active || !g.settings.enforceRules || active.speed === undefined || active.speed < 1 || active.speed >= 4 || active.speedUpTurn === g.turn.number) return;
   if (loserId === active.id || areTeammates(g, loserId, active.id)) return;
-  active.speed += 1;
+  // « This ability triggers only once each turn » : c'est une capacité déclenchée de la désignation de vitesse.
   active.speedUpTurn = g.turn.number;
-  log(g, null, `La vitesse de ${active.name} passe à ${active.speed}${active.speed === 4 ? " (vitesse maximale)" : ""}.`);
+  emit(g, { type: "speedTrigger", playerId: active.id });
 }
 
 /** Start your engines! (702.179a) : un joueur sans vitesse qui contrôle un permanent avec ce mot-clé a une vitesse de 1. */
@@ -7581,7 +7583,6 @@ function enterStep(g: GameState, step: TurnStep): void {
     delete g.endOfCombatExile;
   }
   // Actions retardées (603.7) : au début de la prochaine étape de fin (The Eternal Wanderer, Flickerwisp, Chandra…).
-  if (step === "end" && g.delayedActions?.length) runDelayedActions(g);
   if (step === "upkeep" || step === "draw" || step === "main1" || step === "beginCombat" || step === "end") {
     for (const p of activePlayers(g)) emit(g, { type: "step", step, playerId: p.id });
   }
@@ -7591,29 +7592,6 @@ function enterStep(g: GameState, step: TurnStep): void {
     if (monarch) {
       log(g, null, `${monarch.name} est le monarque.`);
       drawCards(g, monarch, 1);
-    }
-  }
-  // Radiation : au début de la phase principale précombat d'un joueur avec des marqueurs de radiation, il meule autant de cartes ;
-  // pour chaque carte non-terrain meulée, il perd 1 point de vie et retire un marqueur de radiation.
-  // Approximation : appliqué directement (comme le monarque), sans capacité déclenchée sur la pile.
-  if (step === "main1" && g.settings.enforceRules) {
-    for (const p of activePlayers(g)) {
-      const rad = p.counters.rad ?? 0;
-      if (rad <= 0) continue;
-      let nonland = 0;
-      const milled: string[] = [];
-      for (let i = 0; i < rad && p.zones.library.length > 0; i++) {
-        const c = moveCardTo(g, p.zones.library[0]!, "graveyard", "top");
-        milled.push(cardName(g, c));
-        if (!/\bLand\b/.test(currentTypeLine(g, c))) nonland++;
-      }
-      log(g, null, `Radiation : ${p.name} meule ${milled.length > 0 ? milled.join(", ") : "aucune carte"}.`);
-      if (nonland > 0) {
-        changeLife(g, p.id, -nonland);
-        p.counters.rad = rad - nonland;
-        if (p.counters.rad <= 0) delete p.counters.rad;
-        log(g, null, `${p.name} perd ${nonland} PV et retire ${plural(nonland, "marqueur")} de radiation.`);
-      }
     }
   }
   // Rebond (702.88a) : au début de l'entretien, chaque sort exilé se relance gratuitement ou jamais.
@@ -7865,6 +7843,20 @@ export function ventureInto(g: GameState, player: PlayerState, chosen: string | 
     log(g, null, `${player.name} avance dans ${player.dungeon.name} : ${pick}.`);
   }
   emit(g, { type: "roomEntered", playerId: player.id, cardId: player.dungeon.cardId, room: player.dungeon.room });
+}
+
+const RADIATION_TEXT = "At the beginning of your precombat main phase, you resolve radiation.";
+const SPEED_TEXT = "Whenever an opponent loses life during your turn, increase your speed by 1.";
+
+/** Une désignation d'un joueur (« Radiation », « Vitesse ») : source de ses capacités déclenchées, créée à la demande. */
+function designationCard(g: GameState, kind: "radiation" | "speed", playerId: PlayerId): CardInstance {
+  const existing = g.designationCardIds?.[`${kind}:${playerId}`];
+  if (existing && g.cards[existing]) return g.cards[existing]!;
+  const dataId = `designation:${kind}`;
+  g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: kind === "radiation" ? "Radiation" : "Speed", manaCost: "", manaValue: 0, typeLine: "Card", oracleText: kind === "radiation" ? RADIATION_TEXT : SPEED_TEXT, colors: [], colorIdentity: [], keywords: [] } as unknown as CardData;
+  const card = newInstance(g, dataId, playerId, "command");
+  (g.designationCardIds ??= {})[`${kind}:${playerId}`] = card.instanceId;
+  return card;
 }
 
 /** Prendre l'initiative (725.2) : ses capacités se déclenchent (« Whenever you take the initiative, venture into Undercity »). */

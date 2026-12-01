@@ -62,6 +62,27 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "delayedBatch": {
+      for (const id of ability?.batch ?? []) {
+        const c = g.cards[id];
+        if (!c) continue;
+        const name = cardName(g, c);
+        if (effect.action === "exile" && c.zone === "battlefield") {
+          moveCardTo(g, id, "exile", "top");
+          log(g, null, `${name} est exilé(e).`);
+        } else if (effect.action === "sacrifice" && c.zone === "battlefield" && c.controllerId === caster.id) {
+          sacrificePermanent(g, c);
+          log(g, null, `${caster.name} sacrifie ${name} (${sourceName}).`);
+        } else if (effect.action === "returnHand" && c.zone === "battlefield" && c.controllerId === caster.id) {
+          moveCardTo(g, id, "hand", "top");
+          log(g, null, `${name} retourne dans la main de son propriétaire.`);
+        } else if (effect.action === "returnBattlefield" && c.zone === "exile" && !c.isToken) {
+          const back = moveCardTo(g, id, "battlefield", "top", { controllerId: c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
+          log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
+        }
+      }
+      break;
+    }
     case "destroyEvent": {
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (c && effect.ifAttacked && c.attackedTurn !== g.turn.number) {

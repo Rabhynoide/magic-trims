@@ -335,6 +335,12 @@ type EffectBase =
   | { type: "venture"; undercity?: boolean }
   /** « You take the initiative » (725.2). */
   | { type: "takeInitiative"; who: Who }
+  /** Radiation (725.? / 702 « rad counters ») : au début de la phase principale précombat, meuler autant de cartes que de marqueurs rad ; chaque carte non-terrain fait perdre 1 PV et retire un marqueur. */
+  | { type: "radiation" }
+  /** Capacité retardée sur plusieurs objets (603.7) : « At the beginning of the end step, exile / sacrifice / return those objects ». */
+  | { type: "delayedBatch"; action: "exile" | "sacrifice" | "returnHand" | "returnBattlefield"; tapped?: boolean }
+  /** Vitesse (702.179) : « increase your speed by 1 » (jusqu'à 4). */
+  | { type: "increaseSpeed" }
   /** L'Anneau (niveau 3) : « that creature's controller sacrifices it at end of combat » (la créature de l'événement). */
   | { type: "sacrificeEventAtEndOfCombat" }
   | { type: "playerCounters"; who: Who; kind: string; count: Amount }

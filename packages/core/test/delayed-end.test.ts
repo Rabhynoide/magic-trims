@@ -78,7 +78,7 @@ describe("Actions retardées à la prochaine étape de fin (603.7)", () => {
     g = act(g, "p1", { type: "activateAbility", cardId: witch, index: 0, targets: [{ kind: "card", id: victim }] });
     g = resolveAll(g);
     expect(g.cards[victim]!.zone).toBe("exile");
-    expect(g.delayedActions).toHaveLength(1);
+    expect(g.delayedTriggers).toHaveLength(1);
   });
 
   it("une capacité dont le contrôleur a quitté la partie disparaît (800.4a)", () => {
@@ -91,7 +91,7 @@ describe("Actions retardées à la prochaine étape de fin (603.7)", () => {
     g = resolveAll(g);
     g = act(g, "p1", { type: "concede" });
     expect(g.players.p1!.hasConceded).toBe(true);
-    expect(g.delayedActions ?? []).toHaveLength(0);
+    expect(g.delayedTriggers ?? []).toHaveLength(0);
   });
 
   it("Chandra, Flamecaller +1 : les deux Élémentaux sont exilés à la prochaine étape de fin", () => {
@@ -103,9 +103,12 @@ describe("Actions retardées à la prochaine étape de fin (603.7)", () => {
     const elementals = () => g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.isToken);
     expect(elementals()).toHaveLength(2);
     g = toEnd(g);
+    // 603.7 : une vraie capacité déclenchée (une seule pour les deux jetons), pas un effet appliqué sans pile.
+    expect(g.stack).toHaveLength(1);
+    expect(elementals()).toHaveLength(2);
     g = resolveAll(g);
     expect(elementals()).toHaveLength(0);
-    expect(g.delayedActions).toBeUndefined();
+    expect(g.delayedTriggers).toBeUndefined();
   });
 
   it("Flickerwisp : le permanent exilé revient à la prochaine étape de fin, sous le contrôle de son propriétaire", () => {
