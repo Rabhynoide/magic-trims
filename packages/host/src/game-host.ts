@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   allDecksFullySupported,
+  cardSupport,
   applyAction,
   chooseBotAction,
   isValidTurnTimer,
@@ -26,6 +27,8 @@ import {
   type GameLogFile,
   type GameState,
   type GameSummary,
+  type CardSupportNote,
+  type TurnSnapshot,
   type LobbyConfig,
   type LobbyState,
   type PlayerId,
@@ -41,6 +44,7 @@ const MAX_DECK_ENTRIES = 300;
 /** Journal de partie : au plus ce nombre d'actions acceptées, et de refus (les refus sont rares et précieux pour un bug). */
 const MAX_RECORDED_ACTIONS = 60_000;
 const MAX_RECORDED_REFUSALS = 500;
+const MAX_TIMELINE = 2_000;
 
 /**
  * Ce que l'hôte note pendant la partie pour le journal envoyé au serveur
@@ -51,8 +55,10 @@ export interface GameRecord {
   actions: GameActionRecord[];
   /** Temps de jeu de l'hôte avant la dernière reprise de la partie. */
   elapsedMs: number;
-  /** Le résultat a déjà été remis à `onGameOver`. */
+  /** Le résultat a déjà été remis à `onGameOver` (ou à `onBotGame`). */
   reported?: boolean;
+  /** Un instantané au début de chaque tour (analyse des parties). */
+  timeline?: TurnSnapshot[];
 }
 
 /** Une partie terminée entre vrais joueurs : de quoi remplir l'historique du groupe. */
@@ -108,6 +114,12 @@ export interface GameHostOptions {
    * Jamais appelé si un bot est à la table : l'historique ne garde que les parties entre vrais joueurs.
    */
   onGameOver?: (report: GameReport) => void;
+  /**
+   * Parties contre des bots : journal complet pour l'analyse, à garder en local
+   * (jamais dans l'historique du groupe). Appelé une seule fois, à la fin de la
+   * partie, ou à la fermeture de l'hôte (`log.finished === false`).
+   */
+  onBotGame?: (report: GameReport) => void;
 }
 
 type Send = (msg: ServerMessage) => void;
@@ -403,6 +415,7 @@ export class GameHost {
       if (!result.ok) continue;
       this.game = result.state;
       this.recordAction(game.version, bot.id, action);
+      this.checkGameOver();
       this.broadcastState();
       this.changed();
       this.updateClock(bot.id);
@@ -643,21 +656,104 @@ export class GameHost {
     } else if (record.actions.length >= MAX_RECORDED_ACTIONS) return;
     if (source) entry.source = source;
     record.actions.push(entry);
+    if (refused === undefined) this.noteTurn();
+  }
+
+  /** Ajoute un instantané quand un nouveau tour commence (ou au premier appel). */
+  private noteTurn(force = false): void {
+    const game = this.game;
+    const record = this.record;
+    if (!game || !record) return;
+    const timeline = (record.timeline ??= []);
+    const last = timeline[timeline.length - 1];
+    if (!force && last && last.turn === game.turn.number && last.activePlayerId === game.turn.activePlayerId) return;
+    if (timeline.length >= MAX_TIMELINE) return;
+    timeline.push({
+      t: this.elapsedMs(),
+      turn: game.turn.number,
+      activePlayerId: game.turn.activePlayerId,
+      step: game.turn.step,
+      version: game.version,
+      players: Object.values(game.players).map((p) => ({
+        id: p.id,
+        life: p.life,
+        poison: p.poison,
+        hand: p.zones.hand.length,
+        library: p.zones.library.length,
+        graveyard: p.zones.graveyard.length,
+        battlefield: p.zones.battlefield.length,
+        ...(p.lostReason ? { lost: p.lostReason } : {}),
+      })),
+    });
+  }
+
+  /** Cartes des decks que le moteur ne reconnaît pas entièrement. */
+  private unsupportedCards(): CardSupportNote[] {
+    const seen = new Map<string, CardSupportNote>();
+    for (const p of this.players) {
+      const cards = [...(p.deck?.commanders ?? []), ...(p.deck?.cards.map((e) => e.card) ?? [])];
+      for (const card of cards) {
+        if (seen.has(card.name)) continue;
+        try {
+          const s = cardSupport(card);
+          if (s.level !== "full") seen.set(card.name, { name: card.name, level: s.level, unknown: s.unknown });
+        } catch {
+          // Une carte illisible ne doit pas empêcher d'écrire le journal.
+        }
+      }
+    }
+    return [...seen.values()];
+  }
+
+  /** Jeu fini ou fermeture de l'hôte avec des bots à la table : remet le journal complet à `onBotGame`. */
+  flushBotGame(): void {
+    const game = this.game;
+    const record = this.record;
+    if (!game || !record || record.reported || !this.options.onBotGame) return;
+    if (!this.players.some((p) => p.isBot) || record.actions.length === 0) return;
+    record.reported = true;
+    const outcome = evaluateOutcome(game);
+    this.noteTurn(true);
+    const report = this.buildReport(outcome.winners ? outcome : null);
+    try {
+      this.options.onBotGame(report);
+    } catch {
+      // Le journal ne doit jamais gêner la partie.
+    }
   }
 
   /** Quand la partie a un vainqueur, remet le résultat et le journal à `onGameOver` (une seule fois). */
   private checkGameOver(): void {
     const game = this.game;
     const record = this.record;
-    if (!game || !record || record.reported || !this.options.onGameOver) return;
+    if (!game || !record || record.reported) return;
     const outcome = evaluateOutcome(game);
     if (!outcome.winners) return;
+    // Contre des bots : journal local pour l'analyse, jamais dans l'historique du groupe.
+    if (this.players.some((p) => p.isBot)) {
+      this.flushBotGame();
+      record.reported = true;
+      return;
+    }
+    if (!this.options.onGameOver) return;
     record.reported = true;
-    // Seules les parties entre vrais joueurs comptent.
-    if (this.players.length < 2 || this.players.some((p) => p.isBot)) return;
+    if (this.players.length < 2) return;
+    this.noteTurn(true);
+    try {
+      this.options.onGameOver(this.buildReport(outcome));
+    } catch {
+      // L'historique ne doit jamais gêner la partie.
+    }
+  }
+
+  /** Résumé et journal complet de la partie ; `outcome` nul : partie interrompue, sans vainqueur. */
+  private buildReport(outcome: ReturnType<typeof evaluateOutcome> | null): GameReport {
+    const game = this.game!;
+    const record = this.record!;
     const endedAt = Date.now();
     const durationMs = this.elapsedMs();
     const names = new Map(this.players.map((p) => [p.id, p.name]));
+    const eliminatedOf = (id: PlayerId) => outcome?.eliminated[id] ?? game.players[id]?.lostReason;
     const summary: GameSummary = {
       id: this.gameId,
       mode: game.settings.mode,
@@ -666,18 +762,20 @@ export class GameHost {
       durationMs,
       turns: game.turn.number,
       players: this.players.map((p) => {
-        const eliminated = outcome.eliminated[p.id];
+        const eliminated = eliminatedOf(p.id);
         return {
           name: p.name,
           commanders: p.deck?.commanders.map((c) => c.name) ?? [],
-          winner: outcome.winners!.includes(p.id),
+          winner: outcome?.winners?.includes(p.id) ?? false,
           ...(eliminated ? { eliminated } : {}),
         };
       }),
-      winners: outcome.winners.map((id) => names.get(id) ?? id),
+      winners: (outcome?.winners ?? []).map((id) => names.get(id) ?? id),
     };
     const { cardData, ...state } = game;
     const hostPlayer = this.players.find((p) => p.isHost);
+    const vsBots = this.players.some((p) => p.isBot);
+    const unsupportedCards = this.unsupportedCards();
     const log: GameLogFile = {
       format: 1,
       gameId: this.gameId,
@@ -686,6 +784,7 @@ export class GameHost {
         id: p.id,
         name: p.name,
         isHost: p.isHost,
+        ...(p.isBot ? { isBot: true } : {}),
         ...(p.app ? { app: p.app } : {}),
         deck: {
           commanders: p.deck?.commanders.map((c) => c.name) ?? [],
@@ -699,12 +798,12 @@ export class GameHost {
       log: game.log,
       finalState: state,
       cardNames: Object.fromEntries(Object.entries(cardData).map(([id, c]) => [id, c.name])),
+      ...(vsBots ? { vsBots } : {}),
+      finished: outcome?.winners !== undefined,
+      ...(unsupportedCards.length > 0 ? { unsupportedCards } : {}),
+      ...(record.timeline?.length ? { timeline: record.timeline } : {}),
     };
-    try {
-      this.options.onGameOver({ summary, log });
-    } catch {
-      // L'historique ne doit jamais gêner la partie.
-    }
+    return { summary, log };
   }
 
   private changed(): void {
