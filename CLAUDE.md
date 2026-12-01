@@ -44,6 +44,23 @@ Fichiers clés de `packages/core/src/` :
 5. **Test** : un fichier dans `packages/core/test/` (voir plus bas), avec le texte Oracle **exact** de la carte. Lancer le fichier, puis `npm run typecheck`.
 6. Ne pas oublier `cardsSupport` / pastilles « non géré » : elles se recalculent seules, mais un test dans `support.test.ts` ou le test du deck vérifie le pourcentage.
 
+## Lecture du texte Oracle : le pipeline, et comment l'étendre
+
+Une phrase Oracle traverse, dans l'ordre : `parseSpellEffects` (`effects.ts`) → condition de tête retirée → motifs particuliers → **normalisation du sujet** (`effects-subject.ts`, PR 266-268 : « you / each opponent / target player / that player… » lus une fois en `Who`, combinés au verbe et à la quantité, essayée en dernier donc sans changer une lecture existante) → **découpage condition / actions** (`effects-clauses.ts`, PR 288 : « Tap X and put a stun counter on it », « Then … » deviennent des propositions lues chacune par les motifs existants, gardé seulement si toutes sont lues) → `unknown`. Les nombres en toutes lettres vont jusqu'à vingt (`NUMBER_WORDS`, `NUM`). Objectif long terme : une grammaire sujet / verbe / objet / quantité / durée.
+
+- **Étendre la normalisation plutôt qu'ajouter un motif ad hoc** : une nouvelle combinaison sujet × verbe se règle dans `effects-subject.ts` ou `effects-clauses.ts`, pas par une énième expression régulière dans `parseSpellEffects`.
+- **Réutiliser les briques communes** : filtres de `effects-filters.ts` (`parsePermanentFilter` : « modified », sous-types, supertypes, couleurs, « tapped », « attacking »…), quantités de `effects-variable.ts` (`quantityOf`, `countOf`), conditions de `triggers.ts` (« première fois ce tour »…). Chercher d'abord (`grep -n "modified" packages/core/src/effects-filters.ts`) ; ne créer une brique que si aucune ne convient, et la faire servir à plusieurs cartes.
+
+## Mesurer avant toute PR du moteur (lecture, déclencheurs, activées, statiques)
+
+Un test de deck ne voit qu'une centaine de cartes : un motif trop général en vole des milliers d'autres. **Avant d'ouvrir la PR, mesurer sur toutes les cartes Oracle : zéro régression, et chiffrer le gain** (cartes Commander « full » avant → après, dans la description de la PR).
+
+1. Télécharger le bulk « Oracle Cards » de Scryfall (`oracle-cards-*.jsonl`, à ranger hors du dépôt) ; `git stash` ou une branche propre pour l'état « avant ».
+2. `npx tsx scripts/photo-moteur/snap.mts avant.json oracle-cards.jsonl` (niveau de support, phrases non lues, empreinte des lectures de chaque carte), puis la même commande après la modification : `après.json`.
+3. `node scripts/photo-moteur/cmp.mjs avant.json apres.json` : baisses de niveau (doivent être **0**), phrases en plus, lectures changées à niveau égal (à vérifier : c'est le signe d'un motif qui vole), hausses.
+
+Une baisse ou une lecture changée non voulue = corriger le motif (ou son rang) avant de pousser. Les cartes en erreur (`ERR`) comptent comme régression.
+
 ## Tests (`packages/core/test/`, vitest)
 
 - `helpers.ts` : `fakeCard(name, extra)`, `fakeDeck`, **`newTestGame(n, seed, stops)`** (mains gardées, sans arrêts de priorité), **`openingTestGame`** (au moment des mains de départ, personne n'a gardé), **`keepAllHands`**, **`endTurn(g, actorId)`** (passe le tour **et** défausse jusqu'à la taille de main : toujours l'utiliser pour passer un tour, à cause de la défausse au nettoyage).
