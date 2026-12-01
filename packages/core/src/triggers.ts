@@ -18,6 +18,7 @@ import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { TurnStep } from "./turn.js";
+import { duringHolds, parseConditionPieces, piecesMatch, splitDuring, type ConditionPieces } from "./trigger-pieces.js";
 import type { CardData, CardInstance, CardInstanceId, CastRecord, GameState, PlayerId, StackAbility, Zone } from "./types.js";
 
 export type TriggerEvent =
@@ -144,7 +145,10 @@ export type TriggerEvent =
 /** Qui, par rapport au contrôleur de la capacité. */
 type Whose = "you" | "opponent" | "any";
 
-export type TriggerCondition =
+/** Pièces communes (`trigger-pieces.ts`) : filtre de l'objet, « another », moment (« during your turn »). */
+export type TriggerCondition = TriggerConditionBase & ConditionPieces;
+
+type TriggerConditionBase =
   /** Sower of Discord : « damage is dealt to one of the chosen players ». */
   | { on: "playerDamaged"; chosen: true }
   /** `ifCast` : « When ~ enters, if it was cast, … » (Wedding Ring). */
@@ -298,7 +302,7 @@ export type TriggerCondition =
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
   | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
-  | { on: "targeted" }
+  | { on: "targeted"; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean }
   /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
   | { on: "reflexive" }
   /** Chapitre d'une saga (« I, II — … »). */
@@ -822,7 +826,13 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const step = m[2]!.toLowerCase().startsWith("upkeep") ? "upkeep" : m[2]!.toLowerCase().startsWith("draw") ? "draw" : "end";
     return { on: "step", step, whose: whose(m[1]!)! };
   }
-  return null;
+  // Conditions en pièces (dernier recours, sans changer une lecture existante) : le moment en fin de phrase, puis sujet × verbe.
+  const during = splitDuring(t);
+  if (during) {
+    const base = parseTriggerCondition(during.base);
+    return base && !base.during ? { ...base, during: during.during } : null;
+  }
+  return parseConditionPieces(t);
 }
 
 /**
@@ -1653,6 +1663,9 @@ export function conditionMatches(
   source: { instanceId: CardInstanceId; controllerId: PlayerId },
 ): boolean {
   const c = condition;
+  // Conditions en pièces : le moment, puis l'objet de l'événement lu par son filtre.
+  if (c.during && !duringHolds(g, c.during, source.controllerId)) return false;
+  if (c.filter) return piecesMatch(g, c, event, source);
   // Wedding Ring : « an opponent who controls an artifact named ~ draws a card during their turn ».
   if ((c.on === "draw" || c.on === "lifeGain") && (event.type === "draw" || event.type === "lifeGain")) {
     if (c.theirTurn && !isActivePlayer(g, event.playerId)) return false;

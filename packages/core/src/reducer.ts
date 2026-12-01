@@ -3008,7 +3008,14 @@ function flushTriggers(g: GameState): boolean {
       // « that creature » : le bloqueur.
       instance.ability.eventCardId = ev.blockerId;
     } else if (ev.type === "targeted") {
-      instance.ability.eventCardId = ev.spellId;
+      // Garde : « counter that spell or ability » ; conditions en pièces (« Whenever a creature becomes the target… ») : « that creature » est le permanent visé.
+      instance.ability.eventCardId = trigger.condition.filter && !/\bthat (?:spell|ability)\b/i.test(trigger.text) ? ev.cardId : ev.spellId;
+    } else if (ev.type === "tapped" || ev.type === "blocks") {
+      // « When enchanted land becomes tapped, destroy it », « Whenever a creature you control blocks » : le permanent de l'événement.
+      instance.ability.eventCardId = ev.cardId;
+    } else if (ev.type === "unblocked") {
+      // « Whenever ~ attacks and isn't blocked, defending player … » : le joueur attaqué ; « that creature » s'il n'y en a qu'une.
+      if (ev.cardIds.length === 1) instance.ability.eventCardId = ev.cardIds[0];
     } else if (ev.type === "activated") {
       // « copy that ability » : la capacité activée sur la pile.
       instance.ability.eventCardId = ev.cardId;
@@ -3022,7 +3029,7 @@ function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = p.delayedCardId;
       instance.ability.eventZone = p.delayedZone ?? "exile";
     }
-    if ("playerId" in ev) instance.ability.eventPlayerId = ev.playerId;
+    if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
     if (ev.type === "dies" && ev.counters) instance.ability.eventCounters = { ...ev.counters };
     if (ev.type === "countersPut") {
