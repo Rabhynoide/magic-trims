@@ -388,24 +388,26 @@ describe("chrono de réflexion", () => {
 describe("historique des parties", () => {
   function table(withBot = false) {
     const reports: GameReport[] = [];
+    const botReports: GameReport[] = [];
     const host = new GameHost({
       hostKey: "secret",
       seed: 5,
       botDelayMs: null,
       app: { version: "0.1.50" },
       onGameOver: (r) => reports.push(r),
+      onBotGame: (r) => botReports.push(r),
     });
     const alice = new Conn(host, "a");
     const bruno = new Conn(host, "b");
     alice.hello("Alice", { hostKey: "secret" });
-    bruno.hello("Bruno");
+    if (!withBot) bruno.hello("Bruno");
     alice.send({ type: "setDeck", deck: fakeDeck("Alice") });
     if (withBot) alice.send({ type: "addBot", deck: fakeDeck("Bot") });
     else bruno.send({ type: "setDeck", deck: fakeDeck("Bruno") });
     alice.send({ type: "start" });
     alice.send({ type: "action", action: { type: "keepHand" } });
-    bruno.send({ type: "action", action: { type: "keepHand" } });
-    return { host, alice, bruno, reports };
+    if (!withBot) bruno.send({ type: "action", action: { type: "keepHand" } });
+    return { host, alice, bruno, reports, botReports };
   }
 
   it("remet une seule fois le résultat et le journal d'une partie entre vrais joueurs", () => {
@@ -444,10 +446,29 @@ describe("historique des parties", () => {
     expect(record.actions.some((a) => a.refused !== undefined)).toBe(true);
   });
 
-  it("n'enregistre pas une partie où il y a un bot", () => {
-    const { alice, reports } = table(true);
+  it("n'enregistre pas une partie où il y a un bot dans l'historique, mais écrit un journal local complet", () => {
+    const { alice, reports, botReports } = table(true);
     alice.send({ type: "action", action: { type: "concede" } });
     expect(reports).toEqual([]);
+    expect(botReports).toHaveLength(1);
+    const { log } = botReports[0]!;
+    expect(log.vsBots).toBe(true);
+    expect(log.finished).toBe(true);
+    expect(log.players.map((p) => p.isBot ?? false)).toEqual([false, true]);
+    expect(log.seed).toBe(5);
+    expect(log.actions.length).toBeGreaterThan(0);
+    expect(log.timeline!.length).toBeGreaterThan(0);
+    expect(log.timeline![0]!.players).toHaveLength(2);
+    expect(log.finalState).toBeDefined();
+  });
+
+  it("écrit le journal d'une partie contre un bot interrompue (fermeture de l'hôte)", () => {
+    const { host, botReports } = table(true);
+    host.flushBotGame();
+    host.flushBotGame();
+    expect(botReports).toHaveLength(1);
+    expect(botReports[0]!.log.finished).toBe(false);
+    expect(botReports[0]!.summary.winners).toEqual([]);
   });
 
   it("garde le journal et le temps de jeu quand la partie est reprise", () => {

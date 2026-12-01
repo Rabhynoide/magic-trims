@@ -22,6 +22,8 @@ export interface HostServerOptions {
   app?: AppVersion;
   /** Appelé quand une partie entre vrais joueurs a un vainqueur (historique du groupe). */
   onGameOver?: (report: GameReport) => void;
+  /** Appelé à la fin (ou à l'interruption) d'une partie contre des bots : journal complet, à garder en local. */
+  onBotGame?: (report: GameReport) => void;
 }
 
 export interface JoinAddress {
@@ -58,6 +60,7 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
     ...(options.seed !== undefined ? { seed: options.seed } : {}),
     ...(options.app ? { app: options.app } : {}),
     ...(options.onGameOver ? { onGameOver: options.onGameOver } : {}),
+    ...(options.onBotGame ? { onBotGame: options.onBotGame } : {}),
     ...(saver ? { onChange: (s: HostSnapshot) => saver.save(s) } : {}),
   };
   const host = options.restore ? GameHost.restore(options.restore, hostOptions) : new GameHost(hostOptions);
@@ -145,6 +148,8 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
     async close() {
       clearInterval(heartbeat);
       host.stopBots();
+      // Partie contre des bots interrompue : le journal est quand même écrit.
+      host.flushBotGame();
       for (const socket of wss.clients) socket.close(1001, "Fin de la partie");
       await new Promise<void>((resolve) => wss.close(() => resolve()));
       await new Promise<void>((resolve) => http.close(() => resolve()));

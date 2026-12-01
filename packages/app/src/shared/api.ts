@@ -96,6 +96,8 @@ export interface MagicApi {
    * (`null` : introuvable). Sert aux commandants des préconstruits.
    */
   resolveCards(lines: string[]): Promise<(CardData | null)[]>;
+  /** Ouvre le dossier des journaux de parties contre des bots (analyse des bugs). */
+  openBotLogsFolder(): Promise<void>;
   central: CentralApi;
   appInfo(): Promise<AppInfo>;
   updates: UpdatesApi;

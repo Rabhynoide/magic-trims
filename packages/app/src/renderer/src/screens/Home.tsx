@@ -108,6 +108,14 @@ export function Home() {
               )}
             </div>
             {!inApp && <p className="hint">L'hébergement n'est disponible que dans l'appli Windows.</p>}
+            {inApp && (
+              <p className="hint">
+                Les parties contre des bots sont enregistrées en local (hors historique du groupe) pour analyse.{" "}
+                <button className="link" onClick={() => void window.magic?.openBotLogsFolder()}>
+                  Ouvrir le dossier des journaux
+                </button>
+              </p>
+            )}
           </div>
 
           <div className="play-block">

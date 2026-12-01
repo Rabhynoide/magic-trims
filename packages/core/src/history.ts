@@ -55,6 +55,36 @@ export interface GameActionRecord {
   source?: "timer";
 }
 
+/** Photo de la table au début de chaque tour : de quoi suivre le déroulement sans rejouer toute la partie. */
+export interface TurnSnapshot {
+  /** Millisecondes depuis le début de la partie. */
+  t: number;
+  turn: number;
+  activePlayerId: string;
+  step: string;
+  /** Numéro de version de la partie. */
+  version: number;
+  players: {
+    id: string;
+    life: number;
+    poison: number;
+    hand: number;
+    library: number;
+    graveyard: number;
+    battlefield: number;
+    /** Hors jeu (raison de la défaite). */
+    lost?: string;
+  }[];
+}
+
+/** Niveau de support d'une carte jouée : ce que le moteur n'a pas reconnu explique souvent un comportement étrange. */
+export interface CardSupportNote {
+  name: string;
+  level: "full" | "partial" | "manual";
+  /** Phrases Oracle non reconnues (vide pour une carte entièrement gérée). */
+  unknown: string[];
+}
+
 /** Contenu du journal de partie, attaché à la partie dans l'historique pour analyser les bugs. */
 export interface GameLogFile {
   format: 1;
@@ -65,6 +95,8 @@ export interface GameLogFile {
     id: string;
     name: string;
     isHost: boolean;
+    /** Joueur tenu par l'ordinateur : ses actions sont celles de `chooseBotAction`. */
+    isBot?: boolean;
     app?: AppVersion;
     deck: { commanders: string[]; cards: { name: string; quantity: number }[] };
   }[];
@@ -80,6 +112,14 @@ export interface GameLogFile {
   finalState?: unknown;
   /** Nom de chaque carte de l'état final, par identifiant de données. */
   cardNames?: Record<string, string>;
+  /** Partie jouée contre au moins un bot (journal gardé en local, jamais dans l'historique du groupe). */
+  vsBots?: boolean;
+  /** Faux : la partie n'a pas de vainqueur (journal écrit à la fermeture de l'hôte). */
+  finished?: boolean;
+  /** Support des cartes des decks qui ne sont pas à 100 % reconnues : phrases ignorées ou à jouer à la main. */
+  unsupportedCards?: CardSupportNote[];
+  /** Un instantané par tour. */
+  timeline?: TurnSnapshot[];
   /** Éléments retirés pour tenir dans la limite de taille. */
   truncated?: string[];
 }

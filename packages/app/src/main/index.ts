@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import {
@@ -35,6 +35,16 @@ const localizedCache = new FileCache<LocalizedCard | null>(join(userData, "cache
 const scryfall = new ScryfallClient({ cache: cardCache, userAgent: `MagicTrims/${app.getVersion()}` });
 
 /** Parties terminées pas encore reçues par le serveur central. */
+/** Journaux des parties contre des bots : en local seulement, jamais dans l'historique du groupe. */
+const botLogsDir = join(userData, "logs-parties-bots");
+
+async function saveBotGameLog(report: GameReport): Promise<void> {
+  await mkdir(botLogsDir, { recursive: true });
+  const d = new Date(report.summary.endedAt).toISOString().replace(/[:T]/g, "-").slice(0, 19);
+  const state = report.log.finished === false ? "interrompue" : "terminee";
+  await writeFile(join(botLogsDir, `partie-bots-${d}-${report.summary.id.slice(0, 8)}-${state}.json`), JSON.stringify(report.log, null, 1));
+}
+
 const pendingGames = new PendingGames(join(userData, "historique-en-attente.json"));
 
 let server: HostServer | null = null;
@@ -68,6 +78,7 @@ ipcMain.handle("host:start", async (e, options: { resume: boolean; central?: Cen
   const conn = options.central;
   server = await startHostServer({
     savePath,
+    onBotGame: (report: GameReport) => void saveBotGameLog(report).catch((err: unknown) => console.warn("Journal de partie contre des bots :", err)),
     app: { version: app.getVersion(), ...(__APP_COMMIT__ ? { commit: __APP_COMMIT__ } : {}) },
     // Historique du groupe : seulement si l'hôte est connecté au serveur central.
     ...(conn
@@ -83,6 +94,11 @@ ipcMain.handle("host:start", async (e, options: { resume: boolean; central?: Cen
     ...(options.resume && existsSync(savePath) ? { restore: await loadSnapshot(savePath) } : {}),
   });
   return { port: server.port, hostKey: server.hostKey, addresses: server.addresses, upnp: server.upnp };
+});
+
+ipcMain.handle("logs:openBotFolder", async () => {
+  await mkdir(botLogsDir, { recursive: true });
+  await shell.openPath(botLogsDir);
 });
 
 ipcMain.handle("host:stop", async () => {
