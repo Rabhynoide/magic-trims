@@ -3037,6 +3037,17 @@ function flushTriggers(g: GameState): boolean {
   return added > 0;
 }
 
+/** Spellskite (115.7c) : les emplacements de cible d'un sort ou d'une capacité sur la pile qui peuvent devenir `self` (cible légale). */
+export function retargetSlotsToSelf(g: GameState, spell: CardInstance, self: CardInstance): number[] {
+  const specs = stackTargetSpecs(g, spell);
+  const slots: number[] = [];
+  (spell.targets ?? []).forEach((t, k) => {
+    if (t.kind === "card" && t.id === self.instanceId) return;
+    if (specs[k] && isLegalTarget(g, specs[k]!, { kind: "card", id: self.instanceId }, spell.controllerId, spell.instanceId)) slots.push(k);
+  });
+  return slots;
+}
+
 /** Toutes les cibles valables pour une spécification. */
 function legalTargets(g: GameState, spec: Parameters<typeof isLegalTarget>[1], casterId: PlayerId, sourceId: string): Target[] {
   const candidates: Target[] = [
@@ -4249,6 +4260,20 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const options = creatureTypesInGame(g).map((name) => `${CREATURE_TYPE_OPTION}${name}`);
       card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis le type de créature à remplacer par ${effect.to} sur ${cardName(g, t)}`, playerId: controller.id };
       log(g, null, `${controller.name} choisit le type de créature à remplacer pour ${cardName(g, card)}.`);
+      return true;
+    }
+    // Spellskite (115.7c) : si plusieurs cibles peuvent devenir la source, son contrôleur choisit laquelle change (parmi les cartes ciblées).
+    if (effect.type === "changeTargets" && effect.toSelf) {
+      const spell = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
+      const self = card.ability ? g.cards[card.ability.sourceId] : card;
+      const slots = spell && spell.zone === "stack" && self ? retargetSlotsToSelf(g, spell, self) : [];
+      const options = [...new Set(slots.flatMap((k) => (spell!.targets![k]!.kind === "card" ? [spell!.targets![k]!.id] : [])))];
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis la cible de ${cardName(g, spell!)} qui devient ${cardName(g, self!)}`, playerId: controller.id };
+      log(g, null, `${controller.name} choisit la cible à changer pour ${cardName(g, card)}.`);
       return true;
     }
     // Prolifération : les permanents et les joueurs qui ont au moins un marqueur (les joueurs sont proposés sous « joueur:<id> »).
