@@ -1793,6 +1793,28 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}) });
+    } else if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(s)) && /ability/i.test(m[1]!)) {
+      // Stifle, Disallow, Tale's End, Consign to Memory : contrer une capacité (et/ou un sort).
+      const stackAbility: { activated?: boolean; triggered?: boolean } = {};
+      let spell: ReturnType<typeof parseSpellFilter> | undefined;
+      let ok = true;
+      for (const part of m[1]!.replace(/,? or /g, ",").split(/,\s*/).filter(Boolean)) {
+        if (/^activated ability$/i.test(part)) stackAbility.activated = true;
+        else if (/^triggered ability$/i.test(part)) stackAbility.triggered = true;
+        else if (/^activated$/i.test(part)) stackAbility.activated = true;
+        else if (/^spell$/i.test(part)) spell = { types: [], notTypes: [] };
+        else if (/ spell$/i.test(part)) {
+          spell = parseSpellFilter(part.replace(/ spell$/i, "")) ?? undefined;
+          if (!spell) ok = false;
+        }
+        else ok = false;
+      }
+      if (!ok) {
+        result.unknown.push(sentence);
+        continue;
+      }
+      const label = [stackAbility.activated && stackAbility.triggered ? "capacité activée ou déclenchée" : stackAbility.activated ? "capacité activée" : stackAbility.triggered ? "capacité déclenchée" : "", spell ? `sort ${spellLabel(spell)}`.trim() : ""].filter(Boolean).join(" ou ");
+      result.effects.push({ type: "counter", target: target({ label, stackAbility, ...(spell ? { spell } : {}) }) });
     } else if ((m = /^counter target (?:(.+) )?spell( unless its controller pays ((?:\{[^}]+\})+))?$/i.exec(s))) {
       const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
       if (!spec) {

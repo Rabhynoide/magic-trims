@@ -469,6 +469,19 @@
     "keywords": []
   },
   {
+    "name": "Disallow",
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell, activated ability, or triggered ability. (Mana abilities can't be targeted.)",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Djinni Windseer",
     "typeLine": "Creature — Djinn",
     "oracleText": "Flying\nWhen this creature enters, roll a d20.\n1—9 | Scry 1.\n10—19 | Scry 2.\n20 | Scry 3.",
@@ -1729,6 +1742,19 @@
     "toughness": null,
     "colors": [
       "R",
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Stifle",
+    "typeLine": "Instant",
+    "oracleText": "Counter target activated or triggered ability. (Mana abilities can't be targeted.)",
+    "manaCost": "{U}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
       "U"
     ],
     "keywords": []

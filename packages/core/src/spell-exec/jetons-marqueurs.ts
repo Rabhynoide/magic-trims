@@ -277,6 +277,13 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "counter": {
       const c = card(effect.target);
       if (!c || c.zone !== "stack") break;
+      // Une capacité contrecarrée quitte la pile sans effet (701.6b).
+      if (c.ability) {
+        g.stack = g.stack.filter((id) => id !== c.instanceId);
+        delete g.cards[c.instanceId];
+        log(g, null, `La capacité de ${c.ability.sourceName} est contrecarrée.`);
+        break;
+      }
       const name = cardName(g, c);
       if (cantBeCountered(g, c)) {
         log(g, null, `${name} ne peut pas être contré(e).`);

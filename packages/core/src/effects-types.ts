@@ -29,6 +29,8 @@ export interface TargetSpec {
   crewedIt?: boolean;
   /** Mister Fantastic : « target triggered ability you control » (une capacité déclenchée sur la pile, qu'on contrôle). */
   triggeredAbility?: boolean;
+  /** Stifle, Disallow : « target activated ability », « target triggered ability » (sur la pile, de n'importe quel joueur). */
+  stackAbility?: { activated?: boolean; triggered?: boolean };
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
@@ -169,6 +171,10 @@ export interface SpellFilter {
   notTypes: string[];
   /** Spell Queller : « spell with mana value 4 or less » (valeur de mana sur la pile, X compris, 202.3e). */
   maxManaValue?: number;
+  /** Tale's End : « legendary spell ». */
+  legendary?: boolean;
+  /** Consign to Memory : « colorless spell ». */
+  colorless?: boolean;
 }
 
 /** Un nombre : fixe, ou X (choisi au lancement). */

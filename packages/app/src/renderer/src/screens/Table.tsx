@@ -479,7 +479,12 @@ function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, sourceI
       view.viewerId,
     );
   }
-  if (card.zone === "stack") return Boolean(spec.spell) && spellMatches(typeLine, spec.spell!);
+  if (card.zone === "stack") {
+    // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
+    const ability = (card as VisibleCardView).ability;
+    if (ability) return spec.triggeredAbility ? !ability.activated && card.controllerId === view.viewerId : !!spec.stackAbility && (ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered);
+    return Boolean(spec.spell) && spellMatches(typeLine, spec.spell!);
+  }
   if (card.zone === "hand") return Boolean(spec.hand) && card.ownerId === view.viewerId;
   if (card.zone === "graveyard") return Boolean(spec.graveyard) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
   return false;
