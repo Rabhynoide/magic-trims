@@ -294,6 +294,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
   if (/^transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf" }];
   if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];
+  if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?) those objects$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}) }];
+  }
+  if (/^increase your speed by 1$/i.test(s)) return [{ type: "increaseSpeed" }];
+  if (/^you resolve radiation$/i.test(s)) return [{ type: "radiation" }];
   if ((m = /^(?:you )?venture into (the dungeon|undercity)$/i.exec(s))) return [{ type: "venture", ...(/undercity/i.test(m[1]!) ? { undercity: true } : {}) }];
   if ((m = /^(you|that player|target player|target opponent) takes? the initiative$/i.exec(s)) || /^take the initiative$/i.test(s)) {
     const w = (m?.[1] ?? "you").toLowerCase();

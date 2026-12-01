@@ -50,6 +50,10 @@ export type TriggerEvent =
   | { type: "dungeonCompleted"; playerId: PlayerId; name: string }
   /** Un joueur prend l'initiative (725.2). */
   | { type: "tookInitiative"; playerId: PlayerId }
+  /** Des créatures de `playerId` blessent au combat `holderId`, qui a l'initiative (725.2) : l'initiative change de main par une capacité déclenchée. */
+  /** La vitesse de `playerId` (joueur actif) peut augmenter (702.179) : un adversaire a perdu des PV pendant son tour. */
+  | { type: "speedTrigger"; playerId: PlayerId }
+  | { type: "initiativeHit"; playerId: PlayerId; holderId: PlayerId }
   /** Une créature a connivé (701.50). */
   | { type: "connived"; cardId: CardInstanceId; controllerId: PlayerId }
   /** `playerId` a découvert (701.57). */
@@ -187,6 +191,10 @@ export type TriggerCondition =
   | { on: "roomEntered" }
   /** « Whenever you take the initiative » (725.2). */
   | { on: "tookInitiative"; whose: Whose }
+  /** « Whenever one or more creatures a player controls deal combat damage to you » (725.2, carte désignation de l'initiative). */
+  | { on: "initiativeHit" }
+  /** Désignation de vitesse : « Whenever an opponent loses life during your turn, … increase your speed by 1 ». */
+  | { on: "speedTrigger" }
   /** « Whenever you complete a dungeon ». */
   | { on: "dungeonCompleted"; whose: Whose }
   /** Glorious Purpose : « Whenever a creature you control connives ». */
@@ -612,6 +620,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^the ring tempts you$/i.test(t)) return { on: "ringTempted", whose: "you" };
   if (/^you venture into this room$/i.test(t)) return { on: "roomEntered" };
   if (/^you take the initiative$/i.test(t)) return { on: "tookInitiative", whose: "you" };
+  if (/^an opponent loses life during your turn$/i.test(t)) return { on: "speedTrigger" };
+  if (/^one or more creatures a player controls deal combat damage to you$/i.test(t)) return { on: "initiativeHit" };
   if (/^you complete a dungeon$/i.test(t)) return { on: "dungeonCompleted", whose: "you" };
   if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
@@ -1755,6 +1765,10 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "roomEntered":
       return c.on === "roomEntered" && event.cardId === source.instanceId;
+    case "speedTrigger":
+      return c.on === "speedTrigger" && event.playerId === source.controllerId;
+    case "initiativeHit":
+      return c.on === "initiativeHit" && event.holderId === source.controllerId;
     case "tookInitiative":
       return c.on === "tookInitiative" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "dungeonCompleted":

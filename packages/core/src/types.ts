@@ -647,21 +647,6 @@ export interface DamagePrevention {
   byCardIds?: string[];
 }
 
-/** Une action retardée (603.7) : à la prochaine étape de fin voulue, `action` s'applique aux objets `cardIds`. */
-export interface DelayedAction {
-  action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand";
-  cardIds: CardInstanceId[];
-  /** Le contrôleur de la capacité retardée : si ce joueur quitte la partie, elle disparaît (800.4a). */
-  controllerId: PlayerId;
-  /** `any` : la prochaine étape de fin, de n'importe quel joueur ; sinon la prochaine étape de fin de ce joueur. */
-  player: PlayerId | "any";
-  /** Le tour et si la capacité a été créée pendant l'étape de fin elle-même (alors elle attend la suivante, 603.7b). */
-  turn: number;
-  createdInEnd: boolean;
-  /** Pour `returnBattlefield` : la carte revient engagée. */
-  tapped?: boolean;
-}
-
 export interface LogEntry {
   seq: number;
   actorId: PlayerId | null;
@@ -761,14 +746,13 @@ export interface GameState {
    * Actions retardées sur des objets précis (603.7) : « Exile it at the beginning of the next end step », « Return that card to the battlefield
    * at the beginning of the next end step ». Une seule structure pour toutes ces capacités (Flickerwisp, Chandra, The Eternal Wanderer…).
    */
-  delayedActions?: DelayedAction[];
   /** Préventions de blessures actives jusqu'à la fin du tour (615). */
   damagePreventions?: DamagePrevention[];
   /**
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
    */
-  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1"; playerId: PlayerId; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[] }[];
+  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1"; playerId: PlayerId; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[] }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
   /** L'Anneau (niveau 3) : les créatures sacrifiées par leur contrôleur à la fin du combat. */
@@ -785,6 +769,10 @@ export interface GameState {
   /** Sorts lancés pendant le tour précédent (726.3a, loups-garous d'Innistrad : « if no spells were cast last turn »). */
   lastTurnSpells?: { turn: number; total: number; max: number; byActive: number };
   initiativeCardId?: CardInstanceId;
+  /** Dernière étape où des créatures d'un joueur ont blessé le porteur de l'initiative (une capacité par joueur et par étape). */
+  initiativeHitMarks?: Record<PlayerId, string>;
+  /** Cartes de désignation « Radiation » et « Speed » (clé `genre:joueur`), créées à la demande. */
+  designationCardIds?: Record<string, CardInstanceId>;
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
   /**

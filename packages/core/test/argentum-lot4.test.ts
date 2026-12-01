@@ -22,6 +22,10 @@ describe("Désignations et états de partie (lot 4 argentum)", () => {
     const life = g.players.p2!.life;
     g = endTurn(g, "p1");
     if (g.turn.step !== "main1") g = act(g, "p2", { type: "nextStep", to: "main1" });
+    // La radiation est une capacité déclenchée : elle attend sur la pile, puis se résout.
+    expect(g.stack.length).toBe(1);
+    expect(g.players.p2!.life).toBe(life);
+    g = resolveAll(g);
     expect(g.players.p2!.life).toBe(life - 1);
     expect(g.players.p2!.counters.rad).toBe(1);
   });
@@ -111,7 +115,11 @@ describe("Donjons et initiative (lot 4 argentum)", () => {
     g = act(g, "p2", { type: "declareAttackers", attackers: [{ cardId: attacker, defender: "p1" }] });
     g = act(g, "p2", { type: "nextStep", to: "declareBlockers" });
     g = act(g, "p1", { type: "declareBlockers", blocks: [] });
-    g = resolveAll(act(g, "p2", { type: "nextStep", to: "combatDamage" }));
+    g = act(g, "p2", { type: "nextStep", to: "combatDamage" });
+    // 725.2 : c'est une capacité déclenchée, l'initiative change de main à sa résolution.
+    expect(g.initiative).toBe("p1");
+    expect(g.stack.length).toBe(1);
+    g = resolveAll(g);
     expect(g.players.p1!.life).toBe(38);
     expect(g.initiative).toBe("p2");
     expect(g.players.p2!.dungeon).toMatchObject({ name: "Undercity", room: "Secret Entrance" });

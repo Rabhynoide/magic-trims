@@ -693,7 +693,7 @@ describe("Deck Zedruu : The Eternal Wanderer", () => {
     let pw: string, a: string, b: string, c: string;
     [g, pw] = put(g, "p1", real("The Eternal Wanderer"));
     g = act(g, "p1", { type: "adjustCardCounter", cardId: pw, kind: "loyalty", delta: 5 });
-    [g, a] = put(g, "p2", bear("A"), 0);
+    [g, a] = put(g, "p2", bear("Alpha"), 0);
     [g, b] = put(g, "p2", bear("B"), 0);
     [g, c] = put(g, "p1", bear("C"), 0);
     // +1 sans cible : permis (« up to one »).
