@@ -547,6 +547,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const who = m[2] ? (/^target/i.test(m[2]) ? { target: target(playerTarget(m[2])) } : m[2].toLowerCase() === "each player" ? "all" : "event") : "you";
     return [{ type: "extraTurn", who: who as Who }];
   }
+  // Contrôle du tour d'un joueur (722) : « You control target player during that player's next turn » (Mindslaver, Sorin Markov, Worst Fears).
+  if ((m = /^you (?:control|gain control of) (target player|target opponent) during that player's next turn$/i.exec(s))) return [{ type: "controlPlayerTurn", target: target(playerTarget(m[1]!)) }];
+  // Emrakul, the Promised End : « After that turn, that player takes an extra turn. » (le tour supplémentaire n'est pas contrôlé).
+  if (/^after that turn, that player takes an extra turn$/i.test(s)) return [{ type: "controlThenExtraTurn" }];
   // Phases supplémentaires (500.8) : « After this main phase, there is an additional combat phase followed by an additional main phase ».
   if ((m = /^after this (main phase|combat phase|phase), there is an additional (combat|main) phase(?: followed by an additional (main|combat) phase)?$/i.exec(s))) {
     const during = m[1]!.startsWith("main") ? "main" : m[1]!.startsWith("combat") ? "combat" : "any";

@@ -183,6 +183,9 @@ export interface SpellFilter {
   youControl?: boolean;
 }
 
+/** Ce qu'on compte chez chaque joueur : ses permanents (« they control ») ou ses cartes dans une zone (« in their graveyard »). */
+export type PlayerCount = { permanents: PermanentFilter } | { cards: "hand" | "graveyard" | "library"; types?: string[] };
+
 /** Un nombre : fixe, ou X (choisi au lancement). */
 /**
  * Un nombre : fixe, X (choisi au lancement), ou « that much » d'une capacité
@@ -205,6 +208,11 @@ export type Amount =
   | "-lostThisTurn"
   /** « for each creature you control » ; `all` : « for each creature on the battlefield » (tous les joueurs). */
   | { perPermanent: PermanentFilter; all?: boolean; times?: number; negative?: boolean }
+  /**
+   * Quantité propre à chaque joueur touché (Stronghold Discipline : « each player loses 1 life for each creature they control »,
+   * Nature's Resurgence : « … for each creature card in their graveyard ») : évaluée séparément pour chacun.
+   */
+  | { perPlayer: PlayerCount; times?: number; negative?: boolean }
   /** « equal to its power », « equal to the greatest toughness among creatures you control »… */
   /** `plus` : Eldritch Evolution, « 2 plus the sacrificed creature's mana value ». */
   | { q: Quantity; times?: number; negative?: boolean; plus?: number };
@@ -748,6 +756,10 @@ type EffectBase =
   | { type: "extraUpkeep" }
   /** Time Warp : « target player takes an extra turn after this one » (500.7). */
   | { type: "extraTurn"; who: Who }
+  /** Mindslaver : « you control target player during that player's next turn » (722) */
+  | { type: "controlPlayerTurn"; target: number }
+  /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */
+  | { type: "controlThenExtraTurn" }
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
   | { type: "extraPhases"; phases: ("combat" | "main")[]; during: "main" | "combat" | "any" }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */

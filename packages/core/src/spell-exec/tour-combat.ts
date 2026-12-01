@@ -8,7 +8,7 @@ import type { EffectContext } from "./context.js";
 
 /** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, state, eventAmount, self, whoOf, card } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, eventAmount, self, whoOf, card, player } = c;
   switch (effect.type) {
     case "playerUntilNextTurn": {
       const shield = (caster.untilNextTurn ??= {});
@@ -50,6 +50,24 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         (g.extraTurns ??= []).push(p.id);
         log(g, null, `${p.name} prendra un tour supplémentaire après celui-ci.`);
       }
+      break;
+    }
+    case "controlPlayerTurn": {
+      // 722.1 : l'effet se résout maintenant, mais le contrôle ne commence qu'au prochain tour du joueur ciblé (le plus récent l'emporte).
+      const p = player(effect.target);
+      if (!p || p.hasConceded) break;
+      if (p.id === caster.id) {
+        log(g, null, `${caster.name} contrôle déjà son propre tour : sans effet.`);
+        break;
+      }
+      (g.turnControlPending ??= []).push({ controllerId: caster.id, controlledId: p.id });
+      log(g, null, `${caster.name} contrôlera ${p.name} pendant son prochain tour.`);
+      break;
+    }
+    case "controlThenExtraTurn": {
+      // « After that turn, that player takes an extra turn » : seulement si l'effet précédent a bien pris le contrôle.
+      const last = g.turnControlPending?.[g.turnControlPending.length - 1];
+      if (last && last.controllerId === caster.id) last.extraTurnAfter = true;
       break;
     }
     case "extraPhases": {

@@ -77,9 +77,9 @@ describe("Sujet joueur : autres verbes, quantités et phrases doubles", () => {
     expect(effectsOf("Target opponent gains 2 life for each creature you control.").effects).toMatchObject([{ type: "life", who: { target: 0 }, amount: { times: 2 } }]);
   });
 
-  it("une quantité qui dépend de chaque joueur (« they control ») n'est pas lue avec le décompte du lanceur", () => {
-    expect(effectsOf("Each player draws a card for each creature they control.").unknown).toHaveLength(1);
-    expect(effectsOf("Each player loses life equal to the number of cards in their hand.").unknown).toHaveLength(1);
+  it("une quantité qui dépend de chaque joueur (« they control ») est lue séparément pour chacun", () => {
+    expect(effectsOf("Each player draws a card for each creature they control.").effects).toMatchObject([{ type: "draw", who: "all", count: { perPlayer: { permanents: { types: ["creature"] } } } }]);
+    expect(effectsOf("Each player loses life equal to the number of cards in their hand.").effects).toMatchObject([{ type: "life", who: "all", amount: { perPlayer: { cards: "hand" }, negative: true } }]);
   });
 
   it("« that player » reprend le joueur ciblé juste avant (Pulling Teeth), sinon le joueur de l'événement", () => {

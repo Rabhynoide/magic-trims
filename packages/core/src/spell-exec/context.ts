@@ -1,6 +1,6 @@
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
-import { type Effect, type PermanentFilter, type Target, type TokenSpec, type Who, matchesPermanent, resolveAmount } from "../effects.js";
+import { type Effect, type PermanentFilter, type Target, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
 import { type DamageSource, colorsAmongPermanents, greatestCommonTypeCount, typeLineHasCreatureType } from "../statics.js";
@@ -79,8 +79,13 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").includes(color)).length;
       }, 0);
   const devotion = () => devotionTo("B");
-  const amountOf = (a: Parameters<typeof resolveAmount>[0]) =>
+  // `who` : le joueur touché, pour les quantités propres à chaque joueur (« for each creature they control »).
+  const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster) =>
     resolveAmount(a, x, eventAmount, {
+      perPlayer: (pc) =>
+        "permanents" in pc
+          ? who.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...pc.permanents, controller: "you" }, who.id)).length
+          : who.zones[pc.cards].filter((id) => !pc.types || typeLineMatches(currentTypeLine(g, g.cards[id]!), pc.types)).length,
       dealt: state.dealt,
       lost: state.lost,
       hand: caster.zones.hand.length,

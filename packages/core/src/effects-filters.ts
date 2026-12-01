@@ -116,6 +116,12 @@ function singularSubtypeName(word: string): string {
 }
 
 export function parsePermanentFilter(text: string): PermanentFilter | null {
+  // Sheoldred's Edict : « nontoken creature », « creature token » (jeton ou carte, en plus du type).
+  const tokenWord = /^(?:(nontoken) (.+)|((?:artifact |creature |enchantment |land )?(?:creature|artifact|enchantment|land)) token)$/i.exec(text.trim());
+  if (tokenWord && !/\b(?:that|with|named|you control)\b/i.test(text)) {
+    const inner = parsePermanentFilter(tokenWord[1] ? tokenWord[2]! : tokenWord[3]!);
+    if (inner && !inner.nontoken && !inner.token) return { ...inner, ...(tokenWord[1] ? { nontoken: true } : { token: true }) };
+  }
   // Valley Floodcaller : « Birds, Frogs, Otters, and Rats you control » (liste de types de créature au pluriel).
   const list = /^([A-Z][a-z]+s(?:, (?:and )?[A-Z][a-z]+s)+|[A-Z][a-z]+s,? and [A-Z][a-z]+s)( you control)?$/.exec(text.trim());
   if (list) {

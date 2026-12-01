@@ -42,6 +42,32 @@ export function isValidTurnTimer(seconds: unknown): seconds is number {
  * ou `null` si la partie n'attend rien de lui pour l'instant.
  */
 export function timeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
+  const control = activeTurnControl(g);
+  if (!control) return ownTimeoutAction(g, playerId);
+  // Tour contrôlé (722) : le joueur contrôlé n'est jamais attendu, son contrôleur décide pour lui.
+  if (playerId === control.controlledId) return null;
+  if (playerId === control.controllerId) return ownTimeoutAction(g, playerId) ?? ownTimeoutAction(g, control.controlledId);
+  return ownTimeoutAction(g, playerId);
+}
+
+/** Le tour en cours est-il contrôlé par un autre joueur (722, Mindslaver) ? Rien si l'un des deux a quitté la partie. */
+export function activeTurnControl(g: GameState): { controllerId: PlayerId; controlledId: PlayerId } | null {
+  const c = g.turnControl;
+  if (!c || g.players[c.controllerId]?.hasConceded || g.players[c.controlledId]?.hasConceded) return null;
+  return c;
+}
+
+/**
+ * Le joueur au nom duquel le contrôleur doit agir maintenant : le joueur contrôlé, quand c'est à lui de jouer
+ * et que son contrôleur n'a rien à décider pour lui-même ; sinon `null`.
+ */
+export function controlledToAct(g: GameState): PlayerId | null {
+  const c = activeTurnControl(g);
+  if (!c || ownTimeoutAction(g, c.controllerId)) return null;
+  return ownTimeoutAction(g, c.controlledId) ? c.controlledId : null;
+}
+
+function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   const me = g.players[playerId];
   if (!me || me.hasConceded || me.lostReason) return null;
 

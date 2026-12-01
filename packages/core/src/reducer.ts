@@ -1,3 +1,4 @@
+import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { counterKey, counterLabel } from "./counters.js";
 import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
@@ -48,11 +49,21 @@ export type ActionResult =
 /** Erreur de validation d'une action ; son message est affiché au joueur. */
 export class ActionError extends Error {}
 
+/** Actions qui restent celles de leur auteur pendant un tour contrôlé : abandonner (le contrôleur ne peut pas faire abandonner le joueur contrôlé) et ses propres arrêts. */
+const PERSONAL_ACTIONS = new Set<GameAction["type"]>(["concede", "setPriorityStops"]);
+
 /**
  * Applique une action à la partie. Ne modifie jamais `state` : retourne un
  * nouvel état, ou une erreur si l'action est refusée.
  */
-export function applyAction(state: GameState, envelope: ActionEnvelope): ActionResult {
+export function applyAction(state: GameState, original: ActionEnvelope): ActionResult {
+  // 722 : pendant un tour contrôlé, le joueur contrôlé ne décide plus de rien ; son contrôleur agit pour lui quand c'est à lui de jouer.
+  const control = activeTurnControl(state);
+  if (control && original.actorId === control.controlledId && !PERSONAL_ACTIONS.has(original.action.type)) {
+    return { ok: false, error: `${state.players[control.controllerId]!.name} contrôle ton tour : c'est lui qui prend tes décisions.` };
+  }
+  const acting = control && original.actorId === control.controllerId && !PERSONAL_ACTIONS.has(original.action.type) ? controlledToAct(state) : null;
+  const envelope: ActionEnvelope = acting ? { ...original, actorId: acting } : original;
   // Règle 616.1 : la réponse du joueur concerné relance l'action qui lui a posé la question, avec sa réponse.
   if (envelope.action.type === "chooseReplacement") {
     const pending = state.replacementChoice;
@@ -3704,7 +3715,13 @@ export const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
 export const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
 
 /** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
-export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined): { player: PlayerState; seat: number }[] {
+export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined, targets: Target[] = [], legal: boolean[] = []): { player: PlayerState; seat: number }[] {
+  // Diabolic Edict : « target player sacrifices a creature of their choice » : le joueur ciblé (encore légal à la résolution) choisit.
+  if (typeof who === "object") {
+    const t = "target" in who && legal[who.target] ? targets[who.target] : undefined;
+    const p = t?.kind === "player" ? g.players[t.id] : undefined;
+    return p && !p.hasConceded ? [{ player: p, seat: 0 }] : [];
+  }
   if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [{ player: eventPlayer, seat: 0 }] : [];
   if (who === "defending") {
     const d = attackDefender(g, undefined, caster.id);
@@ -4488,7 +4505,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     // Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné choisit ses sacrifices, dans l'ordre du tour.
     if (effect.type === "sacrificeMany") {
       const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
-      for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer)) {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal)) {
         const key = sacrificeKey(index, seat);
         if (card.choices?.[key]) continue;
         const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
@@ -7469,6 +7486,20 @@ function startTurn(g: GameState, playerId: PlayerId, extra = false): void {
   delete g.turn.resumeStep;
   delete g.turn.cleanupAgain;
   g.turn.planarDieRolls = 0;
+  // 722 : le contrôle d'un tour finit avec lui ; un nouvel effet prend le relais si le joueur qui commence son tour en subit un (le dernier résolu l'emporte).
+  delete g.turnControl;
+  const taken = (g.turnControlPending ?? []).filter((c) => c.controlledId === playerId);
+  if (g.turnControlPending) {
+    g.turnControlPending = g.turnControlPending.filter((c) => c.controlledId !== playerId);
+    if (g.turnControlPending.length === 0) delete g.turnControlPending;
+  }
+  const control = taken.reverse().find((c) => !g.players[c.controllerId]?.hasConceded);
+  if (control) {
+    g.turnControl = control;
+    // Emrakul, the Promised End : le tour supplémentaire suit le tour contrôlé (il n'est pas contrôlé, 500.7).
+    if (control.extraTurnAfter) (g.extraTurns ??= []).push(playerId);
+    log(g, null, `${g.players[control.controllerId]!.name} contrôle le tour de ${g.players[playerId]!.name} : il prend toutes ses décisions.`);
+  }
   delete g.turn.extraUpkeeps;
   delete g.turn.upkeeps;
   for (const p of Object.values(g.players)) p.landsPlayed = 0;
