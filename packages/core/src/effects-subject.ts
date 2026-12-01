@@ -1,19 +1,26 @@
 /**
  * Normalisation du sujet joueur : « you », « target player », « each opponent », « each player », « that player »…
  * sont lus une seule fois (`Who`), puis combinés avec le verbe de la phrase (piocher, gagner / perdre des PV,
- * défausser, meuler, créer un jeton nommé). Un effet n'a donc plus besoin d'un motif par sujet.
+ * défausser, meuler, mélanger, sacrifier, créer des jetons, marqueurs de joueur) et sa quantité (« four », « X »,
+ * « equal to … », « for each … », « where X is … »). Un effet n'a donc plus besoin d'un motif par sujet.
+ * Deux verbes liés par « and » partagent le sujet (« each player draws two cards and loses 2 life »).
  *
  * Cette lecture générale n'est essayée qu'en dernier (après tous les motifs particuliers) : elle ne change donc
  * jamais la lecture d'une phrase déjà comprise, elle comble seulement les combinaisons sujet × effet qui manquaient.
  */
-import { NUM, amount, neg, playerTarget } from "./effects-filters.js";
+import { NUM, amount, neg, parsePermanentFilter, playerTarget } from "./effects-filters.js";
+import { parseToken } from "./effects-helpers.js";
+import { countOf, negate, quantityOf } from "./effects-variable.js";
 import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
 
-/** Les sujets joueur reconnus. L'ordre compte : « each other player » avant « each player ». */
+/** Les sujets joueur reconnus. */
 const SUBJECT = "(you|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|its controller|they)";
 
+/** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
+const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
+
 /** « each player » → `"all"`… ; la cible (« target player ») n'est créée qu'au moment de l'appel (elle modifie la liste des cibles). */
-function resolveSubject(word: string, target: (spec: TargetSpec) => number, lastTarget: () => number): Who | null {
+function resolveSubject(word: string, target: (spec: TargetSpec) => number, lastTarget: () => number, lastPlayer: () => number): Who | null {
   switch (word.toLowerCase()) {
     case "you":
       return "you";
@@ -26,7 +33,8 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
       return "all";
     case "that player":
     case "they":
-      return "event";
+      // Après « target player … » : le joueur ciblé ; sinon le joueur de l'événement (déclencheur).
+      return lastPlayer() >= 0 ? { target: lastPlayer() } : "event";
     case "defending player":
       return "defending";
     case "its controller":
@@ -37,32 +45,116 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
   }
 }
 
-/** Lit « <sujet> <verbe> … » : « each player draws four cards » → un effet `draw` pour `who: "all"`. `null` si la phrase n'est pas de cette forme. */
-export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => number, lastTarget: () => number): Effect[] | null {
-  const split = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(s);
-  if (!split) return null;
-  const rest = split[2]!;
-  // « its controller » sans cible précédente : on ne devine pas (la phrase reste « non reconnue »).
-  if (/^its controller$/i.test(split[1]!) && lastTarget() < 0) return null;
-  const who = () => resolveSubject(split[1]!, target, lastTarget)!;
+/** Le verbe et sa quantité, pour un sujet déjà lu (`who` n'est appelé qu'une fois la phrase reconnue). */
+function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subject: string): Effect[] | null {
   let m: RegExpExecArray | null;
-  // Piocher (121) : « draws four cards », « draw a card ».
+  const rel = !PER_PLAYER.test(rest);
+  const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? null : quantityOf(text, lastTarget()));
+  // Piocher (121) : « draws four cards », « draws cards equal to … », « draws X cards, where X is … », « draws a card for each … ».
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!) }];
-  // Gagner / perdre des points de vie (119) : « gains 3 life », « loses X life ».
+  if ((m = /^draws? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "draw", who: who(), count: q(m[1]!)! }];
+  if ((m = /^draws? X cards?, where X is (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "draw", who: who(), count: q(m[1]!)! }];
+  if ((m = /^draws? a card for each (.+)$/i.exec(rest)) && rel && countOf(m[1]!)) return [{ type: "draw", who: who(), count: countOf(m[1]!)! }];
+  // Gagner / perdre des points de vie (119) : « gains 3 life », « loses X life », « gains life equal to … », « loses 2 life for each … ».
   if ((m = new RegExp(`^(gains?|loses?) ${NUM} life$`, "i").exec(rest))) {
     const n: Amount = amount(m[2]!);
     return [{ type: "life", who: who(), amount: /^lose/i.test(m[1]!) ? neg(n) : n }];
   }
-  // Défausser (701.9) : « discards a card », « discards two cards at random » (seulement un nombre fixe).
+  if ((m = /^(gains?|loses?) life equal to (.+)$/i.exec(rest)) && q(m[2]!)) {
+    const amt = /^lose/i.test(m[1]!) ? negate(q(m[2]!)!) : q(m[2]!)!;
+    return amt ? [{ type: "life", who: who(), amount: amt }] : null;
+  }
+  if ((m = /^(gains?|loses?) X life, where X is (.+)$/i.exec(rest)) && q(m[2]!)) {
+    const amt = /^lose/i.test(m[1]!) ? negate(q(m[2]!)!) : q(m[2]!)!;
+    return amt ? [{ type: "life", who: who(), amount: amt }] : null;
+  }
+  if ((m = new RegExp(`^(gains?|loses?) ${NUM} life for each (.+)$`, "i").exec(rest)) && rel) {
+    const n = amount(m[2]!);
+    const c = countOf(m[3]!);
+    if (typeof n === "number" && c && typeof c === "object") return [{ type: "life", who: who(), amount: { ...c, times: n, ...(/^lose/i.test(m[1]!) ? { negative: true } : {}) } }];
+    return null;
+  }
+  // Défausser (701.9) : « discards a card », « discards two cards at random » (nombre fixe), « discards their hand ».
   if ((m = new RegExp(`^discards? ${NUM} cards?( at random)?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
     return [{ type: "discardPlayers", who: who(), count: amount(m[1]!) as number, ...(m[2] ? { random: true } : {}) }];
   }
-  // Meuler (701.17) : « mills three cards ».
+  if (/^discards? (?:their|your) hand$/i.test(rest)) return [{ type: "discardHand", who: who() }];
+  // Meuler (701.17) : « mills three cards », « mills cards equal to … », « mills X cards, where X is … ».
   if ((m = new RegExp(`^mills? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "mill", who: who(), count: amount(m[1]!) }];
+  if ((m = /^mills? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
+  if ((m = /^mills? X cards?, where X is (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
+  // Mélanger (701.20) : « shuffles ».
+  if (/^shuffles?$/i.test(rest)) return [{ type: "shuffle", who: who() }];
+  // Marqueurs de joueur : « gets a poison counter » (poison, 104.3d), « gets two rad counters » (radiation).
+  if ((m = new RegExp(`^gets? ${NUM} (poison|rad) counters?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
+    return m[2]!.toLowerCase() === "poison" ? [{ type: "poison", who: who(), count: amount(m[1]!) as number }] : [{ type: "playerCounters", who: who(), kind: "rad", count: amount(m[1]!) }];
+  }
   // Jetons nommés (111.10) : « creates a Treasure token », « create two tapped Food tokens ».
   if ((m = new RegExp(`^creates? ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(rest))) {
     const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
     return [{ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2], who: who() }];
   }
+  // Autres jetons : « creates a 1/1 white Soldier creature token ».
+  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?)$`, "i").exec(rest)) && !/ (?:with|that|for each|equal)\b/i.test(m[3]!) && parseToken(m[3]!)) {
+    return [{ type: "token", count: amount(m[1]!), token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
+  }
+  // Sacrifier (701.21) : chaque joueur concerné choisit ses permanents, dans l'ordre du tour (pas de cible : voir sacrificeOrder).
+  if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player)$/i.test(subject)) {
+    const filter = parsePermanentFilter(m[2]!.replace(/^creatures$/i, "creature"));
+    const count = amount(m[1]!);
+    if (filter && typeof count === "number") return [{ type: "sacrificeMany", who: who(), count, filter: { ...filter, controller: "you" } }];
+  }
   return null;
+}
+
+/** Lit « <sujet> <verbe> … » : « each player draws four cards » → un effet `draw` pour `who: "all"`. `null` si la phrase n'est pas de cette forme. */
+export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => number, lastTarget: () => number, lastPlayer: () => number = () => -1): Effect[] | null {
+  const split = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(s);
+  if (!split) return null;
+  const subject = split[1]!;
+  const rest = split[2]!;
+  // « its controller » sans cible précédente : on ne devine pas (la phrase reste « non reconnue »).
+  if (/^its controller$/i.test(subject) && lastTarget() < 0) return null;
+  // Deux passes : la première (à blanc) vérifie que toute la phrase se lit, sans créer de cible ; la seconde produit les effets.
+  const run = (tgt: (spec: TargetSpec) => number, last: () => number): Effect[] | null => {
+    let cached: Who | null | undefined;
+    const who = () => (cached ??= resolveSubject(subject, tgt, last, lastPlayer))!;
+    const single = parseVerb(rest, who, last, subject);
+    if (single) return single;
+    // Deux verbes : « draws two cards and loses 2 life », « loses 2 life and you gain 2 life » (le second sujet peut changer).
+    const parts = rest.split(/ and /i);
+    for (let i = 1; i < parts.length; i++) {
+      const left = parts.slice(0, i).join(" and ");
+      const right = parts.slice(i).join(" and ");
+      const first = parseVerb(left, who, last, subject);
+      if (!first) continue;
+      const own = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(right);
+      const second = own ? parsePlayerSentenceWith(right, tgt, last, lastPlayer) : parseVerb(right, who, last, subject);
+      if (second) return [...first, ...second];
+    }
+    return null;
+  };
+  if (!run(() => 0, lastTarget)) return null;
+  return run(target, lastTarget);
+}
+
+/** Même lecture, pour la seconde moitié d'une phrase double (« … and you gain 2 life »), sans repasser par la vérification à blanc. */
+function parsePlayerSentenceWith(s: string, target: (spec: TargetSpec) => number, lastTarget: () => number, lastPlayer: () => number): Effect[] | null {
+  const split = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(s);
+  if (!split) return null;
+  return parseVerb(split[2]!, () => resolveSubject(split[1]!, target, lastTarget, lastPlayer)!, lastTarget, split[1]!);
+}
+
+const PLAYER_EFFECTS = new Set(["draw", "life", "discardPlayers", "discardHand", "mill", "shuffle", "namedToken", "token", "sacrificeMany", "poison", "playerCounters"]);
+
+/**
+ * « …, then draws seven cards » : après « Each player discards their hand », la suite reprend le sujet de l'effet précédent
+ * (le verbe est à la troisième personne : « draws », « discards », « loses »…).
+ */
+export function parseElidedVerb(s: string, previous: Effect | undefined, lastTarget: () => number): Effect[] | null {
+  if (!previous || !PLAYER_EFFECTS.has(previous.type)) return null;
+  const who = (previous as { who?: Who }).who;
+  if (!who || who === "you") return null;
+  if (!/^(?:draws|discards|gains|loses|mills|shuffles|creates|sacrifices|gets) /i.test(s) && !/^shuffles$/i.test(s)) return null;
+  return parseVerb(s, () => who, lastTarget, "each player");
 }

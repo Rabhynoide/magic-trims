@@ -479,13 +479,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^add (one|two|three) mana of any (?:one )?color$/i.exec(s))) {
     return [{ type: "manaAny", count: amount(m[1]!) as number }];
   }
-  // Tergrid's Shadow, Ruthless Winnower ; Tribute to the Wild : « Each opponent sacrifices an artifact or enchantment of their choice. »
-  if ((m = new RegExp(`^(each player|each opponent|that player) sacrifices ${NUM} (.+?)(?: of their choice)?$`, "i").exec(s))) {
-    const filter = parsePermanentFilter(m[3]!.replace(/^creatures$/i, "creature"));
-    const count = amount(m[2]!);
-    const who: Who = /^each opponent/i.test(m[1]!) ? "opponents" : /^each/i.test(m[1]!) ? "all" : "event";
-    if (filter && typeof count === "number") return [{ type: "sacrificeMany", who, count, filter: { ...filter, controller: "you" } }];
-  }
+  // Tergrid's Shadow, Ruthless Winnower ; Tribute to the Wild : « Each opponent sacrifices an artifact or enchantment of their choice. » : lu par effects-subject.ts.
   if (/^regenerate ~$/i.test(s)) return [{ type: "regenerate" }];
   // Ezuri, Renegade Leader : « Regenerate another target Elf. »
   if ((m = /^regenerate (another )?target (.+)$/i.exec(s))) {

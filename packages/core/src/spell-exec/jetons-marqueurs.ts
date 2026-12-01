@@ -152,7 +152,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "token":
-      makeTokens(effect.token, effect.forOpponents ? opponentsOf(g, caster.id) : [caster], amountOf(effect.count), effect.tapped, {
+      makeTokens(effect.token, effect.who ? whoOf(effect.who) : effect.forOpponents ? opponentsOf(g, caster.id) : [caster], amountOf(effect.count), effect.tapped, {
         ...(effect.attacking ? { attacking: true } : {}),
         ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
         ...(effect.hasteEOT ? { hasteEOT: true } : {}),

@@ -122,7 +122,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     return { types: ["creature"], notTypes: [], ...(list[2] ? { controller: "you" as const } : {}), anySubtype: list[1]!.split(/,\s*(?:and )?|\s+and\s+/).map(singularSubtypeName) };
   }
   // Un type de créature (« Elemental you control », « Plant creatures you control », « Elves you control », « attacking Elf you control », « nontoken Elf »).
-  const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)([A-Z][a-z]+)( creatures?)?( you control| an opponent controls| you don't control)?$/.exec(text.trim());
+  const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)([A-Z][a-z]+)( creatures?)?( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)s?$/.test(sub[2]!)) {
     const base = parsePermanentFilter(`creature${sub[4] ?? ""}`);
     if (!base) return null;
@@ -135,7 +135,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     return out;
   }
   // « non-Elf creature », « non-Elf creatures you control » : un sous-type exclu.
-  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?)( you control| an opponent controls| you don't control)?$/.exec(text.trim());
+  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?)( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
     const base = parsePermanentFilter(`creature${nonSub[3] ?? ""}`);
     return base ? { ...base, notSubtype: nonSub[1]! } : null;
@@ -169,7 +169,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     filter.controller = "notYou";
   }
   const suffixes: [RegExp, PermanentFilter["controller"]][] = [
-    [/ (an opponent controls|you don't control)$/, "notYou"],
+    [/ (an opponent controls|your opponents control|each opponent controls|you don't control)$/, "notYou"],
     [/ you control$/, "you"],
   ];
   for (const [re, controller] of suffixes) {
