@@ -1793,6 +1793,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}) });
+    } else if ((m = /^(?:change the target of|you may choose new targets for) target (?:(.+) )?spell( with a single target)?$/i.exec(s))) {
+      // Redirect, Misdirection (115.7) : les nouvelles cibles sont choisies par le lanceur.
+      const spell = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+      if (!spell) {
+        result.unknown.push(sentence);
+        continue;
+      }
+      result.effects.push({ type: "changeTargets", target: target({ label: `${spellLabel(spell)}${m[2] ? " à cible unique" : ""}`, spell, ...(m[2] ? { singleTarget: true } : {}) }) });
     } else if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(s)) && /ability/i.test(m[1]!)) {
       // Stifle, Disallow, Tale's End, Consign to Memory : contrer une capacité (et/ou un sort).
       const stackAbility: { activated?: boolean; triggered?: boolean } = {};

@@ -298,6 +298,14 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       log(g, null, `${name} est contré(e).`);
       break;
     }
+    case "changeTargets": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "stack" || c.ability || !(c.targets?.length)) break;
+      c.newTargets = true;
+      c.retargetBy = caster.id;
+      log(g, null, `${caster.name} peut choisir de nouvelles cibles pour ${cardName(g, c)}.`);
+      break;
+    }
     case "spellToZone": {
       // Pas un contre : « can't be countered » n'empêche rien (701.6).
       const c = card(effect.target);

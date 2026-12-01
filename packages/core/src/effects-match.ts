@@ -213,6 +213,7 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
     if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered);
     if (!spec.spell) return false;
+    if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.maxManaValue !== undefined) {
       const face = faceData(g, card);

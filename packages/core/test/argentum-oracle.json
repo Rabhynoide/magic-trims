@@ -1114,6 +1114,19 @@
     ]
   },
   {
+    "name": "Misdirection",
+    "typeLine": "Instant",
+    "oracleText": "You may exile a blue card from your hand rather than pay this spell's mana cost.\nChange the target of target spell with a single target.",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Muddle the Mixture",
     "typeLine": "Instant",
     "oracleText": "Counter target instant or sorcery spell.\nTransmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)",
@@ -1438,6 +1451,19 @@
     "keywords": [
       "Clash"
     ]
+  },
+  {
+    "name": "Redirect",
+    "typeLine": "Instant",
+    "oracleText": "You may choose new targets for target spell.",
+    "manaCost": "{U}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
   },
   {
     "name": "Research the Deep",

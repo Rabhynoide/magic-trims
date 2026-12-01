@@ -1560,7 +1560,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       throw new ActionError(`${g.players[deciding.controllerId]!.name} doit d'abord décider pour la capacité de ${deciding.ability!.sourceName}.`);
     }
     const copying = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets);
-    if (copying) throw new ActionError(`${g.players[copying.controllerId]!.name} doit d'abord choisir les cibles de la copie de ${cardName(g, copying)}.`);
+    if (copying) throw new ActionError(`${g.players[copying.retargetBy ?? copying.controllerId]!.name} doit d'abord choisir les cibles de ${copying.retargetBy ? "" : "la copie de "}${cardName(g, copying)}.`);
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
     if (waiting) {
       throw new ActionError(
@@ -2860,7 +2860,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
 /** « You may choose new targets for the copy » : le contrôleur garde ou change les cibles de la copie. */
 function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardInstance, targets: Target[]): void {
   if (card.zone !== "stack") throw new ActionError("Cette copie n'est plus sur la pile.");
-  if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la copie choisit ses cibles.");
+  if ((card.retargetBy ?? card.controllerId) !== actor.id) throw new ActionError("Seul le joueur qui change les cibles les choisit.");
   const effects = spellEffectsOf(g, card);
   const specs = effects?.targets ?? [];
   if (targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
@@ -2869,8 +2869,10 @@ function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardInstance,
   });
   card.targets = targets.map((t) => ({ ...t }));
   delete card.newTargets;
+  const redirected = card.retargetBy !== undefined;
+  delete card.retargetBy;
   emitTargeted(g, card);
-  log(g, actor.id, `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la copie de ${cardName(g, card)}.`);
+  log(g, actor.id, `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec ${redirected ? "" : "la copie de "}${cardName(g, card)}.`);
 }
 
 /**

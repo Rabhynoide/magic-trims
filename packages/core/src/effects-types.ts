@@ -31,6 +31,8 @@ export interface TargetSpec {
   triggeredAbility?: boolean;
   /** Stifle, Disallow : « target activated ability », « target triggered ability » (sur la pile, de n'importe quel joueur). */
   stackAbility?: { activated?: boolean; triggered?: boolean };
+  /** Misdirection : « target spell with a single target » (115.7). */
+  singleTarget?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
@@ -311,6 +313,8 @@ type EffectBase =
   /** Marqueurs de joueur : « each opponent gets two rad counters » (Nuka-Cola Vending Machine, radiation). */
   /** « The Ring tempts you » (701.54) : le joueur choisit une créature qu'il contrôle comme porteur de l'Anneau. */
   | { type: "ringTempts" }
+  /** Redirect, Misdirection : le lanceur choisit de nouvelles cibles pour le sort ciblé (115.7). */
+  | { type: "changeTargets"; target: number }
   /** « Venture into the dungeon » (701.49) ; `undercity` : « venture into Undercity » (725.2). */
   | { type: "venture"; undercity?: boolean }
   /** « You take the initiative » (725.2). */

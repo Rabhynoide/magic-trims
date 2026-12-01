@@ -693,22 +693,25 @@ function useTriggerTargets(view: GameView): { waitingName: string | null; reopen
  */
 function CopyTargetsBanner(props: { view: GameView }) {
   const { view } = props;
-  const copy = view.stack.find((c): c is VisibleCardView => !c.hidden && Boolean(c.newTargets) && c.controllerId === view.viewerId);
+  const copy = view.stack.find((c): c is VisibleCardView => !c.hidden && Boolean(c.newTargets) && (c.retargetBy ?? c.controllerId) === view.viewerId);
   if (!copy) return null;
   const data = view.cardData[copy.cardId];
   const face = data?.faces?.[copy.faceIndex];
   const name = face?.name ?? data?.name ?? "?";
   const id = copy.instanceId;
+  // Redirect, Misdirection : un sort (pas une copie) dont je change les cibles.
+  const label = copy.retargetBy ? name : `Copie de ${name}`;
   const keep = () => void act({ type: "chooseTargets", cardId: id, targets: copy.targets ?? [] });
   const change = async () => {
     const specs = data ? parseSpellEffects(face?.oracleText ?? data.oracleText, name).targets.slice(0, copy.targets?.length ?? 0) : [];
-    const chosen = await ui.chooseTargets(`Copie de ${name}`, id, specs);
+    const chosen = await ui.chooseTargets(label, id, specs);
     if (chosen) void act({ type: "chooseTargets", cardId: id, targets: chosen });
   };
   return (
     <div className="targeting-banner" role="status">
       <span>
-        Copie de <strong>{name}</strong> : tu peux lui choisir de nouvelles cibles.
+        {copy.retargetBy ? "Sort " : "Copie de "}
+        <strong>{name}</strong> : tu peux lui choisir de nouvelles cibles.
       </span>
       <button onClick={keep}>Garder les cibles</button>
       <button onClick={() => void change()}>Changer les cibles</button>
