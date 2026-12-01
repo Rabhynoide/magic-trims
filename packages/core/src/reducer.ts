@@ -1907,6 +1907,11 @@ export function moveCardTo(
     card.echoDue = true;
     delete card.powerUpUsed;
     for (const text of options.grantAbilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
+    // Jour et nuit (702.145) : un permanent « daybound » fait commencer le jour ; la nuit, il arrive transformé.
+    if (!card.faceDown && card.faceIndex === 0 && dayNightBound(g, card) === "day") {
+      if (!g.dayNight) setDayNight(g, "day");
+      else if (g.dayNight === "night" && (g.cardData[card.cardId]?.faces?.length ?? 0) === 2) card.faceIndex = 1;
+    }
     // Un planeswalker arrive avec ses marqueurs de loyauté.
     const data = g.cardData[card.cardId];
     const loyalty = parseInt(data?.faces?.[card.faceIndex]?.loyalty ?? data?.loyalty ?? "", 10);
@@ -6919,6 +6924,10 @@ function activePlayers(g: GameState): PlayerState[] {
  * on enchaîne donc directement sur l'entretien.
  */
 function startTurn(g: GameState, playerId: PlayerId, extra = false): void {
+  // Sorts lancés pendant le tour qui se termine (726.3a, loups-garous d'Innistrad).
+  const counts = Object.values(g.players).map((p) => ({ id: p.id, n: p.castHistory?.turn === g.turn.number ? p.castHistory.spells.length : 0 }));
+  const previousActive = g.turn.activePlayerId;
+  g.lastTurnSpells = { turn: g.turn.number, total: counts.reduce((s, c) => s + c.n, 0), max: Math.max(0, ...counts.map((c) => c.n)), byActive: counts.find((c) => c.id === previousActive)?.n ?? 0 };
   g.turn.number += 1;
   g.turn.activePlayerId = playerId;
   // Un tour supplémentaire n'avance pas l'ordre du tour (500.7).
@@ -6971,6 +6980,11 @@ function enterStep(g: GameState, step: TurnStep): void {
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
   if (step === "untap") phaseIn(g, activePlayers(g));
+  // Jour et nuit (726.3a) : le joueur actif du tour précédent n'a lancé aucun sort → la nuit ; deux ou plus → le jour.
+  if (step === "untap" && g.dayNight && g.lastTurnSpells?.turn === g.turn.number - 1) {
+    if (g.dayNight === "day" && g.lastTurnSpells.byActive === 0) setDayNight(g, "night");
+    else if (g.dayNight === "night" && g.lastTurnSpells.byActive >= 2) setDayNight(g, "day");
+  }
   // Provocation : elle dure jusqu'au prochain tour du joueur qui a provoqué.
   if (step === "untap") {
     const active = activePlayers(g).map((p) => p.id);
@@ -7300,6 +7314,45 @@ export function takeInitiative(g: GameState, playerId: PlayerId): void {
   card.controllerId = playerId;
   log(g, null, `${g.players[playerId]!.name} prend l'initiative.`);
   emit(g, { type: "tookInitiative", playerId });
+}
+
+/** Le mot-clé jour/nuit d'une face (« Daybound », « Nightbound », 702.145). */
+export function dayNightBound(g: GameState, card: CardInstance, faceIndex = card.faceIndex): "day" | "night" | undefined {
+  const data = g.cardData[card.cardId];
+  const text = data?.faces?.[faceIndex]?.oracleText ?? (faceIndex === 0 ? data?.oracleText : undefined) ?? "";
+  return /^Daybound\b/m.test(text) ? "day" : /^Nightbound\b/m.test(text) ? "night" : undefined;
+}
+
+/**
+ * Transforme un permanent (701.28) : seulement une carte double à transformer (sa face arrière n'a pas de coût de mana, 701.28c :
+ * pas une carte modale). `dayNight` : la transformation vient du jour ou de la nuit (702.145 : seule à pouvoir transformer un
+ * permanent « daybound » ou « nightbound »). Rend vrai si le permanent s'est transformé.
+ */
+export function transformPermanent(g: GameState, card: CardInstance, dayNight = false): boolean {
+  const faces = g.cardData[card.cardId]?.faces;
+  if (card.zone !== "battlefield" || card.faceDown || !faces || faces.length !== 2 || faces[1]!.manaCost !== "") return false;
+  if (!dayNight && dayNightBound(g, card)) return false;
+  const before = cardName(g, card);
+  card.faceIndex = card.faceIndex === 0 ? 1 : 0;
+  log(g, null, `${before} se transforme en ${cardName(g, card)}.`);
+  emit(g, { type: "transformed", cardId: card.instanceId, controllerId: card.controllerId });
+  return true;
+}
+
+/** Le jour ou la nuit commence (726.2) : les permanents « daybound » ou « nightbound » de l'autre côté se transforment (702.145). */
+export function setDayNight(g: GameState, to: "day" | "night"): void {
+  if (g.dayNight === to) return;
+  const was = g.dayNight;
+  g.dayNight = to;
+  log(g, null, to === "day" ? "Il fait jour." : "La nuit tombe.");
+  for (const pid of g.turnOrder) {
+    for (const id of [...g.players[pid]!.zones.battlefield]) {
+      const c = g.cards[id]!;
+      const bound = dayNightBound(g, c);
+      if (bound && bound !== to) transformPermanent(g, c, true);
+    }
+  }
+  if (was) emit(g, { type: "dayNightChanged", to });
 }
 
 export function setMonarch(g: GameState, playerId: PlayerId): void {

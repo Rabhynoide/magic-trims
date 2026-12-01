@@ -272,6 +272,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
   if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
+  if (/^transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf" }];
+  if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];
   if ((m = /^(?:you )?venture into (the dungeon|undercity)$/i.exec(s))) return [{ type: "venture", ...(/undercity/i.test(m[1]!) ? { undercity: true } : {}) }];
   if ((m = /^(you|that player|target player|target opponent) takes? the initiative$/i.exec(s)) || /^take the initiative$/i.test(s)) {
     const w = (m?.[1] ?? "you").toLowerCase();

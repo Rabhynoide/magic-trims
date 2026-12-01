@@ -189,6 +189,40 @@
     ]
   },
   {
+    "name": "Bloodline Keeper // Lord of Lineage",
+    "typeLine": "Creature — Vampire // Creature — Vampire",
+    "oracleText": "Flying\n{T}: Create a 2/2 black Vampire creature token with flying.\n{B}: Transform this creature. Activate only if you control five or more Vampires.\n//\nFlying\nOther Vampire creatures you control get +2/+2.\n{T}: Create a 2/2 black Vampire creature token with flying.",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Flying",
+      "Transform"
+    ],
+    "faces": [
+      {
+        "name": "Bloodline Keeper",
+        "manaCost": "{2}{B}{B}",
+        "typeLine": "Creature — Vampire",
+        "oracleText": "Flying\n{T}: Create a 2/2 black Vampire creature token with flying.\n{B}: Transform this creature. Activate only if you control five or more Vampires.",
+        "power": "3",
+        "toughness": "3"
+      },
+      {
+        "name": "Lord of Lineage",
+        "manaCost": "",
+        "typeLine": "Creature — Vampire",
+        "oracleText": "Flying\nOther Vampire creatures you control get +2/+2.\n{T}: Create a 2/2 black Vampire creature token with flying.",
+        "power": "5",
+        "toughness": "5"
+      }
+    ]
+  },
+  {
     "name": "Branching Evolution",
     "typeLine": "Enchantment",
     "oracleText": "If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on that creature instead.",
@@ -230,6 +264,43 @@
     "keywords": [
       "Clash",
       "Mill"
+    ]
+  },
+  {
+    "name": "Brutal Cathar // Moonrage Brute",
+    "typeLine": "Creature — Human Soldier Werewolf // Creature — Werewolf",
+    "oracleText": "Whenever this creature enters or transforms into Brutal Cathar, exile target creature an opponent controls until this creature leaves the battlefield.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)\n//\nFirst strike\nWard—Pay 3 life.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Transform",
+      "Daybound",
+      "First strike",
+      "Ward",
+      "Nightbound"
+    ],
+    "faces": [
+      {
+        "name": "Brutal Cathar",
+        "manaCost": "{2}{W}",
+        "typeLine": "Creature — Human Soldier Werewolf",
+        "oracleText": "Whenever this creature enters or transforms into Brutal Cathar, exile target creature an opponent controls until this creature leaves the battlefield.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)",
+        "power": "2",
+        "toughness": "2"
+      },
+      {
+        "name": "Moonrage Brute",
+        "manaCost": "",
+        "typeLine": "Creature — Werewolf",
+        "oracleText": "First strike\nWard—Pay 3 life.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)",
+        "power": "3",
+        "toughness": "3"
+      }
     ]
   },
   {
@@ -905,6 +976,41 @@
     "keywords": [
       "Treasure",
       "Discover"
+    ]
+  },
+  {
+    "name": "Huntmaster of the Fells // Ravager of the Fells",
+    "typeLine": "Creature — Human Werewolf // Creature — Werewolf",
+    "oracleText": "Whenever this creature enters or transforms into Huntmaster of the Fells, create a 2/2 green Wolf creature token and you gain 2 life.\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.\n//\nTrample\nWhenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+    "manaCost": "{2}{R}{G}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "G",
+      "R"
+    ],
+    "keywords": [
+      "Transform",
+      "Trample"
+    ],
+    "faces": [
+      {
+        "name": "Huntmaster of the Fells",
+        "manaCost": "{2}{R}{G}",
+        "typeLine": "Creature — Human Werewolf",
+        "oracleText": "Whenever this creature enters or transforms into Huntmaster of the Fells, create a 2/2 green Wolf creature token and you gain 2 life.\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
+        "power": "2",
+        "toughness": "2"
+      },
+      {
+        "name": "Ravager of the Fells",
+        "manaCost": "",
+        "typeLine": "Creature — Werewolf",
+        "oracleText": "Trample\nWhenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+        "power": "4",
+        "toughness": "4"
+      }
     ]
   },
   {
@@ -2180,6 +2286,41 @@
       "R"
     ],
     "keywords": []
+  },
+  {
+    "name": "Village Messenger // Moonrise Intruder",
+    "typeLine": "Creature — Human Werewolf // Creature — Werewolf",
+    "oracleText": "Haste\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.\n//\nMenace (This creature can't be blocked except by two or more creatures.)\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Transform",
+      "Haste",
+      "Menace"
+    ],
+    "faces": [
+      {
+        "name": "Village Messenger",
+        "manaCost": "{R}",
+        "typeLine": "Creature — Human Werewolf",
+        "oracleText": "Haste\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
+        "power": "1",
+        "toughness": "1"
+      },
+      {
+        "name": "Moonrise Intruder",
+        "manaCost": "",
+        "typeLine": "Creature — Werewolf",
+        "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+        "power": "2",
+        "toughness": "2"
+      }
+    ]
   },
   {
     "name": "Wayward Swordtooth",

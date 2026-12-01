@@ -114,6 +114,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const both = /^(put .+? counters? on ~) and it (deals .+)$/i.exec(s);
       return both ? [both[1]!, `~ ${both[2]!}`] : [s];
     })
+    // Huntmaster of the Fells : « create a 2/2 green Wolf creature token and you gain 2 life » : deux phrases.
+    .flatMap((s) => {
+      const both = /^(create .+? tokens?) and you gain (\w+) life(\.?)$/i.exec(s);
+      return both ? [`${both[1]!}.`, `You gain ${both[2]!} life${both[3]!}`] : [s];
+    })
     .map((s) => s.trim())
     .filter(Boolean);
 

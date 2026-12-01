@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { creatureStats } from "../src/combat.js";
+import { cardSupport } from "../src/effects.js";
+import type { GameState } from "../src/types.js";
+import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { act, inHand, mana, put, real, refuse, resolveAll, toMain } from "./argentum-helpers.js";
+
+const vampire = () => fakeCard("Vampire Interloper", { typeLine: "Creature — Vampire Scout", manaCost: "{1}{B}", power: "2", toughness: "1" });
+const shock = () => fakeCard("Shock", { typeLine: "Instant", manaCost: "{R}", oracleText: "Shock deals 2 damage to any target." });
+
+/** Passe le tour et résout les capacités d'entretien. */
+function nextTurn(g: GameState, actor: string): GameState {
+  return resolveAll(endTurn(g, actor));
+}
+
+describe("Transformer et jour/nuit (lot 8 argentum)", () => {
+  it("les cartes sont gérées", () => {
+    for (const name of ["Bloodline Keeper // Lord of Lineage", "Village Messenger // Moonrise Intruder", "Brutal Cathar // Moonrage Brute"]) expect(cardSupport(real(name)), name).toEqual({ level: "full", unknown: [] });
+  });
+
+  it("Bloodline Keeper : se transforme avec cinq Vampires, puis Lord of Lineage renforce les autres", () => {
+    let g = toMain(newTestGame(2));
+    let keeper: string;
+    [g, keeper] = put(g, "p1", real("Bloodline Keeper // Lord of Lineage"));
+    g = mana(g, "p1", "B");
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: keeper, index: 1 })).toBeTruthy();
+    let bat = "";
+    for (let i = 0; i < 4; i++) [g, bat] = put(g, "p1", vampire());
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: keeper, index: 1 }));
+    expect(g.cards[keeper]!.faceIndex).toBe(1);
+    expect(creatureStats(g, g.cards[bat]!)).toEqual({ power: 4, toughness: 3 });
+  });
+
+  it("Village Messenger : se transforme si personne n'a lancé de sort, et revient après deux sorts d'un joueur", () => {
+    let g = toMain(newTestGame(2));
+    let messenger: string;
+    [g, messenger] = put(g, "p1", real("Village Messenger // Moonrise Intruder"));
+    g = nextTurn(g, "p1");
+    expect(g.cards[messenger]!.faceIndex).toBe(1);
+    // Tour de p2 : deux sorts lancés.
+    g = toMain(g);
+    for (let i = 0; i < 2; i++) {
+      let spell: string;
+      [g, spell] = inHand(g, "p2", shock());
+      g = mana(g, "p2", "R");
+      g = resolveAll(act(g, "p2", { type: "castSpell", cardId: spell, targets: [{ kind: "player", id: "p1" }] }));
+    }
+    g = nextTurn(g, "p2");
+    expect(g.cards[messenger]!.faceIndex).toBe(0);
+  });
+
+  it("Jour et nuit : un permanent daybound fait commencer le jour, la nuit tombe sans sort du joueur actif", () => {
+    let g = toMain(newTestGame(2));
+    let cathar: string;
+    [g, cathar] = put(g, "p1", real("Brutal Cathar // Moonrage Brute"));
+    g = resolveAll(g);
+    expect(g.dayNight).toBe("day");
+    g = nextTurn(g, "p1");
+    expect(g.dayNight).toBe("night");
+    expect(g.cards[cathar]!.faceIndex).toBe(1);
+    // Une transformation par un autre effet est impossible (702.145).
+    let other: string;
+    [g, other] = put(g, "p2", real("Brutal Cathar // Moonrage Brute"));
+    expect(g.cards[other]!.faceIndex).toBe(1);
+  });
+});

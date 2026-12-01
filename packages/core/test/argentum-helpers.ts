@@ -17,7 +17,7 @@ export function refuse(g: GameState, actorId: string, action: GameAction): strin
   return r.error;
 }
 
-type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; manaValue?: number; power?: string | null; toughness?: string | null; colors?: string[]; keywords?: string[] };
+type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; manaValue?: number; power?: string | null; toughness?: string | null; colors?: string[]; keywords?: string[]; faces?: CardData["faces"] };
 
 /** Une carte avec son texte Oracle exact. */
 export function real(name: string): CardData {
@@ -31,6 +31,7 @@ export function real(name: string): CardData {
     colors: c.colors ?? [],
     keywords: c.keywords ?? [],
     ...(c.power ? { power: c.power, toughness: c.toughness ?? undefined } : {}),
+    ...(c.faces ? { faces: c.faces } : {}),
   });
 }
 
@@ -66,7 +67,7 @@ export function resolveAll(g: GameState, max = 100): GameState {
 }
 
 export const pending = (g: GameState) => g.stack.find((id) => g.cards[id]!.cardChoice);
-export const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
+export const toMain = (g: GameState) => act(g, g.turn.activePlayerId, { type: "nextStep", to: "main1" });
 export const creature = (name: string, power: number, toughness: number, extra: Partial<CardData> = {}) =>
   fakeCard(name, { typeLine: "Creature — Beast", manaValue: 2, manaCost: "{2}", power: String(power), toughness: String(toughness), colors: ["G"], ...extra });
 export const named = (g: GameState, playerId: string, name: string) => g.players[playerId]!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === name);

@@ -1,7 +1,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { lifeSharers } from "../modes.js";
-import { WORD_OPTION, cardName, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
+import { WORD_OPTION, cardName, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 import type { CardInstance } from "../types.js";
@@ -123,6 +123,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `Résultat du vote : ${Object.entries(votes).map(([o, n]) => `${o} ${n}`).join(", ")}.`);
       break;
     }
+    case "transformSelf": {
+      const src = ability ? g.cards[ability.sourceId] : self;
+      if (src) transformPermanent(g, src);
+      break;
+    }
+    case "setDayNight":
+      setDayNight(g, effect.to);
+      break;
     case "ringTempts": {
       const index = c.effects.indexOf(effect);
       const [chosen] = (source.choices?.[index] ?? []).filter((id) => g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === caster.id);

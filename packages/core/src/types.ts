@@ -728,6 +728,10 @@ export interface GameState {
   monarch?: PlayerId;
   /** L'initiative (725) : le joueur qui l'a, et l'objet qui porte ses capacités déclenchées. */
   initiative?: PlayerId;
+  /** Jour et nuit (726) : absent tant que ni le jour ni la nuit n'ont commencé. */
+  dayNight?: "day" | "night";
+  /** Sorts lancés pendant le tour précédent (726.3a, loups-garous d'Innistrad : « if no spells were cast last turn »). */
+  lastTurnSpells?: { turn: number; total: number; max: number; byActive: number };
   initiativeCardId?: CardInstanceId;
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;

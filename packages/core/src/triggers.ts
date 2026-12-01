@@ -89,6 +89,9 @@ export type TriggerEvent =
   | { type: "lastTimeCounter"; cardId: CardInstanceId }
   /** Une carte avec la folie est défaussée en exil (702.35a). */
   | { type: "madnessExiled"; cardId: CardInstanceId }
+  /** Un permanent se transforme (701.28) ; `dayNight` : le jour ou la nuit a changé (726). */
+  | { type: "transformed"; cardId: CardInstanceId; controllerId: PlayerId }
+  | { type: "dayNightChanged"; to: "day" | "night" }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
   | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
@@ -225,6 +228,10 @@ export type TriggerCondition =
   | { on: "timeCounter" }
   /** « When you discard ~ this way » (folie, 702.35a). */
   | { on: "madness" }
+  /** « Whenever this creature transforms into ~ » (le texte est sur la face où il arrive). */
+  | { on: "transformed" }
+  /** « Whenever day becomes night or night becomes day ». */
+  | { on: "dayNight" }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
   | { on: "tapped"; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
@@ -446,7 +453,7 @@ export interface TriggeredAbility {
   ifKicked?: boolean;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
   ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge";
-  onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
+  onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
 export interface PermanentAbilities {
@@ -639,6 +646,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
   if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
   if (/^you discard ~ this way$/i.test(t)) return { on: "madness" };
+  if (/^~ transforms(?: into ~)?$/i.test(t)) return { on: "transformed" };
+  if (/^day becomes night or night becomes day$/i.test(t)) return { on: "dayNight" };
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
   if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
@@ -1212,9 +1221,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Sram : la liste « an Aura, Equipment, or Vehicle spell » contient des virgules : la condition va jusqu'à « spell, ».
     const m = /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
-    const both = m && /^~ enters or attacks$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
+    const both = m && /^~ enters or (?:attacks|transforms into ~)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
-      for (const condition of [{ on: "enters", self: true, another: false, creature: false, whose: "you" }, { on: "combat", attacks: true, blocks: false }] as TriggerCondition[]) {
+      const second: TriggerCondition = /transforms/i.test(m![2]!) ? { on: "transformed" } : { on: "combat", attacks: true, blocks: false };
+      for (const condition of [{ on: "enters", self: true, another: false, creature: false, whose: "you" }, second] as TriggerCondition[]) {
         result.triggers.push({ text: line, condition, effects: both.effects, ifUntapped: false, optional: both.optional });
       }
       continue;
@@ -1233,6 +1243,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       let ifUntapped = entersUntappedCond;
       let ifTapped = false;
       let onlyIf: TriggeredAbility["onlyIf"];
+      // Loups-garous d'Innistrad : « if no spells were cast last turn », « if a player cast two or more spells last turn ».
+      const lastTurn = /^if (no spells were cast|a player cast two or more spells) last turn, (.+)$/i.exec(body);
+      if (lastTurn) {
+        onlyIf = /^no/i.test(lastTurn[1]!) ? "noSpellsLastTurn" : "twoSpellsLastTurn";
+        body = lastTurn[2]!;
+      }
       const moreLands = /^if an opponent controls more lands than you, (.+)$/i.exec(body);
       if (moreLands) {
         onlyIf = "opponentMoreLands";
@@ -1621,6 +1637,10 @@ export function conditionMatches(
       return c.on === "timeCounter" && event.cardId === source.instanceId;
     case "madnessExiled":
       return c.on === "madness" && event.cardId === source.instanceId;
+    case "transformed":
+      return c.on === "transformed" && event.cardId === source.instanceId;
+    case "dayNightChanged":
+      return c.on === "dayNight";
     case "turnedFaceUp":
       return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
     case "tapped": {
@@ -1788,6 +1808,10 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
     return !player.zones.battlefield.some((id) => clash(id, "battlefield")) && !player.zones.graveyard.some((id) => clash(id, "graveyard"));
   }
   if (onlyIf === "noMonarch") return !g.monarch;
+  if (onlyIf === "noSpellsLastTurn" || onlyIf === "twoSpellsLastTurn") {
+    const last = g.lastTurnSpells?.turn === g.turn.number - 1 ? g.lastTurnSpells : undefined;
+    return onlyIf === "noSpellsLastTurn" ? (last?.total ?? 0) === 0 : (last?.max ?? 0) >= 2;
+  }
   if (onlyIf === "creatureDied") return g.creatureDiedTurn === g.turn.number;
   if (onlyIf === "controlsCommander") return controlsOwnCommander(g, controllerId);
   // M'Baku : le joueur attaqué par la créature de l'événement est le monarque.

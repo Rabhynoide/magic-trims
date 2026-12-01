@@ -2091,6 +2091,7 @@ function TurnBand(props: { view: GameView }) {
       <span className="turn-band-owner">
         {mine ? "Ton tour" : `Tour de ${active?.name ?? "?"}`}
         <small> · n°{view.turn.number}</small>
+        {view.dayNight && <small title="Jour et nuit (règle 726)"> · {view.dayNight === "day" ? "☀ jour" : "☾ nuit"}</small>}
       </span>
       <span className="turn-band-center">
         <span className="turn-band-step">{STEP_LABELS[view.turn.step]}</span>

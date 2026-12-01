@@ -313,6 +313,10 @@ type EffectBase =
   /** Marqueurs de joueur : « each opponent gets two rad counters » (Nuka-Cola Vending Machine, radiation). */
   /** « The Ring tempts you » (701.54) : le joueur choisit une créature qu'il contrôle comme porteur de l'Anneau. */
   | { type: "ringTempts" }
+  /** « Transform this creature » (701.28) : la source se transforme (Bloodline Keeper, Huntmaster of the Fells). */
+  | { type: "transformSelf" }
+  /** « It becomes night » / « it becomes day » (726.2). */
+  | { type: "setDayNight"; to: "day" | "night" }
   /** Redirect, Misdirection : le lanceur choisit de nouvelles cibles pour le sort ciblé (115.7). */
   | { type: "changeTargets"; target: number }
   /** « Venture into the dungeon » (701.49) ; `undercity` : « venture into Undercity » (725.2). */
