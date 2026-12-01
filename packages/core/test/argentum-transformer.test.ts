@@ -104,3 +104,28 @@ describe("Seller (lot 8 argentum)", () => {
     expect(g.cards[mount]!.saddled).toBeUndefined();
   });
 });
+
+describe("Station (lot 8 argentum)", () => {
+  it("Wedgelight Rammer : marqueurs de charge égaux à la force, créature volante à 9+", () => {
+    expect(cardSupport(real("Wedgelight Rammer"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let ship: string;
+    [g, ship] = put(g, "p1", real("Wedgelight Rammer"));
+    g = resolveAll(g);
+    const giant = () => fakeCard("Hill Giant", { typeLine: "Creature — Giant", manaCost: "{3}{R}", power: "5", toughness: "3" });
+    let a: string, b: string;
+    [g, a] = put(g, "p1", giant());
+    [g, b] = put(g, "p1", giant());
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: ship, index: 0, crew: [a, b] })).toMatch(/Station/);
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: ship, index: 0, crew: [a] }));
+    expect(g.cards[ship]!.counters["charge"]).toBe(5);
+    expect(isCreature(g, g.cards[ship]!)).toBe(false);
+    expect(hasKeyword(g, g.cards[ship]!, "Flying")).toBe(false);
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: ship, index: 0, crew: [b] }));
+    expect(g.cards[ship]!.counters["charge"]).toBe(10);
+    expect(isCreature(g, g.cards[ship]!)).toBe(true);
+    expect(creatureStats(g, g.cards[ship]!)).toEqual({ power: 3, toughness: 4 });
+    expect(hasKeyword(g, g.cards[ship]!, "Flying")).toBe(true);
+    expect(hasKeyword(g, g.cards[ship]!, "First strike")).toBe(true);
+  });
+});

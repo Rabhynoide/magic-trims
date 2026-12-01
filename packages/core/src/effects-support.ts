@@ -142,7 +142,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   let known = 0;
   const unknown: string[] = [];
   // Les mots-clés définis par leur texte de rappel (Afterlife, Vanishing…) : chaque phrase du rappel est vérifiée.
-  for (const raw of joinModes(oracleText).split("\n").flatMap((r) => keywordReminderLines(r) ?? [r])) {
+  for (const raw of joinModes(oracleText).split("\n").map((r) => r.replace(/^\d+\+ \| /, "")).flatMap((r) => keywordReminderLines(r) ?? [r])) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
@@ -245,7 +245,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
   const items: AbilityReportItem[] = [];
   const spell = /\b(Instant|Sorcery)\b/.test(typeLine);
   const overload = spell && overloadCost(oracleText) !== undefined;
-  for (const raw of joinModes(oracleText).split("\n")) {
+  for (const raw of joinModes(oracleText).split("\n").map((r) => r.replace(/^\d+\+ \| /, ""))) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/,\s*/).map((p) => p.trim());

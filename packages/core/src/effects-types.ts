@@ -635,6 +635,8 @@ type EffectBase =
   | { type: "unattachSelf" }
   /** Seller (702.171a) : la Monture devient sellée jusqu'à la fin du tour. */
   | { type: "saddled" }
+  /** Station : des marqueurs de charge égaux à la force de la créature engagée. */
+  | { type: "station" }
   /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
   | { type: "attachEventTo"; target: number }
   /** Hero's Blade : « attach ~ to it » (la créature de l'événement). */

@@ -465,6 +465,8 @@ export interface StackAbility {
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Créatures engagées pour piloter ce Véhicule (« Crew N »). */
   crewIds?: CardInstanceId[];
+  /** Station : la force de la créature engagée en payant le coût (dernière information connue). */
+  stationPower?: number;
   eventFaceIndex?: number;
   eventZone?: Zone;
   /** Mechtitan : la source liée au jeton qui part (cartes exilées avec elle). */

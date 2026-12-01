@@ -5474,6 +5474,7 @@ function activateAbility(
   if (cost.crew !== undefined) {
     const ids = [...new Set(crewIds)];
     if (ids.length !== crewIds.length) throw new ActionError("Chaque créature ne pilote qu'une fois.");
+    if (cost.station && ids.length !== 1) throw new ActionError("Station : engage une autre créature que tu contrôles.");
     crew = ids.map((id) => getCard(g, id));
     for (const c of crew) {
       if (c.instanceId === card.instanceId || c.zone !== "battlefield" || c.controllerId !== actor.id || !isCreature(g, c)) {
@@ -5553,6 +5554,7 @@ function activateAbility(
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
     ...(sacrificed && isCreature(g, sacrificed) ? { sacrificedStats: creatureStats(g, sacrificed) } : {}),
     ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),
+    ...(cost.station && crew[0] ? { stationPower: Math.max(0, creatureStats(g, crew[0]).power) } : {}),
   };
   if (sacrificed) {
     const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));

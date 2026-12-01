@@ -395,7 +395,9 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
     const short = effect.slice(effect.indexOf(":") + 1).trim();
     const cost = costLabel(ability.cost);
     const label = ability.cost.crew !== undefined
-      ? ability.effects.effects[0]?.type === "saddled"
+      ? ability.cost.station
+        ? "Station (engager une créature)"
+        : ability.effects.effects[0]?.type === "saddled"
         ? `Seller ${ability.cost.crew}`
         : `Équipage ${ability.cost.crew} (piloter)`
       : ability.equip
@@ -455,7 +457,12 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         } else discard = [];
       }
       let crew: string[] | undefined;
-      if (ability.cost.crew !== undefined) {
+      if (ability.cost.station) {
+        // Station : une autre créature dégagée que l'on contrôle ; sa force donne les marqueurs de charge.
+        const picked = await ui.chooseTargets(name, id, [{ label: "créature à engager (station)", permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, another: true, choice: true }]);
+        if (!picked?.[0]) return;
+        crew = [picked[0].id];
+      } else if (ability.cost.crew !== undefined) {
         const chosen = await chooseCrew(view, name, id, ability.cost.crew);
         if (!chosen) return;
         crew = chosen;

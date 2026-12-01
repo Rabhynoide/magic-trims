@@ -172,6 +172,12 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [], first });
       }
       break;
+    case "station":
+      if (self?.zone === "battlefield") {
+        const n = addCounters(g, self, "charge", ability?.stationPower ?? 0);
+        log(g, null, `${cardName(g, self)} reçoit ${plural(n, "marqueur")} de charge (${self.counters["charge"] ?? 0} au total).`);
+      }
+      break;
     case "saddled":
       if (self?.zone === "battlefield") {
         if (!self.saddled) log(g, null, `${cardName(g, self)} est sellé jusqu'à la fin du tour.`);

@@ -11,7 +11,7 @@ export function selfToTilde(oracleText: string, cardName: string): string {
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : [])].filter(Boolean);
   let text = oracleText.replace(/\([^)]*\)/g, "");
   for (const n of names) text = text.split(n).join("~");
-  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Class)\b/gi, "~");
+  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Spacecraft|Mount|Class)\b/gi, "~");
 }
 
 /** Les lignes du texte, sans texte de rappel ni lignes vides. */
@@ -50,6 +50,31 @@ export function classLevelText(oracleText: string, level: number): string {
     if (current <= level) out.push(line);
   }
   return out.join("\n");
+}
+
+/**
+ * Vaisseau (Station) : les lignes « N+ | capacités » ne comptent qu'à partir de N marqueurs de charge. Rend les lignes actives
+ * (préfixe retiré) et le seuil où un vaisseau avec force et endurance est une créature-artefact (« It's an artifact creature at N+ »,
+ * sinon le plus haut seuil), ou `null` si ce n'est pas un vaisseau à station.
+ */
+export function stationText(oracleText: string, charges: number, hasPT: boolean): { lines: string[]; creatureAt?: number } | null {
+  const raw = oracleText.split("\n");
+  if (!raw.some((l) => /^Station\b/.test(l))) return null;
+  const lines: string[] = [];
+  let top = 0;
+  for (const line of raw) {
+    const m = /^(\d+)\+ \| (.+)$/.exec(line);
+    if (!m) {
+      lines.push(line);
+      continue;
+    }
+    const n = parseInt(m[1]!, 10);
+    top = Math.max(top, n);
+    if (charges >= n) lines.push(m[2]!);
+  }
+  const said = /It's an artifact creature at (\d+)\+/.exec(oracleText);
+  const creatureAt = said ? parseInt(said[1]!, 10) : hasPT && top > 0 ? top : undefined;
+  return { lines, ...(creatureAt !== undefined ? { creatureAt } : {}) };
 }
 
 export const NUMBER_WORDS: Record<string, number> = {

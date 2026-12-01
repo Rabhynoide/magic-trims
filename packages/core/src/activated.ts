@@ -58,6 +58,8 @@ export interface ActivationCost {
   removeCounter?: { kind: string; count: number };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
+  /** Station : engager une seule autre créature (sa force donne les marqueurs de charge). */
+  station?: boolean;
   /** « This ability costs {1} less to activate for each legendary creature you control » (Otawara). */
   reduction?: { amount: number; per: PermanentFilter };
 }
@@ -250,6 +252,20 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       costText: level[1]!,
       cost: { mana: level[1]!, tap: false, life: 0, sacrificeSelf: false },
       effects: { targets: [], effects: [{ type: "classLevel", level: parseInt(level[2]!, 10) }], unknown: [] },
+      zone: "battlefield",
+      sorcery: true,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+    };
+  }
+  // Station (vaisseaux) : « Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. »
+  if (/^Station$/i.test(line)) {
+    return {
+      text: line,
+      costText: line,
+      cost: { mana: "", tap: false, life: 0, sacrificeSelf: false, crew: 0, station: true },
+      effects: { targets: [], effects: [{ type: "station" }], unknown: [] },
       zone: "battlefield",
       sorcery: true,
       oncePerTurn: false,
