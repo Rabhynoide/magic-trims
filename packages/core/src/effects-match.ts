@@ -251,6 +251,7 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     const f = spec.graveyard;
     if (!f) return false;
     if (f.whose === "you" && card.ownerId !== casterId) return false;
+    if (f.whose === "opponent" && card.ownerId === casterId) return false;
     // « another » : pas la carte dont vient la capacité.
     if (f.another && sourceId && g.cards[sourceId]?.ability?.sourceId === card.instanceId) return false;
     const data = g.cardData[card.cardId];

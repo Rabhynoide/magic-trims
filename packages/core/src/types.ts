@@ -301,6 +301,8 @@ export interface CardInstance {
   exileIfLeaves?: boolean;
   /** Unearth (702.84a) : « If it would leave the battlefield, exile it instead of putting it anywhere else. » */
   exileIfLeavesBattlefield?: boolean;
+  /** « If that creature would die this turn, exile it instead. » (614.1a) : numéro du tour pour lequel le remplacement vaut. */
+  exileIfDiesTurn?: number;
   /** Cosmic Crucible : dernier tour où ce permanent a copié un sort (« Do this only once each turn »). */
   copiedTurn?: number;
   /** Tempête (702.40) : nombre de sorts lancés ce tour-ci avant celui-ci (tous les joueurs). */

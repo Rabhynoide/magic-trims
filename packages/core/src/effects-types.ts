@@ -71,8 +71,8 @@ export interface GraveyardFilter {
   /** Au moins un de ces types (vide : n'importe quelle carte). */
   types: string[];
   maxManaValue?: number;
-  /** « your graveyard » ou « a graveyard ». */
-  whose: "you" | "any";
+  /** « your graveyard », « a graveyard » ou « an opponent's graveyard » (Scavenging Ooze : carte appartenant à un adversaire). */
+  whose: "you" | "any" | "opponent";
   /** « another target creature card » : pas la source de la capacité. */
   another?: boolean;
   /** « target Elemental card » : un type de créature. */
@@ -92,7 +92,7 @@ export function graveyardLabel(f: GraveyardFilter): string {
   const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel", vehicle: "Véhicule" };
   const type = f.subtype ? ` ${f.subtype}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : "";
-  return `carte${f.legendary ? " légendaire" : ""}${type}${mv} ${f.whose === "you" ? "de ton cimetière" : "d'un cimetière"}`;
+  return `carte${f.legendary ? " légendaire" : ""}${type}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}`;
 }
 
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
@@ -104,7 +104,7 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   }
   // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
   const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent|vehicle";
-  const m = new RegExp(`^(another )?target (legendary )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power))? (?:from|in) (your|a) graveyard( that was put there from anywhere this turn)?$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -116,7 +116,7 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
     ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
     ...(m[6] ? { maxManaValueSelfPower: true } : {}),
     ...(m[8] ? { putThisTurn: true } : {}),
-    whose: m[7]!.toLowerCase() === "your" ? "you" : "any",
+    whose: m[7]!.toLowerCase() === "your" ? "you" : m[7]!.toLowerCase() === "a" ? "any" : "opponent",
     ...(m[1] ? { another: true } : {}),
     ...(m[2] ? { legendary: true } : {}),
     ...(permanent ? { permanent: m[3] ? "nonland" : "any" } : {}),
@@ -245,6 +245,8 @@ export type Quantity =
   | { stat: "power" | "toughness"; of: number | "self" | "event" }
   /** Skemfar Shadowsage : « the greatest number of creatures you control that have a creature type in common ». */
   | { commonType: true }
+  /** Groupe (700.8) : « the number of creatures in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien, chaque créature n'en remplissant qu'un). */
+  | { party: true }
   /** Nykthos : « your devotion to that color » (la couleur choisie en activant la capacité). */
   | { devotionToChosen: true }
   /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
@@ -495,7 +497,8 @@ type EffectBase =
   /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
   | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean }
   /** `unlessPay` : « unless its controller pays {3} » (Malevolent Hermit) : son contrôleur peut payer pour éviter la contre. */
-  | { type: "counter"; target: number; unlessPay?: string }
+  /** `instead` : « If that spell is countered this way, exile it instead of putting it into its owner's graveyard » (614), ou sur le dessus de la bibliothèque. */
+  | { type: "counter"; target: number; unlessPay?: string; instead?: "exile" | "libraryTop" }
   /** Retirer un sort de la pile sans le contrecarrer : « exile target spell » (Ashiok's Erasure), « return target spell to its owner's hand » (Take It Back). */
   | { type: "spellToZone"; target: number; to: "exile" | "hand" }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
@@ -592,7 +595,8 @@ type EffectBase =
   | { type: "returnSelfToBattlefield"; faceChoice: boolean; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean }
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
-  | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[] }
+  /** `x` : « ~ gets +1/+0 until end of turn for each creature you control », « ~ gets +X/+X …, where X is … » (quantité lue à la résolution). */
+  | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Havoc Eater : provoque une créature par adversaire, puis des marqueurs selon leur force totale. */
   | { type: "goad"; targets: number[]; countersFromPower?: boolean }
   /** Myriade : une copie engagée et attaquante pour chaque autre adversaire, exilée à la fin du combat. */
@@ -853,6 +857,8 @@ type EffectBase =
   | { type: "revealPerType"; count: number }
   /** Power Pack : « exile target … card from your graveyard chosen at random ». */
   | { type: "exileGraveyardCard"; target: number }
+  /** Lightning Helix-like : « If that creature would die this turn, exile it instead. » (remplacement 614, la cible de l'effet précédent). */
+  | { type: "exileIfDies"; target: number }
   /** Power Pack : « At the beginning of your next upkeep, you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent) ; `exileInstead` : « If that spell would be put into your graveyard, exile it instead ». */
   | { type: "delayedCastExiled"; target: number; exileInstead?: boolean }
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
@@ -864,7 +870,7 @@ type EffectBase =
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
   /** `finality` : avec un marqueur de finalité (s'il devait aller au cimetière, il est exilé à la place). */
   /** `libraryBottom` : Bow of Nylea, « on the bottom of your library in any order » (dans l'ordre des cibles choisies). */
-  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; /** Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter ». */ extraCounter?: { subtype: string; kind: string }; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean }
+  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; /** « …to the battlefield tapped » (Grave Betrayal…). */ tapped?: boolean; /** Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter ». */ extraCounter?: { subtype: string; kind: string }; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean }
   /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */
   /**
    * `types` : au moins un de ces types ou sous-types (« Forest or Island ») ; `basic` : terrain de base ;
@@ -878,7 +884,7 @@ type EffectBase =
    * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
    * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
    */
-  | { type: "search"; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean }
+  | { type: "search"; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[] }
   /** `ifLibrarySearched` : Finale of Devastation, « If you search your library this way, shuffle » (pas de mélange si la carte vient du cimetière). */
   | { type: "shuffle"; who?: Who; ifLibrarySearched?: boolean }
   /** « Target opponent reveals their hand. » */

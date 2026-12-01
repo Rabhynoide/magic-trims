@@ -452,11 +452,18 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${caster.name} exile ${plural(state.exiledThisWay.length, "carte")} du dessus de sa bibliothèque (valeur de mana totale ${total}).`);
       break;
     }
+    case "exileIfDies": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "battlefield") break;
+      c.exileIfDiesTurn = g.turn.number;
+      log(g, null, `${cardName(g, c)} sera exilé(e) au lieu de mourir ce tour-ci (${sourceName}).`);
+      break;
+    }
     case "exileGraveyardCard": {
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
       moveCardTo(g, c.instanceId, "exile", "top");
-      log(g, null, `${caster.name} exile ${cardName(g, c)} de son cimetière (${sourceName}).`);
+      log(g, null, `${caster.name} exile ${cardName(g, c)} du cimetière de ${g.players[c.ownerId]!.name} (${sourceName}).`);
       break;
     }
     case "exiledToHandUnlessCast": {

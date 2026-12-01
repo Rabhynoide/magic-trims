@@ -313,8 +313,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé ${effect.unlessPay}.`);
         break;
       }
-      moveCardTo(g, c.instanceId, "graveyard", "top");
-      log(g, null, `${name} est contré(e).`);
+      // 614 : « exile it instead » / « put it on top of its owner's library instead ».
+      moveCardTo(g, c.instanceId, effect.instead === "exile" ? "exile" : effect.instead === "libraryTop" ? "library" : "graveyard", "top");
+      log(g, null, `${name} est contré(e)${effect.instead === "exile" ? " et exilé(e)" : effect.instead === "libraryTop" ? " et remis(e) sur le dessus de sa bibliothèque" : ""}.`);
       break;
     }
     case "changeTargets": {

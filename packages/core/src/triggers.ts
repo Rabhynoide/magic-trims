@@ -12,7 +12,7 @@
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
-import { cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
+import { cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
@@ -69,7 +69,8 @@ export type TriggerEvent =
   /** Grafted Exoskeleton : un Équipement (ou une Aura) se détache du permanent `hostId` ; `dataId`, `faceIndex` : pour regarder en arrière s'il a quitté le champ de bataille (603.10a). */
   | { type: "unattached"; cardId: CardInstanceId; hostId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }
   /** `spell` : ce qu'on sait du sort (couleurs, valeur de mana, d'où il est lancé). */
-  | { type: "cast"; playerId: PlayerId; cardId: CardInstanceId; typeLine: string; spell?: CastRecord }
+  /** `copied` : la copie d'un sort (707.10) n'est pas lancée : seuls « cast or copy » (Magecraft) la voient. */
+  | { type: "cast"; playerId: PlayerId; cardId: CardInstanceId; typeLine: string; spell?: CastRecord; copied?: boolean }
   | { type: "attacks"; cardId: CardInstanceId }
   /** Les attaquants sont déclarés (« whenever you attack », « an opponent attacks you with two or more creatures ») : `attackers` → joueur attaqué. */
   | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId> }
@@ -213,14 +214,14 @@ export type TriggerCondition =
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
-  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean } & CastFilter)
+  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean } & CastFilter)
   /**
    * « Whenever ~ attacks », « … blocks », « … attacks or blocks ». `defender` : le joueur attaqué
    * (« attacks you », « attacks one of your opponents », « attacks the monarch ») ; `attached` : « equipped creature attacks » ;
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean } }
+  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean } }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked"; /** She-Hulk : « a Hero you control becomes blocked » (une autre créature que la source). */ whose?: Whose; subtype?: string }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -487,7 +488,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
+  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -670,6 +671,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you cast ~$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true };
   // Ancestral Communion : « When you cast this spell while you control your commander ».
   if (/^you cast ~ while you control your commander$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, whileCommander: true };
+  // Magecraft (Archmage Emeritus…) : « you cast or copy an instant or sorcery spell ».
+  if ((m = /^you cast or copy (.+)$/i.exec(t))) {
+    const filter = parseCastFilter(m[1]!);
+    if (filter) return { on: "cast", whose: "you", orCopy: true, ...filter };
+  }
   if ((m = /^(you|an opponent|a player) casts? (.+)$/i.exec(t))) {
     const filter = parseCastFilter(m[2]!);
     if (filter) return { on: "cast", whose: whose(m[1]!)!, ...filter };
@@ -687,6 +693,16 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^a creature you control attacks alone$/i.test(t)) return { on: "attack", whose: "you", alone: true };
   // Flanking (702.25) : « ~ becomes blocked by a creature without flanking ».
   if ((m = /^~ becomes blocked by a creature without (flanking)$/i.exec(t))) return { on: "becomesBlockedBy", withoutKeyword: m[1]!.toLowerCase() };
+  if (/^~ attacks alone$/i.test(t)) return { on: "combat", attacks: true, blocks: false, alone: true };
+  // Battalion (Boros Elite…) : « ~ and at least two other creatures attack ».
+  if ((m = /^~ and at least (one|two|three|four|five) other creatures attack$/i.exec(t))) {
+    return { on: "combat", attacks: true, blocks: false, withOthers: NUMBER_WORDS[m[1]!.toLowerCase()]! };
+  }
+  // « ~ blocks a creature with flying » (Welkin Tern…).
+  if ((m = /^~ blocks an? (?:creature|(flying|first strike|trample|haste|menace|vigilance|deathtouch|lifelink|reach|shadow|fear|intimidate|horsemanship) creature)(?: with (flying|first strike|trample|haste|menace|vigilance|deathtouch|lifelink|reach|shadow|fear|intimidate|horsemanship))?$/i.exec(t))) {
+    const kw = (m[1] ?? m[2])?.toLowerCase();
+    return { on: "combat", attacks: false, blocks: true, ...(kw ? { blocksKeyword: kw } : {}) };
+  }
   if ((m = /^~ (attacks|blocks|attacks or blocks)$/i.exec(t))) {
     const what = m[1]!.toLowerCase();
     return { on: "combat", attacks: what.includes("attacks"), blocks: what.includes("blocks") };
@@ -1018,7 +1034,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Smuggler's Copter : « you may draw a card. If you do, discard a card. » (filtrer : piocher puis défausser, au choix).
   if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
   const may = /^you may (.+)$/i.exec(text);
-  if (may) return { effects: parseSpellEffects(cap(may[1]!), "~"), optional: true };
+  // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
+  if (may) return { effects: parseSpellEffects(/^(?:gain|lose) /i.test(may[1]!) ? `You ${may[1]!}` : cap(may[1]!), "~"), optional: true };
   // Ingenious Smith, T'Chaka : le « may » est porté par l'effet lui-même (prise facultative parmi les cartes du dessus).
   if (/^(?:look at|reveal|mill) /i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");
@@ -1403,6 +1420,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, heroTurn: { attacked: heroTurn[1]!, entered: heroTurn[2]! } };
         body = heroTurn[3]!;
       }
+      // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
+      const stateIf = /^if ((?:there (?:are|is) |you(?:'ve| have) (?:gained|cast|drawn|the city's|completed)|you're |you have (?!\d+ or more life)|an? creature died).+?), (.+)$/i.exec(body);
+      const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
+      if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
+        ifState = { ...ifState, condition: stateCond };
+        body = stateIf[2]!;
+      }
       // Captain Marvel, Apex Avenger : « if it's not a Kree, … ».
       const notKind = /^if it's not an? ([A-Z][a-z]+), (.+)$/.exec(body);
       if (notKind && condition?.on === "countersPut") {
@@ -1681,6 +1705,7 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cast": {
       if (c.on !== "cast" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
+      if (event.copied && !c.orCopy) return false;
       if (c.whileCommander && !controlsOwnCommander(g, source.controllerId)) return false;
       if (c.self) return event.cardId === source.instanceId;
       const spell: CastRecord = event.spell ?? { cardId: event.cardId, typeLine: event.typeLine, colors: [], manaValue: 0, fromHand: true, hasX: false };
@@ -1730,6 +1755,14 @@ export function conditionMatches(
       if (c.keyword) {
         const attacker = g.cards[event.cardId];
         if (!attacker || !hasKeyword(g, attacker, c.keyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
+      }
+      if (c.alone && Object.keys(g.combat?.attackers ?? {}).length !== 1) return false;
+      if (c.withOthers !== undefined) {
+        if (event.cardId !== source.instanceId || Object.keys(g.combat?.attackers ?? {}).length < c.withOthers + 1) return false;
+      }
+      if (c.blocksKeyword) {
+        const blocked = g.cards[g.combat?.blockers[event.cardId] ?? ""];
+        if (!blocked || !hasKeyword(g, blocked, c.blocksKeyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
       }
       if (c.saddled && !(event.cardId === source.instanceId && g.cards[source.instanceId]?.saddled)) return false;
       if (c.withGreaterPower) {
@@ -1949,6 +1982,10 @@ function NUMBER_WORDS_AND_DIGITS(word: string): number | undefined {
 export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId): boolean {
   if (!ifState) return true;
   if (ifState.maxSpeed && (g.players[controllerId]?.speed ?? 0) < 4) return false;
+  if (ifState.condition) {
+    const src = g.cards[sourceId];
+    if (!src || !staticConditionHolds(g, ifState.condition, src)) return false;
+  }
   if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
   if (ifState.evolve) {
     const src = g.cards[sourceId];

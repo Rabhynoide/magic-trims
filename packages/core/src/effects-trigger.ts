@@ -195,12 +195,22 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       return Array.from({ length: n }, () => ({ type: "fromGraveyard" as const, target: target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, distinct: true }), to: "hand" as const }));
     }
   }
+  // Scavenging Ooze, Relic of Progenitus : « Exile target card from a graveyard. », « Exile up to one target card from an opponent's graveyard. »
+  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card) from (a|an opponent's|your) graveyard$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`${m[2]!} from ${m[3]!} graveyard`);
+    if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
+  }
+  // Soul-Guide Lantern, Tormod's Crypt : « Put target card from a graveyard on the bottom of its owner's library. »
+  if ((m = /^put (target (?:[a-z-]+ )*?card) from (a|your) graveyard on the bottom of (?:its owner's|your) library$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`${m[1]!} from ${m[2]!} graveyard`);
+    if (filter) return [{ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to: "libraryBottom" }];
+  }
   // Shuri's Fabricator : « … to the battlefield with a finality counter on it ».
-  if ((m = /^(?:return|put) (.+? from (?:your|a) graveyard) (?:to|onto|on top of) (the battlefield|your hand|your library)(?: under your control)?( with a finality counter on it)?$/i.exec(s))) {
+  if ((m = /^(?:return|put) (.+? from (?:your|a) graveyard) (?:to|onto|on top of) (the battlefield|your hand|your library)( tapped)?(?: under your control)?( with a finality counter on it)?$/i.exec(s))) {
     const filter = parseGraveyardTarget(m[1]!);
     const to = /hand/i.test(m[2]!) ? "hand" : /library/i.test(m[2]!) ? "libraryTop" : "battlefield";
-    if (filter && (!m[3] || to === "battlefield")) {
-      return [{ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to, ...(m[3] ? { finality: true } : {}) }];
+    if (filter && ((!m[3] && !m[4]) || to === "battlefield")) {
+      return [{ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to, ...(m[3] ? { tapped: true } : {}), ...(m[4] ? { finality: true } : {}) }];
     }
   }
   if ((m = /^(?:you )?draw that many cards$/i.exec(s))) return [{ type: "draw", who: "you", count: "event" }];
@@ -449,7 +459,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
   if (/^cast ~ by paying its madness cost$/i.test(s)) return [{ type: "madnessCast" }];
   if (/^(?:you may )?cast ~ by paying its miracle cost$/i.test(s)) return [{ type: "miracleCast" }];
-  if ((m = /^return ~ from your graveyard to the battlefield( face up or face down)?$/i.exec(s))) return [{ type: "returnSelfToBattlefield", faceChoice: !!m[1] }];
+  if ((m = /^return ~ from your graveyard to the battlefield( tapped)?( face up or face down)?$/i.exec(s))) return [{ type: "returnSelfToBattlefield", faceChoice: !!m[2], ...(m[1] ? { tapped: true } : {}) }];
   // Jocasta : « return it to the battlefield tapped and attacking » (de son cimetière, la source étant déjà dans le texte du déclencheur).
   if (/^return (?:~|it) to the battlefield tapped and attacking$/i.test(s)) return [{ type: "returnSelfToBattlefield", faceChoice: false, tapped: true, attacking: true }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {

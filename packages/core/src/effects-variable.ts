@@ -15,6 +15,8 @@ export function countOf(text: string): Amount | null {
   if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
   // Multikicker : « for each time it was kicked ».
   if (/^time (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
+  // Groupe (700.8) : « for each creature in your party ».
+  if (/^creatures? in your party$/i.test(t)) return { q: { party: true } };
   const onBattlefield = /^(.+?) on the battlefield$/i.exec(t);
   const filter = parsePermanentFilter(onBattlefield ? onBattlefield[1]! : t);
   if (!filter) return null;
@@ -38,6 +40,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
   if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
+  if (/^the number of creatures in your party$/i.test(t)) return { q: { party: true } };
   if (/^cards? you've drawn this turn$/i.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
   if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };

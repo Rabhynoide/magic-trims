@@ -100,6 +100,25 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
         if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? source.sacrificedStats)?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
+        if ("party" in q) {
+          // 700.8 : un Clerc, un Voleur, un Guerrier, un Magicien au plus, chaque créature ne remplissant qu'un rôle (couplage maximal).
+          const roles = ["Cleric", "Rogue", "Warrior", "Wizard"];
+          const mine = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c));
+          const owner: Record<string, CardInstanceId> = {};
+          const place = (c: CardInstance, seen: Set<string>): boolean => {
+            for (const r of roles) {
+              if (seen.has(r) || !hasCreatureType(g, c, r)) continue;
+              seen.add(r);
+              const held = owner[r];
+              if (!held || place(g.cards[held]!, seen)) {
+                owner[r] = c.instanceId;
+                return true;
+              }
+            }
+            return false;
+          };
+          return mine.filter((c) => place(c, new Set())).length;
+        }
         if ("opponentsFewerCreatures" in q) {
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;

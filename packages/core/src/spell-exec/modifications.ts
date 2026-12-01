@@ -177,10 +177,14 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!pumped || pumped.zone !== "battlefield") break;
       const boost = pumped.ptBoost ?? { power: 0, toughness: 0 };
-      pumped.ptBoost = { power: boost.power + effect.power, toughness: boost.toughness + effect.toughness };
+      // « for each … », « where X is … » : la quantité est lue à la résolution.
+      const xv = effect.type === "pumpSelf" && effect.x ? amountOf(effect.x.amount) : 0;
+      const dPower = effect.power + (effect.type === "pumpSelf" && effect.x?.power ? xv : 0);
+      const dToughness = effect.toughness + (effect.type === "pumpSelf" && effect.x?.toughness ? xv : 0);
+      pumped.ptBoost = { power: boost.power + dPower, toughness: boost.toughness + dToughness };
       if (effect.keywords?.length) grantKeywords(g, pumped, effect.keywords);
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-      const parts = [...(effect.power || effect.toughness ? [`${sign(effect.power)}/${sign(effect.toughness)}`] : []), ...(effect.keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
+      const parts = [...(dPower || dToughness ? [`${sign(dPower)}/${sign(dToughness)}`] : []), ...(effect.keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
       log(g, null, `${cardName(g, pumped)} gagne ${parts.join(" et ")} jusqu'à la fin du tour.`);
       break;
     }
