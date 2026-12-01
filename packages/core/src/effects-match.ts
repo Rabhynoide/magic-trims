@@ -2,7 +2,7 @@
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
 import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
 import { parseCopyExcept } from "./effects-helpers.js";
-import { type Amount, type PermanentFilter, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
+import { type Amount, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
 import { cardTypeLine, grantedTo, installFilterHooks, isCreatureSubtype, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
@@ -330,10 +330,17 @@ export function resolveAmount(
     lostThisTurn?: number;
     count?: (filter: PermanentFilter, all: boolean) => number;
     quantity?: (q: Quantity) => number;
+    /** Quantité propre à un joueur (« for each creature they control ») : évaluée pour le joueur touché. */
+    perPlayer?: (c: PlayerCount) => number;
   } = {},
 ): number {
   if (typeof a === "object") {
-    const v = "q" in a ? (context.quantity?.(a.q) ?? 0) * (a.times ?? 1) + (a.plus ?? 0) : (context.count?.(a.perPermanent, !!a.all) ?? 0) * (a.times ?? 1);
+    const v =
+      "q" in a
+        ? (context.quantity?.(a.q) ?? 0) * (a.times ?? 1) + (a.plus ?? 0)
+        : "perPlayer" in a
+          ? (context.perPlayer?.(a.perPlayer) ?? 0) * (a.times ?? 1)
+          : (context.count?.(a.perPermanent, !!a.all) ?? 0) * (a.times ?? 1);
     return a.negative ? -v : v;
   }
   if (a === "dealt") return context.dealt ?? 0;

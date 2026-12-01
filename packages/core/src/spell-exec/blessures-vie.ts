@@ -108,7 +108,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       // « the life they state.lost this turn » : relevé pour chacun avant d'appliquer les pertes.
       const amounts = whoOf(effect.who).map((p) => ({
         p,
-        n: effect.amount === "-lostThisTurn" ? -(p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0) : amountOf(effect.amount),
+        n: effect.amount === "-lostThisTurn" ? -(p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0) : amountOf(effect.amount, p),
       }));
       for (const { p, n } of amounts) {
         // « that much » / « the life state.lost this way » : la perte réelle (doublée par Bloodletter, nulle si les PV sont bloqués).

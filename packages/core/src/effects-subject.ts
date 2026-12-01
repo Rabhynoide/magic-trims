@@ -19,6 +19,26 @@ const SUBJECT = "(you|each opponent|each other player|your opponents|each player
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
 const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
 
+/**
+ * Quantité propre à chaque joueur touché : « creature they control », « cards in their hand », « creature card in their graveyard »
+ * (après « the number of » ou « for each »). Évaluée séparément pour chaque joueur à la résolution (`Amount.perPlayer`).
+ */
+function perPlayerCount(text: string): Amount | null {
+  const t = text.trim().replace(/^the number of /i, "");
+  let m: RegExpExecArray | null;
+  if ((m = /^(.+?) (?:they|that player) controls?$/i.exec(t)) && !/\b(?:you|opponents?|attacking|blocking)\b|\bthat\b/i.test(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!);
+    return filter && !filter.controller ? { perPlayer: { permanents: filter } } : null;
+  }
+  if ((m = /^(?:(.+?) )?cards? in (?:their|that player's) (hand|graveyard|library)$/i.exec(t))) {
+    const zone = m[2]!.toLowerCase() as "hand" | "graveyard" | "library";
+    if (!m[1]) return { perPlayer: { cards: zone } };
+    const types = m[1]!.toLowerCase().replace(/^(?:a |an )/, "").split(/,? (?:or|and\/or) |, /).map((w) => w.replace(/s$/, ""));
+    return types.every((w) => /^(?:creature|land|artifact|enchantment|instant|sorcery|planeswalker|battle|nonland|noncreature)$/.test(w)) ? { perPlayer: { cards: zone, types } } : null;
+  }
+  return null;
+}
+
 /** « each player » → `"all"`… ; la cible (« target player ») n'est créée qu'au moment de l'appel (elle modifie la liste des cibles). */
 function resolveSubject(word: string, target: (spec: TargetSpec) => number, lastTarget: () => number, lastPlayer: () => number): Who | null {
   switch (word.toLowerCase()) {
@@ -48,13 +68,14 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
 /** Le verbe et sa quantité, pour un sujet déjà lu (`who` n'est appelé qu'une fois la phrase reconnue). */
 function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subject: string): Effect[] | null {
   let m: RegExpExecArray | null;
-  const rel = !PER_PLAYER.test(rest);
-  const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? null : quantityOf(text, lastTarget()));
+  // Un décompte « they control / in their hand » est propre à chaque joueur touché (`perPlayer`) ; les autres restent ceux du lanceur.
+  const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : quantityOf(text, lastTarget()));
+  const each = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : countOf(text));
   // Piocher (121) : « draws four cards », « draws cards equal to … », « draws X cards, where X is … », « draws a card for each … ».
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!) }];
   if ((m = /^draws? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "draw", who: who(), count: q(m[1]!)! }];
   if ((m = /^draws? X cards?, where X is (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "draw", who: who(), count: q(m[1]!)! }];
-  if ((m = /^draws? a card for each (.+)$/i.exec(rest)) && rel && countOf(m[1]!)) return [{ type: "draw", who: who(), count: countOf(m[1]!)! }];
+  if ((m = /^draws? a card for each (.+)$/i.exec(rest)) && each(m[1]!)) return [{ type: "draw", who: who(), count: each(m[1]!)! }];
   // Gagner / perdre des points de vie (119) : « gains 3 life », « loses X life », « gains life equal to … », « loses 2 life for each … ».
   if ((m = new RegExp(`^(gains?|loses?) ${NUM} life$`, "i").exec(rest))) {
     const n: Amount = amount(m[2]!);
@@ -68,9 +89,9 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const amt = /^lose/i.test(m[1]!) ? negate(q(m[2]!)!) : q(m[2]!)!;
     return amt ? [{ type: "life", who: who(), amount: amt }] : null;
   }
-  if ((m = new RegExp(`^(gains?|loses?) ${NUM} life for each (.+)$`, "i").exec(rest)) && rel) {
+  if ((m = new RegExp(`^(gains?|loses?) ${NUM} life for each (.+)$`, "i").exec(rest))) {
     const n = amount(m[2]!);
-    const c = countOf(m[3]!);
+    const c = each(m[3]!);
     if (typeof n === "number" && c && typeof c === "object") return [{ type: "life", who: who(), amount: { ...c, times: n, ...(/^lose/i.test(m[1]!) ? { negative: true } : {}) } }];
     return null;
   }
@@ -101,8 +122,13 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?)$`, "i").exec(rest)) && !/ (?:with|that|for each|equal)\b/i.test(m[3]!) && parseToken(m[3]!)) {
     return [{ type: "token", count: amount(m[1]!), token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
   }
+  // Jetons en nombre propre à chaque joueur (Waiting in the Weeds) : « creates a 1/1 green Cat creature token for each untapped Forest they control ».
+  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?) for each (.+)$`, "i").exec(rest)) && PER_PLAYER.test(m[4]!) && !/ (?:with|that|equal)\b/i.test(m[3]!) && parseToken(m[3]!) && typeof amount(m[1]!) === "number") {
+    const c = perPlayerCount(m[4]!);
+    if (c && typeof c === "object") return [{ type: "token", count: { ...c, times: amount(m[1]!) as number }, token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
+  }
   // Sacrifier (701.21) : chaque joueur concerné choisit ses permanents, dans l'ordre du tour (pas de cible : voir sacrificeOrder).
-  if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player)$/i.test(subject)) {
+  if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[2]!.replace(/^creatures$/i, "creature"));
     const count = amount(m[1]!);
     if (filter && typeof count === "number") return [{ type: "sacrificeMany", who: who(), count, filter: { ...filter, controller: "you" } }];

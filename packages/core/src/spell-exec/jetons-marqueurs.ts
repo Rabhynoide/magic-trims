@@ -36,8 +36,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "namedToken": {
-      const n = amountOf(effect.count);
-      for (const owner of effect.who ? whoOf(effect.who) : [caster]) createNamedTokens(g, owner, effect.name, n, effect.tapped);
+      // Les quantités sont lues pour tous les joueurs avant de créer le moindre jeton.
+      for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) createNamedTokens(g, owner, effect.name, n, effect.tapped);
       break;
     }
     case "shieldCounter": {
@@ -153,12 +153,15 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "token":
-      makeTokens(effect.token, effect.who ? whoOf(effect.who) : effect.forOpponents ? opponentsOf(g, caster.id) : [caster], amountOf(effect.count), effect.tapped, {
-        ...(effect.attacking ? { attacking: true } : {}),
-        ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
-        ...(effect.hasteEOT ? { hasteEOT: true } : {}),
-        ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
-      });
+      // Quantité propre à chaque joueur (Waiting in the Weeds) : un jeton par joueur, autant de fois que lui-même en compte.
+      for (const { owner, n } of (effect.who ? whoOf(effect.who) : effect.forOpponents ? opponentsOf(g, caster.id) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
+        makeTokens(effect.token, [owner], n, effect.tapped, {
+          ...(effect.attacking ? { attacking: true } : {}),
+          ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
+          ...(effect.hasteEOT ? { hasteEOT: true } : {}),
+          ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
+        });
+      }
       break;
     case "connive": {
       // 701.50a : la défausse choisie ; un non-terrain donne un marqueur +1/+1 à la créature (si elle est encore là).

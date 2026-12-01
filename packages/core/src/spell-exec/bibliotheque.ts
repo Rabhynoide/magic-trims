@@ -14,7 +14,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
   const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
-      for (const p of whoOf(effect.who)) drawCards(g, p, amountOf(effect.count));
+      for (const { p, n } of whoOf(effect.who).map((p) => ({ p, n: amountOf(effect.count, p) }))) drawCards(g, p, n);
       break;
     case "graveyardToBottom":
       for (const p of whoOf(effect.who)) {
@@ -332,7 +332,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "mill":
       for (const p of whoOf(effect.who)) {
-        const n = effect.count === "theirHand" ? p.zones.hand.length : amountOf(effect.count);
+        const n = effect.count === "theirHand" ? p.zones.hand.length : amountOf(effect.count, p);
         let milled = 0;
         for (let i = 0; i < n && p.zones.library.length > 0; i++) {
           moveCardTo(g, p.zones.library[0]!, "graveyard", "top");

@@ -3704,7 +3704,13 @@ export const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
 export const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
 
 /** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
-export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined): { player: PlayerState; seat: number }[] {
+export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined, targets: Target[] = [], legal: boolean[] = []): { player: PlayerState; seat: number }[] {
+  // Diabolic Edict : « target player sacrifices a creature of their choice » : le joueur ciblé (encore légal à la résolution) choisit.
+  if (typeof who === "object") {
+    const t = "target" in who && legal[who.target] ? targets[who.target] : undefined;
+    const p = t?.kind === "player" ? g.players[t.id] : undefined;
+    return p && !p.hasConceded ? [{ player: p, seat: 0 }] : [];
+  }
   if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [{ player: eventPlayer, seat: 0 }] : [];
   if (who === "defending") {
     const d = attackDefender(g, undefined, caster.id);
@@ -4488,7 +4494,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     // Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné choisit ses sacrifices, dans l'ordre du tour.
     if (effect.type === "sacrificeMany") {
       const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
-      for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer)) {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal)) {
         const key = sacrificeKey(index, seat);
         if (card.choices?.[key]) continue;
         const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
