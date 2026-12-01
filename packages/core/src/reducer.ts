@@ -3897,7 +3897,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const separator = effect.separator === "opponent" ? opp : controller;
       const chooser = effect.separator === "opponent" ? controller : opp;
       if (!card.choices?.[pileSplitKey(index)]) {
-        card.cardChoice = { index: pileSplitKey(index), options: top, min: 0, max: top.length, label: "Sépare les cartes révélées en deux tas : choisis celles du premier tas (les autres forment le second)", playerId: separator.id };
+        card.cardChoice = { index: pileSplitKey(index), options: top, min: 0, max: top.length, label: "Sépare les cartes révélées en deux tas : choisis celles du premier tas (les autres forment le second)", playerId: separator.id, kind: "pilesSplit" };
         return true;
       }
       const first = top.filter((id) => card.choices![pileSplitKey(index)]!.includes(id));
@@ -3912,6 +3912,8 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
           label: effect.separator === "opponent" ? "Choisis le tas à mettre dans ta main" : `Choisis le tas que ${controller.name} met dans sa main`,
           playerId: chooser.id,
           shown: top,
+          kind: "pilesPick",
+          piles: [first, second],
         };
         return true;
       }
@@ -3933,7 +3935,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.choices = { ...(card.choices ?? {}), [index]: options.map((o) => `${WORD_OPTION}${o}`) };
         continue;
       }
-      card.cardChoice = { index, options: options.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: controller.dungeon && !atBottomRoom(controller) ? `Choisis la salle suivante de ${controller.dungeon.name}` : "Choisis le donjon où entrer" };
+      card.cardChoice = { index, options: options.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: controller.dungeon && !atBottomRoom(controller) ? `Choisis la salle suivante de ${controller.dungeon.name}` : "Choisis le donjon où entrer", kind: "venture" };
       return true;
     }
     // L'Anneau (701.54a) : le joueur choisit une créature qu'il contrôle comme porteur (il peut garder le même).
@@ -3981,7 +3983,12 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       for (const [seat, p] of votersFrom(g, controller.id).entries()) {
         const key = voteKey(index, seat);
         if (card.choices?.[key]) continue;
-        card.cardChoice = { index: key, options: effect.options.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: `${p.name}, vote : ${effect.options.join(" ou ")}`, playerId: p.id };
+        // Les votes déjà exprimés sont publics (701.38) : l'interface en montre le décompte.
+        const votes = votersFrom(g, controller.id).flatMap((v, s) => {
+          const said = card.choices?.[voteKey(index, s)]?.[0]?.slice(WORD_OPTION.length);
+          return said ? [{ name: v.name, option: said }] : [];
+        });
+        card.cardChoice = { index: key, options: effect.options.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: `${p.name}, vote : ${effect.options.join(" ou ")}`, playerId: p.id, kind: "vote", votes };
         return true;
       }
       card.choices = { ...(card.choices ?? {}), [index]: [] };

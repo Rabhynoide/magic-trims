@@ -38,3 +38,5 @@ export * from "./protocol.js";
 export * from "./client.js";
 export * from "./central.js";
 export * from "./history.js";
+export * from "./dungeons.js";
+export * from "./table-events.js";

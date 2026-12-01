@@ -31,13 +31,17 @@ export function Card(props: {
   const counters = Object.entries(card.counters);
   const id = card.instanceId;
   const stackTargets = useStackTargets();
-  const { targeting } = useUi();
+  const { targeting, boardPick } = useUi();
+  // Choix de permanents sur la table : la carte devient cliquable sans que chaque endroit qui l'affiche s'en occupe.
+  const pickable = Boolean(id && boardPick?.ids.includes(id));
+  const selected = pickable ? boardPick!.picked.includes(id!) : props.selected;
+  const onSelect = pickable ? () => ui.togglePick(id!) : props.onSelect;
   const stackTargeted = Boolean(id && stackTargets.cards.has(id));
   // Contour lumineux : le moteur accepterait de jouer ou d'activer cette carte maintenant (jamais pendant un choix de cibles ou de cartes).
-  const playable = Boolean(id && !props.onSelect && !targeting && playableIds(view).has(id));
+  const playable = Boolean(id && !onSelect && !targeting && playableIds(view).has(id));
   return (
     <div
-      className={`card card-${props.size ?? "small"} ${playable ? "playable" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${props.onSelect ? "selectable" : ""} ${props.selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""}`}
+      className={`card card-${props.size ?? "small"} ${playable ? "playable" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""}`}
       draggable={Boolean(props.draggable && id)}
       onDragStart={(e) => {
         if (!id) return;
@@ -52,7 +56,7 @@ export function Card(props: {
         props.onMenu(e);
       }}
       onClick={(e) => {
-        if (props.onSelect && e.button === 0) return props.onSelect();
+        if (onSelect && e.button === 0) return onSelect();
         if (props.onMenu && e.button === 0 && e.altKey) props.onMenu(e);
       }}
       onDoubleClick={props.onDoubleClick}
