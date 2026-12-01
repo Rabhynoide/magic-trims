@@ -1,13 +1,10 @@
 /** Petits lecteurs partagés : jetons, copies, surcharge, escalade. */
+import { counterKey } from "./counters.js";
 import { COLORS, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import type { CopyExcept, PermanentFilter, SpellEffects, TargetSpec, TokenSpec } from "./effects-types.js";
 
-/** Nom d'un type de marqueur, comme l'affiche la table (« charge », « âge »…). */
-const COUNTER_KINDS: Record<string, string> = { age: "âge", lore: "savoir", loyalty: "loyauté", charge: "charge", time: "temps", oil: "huile", stun: "étourdissement" };
-
-export function counterKind(word: string): string {
-  return COUNTER_KINDS[word.toLowerCase()] ?? word.toLowerCase();
-}
+/** Clé du marqueur nommé dans un texte Oracle (voir counters.ts) ; garde son ancien nom pour les lecteurs de motifs. */
+export const counterKind = counterKey;
 
 /**
  * Ce que touchent des blessures de zone : « creature without flying and each player », « other creature », « creature and planeswalker

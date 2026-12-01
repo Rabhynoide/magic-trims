@@ -83,8 +83,8 @@ describe("Actions d'état", () => {
     let g = newTestGame(2);
     let pw: string;
     [g, pw] = put(g, "p1", fakeCard("Walker", { typeLine: "Legendary Planeswalker — Test", loyalty: "3" }));
-    expect(g.cards[pw]!.counters["loyauté"]).toBe(3);
-    g = act(g, "p1", { type: "adjustCardCounter", cardId: pw, kind: "loyauté", delta: -3 });
+    expect(g.cards[pw]!.counters["loyalty"]).toBe(3);
+    g = act(g, "p1", { type: "adjustCardCounter", cardId: pw, kind: "loyalty", delta: -3 });
     expect(g.cards[pw]!.zone).toBe("graveyard");
   });
 

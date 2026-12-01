@@ -1,4 +1,5 @@
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
+import { counterKey, counterLabel } from "./counters.js";
 import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
@@ -342,7 +343,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       assertCanHandle(g, actor, card);
       if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents s'engagent.");
       if (tapped) tapCard(g, card);
-      else untap(g, card);
+      else untap(g, card, { ignoreStun: true });
       names.push(cardName(g, card));
     }
     log(g, actor.id, `${actor.name} ${tapped ? "engage" : "dégage"} ${names.join(", ")}.`);
@@ -1194,7 +1195,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   },
 
   untapAll(g, actor) {
-    for (const id of actor.zones.battlefield) untap(g, g.cards[id]!);
+    for (const id of actor.zones.battlefield) untap(g, g.cards[id]!, { ignoreStun: true });
     log(g, actor.id, `${actor.name} dégage ses permanents.`);
   },
 
@@ -1221,14 +1222,16 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} transforme ${before} en ${cardName(g, card)}.`);
   },
 
-  adjustCardCounter(g, actor, { cardId, kind, delta }) {
+  adjustCardCounter(g, actor, { cardId, kind: typed, delta }) {
     const card = getCard(g, cardId);
     assertCanHandle(g, actor, card);
-    if (!kind.trim()) throw new ActionError("Type de marqueur vide.");
+    if (!typed.trim()) throw new ActionError("Type de marqueur vide.");
+    // Un nom saisi en français ou en anglais (« étourdissement », « stun ») désigne le même marqueur (counters.ts).
+    const kind = counterKey(typed);
     const value = Math.max(0, (card.counters[kind] ?? 0) + delta);
     if (value === 0) delete card.counters[kind];
     else card.counters[kind] = value;
-    log(g, actor.id, `${actor.name} ${delta >= 0 ? "ajoute" : "retire"} ${plural(Math.abs(delta), `marqueur ${kind}`)} ${delta >= 0 ? "sur" : "de"} ${cardName(g, card)}.`);
+    log(g, actor.id, `${actor.name} ${delta >= 0 ? "ajoute" : "retire"} ${plural(Math.abs(delta), `marqueur ${counterLabel(kind)}`)} ${delta >= 0 ? "sur" : "de"} ${cardName(g, card)}.`);
   },
 
   attach(g, actor, { cardId, targetId }) {
@@ -1420,7 +1423,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // « … unless that player pays {1} » : payer empêche l'effet.
     if (ability.decider !== undefined || (trigger?.unless && ability.unlessPaid === undefined)) {
       const u = trigger!.unless!;
-      const age = u.perAge ? Math.max(1, g.cards[ability.sourceId]?.counters["âge"] ?? 1) : 1;
+      const age = u.perAge ? Math.max(1, g.cards[ability.sourceId]?.counters["age"] ?? 1) : 1;
       if (accept) {
         if (u.discard) {
           const chosen = choice ? g.cards[choice] : undefined;
@@ -2032,7 +2035,7 @@ export function moveCardTo(
     const data = g.cardData[card.cardId];
     const loyalty = parseInt(data?.faces?.[card.faceIndex]?.loyalty ?? data?.loyalty ?? "", 10);
     if (!card.faceDown && Number.isFinite(loyalty) && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
-      card.counters["loyauté"] = loyalty;
+      card.counters["loyalty"] = loyalty;
       card.hasLoyalty = true;
     }
     // Une bataille arrive avec ses marqueurs de défense ; son contrôleur lui donne pour protecteur l'adversaire suivant dans l'ordre du tour.
@@ -2052,7 +2055,7 @@ export function moveCardTo(
     // Une saga arrive avec un marqueur de savoir (ou au chapitre choisi avec la lecture anticipée).
     if (!card.faceDown && g.settings.enforceRules && sagaChapters(data, card.faceIndex) > 0) {
       const start = card.chapter ?? 1;
-      if (!countersForbiddenOn(g, card)) card.counters["savoir"] = start;
+      if (!countersForbiddenOn(g, card)) card.counters["lore"] = start;
       emit(g, { type: "lore", cardId: card.instanceId, from: start - 1, to: start });
     }
     delete card.chapter;
@@ -2964,7 +2967,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
   if (trigger?.unless && ability.unlessPaid === undefined) {
     const source = g.cards[ability.sourceId];
     if (trigger.unless.perAge && !ability.aged && source?.zone === "battlefield") {
-      addCounters(g, source, "âge", 1);
+      addCounters(g, source, "age", 1);
       ability.aged = true;
     }
     const payerId = trigger.unless.payer === "event" ? ability.eventPlayerId : card.controllerId;
@@ -3285,7 +3288,7 @@ export function dealDamage(g: GameState, sourceName: string, t: Target, raw: num
   }
   const card = g.cards[t.id];
   if (!card || card.zone !== "battlefield") return 0;
-  if (card.hasLoyalty) card.counters["loyauté"] = Math.max(0, (card.counters["loyauté"] ?? 0) - amount);
+  if (card.hasLoyalty) card.counters["loyalty"] = Math.max(0, (card.counters["loyalty"] ?? 0) - amount);
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
   if (isCreature(g, card)) {
     if (wither) addCounters(g, card, "-1/-1", amount);
@@ -3661,7 +3664,7 @@ const TYPE_FR: Record<string, string> = {
 const typeFr = (t: string) => t.split(" ").map((w) => TYPE_FR[w] ?? w).join(" ");
 
 function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
-  const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${pick.counter}` : ""}`;
+  const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}`;
   return `Tu peux choisir une carte (${pick.types.map(typeFr).join(" ou ")}) à mettre ${where} (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
 }
 
@@ -4369,7 +4372,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
           card.choices = { ...(card.choices ?? {}), [index]: options };
           continue;
         }
-        card.cardChoice = { index, options, min: 1, max: Math.min(n, options.length), label: `Choisis les cibles qui se partagent ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} (au moins un chacune)` };
+        card.cardChoice = { index, options, min: 1, max: Math.min(n, options.length), label: `Choisis les cibles qui se partagent ${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} (au moins un chacune)` };
         return true;
       }
       continue;
@@ -5440,8 +5443,18 @@ export function tapCard(g: GameState, card: CardInstance): void {
   emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId });
 }
 
-export function untap(g: GameState, card: CardInstance): void {
+/**
+ * Dégage un permanent. 122.1g : s'il porte un marqueur d'étourdissement, il reste engagé et perd un de ces marqueurs
+ * (`ignoreStun` : correction manuelle d'un joueur, qui n'est pas un dégagement du jeu).
+ */
+export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?: boolean }): void {
   if (!card.tapped) return;
+  if (!options?.ignoreStun && (card.counters.stun ?? 0) > 0) {
+    if (card.counters.stun! > 1) card.counters.stun!--;
+    else delete card.counters.stun;
+    log(g, null, `${cardName(g, card)} reste engagé : un marqueur d'étourdissement est retiré.`);
+    return;
+  }
   card.tapped = false;
   emit(g, { type: "untapped", cardId: card.instanceId });
 }
@@ -5638,7 +5651,7 @@ function activateAbility(
       throw new ActionError(`${cardName(g, untapHost)} vient d'arriver : mal d'invocation.`);
     }
   }
-  if (cost.loyalty !== undefined && cost.loyalty < 0 && (card.counters["loyauté"] ?? 0) < -cost.loyalty) {
+  if (cost.loyalty !== undefined && cost.loyalty < 0 && (card.counters["loyalty"] ?? 0) < -cost.loyalty) {
     throw new ActionError(`${name} n'a pas assez de loyauté.`);
   }
   // War Room : autant de PV que de couleurs dans l'identité de couleur de ses commandants.
@@ -5784,7 +5797,7 @@ function activateAbility(
   for (const c of crew) tapCard(g, c);
   for (const c of tapped) tapCard(g, c);
   if (lifeCost > 0) payLife(g, actor, lifeCost);
-  if (cost.loyalty !== undefined) setCounter(card, "loyauté", (card.counters["loyauté"] ?? 0) + cost.loyalty);
+  if (cost.loyalty !== undefined) setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + cost.loyalty);
   if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - cost.removeCounter.count);
   if (ability.oncePerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
@@ -6623,7 +6636,7 @@ function applyCombatHit(
   if (hit.card) {
     const target = g.cards[hit.card]!;
     // Planeswalker : les blessures retirent des marqueurs de loyauté ; bataille : des marqueurs de défense.
-    if (target.hasLoyalty) target.counters["loyauté"] = Math.max(0, (target.counters["loyauté"] ?? 0) - hit.amount);
+    if (target.hasLoyalty) target.counters["loyalty"] = Math.max(0, (target.counters["loyalty"] ?? 0) - hit.amount);
     if (target.hasDefense) target.counters["défense"] = Math.max(0, (target.counters["défense"] ?? 0) - hit.amount);
     if (isCreature(g, target) || (!target.hasLoyalty && !target.hasDefense)) {
       if (infect || hasKeyword(g, source, "Wither")) {
@@ -6853,7 +6866,7 @@ function checkStateBasedActions(g: GameState): void {
           setCounter(card, "-1/-1", minus - n);
         }
         // Planeswalker sans loyauté.
-        if (card.hasLoyalty && (card.counters["loyauté"] ?? 0) <= 0 && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
+        if (card.hasLoyalty && (card.counters["loyalty"] ?? 0) <= 0 && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
           const name = cardName(g, card);
           moveCardTo(g, card.instanceId, "graveyard", "top");
           log(g, null, `${name} n'a plus de loyauté et va au cimetière.`);
@@ -6897,7 +6910,7 @@ function checkStateBasedActions(g: GameState): void {
       for (const card of Object.values(g.cards)) {
         if (card.zone !== "battlefield" || card.faceDown) continue;
         const last = sagaChapters(g.cardData[card.cardId], card.faceIndex);
-        if (last === 0 || (card.counters["savoir"] ?? 0) < last) continue;
+        if (last === 0 || (card.counters["lore"] ?? 0) < last) continue;
         if ((g.events ?? []).some((e) => e.type === "lore" && e.cardId === card.instanceId)) continue;
         if (g.stack.some((id) => g.cards[id]!.ability?.sourceId === card.instanceId)) continue;
         const name = cardName(g, card);
@@ -7490,8 +7503,8 @@ function enterStep(g: GameState, step: TurnStep): void {
       for (const id of p.zones.battlefield) {
         const card = g.cards[id]!;
         if (card.faceDown || sagaChapters(g.cardData[card.cardId], card.faceIndex) === 0) continue;
-        const from = card.counters["savoir"] ?? 0;
-        if (addCounters(g, card, "savoir", 1) === 0) continue;
+        const from = card.counters["lore"] ?? 0;
+        if (addCounters(g, card, "lore", 1) === 0) continue;
         log(g, null, `${cardName(g, card)} reçoit un marqueur de savoir (${from + 1}).`);
         emit(g, { type: "lore", cardId: id, from, to: from + 1 });
       }

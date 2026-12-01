@@ -1,7 +1,7 @@
 import { DISGUISE_IMAGE } from "../disguise-image";
 import type { CardView, GameView } from "@magic-trims/core";
 import { cardData, cardImage, cardName, creaturePT, supportHint, supportOf } from "../cards";
-import { playableIds } from "@magic-trims/core";
+import { counterLabel, playableIds } from "@magic-trims/core";
 import { ui, useUi } from "../ui-store";
 import { useStackTargets } from "./StackTargets";
 
@@ -212,6 +212,6 @@ function Attachment(props: { view: GameView; card: CardView; host: CardView } & 
 function counterBadge(kind: string, n: number): { label: string; tone: string } {
   if (kind === "+1/+1") return { label: `+${n}`, tone: "plus" };
   if (kind === "-1/-1") return { label: `−${n}`, tone: "minus" };
-  if (kind === "loyalty" || kind === "loyauté") return { label: `◆${n}`, tone: "loyalty" };
-  return { label: `${n} ${kind}`, tone: "" };
+  if (kind === "loyalty") return { label: `◆${n}`, tone: "loyalty" };
+  return { label: `${n} ${counterLabel(kind)}`, tone: "" };
 }

@@ -300,11 +300,11 @@ describe("Attaque de planeswalkers et de batailles", () => {
     let a: string, pw: string;
     [g, a] = creature(g, "p1", bear());
     [g, pw] = creature(g, "p2", walker);
-    expect(g.cards[pw]!.counters["loyauté"]).toBe(3);
+    expect(g.cards[pw]!.counters["loyalty"]).toBe(3);
     g = toAttackers(g);
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2", permanent: pw }] });
     g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
-    expect(g.cards[pw]!.counters["loyauté"]).toBe(1);
+    expect(g.cards[pw]!.counters["loyalty"]).toBe(1);
     expect(g.players.p2!.life).toBe(40);
     expect(g.cards[pw]!.zone).toBe("battlefield");
   });
@@ -331,7 +331,7 @@ describe("Attaque de planeswalkers et de batailles", () => {
     g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
     g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: b, attackerId: a }] });
     g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
-    expect(g.cards[pw]!.counters["loyauté"]).toBe(3);
+    expect(g.cards[pw]!.counters["loyalty"]).toBe(3);
   });
 
   it("une bataille : le protecteur la défend, ses marqueurs de défense baissent, vaincue à zéro", () => {

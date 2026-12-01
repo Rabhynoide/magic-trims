@@ -390,7 +390,7 @@ describe("Deck Zedruu : « à moins qu'il paie », entretien cumulatif, Path to 
     g = act(g, "p1", { type: "decideOptional", cardId: p.instanceId, accept: true });
     g = resolveAll(g);
     expect(g.players.p1!.life).toBe(38);
-    expect(g.cards[chasm]!.counters["âge"]).toBe(1);
+    expect(g.cards[chasm]!.counters["age"]).toBe(1);
     g = endTurn(g, "p1");
     g = endTurn(g, "p2");
     g = resolveAll(g);
@@ -692,7 +692,7 @@ describe("Deck Zedruu : The Eternal Wanderer", () => {
     let g = toMain(newTestGame(2));
     let pw: string, a: string, b: string, c: string;
     [g, pw] = put(g, "p1", real("The Eternal Wanderer"));
-    g = act(g, "p1", { type: "adjustCardCounter", cardId: pw, kind: "loyauté", delta: 5 });
+    g = act(g, "p1", { type: "adjustCardCounter", cardId: pw, kind: "loyalty", delta: 5 });
     [g, a] = put(g, "p2", bear("A"), 0);
     [g, b] = put(g, "p2", bear("B"), 0);
     [g, c] = put(g, "p1", bear("C"), 0);

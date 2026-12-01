@@ -18,7 +18,7 @@ const NUMBERS: Record<string, number> = {
 };
 
 /** Les marqueurs qui se posent par « put N <marqueur> counters » : ±1/±1 et marqueurs de mot-clé (layers.ts). */
-export const COUNTER_KIND_WORDS = "\\+1/\\+1|-1/-1|flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance";
+export const COUNTER_KIND_WORDS = "\\+1/\\+1|-1/-1|flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|charge|shield|stun";
 
 export const NUM = "(a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\\d+)";
 

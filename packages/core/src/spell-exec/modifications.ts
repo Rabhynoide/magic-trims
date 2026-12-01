@@ -1,4 +1,5 @@
 import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
+import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, names, tapCard, untap } from "../reducer.js";
@@ -124,6 +125,22 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       break;
     }
+    case "tapAll":
+    case "untapAll": {
+      const tapping = effect.type === "tapAll";
+      const done: string[] = [];
+      for (const c of allMatching(effect.filter)) {
+        if (tapping && !c.tapped) {
+          tapCard(g, c);
+          done.push(cardName(g, c));
+        } else if (!tapping && c.tapped) {
+          untap(g, c);
+          if (!c.tapped) done.push(cardName(g, c));
+        }
+      }
+      if (done.length > 0) log(g, null, `${done.join(", ")} ${done.length > 1 ? (tapping ? "s'engagent" : "se dégagent") : tapping ? "s'engage" : "se dégage"}.`);
+      break;
+    }
     case "tapSelf":
       if (self?.zone === "battlefield" && !self.tapped) {
         tapCard(g, self);
@@ -177,7 +194,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       src.counters[effect.kind] = (src.counters[effect.kind] ?? 0) - 1;
       if (!src.counters[effect.kind]) delete src.counters[effect.kind];
       addCounters(g, to, effect.kind, 1);
-      log(g, null, `${cardName(g, src)} déplace un marqueur ${effect.kind} sur ${cardName(g, to)} (greffe).`);
+      log(g, null, `${cardName(g, src)} déplace un marqueur ${counterLabel(effect.kind)} sur ${cardName(g, to)} (greffe).`);
       break;
     }
     case "pumpTarget": {

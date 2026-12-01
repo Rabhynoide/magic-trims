@@ -18,6 +18,7 @@ export * from "./turn.js";
 export * from "./playable.js";
 export * from "./mana.js";
 export * from "./combat.js";
+export * from "./counters.js";
 export * from "./effects.js";
 export * from "./triggers.js";
 export * from "./activated.js";

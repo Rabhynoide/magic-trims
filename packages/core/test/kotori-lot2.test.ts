@@ -129,7 +129,7 @@ describe("Emblème de Tezzeret", () => {
     let g = toMain(newTestGame(2));
     let t: string, r: string, other: string;
     [g, t] = put(g, "p1", tez);
-    g.cards[t]!.counters = { "loyauté": 6 };
+    g.cards[t]!.counters = { "loyalty": 6 };
     [g, r] = put(g, "p1", fakeCard("Mana Rock", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1, oracleText: "{T}: Add {C}." }), 1);
     [g, other] = put(g, "p2", fakeCard("Rock adverse", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1, oracleText: "{T}: Add {C}." }));
     const minus6 = 2;

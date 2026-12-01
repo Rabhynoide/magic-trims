@@ -95,7 +95,7 @@ describe("Deck Jodah : prendre le contrôle de tout (Dihada −11)", () => {
     [g, theirLand] = put(g, "p2", forest, 2);
     [g, otherRock] = put(g, "p3", rock);
     g.cards[theirBear]!.tapped = true;
-    g.cards[dihada]!.counters["loyauté"] = 11;
+    g.cards[dihada]!.counters["loyalty"] = 11;
     g = act(g, "p1", { type: "activateAbility", cardId: dihada, index: 2 });
     g = resolveAll(g);
     for (const id of [theirBear, theirLegend, otherRock]) expect(g.cards[id]!.controllerId).toBe("p1");
