@@ -10,6 +10,7 @@ import {
   isLegalTarget,
   modesMax,
   parseSpellEffects,
+  stackAbilityEffects,
   stackTrigger,
   expandTargetSpecs,
   exilePermissionHolds,
@@ -667,7 +668,8 @@ function useTriggerTargets(view: GameView): { waitingName: string | null; reopen
   useEffect(() => {
     if (!waiting?.instanceId || asking.current === waiting.instanceId) return;
     const ability = waiting.ability!;
-    const triggerEffects = stackTrigger(view.cardData[waiting.cardId], ability)?.effects;
+    // Une copie de capacité activée (Lithoform Engine, Rings of Brighthearth) attend aussi ses cibles.
+    const triggerEffects = stackAbilityEffects(view.cardData[waiting.cardId], ability);
     // Modes ciblés (Titan of Industry) : les cibles des modes choisis s'ajoutent.
     const opponents = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length;
     const specs = triggerEffects ? expandTargetSpecs(flattenModes(triggerEffects, waiting.modes?.chosen).targets, opponents, targetSlots(view)) : [];
@@ -700,18 +702,20 @@ function CopyTargetsBanner(props: { view: GameView }) {
   const name = face?.name ?? data?.name ?? "?";
   const id = copy.instanceId;
   // Redirect, Misdirection : un sort (pas une copie) dont je change les cibles.
-  const label = copy.retargetBy ? name : `Copie de ${name}`;
+  const label = copy.ability ? `Capacité de ${abilitySourceName(view, copy)}` : copy.retargetBy ? name : `Copie de ${name}`;
   const keep = () => void act({ type: "chooseTargets", cardId: id, targets: copy.targets ?? [] });
   const change = async () => {
-    const specs = data ? parseSpellEffects(face?.oracleText ?? data.oracleText, name).targets.slice(0, copy.targets?.length ?? 0) : [];
+    // Deflecting Swat : une capacité (activée ou déclenchée) relit ses propres cibles.
+    const effects = copy.ability ? stackAbilityEffects(data, copy.ability) : data ? parseSpellEffects(face?.oracleText ?? data.oracleText, name) : undefined;
+    const specs = (effects?.targets ?? []).slice(0, copy.targets?.length ?? 0);
     const chosen = await ui.chooseTargets(label, id, specs);
     if (chosen) void act({ type: "chooseTargets", cardId: id, targets: chosen });
   };
   return (
     <div className="targeting-banner" role="status">
       <span>
-        {copy.retargetBy ? "Sort " : "Copie de "}
-        <strong>{name}</strong> : tu peux lui choisir de nouvelles cibles.
+        {copy.ability ? "Capacité de " : copy.retargetBy ? "Sort " : "Copie de "}
+        <strong>{copy.ability ? abilitySourceName(view, copy) : name}</strong> : {copy.mustChange ? "choisis une autre cible si possible." : "tu peux lui choisir de nouvelles cibles."}
       </span>
       <button onClick={keep}>Garder les cibles</button>
       <button onClick={() => void change()}>Changer les cibles</button>

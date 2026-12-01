@@ -567,6 +567,19 @@
     ]
   },
   {
+    "name": "Deflecting Swat",
+    "typeLine": "Instant",
+    "oracleText": "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability.",
+    "manaCost": "{2}{R}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Delina, Wild Mage",
     "typeLine": "Legendary Creature — Elf Shaman",
     "oracleText": "Whenever Delina attacks, choose target creature you control, then roll a d20.\n1—14 | Create a tapped and attacking token that's a copy of that creature, except it's not legendary and it has \"At end of combat, exile this token.\"\n15—20 | Create one of those tokens. You may roll again.",
@@ -1077,6 +1090,19 @@
     ]
   },
   {
+    "name": "Illusionist's Bracers",
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Whenever an ability of equipped creature is activated, if it isn't a mana ability, copy that ability. You may choose new targets for the copy.\nEquip {3}",
+    "manaCost": "{2}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Equip"
+    ]
+  },
+  {
     "name": "Innocuous Rat",
     "typeLine": "Creature — Rat",
     "oracleText": "When this creature dies, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
@@ -1190,6 +1216,17 @@
     "keywords": [
       "Casualty"
     ]
+  },
+  {
+    "name": "Lithoform Engine",
+    "typeLine": "Legendary Artifact",
+    "oracleText": "{2}, {T}: Copy target activated or triggered ability you control. You may choose new targets for the copy.\n{3}, {T}: Copy target instant or sorcery spell you control. You may choose new targets for the copy.\n{4}, {T}: Copy target permanent spell you control. (The copy becomes a token.)",
+    "manaCost": "{4}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": []
   },
   {
     "name": "Lizard Blades",
@@ -1800,6 +1837,17 @@
     ]
   },
   {
+    "name": "Rings of Brighthearth",
+    "typeLine": "Artifact",
+    "oracleText": "Whenever you activate an ability, if it isn't a mana ability, you may pay {2}. If you do, copy that ability. You may choose new targets for the copy.",
+    "manaCost": "{3}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": []
+  },
+  {
     "name": "Ringskipper",
     "typeLine": "Creature — Faerie Wizard",
     "oracleText": "Flying\nWhen this creature dies, clash with an opponent. If you win, return this card to its owner's hand. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
@@ -2031,6 +2079,17 @@
       "Flying",
       "Flash"
     ]
+  },
+  {
+    "name": "Spellskite",
+    "typeLine": "Artifact Creature — Phyrexian Horror",
+    "oracleText": "{U/P}: Change a target of target spell or ability to this creature. ({U/P} can be paid with either {U} or 2 life.)",
+    "manaCost": "{2}",
+    "manaValue": 2.0,
+    "power": "0",
+    "toughness": "4",
+    "colors": [],
+    "keywords": []
   },
   {
     "name": "Sphinx of Uthuun",
@@ -2302,6 +2361,19 @@
       "Forage",
       "Reach"
     ]
+  },
+  {
+    "name": "Twincast",
+    "typeLine": "Instant",
+    "oracleText": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+    "manaCost": "{U}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
   },
   {
     "name": "Twist Reality",

@@ -34,6 +34,8 @@ export type TriggerEvent =
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
+  /** Une capacité activée (pas de mana) est mise sur la pile : `cardId` = la capacité sur la pile, `sourceId` = sa source (Rings of Brighthearth). */
+  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
@@ -170,6 +172,8 @@ export type TriggerCondition =
   | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
   /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
   | { on: "cycled"; whose: Whose; self: boolean }
+  /** Rings of Brighthearth : « Whenever you activate an ability » ; Kurkesh : « … an ability of an artifact » (`artifact`). */
+  | { on: "activated"; whose: Whose; artifact?: boolean; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
@@ -605,6 +609,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
+  if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
+  if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
   if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
@@ -1284,6 +1290,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = "greatestArtifact";
         body = greatest[1]!;
       }
+      // Rings of Brighthearth : « if it isn't a mana ability » : les capacités de mana ne passent pas par la pile et n'émettent pas l'événement (605.3).
+      const notMana = /^if it isn't a mana ability, (.+)$/i.exec(body);
+      if (notMana && condition?.on === "activated") body = notMana[1]!;
       // Aerial Surveyor : « if defending player controls more lands than you ».
       const defenderLands = /^if defending player controls more lands than you, (.+)$/i.exec(body);
       if (defenderLands && condition?.on === "combat") {
@@ -1474,6 +1483,13 @@ export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbil
 }
 
 /** La capacité déclenchée d'un objet de la pile : celle de la carte source, ou celle qui lui a été donnée. */
+/** Les effets d'une capacité sur la pile, activée ou déclenchée (avant le choix des modes). */
+export function stackAbilityEffects(data: CardData | undefined, ability: StackAbility): SpellEffects | undefined {
+  // Une capacité activée gagnée (« Crew 5 » d'une Aura) garde son texte sur la pile ; une imprimée se relit depuis la carte.
+  if (!ability.activated) return stackTrigger(data, ability)?.effects;
+  return (ability.grantedText !== undefined ? parsePermanentAbilities(ability.grantedText, ability.sourceName).activated[0] : abilitiesOf(data, ability.faceIndex).activated[ability.index])?.effects;
+}
+
 export function stackTrigger(data: CardData | undefined, ability: StackAbility): TriggeredAbility | undefined {
   if (ability.activated) return undefined;
   if (ability.reflexive) return { text: ability.text, condition: { on: "reflexive" }, effects: ability.reflexive, ifUntapped: false, optional: false };
@@ -1731,6 +1747,11 @@ export function conditionMatches(
     case "surveilled":
       if (c.on !== "surveilled") return false;
       if (c.first && event.nth !== 1) return false;
+      return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "activated":
+      if (c.on !== "activated") return false;
+      if (c.artifact && !/\bArtifact\b/.test(event.typeLine)) return false;
+      if (c.attachedHost) return g.cards[source.instanceId]?.attachedTo === event.sourceId;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cycled":
       if (c.on !== "cycled") return false;

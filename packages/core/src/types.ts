@@ -437,6 +437,8 @@ export interface CardInstance {
   newTargets?: boolean;
   /** Redirect, Misdirection : le joueur qui choisit les nouvelles cibles de ce sort (sinon son contrôleur). */
   retargetBy?: PlayerId;
+  /** Misdirection : « change the target » : la nouvelle cible doit être différente si c'est possible (115.7a). */
+  mustChange?: boolean;
   /** Khârn the Betrayer : l'adversaire choisi qui en prend le contrôle (appliqué aux actions d'état suivantes). */
   betrayedTo?: PlayerId;
   /**

@@ -30,7 +30,7 @@ export interface TargetSpec {
   /** Mister Fantastic : « target triggered ability you control » (une capacité déclenchée sur la pile, qu'on contrôle). */
   triggeredAbility?: boolean;
   /** Stifle, Disallow : « target activated ability », « target triggered ability » (sur la pile, de n'importe quel joueur). */
-  stackAbility?: { activated?: boolean; triggered?: boolean };
+  stackAbility?: { activated?: boolean; triggered?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean };
   /** Misdirection : « target spell with a single target » (115.7). */
   singleTarget?: boolean;
   /** « up to one target » : la cible peut être omise. */
@@ -177,6 +177,8 @@ export interface SpellFilter {
   legendary?: boolean;
   /** Consign to Memory : « colorless spell ». */
   colorless?: boolean;
+  /** Lithoform Engine : « target instant or sorcery spell you control ». */
+  youControl?: boolean;
 }
 
 /** Un nombre : fixe, ou X (choisi au lancement). */
@@ -318,7 +320,7 @@ type EffectBase =
   /** « It becomes night » / « it becomes day » (726.2). */
   | { type: "setDayNight"; to: "day" | "night" }
   /** Redirect, Misdirection : le lanceur choisit de nouvelles cibles pour le sort ciblé (115.7). */
-  | { type: "changeTargets"; target: number }
+  | { type: "changeTargets"; target: number; /** Spellskite : une des cibles devient la source. */ toSelf?: boolean; /** « change the target » : la cible doit changer si possible (115.7a). */ mustChange?: boolean }
   /** « Venture into the dungeon » (701.49) ; `undercity` : « venture into Undercity » (725.2). */
   | { type: "venture"; undercity?: boolean }
   /** « You take the initiative » (725.2). */
@@ -876,6 +878,10 @@ type EffectBase =
   | { type: "copySpell"; perCommanderCast?: boolean; perSpellCast?: boolean; newTargets?: boolean; once?: boolean }
   /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
   | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
+  /** Rings of Brighthearth : « copy that ability » (la capacité activée de l'événement). */
+  | { type: "copyEventAbility"; newTargets?: boolean }
+  /** Twincast, Lithoform Engine : « Copy target instant or sorcery spell [you control]. You may choose new targets for the copy. » (707.10) */
+  | { type: "copyStackSpell"; target: number; times: number; newTargets?: boolean }
   /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */
   | { type: "delayedCopyCast"; types: string[]; newTargets?: boolean }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */

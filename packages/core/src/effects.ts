@@ -1078,7 +1078,27 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "copyTriggered", target: target({ label: "capacité déclenchée que tu contrôles", triggeredAbility: true }), times });
       continue;
     }
-    if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copyTriggered") {
+    if (/^copy that ability$/i.test(s)) {
+      result.effects.push({ type: "copyEventAbility" });
+      continue;
+    }
+    // Lithoform Engine : « Copy target activated or triggered ability you control. » (707.10)
+    if ((m = /^copy target (activated or triggered|activated|triggered) ability( you control)?( twice)?$/i.exec(s))) {
+      const kinds = m[1]!.toLowerCase();
+      const label = `capacité ${kinds === "activated" ? "activée" : kinds === "triggered" ? "déclenchée" : "activée ou déclenchée"}${m[2] ? " que tu contrôles" : ""}`;
+      result.effects.push({ type: "copyTriggered", target: target({ label, stackAbility: { activated: kinds !== "triggered", triggered: kinds !== "activated", ...(m[2] ? { youControl: true } : {}) } }), times: m[3] ? 2 : 1 });
+      continue;
+    }
+    // Twincast, Reverberate, Lithoform Engine : « Copy target instant or sorcery spell [you control] [twice]. »
+    if ((m = /^copy target (?:(.+?) )?spell( you control)?( twice)?$/i.exec(s))) {
+      const spell = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+      if (spell) {
+        if (m[2]) spell.youControl = true;
+        result.effects.push({ type: "copyStackSpell", target: target({ label: `${spellLabel(spell)}${m[2] ? " que tu contrôles" : ""}`, spell }), times: m[3] ? 2 : 1 });
+        continue;
+      }
+    }
+    if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && (prev?.type === "copyTriggered" || prev?.type === "copyStackSpell" || prev?.type === "copyEventAbility")) {
       prev.newTargets = true;
       continue;
     }
@@ -1814,14 +1834,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}) });
-    } else if ((m = /^(?:change the target of|you may choose new targets for) target (?:(.+) )?spell( with a single target)?$/i.exec(s))) {
-      // Redirect, Misdirection (115.7) : les nouvelles cibles sont choisies par le lanceur.
-      const spell = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+    } else if ((m = /^(change the target of|you may choose new targets for|change a target of) target (?:(.+?) )?spell( or ability)?( with a single target)?( to ~)?$/i.exec(s)) && (!m[5] || /^change a target/i.test(m[1]!))) {
+      // Redirect, Misdirection, Deflecting Swat (115.7) : les nouvelles cibles sont choisies par le lanceur ;
+      // Spellskite : « change a target of target spell or ability to this creature » (la source devient une des cibles).
+      const spell = m[2] ? parseSpellFilter(m[2]) : { types: [], notTypes: [] };
       if (!spell) {
         result.unknown.push(sentence);
         continue;
       }
-      result.effects.push({ type: "changeTargets", target: target({ label: `${spellLabel(spell)}${m[2] ? " à cible unique" : ""}`, spell, ...(m[2] ? { singleTarget: true } : {}) }) });
+      const label = `${spellLabel(spell)}${m[3] ? " ou capacité" : ""}${m[4] ? " à cible unique" : ""}`;
+      const spec = { label, spell, ...(m[3] ? { stackAbility: { activated: true, triggered: true } } : {}), ...(m[4] ? { singleTarget: true } : {}) };
+      result.effects.push({ type: "changeTargets", target: target(spec), ...(m[5] ? { toSelf: true } : {}), ...(/^change the target/i.test(m[1]!) ? { mustChange: true } : {}) });
     } else if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(s)) && /ability/i.test(m[1]!)) {
       // Stifle, Disallow, Tale's End, Consign to Memory : contrer une capacité (et/ou un sort).
       const stackAbility: { activated?: boolean; triggered?: boolean } = {};

@@ -6,7 +6,7 @@ import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, p
 import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
-import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
+import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
@@ -1284,7 +1284,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
 
   chooseTargets(g, actor, { cardId, targets }) {
     const card = getCard(g, cardId);
-    if (card.newTargets && !card.ability) return chooseCopyTargets(g, actor, card, targets);
+    if (card.newTargets && (!card.ability || card.retargetBy !== undefined)) return chooseCopyTargets(g, actor, card, targets);
     const ability = card.ability;
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
@@ -2730,6 +2730,9 @@ function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = ev.blockerId;
     } else if (ev.type === "targeted") {
       instance.ability.eventCardId = ev.spellId;
+    } else if (ev.type === "activated") {
+      // « copy that ability » : la capacité activée sur la pile.
+      instance.ability.eventCardId = ev.cardId;
     } else if (ev.type === "sacrificed") {
       instance.ability.eventCardId = ev.cardId;
       instance.ability.eventDataId = ev.dataId;
@@ -2799,10 +2802,7 @@ function legalTargets(g: GameState, spec: Parameters<typeof isLegalTarget>[1], c
 function abilityEffects(g: GameState, card: CardInstance): SpellEffects | undefined {
   const ability = card.ability;
   if (!ability) return undefined;
-  // Une capacité activée gagnée (« Crew 5 » d'une Aura) garde son texte sur la pile ; une imprimée se relit depuis la carte.
-  const effects = ability.activated
-    ? (ability.grantedText !== undefined ? parsePermanentAbilities(ability.grantedText, ability.sourceName).activated[0] : abilitiesOf(g.cardData[card.cardId], ability.faceIndex).activated[ability.index])?.effects
-    : stackTrigger(g.cardData[card.cardId], ability)?.effects;
+  const effects = stackAbilityEffects(g.cardData[card.cardId], ability);
   return effects && flattenModes(effects, card.modes?.chosen);
 }
 
@@ -2879,15 +2879,34 @@ function resolveAbility(g: GameState, card: CardInstance): void {
 }
 
 /** « You may choose new targets for the copy » : le contrôleur garde ou change les cibles de la copie. */
+function sameTarget(a: Target, b: Target): boolean {
+  return a.kind === b.kind && a.id === b.id;
+}
+
+/** Les cibles prévues par un sort ou une capacité de la pile. */
+export function stackTargetSpecs(g: GameState, card: CardInstance): TargetSpec[] {
+  return (card.ability ? abilityEffects(g, card) : spellEffectsOf(g, card))?.targets ?? [];
+}
+
 function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardInstance, targets: Target[]): void {
   if (card.zone !== "stack") throw new ActionError("Cette copie n'est plus sur la pile.");
   if ((card.retargetBy ?? card.controllerId) !== actor.id) throw new ActionError("Seul le joueur qui change les cibles les choisit.");
-  const effects = spellEffectsOf(g, card);
-  const specs = effects?.targets ?? [];
+  const specs = stackTargetSpecs(g, card);
   if (targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
+  // Le contrôleur du sort reste celui pour qui la cible est légale (« you control » se lit de son point de vue).
+  const viewer = card.retargetBy !== undefined ? card.controllerId : actor.id;
   targets.forEach((t, i) => {
-    if (!isLegalTarget(g, specs[i]!, t, actor.id, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
+    if (!isLegalTarget(g, specs[i]!, t, viewer, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
   });
+  // Misdirection (115.7a) : « change the target » : une autre cible légale doit être choisie s'il en existe une.
+  if (card.mustChange && targets.length === 1 && sameTarget(targets[0]!, card.targets![0]!)) {
+    const spec = specs[0]!;
+    const others: Target[] = [...g.turnOrder.map((id) => ({ kind: "player" as const, id })), ...Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack" || c.zone === "graveyard").map((c) => ({ kind: "card" as const, id: c.instanceId }))];
+    if (others.some((t) => !sameTarget(t, card.targets![0]!) && t.id !== card.instanceId && isLegalTarget(g, spec, t, viewer, card.instanceId))) {
+      throw new ActionError("Il faut changer la cible : une autre cible légale existe (115.7a).");
+    }
+  }
+  delete card.mustChange;
   card.targets = targets.map((t) => ({ ...t }));
   delete card.newTargets;
   const redirected = card.retargetBy !== undefined;
@@ -5661,6 +5680,8 @@ function activateAbility(
   const aimed = instance.targets.length > 0 ? ` sur ${instance.targets.map((t) => targetName(g, t)).join(", ")}` : "";
   const how2 = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   log(g, actor.id, `${actor.name} active ${name}${aimed}${how2} : « ${ability.text} ».`);
+  // Rings of Brighthearth : « Whenever you activate an ability » (602.2 : la capacité est activée une fois mise sur la pile et payée).
+  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card) });
 }
 
 function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice: number): void {

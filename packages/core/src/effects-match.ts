@@ -13,6 +13,8 @@ export function parseSpellFilter(text: string): SpellFilter | null {
   for (const w of text.toLowerCase().replace(/,? or /g, ",").split(/,\s*/).filter(Boolean)) {
     if (w === "legendary") filter.legendary = true;
     else if (w === "colorless") filter.colorless = true;
+    // « permanent spell » (Lithoform Engine) : ni éphémère ni rituel (110.4b).
+    else if (w === "permanent") filter.notTypes.push("instant", "sorcery");
     else if (w.startsWith("legendary ") && [...CARD_TYPES, "instant", "sorcery"].includes(w.slice(10))) {
       filter.legendary = true;
       filter.types.push(w.slice(10));
@@ -35,6 +37,7 @@ export function spellLabel(f: SpellFilter): string {
     battle: "de bataille",
   };
   let label = "sort";
+  if (f.types.length === 0 && f.notTypes.length === 2 && f.notTypes.includes("instant") && f.notTypes.includes("sorcery")) return "sort de permanent";
   if (f.types.length > 0) label += ` ${f.types.map((t) => labels[t]).join(" ou ")}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => t).join(", non-")}`;
   return label;
@@ -211,8 +214,9 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     // Mister Fantastic : une capacité déclenchée (pas activée) que l'on contrôle.
     if (spec.triggeredAbility) return !!card.ability && !card.ability.activated && card.controllerId === casterId;
     // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
-    if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered);
+    if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.youControl && card.controllerId !== casterId);
     if (!spec.spell) return false;
+    if (spec.spell.youControl && card.controllerId !== casterId) return false;
     if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.maxManaValue !== undefined) {

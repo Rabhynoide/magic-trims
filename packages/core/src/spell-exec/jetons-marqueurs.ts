@@ -1,8 +1,8 @@
 import { creatureStats, isCreature } from "../combat.js";
-import { type Effect, parseToken } from "../effects.js";
+import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, playersCantGetCounters } from "../statics.js";
 import type { CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -300,10 +300,21 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "changeTargets": {
       const c = card(effect.target);
-      if (!c || c.zone !== "stack" || c.ability || !(c.targets?.length)) break;
+      if (!c || c.zone !== "stack" || !(c.targets?.length)) break;
+      if (effect.toSelf) {
+        // Spellskite (115.7) : la cible devient la source si c'est une cible légale ; sinon rien ne change.
+        const self = ability ? g.cards[ability.sourceId] : source;
+        const specs = stackTargetSpecs(g, c);
+        const i = self ? c.targets.findIndex((t, k) => !(t.kind === "card" && t.id === self.instanceId) && specs[k] && isLegalTarget(g, specs[k]!, { kind: "card", id: self.instanceId }, c.controllerId, c.instanceId)) : -1;
+        if (!self || i < 0) { log(g, null, `La cible de ${cardName(g, c)} ne peut pas devenir ${cardName(g, self ?? source)}.`); break; }
+        c.targets[i] = { kind: "card", id: self.instanceId };
+        log(g, null, `La cible de ${cardName(g, c)} devient ${cardName(g, self)}.`);
+        break;
+      }
       c.newTargets = true;
       c.retargetBy = caster.id;
-      log(g, null, `${caster.name} peut choisir de nouvelles cibles pour ${cardName(g, c)}.`);
+      if (effect.mustChange) c.mustChange = true;
+      log(g, null, effect.mustChange ? `${caster.name} doit changer la cible de ${cardName(g, c)} si possible.` : `${caster.name} peut choisir de nouvelles cibles pour ${cardName(g, c)}.`);
       break;
     }
     case "spellToZone": {
