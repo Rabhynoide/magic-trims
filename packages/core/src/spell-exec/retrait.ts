@@ -1,4 +1,4 @@
-import { addContinuousEffect } from "../layers.js";
+import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
@@ -212,6 +212,34 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début de la prochaine étape de fin.`);
       break;
     }
+    case "delayReturnSelfAttached": {
+      // Gift of Immortality : la créature vient de revenir ; l'Aura (au cimetière) reviendra attachée à elle à la prochaine étape de fin.
+      const aura = ability ? g.cards[ability.sourceId] : undefined;
+      const host = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!aura || !host || host.zone !== "battlefield" || aura.zone === "battlefield") break;
+      const playerId = g.turn.step === "end" || g.turn.step === "cleanup" ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
+      (g.delayedTriggers ??= []).push({
+        text: "At the beginning of the end step, return ~ to the battlefield attached to that creature.",
+        sourceId: aura.instanceId,
+        controllerId: caster.id,
+        cardId: host.instanceId,
+        step: "end",
+        playerId,
+        zone: "battlefield",
+      });
+      log(g, null, `${cardName(g, aura)} reviendra attachée à ${cardName(g, host)} au début de la prochaine étape de fin.`);
+      break;
+    }
+    case "returnSelfAttached": {
+      const aura = ability ? g.cards[ability.sourceId] : undefined;
+      const host = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!aura || aura.zone !== "graveyard" || !host || host.zone !== "battlefield") break;
+      const back = moveCardTo(g, aura.instanceId, "battlefield", "top", { controllerId: aura.ownerId });
+      back.attachedTo = host.instanceId;
+      back.timestamp = nextTimestamp(g);
+      log(g, null, `${cardName(g, back)} revient sur le champ de bataille, attachée à ${cardName(g, host)}.`);
+      break;
+    }
     case "returnLinkedExile": {
       // Mechtitan : les cartes exilées avec la Véhicule (hors elle-même) reviennent engagées sous le contrôle de leur propriétaire.
       const link = ability?.exileLink ?? self?.exileLink;
@@ -257,6 +285,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       const c = card(effect.target);
       if (c?.zone === "battlefield") phaseOut(g, [c]);
+      break;
+    }
+    case "phaseOutProliferated": {
+      const list = (source.choices?.[effects.indexOf(effect)] ?? []).flatMap((id) => (g.cards[id]?.zone === "battlefield" ? [g.cards[id]!] : []));
+      if (list.length > 0) phaseOut(g, list);
       break;
     }
     case "phaseOutAll":

@@ -1681,8 +1681,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (!pending || pending.playerId !== actor.id) throw new ActionError("Aucun choix de mana n'est en attente.");
     if (mana.length !== pending.count) throw new ActionError(`Choisis exactement ${pending.count} mana.`);
     if (mana.some((m) => !pending.allowed.includes(m))) throw new ActionError(`Couleurs permises : ${formatMana(pending.allowed)}.`);
+    if (pending.sameColor && new Set(mana).size > 1) throw new ActionError("Tout le mana doit être de la même couleur.");
     for (const m of mana) actor.manaPool[m] += 1;
-    log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName}).`);
+    if (pending.persist) {
+      const keep = actor.manaPersist?.turn === g.turn.number ? actor.manaPersist.mana : emptyPool();
+      for (const m of mana) keep[m] += 1;
+      actor.manaPersist = { turn: g.turn.number, mana: keep };
+    }
+    log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName})${pending.persist ? " ; il reste jusqu'à la fin du tour" : ""}.`);
     delete g.pendingMana;
   },
 
@@ -2114,6 +2120,8 @@ export function moveCardTo(
           stats: creatureStats(g, card),
         } as const)
       : null;
+  // Dernière information connue d'une créature qui quitte le champ de bataille (Captain Marvel : « gain life equal to its power »).
+  const leavingStats = from === "battlefield" && !card.faceDown && isCreature(g, card) ? creatureStats(g, card) : undefined;
   const splitting = from === "battlefield" && to !== "battlefield" && to !== "phasedOut" && card.merged ? card.merged.length : 0;
   if (splitting) {
     const self = card.merged!.find((m) => m.self);
@@ -2231,6 +2239,7 @@ export function moveCardTo(
         ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
         ...(card.exileLink ? { exileLink: card.exileLink } : {}),
         ...(auras.length > 0 ? { auras } : {}),
+        ...(leavingStats ? { creature: true, stats: leavingStats } : {}),
       });
     }
     delete card.summoningSick;
@@ -2626,8 +2635,19 @@ export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "lifeLoss" && event.amount > 0) speedUp(g, event.playerId);
   // Soif de sang (702.54) : un joueur a reçu des blessures ce tour.
   if (event.type === "playerDamaged" && event.amount > 0 && g.players[event.playerId]) g.players[event.playerId]!.damagedTurn = g.turn.number;
+  if ((event.type === "attacks" || event.type === "enters") && g.cards[event.cardId]) noteTurnSeen(g, g.cards[event.cardId]!, event.type === "attacks" ? "attacked" : "entered");
   if (!g.settings.enforceRules) return;
   (g.events ??= []).push(event);
+}
+
+/** Retient les types de créature d'une créature qui attaque ou arrive ce tour (« if you attacked with a Hero this turn »). */
+function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "entered"): void {
+  const p = g.players[card.controllerId];
+  if (!p || card.faceDown || !isCreature(g, card)) return;
+  const seen = p.turnSeen?.turn === g.turn.number ? p.turnSeen : { turn: g.turn.number, attacked: [], entered: [] };
+  const types = isChangeling(g, card) ? ["*"] : subtypesOf(currentTypeLine(g, card));
+  seen[key] = [...new Set([...seen[key], ...types])];
+  p.turnSeen = seen;
 }
 
 export function emitEnters(g: GameState, card: CardInstance, cast = false): void {
@@ -2999,7 +3019,11 @@ function flushTriggers(g: GameState): boolean {
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
     if (ev.type === "dies" && ev.counters) instance.ability.eventCounters = { ...ev.counters };
-    if (ev.type === "dies" && ev.stats) instance.ability.eventStats = { ...ev.stats };
+    if (ev.type === "countersPut") {
+      instance.ability.eventCounters = { [ev.kind]: ev.amount };
+      instance.ability.eventCardId = ev.cardId;
+    }
+    if ((ev.type === "dies" || ev.type === "leaves") && ev.stats) instance.ability.eventStats = { ...ev.stats };
     // Modes ciblés (Titan of Industry) : le contrôleur choisit les modes, puis les cibles.
     if (modesTargeted(trigger.effects)) {
       instance.modes = {};
@@ -3382,8 +3406,28 @@ export function requiredBlocks(g: GameState, playerId: PlayerId): { blocks: { ca
 /** Préfixe des joueurs proposés dans le choix d'une prolifération (les autres choix sont des identifiants de cartes). */
 export const PROLIFERATE_PLAYER = "joueur:";
 
+/**
+ * Heroic Sacrifice (614.1) : les blessures destinées au joueur ou à une de ses créatures vont à la créature choisie, tant qu'elle est sur le champ de bataille
+ * (la créature choisie elle-même n'est pas concernée). Renvoie la nouvelle cible, ou `undefined` si rien ne change.
+ */
+function redirectedCard(g: GameState, victim: { player?: PlayerId; card?: CardInstanceId }): CardInstanceId | undefined {
+  for (const r of g.damageRedirects ?? []) {
+    const to = g.cards[r.toCardId];
+    if (!to || to.zone !== "battlefield" || victim.card === r.toCardId) continue;
+    const c = victim.card ? g.cards[victim.card] : undefined;
+    const yours = victim.player === r.controllerId || (!!c && c.zone === "battlefield" && c.controllerId === r.controllerId && isCreature(g, c));
+    if (yours) return r.toCardId;
+  }
+  return undefined;
+}
+
 export function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
   if (raw <= 0) return 0;
+  const redirect = redirectedCard(g, t.kind === "player" ? { player: t.id } : { card: t.id });
+  if (redirect) {
+    log(g, null, `Les blessures de ${sourceName} sont infligées à ${cardName(g, g.cards[redirect]!)} à la place.`);
+    t = { kind: "card", id: redirect };
+  }
   const target = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
   const amount = modifyDamage(g, from, target, raw);
   if (amount <= 0) {
@@ -3566,7 +3610,20 @@ export function createNamedTokens(g: GameState, owner: PlayerState, name: string
 const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect];
 
 /** Applique les effets reconnus d'un sort qui se résout. Les cibles devenues invalides sont ignorées. */
+/** Le joueur dont l'effet est en train de se résoudre (qui « met » les marqueurs : Captain Marvel). */
+let countersActor: PlayerId | undefined;
+
 export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
+  const previous = countersActor;
+  countersActor = source.controllerId;
+  try {
+    applySpellEffectsInner(g, source, effects, targets, legal);
+  } finally {
+    countersActor = previous;
+  }
+}
+
+function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
   const c = makeEffectContext(g, source, effects, targets, legal);
   const { x, caster, self, card, controlledMatching } = c;
   for (const effect of effects) {
@@ -4285,6 +4342,19 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       log(g, null, `${controller.name} choisit la cible à changer pour ${cardName(g, card)}.`);
       return true;
     }
+    // Ripples of Potential : parmi les permanents à soi qui prolifèrent (choisis juste avant), ceux qui seront mis hors phase.
+    if (effect.type === "phaseOutProliferated") {
+      const options = (card.choices?.[index - 1] ?? []).filter((id) => {
+        const c = g.cards[id];
+        return !!c && c.zone === "battlefield" && c.controllerId === controller.id && Object.values(c.counters).some((n) => n > 0);
+      });
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: options.length, label: "Choisis les permanents qui ont reçu un marqueur et qui sortent de phase (autant que tu veux)", playerId: controller.id };
+      return true;
+    }
     // Prolifération : les permanents et les joueurs qui ont au moins un marqueur (les joueurs sont proposés sous « joueur:<id> »).
     if (effect.type === "proliferate") {
       // Les marqueurs que les effets précédents du même sort ou de la même capacité posent avant la prolifération comptent déjà (Courage in Crisis).
@@ -4466,21 +4536,46 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (effect.count === "X" && !effect.upTo) card.cardChoice.label = `Choisis ${count} ${what} de ton cimetière à mettre sur le champ de bataille`;
       return true;
     }
+    // Scarlet Witch : un sort (Héros ou non-créature) parmi les cartes exilées avec la source, lancé sans payer son coût de mana.
+    if (effect.type === "castExiledWithFree") {
+      const src = card.ability?.sourceId ?? card.instanceId;
+      if (effect.exileFirst !== undefined && !card.exiledFirst) {
+        const exiledNow: string[] = [];
+        for (let i = 0; i < effect.exileFirst && controller.zones.library.length > 0; i++) {
+          const c = moveCardTo(g, controller.zones.library[0]!, "exile", "top");
+          c.exiledWith = src;
+          c.revealedTo = [controller.id];
+          exiledNow.push(c.instanceId);
+        }
+        card.exiledFirst = true;
+        log(g, null, `${cardName(g, card)} : ${plural(exiledNow.length, "carte")} du dessus de la bibliothèque de ${controller.name} exilée(s) face cachée.`);
+      }
+      const options = Object.values(g.cards)
+        .filter((c) => c.zone === "exile" && c.exiledWith === src && !c.isToken && typeLineMatches(faceTypeLine(g, c, c.faceIndex), effect.types) && !/\bLand\b/.test(faceTypeLine(g, c, c.faceIndex)))
+        .map((c) => c.instanceId);
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un sort exilé avec ${cardName(g, g.cards[src] ?? card)} à lancer sans payer son coût de mana`, playerId: controller.id };
+      return true;
+    }
     // Rishkar's Expertise : on pioche, puis on peut choisir un sort de sa main de valeur de mana bornée (lancé pendant la résolution).
     if (effect.type === "castFromHandFree") {
       if (effect.drawFirst !== undefined && !card.drewFirst) {
         drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card.xValue ?? 0));
         card.drewFirst = true;
       }
-      const options = controller.zones.hand.filter((id) => {
+      const options = effect.ifX !== undefined && (card.xValue ?? 0) < effect.ifX ? [] : controller.zones.hand.filter((id) => {
         const d = g.cardData[g.cards[id]!.cardId];
-        return !!d && !/\bLand\b/.test(d.faces?.[0]?.typeLine ?? d.typeLine) && d.manaValue <= effect.maxMv;
+        const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+        return !!d && !/\bLand\b/.test(t) && (effect.maxMv === undefined || d.manaValue <= effect.maxMv) && (!effect.subtype || typeLineHasCreatureType(t, d.faces?.[0]?.oracleText ?? d.oracleText ?? "", effect.subtype));
       });
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un sort de valeur de mana ${effect.maxMv} ou moins de ta main à lancer sans payer son coût de mana` };
+      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un sort${effect.subtype ? ` ${effect.subtype}` : ""}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""} de ta main à lancer sans payer son coût de mana` };
       return true;
     }
     // Incandescent Soulstoke : une créature du type de sa main ; Growth Spiral : un terrain (facultatif).
@@ -6779,6 +6874,11 @@ function applyCombatHit(
   const source = g.cards[hit.source]!;
   const sourceName = cardName(g, source);
   const infect = hasKeyword(g, source, "Infect");
+  const redirect = redirectedCard(g, hit);
+  if (redirect) {
+    log(g, null, `Les blessures de ${sourceName} sont infligées à ${cardName(g, g.cards[redirect]!)} à la place.`);
+    hit = { source: hit.source, card: redirect, amount: hit.amount };
+  }
   // Prévention et blessures doublées (Statecraft, Glacial Chasm, Goldnight Castigator…).
   const modified = modifyDamage(
     g,
@@ -7113,7 +7213,11 @@ export function addCounters(g: GameState, card: CardInstance, kind: string, n: n
   if (card.zone === "battlefield") n = counterCount(g, card, kind, n);
   const before = card.counters[kind] ?? 0;
   card.counters[kind] = before + n;
-  if (card.zone === "battlefield") emit(g, { type: "countersPut", cardId: card.instanceId, kind, amount: n, before });
+  if (card.zone === "battlefield") {
+    const first = card.countersPutTurn !== g.turn.number;
+    card.countersPutTurn = g.turn.number;
+    emit(g, { type: "countersPut", cardId: card.instanceId, kind, amount: n, before, ...(first ? { first } : {}), ...(countersActor ? { by: countersActor } : {}) });
+  }
   return n;
 }
 
@@ -7751,6 +7855,7 @@ function enterStep(g: GameState, step: TurnStep): void {
         if (card.animated && !card.animated.forever) delete card.animated;
       }
       delete g.damagePreventions;
+      delete g.damageRedirects;
       // Fin des effets « jusqu'à la fin du tour » (514.2), contrôle compris (Dihada −11) : le contrôleur est recalculé.
       endTurnEffects(g);
       syncControl(g);

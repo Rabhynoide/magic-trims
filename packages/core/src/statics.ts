@@ -130,7 +130,7 @@ export type StaticAbility =
    * permanents qui correspondent à l'un des `filters` ; `player` : mots-clés donnés au contrôleur
    * (Shalai : « You, planeswalkers you control, and other creatures you control have hexproof. »).
    */
-  | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition }
+  | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; /** Matt Murdock (ward), Danny Pink (capacité déclenchée donnée) : capacités données, en texte (couche 6). */ grantText?: string[]; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition }
   /** Krosan Beast, Mire Kavu : « ~ gets +7/+7 as long as there are seven or more cards in your graveyard », « ~ has first strike as long as it's attacking ». */
   | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[] }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
@@ -339,6 +339,8 @@ export interface PermFilter {
   counters?: "none" | "any";
   /** Matt Murdock, Iron Man : permanent modifié (700.9). */
   modified?: boolean;
+  /** Folk Hero : « Commander creatures you own » : appartient au contrôleur de la source (propriétaire, pas contrôleur). */
+  owned?: boolean;
   /** À qui sont les permanents (par rapport au contrôleur de la source). */
   whose: "you" | "opponents" | "all";
 }
@@ -369,7 +371,9 @@ export type CountSpec =
   /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
   | { kind: "greatestManaValue"; permanents: PermFilter; graveyardNotTypes: string[] }
   /** Délire : « N or more card types among cards in your graveyard » : le nombre de types de cartes différents dans votre cimetière (205.2a). */
-  | { kind: "graveyardTypes" };
+  | { kind: "graveyardTypes" }
+  /** Door of Destinies : « for each charge counter on this artifact » (marqueur en minuscules, comme dans `counters`). */
+  | { kind: "selfCounters"; counter: string };
 
 /**
  * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
@@ -468,6 +472,8 @@ function parsePermanentSubject(text: string): PermFilter | null {
     const base = parsePermanentSubject(t.slice(0, withCounter.index));
     return base ? { ...base, withCounter: withCounter[1]!.toLowerCase() } : null;
   }
+  // Folk Hero : « Commander creatures you own ».
+  if (/^commander creatures you own$/i.test(t)) return { types: ["creature"], commander: true, owned: true, whose: "all" };
   if ((m = /^(.+?) you control( of the chosen type)?$/i.exec(t))) {
     const f = parsePermanentGroup(m[1]!, "you");
     if (f && m[2]) f.chosenType = true;
@@ -507,6 +513,7 @@ export function parseCount(text: string): CountSpec | null {
   const t = text.trim().replace(/\.$/, "");
   if (/^cards? in your hand$/i.test(t)) return { kind: "hand" };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
+  if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
   if ((m = /^([a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
     const f = parsePermanentSubject(`${m[1]!} you control`);
@@ -631,8 +638,16 @@ function parseAnthem(line: string): StaticAbility | null {
 }
 
 function parseAnthemBase(l: string): StaticAbility | null {
-  const m = /^(.+? (?:you control|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
+  const m = /^(.+? (?:you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them))?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
   if (!m) return null;
+  // Matt Murdock : « Each creature you control with a counter on it has ward {1} » ; Danny Pink, Folk Hero : « Creatures you control have "Whenever …" ».
+  const text = /^ha(?:s|ve) (?:"((?:When|Whenever|At) .+)"|(ward (?:\{[^}]+\})+))$/i.exec(m[2]!);
+  if (text) {
+    const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
+    if (!filter) return null;
+    const granted = text[1] ?? text[2]!.replace(/^ward/i, "Ward");
+    return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: [granted] };
+  }
   const parts = m[1]!.split(/,\s*and\s+|,\s*|\s+and\s+/).filter(Boolean);
   const filters: PermFilter[] = [];
   let you = false;
@@ -1289,6 +1304,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.token && !card.isToken) return false;
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;
+  if (filter.owned && card.ownerId !== source.controllerId) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
   if (filter.tapped && !card.tapped) return false;
   if (filter.untapped && card.tapped) return false;
@@ -1333,6 +1349,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     }
     case "exiledWith":
       return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
+    case "selfCounters":
+      return source.counters[spec.counter] ?? 0;
     case "sum":
       return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
     case "permanents":

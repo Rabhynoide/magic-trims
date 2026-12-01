@@ -468,7 +468,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // Finale of Devastation : « If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn. »
-    if ((m = /^if X is (\d+) or more, (?!destroy |those )(.+)$/i.exec(s))) {
+    if ((m = /^if X is (\d+) or more, (?!destroy |those |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
       pendingXAtLeast = { from: result.effects.length, n: parseInt(m[1]!, 10) };
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
@@ -841,6 +841,21 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.tapCost = { ...tapFilter, controller: "you" };
       continue;
     }
+    // Heroic Sacrifice : la créature choisie reçoit à la place les blessures destinées à son contrôleur et à ses créatures ; si elle meurt ce tour, ses marqueurs passent à une autre créature.
+    if (
+      (m = /^choose target (creature you control)$/i.exec(s)) &&
+      /^until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead\s*\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const t = target({ label: permanentLabel(filter), permanent: filter });
+      result.effects.push({ type: "redirectDamageTo", target: t });
+      followUps.push(/^until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead\s*$/i);
+      if (/^when that creature dies this turn, put its counters on up to one target creature you control and draw a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+        result.effects.push({ type: "grantTrigger", target: t, text: "When ~ dies, put its counters on up to one target creature you control and draw a card." });
+        followUps.push(/^when that creature dies this turn, put its counters on up to one target creature you control and draw a card$/i);
+      }
+      continue;
+    }
     if ((m = /^choose target (.+)$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
       if (filter) {
@@ -1051,6 +1066,31 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const parts = m[1]!.split(/ and (?=you |tap |~ )/i).map((p) => parseSpellEffects(p.charAt(0).toUpperCase() + p.slice(1), "~"));
       if (parts.every((p) => p.unknown.length === 0 && p.targets.length === 0 && p.effects.length > 0)) {
         prev.orElse = parts.flatMap((p) => p.effects);
+        continue;
+      }
+    }
+    // Heroic Sacrifice (capacité donnée) : « put its counters on up to one target creature you control and draw a card ».
+    if ((m = /^put its counters on up to one target (creature you control)(?: and (draw a card))?$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const t = target({ label: permanentLabel(filter), permanent: filter, upTo: true });
+      result.effects.push({ type: "counterEventTo", target: t });
+      if (m[2]) result.effects.push({ type: "draw", who: "you", count: 1 });
+      continue;
+    }
+    // Scarlet Witch : « Look at the top two cards of your library, then exile them face down. » (les cartes restent liées à la source).
+    if ((m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && /^exile them face down\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "exileTop", who: "you", count: amount(m[1]!) as number, faceDown: true, linked: true });
+      followUps.push(/^exile them face down$/i);
+      continue;
+    }
+    if ((m = /^(?:then )?you may cast an? (.+?) spells? from among cards exiled with ~ without paying (?:its|their) mana costs?$/i.exec(s))) {
+      const types = m[1]!.split(/,? or /i).map((t) => t.trim().toLowerCase()).filter(Boolean);
+      if (types.length > 0 && types.every((t) => /^[a-z]+$/.test(t))) {
+        // Les cartes du dessus sont exilées avant le choix du sort (elles doivent déjà être exilées pour être proposées).
+        const prev = result.effects.at(-1);
+        const exileFirst = prev?.type === "exileTop" && prev.linked && prev.who === "you" && typeof prev.count === "number" ? prev.count : undefined;
+        if (exileFirst !== undefined) result.effects.pop();
+        result.effects.push({ type: "castExiledWithFree", types, ...(exileFirst !== undefined ? { exileFirst } : {}) });
         continue;
       }
     }
@@ -1513,8 +1553,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "mana", mana: [...m[1]!.toUpperCase().matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1]!) });
       result.effects.push({ type: "life", who: "you", amount: parseInt(m[2]!, 10) });
     } else if (/^until end of turn, you don't lose this mana as steps and phases end$/i.test(s)) {
-      const last = [...result.effects].reverse().find((e) => e.type === "mana");
-      if (!last || last.type !== "mana") result.unknown.push(sentence);
+      const last = [...result.effects].reverse().find((e) => e.type === "mana" || e.type === "manaCombo");
+      if (!last || (last.type !== "mana" && last.type !== "manaCombo")) result.unknown.push(sentence);
       else last.persist = true;
     } else if ((m = new RegExp(`^(?:you )?draw ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "draw", who: "you", count: amount(m[1]!) });
@@ -1622,6 +1662,26 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const drawFirst = prev?.type === "draw" && prev.who === "you" ? prev.count : undefined;
       if (drawFirst !== undefined) result.effects.pop();
       result.effects.push({ type: "castFromHandFree", maxMv: amount(m[1]!) as number, ...(drawFirst !== undefined ? { drawFirst } : {}) });
+    } else if (
+      /^choose any number of permanents you control that had a counter put on them this way$/i.test(s) &&
+      result.effects.at(-1)?.type === "proliferate" &&
+      /^those permanents phase out\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      result.effects.push({ type: "phaseOutProliferated" });
+      followUps.push(/^those permanents phase out$/i);
+    } else if (/^(?:that|its) (?:creature|permanent)'s controller gains life equal to its power$/i.test(s) && result.targets.length > 0) {
+      // Captain Marvel, Shooting Star : « Exile up to one target creature. That creature's controller gains life equal to its power. »
+      const t = result.targets.length - 1;
+      result.effects.push({ type: "life", who: { controllerOf: t }, amount: { q: { stat: "power", of: t } } });
+    } else if (/^you gain life equal to its power$/i.test(s) && result.targets.length === 0) {
+      // Captain Marvel, Shooting Star : « Whenever a creature other than ~ is exiled from the battlefield, you gain life equal to its power. »
+      result.effects.push({ type: "life", who: "you", amount: { q: { stat: "power", of: "event" } } });
+    } else if ((m = /^if X is (\d+) or more, you may cast an? ([A-Z][a-z]+) spell from your hand without paying its mana cost$/i.exec(s))) {
+      // West Coast Expansion : la pioche de X cartes se fait avant le choix.
+      const prev = result.effects.at(-1);
+      const drawFirst = prev?.type === "draw" && prev.who === "you" ? prev.count : undefined;
+      if (drawFirst !== undefined) result.effects.pop();
+      result.effects.push({ type: "castFromHandFree", subtype: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase(), ifX: parseInt(m[1]!, 10), ...(drawFirst !== undefined ? { drawFirst } : {}) });
     } else if (/^you may put a land card from your hand onto the battlefield$/i.test(s)) {
       // Growth Spiral : la pioche se fait avant le choix du terrain.
       const prev = result.effects.at(-1);

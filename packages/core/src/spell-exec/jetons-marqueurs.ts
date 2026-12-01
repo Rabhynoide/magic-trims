@@ -126,6 +126,14 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       log(g, null, `${cardName(g, self)} devient monstrueux (${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}).`);
       break;
     }
+    case "counterSelfEvent": {
+      if (!self || self.zone !== "battlefield") break;
+      for (const [kind, n] of Object.entries(ability?.eventCounters ?? {})) {
+        const put = addCounters(g, self, kind, n);
+        if (put > 0) log(g, null, `${cardName(g, self)} reçoit ${plural(put, `marqueur ${counterLabel(kind)}`, `marqueurs ${counterLabel(kind)}`)}.`);
+      }
+      break;
+    }
     case "counterSelf": {
       if (!self || self.zone !== "battlefield") break;
       let count = effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);

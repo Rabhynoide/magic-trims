@@ -9,7 +9,7 @@ import type { EffectContext } from "./context.js";
 
 /** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyModificationsEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, x, ability, eventPlayer, amountOf, self, card, player, allMatching, state } = c;
+  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, amountOf, self, card, player, allMatching, state } = c;
   switch (effect.type) {
     case "spellsUncounterable":
       caster.uncounterableTurn = g.turn.number;
@@ -38,6 +38,22 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (!c || c.zone !== "battlefield") break;
       grantAbilityText(g, c, effect.text);
       log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+      break;
+    }
+    case "redirectDamageTo": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      (g.damageRedirects ??= []).push({ controllerId: caster.id, toCardId: c.instanceId, sourceName });
+      log(g, null, `${sourceName} : jusqu'à la fin du tour, les blessures destinées à ${caster.name} et à ses créatures sont infligées à ${cardName(g, c)} à la place.`);
+      break;
+    }
+    case "counterEventTo": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      for (const [kind, n] of Object.entries(ability?.eventCounters ?? {})) {
+        const put = addCounters(g, c, kind, n);
+        if (put > 0) log(g, null, `${cardName(g, c)} reçoit ${put} marqueur${put > 1 ? "s" : ""} ${kind}.`);
+      }
       break;
     }
     case "grantTriggerSelf": {

@@ -72,7 +72,7 @@ export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom
     const found: DigPick[] = [];
     for (const [c, clause] of clauses.entries()) {
       const m = new RegExp(
-        `^${c === 0 ? "you may (?:reveal|put) " : ""}(?:an?|up to one) ${LIST} card from among them (?:and put it )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
+        `^${c === 0 ? "you may (?:reveal|put) " : ""}(?:an?|up to one) ${LIST} card from among them (?:and put (?:it|that card) )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
         "i",
       ).exec(clause);
       if (!m) {

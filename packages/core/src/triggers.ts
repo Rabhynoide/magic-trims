@@ -12,7 +12,7 @@
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
-import { cardTypeLine, hasCreatureType, isCreatureSubtype, isModified, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
+import { cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
@@ -111,7 +111,7 @@ export type TriggerEvent =
   /** Un permanent subit des blessures (Body of Knowledge). */
   | { type: "damaged"; cardId: CardInstanceId; amount: number; /** Première fois ce tour (Hercules). */ first?: boolean }
   /** Des marqueurs sont mis sur un permanent (122.6) : `before` = le nombre de marqueurs de ce genre avant (Shang-Chi : « the tenth +1/+1 counter »). */
-  | { type: "countersPut"; cardId: CardInstanceId; kind: string; amount: number; before: number }
+  | { type: "countersPut"; cardId: CardInstanceId; kind: string; amount: number; before: number; /** Première pose de marqueurs sur ce permanent ce tour (Danny Pink). */ first?: boolean; /** Le joueur dont l'effet a mis les marqueurs (Captain Marvel : « Whenever you put one or more counters on another creature »). */ by?: PlayerId }
   /** Une créature inflige des blessures de combat à un joueur. */
   | { type: "combatDamage"; cardId: CardInstanceId; controllerId: PlayerId; playerId: PlayerId; amount: number }
   /** Un permanent inflige des blessures hors combat à un joueur (Keen Sense : « deals damage to an opponent »). */
@@ -134,6 +134,9 @@ export type TriggerEvent =
       /** Mechtitan : la source qui a exilé des cartes avant de créer ce jeton. */
       exileLink?: CardInstanceId;
       auras?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[];
+      /** C'était une créature, avec ces force et endurance en partant (dernière information connue). */
+      creature?: boolean;
+      stats?: { power: number; toughness: number };
     };
 
 /** Qui, par rapport au contrôleur de la capacité. */
@@ -170,6 +173,8 @@ export type TriggerCondition =
       equipment?: boolean;
       /** Dread Presence : « a Swamp you control enters » (type de terrain, lu avec les couches : Urborg en donne à tout terrain). */
       landType?: string;
+      /** Kindred Discovery : « a creature you control of the chosen type enters » (type choisi par la source en arrivant). */
+      chosenType?: boolean;
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). */
@@ -215,7 +220,7 @@ export type TriggerCondition =
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean }
+  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean } }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked"; /** She-Hulk : « a Hero you control becomes blocked » (une autre créature que la source). */ whose?: Whose; subtype?: string }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -288,7 +293,8 @@ export type TriggerCondition =
   /** « Whenever ~ is dealt damage ». */
   | { on: "damaged"; /** Hercules : « for the first time each turn ». */ first?: boolean }
   /** Shang-Chi : « When the tenth +1/+1 counter is put on ~ » (`nth`) ; sans `nth` : à chaque pose de marqueurs. */
-  | { on: "countersPut"; kind: string; nth?: number }
+  /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
+  | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
   | { on: "targeted" }
   /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
@@ -300,7 +306,8 @@ export type TriggerCondition =
   /** Transcendence : « When you have 20 or more life » (déclencheur d'état, 603.8). */
   | { on: "lifeAtLeast"; amount: number }
   /** « When ~ leaves the battlefield » ; `enchanted` : « When enchanted permanent dies or is put into exile » (`to` : zones visées). */
-  | { on: "leaves"; enchanted?: boolean; to?: Zone[] };
+  /** `others` : Captain Marvel, « a creature other than ~ is exiled from the battlefield » (une autre créature, dernière information connue). */
+  | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean };
 
 /**
  * Ce que doit être un sort lancé : « a legendary spell », « a white spell »,
@@ -331,6 +338,10 @@ export interface CastFilter {
   opponentsTurn?: boolean;
   /** Heroic : « a spell that targets ~ » : le sort lancé a ce permanent parmi ses cibles. */
   targetsSelf?: boolean;
+  /** Door of Destinies : « a spell of the chosen type » (type choisi par la source en arrivant). */
+  chosenType?: boolean;
+  /** Folk Hero : « a spell that shares a creature type with this creature » (la source de la capacité). */
+  sharesType?: boolean;
 }
 
 const CARD_TYPE_WORDS = ["artifact", "creature", "enchantment", "instant", "sorcery", "planeswalker", "battle", "kindred", "tribal"];
@@ -356,6 +367,8 @@ function parseCastFilter(text: string): CastFilter | null {
     if ((m = / each turn$/i.exec(t))) perTurn = true;
     else if ((m = / during each opponent's turn$/i.exec(t))) f.opponentsTurn = true;
     else if ((m = / that targets (?:~|it)$/i.exec(t))) f.targetsSelf = true;
+    else if ((m = / of the chosen type$/i.exec(t))) f.chosenType = true;
+    else if ((m = / that shares a creature type with (?:~|it)$/i.exec(t))) f.sharesType = true;
     else if ((m = / from your hand$/i.exec(t))) f.from = "hand";
     else if ((m = / from anywhere other than your hand$/i.exec(t))) f.from = "notHand";
     else if ((m = / with mana value (\d+) or greater$/i.exec(t))) f.minManaValue = parseInt(m[1]!, 10);
@@ -474,7 +487,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean };
+  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -515,6 +528,17 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return null;
   }
   let m: RegExpExecArray | null;
+  // Kindred Discovery : « a creature you control of the chosen type enters / attacks ».
+  if ((m = /^(.+?) of the chosen type (enters(?: the battlefield)?|attacks)$/i.exec(t)) && !/^an? spell\b/i.test(m[1]!)) {
+    const base = parseTriggerCondition(`${m[1]} ${m[2]}`);
+    if (base?.on === "enters") return { ...base, chosenType: true };
+    if (base?.on === "combat" && base.yours) return { ...base, yours: { ...base.yours, chosenType: true } };
+    return null;
+  }
+  // « a Hero you control attacks » (She-Hulk, Kindred Discovery) : une créature à vous, d'un sous-type éventuel.
+  if ((m = /^an? (creature|[A-Z][a-z]+) you control attacks$/.exec(t))) {
+    return { on: "combat", attacks: true, blocks: false, anyCreature: true, yours: m[1] === "creature" ? {} : { subtype: m[1]! } };
+  }
   if (/^~ enters(?: the battlefield)?$/i.test(t)) {
     return { on: "enters", self: true, another: false, creature: false, whose: "you" };
   }
@@ -723,6 +747,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {
     return { on: "countersPut", kind: m[2]!.toLowerCase(), nth: ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"].indexOf(m[1]!.toLowerCase()) };
   }
+  if ((m = /^one or more counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: "*", ...(m[1] ? { firstEachTurn: true } : {}) };
+  if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
   if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
   }
@@ -757,6 +783,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     };
   }
   if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
+  if (/^a creature other than ~ is exiled from the battlefield$/i.test(t)) return { on: "leaves", to: ["exile"], others: true };
   if (/^~ becomes unattached from a permanent$/i.test(t)) return { on: "unattached" };
   // Rancor : « When this Aura is put into a graveyard from the battlefield ».
   if (/^~ is put into a graveyard from the battlefield$/i.test(t)) return { on: "leaves", to: ["graveyard"] };
@@ -793,6 +820,13 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
   if (entersAnd) {
     const a = parseTriggerCondition("~ enters");
     const b = parseTriggerCondition(entersAnd[1]!);
+    if (a && b) return [a, b];
+  }
+  // Kindred Discovery : « a creature you control of the chosen type enters or attacks ».
+  const entersOrAttacks = /^(.+) enters or attacks$/i.exec(text.trim());
+  if (entersOrAttacks) {
+    const a = parseTriggerCondition(`${entersOrAttacks[1]} enters`);
+    const b = parseTriggerCondition(`${entersOrAttacks[1]} attacks`);
     if (a && b) return [a, b];
   }
   const both = /^(you|an opponent|a player) (plays? an? (?:legendary )?land) or (casts? .+)$/i.exec(text.trim());
@@ -988,7 +1022,7 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Ingenious Smith, T'Chaka : le « may » est porté par l'effet lui-même (prise facultative parmi les cartes du dessus).
   if (/^(?:look at|reveal|mill) /i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");
-    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "digPicks" || e.type === "takeMilled")) return { effects: parsed, optional: false };
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "castExiledWithFree")) return { effects: parsed, optional: false };
   }
   // Hurkyl : révéler, puis une carte de chaque type de sort non-créature lancé ce tour.
   const hurkyl = /^reveal the top (\w+) cards of your library\. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand\. Put the rest on the bottom of your library in a random order\.?$/i.exec(text);
@@ -1363,6 +1397,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true };
         body = castNon[1]!;
       }
+      // Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn, … ».
+      const heroTurn = /^if you attacked with an? ([A-Z][a-z]+) this turn or an? ([A-Z][a-z]+) entered the battlefield under your control this turn, (.+)$/.exec(body);
+      if (heroTurn) {
+        ifState = { ...ifState, heroTurn: { attacked: heroTurn[1]!, entered: heroTurn[2]! } };
+        body = heroTurn[3]!;
+      }
+      // Captain Marvel, Apex Avenger : « if it's not a Kree, … ».
+      const notKind = /^if it's not an? ([A-Z][a-z]+), (.+)$/.exec(body);
+      if (notKind && condition?.on === "countersPut") {
+        ifState = { ...ifState, eventNotSubtype: notKind[1]! };
+        body = notKind[2]!;
+      }
       // Renommée (702.112a) : « if it isn't renowned ».
       const notRenowned = /^if (?:it|~) isn't renowned, (.+)$/i.exec(body);
       if (notRenowned) {
@@ -1592,6 +1638,11 @@ export function conditionMatches(
       }
       if (c.orSelf && event.cardId === source.instanceId) return true;
       if (c.another && event.cardId === source.instanceId) return false;
+      if (c.chosenType) {
+        const chosen = g.cards[source.instanceId]?.chosenType;
+        const entered = g.cards[event.cardId];
+        if (!chosen || !entered || entered.zone !== "battlefield" || !hasCreatureType(g, entered, chosen)) return false;
+      }
       if (c.subtype || c.landType || c.minPower !== undefined || c.legendary || c.nontoken || c.token || c.types) {
         const entered = g.cards[event.cardId];
         if (!entered || entered.zone !== "battlefield") return false;
@@ -1634,6 +1685,19 @@ export function conditionMatches(
       if (c.self) return event.cardId === source.instanceId;
       const spell: CastRecord = event.spell ?? { cardId: event.cardId, typeLine: event.typeLine, colors: [], manaValue: 0, fromHand: true, hasX: false };
       if (!castFilterMatches(c, spell)) return false;
+      if (c.chosenType) {
+        const chosen = g.cards[source.instanceId]?.chosenType;
+        if (!chosen || !castFilterMatches({ types: [], notTypes: [], subtypes: [chosen] }, spell)) return false;
+      }
+      if (c.sharesType) {
+        const me = g.cards[source.instanceId];
+        const cast = g.cards[event.cardId];
+        const castData = cast && g.cardData[cast.cardId];
+        const meData = me && g.cardData[me.cardId];
+        if (!me || !cast || !castData || !meData) return false;
+        const castFace = castData.faces?.[cast.faceIndex];
+        if (!sharesCreatureType({ typeLine: cardTypeLine(g, me), oracleText: meData.faces?.[me.faceIndex]?.oracleText ?? meData.oracleText ?? "" }, { typeLine: event.typeLine || (castFace?.typeLine ?? castData.typeLine), oracleText: castFace?.oracleText ?? castData.oracleText ?? "" })) return false;
+      }
       if (c.targetsSelf && !g.cards[event.cardId]?.targets?.some((t) => t.kind === "card" && t.id === source.instanceId)) return false;
       if (c.opponentsTurn && isActivePlayer(g, event.playerId)) return false;
       if (c.nth !== undefined) {
@@ -1674,6 +1738,16 @@ export function conditionMatches(
         return Object.keys(g.combat?.attackers ?? {}).some((id) => id !== source.instanceId && g.cards[id]?.zone === "battlefield" && creatureStats(g, g.cards[id]!).power > mine);
       }
       if (c.attached) return g.cards[source.instanceId]?.attachedTo === event.cardId;
+      if (c.yours) {
+        const attacker = g.cards[event.cardId];
+        if (!attacker || attacker.zone !== "battlefield" || attacker.controllerId !== source.controllerId) return false;
+        if (c.yours.subtype && !hasCreatureType(g, attacker, c.yours.subtype)) return false;
+        if (c.yours.chosenType) {
+          const chosen = g.cards[source.instanceId]?.chosenType;
+          if (!chosen || !hasCreatureType(g, attacker, chosen)) return false;
+        }
+        return true;
+      }
       return c.anyCreature ? true : event.cardId === source.instanceId;
     case "blocked":
       if (c.on === "combat") return !!c.orBecomesBlocked && event.cardId === source.instanceId;
@@ -1743,7 +1817,11 @@ export function conditionMatches(
     case "damaged":
       return c.on === "damaged" && event.cardId === source.instanceId && (!c.first || !!event.first);
     case "countersPut":
-      return c.on === "countersPut" && event.cardId === source.instanceId && event.kind === c.kind && (c.nth === undefined || (event.before < c.nth && event.before + event.amount >= c.nth));
+      if (c.on === "countersPut" && c.byYouOnOther) {
+        const other = g.cards[event.cardId];
+        return !!other && other.instanceId !== source.instanceId && other.zone === "battlefield" && /\bCreature\b/.test(cardTypeLine(g, other)) && event.by === source.controllerId;
+      }
+      return c.on === "countersPut" && event.cardId === source.instanceId && (c.kind === "*" || event.kind === c.kind) && (!c.firstEachTurn || !!event.first) && (c.nth === undefined || (event.before < c.nth && event.before + event.amount >= c.nth));
     case "unattached":
       return c.on === "unattached" && event.cardId === source.instanceId;
     case "combatDamage":
@@ -1782,6 +1860,7 @@ export function conditionMatches(
       if (c.on !== "leaves") return false;
       if (c.to && !c.to.includes(event.to)) return false;
       if (c.enchanted) return Boolean(event.auras?.some((a) => a.cardId === source.instanceId));
+      if (c.others) return event.cardId !== source.instanceId && !!event.creature;
       return event.cardId === source.instanceId;
     case "playerDamaged":
       return c.on === "playerDamaged" && Boolean(g.cards[source.instanceId]?.chosenPlayers?.includes(event.playerId));
@@ -1890,6 +1969,16 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     const player = g.players[controllerId];
     const spells = player?.castHistory?.turn === g.turn.number ? player.castHistory.spells : [];
     if (!spells.some((r) => !/\bCreature\b/.test(r.typeLine))) return false;
+  }
+  if (ifState.heroTurn) {
+    const seen = g.players[controllerId]?.turnSeen;
+    const now = seen?.turn === g.turn.number ? seen : undefined;
+    const has = (list: string[] | undefined, t: string | undefined) => !!t && !!list && (list.includes("*") || list.includes(t));
+    if (!has(now?.attacked, ifState.heroTurn.attacked) && !has(now?.entered, ifState.heroTurn.entered)) return false;
+  }
+  if (ifState.eventNotSubtype) {
+    const other = eventCardId ? g.cards[eventCardId] : undefined;
+    if (!other || hasCreatureType(g, other, ifState.eventNotSubtype)) return false;
   }
   if (ifState.echoDue && !g.cards[sourceId]?.echoDue) return false;
   if (ifState.selfCounters && (g.cards[sourceId]?.counters[ifState.selfCounters.kind] ?? 0) < ifState.selfCounters.atLeast) return false;

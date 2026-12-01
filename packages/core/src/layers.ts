@@ -241,6 +241,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
           return matching(w, s.filters, src);
         };
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(s.keywords) });
+        if (s.grantText) {
+          const texts = s.grantText;
+          out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts.filter((t) => !o.abilities.includes(t))] }) });
+        }
         if (s.power !== 0 || s.toughness !== 0) {
           out.push({
             id: `${id}:pt`,
