@@ -7,6 +7,7 @@
  * vie, créer des jetons, contrer un sort. Ce qu'il ne reconnaît pas reste à
  * appliquer à la main, et le journal le rappelle.
  */
+import { counterLabel } from "./counters.js";
 import { parseStaticLine } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
@@ -1290,8 +1291,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         min: 1,
         max: 1,
         list: [
-          { label: `Ajouter un marqueur ${kind}`, effects: [{ type: "counterSelf", kind, count: 1 }] },
-          { label: `Retirer un marqueur ${kind}`, effects: [{ type: "counterSelf", kind, count: -1 }] },
+          { label: `Ajouter un marqueur ${counterLabel(kind)}`, effects: [{ type: "counterSelf", kind, count: 1 }] },
+          { label: `Retirer un marqueur ${counterLabel(kind)}`, effects: [{ type: "counterSelf", kind, count: -1 }] },
         ],
       };
       continue;

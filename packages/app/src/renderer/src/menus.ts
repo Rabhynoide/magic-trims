@@ -1,5 +1,6 @@
 import type { CardView, GameView, PlayerId, Target, VisibleCardView, Zone } from "@magic-trims/core";
 import {
+  counterLabel,
   expandTargetSpecs,
   abilitiesOf,
   abilitiesWithLayers,
@@ -184,7 +185,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       ...Object.keys(card.counters)
         .filter((k) => k !== "+1/+1" && k !== "loyauté")
         .map((k) => ({
-          label: `Retirer un marqueur ${k}`,
+          label: `Retirer un marqueur ${counterLabel(k)}`,
           onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: k, delta: -1 }),
         })),
       { separator: true, label: "" },

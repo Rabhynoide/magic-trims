@@ -5,6 +5,7 @@
  *
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
+import { counterKey } from "./counters.js";
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
@@ -669,7 +670,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^~ enters with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+1\/\+1|-1\/-1|charge|time|fade|level|shield|stun|oil|ice|quest) counters? on it$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[1]!.toLowerCase();
-    return { kind: "entersWithCounters", counter: m[2]!.toLowerCase(), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
+    return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
   }
   // Déchaîner (702.98a), émeute (702.136a) : le contrôleur choisit en arrivant ; sans le marqueur, l'émeute donne la célérité.
   if ((m = /^you may have ~ enter with a \+1\/\+1 counter on it(\. if you don't, it gains haste)?$/i.exec(l))) {

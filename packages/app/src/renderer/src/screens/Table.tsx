@@ -26,6 +26,7 @@ import {
   spellMatches,
   type TargetSpec,
   TURN_PHASES,
+  counterLabel,
   starEnemies,
   type CardData,
   type CardView,
@@ -601,7 +602,7 @@ function CardChoicePanel(props: { view: GameView }) {
       .filter((id) => id.startsWith("joueur:"))
       .map((id) => {
         const p = view.players[id.slice("joueur:".length)];
-        const counters = [p && p.poison > 0 ? `${p.poison} poison` : "", ...Object.entries(p?.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`)].filter(Boolean);
+        const counters = [p && p.poison > 0 ? `${p.poison} poison` : "", ...Object.entries(p?.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${counterLabel(k)}`)].filter(Boolean);
         // Affrontement : un adversaire sans marqueur s'affiche par son seul nom.
         return { id, label: counters.length > 0 ? `${p?.name ?? "?"} (${counters.join(", ")})` : (p?.name ?? "?") };
       }),
@@ -1086,7 +1087,7 @@ function LegendRulePanel(props: { view: GameView }) {
       <div className="row">
         {mine.ids.map((id, i) => {
           const card = findCard(view, id) as VisibleCardView | undefined;
-          const counters = card && !card.hidden ? Object.entries(card.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(", ") : "";
+          const counters = card && !card.hidden ? Object.entries(card.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${counterLabel(k)}`).join(", ") : "";
           return (
             <button key={id} className={i === mine.ids.length - 1 ? "primary" : ""} onClick={() => void act({ type: "keepLegend", cardId: id })}>
               Garder {i === 0 ? "le plus ancien" : i === mine.ids.length - 1 ? "le plus récent" : `le n° ${i + 1}`}
@@ -1694,7 +1695,7 @@ function PlayerArea(props: {
         {Object.entries(p.counters).map(([kind, n]) => (
           <Stepper
             key={kind}
-            label={kind === "rad" ? "radiation" : kind}
+            label={counterLabel(kind)}
             value={n}
             onChange={manual ? (delta) => void act({ type: "adjustPlayerCounter", playerId, kind, delta }) : undefined}
           />

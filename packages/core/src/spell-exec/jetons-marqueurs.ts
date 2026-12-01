@@ -1,4 +1,5 @@
 import { creatureStats, isCreature } from "../combat.js";
+import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
@@ -64,7 +65,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (addCounters(g, c, effect.kind, k) === 0) continue;
         parts.push(`${cardName(g, c)} (${k})`);
       }
-      log(g, null, `${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} répartis : ${parts.join(", ")}.`);
+      log(g, null, `${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} répartis : ${parts.join(", ")}.`);
       break;
     }
     case "doubleCounters": {
@@ -134,14 +135,14 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (effect.orSacrifice && count < 0 && had < -count) {
         const name = cardName(g, self);
         sacrificePermanent(g, self);
-        log(g, null, `${name} est sacrifié(e) (plus de marqueur ${effect.kind} à retirer).`);
+        log(g, null, `${name} est sacrifié(e) (plus de marqueur ${counterLabel(effect.kind)} à retirer).`);
         break;
       }
       const value = Math.max(0, had + count);
       if (value === 0) delete self.counters[effect.kind];
       else self.counters[effect.kind] = value;
       const n = Math.abs(count);
-      log(g, null, `${cardName(g, self)} ${count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      log(g, null, `${cardName(g, self)} ${count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       // Disparition (702.63a) : « When the last time counter is removed from ~ ».
       if (effect.kind === "time" && had > 0 && value === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
       break;
@@ -343,7 +344,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!c || c.zone !== "battlefield") break;
       if (addCounters(g, c, effect.kind, effect.count) === 0) break;
-      log(g, null, `${cardName(g, c)} reçoit ${plural(effect.count, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      log(g, null, `${cardName(g, c)} reçoit ${plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
     default:

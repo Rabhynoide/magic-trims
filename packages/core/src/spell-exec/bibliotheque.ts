@@ -1,4 +1,5 @@
 import { addContinuousEffect } from "../layers.js";
+import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, grantKeywords, keepKey, log, moveCardTo, noncreatureSpellTypes, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
@@ -474,7 +475,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           } else {
             const c = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, tapped: !!pick.tapped });
             if (pick.counter) addCounters(g, c, pick.counter, 1);
-            log(g, null, `${caster.name} met ${name} sur le champ de bataille${pick.tapped ? " engagé(e)" : ""}${pick.counter ? ` avec un marqueur ${pick.counter}` : ""}.`);
+            log(g, null, `${caster.name} met ${name} sur le champ de bataille${pick.tapped ? " engagé(e)" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}.`);
           }
         }
       }

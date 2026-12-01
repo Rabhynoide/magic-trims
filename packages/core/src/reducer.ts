@@ -1,4 +1,5 @@
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
+import { counterKey, counterLabel } from "./counters.js";
 import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
@@ -1221,14 +1222,16 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} transforme ${before} en ${cardName(g, card)}.`);
   },
 
-  adjustCardCounter(g, actor, { cardId, kind, delta }) {
+  adjustCardCounter(g, actor, { cardId, kind: typed, delta }) {
     const card = getCard(g, cardId);
     assertCanHandle(g, actor, card);
-    if (!kind.trim()) throw new ActionError("Type de marqueur vide.");
+    if (!typed.trim()) throw new ActionError("Type de marqueur vide.");
+    // Un nom saisi en français ou en anglais (« étourdissement », « stun ») désigne le même marqueur (counters.ts).
+    const kind = counterKey(typed);
     const value = Math.max(0, (card.counters[kind] ?? 0) + delta);
     if (value === 0) delete card.counters[kind];
     else card.counters[kind] = value;
-    log(g, actor.id, `${actor.name} ${delta >= 0 ? "ajoute" : "retire"} ${plural(Math.abs(delta), `marqueur ${kind}`)} ${delta >= 0 ? "sur" : "de"} ${cardName(g, card)}.`);
+    log(g, actor.id, `${actor.name} ${delta >= 0 ? "ajoute" : "retire"} ${plural(Math.abs(delta), `marqueur ${counterLabel(kind)}`)} ${delta >= 0 ? "sur" : "de"} ${cardName(g, card)}.`);
   },
 
   attach(g, actor, { cardId, targetId }) {
@@ -3661,7 +3664,7 @@ const TYPE_FR: Record<string, string> = {
 const typeFr = (t: string) => t.split(" ").map((w) => TYPE_FR[w] ?? w).join(" ");
 
 function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
-  const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${pick.counter}` : ""}`;
+  const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}`;
   return `Tu peux choisir une carte (${pick.types.map(typeFr).join(" ou ")}) à mettre ${where} (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
 }
 
@@ -4369,7 +4372,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
           card.choices = { ...(card.choices ?? {}), [index]: options };
           continue;
         }
-        card.cardChoice = { index, options, min: 1, max: Math.min(n, options.length), label: `Choisis les cibles qui se partagent ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)} (au moins un chacune)` };
+        card.cardChoice = { index, options, min: 1, max: Math.min(n, options.length), label: `Choisis les cibles qui se partagent ${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} (au moins un chacune)` };
         return true;
       }
       continue;

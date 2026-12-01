@@ -1,4 +1,5 @@
 import { addContinuousEffect } from "../layers.js";
+import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
 import { addCounters, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
@@ -251,7 +252,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // Résurrection, persistance : elle revient avec un marqueur (posé à l'arrivée, avant toute action d'état).
       if (effect.counters && returned.zone === "battlefield") {
         const n = addCounters(g, returned, effect.counters.kind, effect.counters.count);
-        if (n > 0) log(g, null, `${cardName(g, returned)} reçoit ${plural(n, `marqueur ${effect.counters.kind}`, `marqueurs ${effect.counters.kind}`)}.`);
+        if (n > 0) log(g, null, `${cardName(g, returned)} reçoit ${plural(n, `marqueur ${counterLabel(effect.counters.kind)}`, `marqueurs ${counterLabel(effect.counters.kind)}`)}.`);
       }
       break;
     }
@@ -361,7 +362,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // Flame On! : « where X is … », lu maintenant.
       const nCounters = effect.type === "counterTarget" && effect.x ? amountOf(effect.x) : amountOf(effect.count);
       const got = list.filter((c) => addCounters(g, c, effect.kind, nCounters) > 0);
-      if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
     case "exileTargets": {
