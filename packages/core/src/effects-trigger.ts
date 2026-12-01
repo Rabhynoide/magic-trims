@@ -288,19 +288,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : w === "defending player" ? "defending" : w === "that player" || w === "they" ? "event" : { target: target(playerTarget(m[1]!)) };
     return [{ type: "playerCounters", who, kind: "rad", count: amount(m[2]!) }];
   }
-  // Défausse imposée à d'autres joueurs (701.9b : chacun choisit, sauf « at random »).
-  if ((m = new RegExp(`^(target player|target opponent|each opponent|each player|each other player|that player) discards? ${NUM} cards?( at random)?$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
-    const w = m[1]!.toLowerCase();
-    const who: Who = w === "each opponent" || w === "each other player" ? "opponents" : w === "each player" ? "all" : w === "that player" ? "event" : { target: target(playerTarget(m[1]!)) };
-    return [{ type: "discardPlayers", who, count: amount(m[2]!) as number, ...(m[3] ? { random: true } : {}) }];
-  }
   // « Mill three cards. » : c'est vous qui meulez.
   if ((m = new RegExp(`^mill ${NUM} cards?$`, "i").exec(s))) return [{ type: "mill", who: "you", count: amount(m[1]!) }];
-  if ((m = new RegExp(`^(target player|each opponent|you) mills? ${NUM} cards?$`, "i").exec(s))) {
-    const w = m[1]!.toLowerCase();
-    const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : { target: target({ label: "joueur", player: true }) };
-    return [{ type: "mill", who, count: amount(m[2]!) }];
-  }
   if ((m = new RegExp(`^untap up to ${NUM} lands$`, "i").exec(s))) {
     const n = amount(m[1]!);
     if (typeof n === "number") return [{ type: "untapLands", count: n }];
@@ -402,12 +391,6 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (token) return [{ type: "token", count: amount(m[1]!), token, tapped: !!m[2], forOpponents: true }];
   }
   if (/^you gain 1 life for each card in your hand$/i.test(s)) return [{ type: "life", who: "you", amount: "hand" }];
-  if ((m = new RegExp(`^(each opponent|each player) draws ${NUM} cards?$`, "i").exec(s))) {
-    return [{ type: "draw", who: /opponent/i.test(m[1]!) ? "opponents" : "all", count: amount(m[2]!) }];
-  }
-  if ((m = new RegExp(`^its controller draws ${NUM} cards?$`, "i").exec(s)) && lastTarget() >= 0) {
-    return [{ type: "draw", who: { controllerOf: lastTarget() }, count: amount(m[1]!) }];
-  }
   if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.` }];
   // Reality Shift : manifester le dessus de sa bibliothèque.
   if ((m = /^(?:then )?manifest dread( twice)?$/i.exec(s))) return m[1] ? [{ type: "manifestDread" }, { type: "manifestDread" }] : [{ type: "manifestDread" }];
