@@ -47,6 +47,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
       break;
     }
+    case "playerCounters": {
+      const n = amountOf(effect.count);
+      if (n <= 0) break;
+      for (const p of whoOf(effect.who)) {
+        p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + n;
+        log(g, null, `${p.name} reçoit ${plural(n, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind}`)}.`);
+      }
+      break;
+    }
     case "discardPlayers": {
       const index = effects.indexOf(effect);
       const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();

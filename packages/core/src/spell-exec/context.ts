@@ -134,7 +134,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if (q.of === "self") return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
         if (q.of === "event") {
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-          return e && e.zone === "battlefield" && isCreature(g, e) ? Math.max(0, creatureStats(g, e)[q.stat]) : 0;
+          if (e && e.zone === "battlefield" && isCreature(g, e)) return Math.max(0, creatureStats(g, e)[q.stat]);
+          // La créature est morte : sa dernière information connue (608.2h).
+          return ability?.eventStats ? Math.max(0, ability.eventStats[q.stat]) : 0;
         }
         return Math.max(0, statsAtStart[q.of]?.[q.stat] ?? 0);
       },

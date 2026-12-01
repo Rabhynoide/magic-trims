@@ -464,6 +464,8 @@ export interface StackAbility {
   eventAmount?: number;
   /** Les marqueurs de la créature morte (dernière information connue, 603.10a) : Modular, « put its +1/+1 counters on … ». */
   eventCounters?: Record<string, number>;
+  /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */
+  eventStats?: { power: number; toughness: number };
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
   /** Capacité réflexe (603.12) : ses effets, créés par l'effet « When you do » d'une autre capacité. */

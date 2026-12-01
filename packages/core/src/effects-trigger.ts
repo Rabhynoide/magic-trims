@@ -271,6 +271,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile the top card of your library face down$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1, faceDown: true }];
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
+  // Radiation : « each opponent gets two rad counters », « you get a rad counter ».
+  if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} rad counters?$`, "i").exec(s))) {
+    const w = (m[1] ?? "you").toLowerCase();
+    const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : w === "defending player" ? "defending" : w === "that player" || w === "they" ? "event" : { target: target(playerTarget(m[1]!)) };
+    return [{ type: "playerCounters", who, kind: "rad", count: amount(m[2]!) }];
+  }
   // Défausse imposée à d'autres joueurs (701.9b : chacun choisit, sauf « at random »).
   if ((m = new RegExp(`^(target player|target opponent|each opponent|each player|each other player|that player) discards? ${NUM} cards?( at random)?$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
     const w = m[1]!.toLowerCase();

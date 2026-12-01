@@ -593,6 +593,21 @@
     "keywords": []
   },
   {
+    "name": "Feral Ghoul",
+    "typeLine": "Creature — Zombie Mutant",
+    "oracleText": "Menace\nWhenever another creature you control dies, put a +1/+1 counter on this creature.\nWhen this creature dies, each opponent gets a number of rad counters equal to its power.",
+    "manaCost": "{2}{B}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Menace"
+    ]
+  },
+  {
     "name": "Feywild Caretaker",
     "typeLine": "Creature — Orc Wizard",
     "oracleText": "When this creature enters, you take the initiative.\nAt the beginning of your end step, if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying.",
@@ -1073,6 +1088,20 @@
     "keywords": [
       "Equip",
       "Living weapon"
+    ]
+  },
+  {
+    "name": "Nuka-Cola Vending Machine",
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}: Create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nWhenever you sacrifice a Food, create a tapped Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "manaCost": "{3}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Treasure",
+      "Food"
     ]
   },
   {

@@ -1892,6 +1892,7 @@ export function moveCardTo(
           ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
           ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
+          stats: creatureStats(g, card),
         } as const)
       : null;
 
@@ -2706,6 +2707,7 @@ function flushTriggers(g: GameState): boolean {
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
     if (ev.type === "dies" && ev.counters) instance.ability.eventCounters = { ...ev.counters };
+    if (ev.type === "dies" && ev.stats) instance.ability.eventStats = { ...ev.stats };
     // Modes ciblés (Titan of Industry) : le contrôleur choisit les modes, puis les cibles.
     if (modesTargeted(trigger.effects)) {
       instance.modes = {};
@@ -6904,6 +6906,29 @@ function enterStep(g: GameState, step: TurnStep): void {
     if (monarch) {
       log(g, null, `${monarch.name} est le monarque.`);
       drawCards(g, monarch, 1);
+    }
+  }
+  // Radiation : au début de la phase principale précombat d'un joueur avec des marqueurs de radiation, il meule autant de cartes ;
+  // pour chaque carte non-terrain meulée, il perd 1 point de vie et retire un marqueur de radiation.
+  // Approximation : appliqué directement (comme le monarque), sans capacité déclenchée sur la pile.
+  if (step === "main1" && g.settings.enforceRules) {
+    for (const p of activePlayers(g)) {
+      const rad = p.counters.rad ?? 0;
+      if (rad <= 0) continue;
+      let nonland = 0;
+      const milled: string[] = [];
+      for (let i = 0; i < rad && p.zones.library.length > 0; i++) {
+        const c = moveCardTo(g, p.zones.library[0]!, "graveyard", "top");
+        milled.push(cardName(g, c));
+        if (!/\bLand\b/.test(currentTypeLine(g, c))) nonland++;
+      }
+      log(g, null, `Radiation : ${p.name} meule ${milled.length > 0 ? milled.join(", ") : "aucune carte"}.`);
+      if (nonland > 0) {
+        changeLife(g, p.id, -nonland);
+        p.counters.rad = rad - nonland;
+        if (p.counters.rad <= 0) delete p.counters.rad;
+        log(g, null, `${p.name} perd ${nonland} PV et retire ${plural(nonland, "marqueur")} de radiation.`);
+      }
     }
   }
   // Rebond (702.88a) : au début de l'entretien, chaque sort exilé se relance gratuitement ou jamais.

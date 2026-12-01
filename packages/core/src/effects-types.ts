@@ -302,6 +302,8 @@ type EffectBase =
    * chaque joueur concerné choisit dans sa main (701.9b), sauf au hasard.
    */
   | { type: "discardPlayers"; who: Who; count: number; random?: boolean }
+  /** Marqueurs de joueur : « each opponent gets two rad counters » (Nuka-Cola Vending Machine, radiation). */
+  | { type: "playerCounters"; who: Who; kind: string; count: Amount }
   | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }

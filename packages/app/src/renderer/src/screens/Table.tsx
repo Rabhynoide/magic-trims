@@ -1636,7 +1636,7 @@ function PlayerArea(props: {
         {Object.entries(p.counters).map(([kind, n]) => (
           <Stepper
             key={kind}
-            label={kind}
+            label={kind === "rad" ? "radiation" : kind}
             value={n}
             onChange={manual ? (delta) => void act({ type: "adjustPlayerCounter", playerId, kind, delta }) : undefined}
           />
