@@ -6,7 +6,11 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
-_Ajouter ici les changements de la PR en cours._
+### Règles et cartes
+- Synonymes du parseur (`effects-synonyms.ts`) : les tournures équivalentes (« When ~ enters or dies » = deux déclencheurs, « one or two » = « up to two », « that card / that creature / those cards » = « it / them ») sont ramenées à la forme que les motifs lisent. **+79 cartes Commander « full »** (13 833 → 13 912), aucune baisse (PR 291).
+
+### Outils
+- Le bulk Scryfall (Oracle Cards) est gardé en cache dans `/mnt/project-files/donnees/` : les scripts de mesure ne le retéléchargent plus ; nouveau script `candidats-synonymes.mts` (PR 291).
 
 ## 2026-12-01 (PR 262 à 289)
 

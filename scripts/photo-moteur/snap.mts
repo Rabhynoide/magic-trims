@@ -1,13 +1,13 @@
 // Photo du moteur sur toutes les cartes Oracle : niveau, phrases non lues, et empreinte des lectures (effets + capacités).
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { oracleCards } from "./oracle-cache.mts";
 const root = process.env.ROOT ?? process.cwd();
 const { cardSupport } = await import(root + "/packages/core/src/effects.ts");
 const { parseSpellEffects } = await import(root + "/packages/core/src/effects.ts");
 const { parsePermanentAbilities } = await import(root + "/packages/core/src/triggers.ts");
 const out = process.argv[2]!;
-const oracle = process.argv[3] ?? process.env.ORACLE;
-if (!oracle) throw new Error("usage : npx tsx scripts/photo-moteur/snap.mts <sortie.json> <oracle-cards.jsonl>");
+const oracle = await oracleCards(process.argv[3]); // en cache dans /mnt/project-files/donnees/ (voir oracle-cache.mts)
 const lines = readFileSync(oracle, "utf8").split("\n").filter(Boolean);
 const res: Record<string, any> = {};
 for (const l of lines) {

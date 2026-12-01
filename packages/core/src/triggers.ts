@@ -9,6 +9,7 @@
  * moteur ne comprend pas tout l'effet ne se déclenche pas : elle reste à
  * gérer à la main (et la carte porte sa pastille).
  */
+import { rewriteLine } from "./effects-synonyms.js";
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
@@ -1111,6 +1112,8 @@ export function simpleKeywordTriggers(part: string): TriggeredAbility[] | null {
 
 export { keywordReminderLines };
 
+/** Vrai pendant la relecture d'une ligne telle quelle (synonymes de ligne : voir effects-synonyms.ts). */
+let noLineRewrite = false;
 /** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
 export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
   const key = `${cardName}\u0000${typeLine}\u0000${oracleText}`;
@@ -1120,7 +1123,22 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   const planeswalker = /\bPlaneswalker\b/.test(typeLine);
   // Vibranium Strike Gauntlets : « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » :
   // la capacité donnée est lue comme une capacité de l'équipement sur « equipped creature ».
-  const rawLines = joinModes(oracleText).split("\n").flatMap((raw) => {
+  const rawLines = joinModes(oracleText).split("\n").flatMap((rawOrig) => {
+    // Synonymes (effects-synonyms.ts) : « When ~ enters or dies, X » devient deux déclencheurs.
+    // Dernier recours : seulement si la ligne n'est pas déjà lue telle quelle (une lecture existante ne change jamais).
+    const rewritten = noLineRewrite ? [rawOrig] : rewriteLine(rawOrig.trim());
+    if (rewritten.length > 1) {
+      noLineRewrite = true;
+      try {
+        if (parsePermanentAbilities(rawOrig, cardName, typeLine).unknown.length === 0) return [rawOrig];
+        // Gardée seulement si toutes les lignes réécrites sont lues : sinon la ligne reste « non reconnue » telle quelle.
+        if (parsePermanentAbilities(rewritten.join("\n"), cardName, typeLine).unknown.length > 0) return [rawOrig];
+      } finally {
+        noLineRewrite = false;
+      }
+      return rewritten;
+    }
+    const raw = rawOrig;
     const reminder = keywordReminderLines(raw);
     if (reminder) return reminder;
     // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » : une ligne par choix, marquée.
