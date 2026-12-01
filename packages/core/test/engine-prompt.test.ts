@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyGap, enginePrompt } from "../src/index.js";
+import { classifyGap, enginePrompt, transverseNotions, type GapCard } from "../src/index.js";
 
 describe("prompt moteur", () => {
   it("classe les phrases par famille et issue", () => {
@@ -40,7 +40,6 @@ describe("prompt moteur : sections utiles à l'IA", () => {
     expect(text).toContain("commit abcdef1");
     expect(text).toContain("## Vue d'ensemble");
     expect(text).toContain("## Notions transverses");
-    expect(text).toContain("créature « modified »");
     expect(text).toContain("type de créature « Hero »");
     expect(text).toContain("Commander");
     // Une phrase manquante n'apparaît qu'une fois (pas de seconde section Oracle).
@@ -51,5 +50,18 @@ describe("prompt moteur : sections utiles à l'IA", () => {
 
   it("ne mentionne pas le moteur quand il est inconnu", () => {
     expect(enginePrompt({ name: "Test", commanders: "", entries })).not.toContain("Analyse faite avec le moteur");
+  });
+});
+
+describe("notions transverses", () => {
+  // Cartes fabriquées : le test ne dépend pas de ce que le moteur sait déjà lire.
+  const gap = (name: string, line: string): GapCard => ({ name, quantity: 1, level: "manual", typeLine: "Creature", oracleText: line, unknown: [line] });
+
+  it("repère « modified » sur plusieurs cartes de familles différentes", () => {
+    const notions = transverseNotions([
+      gap("A", "Whenever a modified creature you control deals combat damage to a player, exile the top card of your library."),
+      gap("B", "Whenever A attacks, other attacking modified creatures gain flying until end of turn."),
+    ]);
+    expect(notions.map((n) => n.label)).toContain("créature « modified »");
   });
 });
