@@ -1,7 +1,7 @@
 import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
-import { CREATURE_TYPE_OPTION, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, names, tapCard, untap } from "../reducer.js";
+import { CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, names, tapCard, untap } from "../reducer.js";
 import { DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -149,6 +149,35 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
       const parts = [...(effect.power || effect.toughness ? [`${sign(effect.power)}/${sign(effect.toughness)}`] : []), ...(effect.keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
       log(g, null, `${cardName(g, pumped)} gagne ${parts.join(" et ")} jusqu'à la fin du tour.`);
+      break;
+    }
+    case "rampage": {
+      // 702.23a : compté à la résolution (les bloqueurs restés sur le champ de bataille).
+      const src = ability ? g.cards[ability.sourceId] : undefined;
+      if (!src || src.zone !== "battlefield" || !g.combat) break;
+      const blockers = Object.entries(g.combat.blockers).filter(([b, a]) => a === src.instanceId && g.cards[b]?.zone === "battlefield").length;
+      const k = Math.max(0, blockers - 1) * effect.n;
+      if (k === 0) break;
+      const boost = src.ptBoost ?? { power: 0, toughness: 0 };
+      src.ptBoost = { power: boost.power + k, toughness: boost.toughness + k };
+      log(g, null, `${cardName(g, src)} gagne +${k}/+${k} jusqu'à la fin du tour (rampage).`);
+      break;
+    }
+    case "becomeRenowned": {
+      const src = ability ? g.cards[ability.sourceId] : undefined;
+      if (!src || src.zone !== "battlefield") break;
+      src.renowned = true;
+      log(g, null, `${cardName(g, src)} devient renommé(e).`);
+      break;
+    }
+    case "moveCounterToEvent": {
+      const src = ability ? g.cards[ability.sourceId] : undefined;
+      const to = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!src || !to || src.zone !== "battlefield" || to.zone !== "battlefield" || (src.counters[effect.kind] ?? 0) < 1) break;
+      src.counters[effect.kind] = (src.counters[effect.kind] ?? 0) - 1;
+      if (!src.counters[effect.kind]) delete src.counters[effect.kind];
+      addCounters(g, to, effect.kind, 1);
+      log(g, null, `${cardName(g, src)} déplace un marqueur ${effect.kind} sur ${cardName(g, to)} (greffe).`);
       break;
     }
     case "pumpTarget": {

@@ -423,6 +423,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^remove an? (fade|charge|age|\+1\/\+1) counter from ~$/i.exec(s))) return [{ type: "counterSelf", kind: m[1]!.toLowerCase(), count: -1 }];
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
   if (/^cast ~ by paying its madness cost$/i.test(s)) return [{ type: "madnessCast" }];
+  if (/^(?:you may )?cast ~ by paying its miracle cost$/i.test(s)) return [{ type: "miracleCast" }];
   if ((m = /^return ~ from your graveyard to the battlefield( face up or face down)?$/i.exec(s))) return [{ type: "returnSelfToBattlefield", faceChoice: !!m[1] }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];

@@ -133,7 +133,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" }
+  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -343,7 +343,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn"; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed"; min?: number; max?: number }
   | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
@@ -670,6 +670,10 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: m[2]!.toLowerCase(), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
+  }
+  // Déchaîner (702.98a), émeute (702.136a) : le contrôleur choisit en arrivant ; sans le marqueur, l'émeute donne la célérité.
+  if ((m = /^you may have ~ enter with a \+1\/\+1 counter on it(\. if you don't, it gains haste)?$/i.exec(l))) {
+    return { kind: "entersWithCounters", counter: "+1/+1", count: 1, condition: m[1] ? "riot" : "chosen" };
   }
   // Multikicker (Batroc, Everflowing Chalice, Joraga Warcaller) : « ~ enters with a +1/+1 counter on it for each time it was kicked. »
   if ((m = /^~ enters with (?:a|an|one) (\+1\/\+1|-1\/-1|charge|time|fade|level|shield|stun|oil|ice|quest) counter on (?:it|him|her|them) for each time (?:it|he|she|~) was kicked$/i.exec(l))) {
@@ -1282,6 +1286,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
   if (/^you(?:'ve| have) completed a dungeon$/i.test(t)) return { kind: "designation", which: "completedDungeon" };
   if (/^you have the initiative$/i.test(t)) return { kind: "designation", which: "initiative" };
+  // Vitesse maximale (702.179f) : « Max speed — … » se lit « as long as your speed is 4 ».
+  if (/^your speed is 4$/i.test(t)) return { kind: "player", whose: "you", stat: "speed", min: 4 };
   if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
   if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
@@ -1375,6 +1381,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         const p = g.players[id]!;
         if (cond.stat === "castThisTurn") return p.spellsCast?.turn === g.turn.number ? p.spellsCast.count : 0;
         if (cond.stat === "drawnThisTurn") return p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
+        if (cond.stat === "speed") return p.speed ?? 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
       if (cond.whose === "you") return within(value(source.controllerId));
@@ -1522,7 +1529,7 @@ export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" }[] {
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }[] {
   return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.condition ? { condition: s.condition } : {}) }] : []));
 }
 
@@ -2006,9 +2013,10 @@ export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string
  * Coûts alternatifs de mot-clé (« Dash {2}{B} », « Blitz {2}{R}{R} », « Spectacle {R} », « Surge {1}{R} ») :
  * le coût de mana à payer à la place du coût de mana du sort (702.109, 702.152, 702.137, 702.117).
  */
-export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate"): string | null {
+export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow"): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate" }[kind];
+  if (kind === "prototype") return prototypeInfo(data)?.cost ?? null;
+  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl", bestow: "Bestow" }[kind];
   return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
 }
 
@@ -2024,6 +2032,36 @@ export function madnessCost(data: CardData | undefined, faceIndex = 0): string |
 }
 
 /** Le coût de présage (« Foretell {5}{B}{B} »), ou `null`. */
+/** Prototype (702.160a) : « Prototype {2}{R} — 3/2 » : autre coût de mana, couleur et taille. */
+export function prototypeInfo(data: CardData | undefined): { cost: string; power: string; toughness: string } | null {
+  const m = /^Prototype ((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)/m.exec(data?.oracleText ?? "");
+  return m ? { cost: m[1]!, power: m[2]!, toughness: m[3]! } : null;
+}
+
+/** Après-coup (702.127) : l'index de la moitié qui a « Aftermath », ou `null`. */
+export function aftermathFace(data: CardData | undefined): number | null {
+  const i = data?.faces?.findIndex((f) => /^Aftermath\b/m.test(f.oracleText ?? "")) ?? -1;
+  return i >= 0 ? i : null;
+}
+
+/** Raccord (702.47a) : « Splice onto Arcane {1}{R} ». */
+export function spliceCost(data: CardData | undefined): string | null {
+  const m = /^Splice onto Arcane ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
+/** Miracle (702.94a) : « Miracle {1}{W} ». */
+export function miracleCost(data: CardData | undefined): string | null {
+  const m = /^Miracle ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
+/** Complot (702.170a) : « Plot {1}{R} ». */
+export function plotCost(data: CardData | undefined): string | null {
+  const m = /^Plot ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
 export function foretellCost(data: CardData | undefined): string | null {
   const m = /^Foretell ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
   return m ? m[1]! : null;

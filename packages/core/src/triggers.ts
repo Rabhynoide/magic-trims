@@ -34,6 +34,8 @@ export type TriggerEvent =
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
+  /** Une capacité activée (pas de mana) est mise sur la pile : `cardId` = la capacité sur la pile, `sourceId` = sa source (Rings of Brighthearth). */
+  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
@@ -89,6 +91,8 @@ export type TriggerEvent =
   | { type: "lastTimeCounter"; cardId: CardInstanceId }
   /** Une carte avec la folie est défaussée en exil (702.35a). */
   | { type: "madnessExiled"; cardId: CardInstanceId }
+  /** Miracle (702.94a) : la première carte piochée du tour est révélée. */
+  | { type: "miracleRevealed"; cardId: CardInstanceId }
   /** Un permanent se transforme (701.28) ; `dayNight` : le jour ou la nuit a changé (726). */
   | { type: "transformed"; cardId: CardInstanceId; controllerId: PlayerId }
   | { type: "dayNightChanged"; to: "day" | "night" }
@@ -170,6 +174,8 @@ export type TriggerCondition =
   | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
   /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
   | { on: "cycled"; whose: Whose; self: boolean }
+  /** Rings of Brighthearth : « Whenever you activate an ability » ; Kurkesh : « … an ability of an artifact » (`artifact`). */
+  | { on: "activated"; whose: Whose; artifact?: boolean; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
@@ -230,6 +236,8 @@ export type TriggerCondition =
   | { on: "timeCounter" }
   /** « When you discard ~ this way » (folie, 702.35a). */
   | { on: "madness" }
+  /** « When you reveal ~ this way » (miracle, 702.94a). */
+  | { on: "miracle" }
   /** « Whenever this creature transforms into ~ » (le texte est sur la face où il arrive). */
   | { on: "transformed" }
   /** « Whenever day becomes night or night becomes day ». */
@@ -447,7 +455,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean };
+  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -456,7 +464,7 @@ export interface TriggeredAbility {
   /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
   ifKicked?: boolean;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
-  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge";
+  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl";
   onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
@@ -605,6 +613,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
+  if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
+  if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
   if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
@@ -651,6 +661,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
   if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
   if (/^you discard ~ this way$/i.test(t)) return { on: "madness" };
+  if (/^you reveal ~ this way$/i.test(t)) return { on: "miracle" };
   if (/^~ transforms(?: into ~)?$/i.test(t)) return { on: "transformed" };
   if (/^day becomes night or night becomes day$/i.test(t)) return { on: "dayNight" };
   if (/^~ mutates$/i.test(t)) return { on: "mutated" };
@@ -1284,6 +1295,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = "greatestArtifact";
         body = greatest[1]!;
       }
+      // Rings of Brighthearth : « if it isn't a mana ability » : les capacités de mana ne passent pas par la pile et n'émettent pas l'événement (605.3).
+      const notMana = /^if it isn't a mana ability, (.+)$/i.exec(body);
+      if (notMana && condition?.on === "activated") body = notMana[1]!;
       // Aerial Surveyor : « if defending player controls more lands than you ».
       const defenderLands = /^if defending player controls more lands than you, (.+)$/i.exec(body);
       if (defenderLands && condition?.on === "combat") {
@@ -1314,6 +1328,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true };
         body = castNon[1]!;
       }
+      // Renommée (702.112a) : « if it isn't renowned ».
+      const notRenowned = /^if (?:it|~) isn't renowned, (.+)$/i.exec(body);
+      if (notRenowned) {
+        ifState = { ...ifState, notRenowned: true };
+        body = notRenowned[1]!;
+      }
+      // Vitesse maximale (702.179f) : la capacité n'existe qu'à la vitesse 4.
+      const speed4 = /^if your speed is 4, (.+)$/i.exec(body);
+      if (speed4) {
+        ifState = { ...ifState, maxSpeed: true };
+        body = speed4[1]!;
+      }
       // Évolution : « if that creature has greater power or toughness than ~ ».
       const evolve = /^if that creature has greater power or toughness than ~, (.+)$/i.exec(body);
       if (evolve) {
@@ -1339,8 +1365,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifKicked = true;
         body = wasKicked[1]!;
       }
-      let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | undefined;
-      const altPaid = /^if its (surge|spectacle|blitz|dash) cost was paid, (.+)$/i.exec(body);
+      let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | undefined;
+      const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
       if (altPaid && condition?.on === "enters" && condition.self) {
         ifCastAlt = altPaid[1]!.toLowerCase() as "surge";
         body = altPaid[2]!;
@@ -1474,6 +1500,13 @@ export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbil
 }
 
 /** La capacité déclenchée d'un objet de la pile : celle de la carte source, ou celle qui lui a été donnée. */
+/** Les effets d'une capacité sur la pile, activée ou déclenchée (avant le choix des modes). */
+export function stackAbilityEffects(data: CardData | undefined, ability: StackAbility): SpellEffects | undefined {
+  // Une capacité activée gagnée (« Crew 5 » d'une Aura) garde son texte sur la pile ; une imprimée se relit depuis la carte.
+  if (!ability.activated) return stackTrigger(data, ability)?.effects;
+  return (ability.grantedText !== undefined ? parsePermanentAbilities(ability.grantedText, ability.sourceName).activated[0] : abilitiesOf(data, ability.faceIndex).activated[ability.index])?.effects;
+}
+
 export function stackTrigger(data: CardData | undefined, ability: StackAbility): TriggeredAbility | undefined {
   if (ability.activated) return undefined;
   if (ability.reflexive) return { text: ability.text, condition: { on: "reflexive" }, effects: ability.reflexive, ifUntapped: false, optional: false };
@@ -1642,6 +1675,8 @@ export function conditionMatches(
       return c.on === "untapped" && event.cardId === source.instanceId;
     case "lastTimeCounter":
       return c.on === "timeCounter" && event.cardId === source.instanceId;
+    case "miracleRevealed":
+      return c.on === "miracle" && event.cardId === source.instanceId;
     case "madnessExiled":
       return c.on === "madness" && event.cardId === source.instanceId;
     case "transformed":
@@ -1732,6 +1767,11 @@ export function conditionMatches(
       if (c.on !== "surveilled") return false;
       if (c.first && event.nth !== 1) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "activated":
+      if (c.on !== "activated") return false;
+      if (c.artifact && !/\bArtifact\b/.test(event.typeLine)) return false;
+      if (c.attachedHost) return g.cards[source.instanceId]?.attachedTo === event.sourceId;
+      return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cycled":
       if (c.on !== "cycled") return false;
       if (c.self) return event.cardId === source.instanceId;
@@ -1776,6 +1816,8 @@ function NUMBER_WORDS_AND_DIGITS(word: string): number | undefined {
 /** Les conditions d'état (`ifState`) d'une capacité sont-elles remplies ? */
 export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId): boolean {
   if (!ifState) return true;
+  if (ifState.maxSpeed && (g.players[controllerId]?.speed ?? 0) < 4) return false;
+  if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
   if (ifState.evolve) {
     const src = g.cards[sourceId];
     const other = eventCardId ? g.cards[eventCardId] : undefined;

@@ -30,7 +30,7 @@ export interface TargetSpec {
   /** Mister Fantastic : « target triggered ability you control » (une capacité déclenchée sur la pile, qu'on contrôle). */
   triggeredAbility?: boolean;
   /** Stifle, Disallow : « target activated ability », « target triggered ability » (sur la pile, de n'importe quel joueur). */
-  stackAbility?: { activated?: boolean; triggered?: boolean };
+  stackAbility?: { activated?: boolean; triggered?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean };
   /** Misdirection : « target spell with a single target » (115.7). */
   singleTarget?: boolean;
   /** « up to one target » : la cible peut être omise. */
@@ -130,7 +130,7 @@ export interface PermanentFilter {
   /** Coveted Falcon : « permanent you own but don't control » (le propriétaire est le lanceur). */
   owner?: "you";
   /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */
-  state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped";
+  state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped" | "unblocked";
   /** « with total power and toughness 5 or less » (Cut Down). */
   maxTotalPT?: number;
   /** Un sous-type (« Enchant Forest »). */
@@ -153,6 +153,8 @@ export interface PermanentFilter {
   /** « creature with power 4 or greater » (Ornery Dilophosaur). */
   minPower?: number;
   maxPower?: number;
+  /** Mentor (702.134a) : « with lesser power » : force inférieure à celle de la source (vérifié pour une cible). */
+  lesserPowerThanSource?: boolean;
   /** « with toughness 4 or greater » (Valorous Stance). */
   minToughness?: number;
   maxToughness?: number;
@@ -177,6 +179,8 @@ export interface SpellFilter {
   legendary?: boolean;
   /** Consign to Memory : « colorless spell ». */
   colorless?: boolean;
+  /** Lithoform Engine : « target instant or sorcery spell you control ». */
+  youControl?: boolean;
 }
 
 /** Un nombre : fixe, ou X (choisi au lancement). */
@@ -272,9 +276,9 @@ export type Effect = EffectBase & {
   /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
   ifNotKicked?: boolean;
   /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût. */
-  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge";
+  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl";
   /** « … instead » après une phrase précédente : celle-ci n'a lieu que sans ce coût (Rix Maadi Reveler). */
-  ifNotCastAlt?: "dash" | "blitz" | "spectacle" | "surge";
+  ifNotCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl";
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
@@ -318,7 +322,7 @@ type EffectBase =
   /** « It becomes night » / « it becomes day » (726.2). */
   | { type: "setDayNight"; to: "day" | "night" }
   /** Redirect, Misdirection : le lanceur choisit de nouvelles cibles pour le sort ciblé (115.7). */
-  | { type: "changeTargets"; target: number }
+  | { type: "changeTargets"; target: number; /** Spellskite : une des cibles devient la source. */ toSelf?: boolean; /** « change the target » : la cible doit changer si possible (115.7a). */ mustChange?: boolean }
   /** « Venture into the dungeon » (701.49) ; `undercity` : « venture into Undercity » (725.2). */
   | { type: "venture"; undercity?: boolean }
   /** « You take the initiative » (725.2). */
@@ -530,6 +534,10 @@ type EffectBase =
   | { type: "suspendCast" }
   /** Folie (702.35a) : la carte défaussée en exil peut être lancée pour son coût de folie, sinon elle va au cimetière. */
   | { type: "madnessCast" }
+  /** Ninjutsu (702.49a) : la carte arrive de la main (ou de la zone de commandement) engagée et attaquante, comme l'attaquant renvoyé. */
+  | { type: "ninjutsu" }
+  /** Miracle (702.94a) : lancer la carte révélée pour son coût de miracle, pendant la résolution. */
+  | { type: "miracleCast" }
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
   /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
   | { type: "returnSelfToBattlefield"; faceChoice: boolean; haste?: boolean; exileIfLeaves?: boolean }
@@ -876,6 +884,16 @@ type EffectBase =
   | { type: "copySpell"; perCommanderCast?: boolean; perSpellCast?: boolean; newTargets?: boolean; once?: boolean }
   /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
   | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
+  /** Rampage N (702.23a) : +N/+N jusqu'à la fin du tour pour chaque créature qui la bloque au-delà de la première. */
+  | { type: "rampage"; n: number }
+  /** Renommée (702.112a) : « … and it becomes renowned ». */
+  | { type: "becomeRenowned" }
+  /** Greffe (702.58a) : « move a +1/+1 counter from ~ onto that creature ». */
+  | { type: "moveCounterToEvent"; kind: string }
+  /** Rings of Brighthearth : « copy that ability » (la capacité activée de l'événement). */
+  | { type: "copyEventAbility"; newTargets?: boolean }
+  /** Twincast, Lithoform Engine : « Copy target instant or sorcery spell [you control]. You may choose new targets for the copy. » (707.10) */
+  | { type: "copyStackSpell"; target: number; times: number; newTargets?: boolean }
   /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */
   | { type: "delayedCopyCast"; types: string[]; newTargets?: boolean }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */

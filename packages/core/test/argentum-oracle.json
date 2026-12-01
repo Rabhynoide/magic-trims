@@ -189,6 +189,20 @@
     ]
   },
   {
+    "name": "Blitz Automaton",
+    "typeLine": "Artifact Creature — Construct",
+    "oracleText": "Prototype {2}{R} — 3/2 (You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.)\nHaste",
+    "manaCost": "{7}",
+    "manaValue": 7.0,
+    "power": "6",
+    "toughness": "4",
+    "colors": [],
+    "keywords": [
+      "Haste",
+      "Prototype"
+    ]
+  },
+  {
     "name": "Bloodline Keeper // Lord of Lineage",
     "typeLine": "Creature — Vampire // Creature — Vampire",
     "oracleText": "Flying\n{T}: Create a 2/2 black Vampire creature token with flying.\n{B}: Transform this creature. Activate only if you control five or more Vampires.\n//\nFlying\nOther Vampire creatures you control get +2/+2.\n{T}: Create a 2/2 black Vampire creature token with flying.",
@@ -220,6 +234,22 @@
         "power": "5",
         "toughness": "5"
       }
+    ]
+  },
+  {
+    "name": "Boon Satyr",
+    "typeLine": "Enchantment Creature — Satyr",
+    "oracleText": "Flash\nBestow {3}{G}{G} (If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It becomes a creature again if it's not attached.)\nEnchanted creature gets +4/+2.",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3.0,
+    "power": "4",
+    "toughness": "2",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Bestow",
+      "Flash"
     ]
   },
   {
@@ -328,6 +358,23 @@
       "B"
     ],
     "keywords": []
+  },
+  {
+    "name": "Burnout Bashtronaut",
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "Menace\nStart your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\n{2}: This creature gets +1/+0 until end of turn.\nMax speed — This creature has double strike.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Max speed",
+      "Menace",
+      "Start your engines!"
+    ]
   },
   {
     "name": "Cached Defenses",
@@ -491,6 +538,22 @@
     "keywords": []
   },
   {
+    "name": "Craw Giant",
+    "typeLine": "Creature — Giant",
+    "oracleText": "Trample\nRampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)",
+    "manaCost": "{3}{G}{G}{G}{G}",
+    "manaValue": 7.0,
+    "power": "6",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Trample",
+      "Rampage"
+    ]
+  },
+  {
     "name": "Crocanura",
     "typeLine": "Creature — Crocodile Frog",
     "oracleText": "Reach (This creature can block creatures with flying.)\nEvolve (Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.)",
@@ -537,6 +600,36 @@
     ]
   },
   {
+    "name": "Cut // Ribbons",
+    "typeLine": "Sorcery // Sorcery",
+    "oracleText": "Cut deals 4 damage to target creature.\n//\nAftermath (Cast this spell only from your graveyard. Then exile it.)\nEach opponent loses X life.",
+    "manaCost": "{1}{R} // {X}{B}{B}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B",
+      "R"
+    ],
+    "keywords": [
+      "Aftermath"
+    ],
+    "faces": [
+      {
+        "name": "Cut",
+        "manaCost": "{1}{R}",
+        "typeLine": "Sorcery",
+        "oracleText": "Cut deals 4 damage to target creature."
+      },
+      {
+        "name": "Ribbons",
+        "manaCost": "{X}{B}{B}",
+        "typeLine": "Sorcery",
+        "oracleText": "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nEach opponent loses X life."
+      }
+    ]
+  },
+  {
     "name": "Deadbridge Goliath",
     "typeLine": "Creature — Insect",
     "oracleText": "Scavenge {4}{G}{G} ({4}{G}{G}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Scavenge only as a sorcery.)",
@@ -565,6 +658,19 @@
     "keywords": [
       "Vanishing"
     ]
+  },
+  {
+    "name": "Deflecting Swat",
+    "typeLine": "Instant",
+    "oracleText": "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability.",
+    "manaCost": "{2}{R}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
   },
   {
     "name": "Delina, Wild Mage",
@@ -681,6 +787,20 @@
     "keywords": [
       "Reach",
       "Endure"
+    ]
+  },
+  {
+    "name": "Elder Deep-Fiend",
+    "typeLine": "Creature — Eldrazi Octopus",
+    "oracleText": "Flash\nEmerge {5}{U}{U} (You may cast this spell by sacrificing a creature and paying the emerge cost reduced by that creature's mana value.)\nWhen you cast this spell, tap up to four target permanents.",
+    "manaCost": "{8}",
+    "manaValue": 8.0,
+    "power": "5",
+    "toughness": "6",
+    "colors": [],
+    "keywords": [
+      "Emerge",
+      "Flash"
     ]
   },
   {
@@ -881,6 +1001,21 @@
     ]
   },
   {
+    "name": "Glacial Ray",
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Glacial Ray deals 2 damage to any target.\nSplice onto Arcane {1}{R} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Splice"
+    ]
+  },
+  {
     "name": "Gloom Stalker",
     "typeLine": "Creature — Dwarf Ranger",
     "oracleText": "As long as you've completed a dungeon, this creature has double strike.",
@@ -906,6 +1041,21 @@
     ],
     "keywords": [
       "Connive"
+    ]
+  },
+  {
+    "name": "Goblin Banneret",
+    "typeLine": "Creature — Goblin Soldier",
+    "oracleText": "Mentor (Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.)\n{1}{R}: This creature gets +2/+0 until end of turn.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Mentor"
     ]
   },
   {
@@ -1027,6 +1177,21 @@
     ]
   },
   {
+    "name": "Huddle Up",
+    "typeLine": "Sorcery",
+    "oracleText": "Assist (Another player can pay up to {2} of this spell's cost.)\nTwo target players each draw a card.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Assist"
+    ]
+  },
+  {
     "name": "Huntmaster of the Fells // Ravager of the Fells",
     "typeLine": "Creature — Human Werewolf // Creature — Werewolf",
     "oracleText": "Whenever this creature enters or transforms into Huntmaster of the Fells, create a 2/2 green Wolf creature token and you gain 2 life.\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.\n//\nTrample\nWhenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
@@ -1074,6 +1239,19 @@
     ],
     "keywords": [
       "Flying"
+    ]
+  },
+  {
+    "name": "Illusionist's Bracers",
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Whenever an ability of equipped creature is activated, if it isn't a mana ability, copy that ability. You may choose new targets for the copy.\nEquip {3}",
+    "manaCost": "{2}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Equip"
     ]
   },
   {
@@ -1190,6 +1368,17 @@
     "keywords": [
       "Casualty"
     ]
+  },
+  {
+    "name": "Lithoform Engine",
+    "typeLine": "Legendary Artifact",
+    "oracleText": "{2}, {T}: Copy target activated or triggered ability you control. You may choose new targets for the copy.\n{3}, {T}: Copy target instant or sorcery spell you control. You may choose new targets for the copy.\n{4}, {T}: Copy target permanent spell you control. (The copy becomes a token.)",
+    "manaCost": "{4}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": []
   },
   {
     "name": "Lizard Blades",
@@ -1434,6 +1623,21 @@
     ]
   },
   {
+    "name": "Ninja of the Deep Hours",
+    "typeLine": "Creature — Human Ninja",
+    "oracleText": "Ninjutsu {1}{U} ({1}{U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, you may draw a card.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Ninjutsu"
+    ]
+  },
+  {
     "name": "Notion Thief",
     "typeLine": "Creature — Human Rogue",
     "oracleText": "Flash\nIf an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card.",
@@ -1577,6 +1781,21 @@
     ],
     "keywords": [
       "Explore"
+    ]
+  },
+  {
+    "name": "Pitiless Carnage",
+    "typeLine": "Sorcery",
+    "oracleText": "Sacrifice any number of permanents you control, then draw that many cards.\nPlot {1}{B}{B} (You may pay {1}{B}{B} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Plot"
     ]
   },
   {
@@ -1742,6 +1961,22 @@
     "keywords": []
   },
   {
+    "name": "Rakdos Cackler",
+    "typeLine": "Creature — Devil",
+    "oracleText": "Unleash (You may have this creature enter with a +1/+1 counter on it. It can't block as long as it has a +1/+1 counter on it.)",
+    "manaCost": "{B/R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B",
+      "R"
+    ],
+    "keywords": [
+      "Unleash"
+    ]
+  },
+  {
     "name": "Raven's Crime",
     "typeLine": "Sorcery",
     "oracleText": "Target player discards a card.\nRetrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)",
@@ -1798,6 +2033,17 @@
     "keywords": [
       "Clash"
     ]
+  },
+  {
+    "name": "Rings of Brighthearth",
+    "typeLine": "Artifact",
+    "oracleText": "Whenever you activate an ability, if it isn't a mana ability, you may pay {2}. If you do, copy that ability. You may choose new targets for the copy.",
+    "manaCost": "{3}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": []
   },
   {
     "name": "Ringskipper",
@@ -1955,6 +2201,21 @@
     ]
   },
   {
+    "name": "Simic Initiate",
+    "typeLine": "Creature — Human Mutant",
+    "oracleText": "Graft 1 (This creature enters with a +1/+1 counter on it. Whenever another creature enters, you may move a +1/+1 counter from this creature onto it.)",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "power": "0",
+    "toughness": "0",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Graft"
+    ]
+  },
+  {
     "name": "Skewer the Critics",
     "typeLine": "Sorcery",
     "oracleText": "Spectacle {R} (You may cast this spell for its spectacle cost rather than its mana cost if an opponent lost life this turn.)\nSkewer the Critics deals 3 damage to any target.",
@@ -2031,6 +2292,17 @@
       "Flying",
       "Flash"
     ]
+  },
+  {
+    "name": "Spellskite",
+    "typeLine": "Artifact Creature — Phyrexian Horror",
+    "oracleText": "{U/P}: Change a target of target spell or ability to this creature. ({U/P} can be paid with either {U} or 2 life.)",
+    "manaCost": "{2}",
+    "manaValue": 2.0,
+    "power": "0",
+    "toughness": "4",
+    "colors": [],
+    "keywords": []
   },
   {
     "name": "Sphinx of Uthuun",
@@ -2148,6 +2420,36 @@
     ]
   },
   {
+    "name": "Temporal Mastery",
+    "typeLine": "Sorcery",
+    "oracleText": "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Miracle"
+    ]
+  },
+  {
+    "name": "Thieves' Fortune",
+    "typeLine": "Kindred Instant — Rogue",
+    "oracleText": "Prowl {U} (You may cast this for its prowl cost if you dealt combat damage to a player this turn with a Rogue.)\nLook at the top four cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Prowl"
+    ]
+  },
+  {
     "name": "Thraben Inspector",
     "typeLine": "Creature — Human Soldier",
     "oracleText": "When this creature enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")",
@@ -2258,6 +2560,22 @@
     ]
   },
   {
+    "name": "Topan Freeblade",
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "Vigilance (Attacking doesn't cause this creature to tap.)\nRenown 1 (When this creature deals combat damage to a player, if it isn't renowned, put a +1/+1 counter on it and it becomes renowned.)",
+    "manaCost": "{1}{W}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Renown",
+      "Vigilance"
+    ]
+  },
+  {
     "name": "Travel Through Caradhras",
     "typeLine": "Sorcery",
     "oracleText": "Council's dilemma — Starting with you, each player votes for Redhorn Pass or Mines of Moria. For each Redhorn Pass vote, search your library for a basic land card and put it onto the battlefield tapped. If you search your library this way, shuffle. For each Mines of Moria vote, return a card from your graveyard to your hand.\nExile Travel Through Caradhras.",
@@ -2302,6 +2620,19 @@
       "Forage",
       "Reach"
     ]
+  },
+  {
+    "name": "Twincast",
+    "typeLine": "Instant",
+    "oracleText": "Copy target instant or sorcery spell. You may choose new targets for the copy.",
+    "manaCost": "{U}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
   },
   {
     "name": "Twist Reality",
@@ -2531,6 +2862,22 @@
     ],
     "keywords": [
       "Adapt"
+    ]
+  },
+  {
+    "name": "Zhur-Taa Goblin",
+    "typeLine": "Creature — Goblin Berserker",
+    "oracleText": "Riot (This creature enters with your choice of a +1/+1 counter or haste.)",
+    "manaCost": "{R}{G}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "G",
+      "R"
+    ],
+    "keywords": [
+      "Riot"
     ]
   }
 ]

@@ -146,6 +146,8 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
     const viewZones = {} as Record<PlayerZone, CardView[]>;
     for (const zone of PLAYER_ZONES) viewZones[zone] = (zones[zone] ?? []).map(viewCard);
     players[id] = { ...structuredClone(rest), zones: viewZones };
+    // Miracle : seul le joueur sait qu'il peut révéler sa première carte piochée (information cachée).
+    if (id !== viewerId) delete players[id].miracleOffer;
     const discards = handSizeDiscards(g, id);
     if (discards > 0) players[id].handSizeDiscards = discards;
   }

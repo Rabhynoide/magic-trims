@@ -96,10 +96,13 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       else if (!effect.perSpellCast) log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
       break;
     }
-    case "copyTriggered": {
-      const original = legal[effect.target] ? card(effect.target) : undefined;
-      if (!original || original.zone !== "stack" || !original.ability || original.ability.activated) break;
-      for (let i = 0; i < effect.times; i++) {
+    case "copyTriggered":
+    case "copyEventAbility": {
+      // 707.10 : une copie de capacité sur la pile (pas activée : elle ne redéclenche pas « whenever you activate »).
+      const original = effect.type === "copyTriggered" ? (legal[effect.target] ? card(effect.target) : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!original || original.zone !== "stack" || !original.ability) break;
+      const times = effect.type === "copyTriggered" ? effect.times : 1;
+      for (let i = 0; i < times; i++) {
         const copy = newInstance(g, original.cardId, caster.id, "stack");
         copy.faceIndex = original.faceIndex;
         copy.ownerId = caster.id;
@@ -116,7 +119,15 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         }
         g.stack.push(copy.instanceId);
       }
-      log(g, null, `${caster.name} copie la capacité de ${original.ability.sourceName} ${plural(effect.times, "fois", "fois")}.`);
+      log(g, null, `${caster.name} copie la capacité de ${original.ability.sourceName} ${plural(times, "fois", "fois")}.`);
+      break;
+    }
+    case "copyStackSpell": {
+      // 707.10 : la copie est mise sur la pile (pas lancée) ; une copie de sort de permanent devient un jeton.
+      const spell = legal[effect.target] ? card(effect.target) : undefined;
+      if (!spell || spell.zone !== "stack" || spell.ability) break;
+      for (let i = 0; i < effect.times; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
+      log(g, null, `${caster.name} copie ${cardName(g, spell)}${effect.times > 1 ? ` ${effect.times} fois` : ""}.`);
       break;
     }
     case "delayedCopyCast": {

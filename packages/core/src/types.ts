@@ -321,7 +321,15 @@ export interface CardInstance {
   /** Sort lancé pour son coût alternatif (Baleful Mastery). */
   alternative?: boolean;
   /** Lancé pour son coût de précipitation, de blitz, de spectacle ou de déferlement. */
-  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate";
+  /** Prototype (702.160) : les données d'origine, la carte portant les données du prototype tant qu'elle est sur la pile ou le champ de bataille. */
+  originalCardId?: string;
+  /** Grâce (702.103) : lancée ou sur le champ de bataille comme une Aura (données `bestow:` tant que `originalCardId` est là). */
+  bestowed?: boolean;
+  /** Déchaîner, émeute : le choix fait à la résolution (arriver avec un marqueur +1/+1). */
+  enterWithCounter?: boolean;
+  /** Renommée (702.112b) : la créature est renommée (jusqu'à ce qu'elle quitte le champ de bataille). */
+  renowned?: boolean;
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow";
   /**
    * Mutation (702.140) : les cartes d'un permanent fusionné, de celle du dessus à celle du dessous. `self` : la carte (ou le jeton)
    * qui était déjà ce permanent ; les autres n'ont plus d'objet à elles tant qu'elles sont fusionnées.
@@ -355,6 +363,8 @@ export interface CardInstance {
     altCost?: string;
     /** Présage : à lancer pour ce coût à un tour ultérieur à `turn` (sans limite de durée). */
     foretell?: string;
+    /** Complot (702.170d) : gratuit, à un tour ultérieur à `turn`, en rythme de rituel pendant son propre tour. */
+    plotted?: boolean;
     /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */
     alone?: boolean;
     /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
@@ -437,6 +447,8 @@ export interface CardInstance {
   newTargets?: boolean;
   /** Redirect, Misdirection : le joueur qui choisit les nouvelles cibles de ce sort (sinon son contrôleur). */
   retargetBy?: PlayerId;
+  /** Misdirection : « change the target » : la nouvelle cible doit être différente si c'est possible (115.7a). */
+  mustChange?: boolean;
   /** Khârn the Betrayer : l'adversaire choisi qui en prend le contrôle (appliqué aux actions d'état suivantes). */
   betrayedTo?: PlayerId;
   /**
@@ -465,6 +477,8 @@ export interface StackAbility {
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Créatures engagées pour piloter ce Véhicule (« Crew N »). */
   crewIds?: CardInstanceId[];
+  /** Ninjutsu : ce qu'attaquait la créature renvoyée (joueur, et planeswalker ou bataille). */
+  attackAs?: { player: PlayerId; target?: CardInstanceId };
   /** Station : la force de la créature engagée en payant le coût (dernière information connue). */
   stationPower?: number;
   eventFaceIndex?: number;
@@ -543,6 +557,15 @@ export interface PlayerState {
   handKept?: boolean;
   /** Points de vie perdus ce tour (Wound Reflection). */
   lifeLost?: { turn: number; amount: number };
+  /** Rôder (702.76) : types de créature des sources de ce joueur qui ont infligé des blessures de combat à un joueur ce tour (« * » : changelin). */
+  combatDamageTypes?: { turn: number; types: string[] };
+  /** Aide (assist, 702.132) : un autre joueur accepte de payer jusqu'à `amount` mana générique d'un sort avec l'aide. */
+  assistOffer?: { from: PlayerId; amount: number; turn: number };
+  /** Vitesse (702.179) : de 1 à 4 une fois démarrée (« Start your engines! ») ; `speedUpTurn` : le tour où elle a augmenté. */
+  speed?: number;
+  speedUpTurn?: number;
+  /** Miracle (702.94a) : la première carte piochée ce tour, qu'il peut encore révéler (vue seulement par lui). */
+  miracleOffer?: { cardId: CardInstanceId; turn: number };
   /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
   damagedTurn?: number;
   /** Cartes piochées ce tour (Gixian Puppeteer). */

@@ -137,7 +137,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
   let pendingKicked: number | null = null;
-  let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" } | null = null;
+  let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" } | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
   let pendingClash: { from: number; result: "win" | "lose" } | null = null;
   let pendingVote: { from: number; option: string; tie: boolean } | null = null;
@@ -408,7 +408,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Déferlement, spectacle : « If ~'s surge cost was paid, … » ; « … instead … » : la phrase précédente n'a lieu que sans ce coût.
-    if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash) cost was paid, (.+)$/i.exec(s))) {
+    if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(s))) {
       const kind = m[1]!.toLowerCase() as "surge";
       pendingCastAlt = { from: result.effects.length, kind };
       s = m[2]!;
@@ -1078,7 +1078,43 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "copyTriggered", target: target({ label: "capacité déclenchée que tu contrôles", triggeredAbility: true }), times });
       continue;
     }
-    if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copyTriggered") {
+    // Rampage N (702.23a).
+    if ((m = /^(?:~|it) gets \+(\d+)\/\+\1 until end of turn for each creature blocking it beyond the first$/i.exec(s))) {
+      result.effects.push({ type: "rampage", n: parseInt(m[1]!, 10) });
+      continue;
+    }
+    // Renommée (702.112a) : « put N +1/+1 counters on it and it becomes renowned ».
+    if ((m = /^put (a|an|one|two|three|four|five|\d+) \+1\/\+1 counters? on (?:it|~) and (?:it|~) becomes renowned$/i.exec(s))) {
+      const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+      result.effects.push({ type: "counterSelf", kind: "+1/+1", count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) }, { type: "becomeRenowned" });
+      continue;
+    }
+    // Greffe (702.58a).
+    if (/^move a \+1\/\+1 counter from ~ onto (?:that creature|it)$/i.test(s)) {
+      result.effects.push({ type: "moveCounterToEvent", kind: "+1/+1" });
+      continue;
+    }
+    if (/^copy that ability$/i.test(s)) {
+      result.effects.push({ type: "copyEventAbility" });
+      continue;
+    }
+    // Lithoform Engine : « Copy target activated or triggered ability you control. » (707.10)
+    if ((m = /^copy target (activated or triggered|activated|triggered) ability( you control)?( twice)?$/i.exec(s))) {
+      const kinds = m[1]!.toLowerCase();
+      const label = `capacité ${kinds === "activated" ? "activée" : kinds === "triggered" ? "déclenchée" : "activée ou déclenchée"}${m[2] ? " que tu contrôles" : ""}`;
+      result.effects.push({ type: "copyTriggered", target: target({ label, stackAbility: { activated: kinds !== "triggered", triggered: kinds !== "activated", ...(m[2] ? { youControl: true } : {}) } }), times: m[3] ? 2 : 1 });
+      continue;
+    }
+    // Twincast, Reverberate, Lithoform Engine : « Copy target instant or sorcery spell [you control] [twice]. »
+    if ((m = /^copy target (?:(.+?) )?spell( you control)?( twice)?$/i.exec(s))) {
+      const spell = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+      if (spell) {
+        if (m[2]) spell.youControl = true;
+        result.effects.push({ type: "copyStackSpell", target: target({ label: `${spellLabel(spell)}${m[2] ? " que tu contrôles" : ""}`, spell }), times: m[3] ? 2 : 1 });
+        continue;
+      }
+    }
+    if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && (prev?.type === "copyTriggered" || prev?.type === "copyStackSpell" || prev?.type === "copyEventAbility")) {
       prev.newTargets = true;
       continue;
     }
@@ -1329,6 +1365,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "draw", who: "you", count: amount(m[1]!) });
     } else if ((m = new RegExp(`^target player draws ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "draw", who: { target: target({ label: "joueur", player: true }) }, count: amount(m[1]!) });
+    } else if ((m = new RegExp(`^two target players each draw ${NUM} cards?$`, "i").exec(s))) {
+      // Huddle Up : deux joueurs ciblés différents (115.3) piochent chacun.
+      for (let i = 0; i < 2; i++) result.effects.push({ type: "draw", who: { target: target({ label: `joueur (${i + 1}/2)`, player: true }) }, count: amount(m[1]!) });
     } else if (/^exile up to two target cards from a single graveyard$/i.test(s)) {
       // Unlicensed Hearse : deux cartes au plus, gardées « avec » la source (elles servent à sa force et son endurance).
       for (let i = 0; i < 2; i++) {
@@ -1814,14 +1853,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}) });
-    } else if ((m = /^(?:change the target of|you may choose new targets for) target (?:(.+) )?spell( with a single target)?$/i.exec(s))) {
-      // Redirect, Misdirection (115.7) : les nouvelles cibles sont choisies par le lanceur.
-      const spell = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+    } else if ((m = /^(change the target of|you may choose new targets for|change a target of) target (?:(.+?) )?spell( or ability)?( with a single target)?( to ~)?$/i.exec(s)) && (!m[5] || /^change a target/i.test(m[1]!))) {
+      // Redirect, Misdirection, Deflecting Swat (115.7) : les nouvelles cibles sont choisies par le lanceur ;
+      // Spellskite : « change a target of target spell or ability to this creature » (la source devient une des cibles).
+      const spell = m[2] ? parseSpellFilter(m[2]) : { types: [], notTypes: [] };
       if (!spell) {
         result.unknown.push(sentence);
         continue;
       }
-      result.effects.push({ type: "changeTargets", target: target({ label: `${spellLabel(spell)}${m[2] ? " à cible unique" : ""}`, spell, ...(m[2] ? { singleTarget: true } : {}) }) });
+      const label = `${spellLabel(spell)}${m[3] ? " ou capacité" : ""}${m[4] ? " à cible unique" : ""}`;
+      const spec = { label, spell, ...(m[3] ? { stackAbility: { activated: true, triggered: true } } : {}), ...(m[4] ? { singleTarget: true } : {}) };
+      result.effects.push({ type: "changeTargets", target: target(spec), ...(m[5] ? { toSelf: true } : {}), ...(/^change the target/i.test(m[1]!) ? { mustChange: true } : {}) });
     } else if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(s)) && /ability/i.test(m[1]!)) {
       // Stifle, Disallow, Tale's End, Consign to Memory : contrer une capacité (et/ou un sort).
       const stackAbility: { activated?: boolean; triggered?: boolean } = {};
