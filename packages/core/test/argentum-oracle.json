@@ -360,6 +360,23 @@
     "keywords": []
   },
   {
+    "name": "Burnout Bashtronaut",
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "Menace\nStart your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\n{2}: This creature gets +1/+0 until end of turn.\nMax speed — This creature has double strike.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Max speed",
+      "Menace",
+      "Start your engines!"
+    ]
+  },
+  {
     "name": "Cached Defenses",
     "typeLine": "Sorcery",
     "oracleText": "Bolster 3. (Choose a creature with the least toughness among creatures you control and put three +1/+1 counters on it.)",
@@ -519,6 +536,22 @@
       "G"
     ],
     "keywords": []
+  },
+  {
+    "name": "Craw Giant",
+    "typeLine": "Creature — Giant",
+    "oracleText": "Trample\nRampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)",
+    "manaCost": "{3}{G}{G}{G}{G}",
+    "manaValue": 7.0,
+    "power": "6",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Trample",
+      "Rampage"
+    ]
   },
   {
     "name": "Crocanura",
@@ -1008,6 +1041,21 @@
     ],
     "keywords": [
       "Connive"
+    ]
+  },
+  {
+    "name": "Goblin Banneret",
+    "typeLine": "Creature — Goblin Soldier",
+    "oracleText": "Mentor (Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.)\n{1}{R}: This creature gets +2/+0 until end of turn.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Mentor"
     ]
   },
   {
@@ -1913,6 +1961,22 @@
     "keywords": []
   },
   {
+    "name": "Rakdos Cackler",
+    "typeLine": "Creature — Devil",
+    "oracleText": "Unleash (You may have this creature enter with a +1/+1 counter on it. It can't block as long as it has a +1/+1 counter on it.)",
+    "manaCost": "{B/R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B",
+      "R"
+    ],
+    "keywords": [
+      "Unleash"
+    ]
+  },
+  {
     "name": "Raven's Crime",
     "typeLine": "Sorcery",
     "oracleText": "Target player discards a card.\nRetrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)",
@@ -2134,6 +2198,21 @@
     "keywords": [
       "Clash",
       "Defender"
+    ]
+  },
+  {
+    "name": "Simic Initiate",
+    "typeLine": "Creature — Human Mutant",
+    "oracleText": "Graft 1 (This creature enters with a +1/+1 counter on it. Whenever another creature enters, you may move a +1/+1 counter from this creature onto it.)",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "power": "0",
+    "toughness": "0",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Graft"
     ]
   },
   {
@@ -2481,6 +2560,22 @@
     ]
   },
   {
+    "name": "Topan Freeblade",
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "Vigilance (Attacking doesn't cause this creature to tap.)\nRenown 1 (When this creature deals combat damage to a player, if it isn't renowned, put a +1/+1 counter on it and it becomes renowned.)",
+    "manaCost": "{1}{W}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Renown",
+      "Vigilance"
+    ]
+  },
+  {
     "name": "Travel Through Caradhras",
     "typeLine": "Sorcery",
     "oracleText": "Council's dilemma — Starting with you, each player votes for Redhorn Pass or Mines of Moria. For each Redhorn Pass vote, search your library for a basic land card and put it onto the battlefield tapped. If you search your library this way, shuffle. For each Mines of Moria vote, return a card from your graveyard to your hand.\nExile Travel Through Caradhras.",
@@ -2767,6 +2862,22 @@
     ],
     "keywords": [
       "Adapt"
+    ]
+  },
+  {
+    "name": "Zhur-Taa Goblin",
+    "typeLine": "Creature — Goblin Berserker",
+    "oracleText": "Riot (This creature enters with your choice of a +1/+1 counter or haste.)",
+    "manaCost": "{R}{G}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "G",
+      "R"
+    ],
+    "keywords": [
+      "Riot"
     ]
   }
 ]

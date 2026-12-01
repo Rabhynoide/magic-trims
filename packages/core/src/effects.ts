@@ -1078,6 +1078,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "copyTriggered", target: target({ label: "capacité déclenchée que tu contrôles", triggeredAbility: true }), times });
       continue;
     }
+    // Rampage N (702.23a).
+    if ((m = /^(?:~|it) gets \+(\d+)\/\+\1 until end of turn for each creature blocking it beyond the first$/i.exec(s))) {
+      result.effects.push({ type: "rampage", n: parseInt(m[1]!, 10) });
+      continue;
+    }
+    // Renommée (702.112a) : « put N +1/+1 counters on it and it becomes renowned ».
+    if ((m = /^put (a|an|one|two|three|four|five|\d+) \+1\/\+1 counters? on (?:it|~) and (?:it|~) becomes renowned$/i.exec(s))) {
+      const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+      result.effects.push({ type: "counterSelf", kind: "+1/+1", count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) }, { type: "becomeRenowned" });
+      continue;
+    }
+    // Greffe (702.58a).
+    if (/^move a \+1\/\+1 counter from ~ onto (?:that creature|it)$/i.test(s)) {
+      result.effects.push({ type: "moveCounterToEvent", kind: "+1/+1" });
+      continue;
+    }
     if (/^copy that ability$/i.test(s)) {
       result.effects.push({ type: "copyEventAbility" });
       continue;

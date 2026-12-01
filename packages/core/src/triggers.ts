@@ -455,7 +455,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean };
+  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -1328,6 +1328,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true };
         body = castNon[1]!;
       }
+      // Renommée (702.112a) : « if it isn't renowned ».
+      const notRenowned = /^if (?:it|~) isn't renowned, (.+)$/i.exec(body);
+      if (notRenowned) {
+        ifState = { ...ifState, notRenowned: true };
+        body = notRenowned[1]!;
+      }
+      // Vitesse maximale (702.179f) : la capacité n'existe qu'à la vitesse 4.
+      const speed4 = /^if your speed is 4, (.+)$/i.exec(body);
+      if (speed4) {
+        ifState = { ...ifState, maxSpeed: true };
+        body = speed4[1]!;
+      }
       // Évolution : « if that creature has greater power or toughness than ~ ».
       const evolve = /^if that creature has greater power or toughness than ~, (.+)$/i.exec(body);
       if (evolve) {
@@ -1804,6 +1816,8 @@ function NUMBER_WORDS_AND_DIGITS(word: string): number | undefined {
 /** Les conditions d'état (`ifState`) d'une capacité sont-elles remplies ? */
 export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId): boolean {
   if (!ifState) return true;
+  if (ifState.maxSpeed && (g.players[controllerId]?.speed ?? 0) < 4) return false;
+  if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
   if (ifState.evolve) {
     const src = g.cards[sourceId];
     const other = eventCardId ? g.cards[eventCardId] : undefined;

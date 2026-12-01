@@ -325,6 +325,10 @@ export interface CardInstance {
   originalCardId?: string;
   /** Grâce (702.103) : lancée ou sur le champ de bataille comme une Aura (données `bestow:` tant que `originalCardId` est là). */
   bestowed?: boolean;
+  /** Déchaîner, émeute : le choix fait à la résolution (arriver avec un marqueur +1/+1). */
+  enterWithCounter?: boolean;
+  /** Renommée (702.112b) : la créature est renommée (jusqu'à ce qu'elle quitte le champ de bataille). */
+  renowned?: boolean;
   castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow";
   /**
    * Mutation (702.140) : les cartes d'un permanent fusionné, de celle du dessus à celle du dessous. `self` : la carte (ou le jeton)
@@ -557,6 +561,9 @@ export interface PlayerState {
   combatDamageTypes?: { turn: number; types: string[] };
   /** Aide (assist, 702.132) : un autre joueur accepte de payer jusqu'à `amount` mana générique d'un sort avec l'aide. */
   assistOffer?: { from: PlayerId; amount: number; turn: number };
+  /** Vitesse (702.179) : de 1 à 4 une fois démarrée (« Start your engines! ») ; `speedUpTurn` : le tour où elle a augmenté. */
+  speed?: number;
+  speedUpTurn?: number;
   /** Miracle (702.94a) : la première carte piochée ce tour, qu'il peut encore révéler (vue seulement par lui). */
   miracleOffer?: { cardId: CardInstanceId; turn: number };
   /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */

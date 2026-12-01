@@ -194,6 +194,11 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     filter.withKeyword = withKw[1]!;
     t = t.slice(0, withKw.index);
   }
+  // Mentor : « attacking creature with lesser power ».
+  if (/ with lesser power$/.test(t)) {
+    filter.lesserPowerThanSource = true;
+    t = t.replace(/ with lesser power$/, "");
+  }
   // « creature with power 4 or greater ».
   const pow = / with power (\d+) or (greater|less)$/.exec(t);
   if (pow) {

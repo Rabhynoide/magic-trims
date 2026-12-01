@@ -169,6 +169,23 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^eternalize ((?:\{[^}]+\})+)$/i.exec(l))) {
     return [`${m[1]!}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's a 4/4 black Zombie with no mana cost. Activate only as a sorcery.`];
   }
+  // Vitesse maximale (702.179f) : un statique se lit « … as long as your speed is 4 », un déclencheur « …, if your speed is 4, … »
+  // (une capacité activée garde son préfixe, lu par `parseActivatedLine`).
+  if ((m = /^Max speed\s*[—–-]\s*(.+)$/i.exec(l))) {
+    const inner = m[1]!;
+    const trig = /^((?:When|Whenever|At) [^,]+), (.+)$/.exec(inner);
+    if (trig) return [`${trig[1]!}, if your speed is 4, ${trig[2]!}.`];
+    if (/^(?:\{[^}]+\}|[^:"]+:)/.test(inner)) return null;
+    return [`${inner} as long as your speed is 4.`];
+  }
+  // Déchaîner (702.98a), émeute (702.136a) : un choix en arrivant.
+  if (/^unleash$/i.test(l)) return ["You may have this creature enter with a +1/+1 counter on it.", "This creature can't block as long as it has a +1/+1 counter on it."];
+  if (/^riot$/i.test(l)) return ["You may have this creature enter with a +1/+1 counter on it. If you don't, it gains haste."];
+  // Mentor (702.134a), renommée (702.112a), rampage (702.23a), greffe (702.58a).
+  if (/^mentor$/i.test(l)) return ["Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power."];
+  if ((m = /^renown (\d+)$/i.exec(l))) return [`Whenever this creature deals combat damage to a player, if it isn't renowned, put ${counters(n(m[1]!), "+1/+1")} on it and it becomes renowned.`];
+  if ((m = /^rampage (\d+)$/i.exec(l))) return [`Whenever this creature becomes blocked, it gets +${m[1]!}/+${m[1]!} until end of turn for each creature blocking it beyond the first.`];
+  if ((m = /^graft (\d+)$/i.exec(l))) return [`This creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`, "Whenever another creature enters, if this creature has one or more +1/+1 counters on it, you may move a +1/+1 counter from this creature onto that creature."];
   if (/^battle cry$/i.test(l)) return ["Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn."];
   if ((m = /^afflict (\d+)$/i.exec(l))) return [`Whenever this creature becomes blocked, defending player loses ${m[1]!} life.`];
   if (/^dethrone$/i.test(l)) return ["Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on this creature."];

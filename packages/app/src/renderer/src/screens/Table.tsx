@@ -1657,6 +1657,11 @@ function PlayerArea(props: {
             💍 Anneau {Math.min(4, p.ring.tempted)}
           </span>
         )}
+        {p.speed !== undefined && (
+          <span className={`badge${p.speed >= 4 ? " badge-ok" : ""}`} title="Vitesse : augmente de 1 une fois par tour quand un adversaire perd des points de vie pendant son tour (au plus 4, vitesse maximale).">
+            vitesse {p.speed}{p.speed >= 4 ? " (max)" : ""}
+          </span>
+        )}
         {p.untilNextTurn?.protection && (
           <span className="badge badge-ok" title="Jusqu'à son prochain tour : ni ciblé, ni blessé">
             protection contre tout

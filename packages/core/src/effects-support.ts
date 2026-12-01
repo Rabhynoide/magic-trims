@@ -106,6 +106,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Prototype (?:\{[^}]+\})+\s*[—–-]\s*\d+\/\d+$/i.test(line)) return { title: "Prototype", status: "auto" };
   if (/^Plot (?:\{[^}]+\})+$/i.test(line)) return { title: "Complot", status: "auto" };
   if (/^Aftermath$/i.test(line)) return { title: "Après-coup", status: "auto" };
+  if (/^Start your engines!$/i.test(line)) return { title: "Démarrez vos moteurs !", status: "auto" };
   if (escapeCost({ oracleText: line } as CardData)) return { title: "Échappée", status: "auto" };
   if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
   if (/^Disguise\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Déguisement", status: "auto" };

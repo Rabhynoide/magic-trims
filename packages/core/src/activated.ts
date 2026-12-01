@@ -104,6 +104,8 @@ export interface ActivatedAbility {
   exhaust?: boolean;
   /** « Activate only if you have the city's blessing. » (Arch of Orazca) */
   ifBlessing?: boolean;
+  /** « Max speed — … » (702.179f) : seulement si la vitesse de son contrôleur est 4. */
+  maxSpeed?: boolean;
   /** Reconfigurer : « Activate only if this permanent is attached to a creature » (702.151a). */
   ifAttached?: boolean;
   /** « Activate only if you control three or more artifacts. » (Inventors' Fair, Spire of Industry) */
@@ -210,13 +212,19 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     const inner = parseActivatedLine(exhaust[1]!, false);
     return inner ? { ...inner, text: line, exhaust: true } : null;
   }
+  // Vitesse maximale (702.179f) : « Max speed — cost: effect » ne s'active que si la vitesse de son contrôleur est 4.
+  const maxSpeed = /^Max speed\s*(?:—|-)\s*(.+)$/i.exec(line);
+  if (maxSpeed) {
+    const inner = parseActivatedLine(maxSpeed[1]!, false);
+    return inner ? { ...inner, text: line, maxSpeed: true } : null;
+  }
   const powerUp = /^Power-up\s*(?:—|-)\s*(.+)$/i.exec(line);
   if (powerUp) {
     const inner = parseActivatedLine(powerUp[1]!, false);
     return inner ? { ...inner, text: line, powerUp: true } : null;
   }
   // Mot de capacité sans effet de jeu (207.2c) : « Search the Room — {5}{U}: … » (Arcane Investigator).
-  const flavor = /^(?!Power-up\b|Exhaust\b)[A-Z][A-Za-z' -]*? — ((?:\{[^}]+\})+(?:, [^:]+)?: .+)$/.exec(line);
+  const flavor = /^(?!Power-up\b|Exhaust\b|Max speed\b)[A-Z][A-Za-z' -]*? — ((?:\{[^}]+\})+(?:, [^:]+)?: .+)$/.exec(line);
   if (flavor) {
     const inner = parseActivatedLine(flavor[1]!, isPlaneswalker);
     return inner ? { ...inner, text: line } : null;

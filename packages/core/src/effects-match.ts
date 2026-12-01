@@ -192,6 +192,11 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
       if (!perm?.crewedBy?.includes(card.instanceId)) return false;
     }
     if (spec.eventPlayer && card.controllerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
+    if (spec.permanent.lesserPowerThanSource) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      if (!perm || creatureStats(g, card).power >= creatureStats(g, perm).power) return false;
+    }
     if (hasKeyword(g, card, "Shroud")) return false;
     if (hasKeyword(g, card, "Hexproof") && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
       return false;

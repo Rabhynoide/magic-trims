@@ -2065,6 +2065,18 @@ export function moveCardTo(
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
         if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
         if (condition === "bloodthirst" && !opponentsOf(g, card.controllerId).some((p) => p.damagedTurn === g.turn.number)) continue;
+        // Déchaîner, émeute : le choix fait à la résolution du sort (`enterWithCounter`) ; sans sort, pas de marqueur.
+        if (condition === "chosen" || condition === "riot") {
+          const chosen = from === "stack" && card.enterWithCounter === true;
+          delete card.enterWithCounter;
+          if (!chosen) {
+            if (condition === "riot") {
+              grantKeywords(g, card, ["haste"]);
+              log(g, null, `${cardName(g, card)} arrive sans marqueur et gagne la célérité (émeute).`);
+            }
+            continue;
+          }
+        }
         const n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) : 0) : count;
         addCounters(g, card, counter, n);
       }
@@ -2198,6 +2210,7 @@ export function moveCardTo(
     delete card.imprinted;
     delete card.chosenPlayers;
     delete card.goadedBy;
+    delete card.renowned;
     // L'Anneau : un porteur qui quitte le champ de bataille n'est plus porteur (701.54c).
     for (const p of Object.values(g.players)) if (p.ring?.bearer === card.instanceId) delete p.ring.bearer;
     delete card.castAlt;
@@ -2497,6 +2510,7 @@ export function emitUnattached(g: GameState, card: CardInstance, hostId: CardIns
 
 export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "lifeLoss") noteLifeLost(g, event.playerId, event.amount);
+  if (event.type === "lifeLoss" && event.amount > 0) speedUp(g, event.playerId);
   // Soif de sang (702.54) : un joueur a reçu des blessures ce tour.
   if (event.type === "playerDamaged" && event.amount > 0 && g.players[event.playerId]) g.players[event.playerId]!.damagedTurn = g.turn.number;
   if (!g.settings.enforceRules) return;
@@ -4969,6 +4983,8 @@ function prototypeData(g: GameState, dataId: string): string {
 const COPY_CHOICE = -1;
 /** Mutation : le propriétaire choisit de mettre la carte au-dessus ou au-dessous (702.140c). */
 const MUTATE_CHOICE = -2;
+/** Déchaîner, émeute : arriver avec un marqueur +1/+1 ou non. */
+const ENTER_COUNTER_CHOICE = -3;
 
 
 /** Les données d'un permanent fusionné : celles de la carte du dessus, avec les capacités de toutes ses cartes (702.140e). */
@@ -5145,6 +5161,17 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
         }
       }
+    }
+    // Déchaîner (702.98a), émeute (702.136a) : son contrôleur choisit d'avoir le marqueur +1/+1 (ou, pour l'émeute, la célérité).
+    const optional = !card.faceDown && g.settings.enforceRules ? entersWithCounters(g.cardData[copyDataId ?? card.cardId], card.faceIndex).find((e) => e.condition === "chosen" || e.condition === "riot") : undefined;
+    if (optional) {
+      const pick = card.choices?.[ENTER_COUNTER_CHOICE];
+      const yes = `${WORD_OPTION}Avec un marqueur +1/+1`;
+      if (!pick) {
+        card.cardChoice = { index: ENTER_COUNTER_CHOICE, options: [yes, `${WORD_OPTION}${optional.condition === "riot" ? "Avec la célérité" : "Sans marqueur"}`], min: 1, max: 1, label: `${name} arrive-t-elle avec un marqueur +1/+1 ?` };
+        return;
+      }
+      card.enterWithCounter = pick[0] === yes;
     }
     const evoked = card.evoked;
     const castAlt = card.castAlt;
@@ -5577,6 +5604,7 @@ function activateAbility(
   if (ability.ifCommander && !controlsCommander(g, actor.id)) throw new ActionError("Il faut contrôler ton commandant pour activer cette capacité.");
   if (ability.ifAttached && !(card.attachedTo && g.cards[card.attachedTo]?.zone === "battlefield")) throw new ActionError(`${name} n'est attaché à aucune créature.`);
   if (ability.ifBlessing && !actor.citysBlessing) throw new ActionError("Il faut avoir la bénédiction de la cité pour activer cette capacité.");
+  if (ability.maxSpeed && (actor.speed ?? 0) < 4) throw new ActionError("Vitesse maximale : il faut que ta vitesse soit de 4 pour activer cette capacité.");
   if (ability.ifControls) {
     const need = ability.ifControls;
     const have = actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...need.filter, controller: "you" }, actor.id)).length;
@@ -6754,7 +6782,34 @@ function evaluateOutcomeOver(g: GameState): boolean {
  * plus rien ne change. Les blessures mortelles s'appliquent toujours ; le
  * reste seulement quand l'hôte fait respecter les règles.
  */
+/**
+ * Vitesse (702.179) : une fois par tour, quand un adversaire du joueur actif perd des points de vie pendant son tour,
+ * la vitesse du joueur actif (de 1 à 3) augmente de 1. La vitesse ne diminue jamais.
+ */
+function speedUp(g: GameState, loserId: PlayerId): void {
+  const active = g.players[g.turn.activePlayerId];
+  if (!active || !g.settings.enforceRules || active.speed === undefined || active.speed < 1 || active.speed >= 4 || active.speedUpTurn === g.turn.number) return;
+  if (loserId === active.id || areTeammates(g, loserId, active.id)) return;
+  active.speed += 1;
+  active.speedUpTurn = g.turn.number;
+  log(g, null, `La vitesse de ${active.name} passe à ${active.speed}${active.speed === 4 ? " (vitesse maximale)" : ""}.`);
+}
+
+/** Start your engines! (702.179a) : un joueur sans vitesse qui contrôle un permanent avec ce mot-clé a une vitesse de 1. */
+function startEngines(g: GameState): void {
+  for (const card of Object.values(g.cards)) {
+    if (card.zone !== "battlefield" || card.faceDown) continue;
+    const p = g.players[card.controllerId];
+    if (!p || p.speed !== undefined) continue;
+    const data = g.cardData[card.cardId];
+    if (!/^Start your engines!/im.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "")) continue;
+    p.speed = 1;
+    log(g, null, `${p.name} démarre ses moteurs : sa vitesse est de 1 (${cardName(g, card)}).`);
+  }
+}
+
 function checkStateBasedActions(g: GameState): void {
+  if (g.settings.enforceRules) startEngines(g);
   // 704.5t : un donjon dont le marqueur est sur la dernière salle est terminé, une fois la capacité de cette salle partie de la pile.
   for (const p of Object.values(g.players)) {
     const d = p.dungeon;

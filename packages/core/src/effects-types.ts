@@ -153,6 +153,8 @@ export interface PermanentFilter {
   /** « creature with power 4 or greater » (Ornery Dilophosaur). */
   minPower?: number;
   maxPower?: number;
+  /** Mentor (702.134a) : « with lesser power » : force inférieure à celle de la source (vérifié pour une cible). */
+  lesserPowerThanSource?: boolean;
   /** « with toughness 4 or greater » (Valorous Stance). */
   minToughness?: number;
   maxToughness?: number;
@@ -882,6 +884,12 @@ type EffectBase =
   | { type: "copySpell"; perCommanderCast?: boolean; perSpellCast?: boolean; newTargets?: boolean; once?: boolean }
   /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
   | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
+  /** Rampage N (702.23a) : +N/+N jusqu'à la fin du tour pour chaque créature qui la bloque au-delà de la première. */
+  | { type: "rampage"; n: number }
+  /** Renommée (702.112a) : « … and it becomes renowned ». */
+  | { type: "becomeRenowned" }
+  /** Greffe (702.58a) : « move a +1/+1 counter from ~ onto that creature ». */
+  | { type: "moveCounterToEvent"; kind: string }
   /** Rings of Brighthearth : « copy that ability » (la capacité activée de l'événement). */
   | { type: "copyEventAbility"; newTargets?: boolean }
   /** Twincast, Lithoform Engine : « Copy target instant or sorcery spell [you control]. You may choose new targets for the copy. » (707.10) */
