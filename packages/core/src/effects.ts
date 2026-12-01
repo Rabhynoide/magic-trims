@@ -446,10 +446,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     let pumpSelfX: { amount: Amount; power: boolean; toughness: boolean } | null = null;
     // Vile Deacon, Dross Scorpion : « ~ gets +1/+0 until end of turn for each creature you control », « it gets +X/+X until end of turn, where X is the number of Clerics on the battlefield ».
     if ((m = /^(?:~|it) gets ([+-])(\d+|X)\/([+-])(\d+|X) until end of turn(?: for each (.+)|, where X is (.+))$/i.exec(s))) {
-      const pX = /x/i.test(m[2]!) || (!!m[5] && m[2] === "1");
-      const tX = /x/i.test(m[4]!) || (!!m[5] && m[4] === "1");
-      const unit = (v: string) => /^(?:0|1|x)$/i.test(v);
-      const q = m[5] ? (unit(m[2]!) && unit(m[4]!) ? countOf(m[5]) : null) : quantityOf(m[6]!, -1);
+      // « for each » : « +1/+0 », « +2/+2 » (Rabid Elephant) : un seul multiplicateur, et le même signe, pour les deux valeurs non nulles.
+      const per = m[5] ? [m[2]!, m[4]!].filter((v) => v !== "0") : [];
+      const step = per.length > 0 && per.every((v) => v === per[0]) && /^\d+$/.test(per[0]!) && (per.length < 2 || m[1] === m[3]) ? parseInt(per[0]!, 10) : 0;
+      const pX = /x/i.test(m[2]!) || (!!m[5] && m[2] !== "0");
+      const tX = /x/i.test(m[4]!) || (!!m[5] && m[4] !== "0");
+      // Rampage N (702.23a) garde sa lecture dédiée (plus bas).
+      const rampage = !!m[5] && /^creatures? blocking it beyond the first$/i.test(m[5]) && m[1] === "+" && m[3] === "+" && m[2] === m[4];
+      const counted = m[5] && step > 0 && !rampage ? countOf(m[5]) : null;
+      const q = m[5] ? (counted && typeof counted === "object" ? (step > 1 ? { ...counted, times: (counted.times ?? 1) * step } : counted) : null) : quantityOf(m[6]!, -1);
       if (q && typeof q === "object" && (pX || tX) && (m[5] || /x/i.test(m[2]! + m[4]!))) {
         const neg = (pX ? m[1]! : m[3]!) === "-";
         const signed = neg ? negate(q) : q;
@@ -460,7 +465,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // Defile : « Target creature gets -1/-1 until end of turn for each Swamp you control » (= -X/-X, X : le nombre de Marais).
-    if ((m = /^(.+ gets )([+-])1\/([+-])1 until end of turn for each (.+)$/i.exec(s)) && m[2] === m[3]) {
+    if ((m = /^(.+ gets )([+-])1\/([+-])1 until end of turn for each (.+)$/i.exec(s)) && m[2] === m[3] && !/\bblocking it\b/i.test(m[4]!)) {
       s = `${m[1]!}${m[2]!}X/${m[2]!}X until end of turn, where X is the number of ${m[4]!}`;
     }
     // Bast : « target attacking creature gets +X/+X until end of turn, where X is the number of creatures you control ».

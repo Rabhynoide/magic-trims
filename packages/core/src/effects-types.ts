@@ -1,4 +1,5 @@
 /** Types des effets : cibles, filtres, quantités, `Effect` et `SpellEffects`. */
+import type { CountSpec } from "./statics.js";
 import { amount } from "./effects-filters.js";
 import type { PlayerId } from "./types.js";
 
@@ -298,7 +299,11 @@ export type Quantity =
   /** First Family : « the number of colors among permanents you control and spells you've cast this turn ». */
   | { colorsAmong: "permanentsAndSpells" }
   /** Flame On! : « the number of noncreature, nonland cards in your graveyard » (cartes de ces types, aucun des types exclus). */
-  | { graveyard: { types: string[]; notTypes: string[] } };
+  | { graveyard: { types: string[]; notTypes: string[] } }
+  /** Rampage-like : « for each creature blocking it [beyond the first] » (Elvish Berserker, Hunding Gjornersen) : les bloqueurs de la source. */
+  | { blockingSelf: true; beyondFirst?: boolean }
+  /** Décompte des effets statiques (`parseCount` de statics.ts), réutilisé par les effets : domaine (Gaea's Might), « other creature you control », « opponent you have »… */
+  | { count: CountSpec };
 
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */

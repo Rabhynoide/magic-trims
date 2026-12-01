@@ -2,6 +2,7 @@
 import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { counterKind, damageTarget, parseToken } from "./effects-helpers.js";
 import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
+import { parseCount } from "./statics.js";
 
 /**
  * « the number of creatures you control », « creature on the battlefield »… :
@@ -17,9 +18,15 @@ export function countOf(text: string): Amount | null {
   if (/^time (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
   // Groupe (700.8) : « for each creature in your party ».
   if (/^creatures? in your party$/i.test(t)) return { q: { party: true } };
+  // Elvish Berserker : « for each creature blocking it », Hunding Gjornersen : « … beyond the first » (les bloqueurs de la source).
+  if ((mc = /^creatures? blocking (?:it|~)( beyond the first)?$/i.exec(t))) return { q: { blockingSelf: true, ...(mc[1] ? { beyondFirst: true } : {}) } };
   const onBattlefield = /^(.+?) on the battlefield$/i.exec(t);
   const filter = parsePermanentFilter(onBattlefield ? onBattlefield[1]! : t);
-  if (!filter) return null;
+  if (!filter) {
+    // Dernier recours : le décompte des effets statiques (domaine, « other creature you control », « opponent you have »…).
+    const spec = parseCount(t);
+    return spec ? { q: { count: spec } } : null;
+  }
   // Sans « you control » ni « on the battlefield », le moteur compte les permanents du lanceur (comme avant).
   return { perPermanent: filter, ...(onBattlefield && !filter.controller ? { all: true } : {}) };
 }
