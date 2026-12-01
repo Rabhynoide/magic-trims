@@ -5,7 +5,7 @@ import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
-import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
+import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
@@ -736,7 +736,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, bargain, casualty, payWith, splice, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, bargain, casualty, payWith, splice, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -1021,6 +1021,72 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (gyCast?.discardLand && !/\bLand\b/.test(currentTypeLine(g, c))) throw new ActionError(`Retracer : choisis une carte de terrain de ta main à défausser pour lancer ${name}.`);
       discardedForCost = c;
     }
+    // Coûts supplémentaires (601.2b) : exiler des cartes du cimetière, défausser, renvoyer en main, sacrifier ou engager plusieurs permanents, payer des PV, révéler (« or pay {N} » : au choix).
+    const extraPlan: { cost: AdditionalCost; cards: CardInstance[] }[] = [];
+    let extraMana = "";
+    (effects?.additionalCosts ?? printedCost?.additional ?? []).forEach((cost, i) => {
+      const given = extraCosts?.[i];
+      if (cost.orMana && given?.mana) {
+        extraMana += cost.orMana;
+        return;
+      }
+      const need = (n: number, what: string) => {
+        const ids = [...new Set(given?.cards ?? [])];
+        if (ids.length !== n) throw new ActionError(`Choisis ${n} ${what} pour lancer ${name}${cost.orMana ? ` (ou paie ${cost.orMana})` : ""}.`);
+        return ids.map((id) => getCard(g, id));
+      };
+      let cards: CardInstance[] = [];
+      switch (cost.kind) {
+        case "exileGraveyard":
+          cards = need(cost.count, "carte(s) de ton cimetière à exiler");
+          for (const c of cards) {
+            if (c.zone !== "graveyard" || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.types && !cost.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, c))))) {
+              throw new ActionError(`${cardName(g, c)} ne convient pas : il faut ${cost.count} carte(s)${cost.types ? ` ${cost.types.join("/")}` : ""} de ton cimetière à exiler.`);
+            }
+          }
+          break;
+        case "discard":
+          if (cost.random) {
+            const pool = actor.zones.hand.filter((id) => id !== card.instanceId).map((id) => g.cards[id]!);
+            if (pool.length < cost.count) throw new ActionError(`Tu n'as pas assez de cartes en main pour lancer ${name}.`);
+            // Au hasard (déterministe : tiré avec le générateur de la partie, puis rejoué à l'identique).
+            const rest = [...pool];
+            for (let k = 0; k < cost.count; k++) {
+              const r = nextRandom(g.rngState);
+              g.rngState = r.state;
+              cards.push(rest.splice(Math.floor(r.value * rest.length), 1)[0]!);
+            }
+          } else {
+            cards = need(cost.count, `carte(s)${cost.land ? " de terrain" : ""} de ta main à défausser`);
+            for (const c of cards) {
+              if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.land && !/\bLand\b/.test(currentTypeLine(g, c)))) throw new ActionError(`${cardName(g, c)} ne peut pas être défaussée pour lancer ${name}.`);
+            }
+          }
+          break;
+        case "bounce":
+        case "sacrificeMany":
+        case "tapMany": {
+          const n = cost.kind === "bounce" ? 1 : cost.count;
+          cards = need(n, `permanent(s) (${permanentLabel(cost.filter)})`);
+          for (const c of cards) {
+            if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, cost.filter, actor.id) || (cost.kind === "tapMany" && c.tapped)) {
+              throw new ActionError(`${cardName(g, c)} ne convient pas : il faut un(e) ${permanentLabel(cost.filter)}.`);
+            }
+          }
+          break;
+        }
+        case "payLife":
+          if (actor.life < cost.amount) throw new ActionError(`Tu n'as pas assez de points de vie pour lancer ${name}.`);
+          break;
+        case "reveal": {
+          cards = need(1, `carte ${cost.subtype} de ta main à révéler`);
+          if (cards[0]!.zone !== "hand" || cards[0]!.ownerId !== actor.id || !new RegExp(`\\b${cost.subtype}\\b`).test(currentTypeLine(g, cards[0]!))) throw new ActionError(`Révèle une carte ${cost.subtype} de ta main.`);
+          break;
+        }
+      }
+      extraPlan.push({ cost, cards });
+    });
+    paidCost += extraMana;
     // Échappée : on exile d'autres cartes de son cimetière en plus du coût de mana.
     const escaped = gyCast?.escapeN ? escapeCards(g, actor, card, escapeExile ?? [], gyCast.escapeN) : [];
     // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
@@ -1056,6 +1122,37 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (tappedForCost) {
       tapCard(g, tappedForCost);
       log(g, actor.id, `${actor.name} engage ${cardName(g, tappedForCost)} pour lancer ${name}.`);
+    }
+    for (const { cost, cards } of extraPlan) {
+      const list = cards.map((c) => cardName(g, c)).join(", ");
+      switch (cost.kind) {
+        case "exileGraveyard":
+          for (const c of cards) moveCardTo(g, c.instanceId, "exile", "top");
+          log(g, actor.id, `${actor.name} exile ${list} de son cimetière pour lancer ${name}.`);
+          break;
+        case "discard":
+          log(g, actor.id, `${actor.name} défausse ${list}${cost.random ? " (au hasard)" : ""} pour lancer ${name}.`);
+          for (const c of cards) discardCard(g, c.instanceId);
+          break;
+        case "bounce":
+          for (const c of cards) moveCardTo(g, c.instanceId, "hand", "top");
+          log(g, actor.id, `${actor.name} renvoie ${list} dans sa main pour lancer ${name}.`);
+          break;
+        case "sacrificeMany":
+          log(g, actor.id, `${actor.name} sacrifie ${list} pour lancer ${name}.`);
+          for (const c of cards) sacrificePermanent(g, c);
+          break;
+        case "tapMany":
+          for (const c of cards) tapCard(g, c);
+          log(g, actor.id, `${actor.name} engage ${list} pour lancer ${name}.`);
+          break;
+        case "payLife":
+          payLife(g, actor, cost.amount);
+          break;
+        case "reveal":
+          log(g, actor.id, `${actor.name} révèle ${list} pour lancer ${name}.`);
+          break;
+      }
     }
     if (discardedForCost) {
       log(g, actor.id, `${actor.name} défausse ${cardName(g, discardedForCost)} pour lancer ${name}.`);

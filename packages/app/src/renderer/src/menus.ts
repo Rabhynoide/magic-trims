@@ -20,6 +20,7 @@ import {
   plotCost,
   kickerInfo,
   parsePermanentFilterText,
+  printedAdditionalCost,
   flashbackCost,
   disturbCost,
   escapeGranted,
@@ -47,7 +48,9 @@ import {
   type GameAction,
   type ManaSource,
   type ManaType,
+  type AdditionalCost,
   type PermanentFilter,
+  type TargetSpec,
 } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName, creaturePT, translateOracleLine } from "./cards";
 import { session } from "./session";
@@ -369,6 +372,45 @@ async function chooseSacrifice(sourceName: string, sourceId: string, filter: Per
 }
 
 const COLOR_CHOICES: ManaType[] = ["W", "U", "B", "R", "G"];
+
+/** Un coût supplémentaire de sort, en français. */
+function extraCostLabel(cost: AdditionalCost): string {
+  const n = (k: number, one: string, many: string) => (k > 1 ? `${k} ${many}` : `un(e) ${one}`);
+  switch (cost.kind) {
+    case "exileGraveyard":
+      return `Exiler ${n(cost.count, "carte", "cartes")} de ton cimetière`;
+    case "discard":
+      return `Défausser ${cost.count > 1 ? `${cost.count} cartes` : "une carte"}${cost.random ? " au hasard" : ""}`;
+    case "bounce":
+      return `Renvoyer en main un(e) ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
+    case "sacrificeMany":
+      return `Sacrifier ${cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
+    case "tapMany":
+      return `Engager ${cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}`;
+    case "payLife":
+      return `Payer ${cost.amount} PV`;
+    case "reveal":
+      return `Révéler une carte ${cost.subtype} de ta main`;
+  }
+}
+
+/** Ce qu'il faut choisir pour payer un coût supplémentaire (rien pour les PV ou une défausse au hasard). */
+function extraCostSpec(cost: AdditionalCost): TargetSpec | null {
+  switch (cost.kind) {
+    case "exileGraveyard":
+      return { label: "carte de ton cimetière à exiler", graveyard: { types: cost.types ?? [], whose: "you" }, choice: true };
+    case "discard":
+      return cost.random ? null : { label: "carte de ta main à défausser", hand: true, choice: true };
+    case "reveal":
+      return { label: `carte ${cost.subtype} de ta main à révéler`, hand: true, choice: true };
+    case "bounce":
+    case "sacrificeMany":
+    case "tapMany":
+      return { label: `${permanentLabel(cost.filter)}`, permanent: cost.filter, choice: true };
+    case "payLife":
+      return null;
+  }
+}
 
 /** Le coût d'une capacité en français : « {2}{B}, engager, 1 PV, sacrifier ». */
 function costLabel(cost: ActivationCost): string {
@@ -753,6 +795,28 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!chosen) return;
             tapCost = chosen;
           }
+          // Coûts supplémentaires (Makeshift Mauler, Deprive, Spark Harvest…) : les cartes à choisir pour chacun, ou « or pay {N} » à la place.
+          const extraCosts: { cards?: string[]; mana?: boolean }[] = [];
+          for (const cost of effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []) {
+            const label = extraCostLabel(cost);
+            if (cost.orMana) {
+              const pick = await ui.chooseModes(`${f.name} : coût supplémentaire`, [label, `Payer ${cost.orMana} à la place`], 1, 1);
+              if (!pick) return;
+              if (pick[0] === 1) {
+                extraCosts.push({ mana: true });
+                continue;
+              }
+            }
+            const spec = extraCostSpec(cost);
+            const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? cost.count : cost.kind === "bounce" || cost.kind === "reveal" ? 1 : 0;
+            const cards: string[] = [];
+            while (spec && cards.length < times) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ ...spec, label: `${spec.label} (${cards.length + 1}/${times})` }]);
+              if (!chosen) return;
+              if (chosen[0]!.id !== id && !cards.includes(chosen[0]!.id)) cards.push(chosen[0]!.id);
+            }
+            extraCosts.push({ cards });
+          }
           // Escalade (702.120) : une créature dégagée à engager par mode choisi au-delà du premier.
           const escalateTap: string[] = [];
           if (parsed?.escalate?.tap && modes && modes.length > 1) {
@@ -894,6 +958,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(targets ? { targets } : {}),
             ...(sacrifice ? { sacrifice } : {}),
             ...(tapCost ? { tapCost } : {}),
+            ...(extraCosts.length > 0 ? { extraCosts } : {}),
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
             ...(castAlt ? { castAlt } : {}),

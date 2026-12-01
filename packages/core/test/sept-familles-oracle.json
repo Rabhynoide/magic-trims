@@ -1,0 +1,418 @@
+[
+ {
+  "name": "Nissa, Worldsoul Speaker",
+  "typeLine": "Legendary Creature — Elf Druid",
+  "oracleText": "Landfall — Whenever a land you control enters, you get {E}{E} (two energy counters).\nYou may pay eight {E} rather than pay the mana cost for permanent spells you cast.",
+  "manaCost": "{3}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Sanguine Indulgence",
+  "typeLine": "Sorcery",
+  "oracleText": "This spell costs {3} less to cast if you've gained 3 or more life this turn.\nReturn up to two target creature cards from your graveyard to your hand.",
+  "manaCost": "{3}{B}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Ionize",
+  "typeLine": "Instant",
+  "oracleText": "Counter target spell. Ionize deals 2 damage to that spell's controller.",
+  "manaCost": "{1}{U}{R}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Rending Volley",
+  "typeLine": "Instant",
+  "oracleText": "This spell can't be countered.\nRending Volley deals 4 damage to target white or blue creature.",
+  "manaCost": "{R}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Strength of Will",
+  "typeLine": "Instant",
+  "oracleText": "Until end of turn, target creature you control gains indestructible and \"Whenever this creature is dealt damage, put that many +1/+1 counters on it.\"",
+  "manaCost": "{1}{G}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Mercurial Pretender",
+  "typeLine": "Creature — Shapeshifter",
+  "oracleText": "You may have this creature enter as a copy of a creature you control, except it has \"{2}{U}{U}: Return this creature to its owner's hand.\"",
+  "manaCost": "{4}{U}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Recuperate",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• You gain 6 life.\n• Prevent the next 6 damage that would be dealt to target creature this turn.",
+  "manaCost": "{3}{W}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Hexgold Slith",
+  "typeLine": "Creature — Slith",
+  "oracleText": "When this creature enters, you get {E}{E} (two energy counters).\nWhenever this creature attacks, you may pay {E}{E}. If you do, it gains first strike until end of turn.\nWhenever this creature deals combat damage to a player, put a +1/+1 counter on it.",
+  "manaCost": "{1}{W}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Thriving Rats",
+  "typeLine": "Creature — Rat",
+  "oracleText": "When this creature enters, you get {E}{E} (two energy counters).\nWhenever this creature attacks, you may pay {E}{E}. If you do, put a +1/+1 counter on it.",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Fate of the Sun-Cryst",
+  "typeLine": "Instant",
+  "oracleText": "This spell costs {2} less to cast if it targets a tapped creature.\nDestroy target nonland permanent.",
+  "manaCost": "{4}{W}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Fog of War",
+  "typeLine": "Instant",
+  "oracleText": "You gain 1 life for each creature on the battlefield. Prevent all combat damage that would be dealt this turn by creatures with power 3 or less.",
+  "manaCost": "{2}{G}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Wellgabber Apothecary",
+  "typeLine": "Creature — Merfolk Cleric",
+  "oracleText": "{1}{W}: Prevent all damage that would be dealt to target tapped Merfolk or Kithkin creature this turn.",
+  "manaCost": "{4}{W}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Favored Hoplite",
+  "typeLine": "Creature — Human Soldier",
+  "oracleText": "Heroic — Whenever you cast a spell that targets this creature, put a +1/+1 counter on this creature and prevent all damage that would be dealt to it this turn.",
+  "manaCost": "{W}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Purple Worm",
+  "typeLine": "Creature — Worm",
+  "oracleText": "This spell costs {2} less to cast if a creature died this turn.\nWard {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)",
+  "manaCost": "{5}{G}{G}",
+  "power": "8",
+  "toughness": "7"
+ },
+ {
+  "name": "Blessed Sanctuary",
+  "typeLine": "Enchantment",
+  "oracleText": "Prevent all noncombat damage that would be dealt to you and creatures you control.\nWhenever a nontoken creature you control enters, create a 2/2 white Unicorn creature token.",
+  "manaCost": "{3}{W}{W}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Hunter's Ambush",
+  "typeLine": "Instant",
+  "oracleText": "Prevent all combat damage that would be dealt by nongreen creatures this turn.",
+  "manaCost": "{2}{G}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Hour of Need",
+  "typeLine": "Instant",
+  "oracleText": "Strive — This spell costs {1}{U} more to cast for each target beyond the first.\nExile any number of target creatures. For each creature exiled this way, its controller creates a 4/4 blue Sphinx creature token with flying.",
+  "manaCost": "{2}{U}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Champion Lancer",
+  "typeLine": "Creature — Human Knight",
+  "oracleText": "Prevent all damage that would be dealt to this creature by creatures.",
+  "manaCost": "{4}{W}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Crystal Barricade",
+  "typeLine": "Artifact Creature — Wall",
+  "oracleText": "Defender (This creature can't attack.)\nYou have hexproof. (You can't be the target of spells or abilities your opponents control.)\nPrevent all noncombat damage that would be dealt to other creatures you control.",
+  "manaCost": "{1}{W}",
+  "power": "0",
+  "toughness": "4"
+ },
+ {
+  "name": "Militant Monk",
+  "typeLine": "Creature — Human Monk Cleric",
+  "oracleText": "Vigilance\n{T}: Prevent the next 1 damage that would be dealt to any target this turn.",
+  "manaCost": "{1}{W}{W}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Boulder Dash",
+  "typeLine": "Sorcery",
+  "oracleText": "Boulder Dash deals 2 damage to any target and 1 damage to any other target.",
+  "manaCost": "{1}{R}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Phyrexian Metamorph",
+  "typeLine": "Artifact Creature — Phyrexian Shapeshifter",
+  "oracleText": "({U/P} can be paid with either {U} or 2 life.)\nYou may have this creature enter as a copy of any artifact or creature on the battlefield, except it's an artifact in addition to its other types.",
+  "manaCost": "{3}{U/P}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Iroas, God of Victory",
+  "typeLine": "Legendary Enchantment Creature — God",
+  "oracleText": "Indestructible\nAs long as your devotion to red and white is less than seven, Iroas isn't a creature.\nCreatures you control have menace.\nPrevent all damage that would be dealt to attacking creatures you control.",
+  "manaCost": "{2}{R}{W}",
+  "power": "7",
+  "toughness": "4"
+ },
+ {
+  "name": "Maze of Ith",
+  "typeLine": "Land",
+  "oracleText": "{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn.",
+  "manaCost": "",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Emmara Tandris",
+  "typeLine": "Legendary Creature — Elf Shaman",
+  "oracleText": "Prevent all damage that would be dealt to creature tokens you control.",
+  "manaCost": "{5}{G}{W}",
+  "power": "5",
+  "toughness": "7"
+ },
+ {
+  "name": "Roil Cartographer",
+  "typeLine": "Creature — Merfolk Rogue",
+  "oracleText": "Landfall — Whenever a land you control enters, you get {E} (an energy counter).\n{T}, Pay six {E}: Draw three cards.",
+  "manaCost": "{1}{U}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Vesuva",
+  "typeLine": "Land",
+  "oracleText": "You may have this land enter tapped as a copy of any land on the battlefield.",
+  "manaCost": "",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Chandra's Outrage",
+  "typeLine": "Instant",
+  "oracleText": "Chandra's Outrage deals 4 damage to target creature and 2 damage to that creature's controller.",
+  "manaCost": "{2}{R}{R}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Aurora Eidolon",
+  "typeLine": "Creature — Spirit",
+  "oracleText": "{W}, Sacrifice this creature: Prevent the next 3 damage that would be dealt to any target this turn.\nWhenever you cast a multicolored spell, you may return this card from your graveyard to your hand.",
+  "manaCost": "{3}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Blinding Fog",
+  "typeLine": "Instant",
+  "oracleText": "Prevent all damage that would be dealt to creatures this turn. Creatures you control gain hexproof until end of turn. (They can't be the targets of spells or abilities your opponents control.)",
+  "manaCost": "{2}{G}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Defang",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nPrevent all damage that would be dealt by enchanted creature.",
+  "manaCost": "{1}{W}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Restrain",
+  "typeLine": "Instant",
+  "oracleText": "Prevent all combat damage that would be dealt by target attacking creature this turn.\nDraw a card.",
+  "manaCost": "{2}{W}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Lunge",
+  "typeLine": "Instant",
+  "oracleText": "Lunge deals 2 damage to target creature and 2 damage to target player or planeswalker.",
+  "manaCost": "{2}{R}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Supernatural Stamina",
+  "typeLine": "Instant",
+  "oracleText": "Until end of turn, target creature gets +2/+0 and gains \"When this creature dies, return it to the battlefield tapped under its owner's control.\"",
+  "manaCost": "{B}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Sculpting Steel",
+  "typeLine": "Artifact",
+  "oracleText": "You may have this artifact enter as a copy of any artifact on the battlefield.",
+  "manaCost": "{3}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Pay No Heed",
+  "typeLine": "Instant",
+  "oracleText": "Prevent all damage a source of your choice would deal this turn.",
+  "manaCost": "{W}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Gideon Jura",
+  "typeLine": "Legendary Planeswalker — Gideon",
+  "oracleText": "+2: During target opponent's next turn, creatures that player controls attack Gideon Jura if able.\n−2: Destroy target tapped creature.\n0: Until end of turn, Gideon Jura becomes a 6/6 Human Soldier creature that's still a planeswalker. Prevent all damage that would be dealt to him this turn.",
+  "manaCost": "{3}{W}{W}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Psionic Blast",
+  "typeLine": "Instant",
+  "oracleText": "Psionic Blast deals 4 damage to any target and 2 damage to you.",
+  "manaCost": "{2}{U}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Copy Artifact",
+  "typeLine": "Enchantment",
+  "oracleText": "You may have this enchantment enter as a copy of any artifact on the battlefield, except it's an enchantment in addition to its other types.",
+  "manaCost": "{1}{U}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Embolden",
+  "typeLine": "Instant",
+  "oracleText": "Prevent the next 4 damage that would be dealt this turn to any number of targets, divided as you choose.\nFlashback {1}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+  "manaCost": "{2}{W}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Shielded Passage",
+  "typeLine": "Instant",
+  "oracleText": "Prevent all damage that would be dealt to target creature this turn.",
+  "manaCost": "{W}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Cast into the Fire",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Cast into the Fire deals 1 damage to each of up to two target creatures.\n• Exile target artifact.",
+  "manaCost": "{1}{R}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Synth Eradicator",
+  "typeLine": "Artifact Creature — Synth Soldier",
+  "oracleText": "Haste\nWhenever this creature attacks, exile the top card of your library. You may get {E}{E} (two energy counters). If you don't, you may play that card this turn.\n{T}, Pay {E}{E}{E}: This creature deals 3 damage to any target.",
+  "manaCost": "{2}{R}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Lagonna-Band Trailblazer",
+  "typeLine": "Creature — Centaur Scout",
+  "oracleText": "Heroic — Whenever you cast a spell that targets this creature, put a +1/+1 counter on it.",
+  "manaCost": "{W}",
+  "power": "0",
+  "toughness": "4"
+ },
+ {
+  "name": "Thunderherd Migration",
+  "typeLine": "Sorcery",
+  "oracleText": "As an additional cost to cast this spell, reveal a Dinosaur card from your hand or pay {1}.\nSearch your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+  "manaCost": "{1}{G}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Makeshift Mauler",
+  "typeLine": "Creature — Zombie Horror",
+  "oracleText": "As an additional cost to cast this spell, exile a creature card from your graveyard.",
+  "manaCost": "{3}{U}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Cathartic Reunion",
+  "typeLine": "Sorcery",
+  "oracleText": "As an additional cost to cast this spell, discard two cards.\nDraw three cards.",
+  "manaCost": "{1}{R}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Deprive",
+  "typeLine": "Instant",
+  "oracleText": "As an additional cost to cast this spell, return a land you control to its owner's hand.\nCounter target spell.",
+  "manaCost": "{U}{U}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Sonic Burst",
+  "typeLine": "Instant",
+  "oracleText": "As an additional cost to cast this spell, discard a card at random.\nSonic Burst deals 4 damage to any target.",
+  "manaCost": "{1}{R}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Spark Harvest",
+  "typeLine": "Sorcery",
+  "oracleText": "As an additional cost to cast this spell, sacrifice a creature or pay {3}{B}.\nDestroy target creature or planeswalker.",
+  "manaCost": "{B}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Disruption Protocol",
+  "typeLine": "Instant",
+  "oracleText": "As an additional cost to cast this spell, tap an untapped artifact you control or pay {1}.\nCounter target spell.",
+  "manaCost": "{U}{U}",
+  "power": null,
+  "toughness": null
+ },
+ {
+  "name": "Withering Boon",
+  "typeLine": "Instant",
+  "oracleText": "As an additional cost to cast this spell, pay 3 life.\nCounter target creature spell.",
+  "manaCost": "{1}{B}",
+  "power": null,
+  "toughness": null
+ }
+]

@@ -964,7 +964,24 @@ export interface PreventBy {
   target?: number;
 }
 
+/**
+ * Un coût supplémentaire de sort (601.2b) autre que le sacrifice ou l'engagement d'un seul permanent : « exile a creature card from your graveyard »
+ * (Makeshift Mauler), « discard two cards », « return a land you control to its owner's hand » (Deprive), « pay 2 life », « sacrifice two creatures »,
+ * « tap two untapped creatures you control », « reveal a Dinosaur card from your hand ». `orMana` : « … or pay {2} » (le joueur choisit l'un ou l'autre).
+ */
+export type AdditionalCost = (
+  | { kind: "exileGraveyard"; count: number; types?: string[] }
+  | { kind: "discard"; count: number; random?: boolean; land?: boolean }
+  | { kind: "bounce"; filter: PermanentFilter }
+  | { kind: "sacrificeMany"; count: number; filter: PermanentFilter }
+  | { kind: "tapMany"; count: number; filter: PermanentFilter }
+  | { kind: "payLife"; amount: number }
+  | { kind: "reveal"; subtype: string }
+) & { orMana?: string };
+
 export interface SpellEffects {
+  /** Coûts supplémentaires autres que le sacrifice, l'engagement ou la défausse d'une seule carte (voir `AdditionalCost`). */
+  additionalCosts?: AdditionalCost[];
   targets: TargetSpec[];
   /** Coût supplémentaire : sacrifier un permanent (« As an additional cost to cast this spell, sacrifice a creature »). */
   sacrifice?: PermanentFilter;

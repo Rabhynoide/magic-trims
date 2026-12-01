@@ -1,8 +1,8 @@
 /** Niveau de support d'une carte et rapport sur ses capacités. */
 import { COMBAT_KEYWORDS } from "./combat.js";
 import { parsePermanentFilter, permanentLabel } from "./effects-filters.js";
-import { overloadCost, overloadedText } from "./effects-helpers.js";
-import type { TargetSpec } from "./effects-types.js";
+import { overloadCost, overloadedText, parseAdditionalCost } from "./effects-helpers.js";
+import type { AdditionalCost, TargetSpec } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, kickerInfo, morphInfo, printedEvoke } from "./statics.js";
@@ -58,8 +58,8 @@ const DECKBUILDING_LINES: [RegExp, string][] = [
  * Coût supplémentaire imprimé d'un permanent (601.2b) : « As an additional cost to cast this spell, sacrifice a creature. »,
  * « …, discard a card. », « …, tap an untapped Vampire you control. ». Les sorts instantanés et les rituels passent par `parseSpellEffects`.
  */
-export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnType<typeof parsePermanentFilter>; tapCost?: ReturnType<typeof parsePermanentFilter>; discard?: number } | null {
-  const out: { sacrifice?: NonNullable<ReturnType<typeof parsePermanentFilter>>; tapCost?: NonNullable<ReturnType<typeof parsePermanentFilter>>; discard?: number } = {};
+export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnType<typeof parsePermanentFilter>; tapCost?: ReturnType<typeof parsePermanentFilter>; discard?: number; additional?: AdditionalCost[] } | null {
+  const out: { sacrifice?: NonNullable<ReturnType<typeof parsePermanentFilter>>; tapCost?: NonNullable<ReturnType<typeof parsePermanentFilter>>; discard?: number; additional?: AdditionalCost[] } = {};
   for (const raw of oracleText.split("\n")) {
     const line = raw.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
     let m: RegExpExecArray | null;
@@ -70,8 +70,13 @@ export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnT
       const f = parsePermanentFilter(m[1]!);
       if (f) out.tapCost = { ...f, controller: "you" };
     } else if (/^as an additional cost to cast (?:this spell|~), discard a card$/i.test(line)) out.discard = 1;
+    else if ((m = /^as an additional cost to cast (?:this spell|~), (.+)$/i.exec(line))) {
+      // Makeshift Mauler, Thunderherd Migration : « exile a creature card from your graveyard », « reveal a Dinosaur card from your hand or pay {1} »…
+      const cost = parseAdditionalCost(m[1]!);
+      if (cost) (out.additional ??= []).push(cost);
+    }
   }
-  return out.sacrifice || out.tapCost || out.discard ? out : null;
+  return out.sacrifice || out.tapCost || out.discard || out.additional ? out : null;
 }
 
 function permanentLineStatus(line: string, typeLine: string, name: string): LineStatus {
@@ -139,7 +144,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     // Surcharge : le sort doit être géré avec et sans.
     const normal = parsed.overload ? parseSpellEffects(oracleText, name) : null;
     return {
-      known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.discardCost ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
+      known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.additionalCosts?.length ?? 0) + (parsed.discardCost ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
       unknown: normal ? [...new Set([...normal.unknown, ...parsed.unknown])] : parsed.unknown,
     };
   }
@@ -311,7 +316,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
       // Surcharge : la ligne doit aussi marcher avec « each » à la place de « target ».
       const over = overload ? parseSpellEffects(overloadedText(line), name) : null;
       const unknown = over ? [...new Set([...parsed.unknown, ...over.unknown])] : parsed.unknown;
-      const known = parsed.effects.length + (parsed.tapCost ? 1 : 0) + (parsed.sacrifice ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0);
+      const known = parsed.effects.length + (parsed.tapCost ? 1 : 0) + (parsed.sacrifice ? 1 : 0) + (parsed.additionalCosts?.length ?? 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0);
       const status = known === 0 ? "manual" : unknown.length === 0 ? "auto" : "partial";
       const title = parsed.alternativeCost && parsed.effects.length === 0 ? "Coût alternatif" : parsed.sacrifice && parsed.effects.length === 0 ? "Coût supplémentaire" : "Effet du sort";
       items.push({ title, text: line, status, ...(status === "partial" ? { manual: unknown } : {}) });

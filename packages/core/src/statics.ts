@@ -839,7 +839,9 @@ export function parseStaticLine(line: string): StaticAbility | null {
     return { kind: "preventDamageAttached", ...(m[2] !== "by" ? { to: true } : {}), ...(m[2] !== "to" ? { by: true } : {}), ...(m[1] ? { combat: true } : {}) };
   }
   if ((m = /^prevent all (combat |noncombat )?damage that would be dealt to (you and )?(other )?(.+? you control)$/i.exec(l)) && (m[2] || /^(?:creature|attacking|[A-Za-z]+ token|artifact|permanent|[A-Z])/.test(m[4]!))) {
-    const filter = parsePermanentFilter(m[4]!);
+    // Emmara Tandris : « creature tokens you control » (un jeton, pas une carte).
+    const tokens = /^(.+?) tokens (you control)$/i.exec(m[4]!);
+    const filter = tokens ? (parsePermanentFilter(`${tokens[1]!.replace(/^creature$/i, "creatures")} ${tokens[2]!}`) ? { ...parsePermanentFilter(`${tokens[1]!.replace(/^creature$/i, "creatures")} ${tokens[2]!}`)!, token: true } : null) : parsePermanentFilter(m[4]!);
     if (filter) {
       return { kind: "preventDamageGroup", filter, ...(m[2] ? { you: true } : {}), ...(m[3] ? { others: true } : {}), ...(m[1]?.startsWith("combat") ? { combat: true } : {}), ...(m[1]?.startsWith("noncombat") ? { noncombat: true } : {}) };
     }

@@ -12,18 +12,18 @@ import { parseStaticLine } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
-import { COPY_COLORS, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken } from "./effects-helpers.js";
+import { COPY_COLORS, parseAdditionalCost, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { parseGroupSentence } from "./effects-group.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
-import { type Amount, type Effect, type GraveyardFilter, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { negate, parseVariableSentence, quantityOf } from "./effects-variable.js";
 
 export { selfToTilde };
 export { expandTargetSpecs, graveyardLabel, specAt } from "./effects-types.js";
-export type { Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, TokenSpec, Who } from "./effects-types.js";
+export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, TokenSpec, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
 export { duplicateTargetError, flattenModes, isLegalTarget, matchesPermanent, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
@@ -104,6 +104,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^you and planeswalkers you control$/i.test(t)) return { to: { you: true, planeswalkers: true } };
     if (/^players$/i.test(t)) return { to: { players: true } };
     if (/^(?:~|it)$/i.test(t)) return { to: { self: true } };
+    // Maze of Ith : « that creature » : la dernière cible lue.
+    if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { to: { target: result.targets.length - 1 } };
     if ((mm = /^you and (.+? you control)$/i.exec(t)) && parsePermanentFilter(mm[1]!)) return { to: { you: true, creatures: parsePermanentFilter(mm[1]!)! } };
     if (/^(?:any target|target .+)$/i.test(t)) {
       const spec = damageTarget(t);
@@ -117,6 +119,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     const t = text.trim();
     let mm: RegExpExecArray | null;
     if (/^(?:~|it)$/i.test(t)) return { by: { self: true } };
+    if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { by: { target: result.targets.length - 1 } };
     if (/^target .+$/i.test(t)) {
       const spec = damageTarget(t);
       return spec ? { by: { target: -1 }, spec } : null;
@@ -219,6 +222,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     .flatMap((s) => {
       const both = /^(put .+? counters? on ~) and it (deals .+)$/i.exec(s);
       return both ? [both[1]!, `~ ${both[2]!}`] : [s];
+    })
+    // Favored Hoplite : « put a +1/+1 counter on ~ and prevent all damage that would be dealt to it this turn » : deux phrases.
+    .flatMap((s) => {
+      const both = /^(put .+? counters? on (?:~|it)) and (prevent all damage that would be dealt to (?:~|it) this turn)(\.?)$/i.exec(s);
+      return both ? [`${both[1]!}.`, `${both[2]!.replace(/to it/i, "to ~")}${both[3]!}`] : [s];
     })
     // Huntmaster of the Fells : « create a 2/2 green Wolf creature token and you gain 2 life » : deux phrases.
     .flatMap((s) => {
@@ -1433,6 +1441,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^as an additional cost to cast ~, pay X life$/i.test(s)) {
       result.payLifeX = true;
       continue;
+    }
+    // Coûts supplémentaires : « exile a creature card from your graveyard », « discard two cards », « sacrifice a creature or pay {2} », « reveal a Dinosaur card from your hand or pay {1} »…
+    if ((m = /^as an additional cost to cast ~, (.+)$/i.exec(s))) {
+      const cost = parseAdditionalCost(m[1]!);
+      if (cost) {
+        (result.additionalCosts ??= []).push(cost);
+        continue;
+      }
     }
     // Martial Coup : « If X is 5 or more, destroy all other creatures. » (les jetons créés par le sort survivent)
     if ((m = /^if X is (\d+) or more, destroy all other (creatures)$/i.exec(s))) {
