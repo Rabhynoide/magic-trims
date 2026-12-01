@@ -1607,6 +1607,21 @@
     ]
   },
   {
+    "name": "Quilled Charger",
+    "typeLine": "Creature — Porcupine Mount",
+    "oracleText": "Whenever this creature attacks while saddled, it gets +1/+2 and gains menace until end of turn. (It can't be blocked except by two or more creatures.)\nSaddle 2 (Tap any number of other creatures you control with total power 2 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)",
+    "manaCost": "{3}{R}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "3",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Saddle"
+    ]
+  },
+  {
     "name": "Radiant Destiny",
     "typeLine": "Enchantment",
     "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAs this enchantment enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1. As long as you have the city's blessing, they also have vigilance.",

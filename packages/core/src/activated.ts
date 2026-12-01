@@ -257,6 +257,21 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       equip: false,
     };
   }
+  // Seller (702.171a) : « Saddle N » : engager d'autres créatures de force totale N ou plus, comme rituel ; la Monture devient sellée.
+  const saddle = /^Saddle (\d+)$/i.exec(line);
+  if (saddle) {
+    return {
+      text: line,
+      costText: line,
+      cost: { mana: "", tap: false, life: 0, sacrificeSelf: false, crew: parseInt(saddle[1]!, 10) },
+      effects: { targets: [], effects: [{ type: "saddled" }], unknown: [] },
+      zone: "battlefield",
+      sorcery: true,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+    };
+  }
   // « Crew 3 » : le Véhicule devient une créature-artefact jusqu'à la fin du tour.
   const crew = /^Crew (\d+)$/i.exec(line);
   if (crew) {

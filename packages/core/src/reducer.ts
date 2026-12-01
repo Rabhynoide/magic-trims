@@ -2008,6 +2008,8 @@ export function moveCardTo(
     delete card.ptSwitches;
     delete card.crewed;
     delete card.crewedBy;
+    delete card.saddled;
+    delete card.saddledBy;
     delete card.tempCopyRevert;
     delete card.animated;
     delete card.usedAbilities;
@@ -7163,6 +7165,8 @@ function enterStep(g: GameState, step: TurnStep): void {
         delete card.ptSwitches;
         delete card.crewed;
         delete card.crewedBy;
+        delete card.saddled;
+        delete card.saddledBy;
         if (card.tempCopyRevert) {
           card.cardId = card.tempCopyRevert;
           delete card.tempCopyRevert;

@@ -172,6 +172,13 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [], first });
       }
       break;
+    case "saddled":
+      if (self?.zone === "battlefield") {
+        if (!self.saddled) log(g, null, `${cardName(g, self)} est sellé jusqu'à la fin du tour.`);
+        self.saddled = true;
+        self.saddledBy = [...new Set([...(self.saddledBy ?? []), ...(ability?.crewIds ?? [])])];
+      }
+      break;
     case "classLevel": {
       // Une Classe monte d'un niveau (le niveau suivant seulement), puis ses capacités de ce niveau se déclenchent.
       if (!self || self.zone !== "battlefield" || effect.level !== (self.counters["niveau"] ?? 1) + 1) break;

@@ -633,6 +633,8 @@ type EffectBase =
   | { type: "attach"; target: number }
   /** Reconfigurer (702.151a) : « Unattach this permanent » (Lizard Blades). */
   | { type: "unattachSelf" }
+  /** Seller (702.171a) : la Monture devient sellée jusqu'à la fin du tour. */
+  | { type: "saddled" }
   /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
   | { type: "attachEventTo"; target: number }
   /** Hero's Blade : « attach ~ to it » (la créature de l'événement). */

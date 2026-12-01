@@ -78,9 +78,29 @@ describe("Reconfigurer (lot 8 argentum)", () => {
     g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: blades, index: 0, targets: [{ kind: "card", id: bear }] }));
     expect(g.cards[blades]!.attachedTo).toBe(bear);
     expect(isCreature(g, g.cards[blades]!)).toBe(false);
-    expect(hasKeyword(g, g.cards[bear]!, "double strike")).toBe(true);
+    expect(hasKeyword(g, g.cards[bear]!, "Double strike")).toBe(true);
     g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: blades, index: 1 }));
     expect(g.cards[blades]!.attachedTo).toBeUndefined();
     expect(isCreature(g, g.cards[blades]!)).toBe(true);
+  });
+});
+
+describe("Seller (lot 8 argentum)", () => {
+  it("Quilled Charger : sellé comme un rituel, puis « attacks while saddled »", () => {
+    expect(cardSupport(real("Quilled Charger"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let mount: string, rider: string;
+    [g, mount] = put(g, "p1", real("Quilled Charger"));
+    [g, rider] = put(g, "p1", fakeCard("Grizzly Bears", { typeLine: "Creature — Bear", manaCost: "{1}{G}", power: "2", toughness: "2" }));
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: mount, index: 0, crew: [rider] }));
+    expect(g.cards[mount]!.saddled).toBe(true);
+    expect(g.cards[rider]!.tapped).toBe(true);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: mount, defender: "p2" }] });
+    g = resolveAll(g);
+    expect(creatureStats(g, g.cards[mount]!)).toEqual({ power: 5, toughness: 5 });
+    expect(hasKeyword(g, g.cards[mount]!, "Menace")).toBe(true);
+    g = endTurn(g, "p1");
+    expect(g.cards[mount]!.saddled).toBeUndefined();
   });
 });

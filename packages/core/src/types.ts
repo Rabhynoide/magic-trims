@@ -256,6 +256,9 @@ export interface CardInstance {
   crewed?: number | boolean;
   /** Les créatures qui l'ont piloté ce tour (Mindlink Mech : « target nonlegendary creature that crewed it this turn »). */
   crewedBy?: CardInstanceId[];
+  /** Seller (702.171a) : sellé jusqu'à la fin du tour, et les créatures qui l'ont sellé ce tour. */
+  saddled?: boolean;
+  saddledBy?: CardInstanceId[];
   /** Devenu une copie « until end of turn » (Mirage Mirror) : les données à retrouver au nettoyage. */
   tempCopyRevert?: string;
   /**

@@ -394,7 +394,9 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
     const short = effect.slice(effect.indexOf(":") + 1).trim();
     const cost = costLabel(ability.cost);
     const label = ability.cost.crew !== undefined
-      ? `Équipage ${ability.cost.crew} (piloter)`
+      ? ability.effects.effects[0]?.type === "saddled"
+        ? `Seller ${ability.cost.crew}`
+        : `Équipage ${ability.cost.crew} (piloter)`
       : ability.equip
       ? `Équiper${ability.effects.targets[0]?.permanent?.anySubtype || ability.effects.targets[0]?.permanent?.subtype || ability.effects.targets[0]?.permanent?.legendary ? ` (${ability.effects.targets[0]!.label.replace(/ que tu contrôles$/, "")})` : ""} ${ability.cost.mana || "{0}"}`
       : `Activer (${cost}) : ${short.length > 60 ? `${short.slice(0, 57)}…` : short}`;

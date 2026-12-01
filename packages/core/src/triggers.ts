@@ -197,7 +197,7 @@ export type TriggerCondition =
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean }
+  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked" }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -640,6 +640,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ attacks a player who has more life than you$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "moreLife" };
   // Détrôner (702.105a).
   if (/^~ attacks the player with the most life or tied for most life$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "mostLife" };
+  if (/^~ attacks while saddled$/i.test(t)) return { on: "combat", attacks: true, blocks: false, saddled: true };
   if (/^~ attacks with another creature with greater power$/i.test(t)) return { on: "combat", attacks: true, blocks: false, withGreaterPower: true };
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
@@ -1591,6 +1592,7 @@ export function conditionMatches(
         const attacker = g.cards[event.cardId];
         if (!attacker || !hasKeyword(g, attacker, c.keyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
       }
+      if (c.saddled && !(event.cardId === source.instanceId && g.cards[source.instanceId]?.saddled)) return false;
       if (c.withGreaterPower) {
         if (event.type !== "attacks" || event.cardId !== source.instanceId) return false;
         const mine = creatureStats(g, g.cards[source.instanceId]!).power;
