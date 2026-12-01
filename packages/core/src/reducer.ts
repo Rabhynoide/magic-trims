@@ -8,7 +8,7 @@ import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, p
 import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
-import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
+import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
 import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
@@ -2746,6 +2746,28 @@ function anyNumberSlots(g: GameState): number {
   return Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack").length + g.turnOrder.length;
 }
 
+/**
+ * Clé de regroupement des blessures infligées en même temps (603.2c) : « Whenever ~ deals damage » une fois par source,
+ * « deals combat damage to a creature » une fois par créature blessée, « an opponent is dealt damage » une fois par adversaire,
+ * « ~ is dealt damage » une fois par permanent blessé. `undefined` : pas de regroupement.
+ */
+/** Les Auras et Équipements attachés à un permanent, retenus avec l'événement de blessures (« enchanted creature deals damage »). */
+function attachmentsOf(g: GameState, card: CardInstance): { attachments?: Extract<TriggerEvent, { type: "damageDealt" }>["attachments"] } {
+  const list = Object.values(g.cards)
+    .filter((a) => a.zone === "battlefield" && a.attachedTo === card.instanceId && !a.faceDown)
+    .map((a) => ({ cardId: a.instanceId, controllerId: a.controllerId, dataId: a.cardId, faceIndex: a.faceIndex }));
+  return list.length > 0 ? { attachments: list } : {};
+}
+
+function damageBatchKey(c: TriggerCondition, event: TriggerEvent): string | undefined {
+  if (c.on === "damaged" && event.type === "damaged") return event.cardId;
+  if (c.on !== "dealsDamage" || event.type !== "damageDealt") return undefined;
+  if (c.by === "any") return event.playerId ?? event.targetId;
+  if (c.to === "creature") return `${event.cardId}>${event.targetId}`;
+  if (c.to === "opponent") return `${event.cardId}>${event.playerId}`;
+  return event.cardId;
+}
+
 function flushTriggers(g: GameState): boolean {
   const events = g.events ?? [];
   delete g.events;
@@ -2763,6 +2785,8 @@ function flushTriggers(g: GameState): boolean {
     /** Capacité retardée (603.7) : la carte dont elle parle. */
     delayedCardId?: CardInstanceId;
     delayedZone?: Zone;
+    /** Blessures simultanées regroupées (603.2c) : la clé du regroupement. */
+    damageKey?: string;
   };
   const pending: Pending[] = [];
   const permanents = g.turnOrder
@@ -2794,6 +2818,21 @@ function flushTriggers(g: GameState): boolean {
         faceIndex: event.faceIndex,
         ...(event.granted ? { granted: event.granted } : {}),
       });
+    }
+    // Blessures simultanées (603.2) : la capacité se déclenche quand l'événement a lieu, même si le permanent meurt ensuite de ces blessures
+    // (Mourning Thrull bloqué par plus gros, Wall of Essence) : la source (ou le permanent blessé) parti regarde en arrière.
+    if ((event.type === "damageDealt" || event.type === "damaged") && event.was && g.cards[event.cardId]?.zone !== "battlefield") {
+      const gone = g.cards[event.cardId] ?? ({ instanceId: event.cardId } as CardInstance);
+      const controllerId = event.type === "damaged" ? event.was.controllerId : event.controllerId;
+      sources.push({ card: { ...gone, zone: "battlefield", controllerId }, dataId: event.was.dataId, faceIndex: event.was.faceIndex });
+    }
+    // Armadillo Cloak : l'Aura mise au cimetière avec la créature regarde aussi en arrière.
+    if (event.type === "damageDealt") {
+      for (const a of event.attachments ?? []) {
+        if (g.cards[a.cardId]?.zone === "battlefield") continue;
+        const gone = g.cards[a.cardId] ?? ({ instanceId: a.cardId } as CardInstance);
+        sources.push({ card: { ...gone, zone: "battlefield", controllerId: a.controllerId }, dataId: a.dataId, faceIndex: a.faceIndex });
+      }
     }
     // Déguisement (702.168a) : la créature face cachée a la garde {2} (sa seule capacité).
     for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) {
@@ -2915,6 +2954,15 @@ function flushTriggers(g: GameState): boolean {
           for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [event.cardId] });
           return;
         }
+        // Blessures infligées en même temps (603.2c) : une seule capacité par source (ou par destinataire), avec le total des blessures.
+        const damageKey = damageBatchKey(trigger.condition, event);
+        if (damageKey !== undefined) {
+          const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && p.damageKey === damageKey);
+          if (already.length > 0) {
+            for (const p of already) if ("amount" in p.event && "amount" in event) p.event = { ...p.event, amount: p.event.amount + event.amount } as TriggerEvent;
+            return;
+          }
+        }
         const once = trigger.oncePerTurn || ((trigger.condition.on === "dies" || trigger.condition.on === "enters") && trigger.condition.batched);
         if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
         if (trigger.oncePerTurn) {
@@ -2924,7 +2972,7 @@ function flushTriggers(g: GameState): boolean {
           if (live) live.usedAbilities = { turn: g.turn.number, indices: [...used, TRIGGER_KEY + index] };
         }
         const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
-        for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}) });
+        for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}) });
       });
     }
   }
@@ -3039,6 +3087,8 @@ function flushTriggers(g: GameState): boolean {
     }
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
+    // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).
+    if (ev.type === "damageDealt") instance.ability.eventCardId = trigger.condition.on === "dealsDamage" && trigger.condition.to === "creature" && ev.targetId ? ev.targetId : ev.cardId;
     // Unstable Mutation : « the upkeep of enchanted creature's controller, put a -1/-1 counter on that creature » : le permanent enchanté.
     if (ev.type === "step" && trigger.condition.on === "step" && trigger.condition.attachedController && g.cards[p.source.instanceId]?.attachedTo) instance.ability.eventCardId = g.cards[p.source.instanceId]!.attachedTo;
     // Voracious Bibliophile : « a spell with one or more targets, draw that many cards » : le nombre de cibles du sort.
@@ -3459,6 +3509,11 @@ export function dealDamage(g: GameState, sourceName: string, t: Target, raw: num
     log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
     return 0;
   }
+  // « Whenever ~ deals damage » (Mourning Thrull) : la source, son contrôleur et le destinataire.
+  if (from.sourceId && g.cards[from.sourceId] && (t.kind === "player" || g.cards[t.id]?.zone === "battlefield")) {
+    const src = g.cards[from.sourceId]!;
+    emit(g, { type: "damageDealt", cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
+  }
   // Infection et flétrissure (120.3) valent aussi hors combat : marqueurs poison pour un joueur, marqueurs -1/-1 pour une créature.
   const dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
   const onBattlefield = dealer?.zone === "battlefield" && !dealer.faceDown;
@@ -3498,7 +3553,7 @@ export function dealDamage(g: GameState, sourceName: string, t: Target, raw: num
     else card.damage = (card.damage ?? 0) + amount;
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
   }
-  emit(g, { type: "damaged", cardId: card.instanceId, amount, first: card.lastDamagedTurn !== g.turn.number });
+  emit(g, { type: "damaged", cardId: card.instanceId, amount, first: card.lastDamagedTurn !== g.turn.number, ...(from.combat ? { combat: true } : {}), ...(!card.faceDown ? { was: { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex } } : {}) });
   card.lastDamagedTurn = g.turn.number;
   log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${cardName(g, card)}.`);
   return amount;
@@ -6939,6 +6994,7 @@ function applyCombatHit(
     return;
   }
   hit = { ...hit, amount: modified };
+  emit(g, { type: "damageDealt", cardId: source.instanceId, controllerId: source.controllerId, amount: hit.amount, combat: true, ...(hit.card ? { targetId: hit.card } : { playerId: hit.player! }), ...(!source.faceDown ? { was: { dataId: source.cardId, faceIndex: source.faceIndex } } : {}), ...attachmentsOf(g, source) });
   if (hit.card) {
     const target = g.cards[hit.card]!;
     // Planeswalker : les blessures retirent des marqueurs de loyauté ; bataille : des marqueurs de défense.
@@ -6953,7 +7009,7 @@ function applyCombatHit(
       if (isCreature(g, target) && !target.damagedBy?.includes(source.instanceId)) (target.damagedBy ??= []).push(source.instanceId);
     }
     if (hasKeyword(g, source, "Deathtouch")) target.deathtouched = true;
-    emit(g, { type: "damaged", cardId: target.instanceId, amount: hit.amount, first: target.lastDamagedTurn !== g.turn.number });
+    emit(g, { type: "damaged", cardId: target.instanceId, amount: hit.amount, first: target.lastDamagedTurn !== g.turn.number, combat: true, ...(!target.faceDown ? { was: { controllerId: target.controllerId, dataId: target.cardId, faceIndex: target.faceIndex } } : {}) });
     target.lastDamagedTurn = g.turn.number;
     log(g, null, `${sourceName} inflige ${plural(hit.amount, "blessure")} à ${cardName(g, target)}.`);
   } else if (hit.player) {

@@ -116,7 +116,13 @@ export type TriggerEvent =
   | { type: "classLevel"; cardId: CardInstanceId; level: number }
   | { type: "crewed"; cardId: CardInstanceId; crewIds: CardInstanceId[]; first: boolean }
   /** Un permanent subit des blessures (Body of Knowledge). */
-  | { type: "damaged"; cardId: CardInstanceId; amount: number; /** Première fois ce tour (Hercules). */ first?: boolean }
+  | { type: "damaged"; cardId: CardInstanceId; amount: number; /** Première fois ce tour (Hercules). */ first?: boolean; /** Blessures de combat (Wall of Essence : « is dealt combat damage »). */ combat?: boolean; /** Ce qu'était le permanent blessé, s'il meurt de ces blessures (la capacité se déclenche quand même, 603.2). */ was?: { controllerId: PlayerId; dataId: string; faceIndex: number } }
+  /**
+   * Une source inflige des blessures (120.2) : `cardId` = la source (le permanent, ou le sort), `controllerId` = son contrôleur ;
+   * le destinataire est un joueur (`playerId`) ou un permanent (`targetId`). Une capacité « Whenever ~ deals damage » ne se déclenche
+   * qu'une fois pour des blessures infligées en même temps (603.2c) : voir le regroupement dans `flushTriggers`.
+   */
+  | { type: "damageDealt"; cardId: CardInstanceId; controllerId: PlayerId; amount: number; combat: boolean; playerId?: PlayerId; targetId?: CardInstanceId; /** La source si c'est un permanent (elle peut mourir de blessures simultanées : sa capacité se déclenche quand même, 603.2). */ was?: { dataId: string; faceIndex: number }; /** Les Auras et Équipements attachés à la source à ce moment-là (Armadillo Cloak : « enchanted creature deals damage », même si la créature meurt). */ attachments?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[] }
   /** Des marqueurs sont mis sur un permanent (122.6) : `before` = le nombre de marqueurs de ce genre avant (Shang-Chi : « the tenth +1/+1 counter »). */
   | { type: "countersPut"; cardId: CardInstanceId; kind: string; amount: number; before: number; /** Première pose de marqueurs sur ce permanent ce tour (Danny Pink). */ first?: boolean; /** Le joueur dont l'effet a mis les marqueurs (Captain Marvel : « Whenever you put one or more counters on another creature »). */ by?: PlayerId }
   /** Une créature inflige des blessures de combat à un joueur. */
@@ -304,7 +310,22 @@ type TriggerConditionBase =
       modified?: boolean;
     }
   /** « Whenever ~ is dealt damage ». */
-  | { on: "damaged"; /** Hercules : « for the first time each turn ». */ first?: boolean }
+  | { on: "damaged"; /** Hercules : « for the first time each turn ». */ first?: boolean; /** Wall of Essence : « is dealt combat damage ». */ combat?: boolean; /** Frozen Solid : « enchanted creature is dealt damage » (le permanent auquel la source est attachée). */ attached?: boolean }
+  /**
+   * Blessures infligées par une source, une fois par source pour des blessures simultanées (603.2c), la quantité étant le total :
+   * « ~ deals damage » (Mourning Thrull), « enchanted creature deals damage » (Armadillo Cloak), « equipped creature deals combat damage » (Umezawa's Jitte),
+   * « ~ deals combat damage to a creature » (Voracious Cobra : une fois par créature blessée), « ~ deals combat damage to a player or planeswalker » (Guildpact Informant),
+   * « a noncreature source you control deals damage » (Tamanoa), « a source you control deals noncombat damage to an opponent » (Chandra's Pyreling : une fois par adversaire),
+   * « an opponent is dealt noncombat damage » (Chandra's Spitfire : `by: "any"`, une fois par adversaire blessé).
+   */
+  | {
+      on: "dealsDamage";
+      by: "self" | "attached" | "yours" | "any";
+      noncreature?: boolean;
+      combat?: boolean;
+      noncombat?: boolean;
+      to?: "creature" | "opponent" | "playerOrPlaneswalker" | "playerOrBattle";
+    }
   /** Shang-Chi : « When the tenth +1/+1 counter is put on ~ » (`nth`) ; sans `nth` : à chaque pose de marqueurs. */
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
   | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** « you put one or more -1/-1 counters on a creature » (Nest of Scarabs) : sur n'importe quelle créature, par vous. */ byYouOnAny?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean }
@@ -875,6 +896,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }) };
   }
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
+  // Wall of Essence : « ~ is dealt combat damage » ; Frozen Solid, Fiendlash : « enchanted / equipped creature is dealt damage ».
+  if ((m = /^(~|enchanted creature|equipped creature) is dealt (combat )?damage$/i.exec(t))) {
+    return { on: "damaged", ...(m[1] !== "~" ? { attached: true } : {}), ...(m[2] ? { combat: true } : {}) };
+  }
   if (/^~ is dealt damage for the first time each turn$/i.test(t)) return { on: "damaged", first: true };
   if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {
     return { on: "countersPut", kind: m[2]!.toLowerCase(), nth: ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"].indexOf(m[1]!.toLowerCase()) };
@@ -915,6 +940,25 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(adj.includes("artifact") ? { types: ["artifact"] } : {}),
       ...(adj.includes("modified") ? { modified: true } : {}),
     };
+  }
+  // Blessures infligées par une source, quel que soit le destinataire (ou vers une créature, un joueur ou un planeswalker…) : une fois par source (603.2c).
+  if ((m = /^(~|equipped creature|enchanted creature|a source you control|a noncreature source you control) deals (combat |noncombat )?damage(?: to (a creature|a player or planeswalker|a player or battle|an opponent))?$/i.exec(t))) {
+    const who = m[1]!.toLowerCase();
+    const kind = (m[2] ?? "").trim().toLowerCase();
+    const to = (m[3] ?? "").toLowerCase();
+    // « a source you control deals damage to an opponent » sans « noncombat » : déjà lu par les blessures à un joueur pour une créature ; ici toutes les sources.
+    return {
+      on: "dealsDamage",
+      by: who === "~" ? "self" : who.endsWith("creature") ? "attached" : "yours",
+      ...(who.startsWith("a noncreature") ? { noncreature: true } : {}),
+      ...(kind === "combat" ? { combat: true } : kind === "noncombat" ? { noncombat: true } : {}),
+      ...(to === "a creature" ? { to: "creature" as const } : to === "an opponent" ? { to: "opponent" as const } : to === "a player or planeswalker" ? { to: "playerOrPlaneswalker" as const } : to === "a player or battle" ? { to: "playerOrBattle" as const } : {}),
+    };
+  }
+  // Chandra's Spitfire : « an opponent is dealt noncombat damage » (une fois par adversaire blessé).
+  if ((m = /^an opponent is dealt (combat |noncombat )?damage$/i.exec(t))) {
+    const kind = (m[1] ?? "").trim().toLowerCase();
+    return { on: "dealsDamage", by: "any", to: "opponent", ...(kind === "combat" ? { combat: true } : kind === "noncombat" ? { noncombat: true } : {}) };
   }
   if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
   if (/^a creature other than ~ is exiled from the battlefield$/i.test(t)) return { on: "leaves", to: ["exile"], others: true };
@@ -2020,8 +2064,34 @@ export function conditionMatches(
       return c.on === "classLevel" && event.cardId === source.instanceId && event.level === c.level;
     case "crewed":
       return c.on === "crewed" && event.cardId === source.instanceId && (!c.first || event.first);
-    case "damaged":
-      return c.on === "damaged" && event.cardId === source.instanceId && (!c.first || !!event.first);
+    case "damaged": {
+      if (c.on !== "damaged" || (c.first && !event.first) || (c.combat && !event.combat)) return false;
+      return c.attached ? !!event.cardId && g.cards[source.instanceId]?.attachedTo === event.cardId : event.cardId === source.instanceId;
+    }
+    case "damageDealt": {
+      if (c.on !== "dealsDamage" || (c.combat && !event.combat) || (c.noncombat && event.combat)) return false;
+      if (c.by === "self" && event.cardId !== source.instanceId) return false;
+      if (c.by === "attached" && !(event.attachments ?? []).some((a) => a.cardId === source.instanceId)) return false;
+      if (c.by === "yours" && event.controllerId !== source.controllerId) return false;
+      if (c.noncreature) {
+        const dealer = g.cards[event.cardId];
+        if (!dealer || /\bCreature\b/.test(cardTypeLine(g, dealer))) return false;
+      }
+      const target = event.targetId ? g.cards[event.targetId] : undefined;
+      const targetType = target ? cardTypeLine(g, target) : "";
+      switch (c.to) {
+        case "creature":
+          return /\bCreature\b/.test(targetType);
+        case "opponent":
+          return !!event.playerId && whoseMatches(g, "opponent", source.controllerId, event.playerId);
+        case "playerOrPlaneswalker":
+          return !!event.playerId || /\bPlaneswalker\b/.test(targetType);
+        case "playerOrBattle":
+          return !!event.playerId || /\bBattle\b/.test(targetType);
+        default:
+          return true;
+      }
+    }
     case "countersPut":
       if (c.on === "countersPut" && c.byYouOnAny) {
         const target = g.cards[event.cardId];
