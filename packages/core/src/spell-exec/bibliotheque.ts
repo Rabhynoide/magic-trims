@@ -272,9 +272,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "shuffle": {
       if (effect.ifLibrarySearched && state.foundInGraveyard) break;
-      const who = effect.who ? (whoOf(effect.who)[0] ?? caster) : caster;
-      shuffleLibrary(g, who);
-      log(g, null, `${who.name} mélange sa bibliothèque.`);
+      // Sans joueur désigné, ou si la cible joueur est devenue illégale : le lanceur mélange (comportement d'origine) ; « each player » mélange chacun.
+      const players = effect.who ? whoOf(effect.who) : [];
+      const fallback = !effect.who || (typeof effect.who === "object" && "target" in effect.who);
+      for (const who of players.length > 0 || !fallback ? players : [caster]) {
+        shuffleLibrary(g, who);
+        log(g, null, `${who.name} mélange sa bibliothèque.`);
+      }
       break;
     }
     case "revealHand":

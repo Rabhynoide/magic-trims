@@ -7,7 +7,7 @@ import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
  * « the number of creatures you control », « creature on the battlefield »… :
  * un décompte de permanents (ceux du lanceur, ou de tous les joueurs).
  */
-function countOf(text: string): Amount | null {
+export function countOf(text: string): Amount | null {
   const t = text.trim();
   if (/^cards? in your hand$/i.test(t)) return "hand";
   // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
@@ -121,17 +121,6 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   }
   const NAMED = "(Treasure|Food|Clue|Blood|Vibranium)";
   const named = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
-  // Points de vie : « Its controller gains life equal to its power. », « You gain life equal to the greatest power among… »
-  if ((m = /^(its controller|you|target player|target opponent|each opponent|each player) (gains?|loses?) life equal to (.+)$/i.exec(s))) {
-    const w = m[1]!.toLowerCase();
-    if (w === "its controller" && lastTarget() < 0) return null;
-    const q = quantityOf(m[3]!, lastTarget());
-    const amt = q && (/lose/i.test(m[2]!) ? negate(q) : q);
-    if (!amt) return null;
-    const who: Who =
-      w === "you" ? "you" : w === "its controller" ? { controllerOf: lastTarget() } : w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w)) };
-    return [{ type: "life", who, amount: amt }];
-  }
   // Mana variable : « Add {G} for each Elf you control » (Elvish Archdruid), « Add an amount of {G} equal to ~'s power » (Marwyn),
   // « Add X mana of any one color, where X is the number of Elves on the battlefield » (Wirewood Channeler).
   // Jeska's Will : « Add {R} for each card in target opponent's hand. »
@@ -164,41 +153,19 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = quantityOf(m[1]!, -1);
     return q ? [{ type: "manaPer", mana: "any", amount: q }] : null;
   }
-  // « Each opponent loses X life, where X is the greatest number of creatures you control that have a creature type in common. »
-  if ((m = /^(you|each opponent|each player|target player|target opponent) (gains?|loses?) X life, where X is (.+)$/i.exec(s))) {
-    const q = quantityOf(m[3]!, lastTarget());
-    const amt = q && (/lose/i.test(m[2]!) ? negate(q) : q);
-    if (!amt) return null;
-    const w = m[1]!.toLowerCase();
-    const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w)) };
-    return [{ type: "life", who, amount: amt }];
-  }
   // Voice of Many : « Draw a card for each opponent who controls fewer creatures than you. »
   if (/^draw a card for each opponent who controls fewer creatures than you$/i.test(s)) {
     return [{ type: "draw", who: "you", count: { q: { opponentsFewerCreatures: true } } }];
   }
-  // Pioche : « Draw cards equal to the greatest toughness among creatures you control. »
-  if ((m = /^(?:(you|target player) )?draws? cards equal to (.+)$/i.exec(s))) {
-    const q = quantityOf(m[2]!, lastTarget());
-    if (!q) return null;
-    const who: Who = /target/i.test(m[1] ?? "") ? { target: target({ label: "joueur", player: true }) } : "you";
-    return [{ type: "draw", who, count: q }];
+  // Pioche (impérative) : « Draw cards equal to the greatest toughness among creatures you control. », « Draw a card for each creature you control. »
+  // (avec un sujet : « target player draws cards equal to … » passe par effects-subject.ts)
+  if ((m = /^draw cards equal to (.+)$/i.exec(s))) {
+    const q = quantityOf(m[1]!, lastTarget());
+    return q ? [{ type: "draw", who: "you", count: q }] : null;
   }
-  // « Draw a card for each creature you control. »
-  if ((m = /^(?:(you|target player) )?draws? a card for each (.+)$/i.exec(s))) {
-    const q = countOf(m[2]!);
-    if (!q) return null;
-    const who: Who = /target/i.test(m[1] ?? "") ? { target: target({ label: "joueur", player: true }) } : "you";
-    return [{ type: "draw", who, count: q }];
-  }
-  // « You gain 2 life for each creature you control. », « Each opponent loses 1 life for each … »
-  if ((m = new RegExp(`^(you|target player|target opponent|each opponent) (gains?|loses?) ${NUM} life for each (.+)$`, "i").exec(s))) {
-    const n = amount(m[3]!);
-    const q = countOf(m[4]!);
-    if (typeof n !== "number" || !q || typeof q !== "object") return null;
-    const w = m[1]!.toLowerCase();
-    const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : { target: target(playerTarget(w)) };
-    return [{ type: "life", who, amount: { ...q, times: n, ...(/lose/i.test(m[2]!) ? { negative: true } : {}) } }];
+  if ((m = /^draw a card for each (.+)$/i.exec(s))) {
+    const q = countOf(m[1]!);
+    return q ? [{ type: "draw", who: "you", count: q }] : null;
   }
   // Jetons : « create that many Treasure tokens », « create a number of 1/1 red Goblin creature tokens equal to ~'s power ».
   if ((m = new RegExp(`^(?:you )?create that many (tapped )?${NAMED} tokens$`, "i").exec(s))) {
