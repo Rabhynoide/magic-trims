@@ -17,6 +17,7 @@ import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { parseGroupSentence } from "./effects-group.js";
 import { splitPropositions, splitSentence } from "./effects-clauses.js";
+import { rewriteSentence } from "./effects-synonyms.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
 import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
@@ -331,7 +332,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
       group = null;
     } else if (!group && current && result.unknown.length > current.unknown && result.unknown.at(-1) === current.sentence) {
-      const pieces = splitSentence(current.sentence);
+      // Synonymes (effects-synonyms.ts) : la phrase est réécrite sous la forme que les motifs lisent, puis éventuellement découpée.
+      const rewritten = rewriteSentence(current.sentence);
+      const pieces = rewritten ? (splitSentence(rewritten) ?? [rewritten]) : splitSentence(current.sentence);
       if (pieces) {
         restore(current);
         sentences.splice(current.index + 1, 0, ...pieces);
