@@ -29,6 +29,12 @@ const CARDS: Record<string, OracleCard> = {
   },
   "Wail of War": { typeLine: "Instant", manaCost: "{2}{B}", oracleText: "Choose one —\n• Creatures target opponent controls get -1/-1 until end of turn.\n• Return up to two target creature cards from your graveyard to your hand." },
   "Mutilate": { typeLine: "Sorcery", manaCost: "{2}{B}{B}", oracleText: "All creatures get -1/-1 until end of turn for each Swamp you control." },
+  "Gaea's Might": { typeLine: "Instant", manaCost: "{G}", oracleText: "Domain — Target creature gets +1/+1 until end of turn for each basic land type among lands you control." },
+  "Planar Despair": { typeLine: "Sorcery", manaCost: "{3}{B}{B}", oracleText: "Domain — All creatures get -1/-1 until end of turn for each basic land type among lands you control." },
+  "Elvish Berserker": { typeLine: "Creature — Elf Berserker", oracleText: "Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it.", power: "1", toughness: "1" },
+  "Rabid Elephant": { typeLine: "Creature — Elephant", oracleText: "Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it.", power: "3", toughness: "4" },
+  "Eagle of the Great Shelf": { typeLine: "Creature — Bird Soldier", oracleText: "Flying\nWhenever this creature attacks, it gets +1/+1 until end of turn for each other creature you control.", power: "2", toughness: "5" },
+  "Hunding Gjornersen": { typeLine: "Legendary Creature — Human Warrior", oracleText: "Rampage 1 (Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it beyond the first.)", power: "5", toughness: "4" },
   "Tip the Scales": { typeLine: "Sorcery", manaCost: "{2}{B}", oracleText: "Sacrifice a creature. When you do, all creatures get -X/-X until end of turn, where X is the sacrificed creature's toughness." },
 };
 
@@ -75,6 +81,17 @@ describe("Bonus temporaires : lecture", () => {
     expect(r.targets).toMatchObject([{ player: true }]);
     expect(r.effects).toMatchObject([{ type: "grantAll", power: -1, toughness: -1, ofTarget: 0 }]);
     expect(effectsOf("Until end of turn, target creature gets +1/+1 and gains trample.").effects).toEqual([{ type: "pumpTarget", target: 0, power: 1, toughness: 1, keywords: ["trample"] }]);
+  });
+
+  it("quantités partagées : bloqueurs de la source, domaine et décomptes des statiques", () => {
+    expect(effectsOf("~ gets +2/+2 until end of turn for each creature blocking it.").effects).toEqual([
+      { type: "pumpSelf", power: 0, toughness: 0, x: { amount: { q: { blockingSelf: true }, times: 2 }, power: true, toughness: true } },
+    ]);
+    expect(effectsOf("Target creature gets +1/+1 until end of turn for each basic land type among lands you control.").effects).toMatchObject([{ type: "pumpTarget", x: { amount: { q: { count: { kind: "domain" } } } } }]);
+    // « blocking it » désigne la source : pas lu pour une cible.
+    expect(effectsOf("Target creature gets +2/+0 until end of turn for each creature blocking it.").unknown).toHaveLength(1);
+    // Rampage garde sa lecture dédiée (702.23a).
+    expect(effectsOf("~ gets +1/+1 until end of turn for each creature blocking it beyond the first.").effects).toEqual([{ type: "rampage", n: 1 }]);
   });
 
   it("une phrase non lue n'ajoute aucune cible", () => {
@@ -129,6 +146,19 @@ describe("Bonus temporaires : en jeu", () => {
     const g = cast(g0, spell, real("Wail of War"), { modes: [0], targets: [{ kind: "player", id: "p2" }] });
     expect(creatureStats(g, g.cards[theirs]!)).toMatchObject({ power: 3, toughness: 3 });
     expect(creatureStats(g, g.cards[mine]!)).toMatchObject({ power: 2, toughness: 2 });
+  });
+
+  it("Gaea's Might : +1/+1 par type de terrain de base (domaine)", () => {
+    let { g, mine, spell } = setup();
+    g = structuredClone(g);
+    for (const [i, sub] of ["Forest", "Island", "Forest"].entries()) {
+      const id = g.players.p1!.zones.hand[i + 1]!;
+      const cardId = g.cards[id]!.cardId;
+      g.cardData[cardId] = { ...fakeCard(`${sub} ${i}`, { typeLine: `Basic Land — ${sub}` }), id: cardId };
+      g = act(g, "p1", { type: "moveCard", cardId: id, to: "battlefield", force: true });
+    }
+    g = cast(g, spell, real("Gaea's Might"), { targets: [{ kind: "card", id: mine }] });
+    expect(creatureStats(g, g.cards[mine]!)).toMatchObject({ power: 4, toughness: 4 });
   });
 
   it("Desperate Stand : chaque cible reçoit le bonus", () => {

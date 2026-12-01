@@ -3,7 +3,7 @@ import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
-import { type DamageSource, colorsAmongPermanents, greatestCommonTypeCount, hasCreatureType, typeLineHasCreatureType } from "../statics.js";
+import { type DamageSource, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
@@ -124,6 +124,12 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
         if ("eventAmount" in q) return eventAmount;
+        if ("count" in q) return countValue(g, q.count, self ?? source);
+        if ("blockingSelf" in q) {
+          // Les bloqueurs encore sur le champ de bataille au moment de la résolution (608.2h).
+          const n = self && g.combat ? Object.entries(g.combat.blockers).filter(([b, a]) => a === self.instanceId && g.cards[b]?.zone === "battlefield").length : 0;
+          return q.beyondFirst ? Math.max(0, n - 1) : n;
+        }
         if ("eventCounters" in q) return ability?.eventCounters?.[q.eventCounters] ?? 0;
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;

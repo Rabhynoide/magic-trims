@@ -79,7 +79,8 @@ function readKeywords(text: string | undefined): string[] | null {
 
 /** Lit une phrase de bonus temporaire ; `target` enregistre une cible et rend son numéro. */
 export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) => number, lastTarget: () => number): Effect[] | null {
-  let s = sentence.replace(/\.$/, "");
+  // Mot de capacité (207.2c, sans effet de jeu) : « Domain — Target creature gets +1/+1 … for each basic land type … ».
+  let s = sentence.replace(/\.$/, "").replace(/^(?!choose )[A-Z][a-z']+(?: [a-z']+)? — (?=[A-Z])/, "");
   // « you may have target creature get +2/+0 until end of turn » (le « may » est porté par la capacité déclenchée) : « Have target … get ».
   s = s.replace(/^have ((?:another |up to one (?:other )?)?target .+?) get /i, "$1 gets ");
   // « Until end of turn, target creature gets +1/+1 and gains trample » : la durée en tête.
@@ -107,6 +108,8 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   const subj = subject!;
   // « gets » pour un seul objet, « get » pour plusieurs (« Target creatures get … » n'est pas une tournure Oracle).
   const singular = /^gets$/i.test(verb!);
+  // « for each creature blocking it » désigne la source : seulement pour « ~ ».
+  if (forEach && /\b(?:it|its)\b/i.test(forEach) && subj !== "~") return null;
 
   // La source : « ~ gets +1/+0 until end of turn and can't be blocked this turn ».
   if (/^~$/.test(subj) && singular) {
