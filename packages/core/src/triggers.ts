@@ -18,6 +18,7 @@ import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { TurnStep } from "./turn.js";
+import { matchesPermanent } from "./effects-match.js";
 import { duringHolds, parseConditionPieces, piecesMatch, splitDuring, type ConditionPieces } from "./trigger-pieces.js";
 import type { CardData, CardInstance, CardInstanceId, CastRecord, GameState, PlayerId, StackAbility, Zone } from "./types.js";
 
@@ -354,6 +355,23 @@ export interface CastFilter {
   chosenType?: boolean;
   /** Folk Hero : « a spell that shares a creature type with this creature » (la source de la capacité). */
   sharesType?: boolean;
+  /** Pas de ces couleurs (« nonred spell », Dwarven Patrol). */
+  notColors?: string[];
+  /** Lancé depuis cette zone (« a spell from your graveyard », « from exile » : Secrets of the Dead, Kami of Celebration). */
+  zone?: "graveyard" | "exile";
+  /** « a kicked spell » (Roost of Drakes) : lancé avec son coût de kicker (702.33). */
+  kicked?: boolean;
+  /** « a spell with cascade », « another spell that has convoke » : le sort a ce mot-clé. */
+  keyword?: string;
+  /** « a creature spell that has an Adventure » (Garenbrig Squire) : une carte à aventure (715). */
+  adventure?: boolean;
+  /**
+   * « a spell that targets a creature you control » (Season of Growth), « that targets an opponent or a creature an opponent controls » (Danitha),
+   * « with one or more targets » : au moins une cible du sort correspond (un permanent par `filter`, un joueur par `player`).
+   */
+  targets?: { filter?: PermanentFilter; player?: Whose; any?: boolean };
+  /** « an instant, sorcery, or Wizard spell », « a noncreature or Dragon spell » : l'une des descriptions suffit. */
+  anyOf?: CastFilter[];
 }
 
 const CARD_TYPE_WORDS = ["artifact", "creature", "enchantment", "instant", "sorcery", "planeswalker", "battle", "kindred", "tribal"];
@@ -382,7 +400,17 @@ function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / of the chosen type$/i.exec(t))) f.chosenType = true;
     else if ((m = / that shares a creature type with (?:~|it)$/i.exec(t))) f.sharesType = true;
     else if ((m = / from your hand$/i.exec(t))) f.from = "hand";
-    else if ((m = / from anywhere other than your hand$/i.exec(t))) f.from = "notHand";
+    else if ((m = / from anywhere other than (?:your|their) hand$/i.exec(t))) f.from = "notHand";
+    else if ((m = / from (?:your|a) graveyard$/i.exec(t))) f.zone = "graveyard";
+    else if ((m = / from exile$/i.exec(t))) f.zone = "exile";
+    else if ((m = / (?:with|that has) (cascade|convoke|flash|flying|delve|improvise|affinity for artifacts)$/i.exec(t))) f.keyword = m[1]!.toLowerCase();
+    else if ((m = / that has an Adventure$/i.exec(t))) f.adventure = true;
+    else if ((m = / with one or more targets$/i.exec(t))) f.targets = { any: true };
+    else if ((m = / that targets (.+)$/i.exec(t)) && !/^(?:~|it)$/i.test(m[1]!)) {
+      const targets = parseCastTargets(m[1]!);
+      if (!targets) return null;
+      f.targets = targets;
+    }
     else if ((m = / with mana value (\d+) or greater$/i.exec(t))) f.minManaValue = parseInt(m[1]!, 10);
     else if ((m = / with mana value (\d+) or less$/i.exec(t))) f.maxManaValue = parseInt(m[1]!, 10);
     else if ((m = / with \{X\} in its mana cost$/i.exec(t))) f.hasX = true;
@@ -403,7 +431,12 @@ function parseCastFilter(text: string): CastFilter | null {
     if (low.every((a) => CARD_TYPE_WORDS.includes(a))) f.types = low;
     else if (low.every((a) => a in COLOR_WORDS)) f.colors = low.map((a) => COLOR_WORDS[a]!);
     else if (alts.every((a) => /^[A-Z][a-z]+$/.test(a))) f.subtypes = alts;
-    else return null;
+    else {
+      // Descriptions de sortes différentes (« instant, sorcery, or Wizard », « noncreature or Dragon ») : l'une ou l'autre.
+      const each = alts.map((a) => parseCastFilter(`a ${a} spell`));
+      if (each.some((x) => !x)) return null;
+      f.anyOf = each as CastFilter[];
+    }
     return f;
   }
   for (const word of words.split(/\s+/)) {
@@ -415,6 +448,10 @@ function parseCastFilter(text: string): CastFilter | null {
     else if (w === "multicolored") f.multicolored = true;
     else if (w === "colorless") f.colorless = true;
     else if (w in COLOR_WORDS) f.colors = [...(f.colors ?? []), COLOR_WORDS[w]!];
+    else if (w.startsWith("non") && w.slice(3) in COLOR_WORDS) f.notColors = [...(f.notColors ?? []), COLOR_WORDS[w.slice(3)]!];
+    else if (w === "kicked") f.kicked = true;
+    // Hors-la-loi (700.12) : Assassin, Mercenary, Pirate, Rogue, Warlock.
+    else if (w === "outlaw" && !f.subtypes) f.subtypes = [...OUTLAWS];
     else if (w.startsWith("non") && CARD_TYPE_WORDS.includes(w.slice(3))) f.notTypes.push(w.slice(3));
     else if (CARD_TYPE_WORDS.includes(w) && f.types.length === 0) f.types.push(w);
     else if (/^[A-Z][a-z]+$/.test(word) && !f.subtypes) f.subtypes = [word];
@@ -425,8 +462,58 @@ function parseCastFilter(text: string): CastFilter | null {
   return f;
 }
 
+const OUTLAWS = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
+
+/** Les cibles d'un sort lancé : « a creature you control », « an opponent or a creature an opponent controls », « a player ». */
+function parseCastTargets(text: string): CastFilter["targets"] | null {
+  const t = text.trim();
+  const playerWord = (p: string): Whose | null => (/^(?:a player|player)$/i.test(p) ? "any" : /^(?:an )?opponent$/i.test(p) ? "opponent" : /^you$/i.test(p) ? "you" : null);
+  const both = /^(an opponent|a player|you) or (.+)$/i.exec(t);
+  if (both) {
+    const player = playerWord(both[1]!);
+    const rest = /^an? (.+)$/i.exec(both[2]!);
+    const filter = rest ? parsePermanentFilterText(rest[1]!) : null;
+    return player && filter ? { player, filter } : null;
+  }
+  const one = /^an? (.+)$/i.exec(t);
+  if (!one) return null;
+  if (/^(?:player|opponent)$/i.test(one[1]!)) return { player: playerWord(one[1]!)! };
+  const filter = parsePermanentFilterText(one[1]!);
+  return filter ? { filter } : null;
+}
+
+/** Ce qui se lit sur l'objet lancé lui-même (kicker, mot-clé, aventure, cibles), pour le filtre et chacune de ses variantes. */
+function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstanceId, controllerId: PlayerId): boolean {
+  if (f.anyOf && !f.anyOf.some((x) => castExtrasMatch(g, x, spellId, controllerId))) return false;
+  if (!f.kicked && !f.keyword && !f.adventure && !f.targets) return true;
+  const spell = g.cards[spellId];
+  const data = spell && g.cardData[spell.cardId];
+  if (!spell || !data) return false;
+  if (f.kicked && !spell.kicked) return false;
+  if (f.keyword && !data.keywords.some((k) => k.toLowerCase() === f.keyword)) return false;
+  if (f.adventure && !data.faces?.some((face) => /\bAdventure\b/.test(face.typeLine))) return false;
+  if (f.targets) {
+    const targets = spell.targets ?? [];
+    if (targets.length === 0) return false;
+    if (!f.targets.any) {
+      const want = f.targets;
+      const ok = targets.some((t) => {
+        if (t.kind === "player") return !!want.player && whoseMatches(g, want.player, controllerId, t.id);
+        if (t.kind !== "card" || !want.filter) return false;
+        const target = g.cards[t.id];
+        return !!target && target.zone === "battlefield" && matchesPermanent(g, target, want.filter, controllerId);
+      });
+      if (!ok) return false;
+    }
+  }
+  return true;
+}
+
 /** Le sort lancé correspond-il au filtre (sans compter le rang) ? */
 function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
+  if (f.anyOf && !f.anyOf.some((x) => castFilterMatches(x, spell))) return false;
+  if (f.notColors && f.notColors.some((c) => spell.colors.includes(c))) return false;
+  if (f.zone && spell.zone !== f.zone) return false;
   const type = spell.typeLine.toLowerCase();
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
   if (f.types.length > 0 && !f.types.some(has)) return false;
@@ -689,9 +776,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Ancestral Communion : « When you cast this spell while you control your commander ».
   if (/^you cast ~ while you control your commander$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, whileCommander: true };
   // Magecraft (Archmage Emeritus…) : « you cast or copy an instant or sorcery spell ».
-  if ((m = /^you cast or copy (.+)$/i.exec(t))) {
-    const filter = parseCastFilter(m[1]!);
-    if (filter) return { on: "cast", whose: "you", orCopy: true, ...filter };
+  if ((m = /^(you|an opponent|a player) (?:cast or copy|casts or copies) (.+)$/i.exec(t))) {
+    const filter = parseCastFilter(m[2]!);
+    if (filter) return { on: "cast", whose: whose(m[1]!)!, orCopy: true, ...filter };
   }
   if ((m = /^(you|an opponent|a player) casts? (.+)$/i.exec(t))) {
     const filter = parseCastFilter(m[2]!);
@@ -866,6 +953,27 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
   if (entersOrAttacks) {
     const a = parseTriggerCondition(`${entersOrAttacks[1]} enters`);
     const b = parseTriggerCondition(`${entersOrAttacks[1]} attacks`);
+    if (a && b) return [a, b];
+  }
+  // Warped Tusker : « you cast or cycle ~ ».
+  if (/^you cast or cycle ~$/i.test(text.trim())) {
+    const a = parseTriggerCondition("you cast ~");
+    const b = parseTriggerCondition("you cycle ~");
+    if (a && b) return [a, b];
+  }
+  // Staff of the Mind Magus : « you cast a blue spell or an Island you control enters ».
+  const castOrEnters = /^(you cast .+? spell) or (an? .+ enters)$/i.exec(text.trim());
+  if (castOrEnters) {
+    const a = parseTriggerCondition(castOrEnters[1]!);
+    const b = parseTriggerCondition(castOrEnters[2]!);
+    if (a && b) return [a, b];
+  }
+  // Shrine of Boundless Growth : « the beginning of your upkeep and whenever you cast a green spell » ;
+  // Necklace of Girion : « you cast a green spell and whenever a Forest you control enters » : deux déclencheurs au même effet.
+  const twice = /^(.+?) and (?:whenever|when|at) (.+)$/i.exec(text.trim());
+  if (twice) {
+    const a = parseTriggerCondition(twice[1]!);
+    const b = parseTriggerCondition(twice[2]!);
     if (a && b) return [a, b];
   }
   const both = /^(you|an opponent|a player) (plays? an? (?:legendary )?land) or (casts? .+)$/i.exec(text.trim());
@@ -1767,6 +1875,7 @@ export function conditionMatches(
         if (!sharesCreatureType({ typeLine: cardTypeLine(g, me), oracleText: meData.faces?.[me.faceIndex]?.oracleText ?? meData.oracleText ?? "" }, { typeLine: event.typeLine || (castFace?.typeLine ?? castData.typeLine), oracleText: castFace?.oracleText ?? castData.oracleText ?? "" })) return false;
       }
       if (c.targetsSelf && !g.cards[event.cardId]?.targets?.some((t) => t.kind === "card" && t.id === source.instanceId)) return false;
+      if (!castExtrasMatch(g, c, event.cardId, source.controllerId)) return false;
       if (c.opponentsTurn && isActivePlayer(g, event.playerId)) return false;
       if (c.nth !== undefined) {
         // Rang parmi les sorts du même genre lancés par ce joueur ce tour, jusqu'à celui-ci compris.
