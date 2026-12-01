@@ -7,7 +7,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
@@ -614,6 +614,29 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);
   },
 
+  offerAssist(g, actor, { playerId, amount }) {
+    const target = g.players[playerId];
+    if (!target || target.id === actor.id) throw new ActionError("Aide : choisis un autre joueur.");
+    if (!Number.isInteger(amount) || amount < 0 || amount > 100) throw new ActionError("Montant d'aide invalide.");
+    if (amount === 0) delete target.assistOffer;
+    else target.assistOffer = { from: actor.id, amount, turn: g.turn.number };
+    log(g, actor.id, amount === 0 ? `${actor.name} retire son aide à ${target.name}.` : `${actor.name} propose à ${target.name} de payer jusqu'à {${amount}} de son prochain sort avec l'aide (assist).`);
+  },
+
+  plot(g, actor, { cardId }) {
+    const card = getCard(g, cardId);
+    if (card.zone !== "hand" || card.ownerId !== actor.id) throw new ActionError("Complot : la carte doit être dans ta main.");
+    const cost = plotCost(g.cardData[card.cardId]);
+    if (!cost) throw new ActionError("Cette carte n'a pas le complot.");
+    // Action spéciale (116.2k) : en rythme de rituel.
+    assertSorceryTiming(g, actor, "comploter");
+    payMana(g, actor, cost, 0, 0, card.instanceId, "comploter");
+    const name = cardName(g, card);
+    const exiled = moveCardTo(g, cardId, "exile", "top");
+    exiled.castPermission = { free: true, turn: g.turn.number, plotted: true, reason: "complot" };
+    log(g, actor.id, `${actor.name} complote ${name} (exilée, à lancer gratuitement lors d'un prochain tour).`);
+  },
+
   suspend(g, actor, { cardId }) {
     const card = getCard(g, cardId);
     if (card.zone !== "hand" || card.ownerId !== actor.id) throw new ActionError("Suspension : la carte doit être dans ta main.");
@@ -698,7 +721,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, bargain, casualty, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, bargain, casualty, payWith, splice, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -712,7 +735,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast)) {
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
-      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.lasting) {
+      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.plotted && !expired.lasting) {
         const when = expired.step && expired.turn === g.turn.number && g.turn.step !== expired.step ? ` : elle ne valait que pendant l'étape « ${expired.step} »` : expired.turn !== g.turn.number ? " : elle ne valait que pour le tour où elle a été donnée" : "";
         throw new ActionError(`L'autorisation de lancer ${cardName(g, card)} (${expired.reason}) n'est plus valable${when}.`);
       }
@@ -723,13 +746,21 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Précipitation, blitz, spectacle, déferlement : un seul coût alternatif à la fois (118.9a).
     let altCost: string | undefined;
     if (castAlt) {
-      if (permission || gyCast || evoke || alternative) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
-      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation" } as const;
+      // Prototype (702.160) : d'autres caractéristiques, pas un coût alternatif ; il se combine avec « sans payer son coût ».
+      if ((permission && !(castAlt === "prototype" && permission.free)) || gyCast || evoke || alternative) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
+      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)" } as const;
       altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
       // Spectacle (702.137a) : un adversaire a perdu des points de vie ce tour.
       if (castAlt === "spectacle" && g.settings.enforceRules && !opponentsOf(g, actor.id).some((o) => o.lifeLost?.turn === g.turn.number && o.lifeLost.amount > 0)) {
         throw new ActionError("Spectacle : aucun adversaire n'a perdu de points de vie ce tour.");
+      }
+      // Rôder (702.76a) : une source de ce joueur partageant un type de créature avec le sort a infligé des blessures de combat à un joueur ce tour.
+      if (castAlt === "prowl" && g.settings.enforceRules) {
+        const dealt = actor.combatDamageTypes?.turn === g.turn.number ? actor.combatDamageTypes.types : [];
+        const own = subtypesOf(g.cardData[card.cardId]?.faces?.[face ?? 0]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "");
+        const changeling = /^Changeling\b/m.test(g.cardData[card.cardId]?.oracleText ?? "");
+        if (!dealt.some((t) => t === "*" || changeling || own.includes(t))) throw new ActionError("Rôder : aucune créature d'un type commun n'a infligé de blessures de combat à un joueur ce tour.");
       }
       // Déferlement (702.117a) : tu as déjà lancé un autre sort ce tour.
       if (castAlt === "surge" && g.settings.enforceRules && !(actor.castHistory?.turn === g.turn.number && actor.castHistory.spells.length > 0)) {
@@ -742,9 +773,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if ((face !== undefined || permission?.castFace !== undefined) && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
     const typeLine = faceData?.typeLine ?? data.typeLine;
     if (/\bLand\b/.test(typeLine)) throw new ActionError("Un terrain se joue, il ne se lance pas.");
+    // Après-coup (702.127a) : cette moitié ne se lance que depuis un cimetière.
+    if (g.settings.enforceRules && card.zone !== "graveyard" && /^Aftermath\b/m.test(faceData?.oracleText ?? "")) throw new ActionError("Cette moitié (après-coup) ne se lance que depuis ton cimetière.");
     const fast = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (g.settings.enforceRules && flashAllowed(g, actor.id, typeLine));
     if (g.pendingCast?.cardId === cardId) {
       // Lancé pendant la résolution de la capacité (608.2g) : pas de priorité à avoir.
+    } else if (permission?.plotted) {
+      // Complot (702.170d) : pendant sa phase principale, pile vide, même pour un éphémère.
+      assertSorceryTiming(g, actor, "lancer une carte complotée");
     } else if (fast || permission?.ignoreTiming) {
       if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
         throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
@@ -760,6 +796,22 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (restriction) throw new ActionError(restriction);
       if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
       if (permission?.alone && castThisTurn > 0) throw new ActionError("Tu as déjà lancé un sort ce tour : impossible de lancer cette carte depuis ton cimetière.");
+    }
+    // Raccord (702.47) : le texte des cartes raccordées s'ajoute au sort Arcane ; elles restent dans la main.
+    const spliceCosts: string[] = [];
+    if (splice && splice.length > 0) {
+      if (!/\bArcane\b/.test(typeLine)) throw new ActionError("Le raccord ne se fait que sur un sort Arcane.");
+      if (new Set(splice).size !== splice.length) throw new ActionError("Chaque carte ne se raccorde qu'une fois (702.47b).");
+      const spliced = splice.map((id) => {
+        const c = getCard(g, id);
+        const cost = spliceCost(g.cardData[c.cardId]);
+        if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || !cost) throw new ActionError("Raccord : choisis des cartes de ta main avec « Splice onto Arcane ».");
+        spliceCosts.push(cost);
+        return c;
+      });
+      card.originalCardId = card.cardId;
+      card.cardId = splicedData(g, card.cardId, faceIndex, spliced.map((c) => c.cardId));
+      log(g, actor.id, `${actor.name} révèle et raccorde ${spliced.map((c) => cardName(g, c)).join(", ")} à ${cardName(g, card)}.`);
     }
     // Cibles des effets que le moteur sait appliquer.
     const parsedEffects = g.settings.enforceRules ? spellEffectsOf(g, card, faceIndex, alternative ?? false) : null;
@@ -855,7 +907,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
     // Permanent : coût supplémentaire imprimé (« As an additional cost to cast this spell, sacrifice a creature »).
     const printedCost = printedAdditionalCost(faceData?.oracleText ?? data.oracleText);
-    const sacrificeFilter = effects?.sacrifice ?? printedCost?.sacrifice ?? (kickSacrifice ? { ...kickSacrifice, controller: "you" as const } : undefined);
+    // Émergence (702.119a) : sacrifier une créature ; le coût baisse de sa valeur de mana.
+    const emergeFilter = castAlt === "emerge" ? { types: ["creature"], notTypes: [], controller: "you" as const } : undefined;
+    if (emergeFilter && (effects?.sacrifice || printedCost?.sacrifice)) throw new ActionError("Émergence : un seul sacrifice est géré pour ce sort.");
+    const sacrificeFilter = emergeFilter ?? effects?.sacrifice ?? printedCost?.sacrifice ?? (kickSacrifice ? { ...kickSacrifice, controller: "you" as const } : undefined);
     const tapFilter = effects?.tapCost ?? printedCost?.tapCost ?? (kickTap ? { ...kickTap, controller: "you" as const } : undefined);
     // Coût supplémentaire : sacrifier un permanent (Village Rites, Kicker—Sacrifice a creature…).
     let sacrificed: CardInstance | undefined;
@@ -895,10 +950,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       : { generic: 0, colored: [] as string[] };
     // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
     const selfReduction = g.settings.enforceRules && !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex) : 0;
-    const reduction = permission?.free || (alternative && effects?.alternativeIf) ? 0 : reductions.generic + selfReduction;
+    const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
+    const reduction = permission?.free || (alternative && effects?.alternativeIf) ? 0 : reductions.generic + selfReduction + emergeReduction;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
-    let paidCost = costText + modesCost(parsedEffects, earlyModes);
+    let paidCost = costText + modesCost(parsedEffects, earlyModes) + spliceCosts.join("");
     // Bargain (702.166) : sacrifier un artefact, un enchantement ou un jeton en coût supplémentaire facultatif.
     let bargained: CardInstance | undefined;
     if (bargain) {
@@ -948,7 +1004,23 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const escaped = gyCast?.escapeN ? escapeCards(g, actor, card, escapeExile ?? [], gyCast.escapeN) : [];
     // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
     const payableCost = permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
+    // Aide (702.132a) : un autre joueur paie une part du coût générique total (après réductions).
+    let assisted = 0;
+    if (assist && assist.amount > 0) {
+      const helper = g.players[assist.playerId];
+      const offer = actor.assistOffer;
+      if (!/^Assist\b/m.test(faceData?.oracleText ?? data.oracleText)) throw new ActionError(`${name} n'a pas l'aide (assist).`);
+      if (!helper || helper.id === actor.id || !offer || offer.from === actor.id || offer.from !== helper.id || offer.turn !== g.turn.number || assist.amount > offer.amount) {
+        throw new ActionError("Aide : ce joueur n'a pas proposé de payer autant ce tour.");
+      }
+      const generic = parseManaCost(payableCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0) + tax - reduction - improvised.length - delved.length - convoked.generic + (parseManaCost(payableCost).some((s) => s.kind === "x") ? xValue : 0);
+      if (assist.amount > generic) throw new ActionError(`Aide : au plus ${Math.max(0, generic)} mana générique à payer.`);
+      payMana(g, helper, `{${assist.amount}}`, 0, 0, card.instanceId, `aider à lancer ${name}`);
+      assisted = assist.amount;
+      delete actor.assistOffer;
+      log(g, helper.id, `${helper.name} aide ${actor.name} en payant {${assisted}} pour ${name}.`);
+    }
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
     if (lifeX > 0) payLife(g, actor, lifeX);
     for (const c of delved) moveCardTo(g, c.instanceId, "exile", "top");
     if (delved.length > 0) log(g, actor.id, `${actor.name} exile ${delved.map((c) => cardName(g, c)).join(", ")} de son cimetière (fouille).`);
@@ -1026,6 +1098,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     cast.faceIndex = faceIndex;
     if (alternative) cast.alternative = true;
     if (castAlt) cast.castAlt = castAlt;
+    // Prototype (702.160b) : sur la pile et sur le champ de bataille, coût de mana, couleur, force et endurance du prototype.
+    if (castAlt === "prototype") {
+      cast.originalCardId = cast.cardId;
+      cast.cardId = prototypeData(g, cast.cardId);
+    }
     if (evokeCost) cast.evoked = true;
     if (kicks > 0) {
       cast.kicked = true;
@@ -1796,6 +1873,11 @@ export function moveCardTo(
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
+  // Prototype (702.160c), raccord : hors de la pile et du champ de bataille, la carte retrouve ses caractéristiques normales.
+  if (card.originalCardId && (from === "stack" || from === "battlefield") && to !== "battlefield") {
+    card.cardId = card.originalCardId;
+    delete card.originalCardId;
+  }
   // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
   if (from === "stack" && card.exileIfLeaves && to === "graveyard") {
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
@@ -4703,6 +4785,7 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   const p = card.castPermission;
   if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand))) return false;
   if (p.foretell) return g.turn.number > p.turn;
+  if (p.plotted) return card.zone === "exile" && g.turn.number > p.turn;
   if (p.lasting) return card.zone === "exile";
   if (p.turn !== g.turn.number) return false;
   if (p.step && g.turn.step !== p.step) return false;
@@ -4799,6 +4882,34 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
   if (newTargets && specs && specs.length > 0) copy.newTargets = true;
   else emitTargeted(g, copy);
   return copy;
+}
+
+/** Les données d'un sort Arcane avec le texte des cartes raccordées (702.47b), sans leur ligne de raccord. */
+function splicedData(g: GameState, dataId: string, faceIndex: number, spliced: string[]): string {
+  const id = `splice:${dataId}@${faceIndex}+${spliced.join("+")}`;
+  if (g.cardData[id]) return id;
+  const data = g.cardData[dataId]!;
+  const texts = spliced.map((s) => (g.cardData[s]?.oracleText ?? "").split("\n").filter((l) => !/^Splice onto Arcane\b/i.test(l)).join("\n").replaceAll(g.cardData[s]?.name ?? "\u0000", data.name));
+  const base = data.faces?.[faceIndex]?.oracleText ?? data.oracleText;
+  g.cardData[id] = { ...data, id, oracleText: [base, ...texts].join("\n"), faces: undefined };
+  return id;
+}
+
+/** Les sous-types d'une ligne de type (après le tiret). */
+function subtypesOf(typeLine: string): string[] {
+  const part = typeLine.split(/\s+[—–-]\s+/)[1];
+  return part ? part.split(/\s+/).filter(Boolean) : [];
+}
+
+/** Les données d'une carte lancée prototypée (702.160) : coût, couleur, valeur de mana, force et endurance du prototype. */
+function prototypeData(g: GameState, dataId: string): string {
+  const id = `proto:${dataId}`;
+  if (g.cardData[id]) return id;
+  const data = g.cardData[dataId]!;
+  const info = prototypeInfo(data);
+  if (!info) return dataId;
+  g.cardData[id] = { ...data, id, manaCost: info.cost, manaValue: manaValueOfCost(info.cost), colors: colorsOfCost(info.cost), power: info.power, toughness: info.toughness };
+  return id;
 }
 
 /** Index du choix « enter as a copy » dans `choices` d'un sort de permanent. */
@@ -6451,6 +6562,13 @@ function applyCombatHit(
       log(g, null, `${sourceName} (toxique ${toxic}) : ${names(sharers)} ${sharers.length > 1 ? "reçoivent" : "reçoit"} ${plural(toxic, "marqueur poison", "marqueurs poison")}.`);
     }
     if (sharers.length > 0) emit(g, { type: "combatDamage", cardId: source.instanceId, controllerId: source.controllerId, playerId: hit.player, amount: hit.amount });
+    // Rôder (702.76a) : les types de créature des sources qui ont infligé des blessures de combat à un joueur ce tour.
+    if (sharers.length > 0 && hit.amount > 0) {
+      const ctrl = g.players[source.controllerId]!;
+      const known = ctrl.combatDamageTypes?.turn === g.turn.number ? ctrl.combatDamageTypes.types : [];
+      const types = isChangeling(g, source) ? ["*"] : subtypesOf(currentTypeLine(g, source));
+      ctrl.combatDamageTypes = { turn: g.turn.number, types: [...new Set([...known, ...types])] };
+    }
     if (sharers.length > 0) emit(g, { type: "playerDamaged", playerId: hit.player, amount: hit.amount });
     const what = infect ? plural(hit.amount, "marqueur poison", "marqueurs poison") : plural(hit.amount, "blessure");
     log(g, null, `${sourceName} inflige ${what} à ${names(sharers)}${infect ? "" : ` (${sharers[0]?.life ?? 0} PV)`}.`);
@@ -6815,7 +6933,7 @@ function graveyardCastOption(
   g: GameState,
   card: CardInstance,
   actor: PlayerState,
-  kind: "flashback" | "disturb" | "escape" | "discard" | undefined,
+  kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | undefined,
   permission: CardInstance["castPermission"],
 ): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean; discardLand?: boolean } | undefined {
   if (!kind || permission) return undefined;
@@ -6826,6 +6944,12 @@ function graveyardCastOption(
     const cost = flashbackCost(data, 0);
     if (!cost) throw new ActionError(`${name} n'a pas de rétrospective (flashback).`);
     return { mana: cost, reason: "rétrospective", exile: true };
+  }
+  // Après-coup (aftermath, 702.127a) : la seconde moitié se lance depuis le cimetière, puis est exilée.
+  if (kind === "aftermath") {
+    const face = aftermathFace(data);
+    if (face === null) throw new ActionError(`${name} n'a pas d'après-coup (aftermath).`);
+    return { mana: data.faces![face]!.manaCost ?? "", reason: "après-coup (aftermath)", face, exile: true };
   }
   if (kind === "disturb") {
     const cost = disturbCost(data);

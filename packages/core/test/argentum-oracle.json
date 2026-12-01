@@ -189,6 +189,20 @@
     ]
   },
   {
+    "name": "Blitz Automaton",
+    "typeLine": "Artifact Creature — Construct",
+    "oracleText": "Prototype {2}{R} — 3/2 (You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.)\nHaste",
+    "manaCost": "{7}",
+    "manaValue": 7.0,
+    "power": "6",
+    "toughness": "4",
+    "colors": [],
+    "keywords": [
+      "Haste",
+      "Prototype"
+    ]
+  },
+  {
     "name": "Bloodline Keeper // Lord of Lineage",
     "typeLine": "Creature — Vampire // Creature — Vampire",
     "oracleText": "Flying\n{T}: Create a 2/2 black Vampire creature token with flying.\n{B}: Transform this creature. Activate only if you control five or more Vampires.\n//\nFlying\nOther Vampire creatures you control get +2/+2.\n{T}: Create a 2/2 black Vampire creature token with flying.",
@@ -537,6 +551,36 @@
     ]
   },
   {
+    "name": "Cut // Ribbons",
+    "typeLine": "Sorcery // Sorcery",
+    "oracleText": "Cut deals 4 damage to target creature.\n//\nAftermath (Cast this spell only from your graveyard. Then exile it.)\nEach opponent loses X life.",
+    "manaCost": "{1}{R} // {X}{B}{B}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B",
+      "R"
+    ],
+    "keywords": [
+      "Aftermath"
+    ],
+    "faces": [
+      {
+        "name": "Cut",
+        "manaCost": "{1}{R}",
+        "typeLine": "Sorcery",
+        "oracleText": "Cut deals 4 damage to target creature."
+      },
+      {
+        "name": "Ribbons",
+        "manaCost": "{X}{B}{B}",
+        "typeLine": "Sorcery",
+        "oracleText": "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nEach opponent loses X life."
+      }
+    ]
+  },
+  {
     "name": "Deadbridge Goliath",
     "typeLine": "Creature — Insect",
     "oracleText": "Scavenge {4}{G}{G} ({4}{G}{G}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Scavenge only as a sorcery.)",
@@ -694,6 +738,20 @@
     "keywords": [
       "Reach",
       "Endure"
+    ]
+  },
+  {
+    "name": "Elder Deep-Fiend",
+    "typeLine": "Creature — Eldrazi Octopus",
+    "oracleText": "Flash\nEmerge {5}{U}{U} (You may cast this spell by sacrificing a creature and paying the emerge cost reduced by that creature's mana value.)\nWhen you cast this spell, tap up to four target permanents.",
+    "manaCost": "{8}",
+    "manaValue": 8.0,
+    "power": "5",
+    "toughness": "6",
+    "colors": [],
+    "keywords": [
+      "Emerge",
+      "Flash"
     ]
   },
   {
@@ -894,6 +952,21 @@
     ]
   },
   {
+    "name": "Glacial Ray",
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Glacial Ray deals 2 damage to any target.\nSplice onto Arcane {1}{R} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Splice"
+    ]
+  },
+  {
     "name": "Gloom Stalker",
     "typeLine": "Creature — Dwarf Ranger",
     "oracleText": "As long as you've completed a dungeon, this creature has double strike.",
@@ -1037,6 +1110,21 @@
     "keywords": [
       "Treasure",
       "Discover"
+    ]
+  },
+  {
+    "name": "Huddle Up",
+    "typeLine": "Sorcery",
+    "oracleText": "Assist (Another player can pay up to {2} of this spell's cost.)\nTwo target players each draw a card.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Assist"
     ]
   },
   {
@@ -1614,6 +1702,21 @@
     ],
     "keywords": [
       "Explore"
+    ]
+  },
+  {
+    "name": "Pitiless Carnage",
+    "typeLine": "Sorcery",
+    "oracleText": "Sacrifice any number of permanents you control, then draw that many cards.\nPlot {1}{B}{B} (You may pay {1}{B}{B} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Plot"
     ]
   },
   {
@@ -2204,6 +2307,21 @@
     ],
     "keywords": [
       "Adapt"
+    ]
+  },
+  {
+    "name": "Thieves' Fortune",
+    "typeLine": "Kindred Instant — Rogue",
+    "oracleText": "Prowl {U} (You may cast this for its prowl cost if you dealt combat damage to a player this turn with a Rogue.)\nLook at the top four cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Prowl"
     ]
   },
   {

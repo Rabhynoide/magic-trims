@@ -460,7 +460,7 @@ export interface TriggeredAbility {
   /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
   ifKicked?: boolean;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
-  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge";
+  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl";
   onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
@@ -1348,8 +1348,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifKicked = true;
         body = wasKicked[1]!;
       }
-      let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | undefined;
-      const altPaid = /^if its (surge|spectacle|blitz|dash) cost was paid, (.+)$/i.exec(body);
+      let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | undefined;
+      const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
       if (altPaid && condition?.on === "enters" && condition.self) {
         ifCastAlt = altPaid[1]!.toLowerCase() as "surge";
         body = altPaid[2]!;

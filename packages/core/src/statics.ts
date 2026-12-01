@@ -2006,9 +2006,10 @@ export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string
  * Coûts alternatifs de mot-clé (« Dash {2}{B} », « Blitz {2}{R}{R} », « Spectacle {R} », « Surge {1}{R} ») :
  * le coût de mana à payer à la place du coût de mana du sort (702.109, 702.152, 702.137, 702.117).
  */
-export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate"): string | null {
+export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl"): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate" }[kind];
+  if (kind === "prototype") return prototypeInfo(data)?.cost ?? null;
+  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl" }[kind];
   return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
 }
 
@@ -2024,6 +2025,30 @@ export function madnessCost(data: CardData | undefined, faceIndex = 0): string |
 }
 
 /** Le coût de présage (« Foretell {5}{B}{B} »), ou `null`. */
+/** Prototype (702.160a) : « Prototype {2}{R} — 3/2 » : autre coût de mana, couleur et taille. */
+export function prototypeInfo(data: CardData | undefined): { cost: string; power: string; toughness: string } | null {
+  const m = /^Prototype ((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)/m.exec(data?.oracleText ?? "");
+  return m ? { cost: m[1]!, power: m[2]!, toughness: m[3]! } : null;
+}
+
+/** Après-coup (702.127) : l'index de la moitié qui a « Aftermath », ou `null`. */
+export function aftermathFace(data: CardData | undefined): number | null {
+  const i = data?.faces?.findIndex((f) => /^Aftermath\b/m.test(f.oracleText ?? "")) ?? -1;
+  return i >= 0 ? i : null;
+}
+
+/** Raccord (702.47a) : « Splice onto Arcane {1}{R} ». */
+export function spliceCost(data: CardData | undefined): string | null {
+  const m = /^Splice onto Arcane ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
+/** Complot (702.170a) : « Plot {1}{R} ». */
+export function plotCost(data: CardData | undefined): string | null {
+  const m = /^Plot ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
 export function foretellCost(data: CardData | undefined): string | null {
   const m = /^Foretell ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
   return m ? m[1]! : null;

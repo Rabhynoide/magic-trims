@@ -99,7 +99,7 @@ export type GameAction =
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
       alternative?: boolean;
       /** Coût alternatif de mot-clé : précipitation (dash), blitz, spectacle, déferlement (surge). */
-      castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate";
+      castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl";
       /** Lancer pour son coût d'évocation : `true` celui de la carte, `"granted"` celui donné par un permanent (Ashling). */
       evoke?: boolean | "granted";
       /** Évocation « Exile a green card from your hand », Force of Vigor (coût alternatif) : la carte de la main exilée. */
@@ -125,7 +125,11 @@ export type GameAction =
       /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
       convoke?: CardInstanceId[];
       /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */
-      graveyardCast?: "flashback" | "disturb" | "escape" | "discard";
+      graveyardCast?: "flashback" | "disturb" | "escape" | "discard" | "aftermath";
+      /** Raccord (splice onto Arcane, 702.47) : les cartes de la main dont le texte s'ajoute au sort Arcane (elles restent en main). */
+      splice?: CardInstanceId[];
+      /** Aide (assist, 702.132) : le joueur qui a proposé son aide paie cette part du coût générique. */
+      assist?: { playerId: PlayerId; amount: number };
       /** « You may cast this card from your graveyard by discarding a card in addition to paying its other costs » (Dragon Man) : la carte de la main défaussée. */
       discardCost?: CardInstanceId;
       /** Échappée : les autres cartes du cimetière exilées pour le coût. */
@@ -140,6 +144,10 @@ export type GameAction =
     }
   /** Présage : payer {2} pendant son tour pour exiler la carte de sa main face cachée. */
   | { type: "foretell"; cardId: CardInstanceId }
+  /** Complot (702.170) : exiler la carte de sa main face visible, pour la lancer gratuitement à un tour ultérieur. */
+  | { type: "plot"; cardId: CardInstanceId }
+  /** Aide (assist, 702.132) : proposer de payer jusqu'à `amount` mana générique du prochain sort avec l'aide de ce joueur. */
+  | { type: "offerAssist"; playerId: PlayerId; amount: number }
   /** Suspension (« Suspend 2—{G} », règle 702.62) : action spéciale, la carte de la main part en exil avec des marqueurs de temps. */
   | { type: "suspend"; cardId: CardInstanceId }
   /** Face cachée (« Morph », « Megamorph », règle 702.37) : lancer la carte face cachée comme une créature 2/2 pour {3}. */

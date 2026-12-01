@@ -137,7 +137,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
   let pendingKicked: number | null = null;
-  let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" } | null = null;
+  let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" } | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
   let pendingClash: { from: number; result: "win" | "lose" } | null = null;
   let pendingVote: { from: number; option: string; tie: boolean } | null = null;
@@ -408,7 +408,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Déferlement, spectacle : « If ~'s surge cost was paid, … » ; « … instead … » : la phrase précédente n'a lieu que sans ce coût.
-    if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash) cost was paid, (.+)$/i.exec(s))) {
+    if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(s))) {
       const kind = m[1]!.toLowerCase() as "surge";
       pendingCastAlt = { from: result.effects.length, kind };
       s = m[2]!;
@@ -1349,6 +1349,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "draw", who: "you", count: amount(m[1]!) });
     } else if ((m = new RegExp(`^target player draws ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "draw", who: { target: target({ label: "joueur", player: true }) }, count: amount(m[1]!) });
+    } else if ((m = new RegExp(`^two target players each draw ${NUM} cards?$`, "i").exec(s))) {
+      // Huddle Up : deux joueurs ciblés différents (115.3) piochent chacun.
+      for (let i = 0; i < 2; i++) result.effects.push({ type: "draw", who: { target: target({ label: `joueur (${i + 1}/2)`, player: true }) }, count: amount(m[1]!) });
     } else if (/^exile up to two target cards from a single graveyard$/i.test(s)) {
       // Unlicensed Hearse : deux cartes au plus, gardées « avec » la source (elles servent à sa force et son endurance).
       for (let i = 0; i < 2; i++) {

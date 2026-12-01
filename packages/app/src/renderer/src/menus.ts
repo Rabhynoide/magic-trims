@@ -13,6 +13,8 @@ import {
   entersUntappedChoice,
   exilePermissionHolds,
   foretellCost,
+  aftermathFace,
+  plotCost,
   kickerInfo,
   parsePermanentFilterText,
   flashbackCost,
@@ -244,6 +246,12 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   const foretell = zone === "hand" && card.ownerId === me && view.settings.enforceRules ? foretellCost(cardData(view, card)) : null;
   if (foretell) {
     items.push({ label: `Présager pour {2} (à lancer plus tard pour ${foretell})`, onClick: () => void act({ type: "foretell", cardId: id }) }, { separator: true, label: "" });
+  }
+
+  // Complot : action spéciale en rythme de rituel, la carte part en exil face visible.
+  const plot = zone === "hand" && card.ownerId === me && view.settings.enforceRules ? plotCost(cardData(view, card)) : null;
+  if (plot) {
+    items.push({ label: `Comploter pour ${plot} (à lancer gratuitement lors d'un prochain tour)`, onClick: () => void act({ type: "plot", cardId: id }) }, { separator: true, label: "" });
   }
 
   // Suspension : action spéciale, la carte part en exil avec des marqueurs de temps.
@@ -552,7 +560,7 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (!id || !data) return [];
   const state = stateFromView(view);
   const name = cardName(view, card);
-  const cast = (kind: "flashback" | "disturb" | "escape" | "discard", face: number, n = 0) => async () => {
+  const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath", face: number, n = 0) => async () => {
     const faceData = data.faces?.[face] ?? data;
     const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, name) : null;
     let targets: Target[] | undefined;
@@ -585,6 +593,8 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const items: MenuItem[] = [];
   const flashback = flashbackCost(data, 0);
   if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
+  const after = aftermathFace(data);
+  if (after !== null) items.push({ label: `Lancer ${data.faces![after]!.name} depuis le cimetière (après-coup) ${data.faces![after]!.manaCost ?? ""}`, onClick: cast("aftermath", after) });
   const disturb = disturbCost(data);
   if (disturb) items.push({ label: `Lancer ${name} en perturbation ${disturb}`, onClick: cast("disturb", 1) });
   const gyText = data.faces?.[0]?.oracleText ?? data.oracleText;
@@ -655,7 +665,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty", castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate") => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty", castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl") => async () => {
           let x: number | undefined;
           if (hasX(f.manaCost)) {
             const value = await ui.ask("Valeur de X", "1", "number");
@@ -826,6 +836,12 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!chosen) return;
             targets = chosen;
           }
+          // Émergence : la créature à sacrifier (le coût baisse de sa valeur de mana).
+          if (castAlt === "emerge") {
+            const chosen = await chooseSacrifice(cardName(view, card), id, { types: ["creature"], notTypes: [], controller: "you" });
+            if (!chosen) return;
+            sacrifice = chosen;
+          }
           // Mutation : la créature non-Humain (qu'on possède) sur laquelle muter.
           if (castAlt === "mutate") {
             const chosen = await ui.chooseTargets(cardName(view, card), id, [mutateTarget()]);
@@ -888,8 +904,8 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
       // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
       if (view.settings.enforceRules) {
-        const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation" } as const;
-        for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate"] as const) {
+        const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)" } as const;
+        for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate", "prototype", "emerge", "prowl"] as const) {
           const cost = keywordAltCost(data, f.face ?? 0, kind);
           if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
         }

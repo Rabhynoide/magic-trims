@@ -321,7 +321,9 @@ export interface CardInstance {
   /** Sort lancé pour son coût alternatif (Baleful Mastery). */
   alternative?: boolean;
   /** Lancé pour son coût de précipitation, de blitz, de spectacle ou de déferlement. */
-  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate";
+  /** Prototype (702.160) : les données d'origine, la carte portant les données du prototype tant qu'elle est sur la pile ou le champ de bataille. */
+  originalCardId?: string;
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl";
   /**
    * Mutation (702.140) : les cartes d'un permanent fusionné, de celle du dessus à celle du dessous. `self` : la carte (ou le jeton)
    * qui était déjà ce permanent ; les autres n'ont plus d'objet à elles tant qu'elles sont fusionnées.
@@ -355,6 +357,8 @@ export interface CardInstance {
     altCost?: string;
     /** Présage : à lancer pour ce coût à un tour ultérieur à `turn` (sans limite de durée). */
     foretell?: string;
+    /** Complot (702.170d) : gratuit, à un tour ultérieur à `turn`, en rythme de rituel pendant son propre tour. */
+    plotted?: boolean;
     /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */
     alone?: boolean;
     /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
@@ -545,6 +549,10 @@ export interface PlayerState {
   handKept?: boolean;
   /** Points de vie perdus ce tour (Wound Reflection). */
   lifeLost?: { turn: number; amount: number };
+  /** Rôder (702.76) : types de créature des sources de ce joueur qui ont infligé des blessures de combat à un joueur ce tour (« * » : changelin). */
+  combatDamageTypes?: { turn: number; types: string[] };
+  /** Aide (assist, 702.132) : un autre joueur accepte de payer jusqu'à `amount` mana générique d'un sort avec l'aide. */
+  assistOffer?: { from: PlayerId; amount: number; turn: number };
   /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
   damagedTurn?: number;
   /** Cartes piochées ce tour (Gixian Puppeteer). */

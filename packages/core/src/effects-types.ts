@@ -274,9 +274,9 @@ export type Effect = EffectBase & {
   /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
   ifNotKicked?: boolean;
   /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût. */
-  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge";
+  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl";
   /** « … instead » après une phrase précédente : celle-ci n'a lieu que sans ce coût (Rix Maadi Reveler). */
-  ifNotCastAlt?: "dash" | "blitz" | "spectacle" | "surge";
+  ifNotCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl";
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
