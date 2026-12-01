@@ -6177,9 +6177,15 @@ function activateAbility(
   emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card) });
 }
 
+/** Mal d'invocation (302.6) : une créature arrivée ce tour ne peut pas s'engager ({T}) pour du mana, sauf célérité. */
+function manaTapSick(g: GameState, card: CardInstance): boolean {
+  return !!card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId);
+}
+
 function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice: number): void {
   const mana = cardManaOptions(g, card)[choice];
   if (!mana) throw new ActionError("Choix de mana invalide.");
+  if (manaTapSick(g, card)) throw new ActionError(`${cardName(g, card)} vient d'arriver : mal d'invocation.`);
   const owner = g.players[card.controllerId]!;
   // Capacité de mana avec effet supplémentaire (Ancient Tomb, terrains de douleur, terrains de l'Horizon) : appliqué à l'activation (605.3).
   const detail = cardManaDetailed(g, card)[choice];
@@ -6235,7 +6241,7 @@ function findManaSource(
   let best: { card: CardInstance; choice: number; score: number } | null = null;
   for (const id of actor.zones.battlefield) {
     const card = g.cards[id]!;
-    if (card.tapped || id === exclude || card.controllerId !== actor.id) continue;
+    if (card.tapped || id === exclude || card.controllerId !== actor.id || manaTapSick(g, card)) continue;
     const options = cardManaOptions(g, card);
     const restrictions = cardManaRestrictions(g, card);
     options.forEach((mana, choice) => {
