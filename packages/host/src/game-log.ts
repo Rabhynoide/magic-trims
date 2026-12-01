@@ -9,8 +9,8 @@ export function packGameLog(log: GameLogFile): string {
   const pack = (l: GameLogFile) => gzipSync(JSON.stringify(l), { level: 9 });
   let packed = pack(log);
   if (packed.length > MAX_PACKED_BYTES && log.finalState !== undefined) {
-    const { finalState: _state, cardNames: _names, ...rest } = log;
-    log = { ...rest, truncated: [...(log.truncated ?? []), "état final"] };
+    const { finalState: _state, cardNames: _names, oracle: _oracle, ...rest } = log;
+    log = { ...rest, truncated: [...(log.truncated ?? []), "état final et texte Oracle"] };
     packed = pack(log);
   }
   if (packed.length > MAX_PACKED_BYTES) {

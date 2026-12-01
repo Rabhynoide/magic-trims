@@ -49,6 +49,11 @@ export interface GameActionRecord {
   version: number;
   actorId: string;
   action: unknown;
+  /** Tour et étape où l'action a été reçue (lisible sans rejouer la partie). */
+  turn?: number;
+  step?: string;
+  /** Noms des cartes citées par l'action (`cardId`, `cardIds`, `payWith`, `attackers`…), dans l'ordre. */
+  cards?: string[];
   /** Absent : action acceptée. */
   refused?: string;
   /** Action jouée par l'hôte à la place d'un joueur (temps de réflexion écoulé). */
@@ -72,6 +77,9 @@ export interface TurnSnapshot {
     library: number;
     graveyard: number;
     battlefield: number;
+    /** Noms des cartes en main et sur le champ de bataille, pour les joueurs tenus par un bot (pourquoi n'a-t-il rien joué ?). */
+    handNames?: string[];
+    battlefieldNames?: string[];
     /** Hors jeu (raison de la défaite). */
     lost?: string;
   }[];
@@ -112,6 +120,8 @@ export interface GameLogFile {
   finalState?: unknown;
   /** Nom de chaque carte de l'état final, par identifiant de données. */
   cardNames?: Record<string, string>;
+  /** Texte Oracle des cartes des decks (type, coût, texte), par nom : de quoi relire la partie hors de l'appli. */
+  oracle?: Record<string, { typeLine: string; manaCost?: string; oracleText?: string }>;
   /** Partie jouée contre au moins un bot (journal gardé en local, jamais dans l'historique du groupe). */
   vsBots?: boolean;
   /** Faux : la partie n'a pas de vainqueur (journal écrit à la fermeture de l'hôte). */

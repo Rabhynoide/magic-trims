@@ -650,6 +650,12 @@ export class GameHost {
     const record = this.record;
     if (!record) return;
     const entry: GameActionRecord = { t: this.elapsedMs(), version, actorId, action: structuredClone(action) };
+    if (this.game) {
+      entry.turn = this.game.turn.number;
+      entry.step = this.game.turn.step;
+      const cards = this.cardNamesOf(action);
+      if (cards.length > 0) entry.cards = cards;
+    }
     if (refused !== undefined) {
       if (record.actions.filter((a) => a.refused !== undefined).length >= MAX_RECORDED_REFUSALS) return;
       entry.refused = refused;
@@ -657,6 +663,32 @@ export class GameHost {
     if (source) entry.source = source;
     record.actions.push(entry);
     if (refused === undefined) this.noteTurn();
+  }
+
+  /** Les noms des cartes qu'une action cite : toute valeur qui est l'identifiant d'une carte de la partie, quel que soit le champ. */
+  private cardNamesOf(action: unknown): string[] {
+    const game = this.game;
+    if (!game) return [];
+    const names: string[] = [];
+    const visit = (value: unknown, depth: number): void => {
+      if (depth > 4 || value === null) return;
+      if (typeof value === "string") {
+        const card = game.cards[value];
+        const data = card ? game.cardData[card.cardId] : undefined;
+        if (data) names.push(data.name);
+      } else if (Array.isArray(value)) value.forEach((v) => visit(v, depth + 1));
+      else if (typeof value === "object") {
+        for (const [key, v] of Object.entries(value as Record<string, unknown>)) if (key !== "type") visit(v, depth + 1);
+      }
+    };
+    visit(action, 0);
+    return names;
+  }
+
+  private cardNameIn(id: string): string {
+    const game = this.game!;
+    const card = game.cards[id];
+    return (card && game.cardData[card.cardId]?.name) ?? id;
   }
 
   /** Ajoute un instantané quand un nouveau tour commence (ou au premier appel). */
@@ -682,6 +714,7 @@ export class GameHost {
         library: p.zones.library.length,
         graveyard: p.zones.graveyard.length,
         battlefield: p.zones.battlefield.length,
+        ...(this.player(p.id)?.isBot ? { handNames: p.zones.hand.map((id) => this.cardNameIn(id)), battlefieldNames: p.zones.battlefield.map((id) => this.cardNameIn(id)) } : {}),
         ...(p.lostReason ? { lost: p.lostReason } : {}),
       })),
     });
@@ -798,6 +831,9 @@ export class GameHost {
       log: game.log,
       finalState: state,
       cardNames: Object.fromEntries(Object.entries(cardData).map(([id, c]) => [id, c.name])),
+      oracle: Object.fromEntries(
+        Object.values(cardData).map((c) => [c.name, { typeLine: c.typeLine, ...(c.manaCost ? { manaCost: c.manaCost } : {}), ...(c.oracleText ? { oracleText: c.oracleText } : {}) }]),
+      ),
       ...(vsBots ? { vsBots } : {}),
       finished: outcome?.winners !== undefined,
       ...(unsupportedCards.length > 0 ? { unsupportedCards } : {}),

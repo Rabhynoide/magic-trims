@@ -460,6 +460,14 @@ describe("historique des parties", () => {
     expect(log.timeline!.length).toBeGreaterThan(0);
     expect(log.timeline![0]!.players).toHaveLength(2);
     expect(log.finalState).toBeDefined();
+    // De quoi comprendre la partie sans l'appli : tour et étape de chaque action, main du bot, texte Oracle.
+    expect(log.actions.every((a) => typeof a.turn === "number" && typeof a.step === "string")).toBe(true);
+    const bot = log.players.find((p) => p.isBot)!;
+    const human = log.players.find((p) => !p.isBot)!;
+    const snapshot = log.timeline![0]!.players;
+    expect(snapshot.find((p) => p.id === bot.id)!.handNames).toHaveLength(7);
+    expect(snapshot.find((p) => p.id === human.id)!.handNames).toBeUndefined();
+    expect(log.oracle?.["Alice Commander"]?.typeLine).toBeTruthy();
   });
 
   it("écrit le journal d'une partie contre un bot interrompue (fermeture de l'hôte)", () => {
