@@ -68,6 +68,8 @@ export type TriggerEvent =
   | { type: "explored"; cardId: CardInstanceId; controllerId: PlayerId; land: boolean }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
+  /** Le joueur paie le coût d'un sort : le mana dépensé ce tour pour lancer des sorts passe de `before` à `after` (dépenser N, 700.14). */
+  | { type: "manaSpentCasting"; playerId: PlayerId; before: number; after: number }
   /** Une carte quitte le cimetière de son propriétaire `playerId` (603.10a : ses types sont ceux qu'elle avait au cimetière). */
   | { type: "leftGraveyard"; playerId: PlayerId; cardId: CardInstanceId; typeLine: string }
   /** Des blessures sont infligées à un joueur (toute source, combat compris) : Sower of Discord. */
@@ -316,6 +318,8 @@ type TriggerConditionBase =
    * qui partent ensemble ; « a creature card leaves your graveyard » : une fois par carte. `types` : l'un de ces types de carte.
    */
   | { on: "leftGraveyard"; batched: boolean; types?: string[] }
+  /** Dépenser N (700.14) : « Whenever you expend 4 » (Bark-Knuckle Boxer). */
+  | { on: "expend"; n: number }
   /** « Whenever ~ is dealt damage ». */
   | { on: "damaged"; /** Hercules : « for the first time each turn ». */ first?: boolean; /** Wall of Essence : « is dealt combat damage ». */ combat?: boolean; /** Frozen Solid : « enchanted creature is dealt damage » (le permanent auquel la source est attachée). */ attached?: boolean }
   /**
@@ -978,6 +982,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const types = m[2] ? m[2].toLowerCase().split(/,? (?:and\/or|or) |, /) : [];
     return { on: "leftGraveyard", batched: m[1]!.toLowerCase() === "one or more", ...(types.length > 0 ? { types } : {}) };
   }
+  if ((m = /^you expend (\d+)$/i.exec(t))) return { on: "expend", n: parseInt(m[1]!, 10) };
   if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
   if (/^a creature other than ~ is exiled from the battlefield$/i.test(t)) return { on: "leaves", to: ["exile"], others: true };
   if (/^~ becomes unattached from a permanent$/i.test(t)) return { on: "unattached" };
@@ -2096,6 +2101,8 @@ export function conditionMatches(
       }
       return true;
     }
+    case "manaSpentCasting":
+      return c.on === "expend" && event.playerId === source.controllerId && event.before < c.n && event.after >= c.n;
     case "leftGraveyard":
       return c.on === "leftGraveyard" && event.playerId === source.controllerId && (!c.types || c.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(event.typeLine)));
     case "damageDealt": {

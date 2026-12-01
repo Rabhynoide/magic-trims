@@ -884,6 +884,12 @@ type EffectBase =
   | { type: "exileIfDies"; target: number }
   /** Power Pack : « At the beginning of your next upkeep, you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent) ; `exileInstead` : « If that spell would be put into your graveyard, exile it instead ». */
   | { type: "delayedCastExiled"; target: number; exileInstead?: boolean }
+  /**
+   * Capacité déclenchée retardée jusqu'à la fin du tour (603.7c) : « When that creature dies this turn, create a 1/1 … » (Blessed Defiance :
+   * `target` = la créature ciblée, une seule fois), « Whenever a creature dies this turn, you gain 1 life » (Death Frenzy : à chaque fois).
+   * `text` : la capacité lue comme une capacité déclenchée (« Whenever a creature dies, … »).
+   */
+  | { type: "delayedTrigger"; text: string; target?: number; once: boolean }
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Human Torch : « until end of turn, whenever he deals combat damage to an opponent, … » : la capacité est donnée à la source jusqu'à la fin du tour. */

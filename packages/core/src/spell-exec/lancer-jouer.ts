@@ -233,6 +233,23 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} lance une copie de ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "delayedTrigger": {
+      // 603.7c : la capacité retardée ne vaut que ce tour ; « that creature » : la créature ciblée (si elle est encore une cible légale).
+      const t = effect.target !== undefined ? targets[effect.target] : undefined;
+      if (effect.target !== undefined && (t?.kind !== "card" || !legal[effect.target])) break;
+      (g.delayedTriggers ??= []).push({
+        text: effect.text,
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: t?.kind === "card" ? t.id : source.instanceId,
+        step: "event",
+        playerId: caster.id,
+        turn: g.turn.number,
+        ...(t ? { onlyCard: true } : {}),
+        ...(effect.once ? {} : { repeat: true }),
+      });
+      break;
+    }
     case "delayedCastExiled": {
       const t = targets[effect.target];
       const c = t?.kind === "card" && legal[effect.target] ? g.cards[t.id] : undefined;

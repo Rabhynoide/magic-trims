@@ -961,6 +961,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "exileGraveyardCard", target: t });
       continue;
     }
+    // Capacités retardées jusqu'à la fin du tour (603.7c) : « When that creature dies this turn, … » (la créature ciblée), « Whenever a creature dies this turn, … ».
+    if ((m = /^(When|Whenever) (that creature|an? (?:[\w-]+ )*creature(?: you control| an opponent controls)?) dies this turn, (.+)$/i.exec(s))) {
+      const that = /^that creature$/i.test(m[2]!);
+      const targetIndex = result.targets.length - 1;
+      const spec = result.targets[targetIndex];
+      const text = `Whenever ${that ? "a creature" : m[2]!.replace(/^A/, "a")} dies, ${m[3]!}.`;
+      const ability = parsePermanentAbilities(text, cardName);
+      if ((!that || spec?.permanent) && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.condition.on === "dies") {
+        result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when", ...(that ? { target: targetIndex } : {}) });
+        continue;
+      }
+    }
     if (/^at the beginning of your next upkeep, you may cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "exileGraveyardCard") {
       result.effects.push({ type: "delayedCastExiled", target: (result.effects.at(-1) as Extract<Effect, { type: "exileGraveyardCard" }>).target });
       continue;
