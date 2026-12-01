@@ -76,6 +76,7 @@ describe("Sylvan Library (famille 20)", () => {
     let pick = choosing(g);
     expect(pick.cardChoice!.options).toHaveLength(3);
     expect(pick.cardChoice!.min).toBe(2);
+    expect(pick.cardChoice!.label).toMatch(/^Étape 1\/2/);
     const [a, b] = [pick.cardChoice!.options[1]!, pick.cardChoice!.options[2]!];
     const [da, db] = [data(g, a), data(g, b)];
     // Une carte d'avant ce tour n'est pas proposée.
@@ -83,6 +84,7 @@ describe("Sylvan Library (famille 20)", () => {
     g = act(g, "p1", { type: "chooseCards", cardId: pick.instanceId, cardIds: [a, b] });
     pick = choosing(g);
     expect(pick.cardChoice).toMatchObject({ min: 0, max: 2 });
+    expect(pick.cardChoice!.label).toMatch(/^Étape 2\/2/);
     g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: pick.instanceId, cardIds: [a] }));
     expect(g.stack).toEqual([]);
     expect(g.players.p1!.life).toBe(36);
