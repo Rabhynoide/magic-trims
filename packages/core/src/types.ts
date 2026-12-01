@@ -62,6 +62,8 @@ export interface CastRecord {
   hasX: boolean;
   /** Changelin : un sort de chaque type de créature (« Whenever you cast an Elemental spell »). */
   changeling?: boolean;
+  /** Lancé depuis le cimetière ou l'exil (« Whenever you cast a spell from your graveyard »). */
+  zone?: "graveyard" | "exile";
 }
 
 export interface CardFace {

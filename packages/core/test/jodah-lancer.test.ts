@@ -97,9 +97,9 @@ describe("Déclencheurs « quand vous lancez un sort » filtrés : lecture", () 
     expect(parseTriggerCondition("you cast your first spell during each opponent's turn")).toMatchObject({ nth: 1, opponentsTurn: true });
     expect(parseTriggerCondition("you cast your first spell with {X} in its mana cost each turn")).toMatchObject({ nth: 1, hasX: true });
     // Ce que le moteur ne sait pas lire reste à la main.
-    // Heroic : « a spell that targets ~ » est lu ; viser une autre cible reste à la main.
+    // Heroic : « a spell that targets ~ » ; une autre cible se lit par le filtre d'objets (conditions-sorts.test.ts).
     expect(parseTriggerCondition("you cast a spell that targets ~")).toMatchObject({ on: "cast", targetsSelf: true });
-    expect(parseTriggerCondition("you cast a spell that targets a creature you control")).toBeNull();
+    expect(parseTriggerCondition("you cast a spell that targets a creature you control")).toMatchObject({ on: "cast", targets: { filter: { controller: "you" } } });
     expect(parseTriggerCondition("you cast your first spell")).toBeNull();
   });
 

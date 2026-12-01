@@ -1207,6 +1207,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
     actor.castNames = [...(actor.castNames ?? []), faceData?.name ?? data.name];
     const fromHand = card.zone === "hand";
+    const fromZone = card.zone === "graveyard" || card.zone === "exile" ? card.zone : undefined;
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
     cast.stormCount = stormCount;
     if (fromHand) cast.castFromHand = true;
@@ -1219,6 +1220,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       fromHand,
       hasX: /\{X\}/.test(castCost),
       ...(/^Changeling\b/m.test(faceData?.oracleText ?? data.oracleText) ? { changeling: true } : {}),
+      ...(fromZone ? { zone: fromZone } : {}),
     };
     const history = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };
@@ -3031,6 +3033,8 @@ function flushTriggers(g: GameState): boolean {
     }
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
+    // Voracious Bibliophile : « a spell with one or more targets, draw that many cards » : le nombre de cibles du sort.
+    if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.targets?.any) instance.ability.eventAmount = g.cards[ev.cardId]?.targets?.length ?? 0;
     if (ev.type === "dies" && ev.counters) instance.ability.eventCounters = { ...ev.counters };
     if (ev.type === "countersPut") {
       instance.ability.eventCounters = { [ev.kind]: ev.amount };
