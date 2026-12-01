@@ -99,7 +99,7 @@ export type GameAction =
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
       alternative?: boolean;
       /** Coût alternatif de mot-clé : précipitation (dash), blitz, spectacle, déferlement (surge). */
-      castAlt?: "dash" | "blitz" | "spectacle" | "surge";
+      castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate";
       /** Lancer pour son coût d'évocation : `true` celui de la carte, `"granted"` celui donné par un permanent (Ashling). */
       evoke?: boolean | "granted";
       /** Évocation « Exile a green card from your hand », Force of Vigor (coût alternatif) : la carte de la main exilée. */

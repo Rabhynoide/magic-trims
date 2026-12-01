@@ -20,6 +20,7 @@ import {
   escapeGranted,
   escapeCost,
   keywordAltCost,
+  mutateTarget,
   casualtyPower,
   morphInfo,
   suspendInfo,
@@ -630,7 +631,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty", castAlt?: "dash" | "blitz" | "spectacle" | "surge") => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty", castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate") => async () => {
           let x: number | undefined;
           if (hasX(f.manaCost)) {
             const value = await ui.ask("Valeur de X", "1", "number");
@@ -801,6 +802,12 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!chosen) return;
             targets = chosen;
           }
+          // Mutation : la créature non-Humain (qu'on possède) sur laquelle muter.
+          if (castAlt === "mutate") {
+            const chosen = await ui.chooseTargets(cardName(view, card), id, [mutateTarget()]);
+            if (!chosen) return;
+            targets = chosen;
+          }
           const castAction: GameAction = {
             type: "castSpell",
             cardId: id,
@@ -857,8 +864,8 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
       // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
       if (view.settings.enforceRules) {
-        const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)" } as const;
-        for (const kind of ["dash", "blitz", "spectacle", "surge"] as const) {
+        const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation" } as const;
+        for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate"] as const) {
           const cost = keywordAltCost(data, f.face ?? 0, kind);
           if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
         }

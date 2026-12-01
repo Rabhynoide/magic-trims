@@ -92,6 +92,8 @@ export type TriggerEvent =
   /** Un permanent se transforme (701.28) ; `dayNight` : le jour ou la nuit a changé (726). */
   | { type: "transformed"; cardId: CardInstanceId; controllerId: PlayerId }
   | { type: "dayNightChanged"; to: "day" | "night" }
+  /** Mutation (702.140d) : un sort qui mute a fusionné avec ce permanent. */
+  | { type: "mutated"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
   | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
@@ -232,6 +234,8 @@ export type TriggerCondition =
   | { on: "transformed" }
   /** « Whenever day becomes night or night becomes day ». */
   | { on: "dayNight" }
+  /** « Whenever this creature mutates » (702.140d). */
+  | { on: "mutated" }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
   | { on: "tapped"; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
@@ -649,6 +653,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you discard ~ this way$/i.test(t)) return { on: "madness" };
   if (/^~ transforms(?: into ~)?$/i.test(t)) return { on: "transformed" };
   if (/^day becomes night or night becomes day$/i.test(t)) return { on: "dayNight" };
+  if (/^~ mutates$/i.test(t)) return { on: "mutated" };
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
   if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
@@ -1643,6 +1648,8 @@ export function conditionMatches(
       return c.on === "transformed" && event.cardId === source.instanceId;
     case "dayNightChanged":
       return c.on === "dayNight";
+    case "mutated":
+      return c.on === "mutated" && event.cardId === source.instanceId;
     case "turnedFaceUp":
       return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
     case "tapped": {

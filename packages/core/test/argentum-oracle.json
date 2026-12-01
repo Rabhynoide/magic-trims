@@ -622,6 +622,22 @@
     "keywords": []
   },
   {
+    "name": "Dreamtail Heron",
+    "typeLine": "Creature — Elemental Bird",
+    "oracleText": "Mutate {3}{U} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nFlying\nWhenever this creature mutates, draw a card.",
+    "manaCost": "{4}{U}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "4",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying",
+      "Mutate"
+    ]
+  },
+  {
     "name": "Dregscape Zombie",
     "typeLine": "Creature — Zombie",
     "oracleText": "Unearth {B} ({B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)",
@@ -845,6 +861,23 @@
     ],
     "keywords": [
       "Will of the council"
+    ]
+  },
+  {
+    "name": "Gemrazer",
+    "typeLine": "Creature — Beast",
+    "oracleText": "Mutate {1}{G}{G} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nReach, trample\nWhenever this creature mutates, destroy target artifact or enchantment an opponent controls.",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Reach",
+      "Mutate",
+      "Trample"
     ]
   },
   {

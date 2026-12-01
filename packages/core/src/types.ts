@@ -321,7 +321,12 @@ export interface CardInstance {
   /** Sort lancé pour son coût alternatif (Baleful Mastery). */
   alternative?: boolean;
   /** Lancé pour son coût de précipitation, de blitz, de spectacle ou de déferlement. */
-  castAlt?: "dash" | "blitz" | "spectacle" | "surge";
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate";
+  /**
+   * Mutation (702.140) : les cartes d'un permanent fusionné, de celle du dessus à celle du dessous. `self` : la carte (ou le jeton)
+   * qui était déjà ce permanent ; les autres n'ont plus d'objet à elles tant qu'elles sont fusionnées.
+   */
+  merged?: { cardId: string; faceIndex: number; ownerId: PlayerId; isCommander: boolean; isToken: boolean; self?: boolean }[];
   /** Lancé depuis la main (Approach of the Second Sun). */
   castFromHand?: boolean;
   /**

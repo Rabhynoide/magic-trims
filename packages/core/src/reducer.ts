@@ -7,7 +7,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, casualtyPower, keywordAltCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
@@ -724,7 +724,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     let altCost: string | undefined;
     if (castAlt) {
       if (permission || gyCast || evoke || alternative) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
-      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)" } as const;
+      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation" } as const;
       altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
       // Spectacle (702.137a) : un adversaire a perdu des points de vie ce tour.
@@ -808,6 +808,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const aura = auraSpec?.permanent || auraSpec?.player ? auraSpec : null;
     if (aura && (chosen.length !== 1 || !isLegalTarget(g, aura, chosen[0]!, actor.id, card.instanceId))) {
       throw new ActionError(`Choisis ce que l'aura enchante : un(e) ${aura.label}.`);
+    }
+    // Mutation (702.140a) : le sort vise une créature non-Humain qui a le même propriétaire que lui.
+    const mutating = castAlt === "mutate";
+    if (mutating && (chosen.length !== 1 || !isLegalTarget(g, mutateTarget(), chosen[0]!, card.ownerId, card.instanceId))) {
+      throw new ActionError(`Choisis la créature sur laquelle muter : une ${mutateTarget().label}.`);
     }
     // Évocation : le coût de la carte, ou celui que donne Ashling.
     let evokeCost: EvokeCost | undefined;
@@ -1053,7 +1058,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (!Number.isInteger(chapter) || chapter < 1 || chapter > chapters) throw new ActionError(`Choisis un chapitre entre 1 et ${chapters}.`);
       cast.chapter = chapter;
     }
-    if (aura) cast.targets = [{ ...chosen[0]! }];
+    if (aura || mutating) cast.targets = [{ ...chosen[0]! }];
     if (effects) cast.targets = effects.targets.length > 0 ? chosen.map((t) => ({ ...t })) : [];
     // Aussi pour un permanent : « enters with X +1/+1 counters on it ».
     if (x !== undefined && (effects || xValue > 0)) cast.xValue = xValue;
@@ -1896,6 +1901,14 @@ export function moveCardTo(
           stats: creatureStats(g, card),
         } as const)
       : null;
+  const splitting = from === "battlefield" && to !== "battlefield" && to !== "phasedOut" && card.merged ? card.merged.length : 0;
+  if (splitting) {
+    const self = card.merged!.find((m) => m.self);
+    if (self && card.cardId.startsWith("mut:")) {
+      card.cardId = self.cardId;
+      card.faceIndex = self.faceIndex;
+    }
+  }
 
   if (to === "battlefield" && from !== "battlefield") {
     if (options.copyDataId && g.cardData[options.copyDataId]) {
@@ -2125,6 +2138,7 @@ export function moveCardTo(
     id = renameInstance(g, id);
   }
   insertAt(zoneList(g, card), id, to, position);
+  if (splitting) splitMerged(g, card, to, position);
   // Une carte (pas un jeton) est mise dans un cimetière, de n'importe où (Bloodchief Ascension).
   if (to === "graveyard" && from !== "graveyard") emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: id });
   if (dies) {
@@ -4770,6 +4784,72 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
 
 /** Index du choix « enter as a copy » dans `choices` d'un sort de permanent. */
 const COPY_CHOICE = -1;
+/** Mutation : le propriétaire choisit de mettre la carte au-dessus ou au-dessous (702.140c). */
+const MUTATE_CHOICE = -2;
+
+
+/** Les données d'un permanent fusionné : celles de la carte du dessus, avec les capacités de toutes ses cartes (702.140e). */
+function mergedData(g: GameState, merged: NonNullable<CardInstance["merged"]>): string {
+  const id = `mut:${merged.map((m) => `${m.cardId}@${m.faceIndex}`).join("|")}`;
+  if (g.cardData[id]) return id;
+  const faceOf = (m: (typeof merged)[number]) => {
+    const d = g.cardData[m.cardId]!;
+    const f = d.faces?.[m.faceIndex];
+    return { d, f, text: f?.oracleText ?? d.oracleText };
+  };
+  const top = faceOf(merged[0]!);
+  const base = top.d;
+  g.cardData[id] = {
+    ...base,
+    id,
+    oracleId: id,
+    name: top.f?.name ?? base.name,
+    manaCost: top.f?.manaCost ?? base.manaCost,
+    typeLine: top.f?.typeLine ?? base.typeLine,
+    oracleText: merged.map((m) => faceOf(m).text).filter(Boolean).join("\n"),
+    keywords: [...new Set(merged.flatMap((m) => g.cardData[m.cardId]!.keywords))],
+    ...(top.f?.power !== undefined ? { power: top.f.power, toughness: top.f.toughness } : {}),
+  };
+  delete g.cardData[id]!.faces;
+  return id;
+}
+
+/** Fusionne le sort qui mute avec sa cible (702.140c) : un seul permanent, le même objet que la cible. */
+function mergeOnto(g: GameState, spell: CardInstance, host: CardInstance, onTop: boolean): void {
+  const own: NonNullable<CardInstance["merged"]> = host.merged ?? [{ cardId: host.cardId, faceIndex: host.faceIndex, ownerId: host.ownerId, isCommander: host.isCommander, isToken: host.isToken, self: true }];
+  const added = { cardId: spell.cardId, faceIndex: spell.faceIndex, ownerId: spell.ownerId, isCommander: spell.isCommander, isToken: spell.isToken };
+  const merged = onTop ? [added, ...own] : [...own, added];
+  const name = cardName(g, spell);
+  const hostName = cardName(g, host);
+  removeFromZone(g, spell);
+  delete g.cards[spell.instanceId];
+  host.merged = merged;
+  host.cardId = mergedData(g, merged);
+  host.faceIndex = 0;
+  host.timestamp = nextTimestamp(g);
+  log(g, null, `${name} mute ${onTop ? "au-dessus" : "au-dessous"} de ${hostName} : ${cardName(g, host)} est fait de ${merged.length} cartes.`);
+  emit(g, { type: "mutated", cardId: host.instanceId, controllerId: host.controllerId });
+}
+
+/** Un permanent fusionné quitte le champ de bataille : chacune de ses cartes va dans la même zone (702.140f) ; les jetons cessent d'exister. */
+function splitMerged(g: GameState, card: CardInstance, to: Zone, position: "top" | "bottom" | number): void {
+  const merged = card.merged!;
+  delete card.merged;
+  const self = merged.find((m) => m.self);
+  if (self && card.cardId.startsWith("mut:")) {
+    card.cardId = self.cardId;
+    card.faceIndex = self.faceIndex;
+  }
+  for (const m of merged) {
+    if (m.self || m.isToken || !g.players[m.ownerId]) continue;
+    const c = newInstance(g, m.cardId, m.ownerId, to);
+    c.isCommander = m.isCommander;
+    c.revealedTo = HIDDEN_ORDERED_ZONES.has(to) ? [] : [...g.turnOrder];
+    insertAt(zoneList(g, c), c.instanceId, to, position);
+    log(g, null, `${cardName(g, c)} va ${zoneTo(to)}.`);
+    if (to === "graveyard") emit(g, { type: "toGraveyard", playerId: c.ownerId, cardId: c.instanceId });
+  }
+}
 
 function resolveTop(g: GameState, stackId?: CardInstanceId): void {
   const id = stackId ?? g.stack.at(-1)!;
@@ -4815,6 +4895,20 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       log(g, null, `${name} n'a plus de cible valide : elle va au cimetière.`);
       return;
     }
+    // Mutation (702.140b, c) : cible toujours légale → le propriétaire choisit dessus ou dessous, puis les cartes fusionnent ;
+    // sinon le sort cesse de muter et arrive comme une créature.
+    const mutateOn = card.castAlt === "mutate" && card.targets?.[0]?.kind === "card" ? card.targets[0] : undefined;
+    if (mutateOn && isLegalTarget(g, mutateTarget(), mutateOn, card.ownerId, id)) {
+      const pick = card.choices?.[MUTATE_CHOICE];
+      const host = g.cards[mutateOn.id]!;
+      if (!pick) {
+        card.cardChoice = { index: MUTATE_CHOICE, options: [`${WORD_OPTION}Au-dessus`, `${WORD_OPTION}Au-dessous`], min: 1, max: 1, label: `Mets ${name} au-dessus ou au-dessous de ${cardName(g, host)}`, playerId: card.ownerId };
+        return;
+      }
+      mergeOnto(g, card, host, pick[0] === `${WORD_OPTION}Au-dessus`);
+      return;
+    }
+    if (mutateOn) delete card.targets;
     // « You may have ~ enter as a copy of … » (Clone, Sakashima) : son contrôleur choisit d'abord la créature copiée.
     const asCopy = !card.faceDown && g.settings.enforceRules ? enterAsCopyOf(g.cardData[card.cardId], card.faceIndex) : undefined;
     let copyDataId: string | undefined;

@@ -18,7 +18,7 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {
@@ -101,8 +101,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Madness (?:\{[^}]+\})+$/i.test(line)) return { title: "Folie", status: "auto" };
   if (/^Casualty (?:\d+|X)$/i.test(line)) return { title: "Victime", status: "auto" };
   if (/^Replicate (?:\{[^}]+\})+$/i.test(line)) return { title: "Réplique", status: "auto" };
-  const m0 = /^(Dash|Blitz|Spectacle|Surge) (?:\{[^}]+\})+$/i.exec(line);
-  if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
+  const m0 = /^(Dash|Blitz|Spectacle|Surge|Mutate) (?:\{[^}]+\})+$/i.exec(line);
+  if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement", mutate: "Mutation" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
   if (escapeCost({ oracleText: line } as CardData)) return { title: "Échappée", status: "auto" };
   if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
   if (/^Disguise\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Déguisement", status: "auto" };
@@ -293,7 +293,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
         items.push({ title: keywordHelp.name, text: keywordHelp.help, status: "auto" });
         continue;
       }
-      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape|Dash|Blitz|Spectacle|Surge|Casualty|Replicate)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
+      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape|Dash|Blitz|Spectacle|Surge|Mutate|Casualty|Replicate)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
       if (keywordLine && keywordLine.status !== "manual") {
         items.push({ title: keywordLine.title, text: line, status: keywordLine.status });
         continue;

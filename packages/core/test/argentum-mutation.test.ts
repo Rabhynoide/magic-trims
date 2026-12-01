@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { creatureStats, hasKeyword } from "../src/combat.js";
+import { cardSupport } from "../src/effects.js";
+import type { GameState } from "../src/types.js";
+import { fakeCard, newTestGame } from "./helpers.js";
+import { act, inHand, mana, pending, put, real, refuse, resolveAll, toMain } from "./argentum-helpers.js";
+
+const bear = () => fakeCard("Grizzly Bears", { typeLine: "Creature — Bear", manaCost: "{1}{G}", power: "2", toughness: "2", oracleText: "Vigilance", keywords: ["Vigilance"] });
+const human = () => fakeCard("Village Guard", { typeLine: "Creature — Human Soldier", manaCost: "{1}{W}", power: "2", toughness: "2" });
+
+/** Lance Dreamtail Heron en mutant sur la cible, puis répond au choix dessus / dessous. */
+function mutate(g: GameState, target: string, where: "Au-dessus" | "Au-dessous"): [GameState, string] {
+  let heron: string;
+  [g, heron] = inHand(g, "p1", real("Dreamtail Heron"));
+  g = mana(g, "p1", "UUUU");
+  g = resolveAll(act(g, "p1", { type: "castSpell", cardId: heron, castAlt: "mutate", targets: [{ kind: "card", id: target }] }));
+  expect(pending(g)).toBe(heron);
+  g = act(g, "p1", { type: "chooseCards", cardId: heron, cardIds: [`choix:${where}`] });
+  return [resolveAll(g), heron];
+}
+
+describe("Mutation (lot 8 argentum)", () => {
+  it("les cartes sont gérées", () => {
+    for (const name of ["Dreamtail Heron", "Gemrazer"]) expect(cardSupport(real(name)), name).toEqual({ level: "full", unknown: [] });
+  });
+
+  it("au-dessus : le permanent prend la carte du dessus et garde les capacités du dessous ; « whenever this creature mutates »", () => {
+    let g = toMain(newTestGame(2));
+    let host: string;
+    [g, host] = put(g, "p1", bear());
+    const hand = g.players.p1!.zones.hand.length;
+    let heron: string;
+    [g, heron] = mutate(g, host, "Au-dessus");
+    expect(g.cards[heron]).toBeUndefined();
+    const merged = g.cards[host]!;
+    expect(merged.zone).toBe("battlefield");
+    expect(g.cardData[merged.cardId]!.name).toBe("Dreamtail Heron");
+    expect(creatureStats(g, merged)).toEqual({ power: 3, toughness: 4 });
+    expect(hasKeyword(g, merged, "Flying")).toBe(true);
+    expect(hasKeyword(g, merged, "Vigilance")).toBe(true);
+    // Même objet : pas de mal d'invocation, pas d'arrivée.
+    expect(merged.summoningSick).toBeFalsy();
+    // La carte du sort a quitté la main, puis « draw a card ».
+    expect(g.players.p1!.zones.hand.length).toBe(hand);
+  });
+
+  it("au-dessous : le permanent reste l'Ours, avec le vol en plus ; il quitte le champ de bataille avec ses deux cartes", () => {
+    let g = toMain(newTestGame(2));
+    let host: string;
+    [g, host] = put(g, "p1", bear());
+    [g] = mutate(g, host, "Au-dessous");
+    const merged = g.cards[host]!;
+    expect(g.cardData[merged.cardId]!.name).toBe("Grizzly Bears");
+    expect(creatureStats(g, merged)).toEqual({ power: 2, toughness: 2 });
+    expect(hasKeyword(g, merged, "Flying")).toBe(true);
+    const graveyard = g.players.p1!.zones.graveyard.length;
+    g = act(g, "p1", { type: "moveCard", cardId: host, to: "graveyard", force: true });
+    const names = g.players.p1!.zones.graveyard.slice(0, graveyard + 2).map((id) => g.cardData[g.cards[id]!.cardId]!.name);
+    expect(g.players.p1!.zones.graveyard.length).toBe(graveyard + 2);
+    expect(names).toEqual(expect.arrayContaining(["Grizzly Bears", "Dreamtail Heron"]));
+  });
+
+  it("la cible : une créature non-Humain qu'on possède ; sans cible légale à la résolution, la créature arrive seule", () => {
+    let g = toMain(newTestGame(2));
+    let guard: string, theirs: string, host: string, heron: string;
+    [g, guard] = put(g, "p1", human());
+    [g, theirs] = put(g, "p2", bear());
+    [g, host] = put(g, "p1", bear());
+    [g, heron] = inHand(g, "p1", real("Dreamtail Heron"));
+    g = mana(g, "p1", "UUUU");
+    expect(refuse(g, "p1", { type: "castSpell", cardId: heron, castAlt: "mutate", targets: [{ kind: "card", id: guard }] })).toMatch(/muter/);
+    expect(refuse(g, "p1", { type: "castSpell", cardId: heron, castAlt: "mutate", targets: [{ kind: "card", id: theirs }] })).toMatch(/muter/);
+    g = act(g, "p1", { type: "castSpell", cardId: heron, castAlt: "mutate", targets: [{ kind: "card", id: host }] });
+    g = act(g, "p1", { type: "moveCard", cardId: host, to: "graveyard", force: true });
+    g = resolveAll(g);
+    expect(g.cards[heron]!.zone).toBe("battlefield");
+    expect(g.cards[heron]!.merged).toBeUndefined();
+  });
+});
