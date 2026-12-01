@@ -172,6 +172,16 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         emit(g, { type: "crewed", cardId: self.instanceId, crewIds: ability?.crewIds ?? [], first });
       }
       break;
+    case "craftReturn": {
+      // Fabrication : la carte exilée pour le coût revient transformée sous le contrôle de son propriétaire.
+      const src = ability ? g.cards[ability.sourceId] : undefined;
+      if (!src || src.zone !== "exile") break;
+      const faces = g.cardData[src.cardId]?.faces;
+      if (faces?.length === 2) src.faceIndex = 1;
+      const back = moveCardTo(g, src.instanceId, "battlefield", "top", { controllerId: src.ownerId });
+      log(g, null, `${cardName(g, back)} revient sur le champ de bataille${faces?.length === 2 ? " transformée" : ""}.`);
+      break;
+    }
     case "station":
       if (self?.zone === "battlefield") {
         const n = addCounters(g, self, "charge", ability?.stationPower ?? 0);

@@ -129,3 +129,22 @@ describe("Station (lot 8 argentum)", () => {
     expect(hasKeyword(g, g.cards[ship]!, "First strike")).toBe(true);
   });
 });
+
+describe("Fabrication (lot 8 argentum)", () => {
+  it("Tithing Blade : exile une créature du cimetière, revient transformée", () => {
+    expect(cardSupport(real("Tithing Blade // Consuming Sepulcher"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let blade: string, dead: string, rock: string;
+    [g, blade] = put(g, "p1", real("Tithing Blade // Consuming Sepulcher"));
+    g = resolveAll(g);
+    [g, dead] = put(g, "p1", fakeCard("Grizzly Bears", { typeLine: "Creature — Bear", manaCost: "{1}{G}", power: "2", toughness: "2" }));
+    g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard", force: true });
+    [g, rock] = put(g, "p1", fakeCard("Mind Stone", { typeLine: "Artifact", manaCost: "{2}" }));
+    g = mana(g, "p1", "BBBBB");
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: blade, index: 0, exile: [rock] })).toMatch(/fabriquer/);
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: blade, index: 0, exile: [dead] }));
+    expect(g.cards[dead]!.zone).toBe("exile");
+    expect(g.cards[blade]!.zone).toBe("battlefield");
+    expect(g.cards[blade]!.faceIndex).toBe(1);
+  });
+});

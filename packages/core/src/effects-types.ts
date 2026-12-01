@@ -637,6 +637,8 @@ type EffectBase =
   | { type: "saddled" }
   /** Station : des marqueurs de charge égaux à la force de la créature engagée. */
   | { type: "station" }
+  /** Fabrication (702.167a) : la carte exilée revient sur le champ de bataille transformée. */
+  | { type: "craftReturn" }
   /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
   | { type: "attachEventTo"; target: number }
   /** Hero's Blade : « attach ~ to it » (la créature de l'événement). */

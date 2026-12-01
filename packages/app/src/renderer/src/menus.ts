@@ -426,6 +426,23 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         if (!chosen) return;
         exile = chosen.map((t) => t.id);
       }
+      // Fabrication : les matériaux, parmi mes autres permanents et les cartes de mon cimetière.
+      if (ability.cost.craft) {
+        const need = ability.cost.craft;
+        const me = view.players[view.viewerId]!;
+        const fits = (c: CardView) => {
+          if (c.hidden || !c.instanceId || c.instanceId === id) return false;
+          const d = view.cardData[c.cardId];
+          const typeLine = (c.zone === "battlefield" ? c.layered?.typeLine : undefined) ?? d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+          const [types, subs] = typeLine.split("—");
+          return need.subtype ? new RegExp(`\\b${need.subtype}\\b`).test(subs ?? "") : need.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(types ?? ""));
+        };
+        const options = [...me.zones.battlefield, ...me.zones.graveyard].filter(fits) as VisibleCardView[];
+        const labels = options.map((c) => `${cardName(view, c)} (${c.zone === "battlefield" ? "champ de bataille" : "cimetière"})`);
+        const picked = await ui.chooseModes(`Fabriquer ${name} : ${need.label} à exiler`, labels, need.count, need.exact ? need.count : options.length);
+        if (!picked) return;
+        exile = picked.map((i) => options[i]!.instanceId);
+      }
       // Trading Post : les cartes de la main à défausser, une par une.
       let discard: string[] | undefined;
       if (ability.cost.discardCards) {

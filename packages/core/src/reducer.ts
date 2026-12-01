@@ -5432,6 +5432,20 @@ function activateAbility(
       throw new ActionError(`Il faut exiler ${count} ${count > 1 ? label : graveyardLabel(filter)}.`);
     }
   }
+  // Fabrication (702.167a) : les matériaux, parmi ses autres permanents et les cartes de son cimetière.
+  let materials: CardInstance[] = [];
+  if (cost.craft) {
+    const need = cost.craft;
+    const ids = [...new Set(exileIds)];
+    if (ids.length !== exileIds.length || ids.length < need.count || (need.exact && ids.length !== need.count)) throw new ActionError(`Fabrication : choisis ${need.label} à exiler.`);
+    materials = ids.map((id) => getCard(g, id));
+    for (const c of materials) {
+      const where = c.zone === "battlefield" ? c.controllerId === actor.id : c.zone === "graveyard" && c.ownerId === actor.id;
+      const typeLine = c.zone === "battlefield" ? currentTypeLine(g, c) : (g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "");
+      const fits = need.subtype ? new RegExp(`\\b${need.subtype}\\b`).test(typeLine.split("—")[1] ?? "") : need.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine.split("—")[0]!));
+      if (c.instanceId === card.instanceId || !where || c.faceDown || !fits) throw new ActionError(`${cardName(g, c)} ne peut pas servir à fabriquer ${name} (${need.label}).`);
+    }
+  }
   // Trading Post : les cartes de la main à défausser pour le coût.
   let toDiscard: CardInstance[] = [];
   if (cost.discardCards) {
@@ -5603,6 +5617,11 @@ function activateAbility(
     const names = toExile.map((c) => cardName(g, c));
     for (const c of toExile) moveCardTo(g, c.instanceId, "exile", "top");
     costParts.push(`en exilant ${names.join(" et ")} de son cimetière`);
+  }
+  if (materials.length > 0) {
+    const names = materials.map((c) => cardName(g, c));
+    for (const c of materials) moveCardTo(g, c.instanceId, "exile", "top");
+    costParts.push(`en exilant ${names.join(", ")} (fabrication)`);
   }
   if (cost.exileSelf) {
     const fromGraveyard = card.zone === "graveyard";
