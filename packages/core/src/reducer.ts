@@ -2392,6 +2392,11 @@ export function moveCardTo(
   if (splitting) splitMerged(g, card, to, position);
   // Une carte (pas un jeton) est mise dans un cimetière, de n'importe où (Bloodchief Ascension).
   if (to === "graveyard" && from !== "graveyard") emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: id });
+  // Une carte quitte un cimetière (Desecrated Tomb) : ses types au cimetière (603.10a).
+  if (from === "graveyard" && to !== "graveyard") {
+    const data = g.cardData[card.cardId];
+    emit(g, { type: "leftGraveyard", playerId: card.ownerId, cardId: id, typeLine: data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "" });
+  }
   if (dies) {
     g.creatureDiedTurn = g.turn.number;
     emit(g, dies);
@@ -2963,7 +2968,7 @@ function flushTriggers(g: GameState): boolean {
             return;
           }
         }
-        const once = trigger.oncePerTurn || ((trigger.condition.on === "dies" || trigger.condition.on === "enters") && trigger.condition.batched);
+        const once = trigger.oncePerTurn || ((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard") && trigger.condition.batched);
         if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
         if (trigger.oncePerTurn) {
           const live = g.cards[card.instanceId];
