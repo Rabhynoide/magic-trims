@@ -12,7 +12,20 @@ import { areTeammates } from "./modes.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
+import type { CopyExcept, PermanentFilter } from "./effects-types.js";
 import type { CardData, CardInstance, DamagePrevention, GameState, PlayerId } from "./types.js";
+
+/**
+ * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
+ * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
+ */
+const filterHooks: { parseExcept?: (text: string) => CopyExcept | null; parse?: (text: string) => PermanentFilter | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean } = {};
+export function installFilterHooks(hooks: typeof filterHooks): void {
+  Object.assign(filterHooks, hooks);
+}
+const parseCopyExceptHook = (text: string): CopyExcept | null => filterHooks.parseExcept?.(text) ?? null;
+const parsePermanentFilter = (text: string): PermanentFilter | null => filterHooks.parse?.(text) ?? null;
+const matchesPermanent = (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId): boolean => filterHooks.match?.(g, card, filter, controllerId) ?? false;
 
 export type StaticAbility =
   /** Ascension (702.131b) : dix permanents ou plus → bénédiction de la cité (vérifiée avec les actions d'état). */
@@ -92,6 +105,8 @@ export type StaticAbility =
    * `amount` négatif : le sort coûte plus.
    */
   | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition }
+  /** Strive (Hour of Need, Launch the Fleet) : « ~ costs {2}{R} more to cast for each target beyond the first » (mana ajouté au coût, une fois par cible au-delà de la première). */
+  | { kind: "striveCost"; cost: string }
   /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
   /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
   | { kind: "choosePlayers"; count: number }
@@ -212,7 +227,14 @@ export type StaticAbility =
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
   /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
-  | { kind: "preventDamage"; combat?: boolean; toSelf?: boolean; bySelf?: boolean }
+  | { kind: "preventDamage"; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean }
+  /**
+   * Crystal Barricade, Emmara Tandris, Iroas, The Wanderer, Blessed Sanctuary : « Prevent all noncombat damage that would be dealt to other creatures you control »,
+   * « … to creature tokens you control », « … to attacking creatures you control », « … to you and other permanents you control ».
+   */
+  | { kind: "preventDamageGroup"; filter: PermanentFilter; you?: boolean; others?: boolean; combat?: boolean; noncombat?: boolean }
+  /** Defang, Sandskin : « Prevent all combat damage that would be dealt to and dealt by enchanted creature » (`to` : reçues, `by` : infligées). */
+  | { kind: "preventDamageAttached"; to?: boolean; by?: boolean; combat?: boolean }
   /** Questing Beast : « Combat damage that would be dealt by creatures you control can't be prevented. » (615.12) */
   | { kind: "combatDamageUnpreventable" }
   /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
@@ -259,7 +281,11 @@ export type StaticAbility =
    * `yours` : « another creature you control » ; `keepOthers` : « except it has ~'s other abilities ».
    */
   /** `opponents` : une créature d'un adversaire (Imposter Mech) ; `vehicleCrew` : « except it's a Vehicle artifact with crew 3 and it loses all other card types ». */
-  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number }
+  /**
+   * `filter` : ce qui peut être copié (Phyrexian Metamorph : « any artifact or creature on the battlefield », Copy Artifact, Vesuva), évalué pour le contrôleur de la source ;
+   * `except` : « except it's a Pirate in addition to its other types and it has "…" » ; `tapped` : « enter tapped as a copy » (Vesuva).
+   */
+  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean }
   /**
    * Effet continu des couches 4 à 7b sur un groupe de permanents (613.1d, 613.4b) :
    * « Lands you control are every basic land type in addition to their other types » (Dryad of the Ilysian Grove),
@@ -344,12 +370,16 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed"; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn"; min?: number; max?: number }
   | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
-  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" };
+  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" }
+  /** « a creature died this turn » (Purple Worm, Diregraf Rebirth) : une créature est morte pendant le tour en cours. */
+  | { kind: "creatureDied" }
+  /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
+  | { kind: "targets"; filter: PermanentFilter };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -801,6 +831,21 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^prevent all combat damage that would be dealt to and dealt by ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true, bySelf: true };
   if (/^prevent all combat damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true };
   if (/^prevent all damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", toSelf: true };
+  if ((m = /^prevent all (combat |noncombat )?damage that would be dealt to ~ by creatures$/i.exec(l))) {
+    return { kind: "preventDamage", toSelf: true, fromCreatures: true, ...(m[1]?.startsWith("combat") ? { combat: true } : {}), ...(m[1]?.startsWith("noncombat") ? { noncombat: true } : {}) };
+  }
+  if ((m = /^prevent all noncombat damage that would be dealt to ~$/i.exec(l))) return { kind: "preventDamage", toSelf: true, noncombat: true };
+  if ((m = /^prevent all (combat )?damage that would be dealt (to and dealt by|to|by) (?:enchanted|equipped) (?:creature|land|permanent|artifact)$/i.exec(l))) {
+    return { kind: "preventDamageAttached", ...(m[2] !== "by" ? { to: true } : {}), ...(m[2] !== "to" ? { by: true } : {}), ...(m[1] ? { combat: true } : {}) };
+  }
+  if ((m = /^prevent all (combat |noncombat )?damage that would be dealt to (you and )?(other )?(.+? you control)$/i.exec(l)) && (m[2] || /^(?:creature|attacking|[A-Za-z]+ token|artifact|permanent|[A-Z])/.test(m[4]!))) {
+    // Emmara Tandris : « creature tokens you control » (un jeton, pas une carte).
+    const tokens = /^(.+?) tokens (you control)$/i.exec(m[4]!);
+    const filter = tokens ? (parsePermanentFilter(`${tokens[1]!.replace(/^creature$/i, "creatures")} ${tokens[2]!}`) ? { ...parsePermanentFilter(`${tokens[1]!.replace(/^creature$/i, "creatures")} ${tokens[2]!}`)!, token: true } : null) : parsePermanentFilter(m[4]!);
+    if (filter) {
+      return { kind: "preventDamageGroup", filter, ...(m[2] ? { you: true } : {}), ...(m[3] ? { others: true } : {}), ...(m[1]?.startsWith("combat") ? { combat: true } : {}), ...(m[1]?.startsWith("noncombat") ? { noncombat: true } : {}) };
+    }
+  }
   if (/^combat damage that would be dealt by creatures you control can't be prevented$/i.test(l)) return { kind: "combatDamageUnpreventable" };
   if ((m = /^if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus (\d+) to that permanent or player instead$/i.exec(l))) {
     return { kind: "spellDamageBonus", amount: parseInt(m[1]!, 10) };
@@ -838,6 +883,24 @@ export function parseStaticLine(line: string): StaticAbility | null {
       ...(/opponent/i.test(m[1]!) ? { opponents: true } : {}),
       ...(m[3] ? { vehicleCrew: parseInt(m[3], 10) } : {}),
     };
+  }
+  // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)(?:, except (.+))?$/i.exec(l))) {
+    const base = /^equipment$/i.test(m[3]!) ? { types: ["artifact"], notTypes: [], subtype: "Equipment" } : parsePermanentFilter(m[3]!);
+    const except = m[5] ? parseCopyExceptHook(m[5]) : undefined;
+    if (base && base.types.length > 0 && except !== null) {
+      const yours = /you control/i.test(m[4]!);
+      const opponents = /opponent/i.test(m[4]!);
+      return {
+        kind: "enterAsCopy",
+        yours,
+        keepOthers: false,
+        ...(opponents ? { opponents: true } : {}),
+        filter: { ...base, ...(yours ? { controller: "you" as const } : opponents ? { controller: "notYou" as const } : {}) },
+        ...(except ? { except } : {}),
+        ...(m[1] ? { tapped: true } : {}),
+      };
+    }
   }
   if (/^skip your draw step$/i.test(l)) return { kind: "skipDraw" };
   if (/^creatures you control can't attack$/i.test(l)) return { kind: "creaturesCantAttack" };
@@ -948,6 +1011,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const when = parseStaticCondition(cond);
     return when ? { kind: "selfCost", amount: parseInt(n, 10) * (dir.toLowerCase() === "more" ? -1 : 1), when } : null;
   }
+  if ((m = /^~ costs ((?:\{[^}]+\})+) more to cast for each target beyond the first$/i.exec(l))) return { kind: "striveCost", cost: m[1]! };
   if ((m = /^(?:~|this spell) costs \{X\} less to cast, where X is (.+)$/i.exec(l))) {
     const x = parseXValue(m[1]!);
     return x ? { kind: "selfCost", amount: 1, x } : null;
@@ -1284,6 +1348,14 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
+  if (/^an? creature died this turn$/i.test(t)) return { kind: "creatureDied" };
+  // Sanguine Indulgence : « you've gained 3 or more life this turn ».
+  if ((m = /^you(?:'ve| have) gained (\w+) or more life this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: numberOf(m[1]!)! };
+  // Fate of the Sun-Cryst : « it targets a tapped creature » (les cibles choisies en lançant le sort).
+  if ((m = /^it targets an? (.+)$/i.exec(t))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) return { kind: "targets", filter };
+  }
   if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
   if (/^you(?:'ve| have) completed a dungeon$/i.test(t)) return { kind: "designation", which: "completedDungeon" };
   if (/^you have the initiative$/i.test(t)) return { kind: "designation", which: "initiative" };
@@ -1372,8 +1444,8 @@ export function isRingBearer(g: GameState, card: CardInstance): boolean {
 }
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
-export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "targets" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "count":
       return within(countValue(g, cond.count, source));
@@ -1383,11 +1455,16 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "castThisTurn") return p.spellsCast?.turn === g.turn.number ? p.spellsCast.count : 0;
         if (cond.stat === "drawnThisTurn") return p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
         if (cond.stat === "speed") return p.speed ?? 0;
+        if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
       if (cond.whose === "you") return within(value(source.controllerId));
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && within(value(id)));
     }
+    case "creatureDied":
+      return g.creatureDiedTurn === g.turn.number;
+    case "targets":
+      return !!castTargets?.some((t) => t.kind === "card" && !!g.cards[t.id] && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId));
     case "selfCounters":
       return within(source.counters[cond.counter] ?? 0);
     case "designation":
@@ -1911,12 +1988,18 @@ export function isChangeling(g: GameState, card: CardInstance): boolean {
  * Ce que le sort lui-même change à son coût (The Great Henge, Blasphemous Act) : positif, il coûte moins.
  * `card` : la carte lancée, vue comme si elle était contrôlée par `playerId`.
  */
-export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number): number {
+/** Strive : le mana ajouté au coût pour chaque cible au-delà de la première (« {2}{R}{2}{R} » pour trois cibles). */
+export function striveExtraCost(g: GameState, card: CardInstance, faceIndex: number, targetCount: number): string {
+  const s = staticsOfData(g.cardData[card.cardId], faceIndex).find((x) => x.kind === "striveCost");
+  return s?.kind === "striveCost" ? s.cost.repeat(Math.max(0, targetCount - 1)) : "";
+}
+
+export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number, castTargets?: { kind: "card" | "player"; id: string }[]): number {
   const source = { ...card, controllerId: playerId };
   let total = 0;
   for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
     if (s.kind !== "selfCost") continue;
-    if (s.when && !staticConditionHolds(g, s.when, source)) continue;
+    if (s.when && !staticConditionHolds(g, s.when, source, castTargets)) continue;
     total += s.amount * (s.per ? countValue(g, s.per, source) : s.x ? countValue(g, s.x, source) : 1);
   }
   return total;
@@ -2103,20 +2186,41 @@ export interface DamageSource {
   sourceId?: string;
 }
 
+/** Les blessures viennent-elles d'une créature (permanent ou capacité d'une créature) ? */
+function isCreatureSource(g: GameState, source: DamageSource): boolean {
+  const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+  const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+  return !!perm && !source.spell && /\bCreature\b/.test(typeLineOf(g, perm));
+}
+
 /** Une prévention jusqu'à la fin du tour s'applique-t-elle à ces blessures (615) ? Toutes ses conditions doivent tenir. */
 function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }): boolean {
+  if (p.remaining !== undefined && p.remaining <= 0) return false;
   if (p.combat && !source.combat) return false;
-  if (p.toPlayers || p.planeswalkersOf) {
-    const toPlayer = target.player !== undefined && !!p.toPlayers?.includes(target.player);
-    const toWalker = !!target.card && !!p.planeswalkersOf && target.card.controllerId === p.planeswalkersOf && /\bPlaneswalker\b/.test(typeLineOf(g, target.card));
-    if (!toPlayer && !toWalker) return false;
+  if (p.noncombat && source.combat) return false;
+  // Les destinataires : une seule clause suffit ; sans clause, toutes les blessures.
+  if (p.toPlayers || p.planeswalkersOf || p.toAllPlayers || p.toCreatures || p.toCardIds) {
+    let ok = false;
+    if (target.player !== undefined) ok = !!p.toAllPlayers || !!p.toPlayers?.includes(target.player);
+    const tc = target.card;
+    if (tc) {
+      ok =
+        !!p.toCardIds?.includes(tc.instanceId) ||
+        (!!p.planeswalkersOf && tc.controllerId === p.planeswalkersOf && /\bPlaneswalker\b/.test(typeLineOf(g, tc))) ||
+        (!!p.toCreatures && matchesPermanent(g, tc, p.toCreatures, p.controllerId));
+    }
+    if (!ok) return false;
   }
-  if (p.byCreatures) {
+  if (p.byCreatures || p.byCardIds) {
     const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
     const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
-    if (!perm || source.spell || !/\bCreature\b/.test(typeLineOf(g, perm))) return false;
-    if (p.byCreatures.notType && hasCreatureType(g, perm, p.byCreatures.notType)) return false;
-    if (p.byCreatures.opponentsOf && (perm.controllerId === p.byCreatures.opponentsOf || areTeammates(g, perm.controllerId, p.byCreatures.opponentsOf))) return false;
+    if (p.byCardIds && (!perm || source.spell || !p.byCardIds.includes(perm.instanceId))) return false;
+    if (p.byCreatures) {
+      if (!perm || source.spell || !/\bCreature\b/.test(typeLineOf(g, perm))) return false;
+      if (p.byCreatures.notType && hasCreatureType(g, perm, p.byCreatures.notType)) return false;
+      if (p.byCreatures.opponentsOf && (perm.controllerId === p.byCreatures.opponentsOf || areTeammates(g, perm.controllerId, p.byCreatures.opponentsOf))) return false;
+      if (p.byCreatures.filter && !matchesPermanent(g, perm, p.byCreatures.filter, p.controllerId)) return false;
+    }
   }
   return true;
 }
@@ -2172,7 +2276,13 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   }
   // Préventions jusqu'à la fin du tour (615) : sorts et capacités résolus (Darkness, Take the Bait…).
   (g.damagePreventions ?? []).forEach((p, i) => {
-    if (preventionApplies(g, p, source, target)) prevent(`prevention:${i}`, `${p.sourceName} : prévient les blessures`, () => 0);
+    if (!preventionApplies(g, p, source, target)) return;
+    // « Prevent the next N damage » : prévient au plus ce qu'il en reste ; l'effet s'épuise (615.12 : rien n'est consommé si les blessures ne peuvent pas être prévenues).
+    if (p.remaining !== undefined) {
+      prevent(`prevention:${i}`, `${p.sourceName} : prévient jusqu'à ${p.remaining} blessures`, (n) => Math.max(0, n - p.remaining!), (before) => {
+        if (!unpreventable) p.remaining = Math.max(0, p.remaining! - before);
+      });
+    } else prevent(`prevention:${i}`, `${p.sourceName} : prévient les blessures`, () => 0);
   });
   // Préventions imprimées sur la source ou sur le destinataire (Guard Gomazoa, Fog Bank, Sevinne).
   const sourcePermanent = (() => {
@@ -2181,13 +2291,33 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   })();
   if (target.card) {
     staticsOf(g, target.card).forEach((s, i) => {
-      if (s.kind === "preventDamage" && s.toSelf && (!s.combat || source.combat)) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0);
+      if (s.kind === "preventDamage" && s.toSelf && (!s.combat || source.combat) && (!s.noncombat || !source.combat) && (!s.fromCreatures || isCreatureSource(g, source))) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0);
     });
   }
   if (sourcePermanent && sourcePermanent.zone === "battlefield" && !source.spell) {
     staticsOf(g, sourcePermanent).forEach((s, i) => {
       if (s.kind === "preventDamage" && s.bySelf && (!s.combat || source.combat)) prevent(`preventDamageBy:${sourcePermanent.instanceId}:${i}`, `${nm(g, sourcePermanent)} : prévient les blessures qu'elle inflige`, () => 0);
     });
+  }
+  // Statiques de groupe (Crystal Barricade, Iroas…) : toute source qui en a une sur le champ de bataille.
+  for (const c of battlefield(g)) {
+    staticsOf(g, c).forEach((s, i) => {
+      if (s.kind !== "preventDamageGroup" || (s.combat && !source.combat) || (s.noncombat && source.combat)) return;
+      const hit =
+        target.player !== undefined
+          ? !!s.you && target.player === c.controllerId
+          : !!target.card && !(s.others && target.card.instanceId === c.instanceId) && matchesPermanent(g, target.card, s.filter, c.controllerId);
+      if (hit) prevent(`preventDamageGroup:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);
+    });
+    // Aura ou équipement : les blessures reçues ou infligées par la créature enchantée ou équipée.
+    if (c.attachedTo && (c.attachedTo === target.card?.instanceId || c.attachedTo === sourcePermanent?.instanceId)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind !== "preventDamageAttached" || (s.combat && !source.combat)) return;
+        if ((s.to && c.attachedTo === target.card?.instanceId) || (s.by && !source.spell && c.attachedTo === sourcePermanent?.instanceId)) {
+          prevent(`preventDamageAttached:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);
+        }
+      });
+    }
   }
   if (target.player) {
     const owner = g.players[target.player]!;

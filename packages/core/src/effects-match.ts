@@ -1,10 +1,11 @@
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
-import { CARD_TYPES } from "./effects-filters.js";
+import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
+import { parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type PermanentFilter, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
-import { cardTypeLine, grantedTo, isCreatureSubtype, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, grantedTo, installFilterHooks, isCreatureSubtype, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 
@@ -349,3 +350,5 @@ export function resolveAmount(
   if (a === "-event") return -eventAmount;
   return a;
 }
+
+installFilterHooks({ parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept });

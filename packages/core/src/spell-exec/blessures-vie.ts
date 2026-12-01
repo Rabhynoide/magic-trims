@@ -1,10 +1,10 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
-import type { Effect } from "../effects.js";
+import type { Effect, Target } from "../effects.js";
 import { lifeSharers } from "../modes.js";
 import { WORD_OPTION, cardName, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
-import type { CardInstance } from "../types.js";
+import type { CardInstance, DamagePrevention } from "../types.js";
 
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
@@ -12,15 +12,52 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
   switch (effect.type) {
     case "preventDamage": {
       // 615 : une prévention jusqu'à la fin du tour, appliquée par `modifyDamage`.
-      (g.damagePreventions ??= []).push({
+      const selfId = ability?.sourceId ?? source.instanceId;
+      const dest = (t: number | undefined): Target | undefined => (t !== undefined && legal[t] ? targets[t] : undefined);
+      // Une cible demandée mais devenue illégale : rien n'est prévenu pour elle.
+      if ((effect.to?.target !== undefined && !dest(effect.to.target)) || (effect.by?.target !== undefined && !dest(effect.by.target))) break;
+      const base = (): DamagePrevention => ({
         sourceName,
         controllerId: caster.id,
         ...(effect.combat ? { combat: true } : {}),
-        ...(effect.to ? { toPlayers: [caster.id] } : {}),
-        ...(effect.to === "youAndPlaneswalkers" ? { planeswalkersOf: caster.id } : {}),
-        ...(effect.byCreatures ? { byCreatures: { ...(effect.byCreatures.notType ? { notType: effect.byCreatures.notType } : {}), ...(effect.byCreatures.opponents ? { opponentsOf: caster.id } : {}) } } : {}),
+        ...(effect.noncombat ? { noncombat: true } : {}),
+        ...(effect.next !== undefined ? { remaining: effect.next } : {}),
       });
-      log(g, null, `${sourceName} : les blessures${effect.combat ? " de combat" : ""} concernées sont prévenues jusqu'à la fin du tour.`);
+      const withTo = (p: DamagePrevention) => {
+        const to = effect.to;
+        if (!to) return;
+        if (to.you) p.toPlayers = [caster.id];
+        if (to.planeswalkers) p.planeswalkersOf = caster.id;
+        if (to.players) p.toAllPlayers = true;
+        if (to.creatures) p.toCreatures = to.creatures;
+        if (to.self) p.toCardIds = [...(p.toCardIds ?? []), selfId];
+        const t = dest(to.target);
+        if (t?.kind === "player") p.toPlayers = [...(p.toPlayers ?? []), t.id];
+        else if (t) p.toCardIds = [...(p.toCardIds ?? []), t.id];
+      };
+      const withBy = (p: DamagePrevention) => {
+        const by = effect.by;
+        if (!by) return;
+        if (by.creatures) p.byCreatures = { ...(by.creatures.notType ? { notType: by.creatures.notType } : {}), ...(by.creatures.opponents ? { opponentsOf: caster.id } : {}), ...(by.creatures.filter ? { filter: by.creatures.filter } : {}) };
+        if (by.self) p.byCardIds = [selfId];
+        const t = dest(by.target);
+        if (t?.kind === "card") p.byCardIds = [...(p.byCardIds ?? []), t.id];
+      };
+      const list = g.damagePreventions ?? (g.damagePreventions = []);
+      if (effect.both) {
+        // « to and dealt by » : deux préventions, l'une sur les blessures reçues, l'autre sur les blessures infligées.
+        const a = base();
+        withTo(a);
+        const b = base();
+        withBy(b);
+        list.push(a, b);
+      } else {
+        const p = base();
+        withTo(p);
+        withBy(p);
+        list.push(p);
+      }
+      log(g, null, `${sourceName} : ${effect.next !== undefined ? `les ${effect.next} prochaine${effect.next > 1 ? "s" : ""} blessure${effect.next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${effect.next !== undefined && effect.next > 1 ? "s" : ""} ${effect.next !== undefined ? "seront prévenues" : "sont prévenues"} jusqu'à la fin du tour.`);
       break;
     }
     case "damage":
@@ -34,6 +71,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (victim?.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
       } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
       break;
+    case "damageControllerOf": {
+      const t = targets[effect.target];
+      const victim = t?.kind === "card" ? g.cards[t.id]?.controllerId : t?.kind === "player" ? t.id : undefined;
+      if (victim && !g.players[victim]?.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: victim }, amountOf(effect.amount), damageFrom);
+      break;
+    }
     case "damageGroup": {
       // Les blessures sont infligées en même temps (120.2) : on liste d'abord toutes les victimes, puis on inflige.
       const n = amountOf(effect.amount);

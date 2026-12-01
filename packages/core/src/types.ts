@@ -7,7 +7,7 @@
 
 import type { GameAction } from "./actions.js";
 import type { CombatState } from "./combat.js";
-import type { SpellEffects, Target } from "./effects.js";
+import type { PermanentFilter, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
 import type { ManaPool, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
@@ -576,6 +576,8 @@ export interface PlayerState {
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
   /** Surveillances faites ce tour (Whispering Snitch : « for the first time each turn »). */
   surveilsThisTurn?: { turn: number; count: number };
+  /** Points de vie gagnés ce tour (Sanguine Indulgence : « if you've gained 3 or more life this turn »). */
+  lifeGainedThisTurn?: { turn: number; amount: number };
   /** Sorts lancés ce tour (Moderation…). */
   spellsCast?: { turn: number; count: number };
   /** Dernier tour pendant lequel un permanent de ce joueur a quitté le champ de bataille (révolte, règle 207.2). */
@@ -625,11 +627,24 @@ export interface DamagePrevention {
   controllerId: PlayerId;
   /** Seulement les blessures de combat. */
   combat?: boolean;
-  /** Les blessures subies par ces joueurs, et par les planeswalkers que contrôle `planeswalkersOf`. */
+  /** Seulement les blessures qui ne sont pas de combat (« Prevent all noncombat damage… »). */
+  noncombat?: boolean;
+  /** « Prevent the next N damage » : il reste ce nombre de blessures à prévenir (la prévention s'épuise ensuite). */
+  remaining?: number;
+  /**
+   * Les destinataires : les blessures subies par ces joueurs, par les planeswalkers que contrôle `planeswalkersOf`, par tous les joueurs,
+   * par les créatures qui correspondent au filtre (évalué au moment des blessures, relativement à `controllerId`), ou par ces cartes précises
+   * (la cible, la source). Plusieurs clauses : une seule suffit. Aucune : toutes les blessures.
+   */
   toPlayers?: PlayerId[];
   planeswalkersOf?: PlayerId;
-  /** Les blessures infligées par des créatures : sauf d'un sous-type (« non-Spider »), seulement celles des adversaires de ce joueur. */
-  byCreatures?: { notType?: string; opponentsOf?: PlayerId };
+  toAllPlayers?: boolean;
+  toCreatures?: PermanentFilter;
+  toCardIds?: string[];
+  /** Les blessures infligées par des créatures : sauf d'un sous-type (« non-Spider »), seulement celles des adversaires de ce joueur, ou qui correspondent à un filtre (« nongreen creatures »). */
+  byCreatures?: { notType?: string; opponentsOf?: PlayerId; filter?: PermanentFilter };
+  /** Les blessures infligées par ces permanents précis (« target attacking creature would deal »). */
+  byCardIds?: string[];
 }
 
 /** Une action retardée (603.7) : à la prochaine étape de fin voulue, `action` s'applique aux objets `cardIds`. */

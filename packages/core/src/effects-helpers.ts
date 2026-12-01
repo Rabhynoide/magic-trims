@@ -1,7 +1,7 @@
 /** Petits lecteurs partagés : jetons, copies, surcharge, escalade. */
 import { counterKey } from "./counters.js";
-import { COLORS, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
-import type { CopyExcept, PermanentFilter, SpellEffects, TargetSpec, TokenSpec } from "./effects-types.js";
+import { COLORS, amount, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
+import type { AdditionalCost, CopyExcept, PermanentFilter, SpellEffects, TargetSpec, TokenSpec } from "./effects-types.js";
 
 /** Clé du marqueur nommé dans un texte Oracle (voir counters.ts) ; garde son ancien nom pour les lecteurs de motifs. */
 export const counterKind = counterKey;
@@ -101,6 +101,11 @@ export function parseCopyExcept(text: string): CopyExcept | null {
       out.noManaCost = true;
     } else if (/^it (?:has|gains) haste$/i.test(part)) {
       out.haste = true;
+    } else if ((m = /^it has "(.+)"$/i.exec(part))) {
+      // Mercurial Pretender : une capacité entre guillemets, ajoutée au texte de la copie.
+      (out.abilities ??= []).push(m[1]!.replace(/\.?$/, "."));
+    } else if ((m = /^it (?:has|gains) ((?:haste|changeling|dethrone|myriad|defender|shadow|wither|infect|intimidate|fear|flash)(?:(?:, | and |, and )(?:changeling|dethrone|myriad|defender|shadow|wither|infect|intimidate|fear|flash|haste))*)$/i.exec(part))) {
+      out.keywords = [...(out.keywords ?? []), ...m[1]!.toLowerCase().split(/, and |, | and /)];
     } else if ((m = /^it's (\d+)\/(\d+)$/i.exec(part))) {
       out.power = m[1]!;
       out.toughness = m[2]!;
@@ -154,4 +159,46 @@ export function parseEscalate(line: string): NonNullable<SpellEffects["escalate"
   const tap = /^tap an untapped (.+)$/i.exec(m[1]!);
   const filter = tap && parsePermanentFilter(tap[1]!);
   return filter ? { tap: { ...filter, controller: "you" } } : null;
+}
+
+/** Le coût supplémentaire lu (« exile a creature card from your graveyard », « sacrifice a creature or pay {2} ») ; `null` si non compris. */
+export function parseAdditionalCost(text: string): AdditionalCost | null {
+  let body = text.trim();
+  let orMana: string | undefined;
+  let mm: RegExpExecArray | null;
+  if ((mm = /^(.+?) or pay ((?:\{[^}]+\})+)$/i.exec(body))) {
+    body = mm[1]!;
+    orMana = mm[2]!;
+  } else if ((mm = /^pay ((?:\{[^}]+\})+) or (.+)$/i.exec(body))) {
+    // Annihilating Glare : « pay {B} or sacrifice an artifact or creature » : même choix, écrit à l'envers.
+    body = mm[2]!;
+    orMana = mm[1]!;
+  }
+  const withMana = <T extends AdditionalCost>(c: T): T => (orMana ? { ...c, orMana } : c);
+  const count = (w: string): number | null => (/^(a|an|one)$/i.test(w) ? 1 : typeof amount(w) === "number" ? (amount(w) as number) : null);
+  const singular = (t: string) => t.replace(/s$/i, "");
+  if ((mm = /^exile (a|an|one|two|three|four|five|\d+) (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?cards? from your graveyard$/i.exec(body)) && count(mm[1]!)) {
+    return withMana({ kind: "exileGraveyard", count: count(mm[1]!)!, ...(mm[2] ? { types: [mm[2].toLowerCase()] } : {}) });
+  }
+  if ((mm = /^exile (two|three|four|five|\d+) cards from your graveyard$/i.exec(body)) && count(mm[1]!)) return withMana({ kind: "exileGraveyard", count: count(mm[1]!)! });
+  if ((mm = /^discard (a|an|one|two|three|\d+) (land )?cards?( at random)?$/i.exec(body)) && count(mm[1]!)) {
+    const n = count(mm[1]!)!;
+    // « discard a card » seul reste lu par `discardCost` (plus haut).
+    if (!(n === 1 && !mm[2] && !mm[3] && !orMana)) return withMana({ kind: "discard", count: n, ...(mm[3] ? { random: true } : {}), ...(mm[2] ? { land: true } : {}) });
+  }
+  if ((mm = /^return (?:a|an) (.+?) you control to its owner's hand$/i.exec(body)) && parsePermanentFilter(mm[1]!)) {
+    return withMana({ kind: "bounce", filter: { ...parsePermanentFilter(mm[1]!)!, controller: "you" } });
+  }
+  if ((mm = /^sacrifice (a|an|one|two|three|\d+) (.+)$/i.exec(body)) && count(mm[1]!)) {
+    const n = count(mm[1]!)!;
+    const filter = parsePermanentFilter(n > 1 ? mm[2]! : singular(mm[2]!).replace(/^(\w+) or (\w+)$/, "$1 or $2")) ?? (n > 1 ? parsePermanentFilter(singular(mm[2]!)) : null);
+    if (filter) return withMana({ kind: "sacrificeMany", count: n, filter: { ...filter, controller: "you" } });
+  }
+  if ((mm = /^tap (a|an|one|two|three|\d+) untapped (.+?) you control$/i.exec(body)) && count(mm[1]!)) {
+    const filter = parsePermanentFilter(mm[2]!);
+    if (filter) return withMana({ kind: "tapMany", count: count(mm[1]!)!, filter: { ...filter, controller: "you", state: "untapped" } });
+  }
+  if ((mm = /^pay (\d+) life$/i.exec(body))) return withMana({ kind: "payLife", amount: parseInt(mm[1]!, 10) });
+  if ((mm = /^reveal an? ([A-Za-z]+) card from your hand$/i.exec(body))) return withMana({ kind: "reveal", subtype: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() });
+  return null;
 }

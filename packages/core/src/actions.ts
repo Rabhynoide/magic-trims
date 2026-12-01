@@ -132,6 +132,8 @@ export type GameAction =
       assist?: { playerId: PlayerId; amount: number };
       /** « You may cast this card from your graveyard by discarding a card in addition to paying its other costs » (Dragon Man) : la carte de la main défaussée. */
       discardCost?: CardInstanceId;
+      /** Coûts supplémentaires (`additionalCosts` du sort), dans l'ordre : les cartes choisies pour chacun, ou `mana` pour payer « or pay {N} » à la place. */
+      extraCosts?: { cards?: CardInstanceId[]; mana?: boolean }[];
       /** Échappée : les autres cartes du cimetière exilées pour le coût. */
       escapeExile?: CardInstanceId[];
       /**

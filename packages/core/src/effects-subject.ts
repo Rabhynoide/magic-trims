@@ -85,7 +85,10 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = /^mills? X cards?, where X is (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
   // Mélanger (701.20) : « shuffles ».
   if (/^shuffles?$/i.test(rest)) return [{ type: "shuffle", who: who() }];
-  // Marqueurs de joueur : « gets a poison counter » (poison, 104.3d), « gets two rad counters » (radiation).
+  // Énergie (122.1b) : « you get {E}{E} », « that player gets {E} », « you get that many {E} ».
+  if ((m = /^gets? ((?:\{E\})+)\s*$/i.exec(rest))) return [{ type: "playerCounters", who: who(), kind: "energy", count: m[1]!.length / 3 }];
+  if (/^gets? that many \{E\}\s*$/i.test(rest)) return [{ type: "playerCounters", who: who(), kind: "energy", count: "event" }];
+  // Marqueurs de joueur : « gets a poison counter' (poison, 104.3d), « gets two rad counters » (radiation).
   if ((m = new RegExp(`^gets? ${NUM} (poison|rad) counters?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
     return m[2]!.toLowerCase() === "poison" ? [{ type: "poison", who: who(), count: amount(m[1]!) as number }] : [{ type: "playerCounters", who: who(), kind: "rad", count: amount(m[1]!) }];
   }

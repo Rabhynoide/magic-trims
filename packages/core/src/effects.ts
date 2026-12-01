@@ -12,18 +12,18 @@ import { parseStaticLine } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
-import { COPY_COLORS, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken } from "./effects-helpers.js";
+import { COPY_COLORS, parseAdditionalCost, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { parseGroupSentence } from "./effects-group.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
-import { type Amount, type Effect, type GraveyardFilter, type PermanentFilter, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { negate, parseVariableSentence, quantityOf } from "./effects-variable.js";
 
 export { selfToTilde };
 export { expandTargetSpecs, graveyardLabel, specAt } from "./effects-types.js";
-export type { Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, TokenSpec, Who } from "./effects-types.js";
+export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, TokenSpec, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
 export { duplicateTargetError, flattenModes, isLegalTarget, matchesPermanent, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
@@ -96,6 +96,111 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   const result: SpellEffects = { targets: [], effects: [], unknown: [] };
   const target = (spec: TargetSpec) => result.targets.push(spec) - 1;
+  /** Le destinataire d'une prévention (« you », « creatures you control », « target creature », « this creature ») : `null` si non compris. Ne crée aucune cible. */
+  const preventRecipient = (text: string): { to: PreventTo; spec?: TargetSpec } | null => {
+    const t = text.trim();
+    let mm: RegExpExecArray | null;
+    if (/^you$/i.test(t)) return { to: { you: true } };
+    if (/^you and planeswalkers you control$/i.test(t)) return { to: { you: true, planeswalkers: true } };
+    if (/^players$/i.test(t)) return { to: { players: true } };
+    if (/^(?:~|it)$/i.test(t)) return { to: { self: true } };
+    // Maze of Ith : « that creature » : la dernière cible lue.
+    if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { to: { target: result.targets.length - 1 } };
+    if ((mm = /^you and (.+? you control)$/i.exec(t)) && parsePermanentFilter(mm[1]!)) return { to: { you: true, creatures: parsePermanentFilter(mm[1]!)! } };
+    if (/^(?:any target|target .+)$/i.test(t)) {
+      const spec = damageTarget(t);
+      return spec ? { to: { target: -1 }, spec } : null;
+    }
+    // « creatures », « creatures you control », « Spirits you control », « attacking creatures you control ».
+    const filter = /^other /i.test(t) ? null : parsePermanentFilter(t);
+    return filter && filter.types.length + (filter.subtype ? 1 : 0) + (filter.anySubtype?.length ?? 0) > 0 ? { to: { creatures: filter } } : null;
+  };
+  const preventSource = (text: string): { by: PreventBy; spec?: TargetSpec } | null => {
+    const t = text.trim();
+    let mm: RegExpExecArray | null;
+    if (/^(?:~|it)$/i.test(t)) return { by: { self: true } };
+    if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { by: { target: result.targets.length - 1 } };
+    if (/^target .+$/i.test(t)) {
+      const spec = damageTarget(t);
+      return spec ? { by: { target: -1 }, spec } : null;
+    }
+    if (/^creatures$/i.test(t)) return { by: { creatures: {} } };
+    if ((mm = /^non-([A-Za-z]+) creatures$/i.exec(t))) return { by: { creatures: { notType: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() } } };
+    if (/^creatures your opponents control$/i.test(t)) return { by: { creatures: { opponents: true } } };
+    const filter = parsePermanentFilter(t);
+    return filter && filter.types.includes("creature") ? { by: { creatures: { filter } } } : null;
+  };
+  const parsePrevention = (what: string, nextWord: string | undefined, kind: string | undefined, tailRaw: string): Extract<Effect, { type: "preventDamage" }> | null => {
+    const tail = tailRaw.replace(/\bthis turn\b/gi, "").replace(/\s+/g, " ").trim();
+    if (!/\bthis turn\b/i.test(tailRaw)) return null;
+    const next = /^the next/i.test(what) ? amount(nextWord ?? "") : undefined;
+    if (/^the next/i.test(what) && typeof next !== "number") return null;
+    let to: ReturnType<typeof preventRecipient> | undefined;
+    let by: ReturnType<typeof preventSource> | undefined;
+    let both = false;
+    let mm: RegExpExecArray | null;
+    if ((mm = /^to and dealt by (.+)$/i.exec(tail))) {
+      // Maze of Ith, Soratami Cloud Chariot : « to and dealt by target creature » : deux préventions (la cible reçoit ou inflige).
+      to = preventRecipient(mm[1]!);
+      by = preventSource(mm[1]!);
+      both = true;
+      if (!to || !by) return null;
+    } else if ((mm = /^(?:to (.+?))?(?: ?by (.+))?$/i.exec(tail)) && (mm[1] || mm[2] || tail === "")) {
+      if (mm[1]) to = preventRecipient(mm[1]);
+      if (mm[2]) by = preventSource(mm[2]);
+      if ((mm[1] && !to) || (mm[2] && !by)) return null;
+    } else return null;
+    // « the next N » sans destinataire : sans sens (la prévention s'épuiserait sur n'importe quelle blessure).
+    const spec = to?.spec ?? by?.spec;
+    const eff: Extract<Effect, { type: "preventDamage" }> = {
+      type: "preventDamage",
+      ...(/^combat/i.test(kind ?? "") ? { combat: true } : {}),
+      ...(/^noncombat/i.test(kind ?? "") ? { noncombat: true } : {}),
+      ...(typeof next === "number" ? { next } : {}),
+      ...(both ? { both: true } : {}),
+      ...(to ? { to: to.to } : {}),
+      ...(by ? { by: by.by } : {}),
+    };
+    if (spec) {
+      const idx = target(spec);
+      if (eff.to?.target === -1) eff.to = { ...eff.to, target: idx };
+      if (eff.by?.target === -1) eff.by = { ...eff.by, target: idx };
+    }
+    return eff;
+  };
+  /** « Prevent all combat damage target creature would deal this turn » (Restrain : « that would be dealt by target attacking creature » passe par `parsePrevention`). */
+  const parsePreventionByTarget = (specText: string, kind: string | undefined): Extract<Effect, { type: "preventDamage" }> | null => {
+    const src = preventSource(specText);
+    if (!src?.spec) return null;
+    const idx = target(src.spec);
+    return { type: "preventDamage", ...(/^combat/i.test(kind ?? "") ? { combat: true } : {}), ...(/^noncombat/i.test(kind ?? "") ? { noncombat: true } : {}), by: { target: idx } };
+  };
+  /** Le destinataire d'un morceau de « deals N damage to … and N damage to … » ; `null` si un morceau n'est pas compris. */
+  type DamageRecipient = { spec?: TargetSpec; you?: boolean; controllerOfPrev?: boolean };
+  const damageRecipient = (text: string, second: boolean): DamageRecipient | null => {
+    const t = text.trim();
+    if (/^you$/i.test(t)) return { you: true };
+    if (second && /^(?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact)'s controller$/i.test(t)) return { controllerOfPrev: true };
+    const up = /^up to one (target .+)$/i.exec(t);
+    const other = /^any other target$/i.test(t);
+    const spec = damageTarget(other ? "any target" : up ? up[1]! : t);
+    return spec ? { spec: { ...spec, ...(up ? { upTo: true } : {}), ...(other || second ? { distinct: true } : {}) } } : null;
+  };
+  const damageRecipients = (a: string, b: string): [DamageRecipient, DamageRecipient] | null => {
+    const first = damageRecipient(a, false);
+    const second = damageRecipient(b, true);
+    if (!first || !second || first.you || (second.controllerOfPrev && !first.spec)) return null;
+    // Les deux cibles « any target » / « any other target » doivent être distinctes (115.3) : la première l'est aussi.
+    if (first.spec && second.spec && /any other target/i.test(b)) first.spec.distinct = true;
+    return [first, second];
+  };
+  /** « each of up to three target creatures » / « each of two targets » : le filtre commun et le nombre de cibles. */
+  const eachOfTargets = (word: string, rest: string): { spec: TargetSpec; count: number } | null => {
+    const count = typeof amount(word) === "number" ? (amount(word) as number) : 0;
+    if (count < 1 || count > 5) return null;
+    const spec = /^targets$/i.test(rest) ? damageTarget("any target") : damageTarget(rest.replace(/^target (.+?)s?$/i, "target $1"));
+    return spec ? { spec, count } : null;
+  };
   // Texte de rappel entre parenthèses, nom de la carte remplacé par « ~ ».
   // Nom complet, faces d'une carte double, et nom court d'un légendaire (« Vito » pour « Vito, Thorn of the Dusk Rose »).
   // « When you cast this spell, … » (Ancestral Communion) : une capacité déclenchée du sort, lue par triggers.ts.
@@ -117,6 +222,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     .flatMap((s) => {
       const both = /^(put .+? counters? on ~) and it (deals .+)$/i.exec(s);
       return both ? [both[1]!, `~ ${both[2]!}`] : [s];
+    })
+    // Favored Hoplite : « put a +1/+1 counter on ~ and prevent all damage that would be dealt to it this turn » : deux phrases.
+    .flatMap((s) => {
+      const both = /^(put .+? counters? on (?:~|it)) and (prevent all damage that would be dealt to (?:~|it) this turn)(\.?)$/i.exec(s);
+      return both ? [`${both[1]!}.`, `${both[2]!.replace(/to it/i, "to ~")}${both[3]!}`] : [s];
     })
     // Huntmaster of the Fells : « create a 2/2 green Wolf creature token and you gain 2 life » : deux phrases.
     .flatMap((s) => {
@@ -239,7 +349,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if (rollRow) rollRow.from = result.effects.length;
     if (HARMLESS.some((re) => re.test(sentence))) continue;
     // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
-    if (parseStaticLine(sentence)?.kind === "selfCost") continue;
+    {
+      const k = parseStaticLine(sentence)?.kind;
+      if (k === "selfCost" || k === "striveCost") continue;
+    }
     const followUp = followUps.findIndex((re) => re.test(s));
     if (followUp >= 0) {
       followUps.splice(followUp, 1);
@@ -788,6 +901,19 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "grantTrigger", target: result.targets.length - 1, text: `Whenever ~ attacks the monarch, ~ ${m[1]!}.` });
       continue;
     }
+    // Strength of Will, Supernatural Stamina : « Until end of turn, target creature [you control] gets +2/+0 and gains deathtouch and "When ~ dies, return it to the battlefield…" »
+    // (bonus numérique et mots-clés facultatifs, puis une capacité déclenchée donnée entre guillemets, ou seulement des mots-clés).
+    if ((m = /^until end of turn, target creature( you control)? (.+?)(?: and)?(?: "((?:When|Whenever) [^"]+?)\.?")?\.?$/i.exec(sentence.trim())) && (m[3] || /^gets /i.test(m[2]!))) {
+      const mod = /^(?:gets ([+-]\d+)\/([+-]\d+))?(?:,? and |, )?(?:gains (.+))?$/i.exec(m[2]!.replace(/(?: and)? gains$/i, "").trim());
+      const kws = mod?.[3] ? keywordList(mod[3]) : [];
+      const plainKeywords = kws.every((k) => /^[a-z]+(?: strike)?$/.test(k) && !/^(?:all|the|its|your)$/.test(k));
+      if (mod && (mod[1] || kws.length > 0 || m[3]) && plainKeywords) {
+        const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [], ...(m[1] ? { controller: "you" as const } : {}) } });
+        result.effects.push({ type: "pumpTarget", target: t, power: mod[1] ? parseInt(mod[1], 10) : 0, toughness: mod[2] ? parseInt(mod[2], 10) : 0, keywords: kws });
+        if (m[3]) result.effects.push({ type: "grantTrigger", target: t, text: `${m[3]}.` });
+        continue;
+      }
+    }
     if ((m = /^until end of turn, (that creature|target creature) gains "(When(?:ever)? .+?)\.?"\.?$/i.exec(sentence.trim()))) {
       const t = /^target/i.test(m[1]!) ? target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }) : result.targets.length - 1;
       if (t >= 0) {
@@ -1227,15 +1353,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.returnAtEnd = true;
       continue;
     }
-    // Prévention jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn. »
-    if ((m = /^prevent all (combat )?damage that would be dealt (to you(?: and planeswalkers you control)? )?this turn(?: by (?:non-([A-Za-z]+) creatures|(creatures your opponents control)))?$/i.exec(s))) {
-      result.effects.push({
-        type: "preventDamage",
-        ...(m[1] ? { combat: true } : {}),
-        ...(m[2] ? { to: /planeswalkers/i.test(m[2]) ? ("youAndPlaneswalkers" as const) : ("you" as const) } : {}),
-        ...(m[3] || m[4] ? { byCreatures: { ...(m[3] ? { notType: m[3].charAt(0).toUpperCase() + m[3].slice(1).toLowerCase() } : {}), ...(m[4] ? { opponents: true } : {}) } } : {}),
-      });
-      continue;
+    // Prévention jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn. », « Prevent the next 1 damage that would be dealt to any target this turn. »,
+    // « Prevent all damage that would be dealt to creatures you control this turn. », « Prevent all combat damage that would be dealt to and dealt by target creature this turn. »
+    if ((m = new RegExp(`^prevent (all|the next ${NUM}) (combat |noncombat )?damage that would be dealt(.*)$`, "i").exec(s)) || (m = new RegExp(`^prevent all (combat |noncombat )?damage (target .+?) would deal this turn$`, "i").exec(s))) {
+      const direct = /^prevent all (?:combat |noncombat )?damage target/i.test(s);
+      const parsed = direct ? parsePreventionByTarget(m[2]!, m[1]) : parsePrevention(m[1]!, m[2], m[3], m[4]!);
+      if (parsed) {
+        result.effects.push(parsed);
+        continue;
+      }
     }
     // Unearth (702.84a), réanimation temporaire : « It gains haste. », « If it would leave the battlefield, exile it instead of putting it anywhere else. »
     const reanimated = prev && (prev.type === "returnSelfToBattlefield" || (prev.type === "fromGraveyard" && prev.to === "battlefield")) ? prev : null;
@@ -1315,6 +1441,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^as an additional cost to cast ~, pay X life$/i.test(s)) {
       result.payLifeX = true;
       continue;
+    }
+    // Coûts supplémentaires : « exile a creature card from your graveyard », « discard two cards », « sacrifice a creature or pay {2} », « reveal a Dinosaur card from your hand or pay {1} »…
+    if ((m = /^as an additional cost to cast ~, (.+)$/i.exec(s))) {
+      const cost = parseAdditionalCost(m[1]!);
+      if (cost) {
+        (result.additionalCosts ??= []).push(cost);
+        continue;
+      }
     }
     // Martial Coup : « If X is 5 or more, destroy all other creatures. » (les jetons créés par le sort survivent)
     if ((m = /^if X is (\d+) or more, destroy all other (creatures)$/i.exec(s))) {
@@ -1752,6 +1886,30 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Questing Beast : « it deals that much damage to target planeswalker that player controls » (le joueur blessé, autant que les blessures de l'événement).
       const filter = parsePermanentFilter(m[1]!)!;
       result.effects.push({ type: "damage", target: target({ label: permanentLabel(filter), permanent: filter, eventPlayer: true }), amount: "event" });
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?) and ${NUM} damage to (.+)$`, "i").exec(s)) && damageRecipients(m[2]!, m[4]!)) {
+      // Lunge : « ~ deals 2 damage to target creature and 2 damage to target player or planeswalker. », Chandra's Outrage : « … and 2 damage to that creature's controller. »,
+      // Psionic Blast : « … to any target and 2 damage to you. », Boulder Dash : « … to any target and 2 damage to any other target. »
+      const parts = damageRecipients(m[2]!, m[4]!)!;
+      let first = -1;
+      ([[m[1]!, parts[0]], [m[3]!, parts[1]]] as [string, DamageRecipient][]).forEach(([n, r], i) => {
+        const amt = amount(n);
+        if (r.you) result.effects.push({ type: "damage", target: "you", amount: amt });
+        else if (r.controllerOfPrev) result.effects.push({ type: "damageControllerOf", target: first, amount: amt });
+        else {
+          const idx = target(r.spec!);
+          if (i === 0) first = idx;
+          result.effects.push({ type: "damage", target: idx, amount: amt });
+        }
+      });
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact|player or planeswalker)'s controller$`, "i").exec(s)) && result.targets.length > 0 && (result.targets.at(-1)!.permanent || result.targets.at(-1)!.spell)) {
+      // Melt Terrain, Ionize : « ~ deals 2 damage to that land's controller. » (la dernière cible lue).
+      result.effects.push({ type: "damageControllerOf", target: result.targets.length - 1, amount: amount(m[1]!) });
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each of (up to )?(${NUM}) (?:other )?(targets|target .+)$`, "i").exec(s)) && eachOfTargets(m[3]!, m[5]!)) {
+      // Meteor Blast (sans X), Cast into the Fire : « ~ deals 2 damage to each of up to three target creatures. » : autant de cibles distinctes.
+      const specs = eachOfTargets(m[3]!, m[5]!)!;
+      for (let i = 0; i < specs.count; i++) {
+        result.effects.push({ type: "damage", target: target({ ...specs.spec, distinct: true, ...(m[2] ? { upTo: true } : {}) }), amount: amount(m[1]!) });
+      }
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?)(?: and you gain ${NUM} life)?$`, "i").exec(s))) {
       // Eiganjo (canalisation) : « It deals 4 damage to target attacking or blocking creature » (« it » : la carte défaussée).
       const spec = damageTarget(m[2]!);

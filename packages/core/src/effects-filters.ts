@@ -229,6 +229,11 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     }
     return out;
   }
+  // Rending Volley : « white or blue creature » : au moins une de ces couleurs (l'union, pas l'intersection).
+  const colorList = /^((?:white|blue|black|red|green)(?:(?:, | or |,? and\/or )(?:white|blue|black|red|green))+) (creature|permanent|artifact|enchantment)s?$/.exec(t);
+  if (colorList) {
+    return { ...filter, types: colorList[2] === "permanent" ? [] : [colorList[2]!], colors: colorList[1]!.split(/, | or |,? and\/or /).map((c) => COLORS[c]!) };
+  }
   // Pendelhaven : « target 1/1 creature » (force et endurance actuelles).
   const exactPT = /^(\d+)\/(\d+) (creatures?)$/.exec(t);
   if (exactPT) {

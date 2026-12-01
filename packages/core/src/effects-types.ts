@@ -394,7 +394,12 @@ type EffectBase =
    * Prévention de blessures jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn » (Darkness),
    * « … to you [and planeswalkers you control] this turn » (Take the Bait), « … by non-Elf creatures » (Galadhrim Ambush), « … by creatures your opponents control ».
    */
-  | { type: "preventDamage"; combat?: boolean; to?: "you" | "youAndPlaneswalkers"; byCreatures?: { notType?: string; opponents?: boolean } }
+  /**
+   * Prévention jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn », « Prevent the next 1 damage that would be dealt to any target this turn »
+   * (Barrenton Medic), « Prevent all damage that would be dealt to creatures you control this turn », « … by nongreen creatures », « … to and dealt by target creature ».
+   * `to` : les destinataires (une seule clause suffit) ; `by` : la source. `next` : les N prochaines blessures seulement. `both` : « to and dealt by » (deux préventions).
+   */
+  | { type: "preventDamage"; combat?: boolean; noncombat?: boolean; next?: number; both?: boolean; to?: PreventTo; by?: PreventBy }
   /**
    * Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
    * « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
@@ -427,6 +432,8 @@ type EffectBase =
   | { type: "bounceOwnChoose"; filter: PermanentFilter }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount }
+  /** Chandra's Outrage, Melt Terrain : « ~ deals 2 damage to that creature's controller » (le contrôleur de la cible `target`, même si elle a quitté le champ de bataille). */
+  | { type: "damageControllerOf"; target: number; amount: Amount }
   /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
   /**
    * « ~ deals 3 damage to each creature without flying and each player », « … to each other creature »,
@@ -941,7 +948,40 @@ export interface TokenSpec {
   linkExile?: boolean;
 }
 
+/** Les destinataires d'une prévention : toi, tes planeswalkers, tous les joueurs, des créatures, la source elle-même, ou la cible numéro `target`. */
+export interface PreventTo {
+  you?: boolean;
+  planeswalkers?: boolean;
+  players?: boolean;
+  creatures?: PermanentFilter;
+  self?: boolean;
+  target?: number;
+}
+/** La source des blessures prévenues : certaines créatures (sauf un sous-type, adverses, filtre), la source elle-même ou la cible numéro `target`. */
+export interface PreventBy {
+  creatures?: { notType?: string; opponents?: boolean; filter?: PermanentFilter };
+  self?: boolean;
+  target?: number;
+}
+
+/**
+ * Un coût supplémentaire de sort (601.2b) autre que le sacrifice ou l'engagement d'un seul permanent : « exile a creature card from your graveyard »
+ * (Makeshift Mauler), « discard two cards », « return a land you control to its owner's hand » (Deprive), « pay 2 life », « sacrifice two creatures »,
+ * « tap two untapped creatures you control », « reveal a Dinosaur card from your hand ». `orMana` : « … or pay {2} » (le joueur choisit l'un ou l'autre).
+ */
+export type AdditionalCost = (
+  | { kind: "exileGraveyard"; count: number; types?: string[] }
+  | { kind: "discard"; count: number; random?: boolean; land?: boolean }
+  | { kind: "bounce"; filter: PermanentFilter }
+  | { kind: "sacrificeMany"; count: number; filter: PermanentFilter }
+  | { kind: "tapMany"; count: number; filter: PermanentFilter }
+  | { kind: "payLife"; amount: number }
+  | { kind: "reveal"; subtype: string }
+) & { orMana?: string };
+
 export interface SpellEffects {
+  /** Coûts supplémentaires autres que le sacrifice, l'engagement ou la défausse d'une seule carte (voir `AdditionalCost`). */
+  additionalCosts?: AdditionalCost[];
   targets: TargetSpec[];
   /** Coût supplémentaire : sacrifier un permanent (« As an additional cost to cast this spell, sacrifice a creature »). */
   sacrifice?: PermanentFilter;
@@ -1018,4 +1058,6 @@ export interface CopyExcept {
   setColors?: string[];
   /** Embaumement, éternisation : « it has no mana cost » (valeur de mana 0). */
   noManaCost?: boolean;
+  /** Mercurial Pretender : « except it has "{2}{U}{U}: Return this creature to its owner's hand." » : capacités en plus, lignes du texte Oracle. */
+  abilities?: string[];
 }
