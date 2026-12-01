@@ -56,6 +56,29 @@ describe("Changer les cibles et copier (mécaniques rares d'argentum)", () => {
     expect(g.cards[bear]!.damage ?? 0).toBe(0);
   });
 
+  it("Spellskite sur un sort à plusieurs cibles : son contrôleur choisit laquelle devient Spellskite (115.7c)", () => {
+    let g = toMain(newTestGame(2));
+    let skite: string, bear: string, wolf: string, spell: string;
+    [g, skite] = put(g, "p2", real("Spellskite"));
+    [g, bear] = put(g, "p2", creature("Bear", 4, 4));
+    [g, wolf] = put(g, "p2", creature("Wolf", 4, 4));
+    [g, spell] = inHand(g, "p1", fakeCard("Twin Shock", { typeLine: "Instant", manaCost: "{R}", manaValue: 1, oracleText: "Twin Shock deals 1 damage to target creature and 1 damage to target creature." }));
+    g = mana(g, "p1", "R");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: bear }, { kind: "card", id: wolf }] });
+    g = pass(g);
+    g = mana(g, "p2", "U");
+    g = act(g, "p2", { type: "activateAbility", cardId: skite, index: 0, targets: [{ kind: "card", id: spell }] });
+    for (let i = 0; i < 6 && g.stack.length > 0 && !g.cards[g.stack[g.stack.length - 1]!]!.cardChoice; i++) g = pass(g);
+    const top = g.cards[g.stack[g.stack.length - 1]!]!;
+    expect(top.cardChoice).toMatchObject({ playerId: "p2" });
+    expect([...top.cardChoice!.options].sort()).toEqual([bear, wolf].sort());
+    g = resolveAll(act(g, "p2", { type: "chooseCards", cardId: top.instanceId, cardIds: [wolf] }));
+    // Le loup n'est plus ciblé : Spellskite reçoit sa blessure, l'ours garde la sienne.
+    expect(g.cards[skite]!.damage).toBe(1);
+    expect(g.cards[bear]!.damage).toBe(1);
+    expect(g.cards[wolf]!.damage ?? 0).toBe(0);
+  });
+
   it("Misdirection : la cible doit changer s'il en existe une autre", () => {
     let g = toMain(newTestGame(2));
     let bolt: string, mis: string;
