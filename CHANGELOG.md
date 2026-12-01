@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Règles et cartes
+- Conditions de déclenchement lues en pièces (`trigger-pieces.ts`) : moment (« during your turn »), sujet (« another creature you control with power 2 or less », « enchanted land », « one or more nontoken Vampires »), verbe et acteur se combinent librement. Par exemple Blight, Military Intelligence, Mayhem Devil, Abyssal Nightstalker, Cowardice. **+231 cartes Commander « full »** (13 912 → 14 143), aucune baisse (PR XXX).
 - Synonymes du parseur (`effects-synonyms.ts`) : les tournures équivalentes (« When ~ enters or dies » = deux déclencheurs, « one or two » = « up to two », « that card / that creature / those cards » = « it / them ») sont ramenées à la forme que les motifs lisent. **+79 cartes Commander « full »** (13 833 → 13 912), aucune baisse (PR 291).
 
 ### Outils
