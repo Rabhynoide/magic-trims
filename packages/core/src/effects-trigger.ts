@@ -266,13 +266,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^put an? (\+1\/\+1|-1\/-1) counter on (?:it|that creature|that [A-Z][a-z]+) and an? (\+1\/\+1|-1\/-1) counter on ~$/i.exec(s)) && lastTarget() < 0) {
     return [{ type: "counterEvent", kind: counterKind(m[1]!), count: 1 }, { type: "counterSelf", kind: counterKind(m[2]!), count: 1 }];
   }
-  // The Great Henge : « put a +1/+1 counter on it and draw a card » (la créature arrivée).
-  if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature)(?: and draw ${NUM} cards?)?$`, "i").exec(s)) && lastTarget() < 0) {
+  // The Great Henge : « put a +1/+1 counter on it » (la créature arrivée ; « … and draw a card » : découpage en propositions).
+  if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature)$`, "i").exec(s)) && lastTarget() < 0) {
     const n = amount(m[1]!);
-    if (typeof n === "number") {
-      const draw = m[3] ? amount(m[3]) : null;
-      return [{ type: "counterEvent", kind: counterKind(m[2]!), count: n }, ...(draw !== null ? [{ type: "draw" as const, who: "you" as const, count: draw }] : [])];
-    }
+    if (typeof n === "number") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: n }];
   }
   if (/^(?:you )?draw an additional card$/i.test(s)) return [{ type: "draw", who: "you", count: 1 }];
   if (/^discard your hand$/i.test(s)) return [{ type: "discardHand", who: "you" }];
@@ -358,11 +355,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^you gain ${AMT} life$`, "i").exec(s))) {
     return [{ type: "life", who: "you", amount: much(m[1]!) }];
   }
-  if ((m = new RegExp(`^(target player|target opponent|each opponent|each player) loses ${AMT} life(?: and you gain ${AMT} life)?$`, "i").exec(s))) {
+  if ((m = new RegExp(`^(target player|target opponent|each opponent|each player) loses ${AMT} life$`, "i").exec(s))) {
     const who: Who = /each player/i.test(m[1]!) ? "all" : /each/i.test(m[1]!) ? "opponents" : { target: target(playerTarget(m[1]!)) };
-    const effects: Effect[] = [{ type: "life", who, amount: neg(much(m[2]!)) }];
-    if (m[3]) effects.push({ type: "life", who: "you", amount: much(m[3]) });
-    return effects;
+    return [{ type: "life", who, amount: neg(much(m[2]!)) }];
   }
   if (/^you gain life equal to the damage dealt this way$/i.test(s)) return [{ type: "life", who: "you", amount: "dealt" }];
   if (/^you gain life equal to the life lost this way$/i.test(s)) return [{ type: "life", who: "you", amount: "lost" }];
