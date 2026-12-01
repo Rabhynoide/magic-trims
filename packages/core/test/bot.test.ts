@@ -135,3 +135,35 @@ describe("Bot au nettoyage", () => {
     expect(r2.state.turn.activePlayerId).toBe("p2");
   });
 });
+
+describe("Bot face à une taxe d'attaque", () => {
+  it("n'attaque pas quand il ne peut pas payer {2} par attaquant (Propaganda) au lieu de se figer", () => {
+    let g = newTestGame(2);
+    const tax = fakeCard("Propaganda", {
+      typeLine: "Enchantment",
+      manaCost: "{2}{U}",
+      oracleText: "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.",
+    });
+    const put = (owner: string, card: CardData): string => {
+      g = structuredClone(g);
+      const id = g.players[owner]!.zones.hand[0]!;
+      g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+      const r = applyAction(g, { actorId: owner, action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+      delete g.cards[id]!.summoningSick;
+      return id;
+    };
+    const bear = put("p1", fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }));
+    put("p2", tax);
+    const r = applyAction(g, { actorId: "p1", action: { type: "nextStep", to: "declareAttackers" } });
+    if (!r.ok) throw new Error(r.error);
+    g = r.state;
+    // Aucun mana pour la taxe : le bot ne propose pas l'attaque refusée, il déclare zéro attaquant.
+    const action = chooseBotAction(g, "p1");
+    expect(action).toEqual({ type: "declareAttackers", attackers: [] });
+    const done = applyAction(g, { actorId: "p1", action: action! });
+    expect(done.ok).toBe(true);
+    expect(bear).toBeTruthy();
+  });
+});
