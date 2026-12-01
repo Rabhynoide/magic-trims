@@ -3,7 +3,7 @@
  * Fonctions pures, sans modification de la partie.
  */
 import { computePT, textBoxOf } from "./layers.js";
-import { CANT_BE_BLOCKED, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
+import { CANT_BE_BLOCKED, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
 import { DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -322,6 +322,8 @@ export function blockRestriction(g: GameState, blocker: CardInstance, attacker: 
     const shared = colorsOf(g, attacker).some((c) => blockerColors.includes(c));
     if (!shared) return no("qui a l'intimidation");
   }
+  // L'Anneau (701.54, niveau 1) : le porteur ne peut pas être bloqué par des créatures de plus grande force.
+  if (isRingBearer(g, attacker) && creatureStats(g, blocker).power > creatureStats(g, attacker).power) return no("qui porte l'Anneau");
   // Rôder : pas par des créatures de plus grande force.
   if (hasKeyword(g, attacker, "Skulk") && creatureStats(g, blocker).power > creatureStats(g, attacker).power) return no("qui a le rôder");
   // Cavalerie : seulement par des créatures qui l'ont aussi.

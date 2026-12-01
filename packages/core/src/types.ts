@@ -499,6 +499,8 @@ export interface PlayerState {
   poison: number;
   /** Bénédiction de la cité (702.131, « ascend ») : acquise pour le reste de la partie. */
   citysBlessing?: boolean;
+  /** L'Anneau (701.54) : nombre de tentations (ses capacités jusqu'au niveau 4) et le porteur de l'Anneau choisi. */
+  ring?: { tempted: number; bearer?: CardInstanceId };
   /** Blessures reçues de chaque commandant adverse (clé : instanceId du commandant). */
   commanderDamage: Record<CardInstanceId, number>;
   /** Autres marqueurs de joueur (énergie, expérience…). */
@@ -711,6 +713,8 @@ export interface GameState {
   delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1"; playerId: PlayerId; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[] }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
+  /** L'Anneau (niveau 3) : les créatures sacrifiées par leur contrôleur à la fin du combat. */
+  endOfCombatSacrifice?: CardInstanceId[];
   /**
    * Le monarque (règle 724) : il pioche une carte au début de son étape de fin, et le
    * joueur dont une créature lui inflige des blessures de combat le devient. Absent : personne.

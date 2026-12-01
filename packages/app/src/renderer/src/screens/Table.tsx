@@ -1604,6 +1604,17 @@ function PlayerArea(props: {
             </button>
           )
         )}
+        {p.ring && (
+          <span
+            className="badge badge-ok"
+            title={`L'Anneau l'a tenté ${p.ring.tempted} fois (niveau ${Math.min(4, p.ring.tempted)})${(() => {
+              const bearer = p.zones.battlefield.find((c) => c.instanceId === p.ring!.bearer);
+              return bearer ? ` ; porteur : ${cardName(view, bearer)}` : "";
+            })()}`}
+          >
+            💍 Anneau {Math.min(4, p.ring.tempted)}
+          </span>
+        )}
         {p.untilNextTurn?.protection && (
           <span className="badge badge-ok" title="Jusqu'à son prochain tour : ni ciblé, ni blessé">
             protection contre tout

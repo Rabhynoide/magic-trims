@@ -132,6 +132,19 @@
     ]
   },
   {
+    "name": "Birthday Escape",
+    "typeLine": "Sorcery",
+    "oracleText": "Draw a card. The Ring tempts you.",
+    "manaCost": "{U}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
     "name": "Bite of the Black Rose",
     "typeLine": "Sorcery",
     "oracleText": "Will of the council — Starting with you, each player votes for sickness or psychosis. If sickness gets more votes, creatures your opponents control get -2/-2 until end of turn. If psychosis gets more votes or the vote is tied, each opponent discards two cards.",
@@ -741,6 +754,19 @@
     "keywords": [
       "Battle Cry"
     ]
+  },
+  {
+    "name": "Gollum, Patient Plotter",
+    "typeLine": "Legendary Creature — Halfling Horror",
+    "oracleText": "When Gollum leaves the battlefield, the Ring tempts you.\n{B}, Sacrifice a creature: Return this card from your graveyard to your hand. Activate only as a sorcery.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": []
   },
   {
     "name": "Grenzo's Cutthroat",

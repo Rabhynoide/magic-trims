@@ -303,6 +303,10 @@ type EffectBase =
    */
   | { type: "discardPlayers"; who: Who; count: number; random?: boolean }
   /** Marqueurs de joueur : « each opponent gets two rad counters » (Nuka-Cola Vending Machine, radiation). */
+  /** « The Ring tempts you » (701.54) : le joueur choisit une créature qu'il contrôle comme porteur de l'Anneau. */
+  | { type: "ringTempts" }
+  /** L'Anneau (niveau 3) : « that creature's controller sacrifices it at end of combat » (la créature de l'événement). */
+  | { type: "sacrificeEventAtEndOfCombat" }
   | { type: "playerCounters"; who: Who; kind: string; count: Amount }
   | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */

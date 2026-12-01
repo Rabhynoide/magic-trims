@@ -2069,6 +2069,8 @@ export function moveCardTo(
     delete card.imprinted;
     delete card.chosenPlayers;
     delete card.goadedBy;
+    // L'Anneau : un porteur qui quitte le champ de bataille n'est plus porteur (701.54c).
+    for (const p of Object.values(g.players)) if (p.ring?.bearer === card.instanceId) delete p.ring.bearer;
     delete card.castAlt;
     delete card.escaped;
     delete card.kicked;
@@ -3737,6 +3739,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       continue;
     }
     // Vote (701.38) : chacun vote à son tour, en partant du contrôleur ; les votes sont publics.
+    // L'Anneau (701.54a) : le joueur choisit une créature qu'il contrôle comme porteur (il peut garder le même).
+    if (effect.type === "ringTempts") {
+      if (card.choices?.[index]) continue;
+      const options = controller.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!));
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: "L'Anneau te tente : choisis ton porteur de l'Anneau" };
+      return true;
+    }
     // « Target player discards a card » : chaque joueur concerné choisit dans sa main, dans l'ordre APNAP (101.4).
     if (effect.type === "discardPlayers") {
       if (card.choices?.[index] || effect.random) continue;
@@ -6886,6 +6899,17 @@ function enterStep(g: GameState, step: TurnStep): void {
         if (c.goadedBy.length === 0) delete c.goadedBy;
       }
     }
+  }
+  // L'Anneau (niveau 3) : les bloqueurs du porteur sont sacrifiés à la fin du combat.
+  if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatSacrifice?.length) {
+    for (const id of g.endOfCombatSacrifice) {
+      const c = g.cards[id];
+      if (c?.zone !== "battlefield") continue;
+      const name = cardName(g, c);
+      sacrificePermanent(g, c);
+      log(g, null, `${g.players[c.controllerId]?.name ?? ""} sacrifie ${name} (fin du combat).`);
+    }
+    delete g.endOfCombatSacrifice;
   }
   // Myriade : les jetons sont exilés à la fin du combat.
   if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatExile?.length) {

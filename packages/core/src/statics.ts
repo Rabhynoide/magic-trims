@@ -333,7 +333,7 @@ export type CountSpec =
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
   | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn"; min?: number; max?: number }
-  | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" }
+  | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
@@ -1263,6 +1263,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   let m: RegExpExecArray | null;
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
+  if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
   if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
@@ -1339,6 +1340,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   return null;
 }
 
+/** Le porteur de l'Anneau de son contrôleur (701.54c : il cesse de l'être s'il change de contrôleur). */
+export function isRingBearer(g: GameState, card: CardInstance): boolean {
+  return card.zone === "battlefield" && g.players[card.controllerId]?.ring?.bearer === card.instanceId;
+}
+
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance): boolean {
   const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
@@ -1362,6 +1368,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     case "self": {
       const attached = (type: RegExp) => Object.values(g.cards).some((c) => c.zone === "battlefield" && c.attachedTo === source.instanceId && type.test(g.cardData[c.cardId]?.typeLine ?? ""));
       switch (cond.state) {
+        case "ringBearer":
+          return isRingBearer(g, source);
         case "attacking":
           return !!g.combat?.attackers[source.instanceId];
         case "tapped":

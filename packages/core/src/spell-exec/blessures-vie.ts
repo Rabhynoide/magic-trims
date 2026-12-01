@@ -123,6 +123,22 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `Résultat du vote : ${Object.entries(votes).map(([o, n]) => `${o} ${n}`).join(", ")}.`);
       break;
     }
+    case "ringTempts": {
+      const index = c.effects.indexOf(effect);
+      const [chosen] = (source.choices?.[index] ?? []).filter((id) => g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === caster.id);
+      const ring = (caster.ring ??= { tempted: 0 });
+      ring.tempted++;
+      if (chosen) ring.bearer = chosen;
+      else delete ring.bearer;
+      log(g, null, `L'Anneau tente ${caster.name} (${ring.tempted} fois)${chosen ? ` : ${cardName(g, g.cards[chosen]!)} devient son porteur de l'Anneau` : ""}.`);
+      emit(g, { type: "ringTempted", playerId: caster.id, ...(chosen ? { bearer: chosen } : {}) });
+      break;
+    }
+    case "sacrificeEventAtEndOfCombat": {
+      const id = c.ability?.eventCardId;
+      if (id && g.cards[id]?.zone === "battlefield") (g.endOfCombatSacrifice ??= []).push(id);
+      break;
+    }
     case "clash": {
       // Le résultat est établi pendant le choix (révélation et dessus / dessous) ; « whenever you clash » se déclenche ensuite.
       const res = source.choices?.[clashResultKey(state.current)] ?? [];

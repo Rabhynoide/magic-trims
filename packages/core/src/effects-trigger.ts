@@ -271,6 +271,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile the top card of your library face down$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1, faceDown: true }];
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
+  if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
+  if (/^that creature's controller sacrifices it at end of combat$/i.test(s)) return [{ type: "sacrificeEventAtEndOfCombat" }];
   // Radiation : « each opponent gets two rad counters », « you get a rad counter ».
   if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} rad counters?$`, "i").exec(s))) {
     const w = (m[1] ?? "you").toLowerCase();
