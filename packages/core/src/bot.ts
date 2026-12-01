@@ -88,7 +88,12 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
     return null;
   }
 
-  if (mustDeclareBlockers(g, botId)) return { type: "declareBlockers", blocks: chooseBlocks(g, botId) };
+  if (mustDeclareBlockers(g, botId)) {
+    // Un blocage refusé par le moteur ne doit jamais figer le bot : repli sur « aucun blocage ».
+    const blocks = chooseBlocks(g, botId);
+    const wanted: GameAction = { type: "declareBlockers", blocks };
+    return blocks.length === 0 || accepted(g, botId, wanted) ? wanted : { type: "declareBlockers", blocks: [] };
+  }
   if (!isActivePlayer(g, botId)) return null;
 
   // Répartition des blessures de combat : le bot garde la répartition proposée par le moteur.
@@ -113,7 +118,7 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
     }
     case "declareAttackers":
       if (g.combat && !g.combat.attackersDeclared) {
-        return { type: "declareAttackers", attackers: chooseAttacks(g, botId) };
+        return { type: "declareAttackers", attackers: affordableAttacks(g, botId, chooseAttacks(g, botId)) };
       }
       return { type: "nextStep" };
     case "cleanup": {
@@ -291,6 +296,19 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
     if (defender) chosen.push({ cardId: card.instanceId, defender });
   }
   return chosen;
+}
+
+/**
+ * Le moteur refuse une attaque que le bot ne peut pas payer (Propaganda, Ghostly
+ * Prison : « pay {2} for each creature ») et un coup refusé figerait le bot. On
+ * retire donc des attaquants, les moins menaçants d'abord, jusqu'à ce que
+ * l'attaque soit acceptée, quitte à n'attaquer personne.
+ */
+function affordableAttacks(g: GameState, botId: PlayerId, attackers: { cardId: CardInstanceId; defender: PlayerId }[]): { cardId: CardInstanceId; defender: PlayerId }[] {
+  const power = (id: CardInstanceId) => creatureStats(g, g.cards[id]!).power;
+  const kept = [...attackers].sort((a, b) => power(b.cardId) - power(a.cardId));
+  while (kept.length > 0 && !accepted(g, botId, { type: "declareAttackers", attackers: kept })) kept.pop();
+  return kept;
 }
 
 function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { cardId: CardInstanceId; defender: PlayerId }[] {
