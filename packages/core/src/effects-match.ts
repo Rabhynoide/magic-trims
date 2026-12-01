@@ -1,6 +1,7 @@
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
 import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
+import { parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type PermanentFilter, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
@@ -350,4 +351,4 @@ export function resolveAmount(
   return a;
 }
 
-installFilterHooks({ parse: parsePermanentFilter, match: matchesPermanent });
+installFilterHooks({ parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept });

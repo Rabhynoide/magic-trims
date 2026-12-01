@@ -16,6 +16,8 @@ export interface ActivationCost {
   tap: boolean;
   /** Points de vie à payer. */
   life: number;
+  /** Synth Eradicator : « Pay {E}{E}{E} » (marqueurs d'énergie du joueur). */
+  energy?: number;
   /** War Room : « Pay life equal to the number of colors in your commanders' color identity » (903.4). */
   lifeCommanderColors?: boolean;
   sacrificeSelf: boolean;
@@ -126,6 +128,7 @@ export function parseActivationCost(text: string): ActivationCost | null {
     let m: RegExpExecArray | null;
     if (/^\{T\}$/i.test(part)) cost.tap = true;
     else if (/^(\{[0-9WUBRGCSX/P]+\})+$/i.test(part)) cost.mana += part;
+    else if ((m = /^pay ((?:\{E\})+)$/i.exec(part))) cost.energy = (cost.energy ?? 0) + m[1]!.length / 3;
     else if ((m = /^pay (\d+) life$/i.exec(part))) cost.life += parseInt(m[1]!, 10);
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;

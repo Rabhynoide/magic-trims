@@ -8,7 +8,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
@@ -970,12 +970,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       ? costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText })
       : { generic: 0, colored: [] as string[] };
     // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
-    const selfReduction = g.settings.enforceRules && !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex) : 0;
+    const selfReduction = g.settings.enforceRules && !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
     const reduction = permission?.free || (alternative && effects?.alternativeIf) ? 0 : reductions.generic + selfReduction + emergeReduction;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
-    let paidCost = costText + modesCost(parsedEffects, earlyModes) + spliceCosts.join("");
+    let paidCost = costText + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + (g.settings.enforceRules ? striveExtraCost(g, card, faceIndex, chosen.length) : "");
     // Bargain (702.166) : sacrifier un artefact, un enchantement ou un jeton en coût supplémentaire facultatif.
     let bargained: CardInstance | undefined;
     if (bargain) {
@@ -3381,7 +3381,10 @@ export function changeLife(g: GameState, playerId: PlayerId, delta: number): num
   // Bloodletter of Aclazotz : la perte est doublée (remplacement).
   if (delta < 0) delta *= lifeLossMultiplier(g, playerId);
   const sharers = lifeSharers(g, playerId);
-  for (const p of sharers) p.life += delta;
+  for (const p of sharers) {
+    p.life += delta;
+    if (delta > 0) p.lifeGainedThisTurn = { turn: g.turn.number, amount: (p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0) + delta };
+  }
   emit(g, delta > 0 ? { type: "lifeGain", playerId, amount: delta } : { type: "lifeLoss", playerId, amount: -delta });
   const verb = sharers.length > 1 ? (delta > 0 ? "gagnent" : "perdent") : delta > 0 ? "gagne" : "perd";
   log(g, null, `${names(sharers)} ${verb} ${Math.abs(delta)} PV (${sharers[0]!.life}).`);
@@ -5149,7 +5152,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
         const options = Object.values(g.cards)
-          .filter((c) => c.zone === "battlefield" && isCreature(g, c) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
+          .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, card.controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
           .map((c) => c.instanceId);
         if (options.length > 0) {
           card.cardChoice = { index: COPY_CHOICE, options, min: 0, max: 1, label: `Choisis la créature que ${name} copie en arrivant (ou aucune)` };
@@ -5161,6 +5164,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
         if (copied && copied.zone === "battlefield") {
           const values = copiable(g, copied);
           copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
+          if (asCopy.except) copyDataId = copyDataWith(g, copyDataId, 0, asCopy.except);
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
         }
       }
@@ -5181,7 +5185,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     // Évoquée : elle se sacrifie en arrivant (une capacité déclenchée, en même temps que les siennes).
     // Blitz (702.152a) : « When this creature dies, draw a card » tant qu'elle reste sur le champ de bataille.
     const granted = [...(evoked ? [EVOKE_TRIGGER] : []), ...(castAlt === "blitz" ? [BLITZ_TRIGGER] : [])];
-    const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: card.controllerId, copyDataId, ...(granted.length > 0 ? { grantAbilities: granted } : {}), ...(card.faceDown ? { faceDown: true } : {}) });
+    const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: card.controllerId, copyDataId, ...(asCopy?.tapped && copyDataId ? { tapped: true } : {}), ...(granted.length > 0 ? { grantAbilities: granted } : {}), ...(card.faceDown ? { faceDown: true } : {}) });
     // Précipitation (702.109a) et blitz (702.152a) : célérité, puis renvoyée en main (ou sacrifiée) au début de la prochaine étape de fin.
     if ((castAlt === "dash" || castAlt === "blitz") && entered.zone === "battlefield") {
       addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
@@ -5657,6 +5661,7 @@ function activateAbility(
   // War Room : autant de PV que de couleurs dans l'identité de couleur de ses commandants.
   const lifeCost = cost.lifeCommanderColors ? commanderColorCount(g, actor.id) : cost.life;
   if (lifeCost > 0 && actor.life < lifeCost) throw new ActionError(`Tu n'as pas assez de points de vie.`);
+  if (cost.energy && (actor.counters.energy ?? 0) < cost.energy) throw new ActionError(`Tu n'as pas assez de marqueurs d'énergie (${cost.energy} requis).`);
   let sacrificed: CardInstance | undefined;
   let alsoSacrificed: CardInstance[] = [];
   if (cost.sacrifice) {
@@ -5796,6 +5801,7 @@ function activateAbility(
   if (cost.tap) tapCard(g, card);
   for (const c of crew) tapCard(g, c);
   for (const c of tapped) tapCard(g, c);
+  if (cost.energy) actor.counters.energy = (actor.counters.energy ?? 0) - cost.energy;
   if (lifeCost > 0) payLife(g, actor, lifeCost);
   if (cost.loyalty !== undefined) setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + cost.loyalty);
   if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - cost.removeCounter.count);
@@ -5805,6 +5811,7 @@ function activateAbility(
     paid && paid.spent.length > 0 ? formatMana(paid.spent) : "",
     cost.tap ? "en l'engageant" : "",
     lifeCost > 0 ? `${lifeCost} PV` : "",
+    cost.energy ? `${cost.energy} marqueur${cost.energy > 1 ? "s" : ""} d'énergie` : "",
     cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
     tapped.length > 0 ? `en engageant ${tapped.map((c) => cardName(g, c)).join(", ")}` : "",
@@ -7035,7 +7042,7 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
     ...(except.noManaCost ? { manaValue: 0 } : {}),
     typeLine,
     // 707.9d : une exception qui fixe la force et l'endurance retire la capacité caractéristique de l'original qui les définit.
-    oracleText: [stripPTDefinition(face?.oracleText ?? base.oracleText, face?.name ?? base.name, except.power !== undefined), ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))].filter(Boolean).join("\n"),
+    oracleText: [stripPTDefinition(face?.oracleText ?? base.oracleText, face?.name ?? base.name, except.power !== undefined), ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), ...(except.abilities ?? [])].filter(Boolean).join("\n"),
     keywords: [...new Set([...base.keywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,

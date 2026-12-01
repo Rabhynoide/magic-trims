@@ -341,7 +341,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if (rollRow) rollRow.from = result.effects.length;
     if (HARMLESS.some((re) => re.test(sentence))) continue;
     // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
-    if (parseStaticLine(sentence)?.kind === "selfCost") continue;
+    {
+      const k = parseStaticLine(sentence)?.kind;
+      if (k === "selfCost" || k === "striveCost") continue;
+    }
     const followUp = followUps.findIndex((re) => re.test(s));
     if (followUp >= 0) {
       followUps.splice(followUp, 1);

@@ -313,6 +313,8 @@ export interface CastFilter {
   nth?: number;
   /** « during each opponent's turn ». */
   opponentsTurn?: boolean;
+  /** Heroic : « a spell that targets ~ » : le sort lancé a ce permanent parmi ses cibles. */
+  targetsSelf?: boolean;
 }
 
 const CARD_TYPE_WORDS = ["artifact", "creature", "enchantment", "instant", "sorcery", "planeswalker", "battle", "kindred", "tribal"];
@@ -337,6 +339,7 @@ function parseCastFilter(text: string): CastFilter | null {
     let m: RegExpExecArray | null;
     if ((m = / each turn$/i.exec(t))) perTurn = true;
     else if ((m = / during each opponent's turn$/i.exec(t))) f.opponentsTurn = true;
+    else if ((m = / that targets (?:~|it)$/i.exec(t))) f.targetsSelf = true;
     else if ((m = / from your hand$/i.exec(t))) f.from = "hand";
     else if ((m = / from anywhere other than your hand$/i.exec(t))) f.from = "notHand";
     else if ((m = / with mana value (\d+) or greater$/i.exec(t))) f.minManaValue = parseInt(m[1]!, 10);
@@ -1598,6 +1601,7 @@ export function conditionMatches(
       if (c.self) return event.cardId === source.instanceId;
       const spell: CastRecord = event.spell ?? { cardId: event.cardId, typeLine: event.typeLine, colors: [], manaValue: 0, fromHand: true, hasX: false };
       if (!castFilterMatches(c, spell)) return false;
+      if (c.targetsSelf && !g.cards[event.cardId]?.targets?.some((t) => t.kind === "card" && t.id === source.instanceId)) return false;
       if (c.opponentsTurn && isActivePlayer(g, event.playerId)) return false;
       if (c.nth !== undefined) {
         // Rang parmi les sorts du même genre lancés par ce joueur ce tour, jusqu'à celui-ci compris.

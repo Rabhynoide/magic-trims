@@ -1041,4 +1041,6 @@ export interface CopyExcept {
   setColors?: string[];
   /** Embaumement, éternisation : « it has no mana cost » (valeur de mana 0). */
   noManaCost?: boolean;
+  /** Mercurial Pretender : « except it has "{2}{U}{U}: Return this creature to its owner's hand." » : capacités en plus, lignes du texte Oracle. */
+  abilities?: string[];
 }

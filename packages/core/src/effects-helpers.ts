@@ -101,6 +101,11 @@ export function parseCopyExcept(text: string): CopyExcept | null {
       out.noManaCost = true;
     } else if (/^it (?:has|gains) haste$/i.test(part)) {
       out.haste = true;
+    } else if ((m = /^it has "(.+)"$/i.exec(part))) {
+      // Mercurial Pretender : une capacité entre guillemets, ajoutée au texte de la copie.
+      (out.abilities ??= []).push(m[1]!.replace(/\.?$/, "."));
+    } else if ((m = /^it (?:has|gains) ((?:haste|changeling|dethrone|myriad|defender|shadow|wither|infect|intimidate|fear|flash)(?:(?:, | and |, and )(?:changeling|dethrone|myriad|defender|shadow|wither|infect|intimidate|fear|flash|haste))*)$/i.exec(part))) {
+      out.keywords = [...(out.keywords ?? []), ...m[1]!.toLowerCase().split(/, and |, | and /)];
     } else if ((m = /^it's (\d+)\/(\d+)$/i.exec(part))) {
       out.power = m[1]!;
       out.toughness = m[2]!;

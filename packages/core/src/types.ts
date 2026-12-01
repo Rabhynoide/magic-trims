@@ -576,6 +576,8 @@ export interface PlayerState {
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
   /** Surveillances faites ce tour (Whispering Snitch : « for the first time each turn »). */
   surveilsThisTurn?: { turn: number; count: number };
+  /** Points de vie gagnés ce tour (Sanguine Indulgence : « if you've gained 3 or more life this turn »). */
+  lifeGainedThisTurn?: { turn: number; amount: number };
   /** Sorts lancés ce tour (Moderation…). */
   spellsCast?: { turn: number; count: number };
   /** Dernier tour pendant lequel un permanent de ce joueur a quitté le champ de bataille (révolte, règle 207.2). */
