@@ -1563,6 +1563,15 @@ export interface KickerInfo {
   tap?: string;
   /** Rachat (702.27a) : coût supplémentaire facultatif ; payé, le sort revient dans la main de son propriétaire en se résolvant. */
   buyback?: boolean;
+  /** Réplique (702.56a) : payée autant de fois que voulu ; une copie du sort par paiement. */
+  replicate?: boolean;
+}
+
+/** Victime (casualty N, 702.153a) : la force minimale de la créature à sacrifier, ou `null`. */
+export function casualtyPower(data: CardData | undefined, faceIndex = 0): number | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Casualty (\d+|X)\b/m.exec(text);
+  return m ? (m[1] === "X" ? 0 : parseInt(m[1]!, 10)) : null;
 }
 
 export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInfo | null {
@@ -1573,6 +1582,7 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
   if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
+  if ((m = /^Replicate ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true, replicate: true };
   return null;
 }
 

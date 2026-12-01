@@ -7,7 +7,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackTrigger, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, keywordAltCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, madnessCost, casualtyPower, keywordAltCost, colorsAmongPermanents, costReductions, selfCostReduction, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -697,7 +697,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, bargain, payWith }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, bargain, casualty, payWith }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -902,6 +902,16 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError("Bargain : il faut sacrifier un artefact, un enchantement ou un jeton que tu contrôles.");
       }
     }
+    // Victime (casualty N, 702.153a) : sacrifier une créature de force N ou plus, en coût supplémentaire facultatif.
+    let casualtyVictim: CardInstance | undefined;
+    if (casualty) {
+      const n = casualtyPower(data, faceIndex);
+      if (n === null) throw new ActionError("Cette carte n'a pas la victime (casualty).");
+      casualtyVictim = getCard(g, casualty);
+      if (casualtyVictim.zone !== "battlefield" || casualtyVictim.controllerId !== actor.id || !isCreature(g, casualtyVictim) || creatureStats(g, casualtyVictim).power < n) {
+        throw new ActionError(`Victime : il faut sacrifier une créature que tu contrôles de force ${n} ou plus.`);
+      }
+    }
     // Kicker : coût supplémentaire facultatif, payé en même temps que le coût du sort (601.2b, 601.2f).
     if (kickInfo?.mana) paidCost += kickInfo.mana.repeat(kicks);
     for (const c of reductions.colored) paidCost = paidCost.replace(`{${c}}`, "");
@@ -955,6 +965,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     for (const c of escalateTapped) {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);
+    }
+    if (casualtyVictim) {
+      log(g, actor.id, `${actor.name} sacrifie ${cardName(g, casualtyVictim)} (victime).`);
+      sacrificePermanent(g, casualtyVictim);
     }
     if (bargained) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, bargained)} (Bargain).`);
@@ -1060,6 +1074,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       .join(", ");
     const aimed = cast.targets && cast.targets.length > 0 ? ` sur ${cast.targets.map((t) => targetName(g, t)).join(", ")}` : "";
     log(g, actor.id, `${actor.name} lance ${cardName(g, cast)}${aimed}${details ? ` (${details})` : ""} en payant ${paid}.`);
+    // Victime (702.153a) et réplique (702.56a) : des copies du sort, que le joueur peut recibler.
+    // Approximation : les copies sont créées tout de suite, sans la capacité déclenchée intermédiaire (« When you do, copy this spell »).
+    const replicas = (casualtyVictim ? 1 : 0) + (kicks > 0 && kickerInfo(data, faceIndex)?.replicate ? kicks : 0);
+    for (let i = 0; i < replicas; i++) copySpellOnStack(g, cast, actor.id, true);
+    if (replicas > 0) log(g, actor.id, `${name} est copié${replicas > 1 ? ` ${replicas} fois` : ""} (${casualtyVictim ? "victime" : "réplique"}).`);
   },
 
   adjustMana(g, actor, { mana, delta }) {

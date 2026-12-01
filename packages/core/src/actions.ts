@@ -112,6 +112,8 @@ export type GameAction =
       protector?: PlayerId;
       /** Bargain (702.166) : l'artefact, l'enchantement ou le jeton sacrifié en lançant le sort. */
       bargain?: CardInstanceId;
+      /** Victime (casualty N, 702.153) : la créature de force N ou plus sacrifiée en lançant le sort ; le sort est alors copié. */
+      casualty?: CardInstanceId;
       /** Kicker : payer le coût supplémentaire facultatif (« Kicker {3} », règle 702.33). */
       kicked?: boolean;
       /** Multikicker (702.33c) : combien de fois payer le kicker (au moins 1) ; sinon `kicked` vaut une fois. */

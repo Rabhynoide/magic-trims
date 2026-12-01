@@ -877,6 +877,21 @@
     ]
   },
   {
+    "name": "Light 'Em Up",
+    "typeLine": "Sorcery",
+    "oracleText": "Casualty 2 (As you cast this spell, you may sacrifice a creature with power 2 or greater. When you do, copy this spell and you may choose a new target for the copy.)\nLight 'Em Up deals 2 damage to target creature or planeswalker.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Casualty"
+    ]
+  },
+  {
     "name": "Lurking Chupacabra",
     "typeLine": "Creature — Beast Horror",
     "oracleText": "Whenever a creature you control explores, target creature an opponent controls gets -2/-2 until end of turn.",
@@ -1234,6 +1249,21 @@
     ],
     "keywords": [
       "Clash"
+    ]
+  },
+  {
+    "name": "Pyromatics",
+    "typeLine": "Instant",
+    "oracleText": "Replicate {1}{R} (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)\nPyromatics deals 1 damage to any target.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Replicate"
     ]
   },
   {

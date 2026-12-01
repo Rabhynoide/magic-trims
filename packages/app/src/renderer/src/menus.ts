@@ -20,6 +20,7 @@ import {
   escapeGranted,
   escapeCost,
   keywordAltCost,
+  casualtyPower,
   morphInfo,
   suspendInfo,
   flattenModes,
@@ -627,7 +628,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi", castAlt?: "dash" | "blitz" | "spectacle" | "surge") => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty", castAlt?: "dash" | "blitz" | "spectacle" | "surge") => async () => {
           let x: number | undefined;
           if (hasX(f.manaCost)) {
             const value = await ui.ask("Valeur de X", "1", "number");
@@ -663,7 +664,14 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             sacrifice = chosen;
           }
           // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
-          const kickInfo = kicked ? kickerInfo(data, f.face ?? 0) : null;
+          const kickInfo = kicked && kicked !== "casualty" ? kickerInfo(data, f.face ?? 0) : null;
+          // Victime (casualty N) : la créature de force N ou plus à sacrifier (le sort est copié).
+          let casualty: string | undefined;
+          if (kicked === "casualty") {
+            const chosen = await chooseSacrifice(cardName(view, card), id, { types: ["creature"], notTypes: [], controller: "you", minPower: casualtyPower(data, f.face ?? 0) ?? 0 });
+            if (!chosen) return;
+            casualty = chosen;
+          }
           let kickCount: number | undefined;
           if (kicked === "multi") {
             const value = await ui.ask("Combien de fois payer le multikicker ?", "1", "number");
@@ -804,7 +812,8 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(castAlt ? { castAlt } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),
-            ...(kicked ? { kicked: true } : {}),
+            ...(kicked && kicked !== "casualty" ? { kicked: true } : {}),
+            ...(casualty ? { casualty } : {}),
             ...(kickCount ? { kickCount } : {}),
             ...(evokeExile ? { evokeExile } : {}),
             ...(lifeOpponent ? { lifeOpponent } : {}),
@@ -836,7 +845,10 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       const kicker = view.settings.enforceRules ? kickerInfo(data, f.face ?? 0) : null;
-      if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
+      const casualtyN = view.settings.enforceRules ? casualtyPower(data, f.face ?? 0) : null;
+      if (casualtyN !== null) items.push({ label: `Lancer ${f.name} avec victime ${casualtyN} (sacrifier une créature pour le copier)`, onClick: cast(false, undefined, undefined, "casualty") });
+      if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.mana) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.sacrifice) items.push({ label: `Lancer ${f.name} avec kicker (sacrifier un(e) ${kicker.sacrifice})`, onClick: cast(false, undefined, undefined, true) });
