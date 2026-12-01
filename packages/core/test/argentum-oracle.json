@@ -622,6 +622,22 @@
     "keywords": []
   },
   {
+    "name": "Dreamtail Heron",
+    "typeLine": "Creature — Elemental Bird",
+    "oracleText": "Mutate {3}{U} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nFlying\nWhenever this creature mutates, draw a card.",
+    "manaCost": "{4}{U}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "4",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying",
+      "Mutate"
+    ]
+  },
+  {
     "name": "Dregscape Zombie",
     "typeLine": "Creature — Zombie",
     "oracleText": "Unearth {B} ({B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)",
@@ -848,6 +864,23 @@
     ]
   },
   {
+    "name": "Gemrazer",
+    "typeLine": "Creature — Beast",
+    "oracleText": "Mutate {1}{G}{G} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nReach, trample\nWhenever this creature mutates, destroy target artifact or enchantment an opponent controls.",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Reach",
+      "Mutate",
+      "Trample"
+    ]
+  },
+  {
     "name": "Gloom Stalker",
     "typeLine": "Creature — Dwarf Ranger",
     "oracleText": "As long as you've completed a dungeon, this creature has double strike.",
@@ -917,6 +950,21 @@
       "B"
     ],
     "keywords": []
+  },
+  {
+    "name": "Graf Rats",
+    "typeLine": "Creature — Rat",
+    "oracleText": "At the beginning of combat on your turn, if you both own and control this creature and a creature named Midnight Scavengers, exile them, then meld them into Chittering Host.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Meld"
+    ]
   },
   {
     "name": "Grenzo's Cutthroat",
@@ -1285,6 +1333,19 @@
       "Flying",
       "Council's dilemma"
     ]
+  },
+  {
+    "name": "Midnight Scavengers",
+    "typeLine": "Creature — Human Rogue",
+    "oracleText": "When this creature enters, you may return target creature card with mana value 3 or less from your graveyard to your hand.\n(Melds with Graf Rats.)",
+    "manaCost": "{4}{B}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "B"
+    ],
+    "keywords": []
   },
   {
     "name": "Mind Rot",
@@ -2146,6 +2207,36 @@
     ]
   },
   {
+    "name": "Tithing Blade // Consuming Sepulcher",
+    "typeLine": "Artifact // Artifact",
+    "oracleText": "When this artifact enters, each opponent sacrifices a creature of their choice.\nCraft with creature {4}{B} ({4}{B}, Exile this artifact, Exile a creature you control or a creature card from your graveyard: Return this card transformed under its owner's control. Craft only as a sorcery.)\n//\nAt the beginning of your upkeep, each opponent loses 1 life and you gain 1 life.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Craft",
+      "Transform"
+    ],
+    "faces": [
+      {
+        "name": "Tithing Blade",
+        "manaCost": "{1}{B}",
+        "typeLine": "Artifact",
+        "oracleText": "When this artifact enters, each opponent sacrifices a creature of their choice.\nCraft with creature {4}{B} ({4}{B}, Exile this artifact, Exile a creature you control or a creature card from your graveyard: Return this card transformed under its owner's control. Craft only as a sorcery.)"
+      },
+      {
+        "name": "Consuming Sepulcher",
+        "manaCost": "",
+        "typeLine": "Artifact",
+        "oracleText": "At the beginning of your upkeep, each opponent loses 1 life and you gain 1 life."
+      }
+    ]
+  },
+  {
     "name": "Tivit, Seller of Secrets",
     "typeLine": "Legendary Creature — Sphinx Rogue",
     "oracleText": "Flying, ward {3}\nCouncil's dilemma — Whenever Tivit enters or deals combat damage to a player, starting with you, each player votes for evidence or bribery. For each evidence vote, investigate. For each bribery vote, create a Treasure token.\nWhile voting, you may vote an additional time. (The votes can be for different choices or for the same choice.)",
@@ -2366,6 +2457,21 @@
     ],
     "keywords": [
       "Ascend"
+    ]
+  },
+  {
+    "name": "Wedgelight Rammer",
+    "typeLine": "Artifact — Spacecraft",
+    "oracleText": "When this Spacecraft enters, create a 2/2 colorless Robot artifact creature token.\nStation (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 9+.)\n9+ | Flying, first strike",
+    "manaCost": "{3}{W}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "4",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Station"
     ]
   },
   {

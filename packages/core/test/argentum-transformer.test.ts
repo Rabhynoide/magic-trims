@@ -104,3 +104,47 @@ describe("Seller (lot 8 argentum)", () => {
     expect(g.cards[mount]!.saddled).toBeUndefined();
   });
 });
+
+describe("Station (lot 8 argentum)", () => {
+  it("Wedgelight Rammer : marqueurs de charge égaux à la force, créature volante à 9+", () => {
+    expect(cardSupport(real("Wedgelight Rammer"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let ship: string;
+    [g, ship] = put(g, "p1", real("Wedgelight Rammer"));
+    g = resolveAll(g);
+    const giant = () => fakeCard("Hill Giant", { typeLine: "Creature — Giant", manaCost: "{3}{R}", power: "5", toughness: "3" });
+    let a: string, b: string;
+    [g, a] = put(g, "p1", giant());
+    [g, b] = put(g, "p1", giant());
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: ship, index: 0, crew: [a, b] })).toMatch(/Station/);
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: ship, index: 0, crew: [a] }));
+    expect(g.cards[ship]!.counters["charge"]).toBe(5);
+    expect(isCreature(g, g.cards[ship]!)).toBe(false);
+    expect(hasKeyword(g, g.cards[ship]!, "Flying")).toBe(false);
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: ship, index: 0, crew: [b] }));
+    expect(g.cards[ship]!.counters["charge"]).toBe(10);
+    expect(isCreature(g, g.cards[ship]!)).toBe(true);
+    expect(creatureStats(g, g.cards[ship]!)).toEqual({ power: 3, toughness: 4 });
+    expect(hasKeyword(g, g.cards[ship]!, "Flying")).toBe(true);
+    expect(hasKeyword(g, g.cards[ship]!, "First strike")).toBe(true);
+  });
+});
+
+describe("Fabrication (lot 8 argentum)", () => {
+  it("Tithing Blade : exile une créature du cimetière, revient transformée", () => {
+    expect(cardSupport(real("Tithing Blade // Consuming Sepulcher"))).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let blade: string, dead: string, rock: string;
+    [g, blade] = put(g, "p1", real("Tithing Blade // Consuming Sepulcher"));
+    g = resolveAll(g);
+    [g, dead] = put(g, "p1", fakeCard("Grizzly Bears", { typeLine: "Creature — Bear", manaCost: "{1}{G}", power: "2", toughness: "2" }));
+    g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard", force: true });
+    [g, rock] = put(g, "p1", fakeCard("Mind Stone", { typeLine: "Artifact", manaCost: "{2}" }));
+    g = mana(g, "p1", "BBBBB");
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: blade, index: 0, exile: [rock] })).toMatch(/fabriquer/);
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: blade, index: 0, exile: [dead] }));
+    expect(g.cards[dead]!.zone).toBe("exile");
+    expect(g.cards[blade]!.zone).toBe("battlefield");
+    expect(g.cards[blade]!.faceIndex).toBe(1);
+  });
+});

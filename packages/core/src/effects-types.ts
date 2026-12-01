@@ -635,6 +635,12 @@ type EffectBase =
   | { type: "unattachSelf" }
   /** Seller (702.171a) : la Monture devient sellée jusqu'à la fin du tour. */
   | { type: "saddled" }
+  /** Station : des marqueurs de charge égaux à la force de la créature engagée. */
+  | { type: "station" }
+  /** Fabrication (702.167a) : la carte exilée revient sur le champ de bataille transformée. */
+  | { type: "craftReturn" }
+  /** Fusion (701.42) : la source et la carte nommée, possédées et contrôlées par le lanceur, sont exilées puis fusionnées (Gisela et Bruna). */
+  | { type: "meld"; partner: string; partnerType: string; into: string }
   /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
   | { type: "attachEventTo"; target: number }
   /** Hero's Blade : « attach ~ to it » (la créature de l'événement). */

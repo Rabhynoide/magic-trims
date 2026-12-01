@@ -23,6 +23,11 @@ export interface ActivationCost {
   discardSelf?: boolean;
   /** Exiler la carte, de son cimetière (encore) ou du champ de bataille (Plaza of Heroes). */
   exileSelf?: boolean;
+  /**
+   * Fabrication (702.167a) : les matériaux à exiler parmi ses permanents (autres que la source) et les cartes de son cimetière.
+   * `exact` : exactement `count` ; sinon `count` ou plus. `types` : un de ces types ; `subtype` : ce sous-type.
+   */
+  craft?: { count: number; exact: boolean; types: string[]; subtype?: string; label: string };
   /** « Exile this card from your graveyard » (T'Chaka) : la capacité s'active depuis le cimetière. */
   fromGraveyard?: boolean;
   /** « Exile this card from your hand » (Elvish Spirit Guide) : la capacité s'active depuis la main. */
@@ -58,6 +63,8 @@ export interface ActivationCost {
   removeCounter?: { kind: string; count: number };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
+  /** Station : engager une seule autre créature (sa force donne les marqueurs de charge). */
+  station?: boolean;
   /** « This ability costs {1} less to activate for each legendary creature you control » (Otawara). */
   reduction?: { amount: number; per: PermanentFilter };
 }
@@ -257,6 +264,38 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       equip: false,
     };
   }
+  // Fabrication (702.167a) : « Craft with artifact {3}{B} » : « {3}{B}, Exile this artifact, Exile an artifact you control or an
+  // artifact card from your graveyard: Return this card to the battlefield transformed under its owner's control. Activate only as a sorcery. »
+  const craft = /^Craft with (.+?) ((?:\{[^}]+\})+)$/i.exec(line);
+  if (craft) {
+    const materials = craftMaterials(craft[1]!);
+    if (!materials) return null;
+    return {
+      text: line,
+      costText: craft[2]!,
+      cost: { mana: craft[2]!, tap: false, life: 0, sacrificeSelf: false, exileSelf: true, craft: materials },
+      effects: { targets: [], effects: [{ type: "craftReturn" }], unknown: [] },
+      zone: "battlefield",
+      sorcery: true,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+    };
+  }
+  // Station (vaisseaux) : « Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. »
+  if (/^Station$/i.test(line)) {
+    return {
+      text: line,
+      costText: line,
+      cost: { mana: "", tap: false, life: 0, sacrificeSelf: false, crew: 0, station: true },
+      effects: { targets: [], effects: [{ type: "station" }], unknown: [] },
+      zone: "battlefield",
+      sorcery: true,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+    };
+  }
   // Seller (702.171a) : « Saddle N » : engager d'autres créatures de force totale N ou plus, comme rituel ; la Monture devient sellée.
   const saddle = /^Saddle (\d+)$/i.exec(line);
   if (saddle) {
@@ -401,6 +440,29 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
  * La créature qu'on peut équiper : « Shaman, Warlock, or Wizard » (l'un de ces
  * types de créature), « legendary creature »… ; `null` si ce n'est pas compris.
  */
+/** Les matériaux d'une fabrication : « artifact », « two creatures », « one or more Dinosaurs », « Island ». */
+function craftMaterials(text: string): NonNullable<ActivationCost["craft"]> | null {
+  const m = /^(?:(one or more|\w+(?: or more)?) )?([A-Za-z]+?)s?$/.exec(text.trim());
+  if (!m) return null;
+  let count = 1;
+  let exact = true;
+  if (m[1]) {
+    const words = m[1].replace(/ or more$/, "");
+    const n = NUMBER_WORDS[words.toLowerCase()];
+    if (n === undefined) return null;
+    count = n;
+    exact = !/ or more$/.test(m[1]);
+  }
+  const word = m[2]!;
+  const TYPES: Record<string, string> = { artifact: "artifact", creature: "creature", land: "land", enchantment: "enchantment" };
+  const LABELS: Record<string, string> = { artifact: "artefact", creature: "créature", land: "terrain", enchantment: "enchantement" };
+  const type = TYPES[word.toLowerCase()];
+  if (!type && !/^[A-Z]/.test(word)) return null;
+  const what = type ? LABELS[type]! : word;
+  const label = `${exact ? count : `${count} ou plus`} × ${what}`;
+  return type ? { count, exact, types: [type], label } : { count, exact, types: [], subtype: word, label };
+}
+
 function equipFilter(text: string): PermanentFilter | null {
   const t = text.trim();
   const words = t.replace(/,? or /g, ",").split(/,\s*/).map((w) => w.trim()).filter(Boolean);

@@ -11,7 +11,7 @@
  * marqueurs de mot-clé et des champs d'état `animated`, `crewed`, `ptBoost`, `ptSwitches`.
  */
 import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
-import { oracleLines, selfToTilde } from "./text.js";
+import { oracleLines, selfToTilde, stationText } from "./text.js";
 import { countValue, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
@@ -78,6 +78,15 @@ function toNumber(value: string | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** Station : les capacités « N+ » atteintes et le seuil de créature d'un vaisseau sur le champ de bataille, ou `null`. */
+function stationOf(g: GameState, card: CardInstance): { lines: string[]; creatureAt?: number } | null {
+  if (card.zone !== "battlefield" || card.faceDown) return null;
+  const face = faceOfCard(g, card);
+  if (!/^Station\b/m.test(face.oracleText)) return null;
+  const st = stationText(face.oracleText, card.counters["charge"] ?? 0, face.power !== undefined && face.power !== null);
+  return st && { ...st, lines: oracleLines(selfToTilde(st.lines.join("\n"), face.name)) };
+}
+
 /** Les lignes de la zone de texte imprimée de la face visible (le nom de la carte devient « ~ »). */
 export function printedTextLines(g: GameState, card: CardInstance): string[] {
   const face = faceOfCard(g, card);
@@ -103,7 +112,9 @@ function replaceTypeWord(text: string, from: string, to: string): string {
  */
 function textEffects(g: GameState, card: CardInstance, subtypes: string[]): TextState {
   const mine = (g.continuousEffects ?? []).filter((e) => (e.mod.kind === "exchangeText" || e.mod.kind === "replaceCreatureType") && e.affected.includes(card.instanceId));
-  if (mine.length === 0) return { subtypes };
+  // Station : seules les lignes « N+ » atteintes sont dans la zone de texte.
+  const station = stationOf(g, card);
+  if (mine.length === 0) return station ? { subtypes, textBox: station.lines } : { subtypes };
   const self = card.instanceId;
   const effects: LayerEffect<TextState>[] = mine.map((e) => ({
     id: e.id,
@@ -124,12 +135,14 @@ function textEffects(g: GameState, card: CardInstance, subtypes: string[]): Text
       return { subtypes: [...new Set(renamed)], ...(changed || o.textBox ? { textBox: next } : {}) };
     },
   }));
-  return evaluateLayers(new Map([[self, { subtypes }]]), effects).get(self) ?? { subtypes };
+  const start: TextState = station ? { subtypes, textBox: station.lines } : { subtypes };
+  return evaluateLayers(new Map([[self, start]]), effects).get(self) ?? start;
 }
 
 /** La zone de texte actuelle d'un permanent si un effet de texte l'a changée (les couches 6 ne la touchent pas, 612.3). */
 export function textBoxOf(g: GameState, card: CardInstance): string[] | undefined {
-  if (card.zone !== "battlefield" || card.faceDown || !g.continuousEffects) return undefined;
+  if (card.zone !== "battlefield" || card.faceDown) return undefined;
+  if (!g.continuousEffects && !stationOf(g, card)) return undefined;
   return textEffects(g, card, []).textBox;
 }
 
@@ -364,6 +377,11 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
     const texts = RING_LEVELS.slice(0, Math.max(0, Math.min(4, ring.tempted) - 1));
     if (texts.length > 0) out.push({ id: "porteur:capacités", layer: 6, timestamp: MAX_STAMP, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
   }
+  // Station : un vaisseau avec force et endurance est une créature-artefact à partir de son seuil.
+  const station = stationOf(g, card);
+  if (station?.creatureAt !== undefined && (card.counters["charge"] ?? 0) >= station.creatureAt) {
+    out.push({ id: "station", layer: 4, timestamp: stamp(card), affects: () => target, apply: (o) => ({ ...o, types: [...new Set([...o.types, "Creature"])] }) });
+  }
   // Reconfigurer (702.151b) : attaché à une créature, l'équipement n'est plus une créature.
   if (reconfiguredAttached(g, card)) {
     out.push({ id: "reconfiguré", layer: 4, timestamp: MAX_STAMP, affects: () => target, apply: (o) => ({ ...o, types: o.types.filter((t) => t !== "Creature"), subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
@@ -461,6 +479,7 @@ function layerActive(w: LayerWorld, card: CardInstance): boolean {
   if (card.animated || card.crewed || card.ptBoost || card.ptSwitches) return true;
   if (w.g.players[card.controllerId]?.ring?.bearer === card.instanceId) return true;
   if (reconfiguredAttached(w.g, card)) return true;
+  if ((card.counters?.["charge"] ?? 0) > 0 && stationOf(w.g, card)) return true;
   if ((w.g.continuousEffects?.length ?? 0) > 0) return true;
   for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && (kind === "+1/+1" || kind === "-1/-1" || KEYWORD_COUNTERS.has(kind))) return true;
   return w.anySource;

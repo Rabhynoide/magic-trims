@@ -2006,10 +2006,15 @@ export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string
  * Coûts alternatifs de mot-clé (« Dash {2}{B} », « Blitz {2}{R}{R} », « Spectacle {R} », « Surge {1}{R} ») :
  * le coût de mana à payer à la place du coût de mana du sort (702.109, 702.152, 702.137, 702.117).
  */
-export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge"): string | null {
+export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate"): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge" }[kind];
+  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate" }[kind];
   return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
+}
+
+/** La cible d'un sort qui mute (702.140a) : vue du propriétaire du sort. */
+export function mutateTarget(): import("./effects-types.js").TargetSpec {
+  return { label: "créature non-Humain que tu possèdes", permanent: { types: ["creature"], notTypes: [], owner: "you", notSubtype: "Human" } };
 }
 
 /** Le coût de folie (« Madness {1}{R} », 702.35), ou `null`. */
