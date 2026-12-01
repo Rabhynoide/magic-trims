@@ -88,6 +88,7 @@ Une baisse ou une lecture changée non voulue = corriger le motif (ou son rang) 
 ## Workflow Git et contributeurs
 
 - Une PR par changement, en français (titre, description, commits). La CI (typecheck + tests) doit être verte. Pas de `--no-verify`, pas de force-push sur une branche d'autrui.
+- **Journal des versions** : `CHANGELOG.md` (en français, orienté joueur). Chaque PR ajoute une ou deux lignes sous « Non publié » (nouveauté, correctif, nombre de cartes gérées si le moteur change), avec son numéro.
 - **Contributeurs externes (avec leur propre IA) : ils ne fusionnent JAMAIS.** Leur PR passe par la CI puis par la validation du Claude principal (voir « Deux Claude » ci-dessous), qui fusionne ; le user (`Rabhynoide`) ne tranche que les désaccords. Les fils du projet pilotés par le user peuvent fusionner leur propre PR une fois la CI verte et résoudre les conflits.
 
 ### Deux Claude sur le dépôt

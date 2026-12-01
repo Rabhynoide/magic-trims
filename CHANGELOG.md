@@ -1,0 +1,55 @@
+# Journal des versions
+
+Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une version `0.1.<n>` (installateur Windows, mises à jour automatiques) ; le numéro `<n>` est celui de l'exécution de la CI, donc ce journal est classé par date et par numéro de PR plutôt que par version. Les dernières versions sont sur la page [Releases](https://github.com/Rabhynoide/magic-trims/releases).
+
+Format : une section par jour de fusion, les changements récents d'abord. **À tenir à jour à chaque PR** (voir `CLAUDE.md`).
+
+## Non publié
+
+_Ajouter ici les changements de la PR en cours._
+
+## 2026-12-01 (PR 262 à 289)
+
+Le moteur gère environ **13 700 cartes Commander en « full »** (lecture complète du texte Oracle) après la PR 285.
+
+### Parties et interface
+- « Voir la table », choix au clic, deux tas, vote, donjon et bande centrale (étape du tour au centre), contour lumineux des cartes jouables (PR 261, 270).
+- Journal local des parties contre des bots, hors historique du groupe, pour relire et analyser les parties (PR 271).
+- Journal de partie plus lisible : tour, noms de cartes, main du bot, texte Oracle (PR 280).
+- Sylvan Library : étapes 1/2 et 2/2 dans les fenêtres de choix (PR 279).
+- Spellskite : on peut changer la cible d'un sort à plusieurs cibles (PR 277).
+- Contrôle du tour : le contrôleur garde la vue de sa propre main (PR 276).
+- Bot : ne se fige plus face à une taxe d'attaque ni sur un blocage refusé (PR 278).
+- Prompt moteur : commit, notions transverses, comptes Commander, effets uniques (PR 282, 283).
+
+### Règles et cartes
+- Normalisation de la lecture du texte Oracle : sujet joueur normalisé (PR 266-268), phrases découpées en condition et actions, nombres jusqu'à vingt (PR 288). Cinq familles d'effets en plus : +389 cartes (PR 285).
+- Effets repris d'argentum-engine : mutation, station, fabrication, fusion, miracle, ninjutsu, grâce, complot, vitesse, copies de capacités (PR 263-265, 272, 273).
+- Initiative, radiation, vitesse et capacités retardées sur la pile ; provocation de ses propres créatures ; ordre APNAP des effets « chaque joueur » (PR 274, 275).
+- Marqueurs : charge, shield, étourdissement ; « tap all » / « untap all » (PR 269).
+- Mal d'invocation : une créature qui l'a ne peut pas s'engager pour du mana (PR 286).
+- Deck Captain America : toutes les cartes passent en « full » (PR 281, 284).
+- Comprehensive Rules disponibles en local dans `docs/cr` (PR 287).
+
+### Outils
+- CI : la release « latest » est toujours la plus haute version (PR 262) ; `CLAUDE.md` documente le pipeline de lecture et la mesure sur toutes les cartes (PR 289).
+
+## 2026-11-30 (PR 235 à 261)
+
+- Le deck Lathril est entièrement géré (PR 247-249) ; les cartes du deck Fynn v2 le sont aussi (PR 238-244).
+- Kicker et multikicker, commandant remplacé en main ou en bibliothèque (903.9b), mots-clés simples (prowess, exalted, bushido, écho, tempête…), surveillance, résurrection et persistance (PR 236, 237, 250, 251, 253).
+- Bonus statiques conditionnels « as long as… », coûts supplémentaires, réductions de coût, actions retardées à la fin du tour, blessures de zone, préventions de blessures (PR 254-258).
+- Capacité réflexe après un coût (603.12) (PR 260).
+- Couches : calcul unique partagé entre les vues (PR 246) ; `reducer.ts` et `effects.ts` découpés par familles d'effets (PR 245).
+- Import de deck : catégories « Creatures », « Lands »… reconnues (PR 239) ; couleurs réelles du Verger Exotique et de la Tour de commandement (PR 235).
+- CI : l'installateur Windows n'est produit que sur `main` (PR 242).
+
+## 2026-11-29 (PR 228 à 234)
+
+- Correctifs : gel du jeu à l'arrivée de Jodah (PR 232), blessures d'Ancient Tomb et des capacités de mana avec effet (PR 228), affichage des capacités traduites, déguisement et rebond (PR 230).
+- Khârn : obligation d'attaquer (508.1d) (PR 229).
+- Journal : coût en PV des terrains, message de victoire, libellé des modes (PR 233).
+
+## Avant le 2026-11-29
+
+Voir l'historique Git et la page Releases.
