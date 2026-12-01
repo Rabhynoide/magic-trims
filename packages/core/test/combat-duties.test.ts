@@ -165,6 +165,19 @@ describe("Obligations d'attaquer et de bloquer", () => {
     expect(g.combat!.attackers[c]).toBe("p2");
   });
 
+  it("701.15 : on peut provoquer une de ses propres créatures, qui doit attaquer un autre joueur que soi", () => {
+    let g = toMain(newTestGame(3));
+    let c: string, spell: string;
+    [g, c] = put(g, "p1", creature("Mienne"));
+    [g, spell] = inHand(g, "p1", fakeCard("Provocation", { typeLine: "Sorcery", oracleText: "Goad target creature.", manaCost: "" }), 1);
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: c }] });
+    g = resolveAll(g);
+    expect(g.cards[c]!.goadedBy).toEqual(["p1"]);
+    g = act(g, "p1", { type: "nextStep", to: "main2" });
+    expect(g.turn.step).toBe("declareAttackers");
+    expect(refuse(g, "p1", { type: "declareAttackers", attackers: [] })).toMatch(/provoqu|attaque/);
+  });
+
   it("le texte de Khârn est lu par motifs (support complet)", () => {
     expect(KHARN_TEXT.length).toBeGreaterThan(0);
     expect(cardSupport(real("Khârn the Betrayer")).level).toBe("full");
