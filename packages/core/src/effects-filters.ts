@@ -147,6 +147,8 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     return base ? { ...base, notSubtype: nonSub[1]! } : null;
   }
   let t = text.trim().toLowerCase();
+  // « creature you control with flying », « creatures you control with a +1/+1 counter on it » : le contrôleur passe en fin (« creature with flying you control »).
+  t = t.replace(/^(.+?) (you control|an opponent controls|your opponents control|you don't control|each opponent controls) (with(?:out)? .+)$/, "$1 $3 $2");
   const filter: PermanentFilter = { types: [], notTypes: [] };
   // Scourglass : « permanents except for artifacts and lands ».
   const except = /^permanents except for ((?:artifact|creature|enchantment|land|planeswalker|battle)s)(?:,? and ((?:artifact|creature|enchantment|land|planeswalker|battle)s))?$/.exec(t);

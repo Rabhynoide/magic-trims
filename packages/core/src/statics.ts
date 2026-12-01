@@ -383,7 +383,7 @@ export type CountSpec =
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
   | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn"; min?: number; max?: number }
-  | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" }
+  | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
@@ -965,6 +965,13 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
     return { kind: "cantAttackYou", maxPower: parseInt(m[2]!, 10), ...(m[1] ? { monarch: true } : {}) };
   }
+  // Fervent Champion… : « During your turn, ~ has first strike. », « During your turn, ~ gets +2/+0 and has trample. » (conditionnel à son contrôleur actif).
+  if ((m = /^during (your turn|each opponent's turn|an opponent's turn), ~ (gets [+-]\d+\/[+-]\d+(?: and has .+)?|has .+)$/i.exec(l))) {
+    const gr = grant(m[2]!);
+    if (gr && !gr.perCount && !gr.addTypes) {
+      return { kind: "conditionalSelf", condition: { kind: "self", state: /^your/i.test(m[1]!) ? "yourTurn" : "opponentTurn" }, power: gr.power, toughness: gr.toughness, keywords: gr.keywords };
+    }
+  }
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
   if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and has .+?)?|has .+?) as long as (.+)$/i.exec(l)) || (m = /^as long as ([^,]+), ~ (gets [+-]\d+\/[+-]\d+(?: and has .+)?|has .+)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
@@ -1424,6 +1431,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
   if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
+  if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
   if ((m = /^it(?:'s| is) (enchanted|equipped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "enchanted" | "equipped" };
   // « it has a +1/+1 counter on it », « it has three or more oil counters on it ».
@@ -1544,6 +1552,10 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return !source.tapped;
         case "enteredThisTurn":
           return source.enteredTurn === g.turn.number;
+        case "yourTurn":
+          return g.turn.activePlayerId === source.controllerId;
+        case "opponentTurn":
+          return g.turn.activePlayerId !== source.controllerId && !areTeammates(g, g.turn.activePlayerId, source.controllerId);
         case "notInCombat":
           return !g.combat?.attackers[source.instanceId] && !Object.keys(g.combat?.blockers ?? {}).includes(source.instanceId);
         case "enchanted":

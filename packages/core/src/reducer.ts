@@ -2025,6 +2025,11 @@ export function moveCardTo(
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
   }
+  // « If that creature would die this turn, exile it instead » (remplacement 614.1a : il ne « meurt » pas).
+  if (from === "battlefield" && to === "graveyard" && card.exileIfDiesTurn === g.turn.number) {
+    log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
+    to = "exile";
+  }
   // Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead » (de n'importe quelle zone, pas seulement le champ de bataille).
   if (to === "graveyard" && !card.ability && !card.isToken) {
     const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
@@ -2219,6 +2224,7 @@ export function moveCardTo(
     delete card.monarchOnDeath;
     delete card.suspected;
     delete card.exileIfLeavesBattlefield;
+    delete card.exileIfDiesTurn;
     // Mysterious Limousine : les cartes exilées « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
     for (const other of Object.values(g.cards)) {
       if (other.zone !== "exile" || other.exiledUntilLeaves !== card.instanceId) continue;
@@ -2921,7 +2927,7 @@ function flushTriggers(g: GameState): boolean {
     g.delayedTriggers = g.delayedTriggers.filter((d) => d.step !== "cast" || d.turn === g.turn.number);
     g.delayedTriggers.forEach((d, i) => {
       if (d.step === "cast") {
-        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && e.playerId === d.playerId && (d.castTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine)));
+        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (d.castTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine)));
         const src = g.cards[d.sourceId];
         const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
         if (casts.length === 0) return;
@@ -4956,7 +4962,8 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const hijacker = g.settings.enforceRules && !libraryOwner ? searchHijacker(g, searcher.id) : undefined;
       if (hijacker) chooser = g.players[hijacker]!;
       const colorOk = (id: CardInstanceId) => !effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c));
-      const fits = (id: CardInstanceId) => typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && (!effect.legendary || isLegendary(id)) && mvOk(id) && colorOk(id);
+      const nameOk = (id: CardInstanceId) => !effect.names || (g.cardData[g.cards[id]!.cardId]?.name ?? "").split(" // ").some((n) => effect.names!.includes(n));
+      const fits = (id: CardInstanceId) => typeOk(id, effect.types) && nameOk(id) && (!effect.basic || isBasic(id)) && (!effect.legendary || isLegendary(id)) && mvOk(id) && colorOk(id);
       options = (libraryOwner ?? searcher).zones.library.filter(fits);
       // Finale of Devastation : « Search your library and/or graveyard » (le cimetière du lanceur aussi).
       if (effect.alsoGraveyard && !libraryOwner) options.push(...searcher.zones.graveyard.filter(fits));
@@ -5178,6 +5185,22 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
   const specs = spell.targets && spell.targets.length > 0 ? spellEffectsOf(g, copy)?.targets : undefined;
   if (newTargets && specs && specs.length > 0) copy.newTargets = true;
   else emitTargeted(g, copy);
+  // 707.10 : la copie n'est pas lancée, mais « cast or copy » (Magecraft) la voit.
+  const data = g.cardData[spell.cardId];
+  const face = data?.faces?.[spell.faceIndex];
+  if (data) {
+    const costText = face?.manaCost ?? data.manaCost;
+    const typeLine = face?.typeLine ?? data.typeLine;
+    const record: CastRecord = {
+      cardId: copy.instanceId,
+      typeLine,
+      colors: face ? colorsOfCost(face.manaCost) : data.colors,
+      manaValue: (face ? manaValueOfCost(face.manaCost) : data.manaValue) + (spell.xValue ?? 0) * (costText.match(/\{X\}/g)?.length ?? 0),
+      fromHand: false,
+      hasX: /\{X\}/.test(costText),
+    };
+    emit(g, { type: "cast", playerId: controllerId, cardId: copy.instanceId, typeLine, spell: record, copied: true });
+  }
   return copy;
 }
 

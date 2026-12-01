@@ -19,7 +19,7 @@ import { parseGroupSentence } from "./effects-group.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
 import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
-import { negate, parseVariableSentence, quantityOf } from "./effects-variable.js";
+import { countOf, negate, parseVariableSentence, quantityOf } from "./effects-variable.js";
 
 export { selfToTilde };
 export { expandTargetSpecs, graveyardLabel, specAt } from "./effects-types.js";
@@ -414,6 +414,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[2]!), x: { amount: { q: { stat: "power", of: t } }, power: true, toughness: m[3] === "X" } });
       continue;
     }
+    let pumpSelfX: { amount: Amount; power: boolean; toughness: boolean } | null = null;
+    // Vile Deacon, Dross Scorpion : « ~ gets +1/+0 until end of turn for each creature you control », « it gets +X/+X until end of turn, where X is the number of Clerics on the battlefield ».
+    if ((m = /^(?:~|it) gets ([+-])(\d+|X)\/([+-])(\d+|X) until end of turn(?: for each (.+)|, where X is (.+))$/i.exec(s))) {
+      const pX = /x/i.test(m[2]!) || (!!m[5] && m[2] === "1");
+      const tX = /x/i.test(m[4]!) || (!!m[5] && m[4] === "1");
+      const unit = (v: string) => /^(?:0|1|x)$/i.test(v);
+      const q = m[5] ? (unit(m[2]!) && unit(m[4]!) ? countOf(m[5]) : null) : quantityOf(m[6]!, -1);
+      if (q && typeof q === "object" && (pX || tX) && (m[5] || /x/i.test(m[2]! + m[4]!))) {
+        const neg = (pX ? m[1]! : m[3]!) === "-";
+        const signed = neg ? negate(q) : q;
+        if (signed) {
+          pumpSelfX = { amount: signed, power: pX, toughness: tX };
+          s = `~ gets ${m[1]!}${pX ? 0 : m[2]!}/${m[3]!}${tX ? 0 : m[4]!} until end of turn`;
+        }
+      }
+    }
     // Defile : « Target creature gets -1/-1 until end of turn for each Swamp you control » (= -X/-X, X : le nombre de Marais).
     if ((m = /^(.+ gets )([+-])1\/([+-])1 until end of turn for each (.+)$/i.exec(s)) && m[2] === m[3]) {
       s = `${m[1]!}${m[2]!}X/${m[2]!}X until end of turn, where X is the number of ${m[4]!}`;
@@ -714,6 +730,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Ashiok's Forerunner, Dragonstorm Forecaster : « Search your library [and/or graveyard] for a card named X [or Y], reveal it, [and] put it into your hand ».
+    if ((m = /^search your library( and\/or graveyard)? for a card named (.+?), (?:reveal it, )?(?:and )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+      const names = m[2]!.split(/ or /);
+      result.effects.push({ type: "search", types: [], names, to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: true, ...(m[1] ? { alsoGraveyard: true } : {}) });
+      continue;
+    }
     if (/^if you search your library this way, shuffle$/i.test(s) && result.effects.at(-1)?.type === "search") {
       result.effects.push({ type: "shuffle", ifLibrarySearched: true });
       continue;
@@ -887,6 +909,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^(?:you may )?cast a copy of that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
       result.effects.push({ type: "castCopyEventCard" });
       continue;
+    }
+    // Dissipate : « If that spell is countered this way, exile it instead of putting it into its owner's graveyard. » ; Hinder : « …put it on top of its owner's library instead of into that player's graveyard. »
+    if ((m = /^if that spell is countered this way, (exile it instead of putting it into its owner's graveyard|put it (?:on top of its owner's library|into its owner's library on top) instead of (?:putting it )?into (?:its owner's|that player's) graveyard)$/i.exec(s))) {
+      const last = result.effects.at(-1);
+      if (last?.type === "counter") {
+        last.instead = /^exile/i.test(m[1]!) ? "exile" : "libraryTop";
+        continue;
+      }
+    }
+    // Fiery Temper-like, Kolaghan's Command-like : « If that creature would die this turn, exile it instead. » (la cible de l'effet précédent, 614.1a).
+    if (/^if (?:that|target) (?:creature|creature or planeswalker|permanent|planeswalker) would die this turn, exile it instead$|^if a creature dealt damage this way would die this turn, exile it instead$/i.test(s)) {
+      const last = result.effects.at(-1);
+      if (last && "target" in last && typeof last.target === "number") {
+        result.effects.push({ type: "exileIfDies", target: last.target });
+        continue;
+      }
     }
     // Power Pack : « exile target instant or sorcery card from your graveyard chosen at random ».
     if ((m = /^exile target (instant or sorcery|instant|sorcery) card from your graveyard chosen at random$/i.exec(s))) {
@@ -1483,6 +1521,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     const triggered = parseTriggerSentence(s, target, () => result.targets.length - 1);
     if (triggered) {
+      if (pumpSelfX && triggered[0]?.type === "pumpSelf") triggered[0] = { ...triggered[0], x: pumpSelfX };
       result.effects.push(...triggered);
       continue;
     }
@@ -1590,6 +1629,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if (/^if a creature is put into exile this way, return each other card exiled with ~ to the battlefield under its owner's control$/i.test(s)) {
       // Mysterious Limousine : les autres cartes exilées par cette source reviennent si une créature vient d'être exilée.
       result.effects.push({ type: "returnExiledWith" });
+    } else if (
+      // Ajani's Presence-like, Crusade of the Dawn : « Up to two target creatures each get +1/+1 and gain lifelink until end of turn. » (une cible facultative par exemplaire, toutes différentes).
+      (m = new RegExp(`^up to ${NUM} target (.+?) each get ([+-]\\d+)/([+-]\\d+)(?: and gain (.+?))? until end of turn$`, "i").exec(s)) &&
+      typeof amount(m[1]!) === "number" &&
+      parsePermanentFilter(m[2]!.replace(/s$/i, ""))?.types.includes("creature") &&
+      keywordList(m[5] ?? "").every((k) => KEYWORD_HELP[k])
+    ) {
+      const filter = parsePermanentFilter(m[2]!.replace(/s$/i, ""))!;
+      for (let i = 0; i < (amount(m[1]!) as number); i++) {
+        const t = target({ label: permanentLabel(filter), permanent: filter, upTo: true, distinct: true });
+        result.effects.push({ type: "pumpTarget", target: t, power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10), keywords: m[5] ? keywordList(m[5]) : [] });
+      }
     } else if (
       (m = new RegExp(`^up to ${NUM} target (.+?) gains? (.+?) until end of turn$`, "i").exec(s)) &&
       typeof amount(m[1]!) === "number" &&

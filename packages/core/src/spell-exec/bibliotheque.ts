@@ -355,7 +355,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         moveCardTo(g, c.instanceId, "hand", "top");
         log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
       } else {
-        const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
+        const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
         if (effect.finality) setCounter(entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
         if (effect.extraCounter && entered.zone === "battlefield" && hasCreatureType(g, entered, effect.extraCounter.subtype)) addCounters(g, entered, effect.extraCounter.kind, 1);
         if (entered.zone === "battlefield") {
