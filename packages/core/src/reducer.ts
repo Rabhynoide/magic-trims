@@ -697,6 +697,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Le sort face cachée est une créature sans nom ni couleur, de valeur de mana 0 ; il coûte {3}.
     const reductions = g.settings.enforceRules ? costReductions(g, actor.id, { typeLine: "Creature", colors: [], oracleText: "" }) : { generic: 0, colored: [] as string[] };
     const payment = payMana(g, actor, "{3}", 0, -reductions.generic, card.instanceId, "lancer une carte face cachée", { typeLine: "Creature", oracleText: "" }, payWith);
+    noteManaSpentCasting(g, actor, payment.spent.length);
     const stormCount = spellsCastThisTurn(g);
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
     actor.castNames = [...(actor.castNames ?? []), ""];
@@ -1118,6 +1119,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       log(g, helper.id, `${helper.name} aide ${actor.name} en payant {${assisted}} pour ${name}.`);
     }
     const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
+    noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLife(g, actor, lifeX);
     for (const c of delved) moveCardTo(g, c.instanceId, "exile", "top");
     if (delved.length > 0) log(g, actor.id, `${actor.name} exile ${delved.map((c) => cardName(g, c)).join(", ")} de son cimetière (fouille).`);
@@ -2392,6 +2394,11 @@ export function moveCardTo(
   if (splitting) splitMerged(g, card, to, position);
   // Une carte (pas un jeton) est mise dans un cimetière, de n'importe où (Bloodchief Ascension).
   if (to === "graveyard" && from !== "graveyard") emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: id });
+  // Une carte quitte un cimetière (Desecrated Tomb) : ses types au cimetière (603.10a).
+  if (from === "graveyard" && to !== "graveyard") {
+    const data = g.cardData[card.cardId];
+    emit(g, { type: "leftGraveyard", playerId: card.ownerId, cardId: id, typeLine: data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "" });
+  }
   if (dies) {
     g.creatureDiedTurn = g.turn.number;
     emit(g, dies);
@@ -2963,7 +2970,7 @@ function flushTriggers(g: GameState): boolean {
             return;
           }
         }
-        const once = trigger.oncePerTurn || ((trigger.condition.on === "dies" || trigger.condition.on === "enters") && trigger.condition.batched);
+        const once = trigger.oncePerTurn || ((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard") && trigger.condition.batched);
         if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
         if (trigger.oncePerTurn) {
           const live = g.cards[card.instanceId];
@@ -2980,8 +2987,20 @@ function flushTriggers(g: GameState): boolean {
   if (g.delayedTriggers?.length) {
     const fired = new Set<number>();
     // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
-    g.delayedTriggers = g.delayedTriggers.filter((d) => d.step !== "cast" || d.turn === g.turn.number);
+    g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || d.turn === g.turn.number);
     g.delayedTriggers.forEach((d, i) => {
+      // Blessed Defiance, Death Frenzy : « When that creature dies this turn » / « Whenever a creature dies this turn » (603.7c).
+      if (d.step === "event") {
+        const src = g.cards[d.sourceId];
+        const trigger = parsePermanentAbilities(d.text, src ? (g.cardData[src.cardId]?.name ?? "?") : "?").triggers[0];
+        if (!src || !trigger) return;
+        const owner = { instanceId: d.sourceId, controllerId: d.controllerId };
+        const hits = events.filter((e) => (!d.onlyCard || ("cardId" in e && e.cardId === d.cardId)) && conditionMatches(g, trigger.condition, e, owner));
+        if (hits.length === 0) return;
+        if (!d.repeat) fired.add(i);
+        for (const e of d.repeat ? hits : hits.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: e, trigger, grantedText: d.text });
+        return;
+      }
       if (d.step === "cast") {
         const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (d.castTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine)));
         const src = g.cards[d.sourceId];
@@ -5622,6 +5641,14 @@ function payMana(
   actor.manaPool = newPool;
   if (payment.life > 0) payLife(g, actor, payment.life);
   return { spent: payment.spent, life: payment.life };
+}
+
+/** Dépenser N (700.14) : le mana dépensé ce tour pour lancer des sorts, et l'événement qui fait passer les seuils. */
+function noteManaSpentCasting(g: GameState, actor: PlayerState, spent: number): void {
+  if (spent <= 0) return;
+  const before = actor.manaSpentCasting?.turn === g.turn.number ? actor.manaSpentCasting.amount : 0;
+  actor.manaSpentCasting = { turn: g.turn.number, amount: before + spent };
+  emit(g, { type: "manaSpentCasting", playerId: actor.id, before, after: before + spent });
 }
 
 /** Enregistreur du paiement automatique, actif seulement pendant `suggestPayment`. */

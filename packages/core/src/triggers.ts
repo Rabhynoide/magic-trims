@@ -68,6 +68,10 @@ export type TriggerEvent =
   | { type: "explored"; cardId: CardInstanceId; controllerId: PlayerId; land: boolean }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
+  /** Le joueur paie le coût d'un sort : le mana dépensé ce tour pour lancer des sorts passe de `before` à `after` (dépenser N, 700.14). */
+  | { type: "manaSpentCasting"; playerId: PlayerId; before: number; after: number }
+  /** Une carte quitte le cimetière de son propriétaire `playerId` (603.10a : ses types sont ceux qu'elle avait au cimetière). */
+  | { type: "leftGraveyard"; playerId: PlayerId; cardId: CardInstanceId; typeLine: string }
   /** Des blessures sont infligées à un joueur (toute source, combat compris) : Sower of Discord. */
   | { type: "playerDamaged"; playerId: PlayerId; amount: number }
   | { type: "step"; step: TurnStep; playerId: PlayerId }
@@ -309,6 +313,13 @@ type TriggerConditionBase =
       /** Araña : « a modified creature you control deals combat damage » (modifiée, 700.9). */
       modified?: boolean;
     }
+  /**
+   * « Whenever one or more cards leave your graveyard » (Desecrated Tomb, Quintorius) : `batched`, une seule fois pour les cartes
+   * qui partent ensemble ; « a creature card leaves your graveyard » : une fois par carte. `types` : l'un de ces types de carte.
+   */
+  | { on: "leftGraveyard"; batched: boolean; types?: string[] }
+  /** Dépenser N (700.14) : « Whenever you expend 4 » (Bark-Knuckle Boxer). */
+  | { on: "expend"; n: number }
   /** « Whenever ~ is dealt damage ». */
   | { on: "damaged"; /** Hercules : « for the first time each turn ». */ first?: boolean; /** Wall of Essence : « is dealt combat damage ». */ combat?: boolean; /** Frozen Solid : « enchanted creature is dealt damage » (le permanent auquel la source est attachée). */ attached?: boolean }
   /**
@@ -801,6 +812,12 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
+  // Skola Grovedancer : « a land card is put into your graveyard from anywhere » ; Measure of Wickedness : « another card ».
+  if ((m = /^(a|another|an? (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)) card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
+    const head = m[1]!.toLowerCase();
+    const type = /^an? (\w+)$/.exec(head)?.[1];
+    return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}) };
+  }
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
     return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
   }
@@ -960,6 +977,12 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const kind = (m[1] ?? "").trim().toLowerCase();
     return { on: "dealsDamage", by: "any", to: "opponent", ...(kind === "combat" ? { combat: true } : kind === "noncombat" ? { noncombat: true } : {}) };
   }
+  // Desecrated Tomb : « one or more creature cards leave your graveyard » ; Murktide Regent : « an instant or sorcery card leaves your graveyard ».
+  if ((m = /^(one or more|an?) (?:((?:artifact|creature|enchantment|instant|sorcery|land|planeswalker|battle|kindred)(?:(?:,| and\/or| or|, and\/or|, or) (?:artifact|creature|enchantment|instant|sorcery|land|planeswalker|battle|kindred))*) )?cards? leaves? your graveyard$/i.exec(t))) {
+    const types = m[2] ? m[2].toLowerCase().split(/,? (?:and\/or|or) |, /) : [];
+    return { on: "leftGraveyard", batched: m[1]!.toLowerCase() === "one or more", ...(types.length > 0 ? { types } : {}) };
+  }
+  if ((m = /^you expend (\d+)$/i.exec(t))) return { on: "expend", n: parseInt(m[1]!, 10) };
   if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
   if (/^a creature other than ~ is exiled from the battlefield$/i.test(t)) return { on: "leaves", to: ["exile"], others: true };
   if (/^~ becomes unattached from a permanent$/i.test(t)) return { on: "unattached" };
@@ -2068,6 +2091,20 @@ export function conditionMatches(
       if (c.on !== "damaged" || (c.first && !event.first) || (c.combat && !event.combat)) return false;
       return c.attached ? !!event.cardId && g.cards[source.instanceId]?.attachedTo === event.cardId : event.cardId === source.instanceId;
     }
+    case "toGraveyard": {
+      if (c.on !== "toGraveyard" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
+      if (c.notSelf && event.cardId === source.instanceId) return false;
+      if (c.cardType) {
+        const card = g.cards[event.cardId];
+        const data = card && g.cardData[card.cardId];
+        if (!data || !new RegExp(`\\b${c.cardType}\\b`, "i").test(data.faces?.[0]?.typeLine ?? data.typeLine ?? "")) return false;
+      }
+      return true;
+    }
+    case "manaSpentCasting":
+      return c.on === "expend" && event.playerId === source.controllerId && event.before < c.n && event.after >= c.n;
+    case "leftGraveyard":
+      return c.on === "leftGraveyard" && event.playerId === source.controllerId && (!c.types || c.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(event.typeLine)));
     case "damageDealt": {
       if (c.on !== "dealsDamage" || (c.combat && !event.combat) || (c.noncombat && event.combat)) return false;
       if (c.by === "self" && event.cardId !== source.instanceId) return false;
