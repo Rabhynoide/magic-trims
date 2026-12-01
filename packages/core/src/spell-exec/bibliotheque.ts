@@ -1,7 +1,8 @@
+import { addContinuousEffect } from "../layers.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
-import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, drawCards, faceTypeLine, grantAbilityText, grantKeywords, keepKey, log, moveCardTo, noncreatureSpellTypes, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
-import { shuffleInPlace } from "../rng.js";
+import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, grantKeywords, keepKey, log, moveCardTo, noncreatureSpellTypes, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { nextRandom, shuffleInPlace } from "../rng.js";
 import { searchHijacker } from "../statics.js";
 import type { CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -9,6 +10,7 @@ import type { EffectContext } from "./context.js";
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, caster, x, ability, sourceName, state, amountOf, self, whoOf, card } = c;
+  const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
       for (const p of whoOf(effect.who)) drawCards(g, p, amountOf(effect.count));
@@ -43,6 +45,37 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       moveCardTo(g, c.instanceId, "library", "top");
       shuffleLibrary(g, owner);
       log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
+      break;
+    }
+    case "playerCounters": {
+      const n = amountOf(effect.count);
+      if (n <= 0) break;
+      for (const p of whoOf(effect.who)) {
+        p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + n;
+        log(g, null, `${p.name} reçoit ${plural(n, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind}`)}.`);
+      }
+      break;
+    }
+    case "discardPlayers": {
+      const index = effects.indexOf(effect);
+      const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();
+      for (const p of whoOf(effect.who)) {
+        let chosen = picked.filter((id) => g.cards[id]?.zone === "hand" && g.cards[id]!.ownerId === p.id);
+        if (effect.random) {
+          const hand = [...p.zones.hand];
+          chosen = [];
+          while (chosen.length < effect.count && hand.length > 0) {
+            const r = nextRandom(g.rngState);
+            g.rngState = r.state;
+            chosen.push(hand.splice(Math.floor(r.value * hand.length), 1)[0]!);
+          }
+        } else if (chosen.length === 0 && p.zones.hand.length <= effect.count) chosen = [...p.zones.hand];
+        if (chosen.length === 0) continue;
+        const names = chosen.map((id) => cardName(g, g.cards[id]!));
+        for (const id of chosen) discardCard(g, id);
+        state.paid = true;
+        log(g, null, `${p.name} défausse ${names.join(", ")}${effect.random ? " (au hasard)" : ""}.`);
+      }
       break;
     }
     case "discardChoose": {
@@ -183,7 +216,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "scry":
       // En premier effet : déjà fait avant la résolution (voir startScry).
       // Surveillance en dernier (Price of Fame), ou mode choisi après un autre : la résolution s'arrête à la fin en attendant le choix du joueur.
-      if (effect.surveil && !source.scry) startLateSurveil(g, source, caster, effect.count);
+      if ((effect.surveil || effect.after) && !source.scry) startLateSurveil(g, source, caster, effect.count, !!effect.surveil);
       break;
     case "search": {
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
@@ -319,6 +352,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       } else {
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
         if (effect.finality) setCounter(entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
+        if (entered.zone === "battlefield") {
+          c_noteObject(entered.instanceId);
+          if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
+          if (effect.exileIfLeaves) entered.exileIfLeavesBattlefield = true;
+        }
         log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}${effect.finality ? " avec un marqueur de finalité" : ""}.`);
       }
       break;

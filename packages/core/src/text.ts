@@ -17,7 +17,8 @@ export function selfToTilde(oracleText: string, cardName: string): string {
 /** Les lignes du texte, sans texte de rappel ni lignes vides. */
 /** Les modes (« • … ») rejoignent la ligne « Choose one — » qui les annonce. */
 export function joinModes(oracleText: string): string {
-  return oracleText.replace(/\n\s*•/g, " •");
+  // Tables de dé (706.2) : « 1—9 | … » se rattache à la ligne qui lance le dé.
+  return oracleText.replace(/\n\s*•/g, " •").replace(/\n(?=\d+(?:\s*[—–-]\s*\d+)? \| )/g, " ");
 }
 
 export function oracleLines(oracleText: string): string[] {
@@ -82,6 +83,8 @@ export const OPPONENT_UNTARGETABLE = "untargetable by opponents of ";
 
 /** Pseudo-mot-clé donné par un équipement, une aura ou un effet : « can't be blocked ». */
 export const CANT_BE_BLOCKED = "can't be blocked";
+/** Détenir (701.35) : marque donnée jusqu'au prochain tour du joueur qui détient ; ne peut ni attaquer, ni bloquer, ni activer de capacité. */
+export const DETAINED = "detained";
 
 /**
  * Pseudo-mots-clés d'obligation de blocage (509.1c), donnés par une aura, un équipement ou un effet jusqu'à la fin du tour :
@@ -92,3 +95,72 @@ export const MUST_BE_BLOCKED = "must be blocked if able";
 export const BLOCKS_EACH_COMBAT = "blocks each combat if able";
 /** Obligation d'attaque (508.1d) : « ~ attacks each combat if able ». */
 export const ATTACKS_EACH_COMBAT = "attacks each combat if able";
+
+/**
+ * Mots-clés définis entièrement par leur texte de rappel (702) : la ligne est remplacée par ce texte, lu comme le reste
+ * (Afterlife 702.135, Living weapon 702.92, Vanishing 702.63, Modular 702.43, Bloodthirst 702.54,
+ * Outlast 702.107, Scavenge 702.97, Reinforce 702.77, Fading 702.32, Battle cry 702.91, Afflict 702.130, Dethrone 702.105,
+ * Evolve 702.100, Training 702.149). Renvoie `null` si la ligne n'en est pas un.
+ */
+export function keywordReminderLines(line: string): string[] | null {
+  const l = line.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
+  let m: RegExpExecArray | null;
+  const n = (w: string) => NUMBER_WORDS[w.toLowerCase()] ?? parseInt(w, 10);
+  const words = (k: number) => (k === 1 ? "a" : (Object.entries(NUMBER_WORDS).find(([, v]) => v === k)?.[0] ?? String(k)));
+  const counters = (k: number, kind: string) => `${words(k)} ${kind} counter${k === 1 ? "" : "s"}`;
+  if ((m = /^afterlife (\d+)$/i.exec(l))) {
+    const k = n(m[1]!);
+    return [`When this creature dies, create ${k === 1 ? "a" : words(k)} 1/1 white and black Spirit creature token${k === 1 ? "" : "s"} with flying.`];
+  }
+  // Transmutation (702.53a) : capacité activée depuis la main.
+  if ((m = /^transmute ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Activate only as a sorcery.`];
+  }
+  // Reconfigurer (702.151a) : deux capacités activées.
+  if ((m = /^reconfigure ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [
+      `${m[1]!}: Attach this permanent to another target creature you control. Activate only as a sorcery.`,
+      `${m[1]!}: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a sorcery.`,
+    ];
+  }
+  if (/^living weapon$/i.test(l)) return ["When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it."];
+  if ((m = /^vanishing (\d+)$/i.exec(l))) {
+    return [`This permanent enters with ${counters(n(m[1]!), "time")} on it.`, "At the beginning of your upkeep, remove a time counter from this permanent.", "When the last time counter is removed from this permanent, sacrifice this permanent."];
+  }
+  if ((m = /^fading (\d+)$/i.exec(l))) {
+    return [`This permanent enters with ${counters(n(m[1]!), "fade")} on it.`, "At the beginning of your upkeep, remove a fade counter from this permanent. If you can't, sacrifice it."];
+  }
+  if ((m = /^modular (\d+)$/i.exec(l))) {
+    return [`This creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`, "When this creature dies, you may put its +1/+1 counters on target artifact creature."];
+  }
+  // Exhumation (702.84a).
+  if ((m = /^unearth ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. Activate only as a sorcery.`];
+  }
+  // Embaumement (702.128a), éternisation (702.129a).
+  if ((m = /^embalm ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's white, it has no mana cost, and it's a Zombie in addition to its other types. Activate only as a sorcery.`];
+  }
+  if ((m = /^eternalize ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's a 4/4 black Zombie with no mana cost. Activate only as a sorcery.`];
+  }
+  if (/^battle cry$/i.test(l)) return ["Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn."];
+  if ((m = /^afflict (\d+)$/i.exec(l))) return [`Whenever this creature becomes blocked, defending player loses ${m[1]!} life.`];
+  if (/^dethrone$/i.test(l)) return ["Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on this creature."];
+  if (/^evolve$/i.test(l)) return ["Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature."];
+  if (/^training$/i.test(l)) return ["Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature."];
+  if ((m = /^bloodthirst (\d+)$/i.exec(l))) return [`If an opponent was dealt damage this turn, this creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`];
+  if ((m = /^outlast ((?:\{[^}]+\})+)$/i.exec(l))) return [`${m[1]!}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.`];
+  if ((m = /^scavenge ((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[1]!}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Activate only as a sorcery.`];
+  }
+  if ((m = /^reinforce (\w+)\s*[—-]\s*((?:\{[^}]+\})+)$/i.exec(l))) {
+    return [`${m[2]!}, Discard this card: Put ${/^x$/i.test(m[1]!) ? "X +1/+1 counters" : counters(n(m[1]!), "+1/+1")} on target creature.`];
+  }
+  return null;
+}
+
+/** Le texte d'une carte, chaque mot-clé défini par son rappel remplacé par ce rappel (voir `keywordReminderLines`). */
+export function expandKeywordReminders(text: string): string {
+  return text.split("\n").flatMap((l) => keywordReminderLines(l) ?? [l]).join("\n");
+}

@@ -11,7 +11,12 @@ import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 export function parseSpellFilter(text: string): SpellFilter | null {
   const filter: SpellFilter = { types: [], notTypes: [] };
   for (const w of text.toLowerCase().replace(/,? or /g, ",").split(/,\s*/).filter(Boolean)) {
-    if (w.startsWith("non") && [...CARD_TYPES, "instant", "sorcery"].includes(w.slice(3))) filter.notTypes.push(w.slice(3));
+    if (w === "legendary") filter.legendary = true;
+    else if (w === "colorless") filter.colorless = true;
+    else if (w.startsWith("legendary ") && [...CARD_TYPES, "instant", "sorcery"].includes(w.slice(10))) {
+      filter.legendary = true;
+      filter.types.push(w.slice(10));
+    } else if (w.startsWith("non") && [...CARD_TYPES, "instant", "sorcery"].includes(w.slice(3))) filter.notTypes.push(w.slice(3));
     else if ([...CARD_TYPES, "instant", "sorcery"].includes(w)) filter.types.push(w);
     else return null;
   }
@@ -99,7 +104,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
 }
 
 export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
-  return hasTypes(typeLine, filter.types, filter.notTypes);
+  return hasTypes(typeLine, filter.types, filter.notTypes) && (!filter.legendary || /\bLegendary\b/.test(typeLine));
 }
 
 /** Le permanent correspond-il au filtre, du point de vue du lanceur ? */
@@ -205,7 +210,16 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
   if (card.zone === "stack") {
     // Mister Fantastic : une capacité déclenchée (pas activée) que l'on contrôle.
     if (spec.triggeredAbility) return !!card.ability && !card.ability.activated && card.controllerId === casterId;
-    if (!spec.spell || card.ability) return false;
+    // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
+    if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered);
+    if (!spec.spell) return false;
+    if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
+    if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
+    if (spec.spell.maxManaValue !== undefined) {
+      const face = faceData(g, card);
+      const xs = (face.data?.manaCost?.match(/\{X\}/g) ?? []).length;
+      if ((g.cardData[card.cardId]?.manaValue ?? 0) + xs * (card.xValue ?? 0) > spec.spell.maxManaValue) return false;
+    }
     return spellMatches(faceData(g, card).typeLine, spec.spell);
   }
   if (card.zone === "graveyard") {

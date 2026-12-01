@@ -1,0 +1,2430 @@
+[
+  {
+    "name": "Abzan Battle Priest",
+    "typeLine": "Creature — Human Cleric",
+    "oracleText": "Outlast {W} ({W}, {T}: Put a +1/+1 counter on this creature. Outlast only as a sorcery.)\nEach creature you control with a +1/+1 counter on it has lifelink.",
+    "manaCost": "{3}{W}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Outlast"
+    ]
+  },
+  {
+    "name": "Anointed Procession",
+    "typeLine": "Enchantment",
+    "oracleText": "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.",
+    "manaCost": "{3}{W}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Apprentice Sharpshooter",
+    "typeLine": "Creature — Human Archer",
+    "oracleText": "Reach\nTraining (Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "1",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Reach",
+      "Training"
+    ]
+  },
+  {
+    "name": "Arcbound Worker",
+    "typeLine": "Artifact Creature — Construct",
+    "oracleText": "Modular 1 (This creature enters with a +1/+1 counter on it. When it dies, you may put its +1/+1 counters on target artifact creature.)",
+    "manaCost": "{1}",
+    "manaValue": 1.0,
+    "power": "0",
+    "toughness": "0",
+    "colors": [],
+    "keywords": [
+      "Modular"
+    ]
+  },
+  {
+    "name": "Arch of Orazca",
+    "typeLine": "Land",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{T}: Add {C}.\n{5}, {T}: Draw a card. Activate only if you have the city's blessing.",
+    "manaCost": "",
+    "manaValue": 0.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Arrogant Wurm",
+    "typeLine": "Creature — Wurm",
+    "oracleText": "Trample\nMadness {2}{G} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Madness",
+      "Trample"
+    ]
+  },
+  {
+    "name": "Ashiok's Erasure",
+    "typeLine": "Enchantment",
+    "oracleText": "Flash\nWhen this enchantment enters, exile target spell.\nYour opponents can't cast spells with the same name as the exiled card.\nWhen this enchantment leaves the battlefield, return the exiled card to its owner's hand.",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flash"
+    ]
+  },
+  {
+    "name": "Atlantean Skirmisher",
+    "typeLine": "Creature — Merfolk Rogue",
+    "oracleText": "Whenever this creature attacks, it connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Connive"
+    ]
+  },
+  {
+    "name": "Azorius Arrester",
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "When this creature enters, detain target creature an opponent controls. (Until your next turn, that creature can't attack or block and its activated abilities can't be activated.)",
+    "manaCost": "{1}{W}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Detain"
+    ]
+  },
+  {
+    "name": "Batterskull",
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)\nEquipped creature gets +4/+4 and has vigilance and lifelink.\n{3}: Return this Equipment to its owner's hand.\nEquip {5}",
+    "manaCost": "{5}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Equip",
+      "Living weapon"
+    ]
+  },
+  {
+    "name": "Birthday Escape",
+    "typeLine": "Sorcery",
+    "oracleText": "Draw a card. The Ring tempts you.",
+    "manaCost": "{U}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Bite of the Black Rose",
+    "typeLine": "Sorcery",
+    "oracleText": "Will of the council — Starting with you, each player votes for sickness or psychosis. If sickness gets more votes, creatures your opponents control get -2/-2 until end of turn. If psychosis gets more votes or the vote is tied, each opponent discards two cards.",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Will of the council"
+    ]
+  },
+  {
+    "name": "Blastoderm",
+    "typeLine": "Creature — Beast",
+    "oracleText": "Shroud (This creature can't be the target of spells or abilities.)\nFading 3 (This creature enters with three fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can't, sacrifice it.)",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Shroud",
+      "Fading"
+    ]
+  },
+  {
+    "name": "Bloodline Keeper // Lord of Lineage",
+    "typeLine": "Creature — Vampire // Creature — Vampire",
+    "oracleText": "Flying\n{T}: Create a 2/2 black Vampire creature token with flying.\n{B}: Transform this creature. Activate only if you control five or more Vampires.\n//\nFlying\nOther Vampire creatures you control get +2/+2.\n{T}: Create a 2/2 black Vampire creature token with flying.",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Flying",
+      "Transform"
+    ],
+    "faces": [
+      {
+        "name": "Bloodline Keeper",
+        "manaCost": "{2}{B}{B}",
+        "typeLine": "Creature — Vampire",
+        "oracleText": "Flying\n{T}: Create a 2/2 black Vampire creature token with flying.\n{B}: Transform this creature. Activate only if you control five or more Vampires.",
+        "power": "3",
+        "toughness": "3"
+      },
+      {
+        "name": "Lord of Lineage",
+        "manaCost": "",
+        "typeLine": "Creature — Vampire",
+        "oracleText": "Flying\nOther Vampire creatures you control get +2/+2.\n{T}: Create a 2/2 black Vampire creature token with flying.",
+        "power": "5",
+        "toughness": "5"
+      }
+    ]
+  },
+  {
+    "name": "Branching Evolution",
+    "typeLine": "Enchantment",
+    "oracleText": "If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on that creature instead.",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Brighthearth Banneret",
+    "typeLine": "Creature — Elemental Warrior",
+    "oracleText": "Elemental spells and Warrior spells you cast cost {1} less to cast.\nReinforce 1—{1}{R} ({1}{R}, Discard this card: Put a +1/+1 counter on target creature.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Reinforce"
+    ]
+  },
+  {
+    "name": "Broken Ambitions",
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell unless its controller pays {X}. Clash with an opponent. If you win, that spell's controller mills four cards. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{X}{U}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Clash",
+      "Mill"
+    ]
+  },
+  {
+    "name": "Brutal Cathar // Moonrage Brute",
+    "typeLine": "Creature — Human Soldier Werewolf // Creature — Werewolf",
+    "oracleText": "Whenever this creature enters or transforms into Brutal Cathar, exile target creature an opponent controls until this creature leaves the battlefield.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)\n//\nFirst strike\nWard—Pay 3 life.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Transform",
+      "Daybound",
+      "First strike",
+      "Ward",
+      "Nightbound"
+    ],
+    "faces": [
+      {
+        "name": "Brutal Cathar",
+        "manaCost": "{2}{W}",
+        "typeLine": "Creature — Human Soldier Werewolf",
+        "oracleText": "Whenever this creature enters or transforms into Brutal Cathar, exile target creature an opponent controls until this creature leaves the battlefield.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)",
+        "power": "2",
+        "toughness": "2"
+      },
+      {
+        "name": "Moonrage Brute",
+        "manaCost": "",
+        "typeLine": "Creature — Werewolf",
+        "oracleText": "First strike\nWard—Pay 3 life.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)",
+        "power": "3",
+        "toughness": "3"
+      }
+    ]
+  },
+  {
+    "name": "Bucknard's Everfull Purse",
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}: Roll a d4 and create a number of Treasure tokens equal to the result. The player to your right gains control of this artifact.",
+    "manaCost": "{2}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Treasure"
+    ]
+  },
+  {
+    "name": "Burglar Rat",
+    "typeLine": "Creature — Rat",
+    "oracleText": "When this creature enters, each opponent discards a card.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Cached Defenses",
+    "typeLine": "Sorcery",
+    "oracleText": "Bolster 3. (Choose a creature with the least toughness among creatures you control and put three +1/+1 counters on it.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Bolster"
+    ]
+  },
+  {
+    "name": "Capital Punishment",
+    "typeLine": "Sorcery",
+    "oracleText": "Council's dilemma — Starting with you, each player votes for death or taxes. Each opponent sacrifices a creature of their choice for each death vote and discards a card for each taxes vote.",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Council's dilemma"
+    ]
+  },
+  {
+    "name": "Captivating Glance",
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nAt the beginning of your end step, clash with an opponent. If you win, gain control of enchanted creature. Otherwise, that player gains control of enchanted creature. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Enchant",
+      "Clash"
+    ]
+  },
+  {
+    "name": "Carnage Wurm",
+    "typeLine": "Creature — Wurm",
+    "oracleText": "Bloodthirst 3 (If an opponent was dealt damage this turn, this creature enters with three +1/+1 counters on it.)\nTrample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)",
+    "manaCost": "{6}{G}",
+    "manaValue": 7.0,
+    "power": "6",
+    "toughness": "6",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Bloodthirst",
+      "Trample"
+    ]
+  },
+  {
+    "name": "Caught Red-Handed",
+    "typeLine": "Instant",
+    "oracleText": "This spell can't be countered. (This includes by the ward ability.)\nGain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. Suspect it. (It has menace and can't block.)",
+    "manaCost": "{4}{R}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Suspect"
+    ]
+  },
+  {
+    "name": "Chaotic Strike",
+    "typeLine": "Instant",
+    "oracleText": "Cast this spell only during combat after blockers are declared.\nFlip a coin. If you win the flip, target creature gets +1/+1 until end of turn.\nDraw a card.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Chimil, the Inner Sun",
+    "typeLine": "Legendary Artifact",
+    "oracleText": "Spells you control can't be countered.\nAt the beginning of your end step, discover 5. (Exile cards from the top of your library until you exile a nonland card with mana value 5 or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)",
+    "manaCost": "{6}",
+    "manaValue": 6.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Discover"
+    ]
+  },
+  {
+    "name": "Coercive Portal",
+    "typeLine": "Artifact",
+    "oracleText": "Will of the council — At the beginning of your upkeep, starting with you, each player votes for carnage or homage. If carnage gets more votes, sacrifice this artifact and destroy all nonland permanents. If homage gets more votes or the vote is tied, draw a card.",
+    "manaCost": "{4}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Will of the council"
+    ]
+  },
+  {
+    "name": "Contact Other Plane",
+    "typeLine": "Instant",
+    "oracleText": "Roll a d20.\n1—9 | Draw two cards.\n10—19 | Scry 2, then draw two cards.\n20 | Scry 3, then draw three cards.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Scry"
+    ]
+  },
+  {
+    "name": "Convenient Target",
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, suspect enchanted creature. (It has menace and can't block.)\nEnchanted creature gets +1/+1.\n{2}{R}: Return this card from your graveyard to your hand.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Suspect",
+      "Enchant"
+    ]
+  },
+  {
+    "name": "Corpsejack Menace",
+    "typeLine": "Creature — Fungus",
+    "oracleText": "If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on it instead.",
+    "manaCost": "{2}{B}{G}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "B",
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Crocanura",
+    "typeLine": "Creature — Crocodile Frog",
+    "oracleText": "Reach (This creature can block creatures with flying.)\nEvolve (Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "1",
+    "toughness": "3",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Reach",
+      "Evolve"
+    ]
+  },
+  {
+    "name": "Crush of Tentacles",
+    "typeLine": "Sorcery",
+    "oracleText": "Surge {3}{U}{U} (You may cast this spell for its surge cost if you or a teammate has cast another spell this turn.)\nReturn all nonland permanents to their owners' hands. If this spell's surge cost was paid, create an 8/8 blue Octopus creature token.",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Surge"
+    ]
+  },
+  {
+    "name": "Curious Forager",
+    "typeLine": "Creature — Squirrel Druid",
+    "oracleText": "When this creature enters, you may forage. When you do, return target permanent card from your graveyard to your hand. (To forage, exile three cards from your graveyard or sacrifice a Food.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Forage"
+    ]
+  },
+  {
+    "name": "Deadbridge Goliath",
+    "typeLine": "Creature — Insect",
+    "oracleText": "Scavenge {4}{G}{G} ({4}{G}{G}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Scavenge only as a sorcery.)",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Scavenge"
+    ]
+  },
+  {
+    "name": "Deep Forest Hermit",
+    "typeLine": "Creature — Elf Druid",
+    "oracleText": "Vanishing 3 (This creature enters with three time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nWhen this creature enters, create four 1/1 green Squirrel creature tokens.\nSquirrels you control get +1/+1.",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Vanishing"
+    ]
+  },
+  {
+    "name": "Delina, Wild Mage",
+    "typeLine": "Legendary Creature — Elf Shaman",
+    "oracleText": "Whenever Delina attacks, choose target creature you control, then roll a d20.\n1—14 | Create a tapped and attacking token that's a copy of that creature, except it's not legendary and it has \"At end of combat, exile this token.\"\n15—20 | Create one of those tokens. You may roll again.",
+    "manaCost": "{3}{R}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Disallow",
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell, activated ability, or triggered ability. (Mana abilities can't be targeted.)",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Djinni Windseer",
+    "typeLine": "Creature — Djinn",
+    "oracleText": "Flying\nWhen this creature enters, roll a d20.\n1—9 | Scry 1.\n10—19 | Scry 2.\n20 | Scry 3.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Scry",
+      "Flying"
+    ]
+  },
+  {
+    "name": "Doubling Season",
+    "typeLine": "Enchantment",
+    "oracleText": "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.\nIf an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead.",
+    "manaCost": "{4}{G}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Dregscape Zombie",
+    "typeLine": "Creature — Zombie",
+    "oracleText": "Unearth {B} ({B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Unearth"
+    ]
+  },
+  {
+    "name": "Dusk Charger",
+    "typeLine": "Creature — Horse",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nThis creature gets +2/+2 as long as you have the city's blessing.",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Dusyut Earthcarver",
+    "typeLine": "Creature — Elephant Druid",
+    "oracleText": "Reach\nWhen this creature enters, it endures 3. (Put three +1/+1 counters on it or create a 3/3 white Spirit creature token.)",
+    "manaCost": "{5}{G}",
+    "manaValue": 6.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Reach",
+      "Endure"
+    ]
+  },
+  {
+    "name": "Emissary Green",
+    "typeLine": "Legendary Creature — Human Advisor",
+    "oracleText": "Whenever Emissary Green attacks, starting with you, each player votes for profit or security. You create a number of Treasure tokens equal to twice the number of profit votes. Put a number of +1/+1 counters on each creature you control equal to the number of security votes.",
+    "manaCost": "{4}{G}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Treasure"
+    ]
+  },
+  {
+    "name": "Enter the Unknown",
+    "typeLine": "Sorcery",
+    "oracleText": "Target creature you control explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on the creature, then put the card back or put it into your graveyard.)\nYou may play an additional land this turn.",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
+    "name": "Expedition Raptor",
+    "typeLine": "Creature — Bird",
+    "oracleText": "Flying\nWhen this creature enters, support 2. (Put a +1/+1 counter on each of up to two other target creatures.)",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Support"
+    ]
+  },
+  {
+    "name": "Eyetwitch",
+    "typeLine": "Creature — Eye Bat",
+    "oracleText": "Flying\nWhen this creature dies, learn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)",
+    "manaCost": "{B}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Flying",
+      "Learn"
+    ]
+  },
+  {
+    "name": "Fact or Fiction",
+    "typeLine": "Instant",
+    "oracleText": "Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Feral Ghoul",
+    "typeLine": "Creature — Zombie Mutant",
+    "oracleText": "Menace\nWhenever another creature you control dies, put a +1/+1 counter on this creature.\nWhen this creature dies, each opponent gets a number of rad counters equal to its power.",
+    "manaCost": "{2}{B}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Menace"
+    ]
+  },
+  {
+    "name": "Feywild Caretaker",
+    "typeLine": "Creature — Orc Wizard",
+    "oracleText": "When this creature enters, you take the initiative.\nAt the beginning of your end step, if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying.",
+    "manaCost": "{4}{U}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "4",
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Field Trip",
+    "typeLine": "Sorcery",
+    "oracleText": "Search your library for a basic Forest card, put that card onto the battlefield tapped, then shuffle.\nLearn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Learn"
+    ]
+  },
+  {
+    "name": "Fiery Temper",
+    "typeLine": "Instant",
+    "oracleText": "Fiery Temper deals 3 damage to any target.\nMadness {R} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Madness"
+    ]
+  },
+  {
+    "name": "Fistful of Force",
+    "typeLine": "Instant",
+    "oracleText": "Target creature gets +2/+2 until end of turn. Clash with an opponent. If you win, that creature gets an additional +2/+2 and gains trample until end of turn. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Frantic Scapegoat",
+    "typeLine": "Creature — Goat",
+    "oracleText": "Haste\nWhen this creature enters, suspect it. (It has menace and can't block.)\nWhenever one or more other creatures you control enter, if this creature is suspected, you may suspect one of the other creatures. If you do, this creature is no longer suspected.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Suspect",
+      "Haste"
+    ]
+  },
+  {
+    "name": "Galadriel, Elven-Queen",
+    "typeLine": "Legendary Creature — Elf Noble",
+    "oracleText": "Will of the council — At the beginning of combat on your turn, if another Elf entered the battlefield under your control this turn, starting with you, each player votes for dominion or guidance. If dominion gets more votes, the Ring tempts you, then you put a +1/+1 counter on your Ring-bearer. If guidance gets more votes or the vote is tied, draw a card.",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "5",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "keywords": [
+      "Will of the council"
+    ]
+  },
+  {
+    "name": "Gloom Stalker",
+    "typeLine": "Creature — Dwarf Ranger",
+    "oracleText": "As long as you've completed a dungeon, this creature has double strike.",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "3",
+    "colors": [
+      "W"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Glorious Purpose",
+    "typeLine": "Enchantment — Plan",
+    "oracleText": "Whenever a creature you control connives, put a +1/+1 counter on that creature and a plan counter on this enchantment.\nWhen the sixth plan counter is put on this enchantment, sacrifice it. If you do, exile the top four cards of your library. You may cast any number of spells from among them without paying their mana costs. Put the rest into your hand.",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Connive"
+    ]
+  },
+  {
+    "name": "Goblin Morningstar",
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +1/+0 and has trample.\nEquip {1}{R}\nWhen this Equipment enters, roll a d20.\n1—9 | Create a 1/1 red Goblin creature token.\n10—20 | Create a 1/1 red Goblin creature token, then attach this Equipment to it.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Equip"
+    ]
+  },
+  {
+    "name": "Goblin Wardriver",
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "Battle cry (Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.)",
+    "manaCost": "{R}{R}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Battle Cry"
+    ]
+  },
+  {
+    "name": "Gollum, Patient Plotter",
+    "typeLine": "Legendary Creature — Halfling Horror",
+    "oracleText": "When Gollum leaves the battlefield, the Ring tempts you.\n{B}, Sacrifice a creature: Return this card from your graveyard to your hand. Activate only as a sorcery.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Grenzo's Cutthroat",
+    "typeLine": "Creature — Goblin Rogue",
+    "oracleText": "First strike\nDethrone (Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Dethrone",
+      "First strike"
+    ]
+  },
+  {
+    "name": "Hardened Scales",
+    "typeLine": "Enchantment",
+    "oracleText": "If one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead.",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Herald of Hadar",
+    "typeLine": "Creature — Human Warlock",
+    "oracleText": "Circle of Death — {5}{B}: Roll a d20.\n1—9 | Each opponent loses 2 life.\n10—19 | Each opponent loses 2 life and you gain 2 life.\n20 | Each opponent loses 2 life and you gain 2 life. Create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "manaCost": "{4}{B}",
+    "manaValue": 5.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Treasure"
+    ]
+  },
+  {
+    "name": "Hit the Mother Lode",
+    "typeLine": "Sorcery",
+    "oracleText": "Discover 10. If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference. (To discover 10, exile cards from the top of your library until you exile a nonland card with mana value 10 or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)",
+    "manaCost": "{4}{R}{R}{R}",
+    "manaValue": 7.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Treasure",
+      "Discover"
+    ]
+  },
+  {
+    "name": "Huntmaster of the Fells // Ravager of the Fells",
+    "typeLine": "Creature — Human Werewolf // Creature — Werewolf",
+    "oracleText": "Whenever this creature enters or transforms into Huntmaster of the Fells, create a 2/2 green Wolf creature token and you gain 2 life.\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.\n//\nTrample\nWhenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+    "manaCost": "{2}{R}{G}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "G",
+      "R"
+    ],
+    "keywords": [
+      "Transform",
+      "Trample"
+    ],
+    "faces": [
+      {
+        "name": "Huntmaster of the Fells",
+        "manaCost": "{2}{R}{G}",
+        "typeLine": "Creature — Human Werewolf",
+        "oracleText": "Whenever this creature enters or transforms into Huntmaster of the Fells, create a 2/2 green Wolf creature token and you gain 2 life.\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
+        "power": "2",
+        "toughness": "2"
+      },
+      {
+        "name": "Ravager of the Fells",
+        "manaCost": "",
+        "typeLine": "Creature — Werewolf",
+        "oracleText": "Trample\nWhenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls.\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+        "power": "4",
+        "toughness": "4"
+      }
+    ]
+  },
+  {
+    "name": "Hypnotic Specter",
+    "typeLine": "Creature — Specter",
+    "oracleText": "Flying\nWhenever this creature deals damage to an opponent, that player discards a card at random.",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
+    "name": "Innocuous Rat",
+    "typeLine": "Creature — Rat",
+    "oracleText": "When this creature dies, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Manifest",
+      "Manifest dread"
+    ]
+  },
+  {
+    "name": "Jace, Architect of Thought",
+    "typeLine": "Legendary Planeswalker — Jace",
+    "oracleText": "+1: Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn.\n−2: Reveal the top three cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other on the bottom of your library in any order.\n−8: For each player, search that player's library for a nonland card and exile it, then that player shuffles. You may cast those cards without paying their mana costs.",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Jadelight Ranger",
+    "typeLine": "Creature — Merfolk Scout Ranger",
+    "oracleText": "When this creature enters, it explores, then it explores again. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard. Then repeat this process.)",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
+    "name": "Laboratory Maniac",
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "If you would draw a card while your library has no cards in it, you win the game instead.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Lae'zel's Acrobatics",
+    "typeLine": "Instant",
+    "oracleText": "Exile all nontoken creatures you control, then roll a d20.\n1—9 | Return those cards to the battlefield under their owner's control at the beginning of the next end step.\n10—20 | Return those cards to the battlefield under their owner's control, then exile them again. Return those cards to the battlefield under their owner's control at the beginning of the next end step.",
+    "manaCost": "{3}{W}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Lash Out",
+    "typeLine": "Instant",
+    "oracleText": "Lash Out deals 3 damage to target creature. Clash with an opponent. If you win, Lash Out deals 3 damage to that creature's controller. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Lieutenants of the Guard",
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "Council's dilemma — When this creature enters, starting with you, each player votes for strength or numbers. Put a +1/+1 counter on this creature for each strength vote and create a 1/1 white Soldier creature token for each numbers vote.",
+    "manaCost": "{4}{W}",
+    "manaValue": 5.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Council's dilemma"
+    ]
+  },
+  {
+    "name": "Light 'Em Up",
+    "typeLine": "Sorcery",
+    "oracleText": "Casualty 2 (As you cast this spell, you may sacrifice a creature with power 2 or greater. When you do, copy this spell and you may choose a new target for the copy.)\nLight 'Em Up deals 2 damage to target creature or planeswalker.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Casualty"
+    ]
+  },
+  {
+    "name": "Lizard Blades",
+    "typeLine": "Artifact Creature — Equipment Lizard",
+    "oracleText": "Double strike\nEquipped creature has double strike.\nReconfigure {2} ({2}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Double strike",
+      "Reconfigure"
+    ]
+  },
+  {
+    "name": "Lurking Chupacabra",
+    "typeLine": "Creature — Beast Horror",
+    "oracleText": "Whenever a creature you control explores, target creature an opponent controls gets -2/-2 until end of turn.",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "3",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
+    "name": "Lyev Skyknight",
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "Flying\nWhen this creature enters, detain target nonland permanent an opponent controls. (Until your next turn, that permanent can't attack or block and its activated abilities can't be activated.)",
+    "manaCost": "{1}{W}{U}",
+    "manaValue": 3.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Detain"
+    ]
+  },
+  {
+    "name": "Magister Sphinx",
+    "typeLine": "Artifact Creature — Sphinx",
+    "oracleText": "Flying\nWhen this creature enters, target player's life total becomes 10.",
+    "manaCost": "{4}{W}{U}{B}",
+    "manaValue": 7.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "B",
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
+    "name": "Magister of Worth",
+    "typeLine": "Creature — Angel",
+    "oracleText": "Flying\nWill of the council — When this creature enters, starting with you, each player votes for grace or condemnation. If grace gets more votes, each player returns each creature card from their graveyard to the battlefield. If condemnation gets more votes or the vote is tied, destroy all creatures other than this creature.",
+    "manaCost": "{4}{W}{B}",
+    "manaValue": 6.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "B",
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Will of the council"
+    ]
+  },
+  {
+    "name": "Mardu Scout",
+    "typeLine": "Creature — Goblin Scout",
+    "oracleText": "Dash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+    "manaCost": "{R}{R}",
+    "manaValue": 2.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Dash"
+    ]
+  },
+  {
+    "name": "Merciless Eternal",
+    "typeLine": "Creature — Zombie Cleric",
+    "oracleText": "Afflict 2 (Whenever this creature becomes blocked, defending player loses 2 life.)\n{2}{B}, Discard a card: This creature gets +2/+2 until end of turn.",
+    "manaCost": "{2}{B}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Afflict"
+    ]
+  },
+  {
+    "name": "Merfolk Branchwalker",
+    "typeLine": "Creature — Merfolk Scout",
+    "oracleText": "When this creature enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard.)",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
+    "name": "Messenger Jays",
+    "typeLine": "Creature — Bird",
+    "oracleText": "Flying\nCouncil's dilemma — When this creature enters, starting with you, each player votes for feather or quill. Put a +1/+1 counter on this creature for each feather vote and draw a card for each quill vote. For each card drawn this way, discard a card.",
+    "manaCost": "{4}{U}",
+    "manaValue": 5.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying",
+      "Council's dilemma"
+    ]
+  },
+  {
+    "name": "Mind Rot",
+    "typeLine": "Sorcery",
+    "oracleText": "Target player discards two cards.",
+    "manaCost": "{2}{B}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Ministrant of Obligation",
+    "typeLine": "Creature — Human Cleric",
+    "oracleText": "Afterlife 2 (When this creature dies, create two 1/1 white and black Spirit creature tokens with flying.)",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Afterlife"
+    ]
+  },
+  {
+    "name": "Misdirection",
+    "typeLine": "Instant",
+    "oracleText": "You may exile a blue card from your hand rather than pay this spell's mana cost.\nChange the target of target spell with a single target.",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Muddle the Mixture",
+    "typeLine": "Instant",
+    "oracleText": "Counter target instant or sorcery spell.\nTransmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)",
+    "manaCost": "{U}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Transmute"
+    ]
+  },
+  {
+    "name": "Nadaar, Selfless Paladin",
+    "typeLine": "Legendary Creature — Dragon Knight",
+    "oracleText": "Vigilance\nWhenever Nadaar enters or attacks, venture into the dungeon. (Enter the first room or advance to the next room.)\nOther creatures you control get +1/+1 as long as you've completed a dungeon.",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "3",
+    "toughness": "3",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Vigilance",
+      "Venture into the dungeon"
+    ]
+  },
+  {
+    "name": "Nettlecyst",
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)\nEquipped creature gets +1/+1 for each artifact and/or enchantment you control.\nEquip {2}",
+    "manaCost": "{3}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Equip",
+      "Living weapon"
+    ]
+  },
+  {
+    "name": "Notion Thief",
+    "typeLine": "Creature — Human Rogue",
+    "oracleText": "Flash\nIf an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card.",
+    "manaCost": "{2}{U}{B}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "B",
+      "U"
+    ],
+    "keywords": [
+      "Flash"
+    ]
+  },
+  {
+    "name": "Nuka-Cola Vending Machine",
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}: Create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nWhenever you sacrifice a Food, create a tapped Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "manaCost": "{3}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Treasure",
+      "Food"
+    ]
+  },
+  {
+    "name": "Oaken Brawler",
+    "typeLine": "Creature — Treefolk Warrior",
+    "oracleText": "When this creature enters, clash with an opponent. If you win, put a +1/+1 counter on this creature. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{3}{W}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "4",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Obscura Confluence",
+    "typeLine": "Instant",
+    "oracleText": "Choose three. You may choose the same mode more than once.\n• Until end of turn, target creature loses all abilities and has base power and toughness 1/1.\n• Target creature connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on that creature.)\n• Target player returns a creature card from their graveyard to their hand.",
+    "manaCost": "{1}{W}{U}{B}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B",
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Connive"
+    ]
+  },
+  {
+    "name": "Orazca Relic",
+    "typeLine": "Artifact",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{T}: Add {C}.\n{T}, Sacrifice this artifact: You gain 3 life and draw a card. Activate only if you have the city's blessing.",
+    "manaCost": "{3}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Orchard Elemental",
+    "typeLine": "Creature — Elemental",
+    "oracleText": "Council's dilemma — When this creature enters, starting with you, each player votes for sprout or harvest. Put two +1/+1 counters on this creature for each sprout vote. You gain 3 life for each harvest vote.",
+    "manaCost": "{5}{G}",
+    "manaValue": 6.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Council's dilemma"
+    ]
+  },
+  {
+    "name": "Ornithopter",
+    "typeLine": "Artifact Creature — Thopter",
+    "oracleText": "Flying",
+    "manaCost": "{0}",
+    "manaValue": 0.0,
+    "power": "0",
+    "toughness": "2",
+    "colors": [],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
+    "name": "Ox of Agonas",
+    "typeLine": "Creature — Ox",
+    "oracleText": "When this creature enters, discard your hand, then draw three cards.\nEscape—{R}{R}, Exile eight other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)\nThis creature escapes with a +1/+1 counter on it.",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5.0,
+    "power": "4",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Escape"
+    ]
+  },
+  {
+    "name": "Parallel Lives",
+    "typeLine": "Enchantment",
+    "oracleText": "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Path of Discovery",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a creature you control enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on the creature, then put the card back or put it into your graveyard.)",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
+    "name": "Pixie Guide",
+    "typeLine": "Creature — Faerie",
+    "oracleText": "Flying\nGrant an Advantage — If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "3",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
+    "name": "Plea for Power",
+    "typeLine": "Sorcery",
+    "oracleText": "Will of the council — Starting with you, each player votes for time or knowledge. If time gets more votes, take an extra turn after this one. If knowledge gets more votes or the vote is tied, draw three cards.",
+    "manaCost": "{3}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Will of the council"
+    ]
+  },
+  {
+    "name": "Profane Transfusion",
+    "typeLine": "Sorcery",
+    "oracleText": "Two target players exchange life totals. You create an X/X colorless Horror artifact creature token, where X is the difference between those players' life totals.",
+    "manaCost": "{6}{B}{B}{B}",
+    "manaValue": 9.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Proven Combatant",
+    "typeLine": "Creature — Human Warrior",
+    "oracleText": "Eternalize {4}{U}{U} ({4}{U}{U}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie Human Warrior with no mana cost. Eternalize only as a sorcery.)",
+    "manaCost": "{U}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Eternalize"
+    ]
+  },
+  {
+    "name": "Pulling Teeth",
+    "typeLine": "Sorcery",
+    "oracleText": "Clash with an opponent. If you win, target player discards two cards. Otherwise, that player discards a card. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Pyromatics",
+    "typeLine": "Instant",
+    "oracleText": "Replicate {1}{R} (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)\nPyromatics deals 1 damage to any target.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Replicate"
+    ]
+  },
+  {
+    "name": "Quilled Charger",
+    "typeLine": "Creature — Porcupine Mount",
+    "oracleText": "Whenever this creature attacks while saddled, it gets +1/+2 and gains menace until end of turn. (It can't be blocked except by two or more creatures.)\nSaddle 2 (Tap any number of other creatures you control with total power 2 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)",
+    "manaCost": "{3}{R}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "3",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Saddle"
+    ]
+  },
+  {
+    "name": "Radiant Destiny",
+    "typeLine": "Enchantment",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAs this enchantment enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1. As long as you have the city's blessing, they also have vigilance.",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Radical Idea",
+    "typeLine": "Instant",
+    "oracleText": "Draw a card.\nJump-start (You may cast this card from your graveyard by discarding a card in addition to paying its other costs. Then exile this card.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Jump",
+      "Jump-start"
+    ]
+  },
+  {
+    "name": "Raffine's Silencer",
+    "typeLine": "Creature — Human Assassin",
+    "oracleText": "When this creature enters, it connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)\nWhen this creature dies, target creature an opponent controls gets -X/-X until end of turn, where X is this creature's power.",
+    "manaCost": "{2}{B}",
+    "manaValue": 3.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Connive"
+    ]
+  },
+  {
+    "name": "Raise the Alarm",
+    "typeLine": "Instant",
+    "oracleText": "Create two 1/1 white Soldier creature tokens.",
+    "manaCost": "{1}{W}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Raven's Crime",
+    "typeLine": "Sorcery",
+    "oracleText": "Target player discards a card.\nRetrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)",
+    "manaCost": "{B}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Retrace"
+    ]
+  },
+  {
+    "name": "Redeem the Lost",
+    "typeLine": "Instant",
+    "oracleText": "Target creature you control gains protection from the color of your choice until end of turn. Clash with an opponent. If you win, return Redeem the Lost to its owner's hand. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{W}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Redirect",
+    "typeLine": "Instant",
+    "oracleText": "You may choose new targets for target spell.",
+    "manaCost": "{U}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Research the Deep",
+    "typeLine": "Sorcery",
+    "oracleText": "Draw a card. Clash with an opponent. If you win, return Research the Deep to its owner's hand. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Ringskipper",
+    "typeLine": "Creature — Faerie Wizard",
+    "oracleText": "Flying\nWhen this creature dies, clash with an opponent. If you win, return this card to its owner's hand. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying",
+      "Clash"
+    ]
+  },
+  {
+    "name": "River Herald Scout",
+    "typeLine": "Creature — Merfolk Scout",
+    "oracleText": "When this creature enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Explore"
+    ]
+  },
+  {
+    "name": "Riveteers Decoy",
+    "typeLine": "Creature — Human Warrior",
+    "oracleText": "This creature must be blocked if able.\nBlitz {3}{G} (If you cast this spell for its blitz cost, it gains haste and \"When this creature dies, draw a card.\" Sacrifice it at the beginning of the next end step.)",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "power": "3",
+    "toughness": "1",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Blitz"
+    ]
+  },
+  {
+    "name": "Rootborn Defenses",
+    "typeLine": "Instant",
+    "oracleText": "Populate. Creatures you control gain indestructible until end of turn. (To populate, create a token that's a copy of a creature token you control.)",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Populate"
+    ]
+  },
+  {
+    "name": "Sacred Cat",
+    "typeLine": "Creature — Cat",
+    "oracleText": "Lifelink\nEmbalm {W} ({W}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a white Zombie Cat with no mana cost. Embalm only as a sorcery.)",
+    "manaCost": "{W}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Lifelink",
+      "Embalm"
+    ]
+  },
+  {
+    "name": "Sail into the West",
+    "typeLine": "Instant",
+    "oracleText": "Will of the council — Starting with you, each player votes for return or embark. If return gets more votes, each player returns up to two cards from their graveyard to their hand, then you exile Sail into the West. If embark gets more votes or the vote is tied, each player may discard their hand and draw seven cards.",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G",
+      "U"
+    ],
+    "keywords": [
+      "Will of the council"
+    ]
+  },
+  {
+    "name": "Scourge of the Throne",
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flying\nDethrone (Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)\nWhenever this creature attacks for the first time each turn, if it's attacking the player with the most life or tied for most life, untap all attacking creatures. After this phase, there is an additional combat phase.",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Flying",
+      "Dethrone"
+    ]
+  },
+  {
+    "name": "Searing Touch",
+    "typeLine": "Instant",
+    "oracleText": "Buyback {4} (You may pay an additional {4} as you cast this spell. If you do, put this card into your hand as it resolves.)\nSearing Touch deals 1 damage to any target.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Buyback"
+    ]
+  },
+  {
+    "name": "Secrets of the Golden City",
+    "typeLine": "Sorcery",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nDraw two cards. If you have the city's blessing, draw three cards instead.",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Sentry Oak",
+    "typeLine": "Creature — Treefolk Warrior",
+    "oracleText": "Defender\nAt the beginning of combat on your turn, you may clash with an opponent. If you win, this creature gets +2/+0 and loses defender until end of turn. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{4}{W}",
+    "manaValue": 5.0,
+    "power": "3",
+    "toughness": "5",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Clash",
+      "Defender"
+    ]
+  },
+  {
+    "name": "Skewer the Critics",
+    "typeLine": "Sorcery",
+    "oracleText": "Spectacle {R} (You may cast this spell for its spectacle cost rather than its mana cost if an opponent lost life this turn.)\nSkewer the Critics deals 3 damage to any target.",
+    "manaCost": "{2}{R}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Spectacle"
+    ]
+  },
+  {
+    "name": "Skymarcher Aspirant",
+    "typeLine": "Creature — Vampire Soldier",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nThis creature has flying as long as you have the city's blessing.",
+    "manaCost": "{W}",
+    "manaValue": 1.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Skystreak Engineer",
+    "typeLine": "Creature — Human Pilot",
+    "oracleText": "Flying\nExhaust — {4}{U}: Put two +1/+1 counters on this creature. (Activate each exhaust ability only once.)",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "3",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying",
+      "Exhaust"
+    ]
+  },
+  {
+    "name": "Slippery Scoundrel",
+    "typeLine": "Creature — Human Pirate",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAs long as you have the city's blessing, this creature has hexproof and can't be blocked.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Spell Queller",
+    "typeLine": "Creature — Spirit",
+    "oracleText": "Flash\nFlying\nWhen this creature enters, exile target spell with mana value 4 or less.\nWhen this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.",
+    "manaCost": "{1}{W}{U}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "3",
+    "colors": [
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Flash"
+    ]
+  },
+  {
+    "name": "Sphinx of Uthuun",
+    "typeLine": "Creature — Sphinx",
+    "oracleText": "Flying\nWhen this creature enters, reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard.",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7.0,
+    "power": "5",
+    "toughness": "6",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
+    "name": "Spring Cleaning",
+    "typeLine": "Instant",
+    "oracleText": "Destroy target enchantment. Clash with an opponent. If you win, destroy all enchantments your opponents control. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Springjack Knight",
+    "typeLine": "Creature — Kithkin Knight",
+    "oracleText": "Whenever this creature attacks, clash with an opponent. If you win, target creature gains double strike until end of turn. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "2",
+    "toughness": "1",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Steam Augury",
+    "typeLine": "Instant",
+    "oracleText": "Reveal the top five cards of your library and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard.",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R",
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Stifle",
+    "typeLine": "Instant",
+    "oracleText": "Counter target activated or triggered ability. (Mana abilities can't be targeted.)",
+    "manaCost": "{U}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Storm Fleet Swashbuckler",
+    "typeLine": "Creature — Human Pirate",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nThis creature has double strike as long as you have the city's blessing.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": "2",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Sylvan Echoes",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever you clash and win, you may draw a card. (This ability triggers after the clash ends.)",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Temperamental Oozewagg",
+    "typeLine": "Creature — Ooze Brushwagg",
+    "oracleText": "{2}{G}: Adapt 2. (If this creature has no +1/+1 counters on it, put two +1/+1 counters on it.)\nModified creatures you control have trample. (Equipment, Auras you control, and counters are modifications.)",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Adapt"
+    ]
+  },
+  {
+    "name": "Thraben Inspector",
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "When this creature enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")",
+    "manaCost": "{W}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "2",
+    "colors": [
+      "W"
+    ],
+    "keywords": [
+      "Investigate"
+    ]
+  },
+  {
+    "name": "Thrill of Possibility",
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, discard a card.\nDraw two cards.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Tireless Tracker",
+    "typeLine": "Creature — Human Scout",
+    "oracleText": "Landfall — Whenever a land you control enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhenever you sacrifice a Clue, put a +1/+1 counter on this creature.",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Investigate",
+      "Landfall"
+    ]
+  },
+  {
+    "name": "Titan's Revenge",
+    "typeLine": "Sorcery",
+    "oracleText": "Titan's Revenge deals X damage to any target. Clash with an opponent. If you win, return Titan's Revenge to its owner's hand. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{X}{R}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Tivit, Seller of Secrets",
+    "typeLine": "Legendary Creature — Sphinx Rogue",
+    "oracleText": "Flying, ward {3}\nCouncil's dilemma — Whenever Tivit enters or deals combat damage to a player, starting with you, each player votes for evidence or bribery. For each evidence vote, investigate. For each bribery vote, create a Treasure token.\nWhile voting, you may vote an additional time. (The votes can be for different choices or for the same choice.)",
+    "manaCost": "{3}{W}{U}{B}",
+    "manaValue": 6.0,
+    "power": "6",
+    "toughness": "6",
+    "colors": [
+      "B",
+      "U",
+      "W"
+    ],
+    "keywords": [
+      "Flying",
+      "Investigate",
+      "Council's dilemma",
+      "Treasure",
+      "Ward"
+    ]
+  },
+  {
+    "name": "Travel Through Caradhras",
+    "typeLine": "Sorcery",
+    "oracleText": "Council's dilemma — Starting with you, each player votes for Redhorn Pass or Mines of Moria. For each Redhorn Pass vote, search your library for a basic land card and put it onto the battlefield tapped. If you search your library this way, shuffle. For each Mines of Moria vote, return a card from your graveyard to your hand.\nExile Travel Through Caradhras.",
+    "manaCost": "{5}{G}",
+    "manaValue": 6.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Council's dilemma"
+    ]
+  },
+  {
+    "name": "Treasure Cruise",
+    "typeLine": "Sorcery",
+    "oracleText": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)\nDraw three cards.",
+    "manaCost": "{7}{U}",
+    "manaValue": 8.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Delve"
+    ]
+  },
+  {
+    "name": "Treetop Sentries",
+    "typeLine": "Creature — Squirrel Archer",
+    "oracleText": "Reach\nWhen this creature enters, you may forage. If you do, draw a card. (To forage, exile three cards from your graveyard or sacrifice a Food.)",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": "2",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Forage",
+      "Reach"
+    ]
+  },
+  {
+    "name": "Twist Reality",
+    "typeLine": "Instant",
+    "oracleText": "Choose one —\n• Counter target spell.\n• Manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Manifest",
+      "Manifest dread"
+    ]
+  },
+  {
+    "name": "Tyrant's Choice",
+    "typeLine": "Sorcery",
+    "oracleText": "Will of the council — Starting with you, each player votes for death or torture. If death gets more votes, each opponent sacrifices a creature of their choice. If torture gets more votes or the vote is tied, each opponent loses 4 life.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Will of the council"
+    ]
+  },
+  {
+    "name": "Tyrranax Atrocity",
+    "typeLine": "Creature — Phyrexian Dinosaur",
+    "oracleText": "Haste\nToxic 3 (Players dealt combat damage by this creature also get three poison counters.)",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Toxic",
+      "Haste"
+    ]
+  },
+  {
+    "name": "Undermountain Adventurer",
+    "typeLine": "Creature — Giant Warrior",
+    "oracleText": "Vigilance\nWhen this creature enters, you take the initiative.\n{T}: Add {G}{G}. If you've completed a dungeon, add six {G} instead.",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "4",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Vigilance"
+    ]
+  },
+  {
+    "name": "Unesh, Criosphinx Sovereign",
+    "typeLine": "Legendary Creature — Sphinx",
+    "oracleText": "Flying\nSphinx spells you cast cost {2} less to cast.\nWhenever Unesh or another Sphinx you control enters, reveal the top four cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard.",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
+    "name": "Uro, Titan of Nature's Wrath",
+    "typeLine": "Legendary Creature — Elder Giant",
+    "oracleText": "When Uro enters, sacrifice it unless it escaped.\nWhenever Uro enters or attacks, you gain 3 life and draw a card, then you may put a land card from your hand onto the battlefield.\nEscape—{G}{G}{U}{U}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)",
+    "manaCost": "{1}{G}{U}",
+    "manaValue": 3.0,
+    "power": "6",
+    "toughness": "6",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "keywords": [
+      "Escape"
+    ]
+  },
+  {
+    "name": "Viashino Sandswimmer",
+    "typeLine": "Creature — Lizard",
+    "oracleText": "{R}: Flip a coin. If you win the flip, return this creature to its owner's hand. If you lose the flip, sacrifice this creature.",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4.0,
+    "power": "3",
+    "toughness": "2",
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Village Messenger // Moonrise Intruder",
+    "typeLine": "Creature — Human Werewolf // Creature — Werewolf",
+    "oracleText": "Haste\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.\n//\nMenace (This creature can't be blocked except by two or more creatures.)\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "power": "1",
+    "toughness": "1",
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Transform",
+      "Haste",
+      "Menace"
+    ],
+    "faces": [
+      {
+        "name": "Village Messenger",
+        "manaCost": "{R}",
+        "typeLine": "Creature — Human Werewolf",
+        "oracleText": "Haste\nAt the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
+        "power": "1",
+        "toughness": "1"
+      },
+      {
+        "name": "Moonrise Intruder",
+        "manaCost": "",
+        "typeLine": "Creature — Werewolf",
+        "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nAt the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
+        "power": "2",
+        "toughness": "2"
+      }
+    ]
+  },
+  {
+    "name": "Wayward Swordtooth",
+    "typeLine": "Creature — Dinosaur",
+    "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nYou may play an additional land on each of your turns.\nThis creature can't attack or block unless you have the city's blessing.",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "power": "5",
+    "toughness": "5",
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Ascend"
+    ]
+  },
+  {
+    "name": "Weed Strangle",
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target creature. Clash with an opponent. If you win, you gain life equal to that creature's toughness. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Wild Magic Surge",
+    "typeLine": "Instant",
+    "oracleText": "Destroy target permanent an opponent controls. Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent. They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
+    "manaCost": "{R}{R}",
+    "manaValue": 2.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Woodland Guidance",
+    "typeLine": "Sorcery",
+    "oracleText": "Return target card from your graveyard to your hand. Clash with an opponent. If you win, untap all Forests you control. (Each clashing player reveals the top card of their library, then puts that card on their choice of the top or bottom. A player wins if their card had a greater mana value.)\nExile Woodland Guidance.",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "power": null,
+    "toughness": null,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Clash"
+    ]
+  },
+  {
+    "name": "Zegana, Utopian Speaker",
+    "typeLine": "Legendary Creature — Merfolk Wizard",
+    "oracleText": "When Zegana enters, if you control another creature with a +1/+1 counter on it, draw a card.\n{4}{G}{U}: Adapt 4. (If this creature has no +1/+1 counters on it, put four +1/+1 counters on it.)\nEach creature you control with a +1/+1 counter on it has trample.",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4.0,
+    "power": "4",
+    "toughness": "4",
+    "colors": [
+      "G",
+      "U"
+    ],
+    "keywords": [
+      "Adapt"
+    ]
+  }
+]

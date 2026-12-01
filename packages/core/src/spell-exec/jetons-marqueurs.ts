@@ -1,8 +1,8 @@
-import { isCreature } from "../combat.js";
+import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, givePoison, log, moveCardTo, newInstance, opponentsOf, plural } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, playersCantGetCounters } from "../statics.js";
 import type { CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -127,11 +127,23 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "counterSelf": {
       if (!self || self.zone !== "battlefield") break;
-      const value = Math.max(0, (self.counters[effect.kind] ?? 0) + effect.count);
+      const count = effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
+      if (count === 0) break;
+      const had = self.counters[effect.kind] ?? 0;
+      // Fading : pas de marqueur à retirer → le permanent est sacrifié.
+      if (effect.orSacrifice && count < 0 && had < -count) {
+        const name = cardName(g, self);
+        sacrificePermanent(g, self);
+        log(g, null, `${name} est sacrifié(e) (plus de marqueur ${effect.kind} à retirer).`);
+        break;
+      }
+      const value = Math.max(0, had + count);
       if (value === 0) delete self.counters[effect.kind];
       else self.counters[effect.kind] = value;
-      const n = Math.abs(effect.count);
-      log(g, null, `${cardName(g, self)} ${effect.count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      const n = Math.abs(count);
+      log(g, null, `${cardName(g, self)} ${count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      // Disparition (702.63a) : « When the last time counter is removed from ~ ».
+      if (effect.kind === "time" && had > 0 && value === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
       break;
     }
     case "selfCounterDamage": {
@@ -147,6 +159,87 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
       });
       break;
+    case "connive": {
+      // 701.50a : la défausse choisie ; un non-terrain donne un marqueur +1/+1 à la créature (si elle est encore là).
+      const who = actingPermanent(g, source, effect.on, targets, legal);
+      const [id] = (source.choices?.[effects.indexOf(effect)] ?? []).filter((x) => g.cards[x]?.zone === "hand");
+      if (!who) break;
+      const p = g.players[who.controllerId]!;
+      let nonland = false;
+      if (id) {
+        nonland = !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!));
+        const n = cardName(g, g.cards[id]!);
+        discardCard(g, id);
+        log(g, null, `${p.name} défausse ${n} (${cardName(g, who)} connive).`);
+      }
+      if (nonland && who.zone === "battlefield") addCounters(g, who, "+1/+1", 1);
+      emit(g, { type: "connived", cardId: who.instanceId, controllerId: p.id });
+      break;
+    }
+    case "suspect": {
+      const who = actingPermanent(g, source, effect.on, targets, legal);
+      if (!who || who.zone !== "battlefield" || !isCreature(g, who)) break;
+      who.suspected = true;
+      log(g, null, `${cardName(g, who)} est suspecté(e) : menace, et ne peut pas bloquer.`);
+      break;
+    }
+    case "ascend":
+      if (caster.zones.battlefield.length >= 10) grantCitysBlessing(g, caster);
+      break;
+    case "manifestDread":
+    case "explore":
+      // Tout se joue au moment des choix (`startCardChoice`) : révélation, marqueur, cimetière.
+      break;
+    case "investigate": {
+      // 701.16a : enquêter = créer un jeton Indice ; « investigate twice » = deux actions, chacune avec son événement.
+      const n = Math.max(0, amountOf(effect.count));
+      for (const p of effect.who ? whoOf(effect.who) : [caster]) {
+        for (let i = 0; i < n; i++) {
+          createNamedTokens(g, p, "Clue", 1, false);
+          emit(g, { type: "investigated", playerId: p.id });
+        }
+        if (n > 0) log(g, null, `${p.name} enquête${n > 1 ? ` ${n} fois` : ""}.`);
+      }
+      break;
+    }
+    case "bolster": {
+      // 701.39a : la créature d'endurance la plus faible (choisie à la résolution s'il y a égalité).
+      const n = amountOf(effect.count);
+      const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
+      const target = id ? g.cards[id] : undefined;
+      if (!target || target.zone !== "battlefield" || target.controllerId !== caster.id || n <= 0) break;
+      const least = Math.min(...caster.zones.battlefield.map((x) => g.cards[x]!).filter((x) => isCreature(g, x)).map((x) => creatureStats(g, x).toughness));
+      if (creatureStats(g, target).toughness !== least) break;
+      const put = addCounters(g, target, "+1/+1", n);
+      if (put > 0) log(g, null, `${caster.name} renforce ${n} : ${cardName(g, target)} reçoit ${plural(put, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      break;
+    }
+    case "adapt": {
+      // 701.46a : seulement si le permanent n'a aucun marqueur +1/+1.
+      if (!self || self.zone !== "battlefield") break;
+      if ((self.counters["+1/+1"] ?? 0) > 0) {
+        log(g, null, `${cardName(g, self)} a déjà un marqueur +1/+1 : l'adaptation ne fait rien.`);
+        break;
+      }
+      const put = addCounters(g, self, "+1/+1", effect.count);
+      if (put > 0) log(g, null, `${cardName(g, self)} s'adapte : ${plural(put, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      break;
+    }
+    case "endure": {
+      // 701.63a : N marqueurs +1/+1 sur le permanent, ou un jeton Esprit blanc N/N ; 701.63b : jeton seulement si le permanent n'est plus là.
+      const n = amountOf(effect.count);
+      if (n <= 0) break;
+      const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
+      const on = id ? g.cards[id] : undefined;
+      if (on && on.zone === "battlefield") {
+        const put = addCounters(g, on, "+1/+1", n);
+        log(g, null, `${cardName(g, on)} endure ${n} : ${plural(put, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      } else {
+        const spirit = parseToken(`${n}/${n} white Spirit creature tokens`);
+        if (spirit) makeTokens(spirit, [caster], 1, false);
+      }
+      break;
+    }
     case "amass": {
       // 701.47a : sans Armée, on en crée une 0/0 noire ; on choisit une Armée, on y met les marqueurs, elle devient du sous-type donné.
       const armies = () => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && /\bArmy\b/.test(currentTypeLine(g, c)));
@@ -184,6 +277,13 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "counter": {
       const c = card(effect.target);
       if (!c || c.zone !== "stack") break;
+      // Une capacité contrecarrée quitte la pile sans effet (701.6b).
+      if (c.ability) {
+        g.stack = g.stack.filter((id) => id !== c.instanceId);
+        delete g.cards[c.instanceId];
+        log(g, null, `La capacité de ${c.ability.sourceName} est contrecarrée.`);
+        break;
+      }
       const name = cardName(g, c);
       if (cantBeCountered(g, c)) {
         log(g, null, `${name} ne peut pas être contré(e).`);
@@ -196,6 +296,23 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       moveCardTo(g, c.instanceId, "graveyard", "top");
       log(g, null, `${name} est contré(e).`);
+      break;
+    }
+    case "changeTargets": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "stack" || c.ability || !(c.targets?.length)) break;
+      c.newTargets = true;
+      c.retargetBy = caster.id;
+      log(g, null, `${caster.name} peut choisir de nouvelles cibles pour ${cardName(g, c)}.`);
+      break;
+    }
+    case "spellToZone": {
+      // Pas un contre : « can't be countered » n'empêche rien (701.6).
+      const c = card(effect.target);
+      if (!c || c.zone !== "stack" || c.ability) break;
+      const name = cardName(g, c);
+      moveCardTo(g, c.instanceId, effect.to, "top");
+      log(g, null, effect.to === "exile" ? `${name} est exilé(e) de la pile.` : `${name} retourne dans la main de son propriétaire.`);
       break;
     }
     case "counterTriggering": {

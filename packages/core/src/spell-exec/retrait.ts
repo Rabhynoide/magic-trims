@@ -1,3 +1,4 @@
+import { addContinuousEffect } from "../layers.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
 import { addCounters, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
@@ -256,7 +257,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "sacrificeSelf": {
       const self2 = ability ? g.cards[ability.sourceId] : undefined;
-      if (self2?.zone === "battlefield") {
+      if (self2?.zone === "battlefield" && !(effect.unlessEscaped && self2.escaped)) {
         const name = cardName(g, self2);
         const victim = self2.controllerId;
         sacrificePermanent(g, self2);
@@ -418,14 +419,22 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const faceDown = effect.faceChoice && !!ability?.faceDown;
       const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId, faceDown });
       log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient du cimetière sur le champ de bataille.`);
-      void back;
+      if (back.zone === "battlefield") {
+        noteObject(back.instanceId);
+        if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [back.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
+        if (effect.exileIfLeaves) back.exileIfLeavesBattlefield = true;
+      }
       break;
     }
     case "returnSelf": {
-      if (!self || self.zone !== "graveyard") break;
-      const name = cardName(g, self);
-      moveCardTo(g, self.instanceId, "hand", "top");
-      log(g, null, `${name} retourne du cimetière dans la main de ${g.players[self.ownerId]!.name}.`);
+      // Un sort qui se renvoie lui-même (« Return ~ to its owner's hand ») : la carte en cours de résolution.
+      const me = self ?? (ability ? undefined : source);
+      if (!me || me.isToken || me.spellCopy) break;
+      if (me.zone !== "graveyard" && !(effect.anyZone && (me.zone === "battlefield" || (me.zone === "stack" && !me.ability)))) break;
+      const name = cardName(g, me);
+      const from = me.zone === "graveyard" ? "du cimetière" : me.zone === "stack" ? "de la pile" : "du champ de bataille";
+      moveCardTo(g, me.instanceId, "hand", "top");
+      log(g, null, `${name} retourne ${from} dans la main de ${g.players[me.ownerId]!.name}.`);
       break;
     }
     case "sacrifice": {

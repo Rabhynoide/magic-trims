@@ -1,6 +1,7 @@
 /** Lecture des phrases d'un déclencheur (« they lose 2 life », « you gain that much life »…). */
 import { NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { counterKind, parseToken } from "./effects-helpers.js";
+import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { type Amount, type Effect, type ExchangeRelation, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
@@ -16,6 +17,98 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   let m: RegExpExecArray | null;
   // Prolifération (701.27).
   if (/^proliferate$/i.test(s)) return [{ type: "proliferate" }];
+  // Enquêter (701.16) : « Investigate. », « investigate twice », « its controller investigates », « investigate that many times » (Piper Wright).
+  if ((m = /^(?:then )?(?:(you|its controller|that player|they) )?investigates?(?: (once|twice|three times|(\w+) times|that many times))?$/i.exec(s))) {
+    const times = (m[2] ?? "once").toLowerCase();
+    const count: Amount = times === "once" ? 1 : times === "twice" ? 2 : times === "three times" ? 3 : times === "that many times" ? "event" : amount(m[3]!);
+    const w = m[1]?.toLowerCase();
+    if (w === "its controller" && lastTarget() < 0) return null;
+    const who: Who | undefined = w === "its controller" ? { controllerOf: lastTarget() } : w === "that player" || w === "they" ? "event" : undefined;
+    if (typeof count === "number" && Number.isNaN(count)) return null;
+    return [{ type: "investigate", count, ...(who ? { who } : {}) }];
+  }
+  if (/^(?:, )?(?:then )?(?:it|~) explores again$/i.test(s)) return [{ type: "explore", on: "event" }];
+  // Explorer (701.44) : « it explores », « ~ explores », « target creature you control explores », « it explores, then it explores again », « it explores two times ».
+  if ((m = /^(?:then )?(~|it|he|she|they|target creature you control) explores?(?:, then it explores again| (twice|two times|three times))?$/i.exec(s))) {
+    const who = m[1]!.toLowerCase();
+    const on: "self" | "event" | { target: number } =
+      who === "~" ? "self" : who === "target creature you control" ? { target: target({ label: "créature que tu contrôles", permanent: { types: ["creature"], notTypes: [], controller: "you" } }) } : "event";
+    const times = /again|twice|two/i.test(s) ? 2 : /three/i.test(m[2] ?? "") ? 3 : 1;
+    return Array.from({ length: times }, () => ({ type: "explore" as const, on }));
+  }
+  if (/^ascend$/i.test(s)) return [{ type: "ascend" }];
+  // Détenir (701.35) : « detain target creature an opponent controls », « detain up to two target nonland permanents your opponents control ».
+  if ((m = /^detain (up to (one|two|three) )?target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[3]!.replace(/permanents\b/, "permanent").replace(/creatures\b/, "creature").replace(/your opponents control$/, "an opponent controls"));
+    const n = m[2] ? { one: 1, two: 2, three: 3 }[m[2].toLowerCase()]! : 1;
+    if (filter) return Array.from({ length: n }, () => ({ type: "detain" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(m![1] ? { upTo: true, distinct: true } : {}) }) }));
+  }
+  // Ashiok's Erasure, Spell Queller : « exile target spell (with mana value 4 or less) » ; Take It Back : « return target spell to its owner's hand ».
+  if ((m = /^(exile|return) target (?:(.+) )?spell(?: with mana value (\d+) or less)?( to its owner's hand)?$/i.exec(s)) && (m[1]!.toLowerCase() === "exile") === !m[4]) {
+    const spec = m[2] ? parseSpellFilter(m[2]) : { types: [], notTypes: [] };
+    if (spec) {
+      const filter = m[3] ? { ...spec, maxManaValue: parseInt(m[3], 10) } : spec;
+      return [{ type: "spellToZone", target: target({ label: spellLabel(filter), spell: filter }), to: m[1]!.toLowerCase() === "exile" ? "exile" : "hand" }];
+    }
+  }
+  // Conniver (701.50) : « it connives », « ~ connives », « target creature (you control) connives ».
+  if ((m = /^(?:then )?(~|it|he|she|they|target creature(?: you control)?|up to one target creature you control) connives$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    const on: "self" | "event" | { target: number } =
+      w === "~" ? "self" : w.includes("target") ? { target: target({ label: w.includes("you control") ? "créature que tu contrôles" : "créature", permanent: { types: ["creature"], notTypes: [], ...(w.includes("you control") ? { controller: "you" as const } : {}) }, ...(w.startsWith("up to") ? { upTo: true } : {}) }) } : "event";
+    return [{ type: "connive", on }];
+  }
+  // Découvrir N (701.57) : « discover 4 », « that player discovers 3 ».
+  if ((m = new RegExp(`^(?:then )?(?:(you|that player|they) )?discovers? ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    const w = m[1]?.toLowerCase();
+    return [{ type: "discover", count: amount(m[2]!), ...(w === "that player" || w === "they" ? { who: "event" as const } : {}) }];
+  }
+  // Suspecter (701.60) : « suspect it », « suspect target creature an opponent controls », « suspect enchanted creature ».
+  if ((m = /^(?:then )?suspect (it|~|enchanted creature|(up to one )?target (.+))$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    if (w === "it") return [{ type: "suspect", on: lastTarget() >= 0 ? { target: lastTarget() } : "event" }];
+    if (w === "~") return [{ type: "suspect", on: "self" }];
+    if (w === "enchanted creature") return [{ type: "suspect", on: "enchanted" }];
+    const filter = parsePermanentFilter(m[3]!);
+    if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }) } }];
+  }
+  if (/^flip a coin$/i.test(s)) return [{ type: "flipCoin" }];
+  // Vote (701.38) : « starting with you, each player votes for grace or condemnation » (options en mots, pas des objets).
+  if ((m = /^starting with you, each player votes for (.+)$/i.exec(s))) {
+    const options = m[1]!.split(/, or |, | or /i).map((o) => o.trim().toLowerCase());
+    if (options.length >= 2 && options.every((o) => /^[a-z' ]+$/.test(o) && !/^(?:an?|up to|one|each|another)\b/.test(o))) return [{ type: "vote", options }];
+  }
+  if ((m = /^(you may )?clash with an opponent$/i.exec(s))) return [{ type: "clash", ...(m[1] ? { optional: true } : {}) }];
+  if ((m = /^roll a d(\d+)$/i.exec(s))) return [{ type: "rollDie", sides: parseInt(m[1]!, 10) }];
+  // Peupler (701.30) : Rootborn Defenses.
+  if (/^(?:then )?populate$/i.test(s)) return [{ type: "populate" }];
+  // Renforcer N (701.39) : Cached Defenses.
+  if ((m = new RegExp(`^(?:then )?bolster ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "bolster", count: amount(m[1]!) }];
+  // Soutenir N (701.40) : « Put a +1/+1 counter on each of up to N other target creatures » (Expedition Raptor) ; pour un sort, « other » ne change rien (la source est sur la pile).
+  if ((m = new RegExp(`^support ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    const n = amount(m[1]!) as number;
+    const filter = parsePermanentFilter("creature");
+    if (filter) return Array.from({ length: n }, () => ({ type: "counterTarget" as const, target: target({ label: "autre créature", permanent: filter, another: true, upTo: true, distinct: true }), kind: "+1/+1", count: 1 }));
+  }
+  // Adapter N (701.46) : Zegana, Utopian Speaker.
+  if ((m = /^(?:then )?adapt (\d+)$/i.exec(s))) return [{ type: "adapt", count: parseInt(m[1]!, 10) }];
+  // Endurer N (701.63) : « ~ endures 2 », « it endures 1 » (Warden of the Grove : le permanent de l'événement).
+  if ((m = new RegExp(`^(?:and )?(~|it|that creature) endures ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    return [{ type: "endure", count: amount(m[2]!), on: m[1] === "~" ? "self" : "event" }];
+  }
+  // Apprendre (701.48) : sans réserve en Commander, on peut défausser une carte pour piocher, ou ne rien faire.
+  if (/^(?:then )?learn$/i.test(s)) return [{ type: "discardChoose", count: 1, thenDraw: 1, optional: true }];
+  // Échanger les totaux de vie (119.7) : Profane Transfusion, Axis of Mortality.
+  if (/^(?:you may have )?two target players exchange life totals$/i.test(s)) {
+    return [{ type: "exchangeLife", a: target({ ...playerTarget("target player"), distinct: true }), b: target({ ...playerTarget("target player"), distinct: true }) }];
+  }
+  if ((m = /^exchange life totals with target (player|opponent)$/i.exec(s))) return [{ type: "exchangeLife", a: "you", b: target(playerTarget(`target ${m[1]!}`)) }];
+  // Le total de vie devient N (119.5) : Worldfire, Magister Sphinx.
+  if ((m = new RegExp(`^(each player's|your|target (?:player|opponent)'s) life total becomes ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "your" ? "you" : w.startsWith("each") ? "all" : { target: target(playerTarget(w.replace(/'s$/, ""))) };
+    return [{ type: "setLife", who, value: amount(m[2]!) }];
+  }
   // Fynn : « that player gets two poison counters » (le joueur de l'événement) ; Pistus Strike : « its controller gets a poison counter ».
   if ((m = new RegExp(`^(that player|they|its controller|you) gets? ${NUM} poison counters?$`, "i").exec(s))) {
     const w = m[1]!.toLowerCase();
@@ -150,6 +243,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if ((m = new RegExp(`^discard ${NUM} cards?$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
+  if (/^sacrifice (?:~|it) unless it escaped$/i.test(s)) return [{ type: "sacrificeSelf", unlessEscaped: true }];
   if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
@@ -177,6 +271,29 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile the top card of your library face down$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1, faceDown: true }];
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
+  if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
+  if (/^transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf" }];
+  if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];
+  if ((m = /^(?:you )?venture into (the dungeon|undercity)$/i.exec(s))) return [{ type: "venture", ...(/undercity/i.test(m[1]!) ? { undercity: true } : {}) }];
+  if ((m = /^(you|that player|target player|target opponent) takes? the initiative$/i.exec(s)) || /^take the initiative$/i.test(s)) {
+    const w = (m?.[1] ?? "you").toLowerCase();
+    return [{ type: "takeInitiative", who: w === "you" ? "you" : w === "that player" ? "event" : { target: target(playerTarget(w)) } }];
+  }
+  // Provocation (701.15) : « Goad target creature. »
+  if (/^goad target creature$/i.test(s)) return [{ type: "goad", targets: [target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } })] }];
+  if (/^that creature's controller sacrifices it at end of combat$/i.test(s)) return [{ type: "sacrificeEventAtEndOfCombat" }];
+  // Radiation : « each opponent gets two rad counters », « you get a rad counter ».
+  if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} rad counters?$`, "i").exec(s))) {
+    const w = (m[1] ?? "you").toLowerCase();
+    const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : w === "defending player" ? "defending" : w === "that player" || w === "they" ? "event" : { target: target(playerTarget(m[1]!)) };
+    return [{ type: "playerCounters", who, kind: "rad", count: amount(m[2]!) }];
+  }
+  // Défausse imposée à d'autres joueurs (701.9b : chacun choisit, sauf « at random »).
+  if ((m = new RegExp(`^(target player|target opponent|each opponent|each player|each other player|that player) discards? ${NUM} cards?( at random)?$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "each opponent" || w === "each other player" ? "opponents" : w === "each player" ? "all" : w === "that player" ? "event" : { target: target(playerTarget(m[1]!)) };
+    return [{ type: "discardPlayers", who, count: amount(m[2]!) as number, ...(m[3] ? { random: true } : {}) }];
+  }
   // « Mill three cards. » : c'est vous qui meulez.
   if ((m = new RegExp(`^mill ${NUM} cards?$`, "i").exec(s))) return [{ type: "mill", who: "you", count: amount(m[1]!) }];
   if ((m = new RegExp(`^(target player|each opponent|you) mills? ${NUM} cards?$`, "i").exec(s))) {
@@ -200,8 +317,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^you gain ${AMT} life$`, "i").exec(s))) {
     return [{ type: "life", who: "you", amount: much(m[1]!) }];
   }
-  if ((m = new RegExp(`^(target player|target opponent|each opponent) loses ${AMT} life(?: and you gain ${AMT} life)?$`, "i").exec(s))) {
-    const who: Who = /each/i.test(m[1]!) ? "opponents" : { target: target(playerTarget(m[1]!)) };
+  if ((m = new RegExp(`^(target player|target opponent|each opponent|each player) loses ${AMT} life(?: and you gain ${AMT} life)?$`, "i").exec(s))) {
+    const who: Who = /each player/i.test(m[1]!) ? "all" : /each/i.test(m[1]!) ? "opponents" : { target: target(playerTarget(m[1]!)) };
     const effects: Effect[] = [{ type: "life", who, amount: neg(much(m[2]!)) }];
     if (m[3]) effects.push({ type: "life", who: "you", amount: much(m[3]) });
     return effects;
@@ -293,13 +410,19 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.` }];
   // Reality Shift : manifester le dessus de sa bibliothèque.
+  if ((m = /^(?:then )?manifest dread( twice)?$/i.exec(s))) return m[1] ? [{ type: "manifestDread" }, { type: "manifestDread" }] : [{ type: "manifestDread" }];
+  if (/^manifest the top card of your library$/i.test(s)) return [{ type: "manifest", who: "you" }];
   if ((m = /^(its controller|you) manifests? the top card of (?:their|your) library$/i.exec(s))) {
     if (/^its controller$/i.test(m[1]!)) return lastTarget() >= 0 ? [{ type: "manifest", who: { controllerOf: lastTarget() } }] : null;
     return [{ type: "manifest", who: "you" }];
   }
   if (/^return ~ from your graveyard to your hand$/i.test(s)) return [{ type: "returnSelf" }];
+  if (/^return (?:~|this card) to its owner's hand$/i.test(s)) return [{ type: "returnSelf", anyZone: true }];
   if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
+  // Fading (702.32a) : « remove a fade counter from ~ ».
+  if ((m = /^remove an? (fade|charge|age|\+1\/\+1) counter from ~$/i.exec(s))) return [{ type: "counterSelf", kind: m[1]!.toLowerCase(), count: -1 }];
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
+  if (/^cast ~ by paying its madness cost$/i.test(s)) return [{ type: "madnessCast" }];
   if ((m = /^return ~ from your graveyard to the battlefield( face up or face down)?$/i.exec(s))) return [{ type: "returnSelfToBattlefield", faceChoice: !!m[1] }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
@@ -323,6 +446,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       return [{ type: m[1] === "~" ? "pumpSelf" : "pumpEvent", power: m[2] ? parseInt(m[2], 10) : 0, toughness: m[3] ? parseInt(m[3], 10) : 0, keywords }];
     }
   }
+  // Cri de guerre (702.91a) : « each other attacking creature gets +1/+0 until end of turn ».
+  if ((m = /^(?:each other attacking creature gets|other attacking creatures get) ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
+    return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking" }, keywords: [], power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), others: true }];
+  }
+  // Afflict (702.130a) : « defending player loses 2 life ».
+  if ((m = /^defending player loses (\d+) life$/i.exec(s))) return [{ type: "life", who: "defending", amount: -parseInt(m[1]!, 10) }];
   // Cultivator of Blades : « Have other attacking creatures get +X/+X until end of turn, where X is ~'s power. »
   if (/^have other attacking creatures get \+X\/\+X until end of turn, where X is ~'s power$/i.test(s)) {
     return [{ type: "grantAll", filter: { types: ["creature"], notTypes: [], state: "attacking" }, keywords: [], power: "X", toughness: "X", others: true, xFrom: { q: { stat: "power", of: "self" } } }];

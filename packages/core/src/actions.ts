@@ -98,6 +98,8 @@ export type GameAction =
       chapter?: number;
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
       alternative?: boolean;
+      /** Coût alternatif de mot-clé : précipitation (dash), blitz, spectacle, déferlement (surge). */
+      castAlt?: "dash" | "blitz" | "spectacle" | "surge";
       /** Lancer pour son coût d'évocation : `true` celui de la carte, `"granted"` celui donné par un permanent (Ashling). */
       evoke?: boolean | "granted";
       /** Évocation « Exile a green card from your hand », Force of Vigor (coût alternatif) : la carte de la main exilée. */
@@ -110,12 +112,16 @@ export type GameAction =
       protector?: PlayerId;
       /** Bargain (702.166) : l'artefact, l'enchantement ou le jeton sacrifié en lançant le sort. */
       bargain?: CardInstanceId;
+      /** Victime (casualty N, 702.153) : la créature de force N ou plus sacrifiée en lançant le sort ; le sort est alors copié. */
+      casualty?: CardInstanceId;
       /** Kicker : payer le coût supplémentaire facultatif (« Kicker {3} », règle 702.33). */
       kicked?: boolean;
       /** Multikicker (702.33c) : combien de fois payer le kicker (au moins 1) ; sinon `kicked` vaut une fois. */
       kickCount?: number;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
+      /** Fouille (delve, 702.66) : les cartes de son cimetière exilées pour payer {1} chacune du coût générique. */
+      delve?: CardInstanceId[];
       /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
       convoke?: CardInstanceId[];
       /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */

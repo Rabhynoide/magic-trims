@@ -1,7 +1,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { lifeSharers } from "../modes.js";
-import { cardName, changeLife, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf } from "../reducer.js";
+import { WORD_OPTION, cardName, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 import type { CardInstance } from "../types.js";
@@ -72,6 +72,104 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const applied = changeLife(g, p.id, n);
         if (applied < 0) state.lost += -applied;
       }
+      break;
+    }
+    case "exchangeLife": {
+      // 119.7 : chaque joueur gagne ou perd la différence ; si l'un ne peut pas changer de total, l'échange n'a pas lieu (701.12b).
+      const ta = effect.a === "you" ? caster : legal[effect.a] && targets[effect.a]?.kind === "player" ? g.players[(targets[effect.a] as { id: string }).id] : undefined;
+      const tb = legal[effect.b] && targets[effect.b]?.kind === "player" ? g.players[(targets[effect.b] as { id: string }).id] : undefined;
+      if (!ta || !tb || ta.id === tb.id || ta.hasConceded || tb.hasConceded) break;
+      const la = ta.life;
+      const lb = tb.life;
+      if (la === lb) break;
+      const da = changeLife(g, ta.id, lb - la);
+      if (da !== lb - la) {
+        // Le total de A n'a pas pu changer en entier : on annule pour ne faire aucun échange partiel.
+        changeLife(g, ta.id, -da);
+        log(g, null, `${ta.name} et ${tb.name} ne peuvent pas échanger leurs totaux de vie.`);
+        break;
+      }
+      changeLife(g, tb.id, la - lb);
+      log(g, null, `${ta.name} et ${tb.name} échangent leurs totaux de vie (${lb} et ${la}).`);
+      break;
+    }
+    case "setLife": {
+      // 119.5 : le joueur gagne ou perd la différence.
+      const value = amountOf(effect.value);
+      for (const p of whoOf(effect.who)) {
+        if (p.hasConceded || p.life === value) continue;
+        changeLife(g, p.id, value - p.life);
+        log(g, null, `Le total de vie de ${p.name} devient ${value}.`);
+      }
+      break;
+    }
+    case "flipCoin": {
+      // 705.1 : chaque issue a une chance égale ; le joueur qui tire « gagne » s'il obtient le côté annoncé.
+      const r = nextRandom(g.rngState);
+      g.rngState = r.state;
+      state.flipWon = r.value < 0.5;
+      log(g, null, `${caster.name} tire à pile ou face et ${state.flipWon ? "gagne" : "perd"}.`);
+      break;
+    }
+    case "vote": {
+      const votes: Record<string, number> = Object.fromEntries(effect.options.map((o) => [o, 0]));
+      for (const [seat, p] of votersFrom(g, caster.id).entries()) {
+        const choice = source.choices?.[voteKey(state.current, seat)]?.[0]?.slice(WORD_OPTION.length);
+        if (!choice || !(choice in votes)) continue;
+        votes[choice]!++;
+        log(g, null, `${p.name} vote pour « ${choice} ».`);
+      }
+      state.votes = votes;
+      log(g, null, `Résultat du vote : ${Object.entries(votes).map(([o, n]) => `${o} ${n}`).join(", ")}.`);
+      break;
+    }
+    case "transformSelf": {
+      const src = ability ? g.cards[ability.sourceId] : self;
+      if (src) transformPermanent(g, src);
+      break;
+    }
+    case "setDayNight":
+      setDayNight(g, effect.to);
+      break;
+    case "ringTempts": {
+      const index = c.effects.indexOf(effect);
+      const [chosen] = (source.choices?.[index] ?? []).filter((id) => g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === caster.id);
+      const ring = (caster.ring ??= { tempted: 0 });
+      ring.tempted++;
+      if (chosen) ring.bearer = chosen;
+      else delete ring.bearer;
+      log(g, null, `L'Anneau tente ${caster.name} (${ring.tempted} fois)${chosen ? ` : ${cardName(g, g.cards[chosen]!)} devient son porteur de l'Anneau` : ""}.`);
+      emit(g, { type: "ringTempted", playerId: caster.id, ...(chosen ? { bearer: chosen } : {}) });
+      break;
+    }
+    case "venture": {
+      const chosen = (source.choices?.[c.effects.indexOf(effect)] ?? [])[0];
+      ventureInto(g, caster, chosen?.startsWith(WORD_OPTION) ? chosen.slice(WORD_OPTION.length) : undefined, effect.undercity);
+      break;
+    }
+    case "takeInitiative":
+      for (const p of whoOf(effect.who)) takeInitiative(g, p.id);
+      break;
+    case "sacrificeEventAtEndOfCombat": {
+      const id = c.ability?.eventCardId;
+      if (id && g.cards[id]?.zone === "battlefield") (g.endOfCombatSacrifice ??= []).push(id);
+      break;
+    }
+    case "clash": {
+      // Le résultat est établi pendant le choix (révélation et dessus / dessous) ; « whenever you clash » se déclenche ensuite.
+      const res = source.choices?.[clashResultKey(state.current)] ?? [];
+      state.clashWon = res[0] === "win";
+      if (res[1]) {
+        emit(g, { type: "clashed", playerId: caster.id, won: state.clashWon });
+        emit(g, { type: "clashed", playerId: res[1], won: res[2] === "win" });
+      }
+      break;
+    }
+    case "rollDie": {
+      const r = nextRandom(g.rngState);
+      g.rngState = r.state;
+      state.dieRoll = 1 + Math.floor(r.value * effect.sides);
+      log(g, null, `${caster.name} lance un d${effect.sides} : ${state.dieRoll}.`);
       break;
     }
     case "coinFlipDamage": {

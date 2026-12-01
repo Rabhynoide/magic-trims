@@ -91,6 +91,27 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (!filter || !q) return null;
     return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[1]!, count: 0, x: q }];
   }
+  // Modular (702.43a) : « put its +1/+1 counters on target artifact creature » (les marqueurs de la créature morte).
+  if ((m = /^put its (\+1\/\+1) counters on target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (!filter) return null;
+    return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[1]!, count: 0, x: { q: { eventCounters: m[1]! } } }];
+  }
+  // Feral Ghoul : « each opponent gets a number of rad counters equal to its power ».
+  if ((m = /^(you|each opponent|each player|target player|target opponent) gets? a number of rad counters equal to (.+)$/i.exec(s))) {
+    const q = quantityOf(m[2]!, lastTarget());
+    if (!q) return null;
+    const w = m[1]!.toLowerCase();
+    const who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target({ label: /opponent/.test(w) ? "adversaire" : "joueur", player: true, ...(/opponent/.test(w) ? { opponent: true } : {}) }) };
+    return [{ type: "playerCounters", who, kind: "rad", count: q }];
+  }
+  // Scavenge (702.97a) : « Put a number of +1/+1 counters equal to ~'s power on target creature. »
+  if ((m = /^put a number of (\+1\/\+1|-1\/-1) counters equal to (.+?) on target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[3]!);
+    const q = quantityOf(m[2]!, lastTarget());
+    if (!filter || !q) return null;
+    return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[1]!, count: 0, x: q }];
+  }
   // Nova Flame : « It deals damage equal to its power to each other creature. » (la créature ciblée par les marqueurs).
   if (/^it deals damage equal to its power to each other creature$/i.test(s) && lastTarget() >= 0) return [{ type: "biteAll", source: lastTarget() }];
   // First Family : « You draw X cards and gain X life, where X is … ».

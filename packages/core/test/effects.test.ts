@@ -42,6 +42,8 @@ function resolve(g: GameState): GameState {
     const before = g.stack.length;
     g = act(g, g.priority.playerId, { type: "passPriority" });
     if (g.stack.length < before) break;
+    // Un regard en fin de résolution attend le choix du lanceur.
+    if (Object.values(g.cards).some((c) => c.zone === "stack" && c.scry && !c.scry.done)) break;
   }
   return g;
 }
@@ -75,8 +77,12 @@ describe("Lecture des effets", () => {
       effects: [{ type: "scry", count: 2 }, { type: "draw" }, { type: "life" }],
       unknown: [],
     });
-    // Un regard après d'autres effets reste à faire à la main.
-    expect(parse("Draw a card, then scry 1.")).toMatchObject({ effects: [{ type: "draw" }], unknown: ["scry 1."] });
+    // Un regard en dernier se fait en fin de résolution ; au milieu, il reste à faire à la main.
+    expect(parse("Draw a card, then scry 1.")).toMatchObject({
+      effects: [{ type: "draw" }, { type: "scry", count: 1, after: true }],
+      unknown: [],
+    });
+    expect(parse("Draw a card, then scry 1. You lose 1 life.")).toMatchObject({ effects: [{ type: "draw" }, { type: "life" }], unknown: ["scry 1."] });
     expect(parse("Lightning Bolt deals 3 damage to any target.", "Lightning Bolt")).toMatchObject({
       targets: [{ label: "n'importe quelle cible", player: true }],
       effects: [{ type: "damage", amount: 3 }],
@@ -142,7 +148,9 @@ describe("Détail par capacité", () => {
     const bones = abilityReport(spell("Read the Bones", "Scry 2, then draw two cards. You lose 2 life.", "Sorcery"));
     expect(bones).toEqual([expect.objectContaining({ status: "auto" })]);
     const opt = abilityReport(spell("Opt", "Draw a card, then scry 1.", "Instant"));
-    expect(opt).toEqual([expect.objectContaining({ status: "partial" })]);
+    expect(opt).toEqual([expect.objectContaining({ status: "auto" })]);
+    const mid = abilityReport(spell("Mid", "Draw a card, then scry 1. You lose 1 life.", "Instant"));
+    expect(mid).toEqual([expect.objectContaining({ status: "partial" })]);
   });
 });
 
@@ -225,7 +233,7 @@ describe("Effets des sorts", () => {
     expect(g.stack).toEqual([]);
   });
 
-  it("détruit tout, sauf les indestructibles, et signale ce qui reste à faire", () => {
+  it("détruit tout, sauf les indestructibles, puis fait regarder", () => {
     let g = start();
     let a: string, b: string, wrath: string;
     [g, a] = onBattlefield(g, "p2", bear());
@@ -234,7 +242,8 @@ describe("Effets des sorts", () => {
     g = resolve(act(g, "p1", { type: "castSpell", cardId: wrath }));
     expect(g.cards[a]!.zone).toBe("graveyard");
     expect(g.cards[b]!.zone).toBe("battlefield");
-    expect(g.log.at(-1)!.message).toBe("À appliquer à la main pour Wrath : « Scry 1. »");
+    // Le regard final attend le choix du lanceur (haut / dessous).
+    expect(g.cards[wrath]!.scry).toBeTruthy();
   });
 
   it("sans « faire respecter les règles », l'effet reste à appliquer à la main", () => {

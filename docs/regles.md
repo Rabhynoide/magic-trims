@@ -221,7 +221,45 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 ## Mots-clés (702) : lus ou non (sondage du 2026-11-29)
 
 Sondage : une ligne seule passée à `cardSupport`. **Lus** : vol, initiative de frappe (première frappe, double), contact mortel, célérité, défense, vigilance, piétinement, lien de vie, menace, portée, protection, épreuve (ward), hexproof, shroud, indestructible, flash, intimidation, peur, ombre, cavalerie, marche, infect, wither, partenaire, changelin, évocation, kicker, suspension, morph, cascade, rebond, présage, improvisation, annihilateur, équipage, fabrication, exploitation, extorsion, persistance, résurrection, surveillance, myriade, lecture anticipée, cyclage, équipement, enchantement (aura), rétrospective (flashback), convocation (convoke), perturbation (disturb), échappée (escape, seulement celle que donne Underworld Breach).
-**Non lus (carte « non gérée » ou partielle, backlog = issues `effet`)** : prowess, exalted, flanking, bushido, banding, rampage, afflict, dethrone, storm, delve, replicate, dredge, madness, miracle, ninjutsu, unearth, bestow, daybound/nightbound, prototype, blitz, dash, mutate, toxic, backup, squad, training, soulbond, evolve, embalm, eternalize, emerge, spectacle, surge, cleave, casualty, echo, fading, vanishing, phasing (mot-clé), decayed, living weapon, reconfigure, companion, landcycling, hideaway, entwine, buyback, retrace, jump-start, aftermath, adventure, haunt, cipher, devour, modular, riot, unleash, bloodthirst, renown, outlast, prowl, awaken, craft, disguise, cloak, plot, saddle, offspring, impending, bargain, collect evidence, freerunning, harmonize, mobilize, tiered, spree (modes), specialize, melee, battle cry, fuse, transmute, recover, epic, forecast, level up, multikicker, strive, tribute, conspire, enlist. Ce ne sont pas des écarts aux règles (la carte est signalée non gérée et se joue à la main) mais des cartes sans automatisme.
+**Non lus (carte « non gérée » ou partielle, backlog = issues `effet`)** : prowess, exalted, flanking, bushido, banding, rampage, storm, dredge, miracle, ninjutsu, bestow, daybound/nightbound, prototype, mutate, backup, squad, soulbond, emerge, cleave, echo, phasing (mot-clé), decayed, reconfigure, companion, landcycling, hideaway, entwine, aftermath, adventure, haunt, cipher, devour, riot, unleash, renown, prowl, awaken, craft, disguise, cloak, plot, saddle, offspring, impending, bargain, collect evidence, freerunning, harmonize, mobilize, tiered, spree (modes), specialize, melee, fuse, recover, epic, forecast, level up, multikicker, strive, tribute, conspire, enlist (les mots-clés lus depuis la PR #263 sont dans la section argentum ci-dessous). Ce ne sont pas des écarts aux règles (la carte est signalée non gérée et se joue à la main) mais des cartes sans automatisme.
+
+## Effets repris d'argentum-engine (PR #263)
+
+Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wingedsheep/argentum-engine) (MIT, © Vincent Bons) ; tout reste lu sur le texte Oracle. Tests : `packages/core/test/argentum-*.test.ts`.
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 701.16 enquêter, 701.30 peupler, 701.39 renforcer, 701.40 soutenir, 701.46 adapter, 701.63 endurer | R | `spell-exec/jetons-marqueurs.ts`, `effects-trigger.ts` | | |
+| 701.48 apprendre | P | `discardChoose` (`optional`, `thenDraw`) | pas de Leçon hors de la partie (Commander n'a pas de réserve) | #231 |
+| 701.44 explorer | P | `startCardChoice` (`exploreKey`) | la révélation a lieu au moment des choix de la résolution ; si l'explorateur est contrôlé par un autre joueur, la carte reste sur le dessus | #231 |
+| 702.131 ascension, 701.35 détenir, 119.5 / 119.7 totaux de vie, exiler ou renvoyer un sort de la pile | R | `statics.ts`, `spell-exec/` | | |
+| 701.50 conniver, 701.57 découvrir, 701.60 suspecter, 701.62 manifester la terreur | P | `startCardChoice` (`conniveKey`) | manifester la terreur : choix fait au moment des choix de la résolution | #231 |
+| 705 pile ou face, 706 dés et tables de résultats | R | `ifFlip`, `ifRoll` | | |
+| 701.23 affrontement (clash), « whenever you clash (and win) » | P | `clash`, `ifClash`, `clashed`, `card.appliedBefore` | seuls la pioche et le meule écrits avant l'affrontement sont appliqués avant la révélation | #231 |
+| 701.38 vote (volonté du conseil, dilemme du conseil) | P | `vote`, `ifVote`, `votersFrom` | seulement des options en mots ; pas de vote pour un objet ou un joueur, ni de vote secret ou supplémentaire | #231 |
+| Séparer en deux tas (Fact or Fiction, Steam Augury) | P | `twoPiles` | « on the bottom in any order » garde l'ordre révélé | #231 |
+| 702.135 afterlife, 702.92 arme vivante, 702.63 disparition, 702.32 estompement, 702.43 modulaire, 702.54 soif de sang, 702.107 survivance, 702.97 récupération, 702.77 renfort, 702.91 cri de guerre, 702.130 affliction, 702.105 détrôner, 702.100 évolution, 702.149 entraînement, 702.164 toxique | P | `keywordReminderLines` (`text.ts`), `statics.ts`, `triggers.ts` | renfort sur un éphémère non lu ; déchaîner, émeute, mentor, renommée, déchaînement (rampage), provocation, greffe : pas encore | #231 |
+| 702.84 exhumation, 702.128 embaumement, 702.129 éternisation, 702.177 épuisement | P | `keywordReminderLines`, `exileIfLeavesBattlefield`, `activated.ts` (`exhaust`) | coûts autres qu'en mana non lus | #231 |
+| 702.27 rachat, 702.66 fouille | P | `kickerInfo.buyback`, `castSpell.delve` | rachat autre qu'en mana non lu | #231 |
+| 702.35 folie | R | `discardCard`, `madnessExiled`, `MADNESS_CAST`, `castPermission.altCost` | | |
+| 702.138 échappée imprimée, « escapes with », « unless it escaped » | R | `escapeCost`, `card.escaped`, `sacrificeSelf.unlessEscaped` | | |
+| 702.81 retracer, 702.133 saut | R | `graveyardCastOption` (`discard`, `discardLand`) | | |
+| 701.9b défausse imposée à d'autres joueurs (au choix ou au hasard) | R | `discardPlayers`, `discardPlayerKey` | | |
+| 702.109 précipitation, 702.152 blitz, 702.137 spectacle, 702.117 déferlement, « if its surge cost was paid » | P | `castSpell.castAlt`, `keywordAltCost`, `ifCastAlt` | le renvoi en main / sacrifice de fin de tour passe par `delayedActions` (sans capacité sur la pile, comme l'existant) | #231 |
+| 702.53 transmutation | R | `keywordReminderLines`, `search.mv.ofSource` | | |
+| 702.153 victime, 702.56 réplique | P | `castSpell.casualty`, `kickerInfo.replicate`, `copySpellOnStack` | les copies sont créées tout de suite, sans la capacité déclenchée intermédiaire ; réplique et victime autres qu'en mana non lues | #231 |
+| Marqueurs rad (Fallout) | P | `playerCounters`, `enterStep` (main1) | la meule de début de phase principale se fait sans capacité déclenchée sur la pile | #231 |
+| 701.54 l'Anneau vous tente, porteur de l'Anneau | P | `ringTempts`, `PlayerState.ring`, `layers.ts` (`RING_LEVELS`), `blockRestriction` | les niveaux 2 à 4 sont portés par le porteur, pas par un emblème | #231 |
+| 309 donjons, s'aventurer ; 725 initiative | P | `dungeons.ts`, `ventureInto`, `takeInitiative`, 704.5t dans `checkStateBasedActions` | salles non lues : Twisted Caverns, Runestone Caverns, Mad Wizard's Lair, Veils of Fear, Sandfall Cell, Oubliette, Throne of the Dead Three ; l'initiative est prise au combat tout de suite, sans capacité déclenchée sur la pile | #231 |
+| 701.15 « goad target creature » | P | `goad` | une créature de son propre contrôleur n'est pas provoquée | #231 |
+| 701.6 contrecarrer une capacité activée ou déclenchée (Stifle, Disallow) | R | `TargetSpec.stackAbility`, case `counter` | | |
+| 115.7 changer les cibles d'un sort (Redirect, Misdirection) | P | `changeTargets`, `card.retargetBy`, `chooseCopyTargets` | « change the target » laisse garder la même cible (115.7a demande d'en changer si possible) ; pas encore pour une capacité (Deflecting Swat, Spellskite) | #231 |
+| 614 / 616 doublement de jetons (Parallel Lives, Doubling Season) et de marqueurs (Hardened Scales, Corpsejack Menace) | R | `tokenCount`, `counterCount` (`resolveReplacements`, le contrôleur choisit l'ordre) | | |
+| 614 pioches remplacées (Laboratory Maniac, Notion Thief) | P | `drawReplacement` | une pioche déjà volée par un Notion Thief n'est pas revolée par le même (évite une boucle entre deux Notion Thief) | #231 |
+| 701.28 transformer, « transforms into », loups-garous d'Innistrad | P | `transformPermanent`, `transformSelf`, `onlyIf` (`noSpellsLastTurn`, `twoSpellsLastTurn`) | 701.28f non vérifié (un permanent déjà transformé depuis la mise sur la pile se transforme quand même) ; carte transformable = face arrière sans coût de mana | #231 |
+| 726 jour et nuit, 702.145 daybound / nightbound | R | `setDayNight`, `dayNightBound`, `enterStep` (dégagement) | | |
+| 702.151 reconfigurer | R | `keywordReminderLines`, `ifAttached`, `layers.ts` (`reconfiguredAttached`) | | |
+| 702.171 seller, « attacks while saddled » | P | `activated.ts` (`Saddle N`), `card.saddled` | le coût reprend celui de l'équipage : un bonus « crews as though its power were greater » compte aussi pour seller | #231 |
 
 ## Écarts connus hors tableau
 

@@ -3,7 +3,8 @@
  * Fonctions pures, sans modification de la partie.
  */
 import { computePT, textBoxOf } from "./layers.js";
-import { CANT_BE_BLOCKED, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
+import { CANT_BE_BLOCKED, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
+import { DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
@@ -172,6 +173,8 @@ export function isCreature(g: GameState, card: CardInstance): boolean {
  * de la face visible (« Flying », « Flying, vigilance »…).
  */
 export function hasKeyword(g: GameState, card: CardInstance, keyword: CombatKeyword): boolean {
+  // Suspecté (701.60c) : la menace vient de la désignation, même face cachée.
+  if (card.suspected && keyword.toLowerCase() === "menace" && card.zone === "battlefield") return true;
   if (card.faceDown) return false;
   if (grantedTo(g, card).keywords.includes(keyword.toLowerCase())) return true;
   // Les capacités imprimées sont perdues (Darksteel Mutation) : il ne reste que celles qu'on lui a données.
@@ -234,17 +237,17 @@ export function hasLethalDamage(g: GameState, card: CardInstance): boolean {
  * restriction s'applique-t-elle maintenant ?
  */
 function hasRestriction(g: GameState, card: CardInstance, what: "attack" | "block"): boolean {
-  return staticsOf(g, card).some((s) => s.kind === "restriction" && s[what] === true && !(s.unless && countValue(g, s.unless.count, card) >= s.unless.min));
+  return staticsOf(g, card).some((s) => s.kind === "restriction" && s[what] === true && !(s.unless && countValue(g, s.unless.count, card) >= s.unless.min) && !(s.whileCounter && !(card.counters[s.whileCounter] ?? 0)));
 }
 
 /** « This creature can't block. » */
 export function cantBlock(g: GameState, card: CardInstance): boolean {
-  return hasRestriction(g, card, "block");
+  return hasRestriction(g, card, "block") || grantedTo(g, card).keywords.includes(DETAINED) || !!card.suspected;
 }
 
 /** « This creature can't attack. » */
 export function cantAttack(g: GameState, card: CardInstance): boolean {
-  return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId);
+  return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId) || grantedTo(g, card).keywords.includes(DETAINED);
 }
 
 /**
@@ -319,6 +322,8 @@ export function blockRestriction(g: GameState, blocker: CardInstance, attacker: 
     const shared = colorsOf(g, attacker).some((c) => blockerColors.includes(c));
     if (!shared) return no("qui a l'intimidation");
   }
+  // L'Anneau (701.54, niveau 1) : le porteur ne peut pas être bloqué par des créatures de plus grande force.
+  if (isRingBearer(g, attacker) && creatureStats(g, blocker).power > creatureStats(g, attacker).power) return no("qui porte l'Anneau");
   // Rôder : pas par des créatures de plus grande force.
   if (hasKeyword(g, attacker, "Skulk") && creatureStats(g, blocker).power > creatureStats(g, attacker).power) return no("qui a le rôder");
   // Cavalerie : seulement par des créatures qui l'ont aussi.

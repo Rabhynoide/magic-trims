@@ -479,7 +479,12 @@ function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, sourceI
       view.viewerId,
     );
   }
-  if (card.zone === "stack") return Boolean(spec.spell) && spellMatches(typeLine, spec.spell!);
+  if (card.zone === "stack") {
+    // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
+    const ability = (card as VisibleCardView).ability;
+    if (ability) return spec.triggeredAbility ? !ability.activated && card.controllerId === view.viewerId : !!spec.stackAbility && (ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered);
+    return Boolean(spec.spell) && spellMatches(typeLine, spec.spell!);
+  }
   if (card.zone === "hand") return Boolean(spec.hand) && card.ownerId === view.viewerId;
   if (card.zone === "graveyard") return Boolean(spec.graveyard) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
   return false;
@@ -596,10 +601,13 @@ function CardChoicePanel(props: { view: GameView }) {
       .map((id) => {
         const p = view.players[id.slice("joueur:".length)];
         const counters = [p && p.poison > 0 ? `${p.poison} poison` : "", ...Object.entries(p?.counters ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`)].filter(Boolean);
-        return { id, label: `${p?.name ?? "?"} (${counters.join(", ")})` };
+        // Affrontement : un adversaire sans marqueur s'affiche par son seul nom.
+        return { id, label: counters.length > 0 ? `${p?.name ?? "?"} (${counters.join(", ")})` : (p?.name ?? "?") };
       }),
     // Effet de texte (New Blood) : un type de créature à choisir.
     ...choice.options.filter((id) => id.startsWith("type:")).map((id) => ({ id, label: id.slice("type:".length) })),
+    // Vote : une option en mots (« grace », « condemnation »).
+    ...choice.options.filter((id) => id.startsWith("choix:")).map((id) => ({ id, label: id.slice("choix:".length) })),
   ];
   return (
     <CardPicker
@@ -685,22 +693,25 @@ function useTriggerTargets(view: GameView): { waitingName: string | null; reopen
  */
 function CopyTargetsBanner(props: { view: GameView }) {
   const { view } = props;
-  const copy = view.stack.find((c): c is VisibleCardView => !c.hidden && Boolean(c.newTargets) && c.controllerId === view.viewerId);
+  const copy = view.stack.find((c): c is VisibleCardView => !c.hidden && Boolean(c.newTargets) && (c.retargetBy ?? c.controllerId) === view.viewerId);
   if (!copy) return null;
   const data = view.cardData[copy.cardId];
   const face = data?.faces?.[copy.faceIndex];
   const name = face?.name ?? data?.name ?? "?";
   const id = copy.instanceId;
+  // Redirect, Misdirection : un sort (pas une copie) dont je change les cibles.
+  const label = copy.retargetBy ? name : `Copie de ${name}`;
   const keep = () => void act({ type: "chooseTargets", cardId: id, targets: copy.targets ?? [] });
   const change = async () => {
     const specs = data ? parseSpellEffects(face?.oracleText ?? data.oracleText, name).targets.slice(0, copy.targets?.length ?? 0) : [];
-    const chosen = await ui.chooseTargets(`Copie de ${name}`, id, specs);
+    const chosen = await ui.chooseTargets(label, id, specs);
     if (chosen) void act({ type: "chooseTargets", cardId: id, targets: chosen });
   };
   return (
     <div className="targeting-banner" role="status">
       <span>
-        Copie de <strong>{name}</strong> : tu peux lui choisir de nouvelles cibles.
+        {copy.retargetBy ? "Sort " : "Copie de "}
+        <strong>{name}</strong> : tu peux lui choisir de nouvelles cibles.
       </span>
       <button onClick={keep}>Garder les cibles</button>
       <button onClick={() => void change()}>Changer les cibles</button>
@@ -1601,6 +1612,30 @@ function PlayerArea(props: {
             </button>
           )
         )}
+        {view.initiative === playerId && (
+          <span className="badge badge-ok" title="Initiative : s'aventure dans Undercity au début de son entretien ; un joueur dont les créatures le blessent au combat la prend.">
+            initiative
+          </span>
+        )}
+        {(p.dungeon || p.completedDungeons?.length) && (
+          <span
+            className="badge"
+            title={`${p.dungeon ? `Donjon : ${p.dungeon.name}, salle « ${p.dungeon.room} »` : "Aucun donjon en cours"}${p.completedDungeons?.length ? ` ; terminés : ${p.completedDungeons.join(", ")}` : ""}`}
+          >
+            donjon{p.dungeon ? ` : ${p.dungeon.room}` : ""}{p.completedDungeons?.length ? ` (${p.completedDungeons.length} terminé${p.completedDungeons.length > 1 ? "s" : ""})` : ""}
+          </span>
+        )}
+        {p.ring && (
+          <span
+            className="badge badge-ok"
+            title={`L'Anneau l'a tenté ${p.ring.tempted} fois (niveau ${Math.min(4, p.ring.tempted)})${(() => {
+              const bearer = p.zones.battlefield.find((c) => c.instanceId === p.ring!.bearer);
+              return bearer ? ` ; porteur : ${cardName(view, bearer)}` : "";
+            })()}`}
+          >
+            💍 Anneau {Math.min(4, p.ring.tempted)}
+          </span>
+        )}
         {p.untilNextTurn?.protection && (
           <span className="badge badge-ok" title="Jusqu'à son prochain tour : ni ciblé, ni blessé">
             protection contre tout
@@ -1633,7 +1668,7 @@ function PlayerArea(props: {
         {Object.entries(p.counters).map(([kind, n]) => (
           <Stepper
             key={kind}
-            label={kind}
+            label={kind === "rad" ? "radiation" : kind}
             value={n}
             onChange={manual ? (delta) => void act({ type: "adjustPlayerCounter", playerId, kind, delta }) : undefined}
           />
@@ -2056,6 +2091,7 @@ function TurnBand(props: { view: GameView }) {
       <span className="turn-band-owner">
         {mine ? "Ton tour" : `Tour de ${active?.name ?? "?"}`}
         <small> · n°{view.turn.number}</small>
+        {view.dayNight && <small title="Jour et nuit (règle 726)"> · {view.dayNight === "day" ? "☀ jour" : "☾ nuit"}</small>}
       </span>
       <span className="turn-band-center">
         <span className="turn-band-step">{STEP_LABELS[view.turn.step]}</span>

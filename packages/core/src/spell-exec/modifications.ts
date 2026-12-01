@@ -2,13 +2,13 @@ import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { CREATURE_TYPE_OPTION, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, names, tapCard, untap } from "../reducer.js";
-import { OPPONENT_UNTARGETABLE } from "../text.js";
+import { DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import type { EffectContext } from "./context.js";
 
 /** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyModificationsEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, x, ability, eventPlayer, amountOf, self, card, player, allMatching } = c;
+  const { g, source, effects, targets, legal, caster, x, ability, eventPlayer, amountOf, self, card, player, allMatching, state } = c;
   switch (effect.type) {
     case "spellsUncounterable":
       caster.uncounterableTurn = g.turn.number;
@@ -214,13 +214,24 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "attachEvent":
     case "attach": {
-      const c = effect.type === "attach" ? card(effect.target) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      // Arme vivante (702.92a) : « create a 0/0 … Germ creature token, then attach this Equipment to it » : « it » est le jeton créé juste avant.
+      const fresh = effect.type === "attachEvent" && state.lastObjectsEffect === state.current - 1 ? state.lastObjects.map((id) => g.cards[id]).find((x) => x && x.zone === "battlefield" && x.instanceId !== self?.instanceId) : undefined;
+      const c = effect.type === "attach" ? card(effect.target) : (fresh ?? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined));
       if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
       const before = self.attachedTo;
       self.attachedTo = c.instanceId;
       emitUnattached(g, self, before);
       self.timestamp = nextTimestamp(g);
       log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
+      break;
+    }
+    case "unattachSelf": {
+      if (!self || self.zone !== "battlefield" || !self.attachedTo) break;
+      const before = self.attachedTo;
+      delete self.attachedTo;
+      emitUnattached(g, self, before);
+      self.timestamp = nextTimestamp(g);
+      log(g, null, `${cardName(g, self)} se détache et redevient une créature.`);
       break;
     }
     case "attachAllEquipment": {
@@ -297,6 +308,13 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const [ca, cb] = [a.controllerId, b.controllerId];
       giveControl(g, a, cb);
       giveControl(g, b, ca);
+      break;
+    }
+    case "detain": {
+      const t = card(effect.target);
+      if (!t || t.zone !== "battlefield") break;
+      grantKeywords(g, t, [DETAINED], caster.id);
+      log(g, null, `${caster.name} détient ${cardName(g, t)} jusqu'à son prochain tour.`);
       break;
     }
     default:

@@ -256,6 +256,9 @@ export interface CardInstance {
   crewed?: number | boolean;
   /** Les créatures qui l'ont piloté ce tour (Mindlink Mech : « target nonlegendary creature that crewed it this turn »). */
   crewedBy?: CardInstanceId[];
+  /** Seller (702.171a) : sellé jusqu'à la fin du tour, et les créatures qui l'ont sellé ce tour. */
+  saddled?: boolean;
+  saddledBy?: CardInstanceId[];
   /** Devenu une copie « until end of turn » (Mirage Mirror) : les données à retrouver au nettoyage. */
   tempCopyRevert?: string;
   /**
@@ -292,6 +295,8 @@ export interface CardInstance {
   powerUpUsed?: number[];
   /** Lancée depuis le cimetière avec rétrospective ou perturbation : exilée au lieu d'aller au cimetière en quittant la pile (702.34a). */
   exileIfLeaves?: boolean;
+  /** Unearth (702.84a) : « If it would leave the battlefield, exile it instead of putting it anywhere else. » */
+  exileIfLeavesBattlefield?: boolean;
   /** Cosmic Crucible : dernier tour où ce permanent a copié un sort (« Do this only once each turn »). */
   copiedTurn?: number;
   /** Tempête (702.40) : nombre de sorts lancés ce tour-ci avant celui-ci (tous les joueurs). */
@@ -315,6 +320,8 @@ export interface CardInstance {
   bargained?: boolean;
   /** Sort lancé pour son coût alternatif (Baleful Mastery). */
   alternative?: boolean;
+  /** Lancé pour son coût de précipitation, de blitz, de spectacle ou de déferlement. */
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge";
   /** Lancé depuis la main (Approach of the Second Sun). */
   castFromHand?: boolean;
   /**
@@ -339,6 +346,8 @@ export interface CardInstance {
     lands?: boolean;
     /** Le joueur qui peut la lancer, s'il n'est pas son propriétaire (Etali). */
     caster?: PlayerId;
+    /** Folie : le coût à payer à la place du coût de mana (702.35a). */
+    altCost?: string;
     /** Présage : à lancer pour ce coût à un tour ultérieur à `turn` (sans limite de durée). */
     foretell?: string;
     /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */
@@ -370,10 +379,14 @@ export interface CardInstance {
   modesChosen?: number[];
   /** Fight for the Throne : si cette créature meurt ce tour (numéro `turn`), ce joueur devient le monarque. */
   monarchOnDeath?: { playerId: PlayerId; turn: number; ifCommander: boolean };
+  /** Suspecté (701.60) : a la menace et ne peut pas bloquer, jusqu'à ce qu'il quitte le champ de bataille ou cesse d'être suspecté. */
+  suspected?: boolean;
   /** Monstruosité : la créature est devenue monstrueuse (une seule fois). */
   monstrous?: boolean;
   /** Cavalier of Gales : la pioche qui précède le choix des cartes à remettre est faite. */
   drewFirst?: boolean;
+  /** Les effets d'index inférieur ont déjà été appliqués pendant les choix (Research the Deep : la pioche avant l'affrontement). */
+  appliedBefore?: number;
   /** Chrome Mox : la carte exilée avec l'empreinte (ses couleurs donnent le mana). */
   imprinted?: CardInstanceId;
   /** Effet qui se joue en plusieurs questions pendant la résolution (Ad Nauseam, Torment of Hailfire) : où il en est. */
@@ -388,6 +401,8 @@ export interface CardInstance {
   suspendCast?: boolean;
   /** Lancé avec son coût de kicker (« If this creature was kicked »). */
   kicked?: boolean;
+  /** Lancée avec l'échappée (702.138c) : « escapes with », « unless it escaped ». */
+  escaped?: boolean;
   /** Multikicker (702.33c) : combien de fois le kicker a été payé (1 pour un kicker simple payé). */
   kickCount?: number;
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */
@@ -415,6 +430,8 @@ export interface CardInstance {
   spellCopy?: boolean;
   /** Copie dont le contrôleur peut encore changer les cibles (« You may choose new targets for the copy »). */
   newTargets?: boolean;
+  /** Redirect, Misdirection : le joueur qui choisit les nouvelles cibles de ce sort (sinon son contrôleur). */
+  retargetBy?: PlayerId;
   /** Khârn the Betrayer : l'adversaire choisi qui en prend le contrôle (appliqué aux actions d'état suivantes). */
   betrayedTo?: PlayerId;
   /**
@@ -450,6 +467,10 @@ export interface StackAbility {
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */
   grantedText?: string;
   eventAmount?: number;
+  /** Les marqueurs de la créature morte (dernière information connue, 603.10a) : Modular, « put its +1/+1 counters on … ». */
+  eventCounters?: Record<string, number>;
+  /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */
+  eventStats?: { power: number; toughness: number };
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
   /** Capacité réflexe (603.12) : ses effets, créés par l'effet « When you do » d'une autre capacité. */
@@ -481,6 +502,14 @@ export interface PlayerState {
   name: string;
   life: number;
   poison: number;
+  /** Bénédiction de la cité (702.131, « ascend ») : acquise pour le reste de la partie. */
+  citysBlessing?: boolean;
+  /** L'Anneau (701.54) : nombre de tentations (ses capacités jusqu'au niveau 4) et le porteur de l'Anneau choisi. */
+  ring?: { tempted: number; bearer?: CardInstanceId };
+  /** Donjon en cours (309) : la carte de donjon (dans la zone de commandement, hors des zones affichées) et la salle du marqueur. */
+  dungeon?: { cardId: CardInstanceId; name: string; room: string };
+  /** Donjons terminés (309.7), par nom. */
+  completedDungeons?: string[];
   /** Blessures reçues de chaque commandant adverse (clé : instanceId du commandant). */
   commanderDamage: Record<CardInstanceId, number>;
   /** Autres marqueurs de joueur (énergie, expérience…). */
@@ -507,6 +536,8 @@ export interface PlayerState {
   handKept?: boolean;
   /** Points de vie perdus ce tour (Wound Reflection). */
   lifeLost?: { turn: number; amount: number };
+  /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
+  damagedTurn?: number;
   /** Cartes piochées ce tour (Gixian Puppeteer). */
   drawsThisTurn?: { turn: number; count: number };
   /** Cartes piochées pendant l'étape de pioche de ce tour (Orcish Bowmasters). */
@@ -691,11 +722,20 @@ export interface GameState {
   delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1"; playerId: PlayerId; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[] }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
+  /** L'Anneau (niveau 3) : les créatures sacrifiées par leur contrôleur à la fin du combat. */
+  endOfCombatSacrifice?: CardInstanceId[];
   /**
    * Le monarque (règle 724) : il pioche une carte au début de son étape de fin, et le
    * joueur dont une créature lui inflige des blessures de combat le devient. Absent : personne.
    */
   monarch?: PlayerId;
+  /** L'initiative (725) : le joueur qui l'a, et l'objet qui porte ses capacités déclenchées. */
+  initiative?: PlayerId;
+  /** Jour et nuit (726) : absent tant que ni le jour ni la nuit n'ont commencé. */
+  dayNight?: "day" | "night";
+  /** Sorts lancés pendant le tour précédent (726.3a, loups-garous d'Innistrad : « if no spells were cast last turn »). */
+  lastTurnSpells?: { turn: number; total: number; max: number; byActive: number };
+  initiativeCardId?: CardInstanceId;
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
   /**
@@ -740,7 +780,7 @@ export interface GameState {
    * de la capacité. Tant que le joueur n'a ni lancé la carte (`castSpell`) ni renoncé (`declineCast`), personne d'autre
    * n'agit : aucun joueur ne reçoit la priorité entre la résolution et le lancer. `declined` : où va la carte s'il renonce.
    */
-  pendingCast?: { cardId: CardInstanceId; playerId: PlayerId; declined: "stay" | "bottom"; /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */ queue?: CardInstanceId[] };
+  pendingCast?: { cardId: CardInstanceId; playerId: PlayerId; declined: "stay" | "bottom" | "hand" | "graveyard"; /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */ queue?: CardInstanceId[] };
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
   priority: PriorityState | null;

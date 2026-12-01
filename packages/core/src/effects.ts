@@ -114,6 +114,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const both = /^(put .+? counters? on ~) and it (deals .+)$/i.exec(s);
       return both ? [both[1]!, `~ ${both[2]!}`] : [s];
     })
+    // Huntmaster of the Fells : « create a 2/2 green Wolf creature token and you gain 2 life » : deux phrases.
+    .flatMap((s) => {
+      const both = /^(create .+? tokens?) and you gain (\w+) life(\.?)$/i.exec(s);
+      return both ? [`${both[1]!}.`, `You gain ${both[2]!} life${both[3]!}`] : [s];
+    })
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -131,6 +136,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
   let pendingKicked: number | null = null;
+  let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" } | null = null;
+  let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
+  let pendingClash: { from: number; result: "win" | "lose" } | null = null;
+  let pendingVote: { from: number; option: string; tie: boolean } | null = null;
+  // Dilemme du conseil : « … for each sprout vote » : les quantités lues sont multipliées par le nombre de votes.
+  let pendingPerVote: { from: number; option: string; sentence: string } | null = null;
+  // Table de dé : la ligne en cours s'applique à toutes les phrases suivantes jusqu'à la ligne suivante.
+  let rollRow: { from: number; min: number; max: number } | null = null;
   let pendingNoCounters: { from: number; kind: string } | null = null;
   let pendingXAtLeast: { from: number; n: number } | null = null;
   let pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null = null;
@@ -147,6 +160,34 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingMainPhase = null;
     if (pendingKicked !== null) for (const e of result.effects.slice(pendingKicked)) e.ifKicked = true;
     pendingKicked = null;
+    if (pendingCastAlt) for (const e of result.effects.slice(pendingCastAlt.from)) e.ifCastAlt = pendingCastAlt.kind;
+    pendingCastAlt = null;
+    if (pendingFlip) for (const e of result.effects.slice(pendingFlip.from)) e.ifFlip = pendingFlip.result;
+    pendingFlip = null;
+    if (pendingClash) for (const e of result.effects.slice(pendingClash.from)) e.ifClash = pendingClash.result;
+    pendingClash = null;
+    if (pendingVote) for (const e of result.effects.slice(pendingVote.from)) e.ifVote = { option: pendingVote.option, ...(pendingVote.tie ? { tie: true } : {}) };
+    pendingVote = null;
+    if (pendingPerVote) {
+      const added = result.effects.slice(pendingPerVote.from);
+      const q = { votes: pendingPerVote.option };
+      const scale = (n: unknown) => (typeof n === "number" && n > 0 ? { q, times: n } : null);
+      const ok =
+        added.length > 0 &&
+        added.every((e) => {
+          if ((e.type === "draw" || e.type === "token" || e.type === "namedToken" || e.type === "investigate" || e.type === "mill") && scale(e.count)) return (e.count = scale(e.count)!), true;
+          if ((e.type === "life" || e.type === "damageEach") && scale(e.amount)) return (e.amount = scale(e.amount)!), true;
+          if (e.type === "counterSelf" && e.times === undefined) return (e.times = { q }), true;
+          return false;
+        });
+      if (!ok) {
+        // Une phrase intérieure non reconnue est déjà signalée.
+        if (added.length > 0) result.effects.splice(pendingPerVote.from);
+        if (!result.unknown.includes(pendingPerVote.sentence)) result.unknown.push(pendingPerVote.sentence);
+      }
+    }
+    pendingPerVote = null;
+    if (rollRow) for (const e of result.effects.slice(rollRow.from)) e.ifRoll = { min: rollRow.min, max: rollRow.max };
   };
   // Début des effets de la phrase courante et de la précédente (« If ~ was kicked, … instead » remplace la phrase d'avant).
   let sentenceStart = 0;
@@ -156,6 +197,42 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     previousStart = sentenceStart;
     sentenceStart = result.effects.length;
     let s = sentence.replace(/\.$/, "");
+    // Pile ou face (705) : « If you win the flip, … » / « If you lose the flip, … ».
+    const flipIf = /^if you (win|lose) the flip, (.+)$/i.exec(s);
+    if (flipIf && result.effects.some((e) => e.type === "flipCoin")) {
+      pendingFlip = { from: result.effects.length, result: flipIf[1]!.toLowerCase() as "win" | "lose" };
+      s = flipIf[2]!.charAt(0).toUpperCase() + flipIf[2]!.slice(1);
+    }
+    // Affrontement : « If you win, … » / « Otherwise, … » (l'affrontement précède dans le même texte).
+    const clashIf = /^(?:if you win|(otherwise)), (.+)$/i.exec(s);
+    if (clashIf && result.effects.some((e) => e.type === "clash")) {
+      pendingClash = { from: result.effects.length, result: clashIf[1] ? "lose" : "win" };
+      s = clashIf[2]!.charAt(0).toUpperCase() + clashIf[2]!.slice(1);
+    }
+    // Vote : « If grace gets more votes, … », « If condemnation gets more votes or the vote is tied, … », « For each sprout vote, … ».
+    if (result.effects.some((e) => e.type === "vote")) {
+      const options = result.effects.flatMap((e) => (e.type === "vote" ? e.options : []));
+      const voteIf = /^if (.+?) gets more votes( or the vote is tied)?, (.+)$/i.exec(s);
+      const before = /^for each (.+?) vote, (.+)$/i.exec(s);
+      const after = /^(.+) for each (.+?) vote$/i.exec(s);
+      const each = before ? { option: before[1]!, inner: before[2]! } : after ? { option: after[2]!, inner: after[1]! } : null;
+      if (voteIf && options.includes(voteIf[1]!.toLowerCase())) {
+        pendingVote = { from: result.effects.length, option: voteIf[1]!.toLowerCase(), tie: !!voteIf[2] };
+        s = voteIf[3]!.charAt(0).toUpperCase() + voteIf[3]!.slice(1);
+      } else if (each) {
+        const { option, inner } = each;
+        if (options.includes(option.toLowerCase())) {
+          pendingPerVote = { from: result.effects.length, option: option.toLowerCase(), sentence };
+          s = inner.charAt(0).toUpperCase() + inner.slice(1);
+        }
+      }
+    }
+    // Table de dé (706.2) : « 1—9 | Effet. » (tiret long ou court).
+    const row = /^(\d+)(?:\s*[—–-]\s*(\d+))? \| (.+)$/.exec(s);
+    if (row && result.effects.some((e) => e.type === "rollDie")) {
+      rollRow = { from: result.effects.length, min: parseInt(row[1]!, 10), max: parseInt(row[2] ?? row[1]!, 10) };
+      s = row[3]!;
+    } else if (rollRow) rollRow.from = result.effects.length;
     if (HARMLESS.some((re) => re.test(sentence))) continue;
     // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
     if (parseStaticLine(sentence)?.kind === "selfCost") continue;
@@ -190,6 +267,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Métal (« Metalcraft — If you control three or more artifacts, … ») : la condition est lue juste après.
     s = s.replace(/^metalcraft — (?=if you control )/i, "");
+    // Vote : « Will of the council — Starting with you, … », « Council's dilemma — … » (mots de capacité, sans effet de jeu).
+    s = s.replace(/^(?:will of the council|council's dilemma) — (?=starting with you, )/i, "");
     // Shuri : « Then if you control six or more artifacts, … » ; « draw a card if you control three or more artifacts ».
     s = s.replace(/^then (?=if )/i, "");
     if ((m = /^(draw (?:a|an|one|two|three) cards?) if you control (\w+ or more .+)$/i.exec(s))) s = `If you control ${m[2]!}, ${m[1]!}`;
@@ -327,6 +406,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.alternativeIf = "commander";
       continue;
     }
+    // Déferlement, spectacle : « If ~'s surge cost was paid, … » ; « … instead … » : la phrase précédente n'a lieu que sans ce coût.
+    if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash) cost was paid, (.+)$/i.exec(s))) {
+      const kind = m[1]!.toLowerCase() as "surge";
+      pendingCastAlt = { from: result.effects.length, kind };
+      s = m[2]!;
+      const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
+      if (instead) {
+        s = instead[1]!;
+        for (const e of result.effects.slice(previousStart, sentenceStart)) e.ifNotCastAlt = kind;
+      }
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+    }
     // Vines of Vastwood : « If ~ was kicked, that creature gets +4/+4 until end of turn. »
     if ((m = /^if (?:~|this spell|it) was kicked, (.+)$/i.exec(s))) {
       pendingKicked = result.effects.length;
@@ -377,6 +468,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^until end of turn, whenever a player taps an? (Plains|Island|Swamp|Mountain|Forest) for mana, that player adds an additional \{([WUBRG])\}$/i.exec(s))) {
       result.effects.push({ type: "manaBonus", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]!.toUpperCase() });
       continue;
+    }
+    // Fact or Fiction : « Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard. »
+    // Steam Augury : « Reveal the top five cards of your library and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard. »
+    {
+      const piles = new RegExp(`^reveal the top ${NUM} cards of your library( and separate them into two piles)?$`, "i").exec(s);
+      const next = sentences[sentences.indexOf(sentence) + 1] ?? "";
+      const last = sentences[sentences.indexOf(sentence) + 2] ?? "";
+      const byOpponent = !piles?.[2] && /^an opponent separates those cards into two piles\.?$/i.test(next) && /^put one pile into your hand and the other /i.test(last);
+      const byYou = !!piles?.[2] && /^an opponent chooses one of those piles\.?$/i.test(next) && /^put that pile into your hand and the other /i.test(last);
+      const rest = /the other into your graveyard\.?$/i.test(last) ? "graveyard" : /the other on the bottom of your library in any order\.?$/i.test(last) ? "bottom" : null;
+      const count = piles ? amount(piles[1]!) : null;
+      if (piles && (byOpponent || byYou) && rest && count !== null) {
+        result.effects.push({ type: "twoPiles", count, separator: byOpponent ? "opponent" : "you", rest });
+        followUps.push(new RegExp(`^${escapeRe(next.replace(/\.$/, ""))}$`, "i"), new RegExp(`^${escapeRe(last.replace(/\.$/, ""))}$`, "i"));
+        continue;
+      }
     }
     // Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times. »
     if (
@@ -450,6 +557,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         ...(/^basic /i.test(m[2] ?? "") ? { basic: true } : {}),
         ...(m[1] ? { colors: [COLORS[m[1].toLowerCase()]!] } : {}),
       });
+      continue;
+    }
+    // Transmutation : « Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. »
+    if (/^search your library for a card with the same mana value as ~, reveal it, put it into your hand$/i.test(s)) {
+      result.effects.push({ type: "search", types: [], to: "hand", reveal: true, mv: { cmp: "eq", amount: 0, ofSource: true } });
       continue;
     }
     // Eldritch Evolution : « Search your library for a creature card with mana value X or less, where X is 2 plus the sacrificed creature's mana value. Put that card onto the battlefield, then shuffle. »
@@ -538,7 +650,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", tapped: true, reveal: true, count: amount(m[1]!) as number, split: true });
       continue;
     }
-    if (/^flip a coin$/i.test(s)) continue;
+    // Mogg Fanatic… : « Flip a coin. If you lose the flip, ~ deals 1 damage to you. » est lu d'un bloc (`coinFlipDamage`).
+    if (/^flip a coin$/i.test(s) && /^if you lose the flip, ~ deals \d+ damage to you\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) continue;
     if ((m = /^if you lose the flip, ~ deals (\d+) damage to you$/i.exec(s))) {
       result.effects.push({ type: "coinFlipDamage", amount: parseInt(m[1]!, 10) });
       continue;
@@ -736,7 +849,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = new RegExp(`^scry ${NUM}$`, "i").exec(s))) {
       // Le regard n'est géré qu'avant les autres effets (la résolution attend le choix du joueur).
       const n = amount(m[1]!);
+      // En dernier (ou dans une table de dé dont toutes les lignes suivent) : la résolution s'arrête à la fin pour le regard.
+      const rest = sentences.slice(sentences.indexOf(sentence) + 1);
+      const atEnd = rest.length === 0 || (rollRow !== null && rest.every((x) => /^\d+(?:\s*[—–-]\s*\d+)? \| /.test(x)));
       if (result.effects.length === 0 && typeof n === "number") result.effects.push({ type: "scry", count: n });
+      else if (atEnd && typeof n === "number") result.effects.push({ type: "scry", count: n, after: true });
       else if (result.effects.length === 1 && result.effects[0]!.type === "shuffleEventCard" && typeof n === "number") result.effects = [{ type: "scry", count: n, shuffleEventFirst: true }];
       else result.unknown.push(sentence);
       continue;
@@ -783,6 +900,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Rust Elemental : « If you can't, tap ~ and you lose 4 life. » (après « sacrifice another artifact »).
     const prev = result.effects.at(-1);
+    // Fading (702.32a) : « Remove a fade counter from ~. If you can't, sacrifice it. »
+    if (/^if you can't, sacrifice (?:it|~)$/i.test(s) && prev?.type === "counterSelf" && prev.count < 0) {
+      prev.orSacrifice = true;
+      continue;
+    }
     if ((m = /^if you can't, (.+)$/i.exec(s)) && prev?.type === "sacrifice" && !prev.orElse) {
       const parts = m[1]!.split(/ and (?=you |tap |~ )/i).map((p) => parseSpellEffects(p.charAt(0).toUpperCase() + p.slice(1), "~"));
       if (parts.every((p) => p.unknown.length === 0 && p.targets.length === 0 && p.effects.length > 0)) {
@@ -821,6 +943,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^choose an? ([A-Za-z]+) you control$/i.exec(s)) && parsePermanentFilter(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} you control`)) {
       const filter = parsePermanentFilter(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} you control`)!;
       target({ label: permanentLabel(filter), permanent: filter, choice: true, upTo: true });
+      continue;
+    }
+    // Reconfigurer (702.151a) : « Attach this permanent to another target creature you control. » / « Unattach this permanent. »
+    if (/^attach ~ to another target creature you control$/i.test(s)) {
+      const filter = { types: ["creature"], notTypes: [], controller: "you" as const };
+      result.effects.push({ type: "attach", target: target({ label: "autre créature que vous contrôlez", permanent: filter, another: true }) });
+      continue;
+    }
+    if (/^unattach ~$/i.test(s)) {
+      result.effects.push({ type: "unattachSelf" });
       continue;
     }
     if (/^attach any number of equipment you control to it$/i.test(s) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.choice) {
@@ -1060,13 +1192,24 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       });
       continue;
     }
+    // Unearth (702.84a), réanimation temporaire : « It gains haste. », « If it would leave the battlefield, exile it instead of putting it anywhere else. »
+    const reanimated = prev && (prev.type === "returnSelfToBattlefield" || (prev.type === "fromGraveyard" && prev.to === "battlefield")) ? prev : null;
+    if (reanimated && /^it gains haste$/i.test(s)) {
+      reanimated.haste = true;
+      continue;
+    }
+    if (/^if it would leave the battlefield, exile it instead of putting it anywhere else$/i.test(s) && (reanimated || result.effects.at(-2)?.type === "returnSelfToBattlefield" || result.effects.at(-2)?.type === "fromGraveyard")) {
+      const r = reanimated ?? (result.effects.at(-2) as Extract<Effect, { type: "returnSelfToBattlefield" | "fromGraveyard" }>);
+      r.exileIfLeaves = true;
+      continue;
+    }
     // Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
     // « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
     if ((m = /^(?:(at the beginning of the next end step), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand)?(?: (at the beginning of the next end step))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
       const verb = m[2]!.toLowerCase();
       const destination = m[4]?.toLowerCase() ?? "";
       const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (its|their) owner's hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
-      const from = verb === "return" ? ["exile"] : ["token", "copyTarget"];
+      const from = verb === "return" ? ["exile"] : ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"];
       if (action && prev && from.includes(prev.type)) {
         result.effects.push({ type: "delayedAtEnd", action, ...(m[5] ? { tapped: true } : {}) });
         continue;
@@ -1120,6 +1263,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Toxic Deluge : « As an additional cost to cast this spell, pay X life. »
+    if (/^as an additional cost to cast ~, discard a card$/i.test(s)) {
+      result.discardCost = true;
+      continue;
+    }
     if (/^as an additional cost to cast ~, pay X life$/i.test(s)) {
       result.payLifeX = true;
       continue;
@@ -1661,6 +1808,36 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}) });
+    } else if ((m = /^(?:change the target of|you may choose new targets for) target (?:(.+) )?spell( with a single target)?$/i.exec(s))) {
+      // Redirect, Misdirection (115.7) : les nouvelles cibles sont choisies par le lanceur.
+      const spell = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+      if (!spell) {
+        result.unknown.push(sentence);
+        continue;
+      }
+      result.effects.push({ type: "changeTargets", target: target({ label: `${spellLabel(spell)}${m[2] ? " à cible unique" : ""}`, spell, ...(m[2] ? { singleTarget: true } : {}) }) });
+    } else if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(s)) && /ability/i.test(m[1]!)) {
+      // Stifle, Disallow, Tale's End, Consign to Memory : contrer une capacité (et/ou un sort).
+      const stackAbility: { activated?: boolean; triggered?: boolean } = {};
+      let spell: ReturnType<typeof parseSpellFilter> | undefined;
+      let ok = true;
+      for (const part of m[1]!.replace(/,? or /g, ",").split(/,\s*/).filter(Boolean)) {
+        if (/^activated ability$/i.test(part)) stackAbility.activated = true;
+        else if (/^triggered ability$/i.test(part)) stackAbility.triggered = true;
+        else if (/^activated$/i.test(part)) stackAbility.activated = true;
+        else if (/^spell$/i.test(part)) spell = { types: [], notTypes: [] };
+        else if (/ spell$/i.test(part)) {
+          spell = parseSpellFilter(part.replace(/ spell$/i, "")) ?? undefined;
+          if (!spell) ok = false;
+        }
+        else ok = false;
+      }
+      if (!ok) {
+        result.unknown.push(sentence);
+        continue;
+      }
+      const label = [stackAbility.activated && stackAbility.triggered ? "capacité activée ou déclenchée" : stackAbility.activated ? "capacité activée" : stackAbility.triggered ? "capacité déclenchée" : "", spell ? `sort ${spellLabel(spell)}`.trim() : ""].filter(Boolean).join(" ou ");
+      result.effects.push({ type: "counter", target: target({ label, stackAbility, ...(spell ? { spell } : {}) }) });
     } else if ((m = /^counter target (?:(.+) )?spell( unless its controller pays ((?:\{[^}]+\})+))?$/i.exec(s))) {
       const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
       if (!spec) {
@@ -1676,9 +1853,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Une surveillance au milieu des effets (ni la première, ni la dernière) : le moteur ne sait pas interrompre la résolution à cet endroit.
   for (let i = result.effects.length - 2; i >= 0; i--) {
     const e = result.effects[i]!;
-    if (e.type === "scry" && e.after) {
+    // Table de dé : les lignes suivantes s'excluent, le regard reste le dernier effet réellement appliqué.
+    const exclusiveAfter = !!e.ifRoll && result.effects.slice(i + 1).every((f) => f.ifRoll && (f.ifRoll.min > e.ifRoll!.max || f.ifRoll.max < e.ifRoll!.min));
+    if (e.type === "scry" && e.after && !exclusiveAfter) {
       result.effects.splice(i, 1);
-      result.unknown.push(`Surveil ${e.count}.`);
+      result.unknown.push(`${e.surveil ? "Surveil" : "Scry"} ${e.count}.`);
     }
   }
   if (wheel) result.unknown.push("puts the cards in their hand on the bottom of their library");

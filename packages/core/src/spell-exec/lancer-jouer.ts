@@ -1,12 +1,13 @@
 import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
 import { addRevealed, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
+import { madnessCost } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord } from "../types.js";
 import type { EffectContext } from "./context.js";
 
 /** Lancer ou jouer des cartes depuis une zone, cascade, suspension, rejouer des cartes exilées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card, amountOf, whoOf } = c;
   switch (effect.type) {
     case "castExiledWith": {
       const src = ability?.sourceId;
@@ -122,6 +123,34 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       } else log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : aucune carte trouvée.`);
       break;
     }
+    case "discover": {
+      // 701.57a : comme la cascade, mais valeur de mana N ou moins, et la carte non lancée va en main.
+      const n = amountOf(effect.count);
+      for (const p of effect.who ? whoOf(effect.who) : [caster]) {
+        const exiled: CardInstanceId[] = [];
+        let hit: CardInstance | undefined;
+        while (p.zones.library.length > 0) {
+          const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
+          const d = g.cardData[c.cardId];
+          const typeLine = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+          if (d && !/\bLand\b/.test(typeLine) && d.manaValue <= n) {
+            hit = c;
+            break;
+          }
+          exiled.push(c.instanceId);
+        }
+        g.rngState = shuffleInPlace(exiled, g.rngState);
+        for (const id of exiled) moveCardTo(g, id, "library", "bottom");
+        emit(g, { type: "discovered", playerId: p.id });
+        if (hit) {
+          hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: `découvrir ${n}` };
+          g.pendingCast = { cardId: hit.instanceId, playerId: p.id, declined: "hand" };
+          log(g, null, `${p.name} découvre ${n} : ${cardName(g, hit)} (${plural(exiled.length, "autre carte mise", "autres cartes mises")} dessous) ; à lancer sans payer son coût, sinon dans sa main.`);
+        } else log(g, null, `${p.name} découvre ${n} : aucune carte trouvée.`);
+        break; // un seul lancer en attente à la fois
+      }
+      break;
+    }
     case "playExiledThisTurn": {
       const names: string[] = [];
       for (const id of state.exiledThisWay) {
@@ -230,6 +259,16 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "suspendTick": {
+      // Disparition (702.63a) : le même texte, sur un permanent : un marqueur de temps en moins.
+      if (self?.zone === "battlefield") {
+        const had = self.counters["time"] ?? 0;
+        if (had <= 0) break;
+        if (had > 1) self.counters["time"] = had - 1;
+        else delete self.counters["time"];
+        log(g, null, `${cardName(g, self)} perd un marqueur de temps (${had - 1} restant${had - 1 > 1 ? "s" : ""}).`);
+        if (had === 1) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
+        break;
+      }
       // Condition « si elle est suspendue » vérifiée à la résolution (603.4).
       if (!self || self.zone !== "exile" || !self.suspended || (self.counters["time"] ?? 0) <= 0) break;
       const left = (self.counters["time"] ?? 0) - 1;
@@ -247,6 +286,16 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       // 702.62a : pendant la résolution de la capacité ; sinon elle reste exilée.
       g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
       log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} sans payer son coût (suspension) ; sinon elle reste exilée.`);
+      break;
+    }
+    case "madnessCast": {
+      if (!self || self.zone !== "exile") break;
+      const cost = madnessCost(g.cardData[self.cardId], self.faceIndex);
+      if (!cost) break;
+      // 702.35a : lancée pendant la résolution de la capacité, en ignorant le moment ; sinon elle va au cimetière.
+      self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, altCost: cost, reason: "folie" };
+      g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "graveyard" };
+      log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} pour son coût de folie ${cost} ; sinon elle va au cimetière.`);
       break;
     }
     default:

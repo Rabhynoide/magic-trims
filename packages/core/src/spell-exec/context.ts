@@ -2,13 +2,21 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type TokenSpec, type Who, matchesPermanent, resolveAmount } from "../effects.js";
 import { isManaType } from "../mana.js";
-import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenReplacement } from "../reducer.js";
+import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
 import { type DamageSource, colorsAmongPermanents, greatestCommonTypeCount, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
   dealt: number;
+  /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
+  flipWon?: boolean;
+  /** Dé (706) : le dernier résultat. */
+  dieRoll?: number;
+  /** Affrontement : le dernier a-t-il été gagné ? */
+  clashWon?: boolean;
+  /** Vote : le nombre de votes de chaque option. */
+  votes?: Record<string, number>;
   // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
   exiledThisWay: CardInstanceId[];
   // Finale of Devastation : la carte trouvée vient du cimetière (pas de mélange « if you search your library this way »).
@@ -80,6 +88,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       devotion: a === "devotion" || a === "-devotion" ? devotion() : 0,
       count: (filter, all) => (all ? allMatching(filter) : controlledMatching(filter)).length,
       quantity: (q) => {
+        if ("votes" in q) return state.votes?.[q.votes] ?? 0;
         if ("counters" in q) return self?.counters[q.counters] ?? 0;
         if ("kicks" in q) return self?.kickCount ?? (self?.kicked ? 1 : 0);
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
@@ -91,6 +100,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
         if ("eventAmount" in q) return eventAmount;
+        if ("eventCounters" in q) return ability?.eventCounters?.[q.eventCounters] ?? 0;
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
         if ("eventSpell" in q) {
@@ -124,7 +134,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if (q.of === "self") return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
         if (q.of === "event") {
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-          return e && e.zone === "battlefield" && isCreature(g, e) ? Math.max(0, creatureStats(g, e)[q.stat]) : 0;
+          if (e && e.zone === "battlefield" && isCreature(g, e)) return Math.max(0, creatureStats(g, e)[q.stat]);
+          // La créature est morte : sa dernière information connue (608.2h).
+          return ability?.eventStats ? Math.max(0, ability.eventStats[q.stat]) : 0;
         }
         return Math.max(0, statsAtStart[q.of]?.[q.stat] ?? 0);
       },
@@ -143,6 +155,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "opponents") return opponentsOf(g, caster.id);
     if (who === "all") return g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
+    if (who === "defending") {
+      const d = attackDefender(g, ability?.sourceId, caster.id);
+      const p = d ? g.players[d] : undefined;
+      return p && !p.hasConceded ? [p] : [];
+    }
     if ("controllerOf" in who) {
       const id = legal[who.controllerOf] ? controllers[who.controllerOf] : undefined;
       const p = id ? g.players[id] : undefined;
@@ -186,6 +203,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return;
     }
     let token = original;
+    if (owners[0]) n = tokenCount(g, owners[0].id, n);
     const replacement = owners[0] ? tokenReplacement(g, owners[0].id) : undefined;
     if (replacement && n > 0) token = replacement;
     const sizeX = combat.sizeX ?? x;

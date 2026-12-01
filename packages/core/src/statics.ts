@@ -8,12 +8,14 @@
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardData, CardInstance, DamagePrevention, GameState, PlayerId } from "./types.js";
 
 export type StaticAbility =
+  /** Ascension (702.131b) : dix permanents ou plus → bénédiction de la cité (vérifiée avec les actions d'état). */
+  | { kind: "ascend" }
   /** « You have no maximum hand size. » */
   | { kind: "noMaxHandSize" }
   /** « Your opponents can't gain life. » */
@@ -38,7 +40,9 @@ export type StaticAbility =
   | { kind: "preventSelfGiveControl" }
   /** Khârn the Betrayer : « ~ attacks or blocks each combat if able » (508.1d et 509.1c). */
   | { kind: "attacksOrBlocks" }
-  | { kind: "restriction"; attack?: boolean; block?: boolean; unless?: { count: CountSpec; min: number } }
+  | { kind: "restriction"; attack?: boolean; block?: boolean; unless?: { count: CountSpec; min: number }; /** Déchaîner (702.98) : « as long as it has a +1/+1 counter on it ». */ whileCounter?: string }
+  /** Toxique N (702.164) : marqueurs poison en plus pour un joueur blessé au combat. */
+  | { kind: "toxic"; n: number }
   /**
    * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
    * or less »).
@@ -129,7 +133,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" }
+  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -193,6 +197,17 @@ export type StaticAbility =
   | { kind: "damageToCounters" }
   /** Divine Visitation : les jetons de créature que vous créez sont remplacés par ce jeton (texte de la forme « 4/4 white Angel creature tokens with flying and vigilance »). */
   | { kind: "tokenReplace"; token: string }
+  /** Parallel Lives, Doubling Season : « it creates twice that many of those tokens instead » (616). */
+  | { kind: "tokenDouble" }
+  /** Laboratory Maniac : « If you would draw a card while your library has no cards in it, you win the game instead. » */
+  | { kind: "drawEmptyWins" }
+  /** Notion Thief : les pioches d'un adversaire (sauf la première de son étape de pioche) deviennent les vôtres. */
+  | { kind: "stealDraws" }
+  /**
+   * Hardened Scales (« that many plus one »), Corpsejack Menace, Doubling Season (« twice that many ») : les marqueurs mis
+   * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
+   */
+  | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
   /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
@@ -329,9 +344,11 @@ export type CountSpec =
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
   | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn"; min?: number; max?: number }
-  | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" }
+  | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
-  | { kind: "selfCounters"; counter: string; min?: number; max?: number };
+  | { kind: "selfCounters"; counter: string; min?: number; max?: number }
+  /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
+  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -635,6 +652,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
+  if (/^ascend$/i.test(l)) return { kind: "ascend" };
   // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
   if ((m = /^each nonland card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[1]!.toLowerCase()]) {
     return { kind: "grantEscape", count: NUMBER_WORDS[m[1]!.toLowerCase()]! };
@@ -663,6 +681,20 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "kicked" };
   }
+  // Soif de sang (702.54) : « If an opponent was dealt damage this turn, ~ enters with N +1/+1 counters on it. »
+  if ((m = /^if an opponent was dealt damage this turn, ~ enters with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1) counters? on it$/i.exec(l))) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+    const w = m[1]!.toLowerCase();
+    return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "bloodthirst" };
+  }
+  // Échappée (702.138c) : « This creature escapes with a +1/+1 counter on it. »
+  if ((m = /^~ escapes with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1) counters? on it$/i.exec(l))) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+    const w = m[1]!.toLowerCase();
+    return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "escaped" };
+  }
+  if ((m = /^toxic (\d+)$/i.exec(l))) return { kind: "toxic", n: parseInt(m[1]!, 10) };
+  if ((m = /^~ can't block as long as it has an? (\+1\/\+1) counter on it$/i.exec(l))) return { kind: "restriction", block: true, whileCounter: m[1]! };
   // Narnam Renegade : « Revolt — ~ enters with a +1/+1 counter on it if a permanent left the battlefield under your control this turn. »
   if ((m = /^revolt\s*[—–-]\s*~ enters with (a|an|one|two|three|\d+) (\+1\/\+1|-1\/-1) counters? on it if a permanent left the battlefield under your control this turn$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3 };
@@ -753,6 +785,12 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^as long as ~ is monstrous, it has ((?:[a-z]+)(?:(?:,| and|, and) [a-z]+)*)$/i.exec(l))) return { kind: "monstrousKeywords", keywords: keywordList(m[1]!).map((k) => k.toLowerCase()) };
   if ((m = /^if a source an opponent controls would deal damage to you, prevent (\d+) of that damage$/i.exec(l))) return { kind: "preventSome", amount: parseInt(m[1]!, 10) };
   if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
+  if (/^if you would draw a card while your library has no cards in it, you win the game instead$/i.test(l)) return { kind: "drawEmptyWins" };
+  if (/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card$/i.test(l)) return { kind: "stealDraws" };
+  if (/^if (?:an effect would create one or more tokens under your control, it creates|one or more tokens would be created under your control,) twice that many of those tokens(?: are created)? instead$/i.test(l)) return { kind: "tokenDouble" };
+  if ((m = /^if one or more \+1\/\+1 counters would be put on (a creature|a permanent) you control, (that many plus one|twice that many) \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead$/i.exec(l)))
+    return { kind: "counterModify", counter: "+1/+1", creature: m[1] === "a creature", plusOne: m[2] === "that many plus one" };
+  if (/^if an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead$/i.test(l)) return { kind: "counterModify", creature: false, plusOne: false };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if (/^prevent all combat damage that would be dealt to and dealt by ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true, bySelf: true };
@@ -1042,7 +1080,7 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   const cached = cache.get(key);
   if (cached) return cached;
   const result: StaticAbility[] = [];
-  for (const line of oracleLines(selfToTilde(oracleText, cardName))) {
+  for (const line of oracleLines(selfToTilde(expandKeywordReminders(oracleText), cardName))) {
     const s = parseStaticLine(line);
     if (s) result.push(s);
   }
@@ -1240,6 +1278,11 @@ const pluralize = (np: string) => np.replace(/(\S+)$/, (w) => (/y$/.test(w) && !
 export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
+  if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
+  if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
+  if (/^you(?:'ve| have) completed a dungeon$/i.test(t)) return { kind: "designation", which: "completedDungeon" };
+  if (/^you have the initiative$/i.test(t)) return { kind: "designation", which: "initiative" };
+  if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
   if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
@@ -1316,9 +1359,14 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   return null;
 }
 
+/** Le porteur de l'Anneau de son contrôleur (701.54c : il cesse de l'être s'il change de contrôleur). */
+export function isRingBearer(g: GameState, card: CardInstance): boolean {
+  return card.zone === "battlefield" && g.players[card.controllerId]?.ring?.bearer === card.instanceId;
+}
+
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance): boolean {
-  const within = (n: number) => (cond.kind === "self" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "count":
       return within(countValue(g, cond.count, source));
@@ -1334,9 +1382,15 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "selfCounters":
       return within(source.counters[cond.counter] ?? 0);
+    case "designation":
+      if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;
+      if (cond.which === "initiative") return g.initiative === source.controllerId;
+      return cond.which === "citysBlessing" ? !!g.players[source.controllerId]?.citysBlessing : g.monarch === source.controllerId;
     case "self": {
       const attached = (type: RegExp) => Object.values(g.cards).some((c) => c.zone === "battlefield" && c.attachedTo === source.instanceId && type.test(g.cardData[c.cardId]?.typeLine ?? ""));
       switch (cond.state) {
+        case "ringBearer":
+          return isRingBearer(g, source);
         case "attacking":
           return !!g.combat?.attackers[source.instanceId];
         case "tapped":
@@ -1468,7 +1522,7 @@ export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" }[] {
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" }[] {
   return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.condition ? { condition: s.condition } : {}) }] : []));
 }
 
@@ -1536,6 +1590,17 @@ export interface KickerInfo {
   sacrifice?: string;
   /** « Kicker—Tap an untapped Vampire you control » : le filtre (texte) du permanent à engager. */
   tap?: string;
+  /** Rachat (702.27a) : coût supplémentaire facultatif ; payé, le sort revient dans la main de son propriétaire en se résolvant. */
+  buyback?: boolean;
+  /** Réplique (702.56a) : payée autant de fois que voulu ; une copie du sort par paiement. */
+  replicate?: boolean;
+}
+
+/** Victime (casualty N, 702.153a) : la force minimale de la créature à sacrifier, ou `null`. */
+export function casualtyPower(data: CardData | undefined, faceIndex = 0): number | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Casualty (\d+|X)\b/m.exec(text);
+  return m ? (m[1] === "X" ? 0 : parseInt(m[1]!, 10)) : null;
 }
 
 export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInfo | null {
@@ -1545,6 +1610,8 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
+  if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
+  if ((m = /^Replicate ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true, replicate: true };
   return null;
 }
 
@@ -1561,6 +1628,14 @@ export function disturbCost(data: CardData | undefined): string | null {
 }
 
 /** Underworld Breach : « Each nonland card in your graveyard has escape. The escape cost is … plus exile three other cards » : le nombre de cartes à exiler, ou `null`. */
+/** Échappée imprimée (702.138) : « Escape—{R}{R}, Exile eight other cards from your graveyard. » */
+export function escapeCost(data: CardData | undefined, faceIndex = 0): { mana: string; n: number } | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Escape\s*[—–-]\s*((?:\{[^}]+\})+), [Ee]xile (\w+) other cards from your graveyard\.?(?: *\(.*\))?$/m.exec(text);
+  const n = m ? (NUMBER_WORDS[m[2]!.toLowerCase()] ?? parseInt(m[2]!, 10)) : NaN;
+  return m && n > 0 ? { mana: m[1]!, n } : null;
+}
+
 export function escapeGranted(g: GameState, playerId: PlayerId): number | null {
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     const c = g.cards[id]!;
@@ -1925,6 +2000,22 @@ export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string
     for (const t of (typeLine.split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean)) counts.set(t, (counts.get(t) ?? 0) + 1);
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Elemental";
+}
+
+/**
+ * Coûts alternatifs de mot-clé (« Dash {2}{B} », « Blitz {2}{R}{R} », « Spectacle {R} », « Surge {1}{R} ») :
+ * le coût de mana à payer à la place du coût de mana du sort (702.109, 702.152, 702.137, 702.117).
+ */
+export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge"): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge" }[kind];
+  return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
+}
+
+/** Le coût de folie (« Madness {1}{R} », 702.35), ou `null`. */
+export function madnessCost(data: CardData | undefined, faceIndex = 0): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Madness ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
 }
 
 /** Le coût de présage (« Foretell {5}{B}{B} »), ou `null`. */

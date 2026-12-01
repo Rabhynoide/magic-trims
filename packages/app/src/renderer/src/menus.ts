@@ -18,6 +18,9 @@ import {
   flashbackCost,
   disturbCost,
   escapeGranted,
+  escapeCost,
+  keywordAltCost,
+  casualtyPower,
   morphInfo,
   suspendInfo,
   flattenModes,
@@ -391,7 +394,9 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
     const short = effect.slice(effect.indexOf(":") + 1).trim();
     const cost = costLabel(ability.cost);
     const label = ability.cost.crew !== undefined
-      ? `Équipage ${ability.cost.crew} (piloter)`
+      ? ability.effects.effects[0]?.type === "saddled"
+        ? `Seller ${ability.cost.crew}`
+        : `Équipage ${ability.cost.crew} (piloter)`
       : ability.equip
       ? `Équiper${ability.effects.targets[0]?.permanent?.anySubtype || ability.effects.targets[0]?.permanent?.subtype || ability.effects.targets[0]?.permanent?.legendary ? ` (${ability.effects.targets[0]!.label.replace(/ que tu contrôles$/, "")})` : ""} ${ability.cost.mana || "{0}"}`
       : `Activer (${cost}) : ${short.length > 60 ? `${short.slice(0, 57)}…` : short}`;
@@ -557,10 +562,17 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
   const disturb = disturbCost(data);
   if (disturb) items.push({ label: `Lancer ${name} en perturbation ${disturb}`, onClick: cast("disturb", 1) });
-  if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(data.faces?.[0]?.oracleText ?? data.oracleText)) {
+  const gyText = data.faces?.[0]?.oracleText ?? data.oracleText;
+  if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(gyText)) {
     items.push({ label: `Lancer ${name} depuis le cimetière (défausser une carte)`, onClick: cast("discard", 0) });
+  } else if (/^Jump-start\b/m.test(gyText)) {
+    items.push({ label: `Lancer ${name} avec saut (jump-start : défausser une carte)`, onClick: cast("discard", 0) });
+  } else if (/^Retrace\b/m.test(gyText)) {
+    items.push({ label: `Lancer ${name} avec retracer (défausser une carte de terrain)`, onClick: cast("discard", 0) });
   }
-  const escape = escapeGranted(state, view.viewerId);
+  const printedEscape = escapeCost(data, 0);
+  const escape = printedEscape ? null : escapeGranted(state, view.viewerId);
+  if (printedEscape) items.push({ label: `Lancer ${name} avec échappée (${printedEscape.mana} et ${printedEscape.n} autres cartes exilées)`, onClick: cast("escape", 0, printedEscape.n) });
   if (escape && !/\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) {
     items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${escape} autres cartes exilées)`, onClick: cast("escape", 0, escape) });
   }
@@ -618,7 +630,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi") => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty", castAlt?: "dash" | "blitz" | "spectacle" | "surge") => async () => {
           let x: number | undefined;
           if (hasX(f.manaCost)) {
             const value = await ui.ask("Valeur de X", "1", "number");
@@ -654,7 +666,14 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             sacrifice = chosen;
           }
           // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
-          const kickInfo = kicked ? kickerInfo(data, f.face ?? 0) : null;
+          const kickInfo = kicked && kicked !== "casualty" ? kickerInfo(data, f.face ?? 0) : null;
+          // Victime (casualty N) : la créature de force N ou plus à sacrifier (le sort est copié).
+          let casualty: string | undefined;
+          if (kicked === "casualty") {
+            const chosen = await chooseSacrifice(cardName(view, card), id, { types: ["creature"], notTypes: [], controller: "you", minPower: casualtyPower(data, f.face ?? 0) ?? 0 });
+            if (!chosen) return;
+            casualty = chosen;
+          }
           let kickCount: number | undefined;
           if (kicked === "multi") {
             const value = await ui.ask("Combien de fois payer le multikicker ?", "1", "number");
@@ -745,6 +764,21 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
               }
             }
           }
+          // Fouille (delve) : les cartes de son cimetière exilées pour payer {1} chacune.
+          const delve: string[] = [];
+          if (view.settings.enforceRules && /^Delve\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+            const mine = (view.players[view.viewerId]?.zones.graveyard ?? []).filter((c) => c.instanceId !== id).length;
+            if (mine > 0) {
+              const value = await ui.ask(`Fouille : combien de cartes de ton cimetière exiler (0 à ${mine}) ?`, "0", "number");
+              if (value === null) return;
+              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              while (delve.length < n) {
+                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `carte de ton cimetière à exiler (${delve.length + 1}/${n})`, graveyard: { types: [], whose: "you" }, choice: true }]);
+                if (!chosen) return;
+                if (chosen[0]!.id !== id && !delve.includes(chosen[0]!.id)) delve.push(chosen[0]!.id);
+              }
+            }
+          }
           // Convoke : les créatures engagées pour payer {1} ou un mana de leur couleur.
           const convoke: string[] = [];
           if (view.settings.enforceRules && /^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText)) {
@@ -777,9 +811,11 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(tapCost ? { tapCost } : {}),
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
+            ...(castAlt ? { castAlt } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),
-            ...(kicked ? { kicked: true } : {}),
+            ...(kicked && kicked !== "casualty" ? { kicked: true } : {}),
+            ...(casualty ? { casualty } : {}),
             ...(kickCount ? { kickCount } : {}),
             ...(evokeExile ? { evokeExile } : {}),
             ...(lifeOpponent ? { lifeOpponent } : {}),
@@ -787,6 +823,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(protector ? { protector } : {}),
             ...(modes ? { modes } : {}),
             ...(improvise.length > 0 ? { improvise } : {}),
+            ...(delve.length > 0 ? { delve } : {}),
             ...(convoke.length > 0 ? { convoke } : {}),
           };
           const payWith = await chooseManaSources(view, `Payer ${f.name}`, castAction, id);
@@ -810,10 +847,22 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       const kicker = view.settings.enforceRules ? kickerInfo(data, f.face ?? 0) : null;
-      if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
+      const casualtyN = view.settings.enforceRules ? casualtyPower(data, f.face ?? 0) : null;
+      if (casualtyN !== null) items.push({ label: `Lancer ${f.name} avec victime ${casualtyN} (sacrifier une créature pour le copier)`, onClick: cast(false, undefined, undefined, "casualty") });
+      if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.mana) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.sacrifice) items.push({ label: `Lancer ${f.name} avec kicker (sacrifier un(e) ${kicker.sacrifice})`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
+      // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
+      if (view.settings.enforceRules) {
+        const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)" } as const;
+        for (const kind of ["dash", "blitz", "spectacle", "surge"] as const) {
+          const cost = keywordAltCost(data, f.face ?? 0, kind);
+          if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
+        }
+      }
       // Morph, mégamorphe : lancée face cachée pour {3}.
       if (view.settings.enforceRules && card.zone === "hand" && morphInfo(data, f.face ?? 0)) {
         items.push({ label: `Lancer ${f.name} face cachée pour {3} (${morphInfo(data, f.face ?? 0)!.disguise ? "déguisement" : morphInfo(data, f.face ?? 0)!.mega ? "mégamorphe" : "morph"})`, onClick: () => void act({ type: "castMorph", cardId: id }) });

@@ -5,9 +5,9 @@ import { overloadCost, overloadedText } from "./effects-helpers.js";
 import type { TargetSpec } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
-import { kickerInfo, morphInfo, printedEvoke } from "./statics.js";
+import { escapeCost, kickerInfo, morphInfo, printedEvoke } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes } from "./text.js";
-import { parsePermanentAbilities, parseWard } from "./triggers.js";
+import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 
 /** Ce que le moteur sait faire d'une carte. */
@@ -18,7 +18,7 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Flashback", "Convoke", "Disturb", "Devoid"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {
@@ -63,13 +63,13 @@ export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnT
   for (const raw of oracleText.split("\n")) {
     const line = raw.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
     let m: RegExpExecArray | null;
-    if ((m = /^as an additional cost to cast this spell, sacrifice (?:a|an) (.+)$/i.exec(line)) && !/ or /.test(m[1]!)) {
+    if ((m = /^as an additional cost to cast (?:this spell|~), sacrifice (?:a|an) (.+)$/i.exec(line)) && !/ or /.test(m[1]!)) {
       const f = parsePermanentFilter(m[1]!);
       if (f) out.sacrifice = { ...f, controller: "you" };
-    } else if ((m = /^as an additional cost to cast this spell, tap an untapped (.+)$/i.exec(line))) {
+    } else if ((m = /^as an additional cost to cast (?:this spell|~), tap an untapped (.+)$/i.exec(line))) {
       const f = parsePermanentFilter(m[1]!);
       if (f) out.tapCost = { ...f, controller: "you" };
-    } else if (/^as an additional cost to cast this spell, discard a card$/i.test(line)) out.discard = 1;
+    } else if (/^as an additional cost to cast (?:this spell|~), discard a card$/i.test(line)) out.discard = 1;
   }
   return out.sacrifice || out.tapCost || out.discard ? out : null;
 }
@@ -98,6 +98,12 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // Toski : « This spell can't be countered. » (appliqué par `cantBeCountered`, qui lit le texte de la carte sur la pile).
   if (/^(?:This spell|~) can't be countered\.?$/i.test(line)) return { title: "Ne peut pas être contrecarré", status: "auto" };
   if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
+  if (/^Madness (?:\{[^}]+\})+$/i.test(line)) return { title: "Folie", status: "auto" };
+  if (/^Casualty (?:\d+|X)$/i.test(line)) return { title: "Victime", status: "auto" };
+  if (/^Replicate (?:\{[^}]+\})+$/i.test(line)) return { title: "Réplique", status: "auto" };
+  const m0 = /^(Dash|Blitz|Spectacle|Surge) (?:\{[^}]+\})+$/i.exec(line);
+  if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
+  if (escapeCost({ oracleText: line } as CardData)) return { title: "Échappée", status: "auto" };
   if (/^(?:Mega)?morph\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Morph", status: "auto" };
   if (/^Disguise\b/i.test(line) && morphInfo({ oracleText: line } as CardData)) return { title: "Déguisement", status: "auto" };
   const abilities = parsePermanentAbilities(line, name, typeLine);
@@ -129,13 +135,14 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     // Surcharge : le sort doit être géré avec et sans.
     const normal = parsed.overload ? parseSpellEffects(oracleText, name) : null;
     return {
-      known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
+      known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.discardCost ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
       unknown: normal ? [...new Set([...normal.unknown, ...parsed.unknown])] : parsed.unknown,
     };
   }
   let known = 0;
   const unknown: string[] = [];
-  for (const raw of joinModes(oracleText).split("\n")) {
+  // Les mots-clés définis par leur texte de rappel (Afterlife, Vanishing…) : chaque phrase du rappel est vérifiée.
+  for (const raw of joinModes(oracleText).split("\n").flatMap((r) => keywordReminderLines(r) ?? [r])) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
@@ -214,6 +221,8 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   myriad: { name: "Myriade", help: "Quand elle attaque, une copie attaque chacun des autres adversaires ; les copies sont exilées à la fin du combat." },
   cascade: { name: "Cascade", help: "Quand tu la lances, exile des cartes jusqu'à une carte non-terrain de plus petite valeur de mana : tu peux la lancer gratuitement." },
   encore: { name: "Encore", help: "Depuis le cimetière, en l'exilant : un jeton copie par adversaire, qui l'attaque, avec la célérité, sacrifié à la fin du tour." },
+  retrace: { name: "Retracer", help: "Peut se lancer depuis ton cimetière en défaussant une carte de terrain en plus de ses autres coûts." },
+  "jump-start": { name: "Saut", help: "Peut se lancer depuis ton cimetière en défaussant une carte en plus ; il est ensuite exilé." },
   rebound: { name: "Rebond", help: "Lancé depuis la main, il est exilé en se résolvant ; tu peux le relancer gratuitement à ton prochain entretien." },
   annihilator: { name: "Annihilateur", help: "Quand elle attaque, le joueur défenseur sacrifie autant de permanents." },
   evoke: { name: "Évocation", help: "Peut se lancer pour son coût d'évocation ; elle est alors sacrifiée en arrivant." },
@@ -284,9 +293,14 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
         items.push({ title: keywordHelp.name, text: keywordHelp.help, status: "auto" });
         continue;
       }
-      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
+      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape|Dash|Blitz|Spectacle|Surge|Casualty|Replicate)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
       if (keywordLine && keywordLine.status !== "manual") {
         items.push({ title: keywordLine.title, text: line, status: keywordLine.status });
+        continue;
+      }
+      // « As an additional cost to cast this spell, discard a card » (Thrill of Possibility) : payé par `castSpell` (`discardCost`).
+      if (printedAdditionalCost(line)?.discard) {
+        items.push({ title: "Coût supplémentaire", text: line, status: "auto" });
         continue;
       }
       const parsed = parseSpellEffects(line, name, { alternative: true });

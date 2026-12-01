@@ -11,7 +11,7 @@
  */
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
-import { joinModes, keywordList, NUMBER_WORDS } from "./text.js";
+import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
 import { cardTypeLine, hasCreatureType, isCreatureSubtype, parseStaticLine, typeLineHasCreatureType, type StaticAbility } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
@@ -24,7 +24,7 @@ export type TriggerEvent =
   | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; cast?: boolean; land?: boolean }
   /** `granted` : capacités données à la créature jusqu'à la fin du tour (Malakir Rebirth). */
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
-  | { type: "dies"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number> }
+  | { type: "dies"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number } }
   /** `nth` : combientième carte piochée par ce joueur ce tour-ci. */
   /** `drawStepNth` : combientième carte piochée pendant l'étape de pioche (absent hors de cette étape). */
   | { type: "draw"; playerId: PlayerId; nth?: number; drawStepNth?: number }
@@ -36,6 +36,24 @@ export type TriggerEvent =
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
+  /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
+  | { type: "investigated"; playerId: PlayerId }
+  /** Affrontement terminé (Sylvan Echoes : « whenever you clash and win »). */
+  | { type: "clashed"; playerId: PlayerId; won: boolean }
+  /** L'Anneau tente un joueur (701.54) ; `bearer` : la créature choisie comme porteur, s'il y en a une. */
+  | { type: "ringTempted"; playerId: PlayerId; bearer?: CardInstanceId }
+  /** Le marqueur d'aventure entre dans une salle de donjon (309.4c) : `cardId` est le donjon dans la zone de commandement. */
+  | { type: "roomEntered"; playerId: PlayerId; cardId: CardInstanceId; room: string }
+  /** Un joueur a terminé un donjon (309.7). */
+  | { type: "dungeonCompleted"; playerId: PlayerId; name: string }
+  /** Un joueur prend l'initiative (725.2). */
+  | { type: "tookInitiative"; playerId: PlayerId }
+  /** Une créature a connivé (701.50). */
+  | { type: "connived"; cardId: CardInstanceId; controllerId: PlayerId }
+  /** `playerId` a découvert (701.57). */
+  | { type: "discovered"; playerId: PlayerId }
+  /** Une créature a exploré (701.44) ; `land` : la carte révélée était un terrain. */
+  | { type: "explored"; cardId: CardInstanceId; controllerId: PlayerId; land: boolean }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
   /** Des blessures sont infligées à un joueur (toute source, combat compris) : Sower of Discord. */
@@ -69,6 +87,11 @@ export type TriggerEvent =
   | { type: "turnedFaceUp"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Le dernier marqueur de temps d'une carte suspendue est retiré (702.62a). */
   | { type: "lastTimeCounter"; cardId: CardInstanceId }
+  /** Une carte avec la folie est défaussée en exil (702.35a). */
+  | { type: "madnessExiled"; cardId: CardInstanceId }
+  /** Un permanent se transforme (701.28) ; `dayNight` : le jour ou la nuit a changé (726). */
+  | { type: "transformed"; cardId: CardInstanceId; controllerId: PlayerId }
+  | { type: "dayNightChanged"; to: "day" | "night" }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
   | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
@@ -147,6 +170,23 @@ export type TriggerCondition =
   | { on: "cycled"; whose: Whose; self: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
+  /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
+  | { on: "investigated"; whose: Whose }
+  | { on: "clashed"; whose: Whose; won?: boolean }
+  /** « Whenever the Ring tempts you » ; `chosen` : « Whenever you choose a creature as your Ring-bearer ». */
+  | { on: "ringTempted"; whose: Whose; chosen?: boolean }
+  /** Capacité de salle de donjon : « When you venture into this room ». */
+  | { on: "roomEntered" }
+  /** « Whenever you take the initiative » (725.2). */
+  | { on: "tookInitiative"; whose: Whose }
+  /** « Whenever you complete a dungeon ». */
+  | { on: "dungeonCompleted"; whose: Whose }
+  /** Glorious Purpose : « Whenever a creature you control connives ». */
+  | { on: "connived"; whose: Whose }
+  /** « Whenever you discover ». */
+  | { on: "discovered"; whose: Whose }
+  /** Lurking Chupacabra : « Whenever a creature you control explores ». */
+  | { on: "explored"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
@@ -157,7 +197,7 @@ export type TriggerCondition =
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife"; attached?: boolean; keyword?: string }
+  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked" }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -186,6 +226,12 @@ export type TriggerCondition =
   | { on: "turnedFaceUp"; whose: Whose; self?: boolean }
   /** « When the last time counter is removed from ~ » (suspension). */
   | { on: "timeCounter" }
+  /** « When you discard ~ this way » (folie, 702.35a). */
+  | { on: "madness" }
+  /** « Whenever this creature transforms into ~ » (le texte est sur la face où il arrive). */
+  | { on: "transformed" }
+  /** « Whenever day becomes night or night becomes day ». */
+  | { on: "dayNight" }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
   | { on: "tapped"; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
@@ -397,7 +443,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean };
+  ifState?: { opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -405,7 +451,9 @@ export interface TriggeredAbility {
   ifNoCounters?: string;
   /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
   ifKicked?: boolean;
-  onlyIf?: "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
+  /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
+  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge";
+  onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
 export interface PermanentAbilities {
@@ -542,6 +590,16 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
   // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
+  if ((m = /^a creature (you control|an opponent controls) connives$/i.exec(t))) return { on: "connived", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
+  if ((m = /^(you|a player|an opponent) discovers?$/i.exec(t))) return { on: "discovered", whose: whose(m[1]!)! };
+  if ((m = /^a creature (you control|an opponent controls) explores$/i.exec(t))) return { on: "explored", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
+  if ((m = /^(you|a player|an opponent) investigates?$/i.exec(t))) return { on: "investigated", whose: whose(m[1]!)! };
+  if (/^the ring tempts you$/i.test(t)) return { on: "ringTempted", whose: "you" };
+  if (/^you venture into this room$/i.test(t)) return { on: "roomEntered" };
+  if (/^you take the initiative$/i.test(t)) return { on: "tookInitiative", whose: "you" };
+  if (/^you complete a dungeon$/i.test(t)) return { on: "dungeonCompleted", whose: "you" };
+  if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
+  if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
@@ -580,10 +638,17 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   // Namor : « ~ attacks a player who has more life than you ».
   if (/^~ attacks a player who has more life than you$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "moreLife" };
+  // Détrôner (702.105a).
+  if (/^~ attacks the player with the most life or tied for most life$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "mostLife" };
+  if (/^~ attacks while saddled$/i.test(t)) return { on: "combat", attacks: true, blocks: false, saddled: true };
+  if (/^~ attacks with another creature with greater power$/i.test(t)) return { on: "combat", attacks: true, blocks: false, withGreaterPower: true };
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
   if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
+  if (/^you discard ~ this way$/i.test(t)) return { on: "madness" };
+  if (/^~ transforms(?: into ~)?$/i.test(t)) return { on: "transformed" };
+  if (/^day becomes night or night becomes day$/i.test(t)) return { on: "dayNight" };
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
   if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
@@ -944,6 +1009,8 @@ export function simpleKeywordTriggers(part: string): TriggeredAbility[] | null {
   return null;
 }
 
+export { keywordReminderLines };
+
 /** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
 export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
   const key = `${cardName}\u0000${typeLine}\u0000${oracleText}`;
@@ -954,6 +1021,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   // Vibranium Strike Gauntlets : « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » :
   // la capacité donnée est lue comme une capacité de l'équipement sur « equipped creature ».
   const rawLines = joinModes(oracleText).split("\n").flatMap((raw) => {
+    const reminder = keywordReminderLines(raw);
+    if (reminder) return reminder;
     // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » : une ligne par choix, marquée.
     const choice = /^(As .+? enters, choose [A-Z][a-z]+ or [A-Z][a-z]+\.)\s*(•.+)$/.exec(raw.trim());
     if (choice) {
@@ -994,7 +1063,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Mot de capacité (« Inspired — … », « Landfall — … ») : sans effet de jeu.
     // Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage would be dealt … ».
     // « Revolt — » reste : la lecture de Narnam Renegade (statics.ts) s'appuie dessus.
-    const abilityWord = /^\s*(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=(?:When|Whenever|At|If)\b|~ )/.exec(tilde);
+    const abilityWord = /^\s*(?!Revolt\b)[A-Z][a-z']+(?: [A-Za-z']+)* — (?=(?:When|Whenever|At|If)\b|~ )/.exec(tilde);
     if (abilityWord) tilde = tilde.slice(abilityWord[0].length);
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);
@@ -1153,9 +1222,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Sram : la liste « an Aura, Equipment, or Vehicle spell » contient des virgules : la condition va jusqu'à « spell, ».
     const m = /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
-    const both = m && /^~ enters or attacks$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
+    const both = m && /^~ enters or (?:attacks|transforms into ~)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
-      for (const condition of [{ on: "enters", self: true, another: false, creature: false, whose: "you" }, { on: "combat", attacks: true, blocks: false }] as TriggerCondition[]) {
+      const second: TriggerCondition = /transforms/i.test(m![2]!) ? { on: "transformed" } : { on: "combat", attacks: true, blocks: false };
+      for (const condition of [{ on: "enters", self: true, another: false, creature: false, whose: "you" }, second] as TriggerCondition[]) {
         result.triggers.push({ text: line, condition, effects: both.effects, ifUntapped: false, optional: both.optional });
       }
       continue;
@@ -1174,6 +1244,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       let ifUntapped = entersUntappedCond;
       let ifTapped = false;
       let onlyIf: TriggeredAbility["onlyIf"];
+      // Loups-garous d'Innistrad : « if no spells were cast last turn », « if a player cast two or more spells last turn ».
+      const lastTurn = /^if (no spells were cast|a player cast two or more spells) last turn, (.+)$/i.exec(body);
+      if (lastTurn) {
+        onlyIf = /^no/i.test(lastTurn[1]!) ? "noSpellsLastTurn" : "twoSpellsLastTurn";
+        body = lastTurn[2]!;
+      }
       const moreLands = /^if an opponent controls more lands than you, (.+)$/i.exec(body);
       if (moreLands) {
         onlyIf = "opponentMoreLands";
@@ -1233,6 +1309,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true };
         body = castNon[1]!;
       }
+      // Évolution : « if that creature has greater power or toughness than ~ ».
+      const evolve = /^if that creature has greater power or toughness than ~, (.+)$/i.exec(body);
+      if (evolve) {
+        ifState = { ...ifState, evolve: true };
+        body = evolve[1]!;
+      }
       const selfCounters = /^if ~ has (\w+) or more (\+1\/\+1|-1\/-1|\w+) counters on it, (.+)$/i.exec(body);
       if (selfCounters && NUMBER_WORDS_AND_DIGITS(selfCounters[1]!) !== undefined) {
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
@@ -1251,6 +1333,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (wasKicked && condition?.on === "enters" && condition.self) {
         ifKicked = true;
         body = wasKicked[1]!;
+      }
+      let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | undefined;
+      const altPaid = /^if its (surge|spectacle|blitz|dash) cost was paid, (.+)$/i.exec(body);
+      if (altPaid && condition?.on === "enters" && condition.self) {
+        ifCastAlt = altPaid[1]!.toLowerCase() as "surge";
+        body = altPaid[2]!;
       }
       const wasCast = /^if (?:it was cast|you cast it), (.+)$/i.exec(body);
       if (wasCast && condition?.on === "enters") {
@@ -1298,6 +1386,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),
         ...(ifKicked ? { ifKicked } : {}),
+        ...(ifCastAlt ? { ifCastAlt } : {}),
       });
       continue;
     }
@@ -1494,10 +1583,20 @@ export function conditionMatches(
         if (c.defender === "opponent" && !whoseMatches(g, "opponent", source.controllerId, attacked)) return false;
         if (c.defender === "monarch" && attacked !== g.monarch) return false;
         if (c.defender === "moreLife" && !((g.players[attacked]?.life ?? 0) > (g.players[source.controllerId]?.life ?? 0))) return false;
+        if (c.defender === "mostLife") {
+          const top = Math.max(...g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded).map((p) => p.life));
+          if (g.players[attacked]?.life !== top) return false;
+        }
       }
       if (c.keyword) {
         const attacker = g.cards[event.cardId];
         if (!attacker || !hasKeyword(g, attacker, c.keyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
+      }
+      if (c.saddled && !(event.cardId === source.instanceId && g.cards[source.instanceId]?.saddled)) return false;
+      if (c.withGreaterPower) {
+        if (event.type !== "attacks" || event.cardId !== source.instanceId) return false;
+        const mine = creatureStats(g, g.cards[source.instanceId]!).power;
+        return Object.keys(g.combat?.attackers ?? {}).some((id) => id !== source.instanceId && g.cards[id]?.zone === "battlefield" && creatureStats(g, g.cards[id]!).power > mine);
       }
       if (c.attached) return g.cards[source.instanceId]?.attachedTo === event.cardId;
       return c.anyCreature ? true : event.cardId === source.instanceId;
@@ -1538,6 +1637,12 @@ export function conditionMatches(
       return c.on === "untapped" && event.cardId === source.instanceId;
     case "lastTimeCounter":
       return c.on === "timeCounter" && event.cardId === source.instanceId;
+    case "madnessExiled":
+      return c.on === "madness" && event.cardId === source.instanceId;
+    case "transformed":
+      return c.on === "transformed" && event.cardId === source.instanceId;
+    case "dayNightChanged":
+      return c.on === "dayNight";
     case "turnedFaceUp":
       return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
     case "tapped": {
@@ -1598,6 +1703,24 @@ export function conditionMatches(
       }
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     }
+    case "connived":
+      if (c.on !== "connived") return false;
+      return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
+    case "roomEntered":
+      return c.on === "roomEntered" && event.cardId === source.instanceId;
+    case "tookInitiative":
+      return c.on === "tookInitiative" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "dungeonCompleted":
+      return c.on === "dungeonCompleted" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "ringTempted":
+      if (c.on !== "ringTempted" || (c.chosen && !event.bearer)) return false;
+      return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "clashed":
+      if (c.on !== "clashed" || (c.won && !event.won)) return false;
+      return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "explored":
+      if (c.on !== "explored") return false;
+      return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "surveilled":
       if (c.on !== "surveilled") return false;
       if (c.first && event.nth !== 1) return false;
@@ -1644,8 +1767,16 @@ function NUMBER_WORDS_AND_DIGITS(word: string): number | undefined {
 }
 
 /** Les conditions d'état (`ifState`) d'une capacité sont-elles remplies ? */
-export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId): boolean {
+export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId): boolean {
   if (!ifState) return true;
+  if (ifState.evolve) {
+    const src = g.cards[sourceId];
+    const other = eventCardId ? g.cards[eventCardId] : undefined;
+    if (!src || !other || src.zone !== "battlefield" || other.zone !== "battlefield") return false;
+    const a = creatureStats(g, other);
+    const b = creatureStats(g, src);
+    if (!(a.power > b.power || a.toughness > b.toughness)) return false;
+  }
   if (ifState.opponentLostLife !== undefined) {
     const lost = g.turnOrder.some((id) => {
       const p = g.players[id]!;
@@ -1679,6 +1810,10 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
     return !player.zones.battlefield.some((id) => clash(id, "battlefield")) && !player.zones.graveyard.some((id) => clash(id, "graveyard"));
   }
   if (onlyIf === "noMonarch") return !g.monarch;
+  if (onlyIf === "noSpellsLastTurn" || onlyIf === "twoSpellsLastTurn") {
+    const last = g.lastTurnSpells?.turn === g.turn.number - 1 ? g.lastTurnSpells : undefined;
+    return onlyIf === "noSpellsLastTurn" ? (last?.total ?? 0) === 0 : (last?.max ?? 0) >= 2;
+  }
   if (onlyIf === "creatureDied") return g.creatureDiedTurn === g.turn.number;
   if (onlyIf === "controlsCommander") return controlsOwnCommander(g, controllerId);
   // M'Baku : le joueur attaqué par la créature de l'événement est le monarque.
