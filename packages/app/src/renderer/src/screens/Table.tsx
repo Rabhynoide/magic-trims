@@ -2340,6 +2340,16 @@ function Hand(props: { view: GameView }) {
           />
         ))}
       </div>
+      {view.ownHand && view.ownHand.length > 0 && (
+        <div className="own-hand" title="Tu joues le tour d'un autre joueur : voici ta propre main (lecture seule).">
+          <span className="zone-label">Ta main ({view.ownHand.length}), lecture seule</span>
+          <div className="hand-cards">
+            {view.ownHand.map((c, i) => (
+              <Card key={c.instanceId ?? `own-${i}`} view={view} card={c} size="small" />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

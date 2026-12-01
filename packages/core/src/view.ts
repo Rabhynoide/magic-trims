@@ -62,6 +62,8 @@ export interface GameView {
   version: number;
   viewerId: PlayerId;
   /** Tour contrôlé par un autre joueur (722) ; `viewingAs` : le contrôleur voit la partie comme le joueur contrôlé (`viewerId` vaut alors ce joueur). */
+  /** Pendant qu'il joue pour un joueur contrôlé (722), la propre main du contrôleur (`players[viewerId]` est alors celle du joueur contrôlé). */
+  ownHand?: CardView[];
   turnControl?: { controllerId: PlayerId; controlledId: PlayerId; viewingAs?: PlayerId };
   settings: GameState["settings"];
   turnOrder: PlayerId[];
@@ -108,6 +110,12 @@ export function viewFor(g: GameState, viewerId: PlayerId): GameView {
   const acting = control && viewerId === control.controllerId ? controlledToAct(g) : null;
   const view = withLayerScope(g, () => buildView(g, acting ?? viewerId));
   if (control) view.turnControl = { ...control, ...(acting ? { viewingAs: acting } : {}) };
+  // 722 : le contrôleur garde la vue de sa propre main pendant qu'il joue celle du joueur contrôlé.
+  if (acting) {
+    const own = withLayerScope(g, () => buildView(g, viewerId));
+    view.ownHand = own.players[viewerId]?.zones.hand ?? [];
+    Object.assign(view.cardData, own.cardData);
+  }
   return view;
 }
 

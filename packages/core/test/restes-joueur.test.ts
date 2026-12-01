@@ -209,6 +209,11 @@ describe("Contrôler le tour d'un autre joueur (Mindslaver, Worst Fears, Sorin M
     expect(vp1.viewerId).toBe("p2");
     expect(vp1.players.p2!.zones.hand.every((c) => !c.hidden)).toBe(true);
     expect(vp1.players.p3!.zones.hand.every((c) => c.hidden)).toBe(true);
+    // 722 : le contrôleur garde la vue de sa propre main en plus de celle du joueur contrôlé.
+    expect(vp1.ownHand).toHaveLength(g.players.p1!.zones.hand.length);
+    expect(vp1.ownHand!.length).toBeGreaterThan(0);
+    expect(vp1.ownHand!.every((c) => !c.hidden)).toBe(true);
+    expect(viewFor(g, "p2").ownHand).toBeUndefined();
     expect(hand2.length).toBeGreaterThan(0);
     expect(hand3.length).toBeGreaterThan(0);
     // p3 ne voit toujours rien de la main de p2 ; p2 voit sa propre main et le bandeau.
