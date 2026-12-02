@@ -344,6 +344,19 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Provocation (701.15) : « Goad target creature. »
   if (/^goad target creature$/i.test(s)) return [{ type: "goad", targets: [target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } })] }];
+  // « goad target creature an opponent controls / you don't control », « goad up to one target creature … » (Taunting Kobold, Renegade Silent).
+  if ((m = /^goad (up to one )?target (creature (?:an opponent controls|you don't control))$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) return [{ type: "goad", targets: [target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) })] }];
+  }
+  // « Tap target creature an opponent controls. Goad it. » (Oceanus Dragon), « Goad that creature. » (Sly Instigator) : la dernière cible.
+  if (/^goad (?:it|that creature|him|her|them)$/i.test(s) && lastTarget() >= 0) return [{ type: "goad", targets: [lastTarget()] }];
+  // « Goad each creature target player controls » (Maestros Confluence), « Goad all creatures you don't control » (Disrupt Decorum), « goad each creature your opponents control ».
+  if ((m = /^goad (?:each|all) (creatures?)(?: (target (?:player|opponent)) controls| (your opponents control|you don't control| an opponent controls))?$/i.exec(s))) {
+    if (m[2]) return [{ type: "goad", targets: [], each: { types: ["creature"], notTypes: [] }, player: target(playerTarget(m[2]!)) }];
+    const filter = parsePermanentFilter(m[3] ? `creatures ${m[3].trim()}` : "creatures");
+    if (filter) return [{ type: "goad", targets: [], each: filter }];
+  }
   if (/^that creature's controller sacrifices it at end of combat$/i.test(s)) return [{ type: "sacrificeEventAtEndOfCombat" }];
   // Radiation : « each opponent gets two rad counters », « you get a rad counter ».
   if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} rad counters?$`, "i").exec(s))) {

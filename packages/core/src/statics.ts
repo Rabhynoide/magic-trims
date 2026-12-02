@@ -10,7 +10,7 @@ import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf,
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
@@ -479,7 +479,7 @@ export type StaticCondition =
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
-  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" }
+  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" | "opponentMonarch" }
   /** « a creature died this turn » (Purple Worm, Diregraf Rebirth) : une créature est morte pendant le tour en cours. */
   | { kind: "creatureDied" }
   /** « you've cast another spell this turn », « another green spell » (Illusory Angel, Talara's Battalion) : un autre sort lancé ce tour par ce joueur (de cette couleur). */
@@ -738,6 +738,18 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
   if (noActivate) {
     keywords.push(noActivate[1] ? CANT_ACTIVATE_NONMANA : CANT_ACTIVATE);
     rest = rest.slice(0, noActivate.index).trim();
+  }
+  // Provocation (701.15) : « Enchanted creature gets +2/+2 and is goaded » : provoquée par le contrôleur de la source.
+  const goaded = /,?(?: and)? is goaded$/i.exec(rest);
+  if (goaded) {
+    keywords.push(GOADED);
+    rest = rest.slice(0, goaded.index).trim();
+  }
+  // Predatory Impetus : « gets +3/+3, must be blocked if able, and is goaded ».
+  const mustBlocked = /,?(?: and)? must be blocked if able$/i.exec(rest);
+  if (mustBlocked) {
+    keywords.push(MUST_BE_BLOCKED);
+    rest = rest.slice(0, mustBlocked.index).trim();
   }
   // Raven Wings : « …, has flying, and is a Bird in addition to its other types » (couche 4 : un type de créature en plus).
   let addTypes: string[] | undefined;
@@ -1972,6 +1984,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     if (filter) return { kind: "targets", filter };
   }
   if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
+  // Queen Marchesa : « if an opponent is the monarch ».
+  if (/^an opponent is the monarch$/i.test(t)) return { kind: "designation", which: "opponentMonarch" };
   if (/^you(?:'ve| have) completed a dungeon$/i.test(t)) return { kind: "designation", which: "completedDungeon" };
   if (/^you have the initiative$/i.test(t)) return { kind: "designation", which: "initiative" };
   // Vitesse maximale (702.179f) : « Max speed — … » se lit « as long as your speed is 4 ».
@@ -2092,6 +2106,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     case "designation":
       if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;
       if (cond.which === "initiative") return g.initiative === source.controllerId;
+      if (cond.which === "opponentMonarch") return !!g.monarch && g.monarch !== source.controllerId;
       return cond.which === "citysBlessing" ? !!g.players[source.controllerId]?.citysBlessing : g.monarch === source.controllerId;
     case "self": {
       const attached = (type: RegExp) => Object.values(g.cards).some((c) => c.zone === "battlefield" && c.attachedTo === source.instanceId && type.test(g.cardData[c.cardId]?.typeLine ?? ""));
@@ -3213,4 +3228,15 @@ export function partySize(g: GameState, playerId: PlayerId): number {
     return false;
   };
   return mine.filter((c) => place(c, new Set())).length;
+}
+
+/** Les joueurs qui provoquent cette créature (701.15) : un effet (`goadedBy`) ou une capacité statique (Predatory Impetus, « is goaded »). */
+export function goadersOf(g: GameState, card: CardInstance): PlayerId[] {
+  const out = [...(card.goadedBy ?? [])];
+  if (card.zone === "battlefield") for (const k of grantedTo(g, card).keywords) if (k.startsWith(GOADED_BY)) {
+      // Les couches passent les mots-clés en minuscules : on retrouve le joueur.
+      const who = g.turnOrder.find((id) => id.toLowerCase() === k.slice(GOADED_BY.length));
+      if (who) out.push(who);
+    }
+  return [...new Set(out)];
 }

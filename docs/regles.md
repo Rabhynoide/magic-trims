@@ -258,7 +258,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 903.3 partenaires, arrière-plans | R | `validate.ts` (`Pairing`) | | |
 | 800.4 / 801 portée d'influence | A | | portée illimitée seulement (Commander standard) | |
 | 103.1 ordre du tour aléatoire | R | `setup.ts` | | |
-| 724 monarque | R | `setMonarch` | | |
+| 724 monarque | R | `setMonarch`, `Effect.ifDesignation` (« if you're the monarch, … instead », 608.2e), condition `designation` (`opponentMonarch`) | | |
 
 ## Mots-clés (702) : lus ou non (sondage du 2026-11-29)
 
@@ -296,7 +296,7 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | Marqueurs rad (Fallout) | R | `playerCounters`, désignation « Radiation » (`designationCard`), effet `radiation` | la meule de début de phase principale est une capacité déclenchée sur la pile | |
 | 701.54 l'Anneau vous tente, porteur de l'Anneau | P | `ringTempts`, `PlayerState.ring`, `layers.ts` (`RING_LEVELS`), `blockRestriction` | les niveaux 2 à 4 sont portés par le porteur, pas par un emblème | #231 |
 | 309 donjons, s'aventurer ; 725 initiative | P | `dungeons.ts`, `ventureInto`, `takeInitiative`, 704.5t dans `checkStateBasedActions` | salles non lues : Twisted Caverns, Runestone Caverns, Mad Wizard's Lair, Veils of Fear, Sandfall Cell, Oubliette, Throne of the Dead Three ; l'initiative change de main par une capacité déclenchée sur la pile (désignation, `initiativeHit`), une fois par joueur et par étape de dégâts | #231 |
-| 701.15 « goad target creature » | R | `goad` (une de ses propres créatures peut être provoquée ; elle doit alors attaquer un autre joueur que soi) | | |
+| 701.15 « goad target creature » | R | `goad` (une de ses propres créatures peut être provoquée ; elle doit alors attaquer un autre joueur que soi), `goad.each` (groupe), mot-clé `GOADED` d'une Aura (`goadersOf`) | « goaded for as long as … / the rest of the game » non lus | |
 | 701.6 contrecarrer une capacité activée ou déclenchée (Stifle, Disallow) | R | `TargetSpec.stackAbility`, case `counter` | | |
 | 115.7 changer les cibles d'un sort ou d'une capacité (Redirect, Misdirection, Deflecting Swat, Spellskite) | R | `changeTargets` (`toSelf`, `mustChange`), `card.retargetBy`, `chooseCopyTargets`, `stackTargetSpecs`, `retargetSlotsToSelf` (Spellskite : choix de la cible parmi les cartes ciblées, 115.7c) | une cible joueur ne peut pas être proposée (Spellskite ne peut pas la remplacer de toute façon) | |
 | 614 / 616 doublement de jetons (Parallel Lives, Doubling Season) et de marqueurs (Hardened Scales, Corpsejack Menace) | R | `tokenCount`, `counterCount` (`resolveReplacements`, le contrôleur choisit l'ordre) | | |

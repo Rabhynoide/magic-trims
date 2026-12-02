@@ -8,7 +8,7 @@ import type { EffectContext } from "./context.js";
 
 /** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, state, eventAmount, self, whoOf, card, player } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, eventAmount, self, whoOf, card, player, allMatching } = c;
   switch (effect.type) {
     case "playerUntilNextTurn": {
       const shield = (caster.untilNextTurn ??= {});
@@ -108,8 +108,15 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "goad": {
       let power = 0;
-      for (const i of effect.targets) {
-        const c = card(i);
+      // « Goad each creature target player controls » : toutes les créatures du filtre (du joueur ciblé, s'il est encore légal).
+      const each = effect.each
+        ? effect.player !== undefined
+          ? legal[effect.player] && player(effect.player)
+            ? allMatching(effect.each).filter((c) => c.controllerId === player(effect.player!)!.id)
+            : []
+          : allMatching(effect.each)
+        : [];
+      for (const c of [...each, ...effect.targets.map((i) => card(i))]) {
         // 701.15 : on peut provoquer n'importe quelle créature, même l'une des siennes (elle doit alors attaquer un autre joueur que soi).
         if (!c || c.zone !== "battlefield") continue;
         c.goadedBy = [...new Set([...(c.goadedBy ?? []), caster.id])];
