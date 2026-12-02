@@ -263,7 +263,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       manaCost: "",
       manaValue: 0,
       typeLine: `${token.legendary ? "Legendary " : ""}Token ${token.artifact ? "Artifact " : ""}Creature — ${kind}`,
-      oracleText: [token.keywords.join(", "), ...(token.abilities ?? [])].filter(Boolean).join("\n"),
+      // « this token » désigne le jeton lui-même : le nom le remplace, que les lecteurs de capacités réduisent à « ~ ».
+      oracleText: [token.keywords.join(", "), ...(token.abilities ?? []).map((t) => t.replace(/\bthis token\b/gi, name))].filter(Boolean).join("\n"),
       colors: token.colors,
       colorIdentity: token.colors,
       keywords: token.keywords,

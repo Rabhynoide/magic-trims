@@ -12,7 +12,7 @@ import { parseStaticLine } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
-import { COPY_COLORS, parseAdditionalCost, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken } from "./effects-helpers.js";
+import { COPY_COLORS, parseAdditionalCost, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken, tokenGrant, NAMED_TOKEN_RE } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { parseGroupSentence } from "./effects-group.js";
@@ -2125,11 +2125,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter }), ...(except ? { except } : {}) });
     } else if (/^put a shield counter on a creature you control$/i.test(s)) {
       result.effects.push({ type: "shieldCounter" });
-    } else if ((m = /^(?:you )?create (?:a|an|one) (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens? and (?:a|an) (.+? tokens?(?: with .+)?)$/i.exec(s)) && parseToken(m[3]!)) {
+    } else if ((m = new RegExp(`^(?:you )?create (?:a|an|one) (tapped )?(${NAMED_TOKEN_RE}) tokens? and (?:a|an) (.+? tokens?(?: with .+)?)$`, "i").exec(s)) && parseToken(m[3]!)) {
       // Reckoner Bankbuster : « create a Treasure token and a 1/1 colorless Pilot creature token with "…" ».
       const name = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: 1, tapped: !!m[1] }, { type: "token", count: 1, token: parseToken(m[3]!)!, tapped: false });
-    } else if ((m = new RegExp(`^(?:you )?create ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(s))) {
+    } else if ((m = new RegExp(`^(?:you )?create ${NUM} (tapped )?(${NAMED_TOKEN_RE}) tokens?$`, "i").exec(s))) {
       const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2] });
     } else if ((m = /^create (?:a|an|one) (tapped )?(X\/X .+? tokens?(?: with .+?)?), where X is (.+)$/i.exec(s)) && parseToken(m[2]!) && quantityOf(m[3]!, -1)) {
@@ -2206,6 +2206,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const last = result.effects.at(-1) as Extract<Effect, { type: "token" }>;
       last.tapped = true;
       last.attacking = true;
+    } else if (
+      (m = /^(?:it has|they have|that token has|those tokens have) (.+)$/i.exec(s)) &&
+      result.effects.at(-1)?.type === "token" &&
+      tokenGrant(m[1]!)
+    ) {
+      // Incubator Drone : « Create a 1/1 colorless Eldrazi Scion creature token. It has "Sacrifice this token: Add {C}." » : la capacité s'ajoute au jeton qui vient d'être créé.
+      const token = (result.effects.at(-1) as Extract<Effect, { type: "token" }>).token;
+      const grant = tokenGrant(m[1]!)!;
+      token.keywords = [...token.keywords, ...grant.keywords];
+      if (grant.abilities.length > 0) token.abilities = [...(token.abilities ?? []), ...grant.abilities];
     } else if (/^exile (?:that token|those tokens|it|them) at end of combat$/i.test(s) && result.effects.at(-1)?.type === "token") {
       (result.effects.at(-1) as Extract<Effect, { type: "token" }>).exileEndOfCombat = true;
     } else if ((m = new RegExp(`^create ${NUM} (tapped )?(.+?)( that(?:'s| are) tapped and attacking)?$`, "i").exec(s))) {

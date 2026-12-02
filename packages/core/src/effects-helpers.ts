@@ -57,11 +57,27 @@ export function damageTarget(text: string): TargetSpec | null {
   return filter ? { label: permanentLabel(filter), permanent: filter } : null;
 }
 
+/** Jetons prédéfinis (111.10) que le moteur sait créer : leur définition est dans `NAMED_TOKENS` (reducer.ts). */
+export const NAMED_TOKEN_RE = "Treasure|Food|Clue|Blood|Vibranium|Gold|Powerstone|Map|Junk|Lander|Mutagen|Shard";
+
+/** Mots-clés simples qu'une phrase « It has … » peut ajouter à un jeton qui vient d'être créé. */
+const TOKEN_KEYWORD = "flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|defender|flash";
+
+/** « trample, haste, and "At the beginning of the end step, sacrifice this token." » : mots-clés et capacités entre guillemets ; `null` si autre chose. */
+export function tokenGrant(text: string): { keywords: string[]; abilities: string[] } | null {
+  const abilities = [...text.matchAll(/"([^"]+)"/g)].map((q) => q[1]!.replace(/\.?$/, "."));
+  const plain = text.replace(/(?:,? and |, )?"[^"]+"/g, "").trim();
+  const words = plain ? plain.split(/, and |, | and /).map((k) => k.trim()) : [];
+  if (!words.every((w) => new RegExp(`^(?:${TOKEN_KEYWORD})$`, "i").test(w)) || words.length + abilities.length === 0) return null;
+  return { keywords: words.map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), abilities };
+}
+
 export function parseToken(text: string): TokenSpec | null {
-  // « 1/1 white Soldier creature token », « 2/2 black Zombie creature tokens with deathtouch ».
-  const m = /^(\d+|x)\/(\d+|x) (.+?) (artifact )?creature tokens?(?: with (.+))?$/i.exec(text);
+  // « 1/1 white Soldier creature token », « 2/2 black Zombie creature tokens with deathtouch »,
+  // « legendary 4/4 white Angel creature token », « 2/2 black Wizard Soldier creature token named Cadet ».
+  const m = /^(legendary )?(\d+|x)\/(\d+|x) (.+?) (artifact )?creature tokens?(?: named ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*))?(?: with (.+))?$/i.exec(text);
   if (!m) return null;
-  const words = m[3]!.split(/ and |\s+/).filter(Boolean);
+  const words = m[4]!.split(/ and |\s+/).filter(Boolean);
   const colors: string[] = [];
   const subtypes: string[] = [];
   for (const w of words) {
@@ -72,10 +88,10 @@ export function parseToken(text: string): TokenSpec | null {
     else if (/^[A-Z]/.test(w)) subtypes.push(w);
     else return null;
   }
-  const quoted = [...(m[5] ?? "").matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
-  const plain = (m[5] ?? "").replace(/(?:,? and |, )?"[^"]+"/g, "").trim();
+  const quoted = [...(m[7] ?? "").matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
+  const plain = (m[7] ?? "").replace(/(?:,? and |, )?"[^"]+"/g, "").trim();
   const keywords = plain ? plain.split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
-  return { power: m[1]!.toUpperCase(), toughness: m[2]!.toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: !!m[4] };
+  return { power: m[2]!.toUpperCase(), toughness: m[3]!.toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: !!m[5], ...(m[1] ? { legendary: true } : {}), ...(m[6] ? { name: m[6] } : {}) };
 }
 
 /** Lit « except … » d'une copie ; `null` si une partie n'est pas comprise. */

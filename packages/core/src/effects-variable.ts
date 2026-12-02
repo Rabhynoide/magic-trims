@@ -1,6 +1,6 @@
 /** Lecture des quantités variables : « égal à », « pour chaque », X. */
 import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
-import { counterKind, damageTarget, parseToken } from "./effects-helpers.js";
+import { counterKind, damageTarget, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
 import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
 import { parseCount } from "./statics.js";
 
@@ -129,7 +129,7 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = quantityOf(m[1]!, lastTarget());
     return q ? [{ type: "draw", who: "you", count: q }, { type: "life", who: "you", amount: q }] : null;
   }
-  const NAMED = "(Treasure|Food|Clue|Blood|Vibranium)";
+  const NAMED = `(${NAMED_TOKEN_RE})`;
   const named = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
   // Mana variable : « Add {G} for each Elf you control » (Elvish Archdruid), « Add an amount of {G} equal to ~'s power » (Marwyn),
   // « Add X mana of any one color, where X is the number of Elves on the battlefield » (Wirewood Channeler).
