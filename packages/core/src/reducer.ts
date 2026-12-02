@@ -1,7 +1,7 @@
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { counterKey, counterLabel } from "./counters.js";
-import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED, CANT_BE_REGENERATED } from "./text.js";
+import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_BE_REGENERATED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -364,7 +364,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     assertCanHandle(g, actor, card);
     if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents produisent du mana.");
     if (card.tapped) throw new ActionError(`${cardName(g, card)} est déjà engagé.`);
-    if (grantedTo(g, card).keywords.includes(DETAINED)) throw new ActionError(`${cardName(g, card)} est détenu : ses capacités activées ne peuvent pas être activées.`);
+    const mute = grantedTo(g, card).keywords;
+    if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE)) throw new ActionError(`${cardName(g, card)} ne peut pas activer de capacité.`);
     const options = cardManaOptions(g, card);
     if (options.length === 0) {
       throw new ActionError(`Le moteur ne sait pas quel mana produit ${cardName(g, card)} : ajoute-le à la main.`);
@@ -6038,7 +6039,8 @@ function activateAbility(
   const name = cardName(g, card);
   if (ability.zone === "battlefield") {
     if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError(`Tu ne contrôles pas ${name}.`);
-    if (grantedTo(g, card).keywords.includes(DETAINED)) throw new ActionError(`${name} est détenu : ses capacités activées ne peuvent pas être activées.`);
+    const mute = grantedTo(g, card).keywords;
+    if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || mute.includes(CANT_ACTIVATE_NONMANA)) throw new ActionError(`${name} ne peut pas activer de capacité : ses capacités activées ne peuvent pas être activées.`);
   } else if ((card.zone !== ability.zone && !(ability.commandZone && card.zone === "command" && card.isCommander)) || card.ownerId !== actor.id) {
     throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : `Cette capacité s'active depuis ton cimetière.`);
   }

@@ -9,7 +9,7 @@ import { counterKey } from "./counters.js";
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
@@ -671,6 +671,12 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
   let keywords: string[] = [];
   let perCount: CountSpec | undefined;
   let rest = text.trim();
+  // Faith's Fetters, Gelid Shackles : « …, and its activated abilities can't be activated (unless they're mana abilities) » (fin de phrase).
+  const noActivate = /,?(?: and)? its activated abilities can't be activated( unless they're mana abilities)?$/i.exec(rest);
+  if (noActivate) {
+    keywords.push(noActivate[1] ? CANT_ACTIVATE_NONMANA : CANT_ACTIVATE);
+    rest = rest.slice(0, noActivate.index).trim();
+  }
   // Raven Wings : « …, has flying, and is a Bird in addition to its other types » (couche 4 : un type de créature en plus).
   let addTypes: string[] | undefined;
   const addType = /,?(?: and)? (?:is|are) an? ([A-Z][a-z]+) in addition to its other types$/.exec(rest);
@@ -717,7 +723,7 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     const has = /^(?:has|have) (.+)$/i.exec(rest);
     if (!has) return null;
     keywords = [...keywords, ...keywordList(has[1]!)];
-    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT].includes(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
+    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA].includes(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}) };
 }
@@ -1301,7 +1307,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       }
     }
   }
-  if ((m = /^(?:equipped|enchanted) creature (.+)$/i.exec(l))) {
+  // Faith's Fetters, Silken Strength : « Enchanted permanent can't attack or block … » : la même lecture que pour une créature (613.4c ne touche que les créatures).
+  if ((m = /^(?:equipped|enchanted) (?:creature|permanent) (.+)$/i.exec(l))) {
     // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
     const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
     return g ? { kind: "attached", ...g } : null;

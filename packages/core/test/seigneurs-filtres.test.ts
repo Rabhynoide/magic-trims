@@ -67,3 +67,29 @@ describe("seigneurs à filtre : mots-clés, multicolore, « each », marqueurs",
     expect(hasKeyword(g, g.cards[plain]!, "Haste")).toBe(false);
   });
 });
+
+describe("Auras « its activated abilities can't be activated » (Gelid Shackles, Faith's Fetters)", () => {
+  const level2 = (oracleText: string, typeLine: string) => cardSupport(fakeCard("Aura", { typeLine, oracleText })).level;
+
+  it("sont lues en entier (Oracle exact)", () => {
+    expect(level2("Enchant creature\nEnchanted creature can't block, and its activated abilities can't be activated.", "Enchantment — Aura")).toBe("full");
+    expect(level2("Enchant permanent\nEnchanted permanent can't attack or block, and its activated abilities can't be activated unless they're mana abilities.", "Enchantment — Aura")).toBe("full");
+  });
+
+  it("la créature enchantée ne peut plus activer de capacité ; avec « unless mana », le mana reste possible", () => {
+    let g = newTestGame(2);
+    let elf: string, aura: string;
+    [g, elf] = put(g, "p1", fakeCard("Elfe", { typeLine: "Creature — Elf", oracleText: "{T}: Add {G}.", power: "1", toughness: "1" }), 0);
+    [g, aura] = put(g, "p2", fakeCard("Shackles", { typeLine: "Enchantment — Aura", oracleText: "Enchant creature\nEnchanted creature can't block, and its activated abilities can't be activated." }), 0);
+    g = structuredClone(g);
+    g.cards[aura]!.attachedTo = elf;
+    expect(applyAction(g, { actorId: "p1", action: { type: "tapForMana", cardId: elf } }).ok).toBe(false);
+
+    let g2 = newTestGame(2);
+    [g2, elf] = put(g2, "p1", fakeCard("Elfe", { typeLine: "Creature — Elf", oracleText: "{T}: Add {G}.", power: "1", toughness: "1" }), 0);
+    [g2, aura] = put(g2, "p2", fakeCard("Fetters", { typeLine: "Enchantment — Aura", oracleText: "Enchant permanent\nEnchanted permanent can't attack or block, and its activated abilities can't be activated unless they're mana abilities." }), 0);
+    g2 = structuredClone(g2);
+    g2.cards[aura]!.attachedTo = elf;
+    expect(applyAction(g2, { actorId: "p1", action: { type: "tapForMana", cardId: elf } }).ok).toBe(true);
+  });
+});
