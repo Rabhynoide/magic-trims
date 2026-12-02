@@ -8,7 +8,7 @@
  * appliquer à la main, et le journal le rappelle.
  */
 import { counterLabel } from "./counters.js";
-import { parseStaticLine } from "./statics.js";
+import { parseFlashClasses, parseStaticLine } from "./statics.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
@@ -501,7 +501,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
     {
       const k = parseStaticLine(sentence)?.kind;
-      if (k === "selfCost" || k === "striveCost") continue;
+      if (k === "selfCost" || k === "striveCost" || k === "selfFlash" || k === "castWhen") continue;
     }
     const followUp = followUps.findIndex((re) => re.test(s));
     if (followUp >= 0) {
@@ -2078,10 +2078,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const t = target({ label: "joueur", player: true });
       const x = { q: { chosenTypeOf: t } } as const;
       result.effects.push({ type: "draw", who: { target: t }, count: x }, { type: "life", who: { target: t }, amount: { ...x, negative: true } });
-    } else if (/^cast (?:this spell|~) only during combat on an opponent's turn$/i.test(s)) {
-      result.castOnly = "opponentCombat";
-    } else if (/^cast (?:this spell|~) only before the combat damage step$/i.test(s)) {
-      result.castOnly = "beforeCombatDamage";
+    } else if ((m = /^you may cast (.+?) this turn as though they had flash$/i.exec(s)) && parseFlashClasses(m[1]!)) {
+      // Alchemist's Refuge, Winding Canyons, Complete the Circuit : tous les sorts (ou ceux de cette catégorie) ce tour.
+      result.effects.push({ type: "flashGrant", classes: parseFlashClasses(m[1]!)!, next: false });
+    } else if ((m = /^the next (?:(.+?) )?spell you cast this turn can be cast as though it had flash$/i.exec(s)) && parseFlashClasses(m[1] ?? "")) {
+      // Savage Summoning : le prochain sort de cette catégorie seulement.
+      result.effects.push({ type: "flashGrant", classes: parseFlashClasses(m[1] ?? "")!, next: true });
     } else if (/^at the beginning of the next end step, destroy that creature if it attacked this turn$/i.test(s) && result.targets.length > 0) {
       result.effects.push({ type: "delayedDestroyTarget", target: result.targets.length - 1, ifAttacked: true });
     } else if ((m = /^(?:that creature|it) can't be the target of spells or abilities your opponents control this turn$/i.exec(s)) && result.targets.length > 0) {

@@ -249,7 +249,14 @@ export type StaticAbility =
   /** Conduit of Worlds : « You may play lands from your graveyard. » */
   | { kind: "landsFromGraveyard" }
   /** « You may cast artifact spells as though they had flash » (Shimmer Myr) ; `historic` : artefacts, légendaires, sagas (Raff Capashen). */
-  | { kind: "flashFor"; types: string[]; historic?: boolean; /** Quicksilver : « as long as ~ is tapped ». */ whileTapped?: boolean; /** Captain Mar-Vell : « as long as an opponent has cast a spell this turn ». */ afterOpponentCast?: boolean }
+  /** « You may cast Spirit spells as though they had flash », « Any player may cast creature spells … » : `classes` = plusieurs catégories de sorts (l'une suffit), `everyone` = tout joueur, `when` = « As long as … ». */
+  | { kind: "flashFor"; classes?: SpellClass[]; everyone?: boolean; when?: StaticCondition; types: string[]; historic?: boolean; /** Quicksilver : « as long as ~ is tapped ». */ whileTapped?: boolean; /** Captain Mar-Vell : « as long as an opponent has cast a spell this turn ». */ afterOpponentCast?: boolean }
+  /** « You may cast this spell as though it had flash [if you pay {2} more to cast it | if <condition> | if X is 3 or less] » : agit depuis la main (Asinine Antics, Hungering Yeti, Silver Scrutiny). */
+  | { kind: "selfFlash"; extraCost?: string; when?: StaticCondition; maxX?: number; /** Spider Climb, Lightning Reflexes : lancé hors vitesse de rituel, le permanent est sacrifié au prochain nettoyage. */ sacrificeOffTiming?: boolean }
+  /** « Cast this spell only during combat / the declare blockers step on an opponent's turn / if you've cast another spell this turn » (Angelic Favor, Defiant Stand, Illusory Angel) : agit depuis la main. */
+  | { kind: "castWhen"; steps?: string[]; turn?: "you" | "opponent"; attacked?: boolean; when?: StaticCondition; label: string }
+  /** « Each opponent can cast spells only any time they could cast a sorcery » (Teferi, Mage of Zhalfir), « Players can cast spells only during their own turns » (Dosan). */
+  | { kind: "castTiming"; who: "opponents" | "players"; mode: "sorcery" | "ownTurn" }
   /** « You can't cast more than one spell each turn. » */
   | { kind: "oneSpellPerTurn" }
   /** « If a source would deal damage to you, it deals double that damage to you instead. » (`self` : à ce permanent) */
@@ -475,6 +482,8 @@ export type StaticCondition =
   | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" }
   /** « a creature died this turn » (Purple Worm, Diregraf Rebirth) : une créature est morte pendant le tour en cours. */
   | { kind: "creatureDied" }
+  /** « you've cast another spell this turn », « another green spell » (Illusory Angel, Talara's Battalion) : un autre sort lancé ce tour par ce joueur (de cette couleur). */
+  | { kind: "castOther"; color?: string }
   /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
   | { kind: "targets"; filter: PermanentFilter };
 
@@ -857,7 +866,7 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
   return { kind: "anthem", filters, ...g };
 }
 
-type SpellClass = { colors: string[]; types: string[]; notTypes: string[]; legendary?: boolean; subtypes?: string[]; colorless?: boolean };
+export type SpellClass = { colors: string[]; types: string[]; notTypes: string[]; legendary?: boolean; subtypes?: string[]; colorless?: boolean };
 
 /**
  * Les sorts concernés par une réduction : « Black creature », « Legendary », « Instant and sorcery »,
@@ -890,6 +899,103 @@ function parseSpellClass(text: string): SpellClass | null {
     else return null;
   }
   return out;
+}
+
+
+/** « Spirit spells », « creature and enchantment spells », « sorcery spells and Dragon spells », « spells » (aucune restriction : liste vide) ; `null` si le groupe n'est pas lu. */
+export function parseFlashClasses(text: string): SpellClass[] | null {
+  const t = text.trim().replace(/\s*\bspells?$/i, "").trim();
+  if (!t) return [];
+  const out: SpellClass[] = [];
+  for (const part of t.split(/\s+spells\s+(?:and|or)\s+/i)) {
+    const c = parseSpellClass(part);
+    if (!c || (c.colors.length === 0 && c.types.length === 0 && c.notTypes.length === 0 && !c.legendary && !c.subtypes && !c.colorless)) return null;
+    out.push(c);
+  }
+  return out;
+}
+
+/** Ce sort (face lancée) fait-il partie de cette catégorie ? Même lecture que les réductions de coût. */
+export function spellClassMatches(c: SpellClass, spell: { typeLine: string; colors: string[]; oracleText?: string }): boolean {
+  const type = spell.typeLine.toLowerCase();
+  const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
+  if (c.colors.length > 0 && !c.colors.some((x) => spell.colors.includes(x))) return false;
+  if (c.colorless && spell.colors.length > 0) return false;
+  if (c.types.length > 0 && !c.types.some(has)) return false;
+  if (c.notTypes.some(has)) return false;
+  if (c.legendary && !has("legendary")) return false;
+  if (c.subtypes && !c.subtypes.some((t) => typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", t))) return false;
+  return true;
+}
+
+const BEFORE_COMBAT_STEPS = ["untap", "upkeep", "draw", "main1", "beginCombat"];
+const COMBAT_STEPS = ["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"];
+/** Phrases de « Cast ~ only … » qui désignent des étapes : [texte anglais, étapes, libellé français]. */
+const CAST_STEP_PHRASES: [RegExp, string[], string][] = [
+  [/^during combat before blockers are declared$/i, ["beginCombat", "declareAttackers"], "pendant le combat, avant la déclaration des bloqueurs"],
+  [/^during combat after blockers are declared$/i, ["declareBlockers", "combatDamage", "endCombat"], "pendant le combat, après la déclaration des bloqueurs"],
+  [/^during combat$/i, COMBAT_STEPS, "pendant le combat"],
+  [/^during the declare attackers step$/i, ["declareAttackers"], "pendant l'étape de déclaration des attaquants"],
+  [/^during the declare blockers step$/i, ["declareBlockers"], "pendant l'étape de déclaration des bloqueurs"],
+  [/^(?:before combat or during combat )?before blockers are declared$/i, ["untap", "upkeep", "draw", "main1", "beginCombat", "declareAttackers"], "avant la déclaration des bloqueurs"],
+  [/^before the combat damage step$/i, ["untap", "upkeep", "draw", "main1", "beginCombat", "declareAttackers", "declareBlockers"], "avant l'étape des blessures de combat"],
+  [/^during your end step$/i, ["end"], "pendant ta étape de fin de tour"],
+  [/^during an opponent's upkeep$/i, ["upkeep"], "pendant l'entretien d'un adversaire"],
+  [/^during your declare attackers step$/i, ["declareAttackers"], "pendant ton étape de déclaration des attaquants"],
+  [/^before attackers are declared$/i, BEFORE_COMBAT_STEPS, "avant la déclaration des attaquants"],
+  [/^after combat$/i, ["main2", "end", "cleanup"], "après le combat"],
+  [/^during an opponent's turn, before attackers are declared$/i, BEFORE_COMBAT_STEPS, "avant la déclaration des attaquants"],
+  [/^during an opponent's turn after their upkeep step$/i, ["draw", "main1", "beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat", "main2", "end", "cleanup"], "après l'entretien"],
+];
+
+/** Le reste d'un « Cast ~ only … » : étapes, tour, condition (plusieurs morceaux reliés par « and only »). */
+function parseCastWhen(rest: string): StaticAbility | null {
+  const out: { steps?: string[]; turn?: "you" | "opponent"; attacked?: boolean; when?: StaticCondition; labels: string[] } = { labels: [] };
+  for (const raw of rest.split(/ and only /i)) {
+    const part = raw.trim();
+    let m: RegExpExecArray | null;
+    if ((m = /^if (.+)$/i.exec(part))) {
+      if (/^you(?:'ve| have) been attacked this step$/i.test(m[1]!)) {
+        out.attacked = true;
+        out.labels.push("si tu es attaqué");
+      } else {
+        const when = parseStaticCondition(m[1]!);
+        if (!when || out.when) return null;
+        out.when = when;
+        out.labels.push("si la condition est remplie");
+      }
+      continue;
+    }
+    if (/^during your turn$/i.test(part)) {
+      out.turn = "you";
+      out.labels.push("pendant ton tour");
+      continue;
+    }
+    if (/^during an opponent's turn$/i.test(part)) {
+      out.turn = "opponent";
+      out.labels.push("pendant le tour d'un adversaire");
+      continue;
+    }
+    let ok = false;
+    for (const [re, steps, fr] of CAST_STEP_PHRASES) {
+      const on = /^(.+?) on (an opponent's|your) turn(?:( before blockers are declared))?$/i.exec(part);
+      const onPart = on ? (on[1]! + (on[3] ?? "")).trim() : "";
+      const target = on && re.test(onPart) ? onPart : part;
+      if (!re.test(target)) continue;
+      if (out.steps) return null;
+      out.steps = steps;
+      out.labels.push(fr);
+      if (on && target === onPart) {
+        out.turn = /^your$/i.test(on[2]!) ? "you" : "opponent";
+        out.labels.push(out.turn === "you" ? "pendant ton tour" : "au tour d'un adversaire");
+      }
+      ok = true;
+      break;
+    }
+    if (!ok) return null;
+  }
+  if (!out.steps && !out.turn && !out.attacked && !out.when) return null;
+  return { kind: "castWhen", ...(out.steps ? { steps: out.steps } : {}), ...(out.turn ? { turn: out.turn } : {}), ...(out.attacked ? { attacked: true } : {}), ...(out.when ? { when: out.when } : {}), label: out.labels.join(", ") };
 }
 
 /**
@@ -1071,9 +1177,37 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const w = m[1]!.toLowerCase();
     return w === "historic" ? { kind: "flashFor", types: [], historic: true } : { kind: "flashFor", types: [w] };
   }
+  // Teferi, Mage of Zhalfir : ses créatures (hors du champ de bataille) ont le flash.
+  if (/^creature cards you own that aren't on the battlefield have flash$/i.test(l)) return { kind: "flashFor", types: ["creature"] };
   // Quicksilver, Captain Mar-Vell : « As long as …, you may cast spells as though they had flash. »
   if ((m = /^as long as (~ is tapped|an opponent has cast a spell this turn), you may cast spells as though they had flash$/i.exec(l))) {
     return { kind: "flashFor", types: [], ...(/tapped/i.test(m[1]!) ? { whileTapped: true } : { afterOpponentCast: true }) };
+  }
+  // Asinine Antics, Hungering Yeti, Silver Scrutiny : le sort lui-même se lance comme s'il avait le flash (depuis la main).
+  if ((m = /^you may cast (?:~|this spell) as though it had flash if you pay ((?:\{[^}]+\})+) more to cast it$/i.exec(l))) return { kind: "selfFlash", extraCost: m[1]! };
+  if (/^you may cast (?:~|this spell) as though it had flash$/i.test(l)) return { kind: "selfFlash" };
+  if (/^you may cast (?:~|this spell) as though it had flash\. if you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step$/i.test(l)) return { kind: "selfFlash", sacrificeOffTiming: true };
+  if ((m = /^you may cast (?:~|this spell) as though it had flash if x is (\w+) or less$/i.exec(l)) && (NUMBER_WORDS[m[1]!.toLowerCase()] !== undefined || /^\d+$/.test(m[1]!))) {
+    return { kind: "selfFlash", maxX: NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
+  }
+  if ((m = /^you may cast (?:~|this spell) as though it had flash if (.+)$/i.exec(l)) || (m = /^(?:if|as long as) (.+?), you may cast (?:~|this spell) as though it had flash$/i.exec(l))) {
+    const when = parseStaticCondition(m[1]!);
+    return when ? { kind: "selfFlash", when } : null;
+  }
+  // « Cast ~ only during combat », « Cast this spell only if you've cast another spell this turn » (Angelic Favor, Illusory Angel).
+  if ((m = /^cast (?:~|this spell) only (.+)$/i.exec(l))) return parseCastWhen(m[1]!);
+  // Teferi, Mage of Zhalfir ; Dosan the Falling Leaf.
+  if (/^each opponent can cast spells only any time they could cast a sorcery$/i.test(l)) return { kind: "castTiming", who: "opponents", mode: "sorcery" };
+  if (/^players can cast spells only during their own turns$/i.test(l)) return { kind: "castTiming", who: "players", mode: "ownTurn" };
+  // Spirit spells, « creature and enchantment spells », « sorcery spells and Dragon spells », « Any player may cast … » : plusieurs catégories de sorts.
+  if ((m = /^(you|any player) may cast (.+?) as though (?:they|it) had flash$/i.exec(l)) && !/^(?:~|this spell|it)$/i.test(m[2]!)) {
+    const classes = parseFlashClasses(m[2]!);
+    if (classes) return { kind: "flashFor", types: [], ...(classes.length > 0 ? { classes } : {}), ...(/^any/i.test(m[1]!) ? { everyone: true } : {}) };
+  }
+  if ((m = /^as long as (.+?), you may cast (.+?) as though (?:they|it) had flash$/i.exec(l)) && !/^(?:~|this spell|it)$/i.test(m[2]!)) {
+    const when = parseStaticCondition(m[1]!);
+    const classes = parseFlashClasses(m[2]!);
+    if (when && classes) return { kind: "flashFor", types: [], ...(classes.length > 0 ? { classes } : {}), when };
   }
   if (/^you can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn" };
   if ((m = /^you can't cast (creature|noncreature|artifact|enchantment|instant|sorcery) spells$/i.exec(l))) return { kind: "cantCast", types: [m[1]!.toLowerCase()] };
@@ -1824,6 +1958,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   let m: RegExpExecArray | null;
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   if (/^an? creature died this turn$/i.test(t)) return { kind: "creatureDied" };
+  if (/^you(?:'ve| have) cast another spell this turn$/i.test(t)) return { kind: "castOther" };
+  if ((m = /^you(?:'ve| have) cast another (white|blue|black|red|green) spell this turn$/i.exec(t))) return { kind: "castOther", color: COLOR_WORDS[m[1]!.toLowerCase()] };
   // Infusion (Tenured Concocter) : « you gained life this turn ».
   if (/^you(?:'ve| have)? gained life this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 };
   // Raid (Nightsquad Commando) : « you attacked this turn ».
@@ -1926,7 +2062,7 @@ export function isRingBearer(g: GameState, card: CardInstance): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "targets" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "count":
       return within(countValue(g, cond.count, source));
@@ -1945,6 +2081,10 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "creatureDied":
       return g.creatureDiedTurn === g.turn.number;
+    case "castOther": {
+      const history = g.players[source.controllerId]?.castHistory;
+      return history?.turn === g.turn.number && history.spells.some((r) => !cond.color || r.colors.includes(cond.color));
+    }
     case "targets":
       return !!castTargets?.some((t) => t.kind === "card" && !!g.cards[t.id] && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId));
     case "selfCounters":
@@ -2367,19 +2507,81 @@ export function cantPlayLands(g: GameState, playerId: PlayerId): boolean {
 }
 
 /** Le joueur peut-il jouer des terrains depuis son cimetière (Conduit of Worlds) ? */
-/** Un sort de ce type peut-il se lancer comme s'il avait le flash (Shimmer Myr, Raff Capashen) ? */
-export function flashAllowed(g: GameState, playerId: PlayerId, typeLine: string): boolean {
+/** Ce sort peut-il se lancer comme s'il avait le flash grâce à un permanent (Shimmer Myr, Raff Capashen, Quick Sliver, Yeva) ? */
+export function flashAllowed(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): boolean {
+  const typeLine = spell.typeLine;
   const type = typeLine.toLowerCase();
   const historic = /\b(artifact|legendary)\b|\bsaga\b/.test(type);
-  for (const id of g.players[playerId]!.zones.battlefield) {
-    for (const s of staticsOf(g, g.cards[id]!)) {
-      if (s.kind !== "flashFor") continue;
-      if (s.whileTapped && !g.cards[id]!.tapped) continue;
-      if (s.afterOpponentCast && !g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && g.players[id]!.castHistory?.turn === g.turn.number && (g.players[id]!.castHistory?.spells.length ?? 0) > 0)) continue;
-      if (s.historic ? historic : s.types.every((t) => (t.startsWith("non") ? !type.includes(t.slice(3)) : new RegExp(`\\b${t}\\b`).test(type)))) return true;
+  for (const owner of g.turnOrder) {
+    for (const id of g.players[owner]!.zones.battlefield) {
+      for (const s of staticsOf(g, g.cards[id]!)) {
+        if (s.kind !== "flashFor") continue;
+        if (owner !== playerId && !s.everyone) continue;
+        if (s.whileTapped && !g.cards[id]!.tapped) continue;
+        if (s.when && !staticConditionHolds(g, s.when, g.cards[id]!)) continue;
+        if (s.afterOpponentCast && !g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && g.players[id]!.castHistory?.turn === g.turn.number && (g.players[id]!.castHistory?.spells.length ?? 0) > 0)) continue;
+        if (s.classes && !s.classes.some((c) => spellClassMatches(c, spell))) continue;
+        if (s.historic ? historic : s.types.every((t) => (t.startsWith("non") ? !type.includes(t.slice(3)) : new RegExp(`\\b${t}\\b`).test(type)))) return true;
+      }
     }
   }
-  return false;
+  // « You may cast creature spells this turn as though they had flash » (Winding Canyons, Complete the Circuit) : effets de ce tour.
+  const grants = g.players[playerId]!.flashGrants;
+  return !!grants?.some((x) => x.turn === g.turn.number && (x.classes.length === 0 || x.classes.some((c) => spellClassMatches(c, spell))));
+}
+
+/** « The next creature spell you cast this turn can be cast as though it had flash » : consomme ce don une fois le sort lancé. */
+export function consumeFlashGrant(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): void {
+  const p = g.players[playerId]!;
+  if (!p.flashGrants) return;
+  const i = p.flashGrants.findIndex((x) => x.turn === g.turn.number && x.next && (x.classes.length === 0 || x.classes.some((c) => spellClassMatches(c, spell))));
+  if (i >= 0) p.flashGrants.splice(i, 1);
+  p.flashGrants = p.flashGrants.filter((x) => x.turn === g.turn.number);
+}
+
+/** Le sort lui-même se lance-t-il avec le flash depuis la main ? Rend le mana ajouté au coût (« if you pay {2} more »), ou `null` s'il ne le peut pas. */
+export function selfFlashCost(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number, x: number): { cost: string; sacrifice: boolean } | null {
+  const source = { ...card, controllerId: playerId };
+  for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
+    if (s.kind !== "selfFlash") continue;
+    if (s.maxX !== undefined && x > s.maxX) continue;
+    if (s.when && !staticConditionHolds(g, s.when, source)) continue;
+    return { cost: s.extraCost ?? "", sacrifice: !!s.sacrificeOffTiming };
+  }
+  return null;
+}
+
+/** « Cast ~ only during combat… » : message d'erreur (en français) si le sort ne peut pas être lancé maintenant, sinon `null`. */
+export function castWhenError(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number): string | null {
+  const source = { ...card, controllerId: playerId };
+  for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
+    if (s.kind !== "castWhen") continue;
+    const mine = g.turn.activePlayerId === playerId || areTeammates(g, g.turn.activePlayerId, playerId);
+    const ok =
+      (!s.steps || s.steps.includes(g.turn.step)) &&
+      (s.turn === undefined || (s.turn === "you" ? mine : !mine)) &&
+      (!s.attacked || Object.values(g.combat?.attackers ?? {}).includes(playerId)) &&
+      (!s.when || staticConditionHolds(g, s.when, source));
+    if (!ok) return `Ce sort ne se lance que ${s.label}.`;
+  }
+  return null;
+}
+
+/** Teferi, Mage of Zhalfir / Dosan : ce joueur est-il limité à lancer des sorts à vitesse de rituel, ou seulement pendant son tour ? */
+export function castTimingRestriction(g: GameState, playerId: PlayerId): "sorcery" | "ownTurn" | null {
+  let found: "sorcery" | "ownTurn" | null = null;
+  for (const owner of g.turnOrder) {
+    const opponent = owner !== playerId && !areTeammates(g, owner, playerId);
+    for (const id of g.players[owner]!.zones.battlefield) {
+      for (const s of staticsOf(g, g.cards[id]!)) {
+        if (s.kind !== "castTiming") continue;
+        if (s.who === "opponents" && !opponent) continue;
+        if (s.mode === "sorcery") return "sorcery";
+        found = "ownTurn";
+      }
+    }
+  }
+  return found;
 }
 
 export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {

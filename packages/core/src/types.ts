@@ -9,6 +9,7 @@ import type { GameAction } from "./actions.js";
 import type { CombatState } from "./combat.js";
 import type { PermanentFilter, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
+import type { SpellClass } from "./statics.js";
 import type { ManaPool, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
 
@@ -307,6 +308,8 @@ export interface CardInstance {
   powerUpUsed?: number[];
   /** Lancée depuis le cimetière avec rétrospective ou perturbation : exilée au lieu d'aller au cimetière en quittant la pile (702.34a). */
   exileIfLeaves?: boolean;
+  /** Spider Climb : lancé avec le flash hors vitesse de rituel, il sera sacrifié au prochain nettoyage. */
+  sacrificeAtCleanup?: boolean;
   /** Unearth (702.84a) : « If it would leave the battlefield, exile it instead of putting it anywhere else. » */
   exileIfLeavesBattlefield?: boolean;
   /** « If that creature would die this turn, exile it instead. » (614.1a) : numéro du tour pour lequel le remplacement vaut. */
@@ -629,6 +632,8 @@ export interface PlayerState {
   noMoreSpellsTurn?: number;
   /** Sorts lancés ce tour, dans l'ordre (« your first noncreature spell each turn », Esper Sentinel). */
   castHistory?: { turn: number; spells: CastRecord[] };
+  /** « You may cast spells this turn as though they had flash », « The next creature spell you cast this turn can be cast as though it had flash » : dons valables ce tour (`classes` vide = tous les sorts). */
+  flashGrants?: { turn: number; classes: SpellClass[]; next: boolean }[];
   /** Noms des sorts lancés pendant la partie (Approach of the Second Sun). */
   castNames?: string[];
   /**
