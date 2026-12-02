@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { net } from "electron";
 import { CentralClient, CentralError, type CentralConnection, type ReportGameInput } from "@magic-trims/core";
 
 /**
@@ -38,7 +39,7 @@ export class PendingGames {
   /** Envoie la partie ; si le serveur ne répond pas, la garde pour plus tard. Vrai si elle est enregistrée. */
   async report(conn: CentralConnection, input: ReportGameInput): Promise<boolean> {
     try {
-      await new CentralClient({ url: conn.url, token: conn.token }).reportGame(input);
+      await new CentralClient({ url: conn.url, token: conn.token, fetch: (u, i) => net.fetch(u, i) }).reportGame(input);
       return true;
     } catch (err) {
       if (isFinal(err)) {
@@ -55,7 +56,7 @@ export class PendingGames {
     const list = await this.read();
     const mine = list.filter((p) => p.url === conn.url);
     if (mine.length === 0) return;
-    const client = new CentralClient({ url: conn.url, token: conn.token });
+    const client = new CentralClient({ url: conn.url, token: conn.token, fetch: (u, i) => net.fetch(u, i) });
     const kept = list.filter((p) => p.url !== conn.url);
     for (const [i, p] of mine.entries()) {
       try {

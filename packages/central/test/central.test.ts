@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CentralClient, CentralError, normalizeCentralUrl, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
+import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
 
 const servers: CentralServer[] = [];
@@ -136,6 +136,16 @@ describe("client du serveur central", () => {
     expect(err).toBeInstanceOf(CentralError);
     expect((err as CentralError).status).toBe(0);
     expect(Date.now() - started).toBeLessThan(2000);
+    expect((err as CentralError).message).toMatch(/ECONNREFUSED|injoignable/);
+  });
+
+  it("donne la cause réelle de l'échec réseau", () => {
+    const timeout = Object.assign(new Error("t"), { name: "TimeoutError" });
+    expect(describeNetworkError(timeout, "https://x.dev", 15_000)).toContain("pas de réponse en 15 s");
+    const dns = Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
+    expect(describeNetworkError(dns, "https://x.dev", 5000)).toMatch(/ENOTFOUND.*DNS/);
+    const cert = new Error("net::ERR_CERT_AUTHORITY_INVALID");
+    expect(describeNetworkError(cert, "https://x.dev", 5000)).toMatch(/ERR_CERT_AUTHORITY_INVALID.*certificat/);
   });
 });
 

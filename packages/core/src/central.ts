@@ -84,12 +84,39 @@ export function normalizeCentralUrl(input: string): string {
   return parsed.origin;
 }
 
+/**
+ * Message qui donne la vraie cause d'un échec réseau (délai dépassé, DNS,
+ * certificat, connexion refusée, proxy…) au lieu d'un « injoignable » muet.
+ */
+export function describeNetworkError(err: unknown, url: string, timeoutMs: number): string {
+  const suffix = " Le jeu reste utilisable sans lui.";
+  const name = err instanceof Error ? err.name : "";
+  if (name === "TimeoutError" || name === "AbortError") {
+    return `Serveur central (${url}) : pas de réponse en ${Math.round(timeoutMs / 1000)} s.${suffix}`;
+  }
+  // Node (undici) met la cause réelle dans `err.cause.code` ; Chromium dans `net::ERR_…` du message.
+  const cause = (err as { cause?: { code?: unknown; message?: unknown } } | null)?.cause;
+  const code = typeof cause?.code === "string" ? cause.code : undefined;
+  const raw = typeof cause?.message === "string" ? cause.message : err instanceof Error ? err.message : String(err);
+  const chromium = /net::ERR_[A-Z_]+/.exec(raw)?.[0];
+  const detail = code ?? chromium ?? raw;
+  const hint =
+    code === "ENOTFOUND" || chromium === "net::ERR_NAME_NOT_RESOLVED"
+      ? " Le nom de l'adresse est introuvable (DNS)."
+      : code === "ECONNREFUSED" || chromium === "net::ERR_CONNECTION_REFUSED"
+        ? " Connexion refusée."
+        : /CERT|SSL|TLS|ERR_CERT/i.test(detail)
+          ? " Problème de certificat ou de chiffrement (antivirus, pare-feu ou proxy d'entreprise ?)."
+          : "";
+  return `Serveur central (${url}) injoignable : ${detail}.${hint}${suffix}`;
+}
+
 type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
 export interface CentralClientOptions {
   url: string;
   token?: string;
-  /** Délai maximal d'une requête (5 s par défaut). */
+  /** Délai maximal d'une requête (15 s par défaut : un Worker qui se réveille peut être lent). */
   timeoutMs?: number;
   fetch?: FetchFn;
 }
@@ -104,7 +131,7 @@ export class CentralClient {
   constructor(options: CentralClientOptions) {
     this.url = normalizeCentralUrl(options.url);
     this.token = options.token;
-    this.timeoutMs = options.timeoutMs ?? 5000;
+    this.timeoutMs = options.timeoutMs ?? 15_000;
     this.fetchFn = options.fetch ?? ((url, init) => fetch(url, init));
   }
 
@@ -162,8 +189,8 @@ export class CentralClient {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(timeoutMs),
       });
-    } catch {
-      throw new CentralError("Serveur central injoignable. Le jeu reste utilisable sans lui.", 0);
+    } catch (err) {
+      throw new CentralError(describeNetworkError(err, this.url, timeoutMs), 0);
     }
     if (res.status === 204) return undefined as T;
     let data: unknown = null;

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, net, shell } from "electron";
 import {
   archidektDeckId,
   CentralClient,
@@ -197,11 +197,14 @@ async function central<T>(run: () => Promise<T>): Promise<CentralResult<T>> {
     return { ok: false, error: err instanceof Error ? err.message : String(err), status: 0 };
   }
 }
-const centralClient = (conn: CentralConnection) => new CentralClient({ url: conn.url, token: conn.token });
+// `net.fetch` (pile réseau de Chromium) suit le proxy et les certificats de Windows ; le `fetch` de Node, non.
+const centralFetch = (url: string, init: RequestInit) => net.fetch(url, init);
+const centralClient = (conn: CentralConnection) =>
+  new CentralClient({ url: conn.url, token: conn.token, fetch: centralFetch });
 
 ipcMain.handle("central:join", (_e, url: string, code: string, name: string) =>
   central(async () => {
-    const client = new CentralClient({ url });
+    const client = new CentralClient({ url, fetch: centralFetch });
     return { ...(await client.join(code, name)), url: client.url };
   }),
 );
