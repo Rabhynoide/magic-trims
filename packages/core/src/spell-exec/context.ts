@@ -217,8 +217,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     if (replaceDestruction(g, c)) return false;
     const name = cardName(g, c);
-    moveCardTo(g, c.instanceId, "graveyard", "top");
+    // Le journal dit la destruction avant ses suites (aura qui tombe, capacités « dies ») : c'est l'ordre réel.
     log(g, null, `${name} est détruit(e).`);
+    moveCardTo(g, c.instanceId, "graveyard", "top");
     return true;
   };
   const allMatching = (filter: Parameters<typeof matchesPermanent>[2]) =>

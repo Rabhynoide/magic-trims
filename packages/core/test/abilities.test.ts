@@ -233,9 +233,9 @@ describe("Effets statiques", () => {
     [g] = put(g, "p1", real("Bontu's Monument"));
     [g, knight] = inHand(g, "p1", real("Knight of Dusk's Shadow"), 2);
     g = mana(g, "p1", "B");
-    // {1}{B} moins 2 : il ne reste que {B}.
+    // {1}{B} moins 2 (seul le {1} générique est retiré) : il ne reste que {B}.
     g = act(g, "p1", { type: "castSpell", cardId: knight });
-    expect(g.log.some((l) => /réduction de \{2\}/.test(l.message))).toBe(true);
+    expect(g.log.some((l) => /réduction de \{1\}/.test(l.message))).toBe(true);
     g = resolveAll(g);
     expect(g.cards[knight]!.zone).toBe("battlefield");
     expect(g.players.p2!.life).toBe(39);

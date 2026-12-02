@@ -6,6 +6,9 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+### Journal de partie
+- **Journal plus fidèle** : plus de fausse « réduction » quand le coût n'a pas de générique, « détruit(e) » dit avant la chute de l'aura attachée, « Tour 1 » affiché au début de la partie, et un commandant lancé précise « depuis la zone de commandement ».
+
 ### Interface
 - **Menus déroulants à la place des saisies libres** : type de créature à choisir en jouant une carte (liste officielle 205.3m, avec filtre), couleur, type de carte, choix « au choix » de la carte, type de marqueur sur une carte ou sur un joueur, bonus de force/endurance. Plus aucune valeur invalide possible ; « C’tan » et « Shi’ar » sont désormais acceptés comme types.
 
