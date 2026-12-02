@@ -1768,7 +1768,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       result.activated.push({ ...activated, text: line });
       continue;
     }
-    const stat = parseStaticLine(tilde);
+    let stat = parseStaticLine(tilde);
+    // Une capacité donnée entre guillemets doit être lue, et ne pas nommer la source (« ~ » y désigne le permanent qui la reçoit) ;
+    // sinon, la lecture d'avant (sans les guillemets) reste.
+    if (stat && "grantText" in stat && stat.grantText && !grantedTextsRead(stat.grantText, line, cardName)) stat = parseStaticLine(tilde, { noQuoted: true });
     if (stat) result.statics.push(stat);
   }
   for (const t of result.triggers) {
@@ -1788,6 +1791,24 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   }
   cache.set(key, result);
   return result;
+}
+
+/**
+ * Les capacités données entre guillemets (« Enchanted creature has "{T}: Draw a card." ») : chacune est une capacité
+ * déclenchée ou activée que le moteur lit entièrement. Le nom de la source entre guillemets (Archery Training :
+ * « … arrow counters on Archery Training ») ne peut pas se lire depuis le permanent qui reçoit la capacité : refusé.
+ */
+function grantedTextsRead(texts: string[], line: string, cardName: string): boolean {
+  const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!].filter((n) => n.length > 2);
+  if ([...line.matchAll(/"([^"]+)"/g)].some((q) => names.some((n) => q[1]!.includes(n)))) return false;
+  return texts.every((text) => {
+    // Les capacités de mana « {T}: Add … » et les mots-clés gagnés ne passent pas par ici (autres lectures).
+    if (/ward/i.test(text) && !/^(?:When|Whenever|At) /i.test(text) && !/:/.test(text)) return true;
+    const sub = parsePermanentAbilities(text, "~");
+    if (sub.unknown.length > 0 || sub.statics.length > 0 || sub.triggers.length + sub.activated.length !== 1) return false;
+    if (sub.triggers.some((t) => t.effects.unknown.length > 0)) return false;
+    return sub.activated.every((a) => a.effects.unknown.length === 0 && (a.effects.effects.length > 0 || !!a.effects.modes));
+  });
 }
 
 /** Dernier chapitre d'une saga (0 si ce n'en est pas une). */
