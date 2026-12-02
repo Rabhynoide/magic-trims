@@ -309,22 +309,26 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "bite": {
+      // La cible `b` peut être une créature, un planeswalker, une bataille ou un joueur (Flesh // Blood : « any target »).
       const a = legal[effect.a] ? card(effect.a) : undefined;
-      const b = legal[effect.b] ? card(effect.b) : undefined;
-      if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
-      const power = Math.max(0, creatureStats(g, a).power);
-      log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (${power}) à ${cardName(g, b)}.`);
-      let toCreature = power;
+      if (!a || a.zone !== "battlefield" || !isCreature(g, a) || !legal[effect.b]) break;
+      const bt = targets[effect.b]!;
+      const b = bt.kind === "card" ? g.cards[bt.id] : undefined;
+      if (bt.kind === "card" && (!b || b.zone !== "battlefield")) break;
+      if (bt.kind === "player" && g.players[bt.id]?.hasConceded) break;
+      const power = Math.max(0, creatureStats(g, a).power) * (effect.times ?? 1);
+      const victimName = b ? cardName(g, b) : g.players[bt.id]!.name;
+      log(g, null, `${cardName(g, a)} inflige des blessures égales à ${effect.times === 2 ? "deux fois " : effect.times === 3 ? "trois fois " : ""}sa force (${power}) à ${victimName}.`);
+      let toVictim = power;
       let excess = 0;
       // Ram Through : avec le piétinement, seules les blessures létales vont à la créature, le surplus à son contrôleur (120.4a).
-      if (effect.trampleExcess && hasKeyword(g, a, "Trample") && power > 0) {
+      if (b && isCreature(g, b) && effect.trampleExcess && hasKeyword(g, a, "Trample") && power > 0) {
         const lethal = hasKeyword(g, a, "Deathtouch") ? (b.deathtouched ? 0 : 1) : Math.max(0, creatureStats(g, b).toughness - (b.damage ?? 0));
-        toCreature = Math.min(power, lethal);
-        excess = power - toCreature;
+        toVictim = Math.min(power, lethal);
+        excess = power - toVictim;
       }
-      const controller = b.controllerId;
-      let dealtTotal = creatureDamage(g, a, { kind: "card", id: b.instanceId }, toCreature);
-      if (excess > 0 && !g.players[controller]?.hasConceded) dealtTotal += creatureDamage(g, a, { kind: "player", id: controller }, excess);
+      let dealtTotal = creatureDamage(g, a, bt, toVictim);
+      if (b && excess > 0 && !g.players[b.controllerId]?.hasConceded) dealtTotal += creatureDamage(g, a, { kind: "player", id: b.controllerId }, excess);
       lifelinkGain(g, a, dealtTotal);
       break;
     }

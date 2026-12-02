@@ -1945,19 +1945,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "randomSacrificeLoop", player: target({ label: "adversaire", player: true, opponent: true }) });
       followUps.push(/^if a nonland permanent is sacrificed this way, repeat this process$/i);
     } else if (
-      (m = /^(target creature you control|it) deals damage equal to its power to target (creature .+)$/i.exec(s)) &&
-      parsePermanentFilter(m[2]!) &&
+      (m = /^(target (.+? you control)|it) deals damage equal to (twice |three times )?its power to (another )?(target .+|any target)$/i.exec(s)) &&
+      (m[1]!.toLowerCase() === "it" || parsePermanentFilter(m[2]!)) &&
+      damageTarget(m[5]!) &&
       (m[1]!.toLowerCase() !== "it" || lastFightable() >= 0)
     ) {
       // Rabid Bite, Nature's Way, Ram Through : la créature inflige des blessures égales à sa force, sans riposte.
-      const fb = parsePermanentFilter(m[2]!)!;
+      // Flesh // Blood (« any target »), Punishing Punch (« twice its power »), Fall of the Hammer (« another target creature »).
+      const bSpec = damageTarget(m[5]!)!;
       let a: number;
       if (m[1]!.toLowerCase() === "it") a = lastFightable();
       else {
-        const fa = parsePermanentFilter("creature you control")!;
-        a = target({ label: permanentLabel(fa), permanent: fa });
+        const fa = parsePermanentFilter(m[2]!)!;
+        a = target({ label: permanentLabel(fa), permanent: fa, ...(m[4] ? { distinct: true } : {}) });
       }
-      result.effects.push({ type: "bite", a, b: target({ label: permanentLabel(fb), permanent: fb }) });
+      const times = m[3] ? (/twice/i.test(m[3]) ? 2 : 3) : undefined;
+      result.effects.push({ type: "bite", a, b: target({ ...bSpec, ...(m[4] ? { distinct: true } : {}) }), ...(times ? { times } : {}) });
     } else if (/^if the creature you control has trample, excess damage is dealt to that creature's controller instead$/i.test(s) && result.effects.at(-1)?.type === "bite") {
       (result.effects.at(-1) as Extract<Effect, { type: "bite" }>).trampleExcess = true;
     } else if ((m = /^target (creature you control) fights (up to one )?target (creature .+)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {

@@ -973,7 +973,7 @@ type EffectBase =
    * Rabid Bite : « Target creature you control deals damage equal to its power to target creature you don't control. »
    * (pas de riposte, contrairement à `fight`). `trampleExcess` (Ram Through) : si `a` a le piétinement, le surplus va au contrôleur de `b`.
    */
-  | { type: "bite"; a: number; b: number; trampleExcess?: boolean }
+  | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number }
   /** Tangle Angler : « Target creature blocks ~ this turn if able » (règle 509.1c). */
   | { type: "forceBlock"; target: number }
   /**
