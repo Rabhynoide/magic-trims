@@ -1952,7 +1952,7 @@ function insertAt(list: CardInstanceId[], id: CardInstanceId, zone: Zone, positi
  * Retourne la carte déplacée (son identifiant peut avoir changé).
  */
 /** Le marqueur de finalité (Shuri's Fabricator). */
-export const FINALITY = "finalité";
+export const FINALITY = "finality";
 
 /** Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis. */
 export function discardCard(g: GameState, cardId: CardInstanceId): void {

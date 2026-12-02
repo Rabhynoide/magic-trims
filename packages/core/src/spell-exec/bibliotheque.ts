@@ -2,6 +2,8 @@ import { addContinuousEffect } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
+import { isLegalTarget } from "../effects-match.js";
+import { type TargetSpec, graveyardLabel } from "../effects-types.js";
 import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, grantKeywords, keepKey, log, moveCardTo, noncreatureSpellTypes, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasCreatureType, searchHijacker } from "../statics.js";
@@ -355,7 +357,12 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         moveCardTo(g, c.instanceId, "hand", "top");
         log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
       } else {
-        const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
+        const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: effect.yourControl || c.ownerId === caster.id ? caster.id : c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
+        if (effect.counters && entered.zone === "battlefield") addCounters(g, entered, effect.counters.kind, effect.counters.n);
+        if (effect.attacking && entered.zone === "battlefield" && g.combat) {
+          const defender = attackDefender(g, undefined, entered.controllerId);
+          if (defender) g.combat.attackers[entered.instanceId] = defender;
+        }
         if (effect.finality) setCounter(entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
         if (effect.extraCounter && entered.zone === "battlefield" && hasCreatureType(g, entered, effect.extraCounter.subtype)) addCounters(g, entered, effect.extraCounter.kind, 1);
         if (entered.zone === "battlefield") {
@@ -365,6 +372,26 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         }
         log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}${effect.finality ? " avec un marqueur de finalité" : ""}.`);
       }
+      break;
+    }
+    case "graveyardAll": {
+      // « Return all … cards from your graveyard (from all graveyards) to … » : aucune cible, aucun choix.
+      const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
+      const movers = (effect.filter.whose === "you" ? [caster] : g.turnOrder.map((id) => g.players[id]!))
+        .flatMap((p) => p.zones.graveyard.map((id) => g.cards[id]!))
+        .filter((c) => c.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId));
+      for (const c of movers) {
+        const name = cardName(g, c);
+        if (effect.to === "hand") {
+          moveCardTo(g, c.instanceId, "hand", "top");
+          log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
+          continue;
+        }
+        const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: effect.yourControl || c.ownerId === caster.id ? caster.id : c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
+        if (entered.zone === "battlefield") c_noteObject(entered.instanceId);
+        log(g, null, `${name} arrive sur le champ de bataille depuis le cimetière.`);
+      }
+      if (movers.length === 0) log(g, null, "Aucune carte ne revient du cimetière.");
       break;
     }
     case "keepOnePerPlayer": {
