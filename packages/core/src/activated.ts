@@ -8,6 +8,7 @@
  * capacité de mana (« Add … ») se résout tout de suite, sans la pile.
  */
 import { NUMBER_WORDS } from "./text.js";
+import { parseStaticCondition, type StaticCondition } from "./statics.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
 
 export interface ActivationCost {
@@ -114,6 +115,8 @@ export interface ActivatedAbility {
   ifAttached?: boolean;
   /** « Activate only if you control three or more artifacts. » (Inventors' Fair, Spire of Industry) */
   ifControls?: { filter: PermanentFilter; atLeast: number };
+  /** « Activate only if there are four or more card types among cards in your graveyard » (Balustrade Wurm), « if you have no cards in hand » (Ragamuffyn) : toute condition lue par `parseStaticCondition`, vérifiée à l'activation (602.5b). */
+  activateIf?: StaticCondition;
 }
 
 /** Lit un coût (« {2}, {T}, Sacrifice ~ », « Pay 1 life », « −2 ») ; `null` s'il n'est pas compris. */
@@ -163,10 +166,11 @@ export function parseActivationCost(text: string): ActivationCost | null {
       cost.exileSelf = true;
       cost.fromHand = true;
     }
-    else if ((m = /^exile (a|an|one|two|three|four|five|\d+) (legendary )?((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery) )?cards? from your graveyard$/i.exec(part))) {
-      const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
-      const count = words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
-      const filter: GraveyardFilter = { types: m[3] ? [m[3].trim().toLowerCase()] : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
+    // « Exile two legendary cards from your graveyard » (Kethis), « Exile another creature card from your graveyard » (Gallia), « Exile an instant or sorcery card … » (Postmortem Professor), « Exile seven other cards … » (Bone Dragon) : la source n'est jamais choisie.
+    else if ((m = /^exile (?:(a|an|one|two|three|four|five|six|seven|eight|\d+) (?:other )?|another )(legendary )?((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?: or (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))* )?cards? from your graveyard$/i.exec(part))) {
+      const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+      const count = m[1] ? (words[m[1].toLowerCase()] ?? parseInt(m[1], 10)) : 1;
+      const filter: GraveyardFilter = { types: m[3] ? m[3].trim().toLowerCase().split(" or ") : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
     }
     else if ((m = /^remove (a|an|one|two|three|four|\d+) ([\w+/-]+) counters? from ~$/i.exec(part))) {
@@ -195,9 +199,9 @@ export function parseActivationCost(text: string): ActivationCost | null {
       const filter = parsePermanentFilterText(m[1]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
-    } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten) (.+)s$/i.exec(part))) {
-      // Metalwork Colossus : « Sacrifice two artifacts ».
-      const filter = parsePermanentFilterText(m[2]!);
+    } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten) (.+)$/i.exec(part))) {
+      // Metalwork Colossus : « Sacrifice two artifacts » ; Eldrazi Ravager : « Sacrifice two Eldrazi » (pluriel invariable) ; Falkenrath Forebear : « Sacrifice two Blood tokens ».
+      const filter = parsePermanentFilterText(m[2]!.replace(/s$/, "")) ?? parsePermanentFilterText(m[2]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
       cost.sacrificeCount = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1]!.toLowerCase()]!;
@@ -467,11 +471,28 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     notInCombat = true;
     body = body.replace(/\s*You can't activate this ability during combat\.?$/i, "");
   }
+  // « Activate only if <condition> [and only as a sorcery / once each turn] », « Activate only as a sorcery / during your turn and only if <condition> » : la condition est lue par `parseStaticCondition` (dernier recours, après les restrictions connues).
+  let activateIf: StaticCondition | undefined;
+  {
+    const gen = /\s*Activate only (?:(as a sorcery|during your turn|during your upkeep) and only )?if (.+?)(?: and only (as a sorcery|during your turn|once each turn))?\.?$/i.exec(body);
+    const cond = gen ? parseStaticCondition(gen[2]!) : null;
+    if (gen && cond) {
+      activateIf = cond;
+      for (const w of [gen[1], gen[3]]) {
+        if (!w) continue;
+        if (/sorcery/i.test(w)) sorcery = true;
+        else if (/your turn/i.test(w)) ownTurn = true;
+        else if (/upkeep/i.test(w)) onlyUpkeep = true;
+        else if (/once/i.test(w)) oncePerTurn = true;
+      }
+      body = body.slice(0, gen.index);
+    }
+  }
   const effects = parseSpellEffects(body, "~");
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf" || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && effects.targets.length === 0;
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}) };
 }
 
 /**

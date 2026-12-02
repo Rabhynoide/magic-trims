@@ -27,6 +27,13 @@ function toGraveyard(g: GameState, playerId: string, card: CardData, n = 0): [Ga
   g = act(g, playerId, { type: "moveCard", cardId: id, to: "graveyard" });
   return [g, id];
 }
+function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+  let id: string;
+  [g, id] = inHand(g, playerId, card, n);
+  g = act(g, playerId, { type: "moveCard", cardId: id, to: "battlefield", force: true });
+  delete g.cards[id]!.summoningSick;
+  return [g, id];
+}
 function mana(g: GameState, playerId: string, pool: string): GameState {
   for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
   return g;
@@ -169,4 +176,42 @@ describe("cimetière : seuil", () => {
   it("Deep-Sea Terror : ne peut attaquer qu'avec sept cartes au cimetière", () => {
     expect(cardSupport(ARCHIVE("Deep-Sea Terror", "Creature — Serpent", "This creature can't attack unless there are seven or more cards in your graveyard.")).level).toBe("full");
   });
+});
+
+describe("« Activate only if … » : condition d'activation lue et vérifiée", () => {
+  const text = "{B}: This creature gets +1/+1 until end of turn. Activate only if there are three or more cards in your graveyard.";
+  it("la phrase est lue et la capacité garde sa condition", () => {
+    expect(cardSupport(ARCHIVE("Nomad Test", "Creature — Human", text)).level).toBe("full");
+  });
+  it("refusée avec deux cartes au cimetière, permise avec trois", () => {
+    let g = toMain(newTestGame(2));
+    let c: string;
+    [g, c] = put(g, "p1", fakeCard("Nomad Test", { typeLine: "Creature — Human", power: "1", toughness: "1", oracleText: text }), 0);
+    for (let i = 0; i < 2; i++) [g] = toGraveyard(g, "p1", bear(`Ours ${i}`), 0);
+    g = mana(g, "p1", "BB");
+    const refused = applyAction(g, { actorId: "p1", action: { type: "activateAbility", cardId: c, index: 0, targets: [] } });
+    expect(refused.ok).toBe(false);
+    [g] = toGraveyard(g, "p1", bear("Ours trois"), 0);
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: c, index: 0, targets: [] }));
+    expect(g.players.p1!.zones.graveyard.length).toBe(3);
+  });
+  it("Delirium : « and only as a sorcery » est aussi lu", () => {
+    const c = ARCHIVE("Balustrade Wurm", "Creature — Wurm", "Delirium — {2}{G}{G}: Return this card from your graveyard to the battlefield with a finality counter on it. Activate only if there are four or more card types among cards in your graveyard and only as a sorcery.");
+    expect(cardSupport(c).unknown).toEqual([]);
+  });
+});
+
+describe("se renvoyer depuis le cimetière : coûts lus", () => {
+  const cases: [string, string][] = [
+    ["Eldrazi Ravager", "Sacrifice two Eldrazi: Return this card from your graveyard to your hand."],
+    ["Gallia, Tragic Host", "{4}{B}, Exile another creature card from your graveyard: Return this card from your graveyard to the battlefield tapped with a +1/+1 counter on her."],
+    ["Postmortem Professor", "{1}{B}, Exile an instant or sorcery card from your graveyard: Return this card from your graveyard to the battlefield."],
+    ["Bone Dragon", "{3}{B}{B}, Exile seven other cards from your graveyard: Return this card from your graveyard to the battlefield tapped."],
+    ["Despoiler of Souls", "{B}{B}, Exile two other creature cards from your graveyard: Return this card from your graveyard to the battlefield."],
+  ];
+  for (const [name, text] of cases) {
+    it(`${name} : coût et effet lus`, () => {
+      expect(cardSupport(ARCHIVE(name, "Creature — Test", text)).unknown).toEqual([]);
+    });
+  }
 });
