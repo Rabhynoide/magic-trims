@@ -126,6 +126,9 @@ export const MUST_BE_BLOCKED = "must be blocked if able";
 export const BLOCKS_EACH_COMBAT = "blocks each combat if able";
 /** Obligation d'attaque (508.1d) : « ~ attacks each combat if able ». */
 export const ATTACKS_EACH_COMBAT = "attacks each combat if able";
+/** Restrictions (508.1c, 509.1b) données par une aura ou un effet : « Enchanted creature can't attack or block », « Target creature can't block this turn ». */
+export const CANT_ATTACK = "can't attack";
+export const CANT_BLOCK = "can't block";
 
 /**
  * Mots-clés définis entièrement par leur texte de rappel (702) : la ligne est remplacée par ce texte, lu comme le reste
