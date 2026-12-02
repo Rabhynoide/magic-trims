@@ -204,6 +204,23 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     const spec = /^targets$/i.test(rest) ? damageTarget("any target") : damageTarget(rest.replace(/^target (.+?)s?$/i, "target $1"));
     return spec ? { spec, count } : null;
   };
+  // « divided as you choose among any number of target creatures » (X ou N blessures), « among one, two, or three targets » (N = le maximum de cibles).
+  const dividedTargets = (total: Amount, what: string): { spec: TargetSpec; slots: number; anyNumber: boolean } | null => {
+    const plural = (t: string) => t.replace(/\b(creature|planeswalker|player|artifact|enchantment|permanent|battle|opponent)s\b/g, "$1");
+    const spec = (rest: string) => (/^targets$/i.test(rest) ? damageTarget("any target") : /^target /i.test(rest) ? damageTarget(plural(rest).replace(/ and\/or /g, " or ")) : null);
+    let m: RegExpExecArray | null;
+    if ((m = /^any number of (targets|target .+)$/i.exec(what))) {
+      const sp = spec(m[1]!);
+      return sp ? { spec: sp, slots: 1, anyNumber: true } : null;
+    }
+    if ((m = new RegExp(`^(?:${NUM}, )*${NUM},? or ${NUM} (targets|target .+)$`, "i").exec(what))) {
+      const words = what.split(/ (?:targets|target )/i)[0]!.split(/,? or |, /);
+      const max = amount(words.at(-1)!);
+      const sp = spec(m.at(-1)!);
+      return sp && typeof max === "number" && max === total && max >= 2 && max <= 5 ? { spec: sp, slots: max, anyNumber: false } : null;
+    }
+    return null;
+  };
   // Texte de rappel entre parenthèses, nom de la carte remplacé par « ~ ».
   // Nom complet, faces d'une carte double, et nom court d'un légendaire (« Vito » pour « Vito, Thorn of the Dusk Rose »).
   // « When you cast this spell, … » (Ancestral Communion) : une capacité déclenchée du sort, lue par triggers.ts.
@@ -2100,6 +2117,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact|player or planeswalker)'s controller$`, "i").exec(s)) && result.targets.length > 0 && (result.targets.at(-1)!.permanent || result.targets.at(-1)!.spell)) {
       // Melt Terrain, Ionize : « ~ deals 2 damage to that land's controller. » (la dernière cible lue).
       result.effects.push({ type: "damageControllerOf", target: result.targets.length - 1, amount: amount(m[1]!) });
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage divided as you choose among (.+)$`, "i").exec(s)) && dividedTargets(amount(m[1]!), m[2]!)) {
+      // Fire Covenant, Electrolyze, Arc Lightning : blessures réparties (601.2d), un emplacement de cible par blessure.
+      const d = dividedTargets(amount(m[1]!), m[2]!)!;
+      const from = result.targets.length;
+      for (let i = 0; i < d.slots; i++) target(d.anyNumber ? { ...d.spec, anyNumber: true, repeatable: true } : d.spec);
+      result.effects.push({ type: "damageDivided", from, amount: amount(m[1]!) });
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each of (up to )?(${NUM}) (?:other )?(targets|target .+)$`, "i").exec(s)) && eachOfTargets(m[3]!, m[5]!)) {
       // Meteor Blast (sans X), Cast into the Fire : « ~ deals 2 damage to each of up to three target creatures. » : autant de cibles distinctes.
       const specs = eachOfTargets(m[3]!, m[5]!)!;

@@ -46,6 +46,8 @@ export interface TargetSpec {
   perOpponent?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
   anyNumber?: boolean;
+  /** Avec `anyNumber` : le même objet peut revenir (blessures réparties, Fire Covenant : chaque emplacement vaut 1 blessure, 601.2d). */
+  repeatable?: boolean;
   /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga). */
   eventPlayer?: boolean;
 }
@@ -57,7 +59,7 @@ export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlo
       ? Array.from({ length: Math.max(1, opponents) }, () => s)
       : s.anyNumber
         ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
-          Array.from({ length: Math.max(1, anySlots) }, () => ({ ...s, upTo: true, distinct: true }))
+          Array.from({ length: Math.max(1, anySlots) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
         : [s],
   );
 }
@@ -501,6 +503,11 @@ type EffectBase =
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount }
   /** Chandra's Outrage, Melt Terrain : « ~ deals 2 damage to that creature's controller » (le contrôleur de la cible `target`, même si elle a quitté le champ de bataille). */
+  /**
+   * Blessures réparties (601.2d) : Fire Covenant, Electrolyze : « ~ deals X damage divided as you choose among any number of target creatures ».
+   * Chaque emplacement de cible à partir de `from` vaut 1 blessure (le même objet peut revenir) ; au plus `amount` blessures sont infligées.
+   */
+  | { type: "damageDivided"; from: number; amount: Amount }
   | { type: "damageControllerOf"; target: number; amount: Amount }
   /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
   /**

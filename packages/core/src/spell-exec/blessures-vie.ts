@@ -71,6 +71,20 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (victim?.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
       } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
       break;
+    case "damageDivided": {
+      // Chaque emplacement valide vaut 1 blessure, dans la limite du total ; les emplacements d'un même objet s'additionnent (une seule blessure par objet, 120.2).
+      let left = amountOf(effect.amount);
+      const shares = new Map<string, { t: Target; n: number }>();
+      for (let i = effect.from; i < targets.length && left > 0; i++) {
+        if (!legal[i]) continue;
+        const t = targets[i]!;
+        const key = `${t.kind}:${t.id}`;
+        shares.set(key, { t, n: (shares.get(key)?.n ?? 0) + 1 });
+        left--;
+      }
+      for (const { t, n } of shares.values()) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
+      break;
+    }
     case "damageControllerOf": {
       const t = targets[effect.target];
       const victim = t?.kind === "card" ? g.cards[t.id]?.controllerId : t?.kind === "player" ? t.id : undefined;
