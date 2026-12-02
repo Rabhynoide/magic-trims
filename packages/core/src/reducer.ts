@@ -145,6 +145,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     }
     if (choosingHands && playersChoosingOpeningHand(draft).length === 0) {
       log(draft, null, "Tout le monde a gardé sa main : la partie commence.");
+      log(draft, null, `Tour ${draft.turn.number} : c'est à ${activeNames(draft)}.`);
     }
     // Le joueur qui devait choisir l'ordre a abandonné : la question n'a plus d'objet.
     if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
@@ -1290,14 +1291,18 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const paid = [payment.spent.length > 0 ? formatMana(payment.spent) : "rien", payment.life + lifeX > 0 ? `${payment.life + lifeX} PV` : ""]
       .filter(Boolean)
       .join(" et ");
+    // La réduction générique ne dépasse pas le générique du coût (601.2f) : rien à dire quand le coût n'en a pas.
+    const genericLeft = parseManaCost(payableCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : s.kind === "x" ? xValue : 0), 0) + tax;
+    const appliedReduction = Math.min(reduction, Math.max(0, genericLeft));
     const details = [
       x !== undefined ? `X = ${xValue}` : "",
       alternative ? (effects?.overload ? "surcharge" : "coût alternatif") : "",
       evokeCost ? "évocation" : "",
       kicks > 0 ? (kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
+      fromCommand ? "depuis la zone de commandement" : "",
       permission ? `${permission.reason}${permission.free ? ", sans payer son coût" : permission.foretell ? ` pour ${permission.foretell}` : ""}` : "",
       tax > 0 ? `taxe de commandant {${tax}}` : "",
-      reduction > 0 ? `réduction de {${reduction}}` : "",
+      appliedReduction > 0 ? `réduction de {${appliedReduction}}` : "",
       reduction < 0 ? `surcoût de {${-reduction}}` : "",
     ]
       .filter(Boolean)
