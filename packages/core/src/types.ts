@@ -795,6 +795,8 @@ export interface GameState {
   designationCardIds?: Record<string, CardInstanceId>;
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
+  /** Les créatures mortes ce tour (« for each creature that died this turn », Bone Devourer) : contrôleur et sous-types au moment de mourir. */
+  deathsThisTurn?: { turn: number; list: { controllerId: PlayerId; subtypes: string[] }[] };
   /**
    * Équipes. En chacun pour soi, chaque joueur est seul dans son équipe.
    * L'ordre des joueurs à l'intérieur d'une équipe suit l'ordre du tour.

@@ -394,7 +394,9 @@ export type CountSpec =
    */
   | { kind: "attached"; subtypes: string[] }
   /** Adversaires qui ont perdu des PV ce tour, ou à qui des blessures ont été infligées ce tour. */
-  | { kind: "opponentsHurt"; how: "lostLife" | "dealtDamage" };
+  | { kind: "opponentsHurt"; how: "lostLife" | "dealtDamage" }
+  /** « creature that died this turn », « … under your control this turn », « Zubera that died this turn ». */
+  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string };
 
 /**
  * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
@@ -571,6 +573,10 @@ export function parseCount(text: string): CountSpec | null {
   if (/^cards? you've drawn this turn$/i.test(t)) return { kind: "drawnThisTurn" };
   if ((m = /^(Auras?|Equipment)(?: and (Auras?|Equipment))? attached to (?:it|~)$/.exec(t))) {
     return { kind: "attached", subtypes: [m[1]!, m[2]].filter((s): s is string => !!s).map((s) => s.replace(/s$/, "")) };
+  }
+  if ((m = /^(creatures?|[A-Z][a-z]+) that died (?:under (your|your opponents') control )?this turn$/.exec(t))) {
+    const sub = /^creatures?$/.test(m[1]!) ? undefined : m[1]!.replace(/s$/, "");
+    return { kind: "diedThisTurn", ...(m[2] ? { whose: m[2] === "your" ? "you" : "opponents" } : {}), ...(sub ? { subtype: sub } : {}) };
   }
   if ((m = /^opponents? who (lost life|(?:was|were) dealt damage) this turn$/i.exec(t))) return { kind: "opponentsHurt", how: /^lost/i.test(m[1]!) ? "lostLife" : "dealtDamage" };
   if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
@@ -1455,6 +1461,12 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         .filter((id) => id !== me.id && !areTeammates(g, id, me.id))
         .map((id) => g.players[id]!)
         .filter((p) => (spec.how === "lostLife" ? p.lifeEvents?.turn === g.turn.number && p.lifeEvents.losses > 0 : p.damagedTurn === g.turn.number)).length;
+    case "diedThisTurn":
+      return (g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : []).filter(
+        (d) =>
+          (!spec.whose || (spec.whose === "you" ? d.controllerId === me.id : d.controllerId !== me.id && !areTeammates(g, d.controllerId, me.id))) &&
+          (!spec.subtype || d.subtypes.includes(spec.subtype)),
+      ).length;
     case "graveyardTypes": {
       const types = new Set<string>();
       for (const id of me.zones.graveyard) {

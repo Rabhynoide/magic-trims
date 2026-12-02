@@ -50,6 +50,12 @@ const CARDS: Record<string, OracleCard> = {
     oracleText: "This spell costs {1} less to cast for each 1 life you gained this turn.\nFirst strike, lifelink\nPay 5 life: Put three +1/+1 counters on Licia. Activate only during your turn and only once each turn.",
   },
   "Inspired Fire": { typeLine: "Instant", manaCost: "{3}{R}", oracleText: "This spell costs {1} less to cast for each card you've drawn this turn.\nInspired Fire deals 4 damage to target creature." },
+  "Floating-Dream Zubera": { typeLine: "Creature — Zubera Spirit", manaCost: "{1}{U}", power: "1", toughness: "2", oracleText: "When this creature dies, draw a card for each Zubera that died this turn." },
+  "Body Count": {
+    typeLine: "Instant",
+    manaCost: "{2}{B}",
+    oracleText: "Spectacle {B} (You may cast this spell for its spectacle cost rather than its mana cost if an opponent lost life this turn.)\nDraw a card for each creature that died under your control this turn.",
+  },
   "Awakened Amalgam": { typeLine: "Artifact Creature — Golem", manaCost: "{4}", power: "*", toughness: "*", oracleText: "Awakened Amalgam's power and toughness are each equal to the number of differently named lands you control." },
 };
 
@@ -72,6 +78,8 @@ describe("Décomptes partagés : lecture", () => {
     expect(parseCount("your devotion to black and red")).toEqual({ kind: "devotion", colors: ["B", "R"] });
     expect(parseCount("Aura and Equipment attached to it")).toEqual({ kind: "attached", subtypes: ["Aura", "Equipment"] });
     expect(parseCount("opponent who lost life this turn")).toEqual({ kind: "opponentsHurt", how: "lostLife" });
+    expect(parseCount("creature that died under your control this turn")).toEqual({ kind: "diedThisTurn", whose: "you" });
+    expect(parseCount("Zubera that died this turn")).toEqual({ kind: "diedThisTurn", subtype: "Zubera" });
   });
 });
 
@@ -104,5 +112,21 @@ describe("Décomptes partagés : en jeu", () => {
     s.g.cards[gauntlets]!.attachedTo = bear;
     s.g.cards[sword]!.attachedTo = bear;
     expect(creatureStats(s.g, s.g.cards[bear]!)).toMatchObject({ power: 4, toughness: 2 });
+  });
+
+  it("Body Count : une carte par créature morte sous votre contrôle ce tour", () => {
+    const s = setup();
+    const a = s.put("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2" });
+    const b = s.put("Zubera", { typeLine: "Creature — Zubera Spirit", power: "1", toughness: "2" });
+    s.g = act(s.g, "p1", { type: "moveCard", cardId: a, to: "graveyard", force: true });
+    s.g = act(s.g, "p1", { type: "moveCard", cardId: b, to: "graveyard", force: true });
+    expect(s.g.deathsThisTurn?.list.map((d) => d.subtypes)).toEqual([["Bear"], ["Zubera", "Spirit"]]);
+    const spell = s.g.players.p1!.zones.hand[0]!;
+    s.g = act(s.g, "p1", { type: "nextStep", to: "main1" });
+    s.g.cardData[s.g.cards[spell]!.cardId] = { ...real("Body Count"), manaCost: "{0}", id: s.g.cards[spell]!.cardId };
+    const hand = s.g.players.p1!.zones.hand.length;
+    s.g = act(s.g, "p1", { type: "castSpell", cardId: spell } as GameAction);
+    for (let i = 0; i < 20 && s.g.cards[spell]!.zone === "stack"; i++) s.g = act(s.g, s.g.priority!.playerId, { type: "passPriority" });
+    expect(s.g.players.p1!.zones.hand.length).toBe(hand - 1 + 2);
   });
 });

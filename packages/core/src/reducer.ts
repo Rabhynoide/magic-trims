@@ -2129,6 +2129,8 @@ export function moveCardTo(
           stats: creatureStats(g, card),
         } as const)
       : null;
+  // Sous-types de la créature qui meurt (dernière information connue) : « Zubera that died this turn ».
+  const diedSubtypes = dies ? (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean) : [];
   // Dernière information connue d'une créature qui quitte le champ de bataille (Captain Marvel : « gain life equal to its power »).
   const leavingStats = from === "battlefield" && !card.faceDown && isCreature(g, card) ? creatureStats(g, card) : undefined;
   const splitting = from === "battlefield" && to !== "battlefield" && to !== "phasedOut" && card.merged ? card.merged.length : 0;
@@ -2301,7 +2303,7 @@ export function moveCardTo(
     }
     if (card.isToken) {
       if (dies) {
-        g.creatureDiedTurn = g.turn.number;
+        noteDeath(g, dies.controllerId, diedSubtypes);
         emit(g, dies);
       }
       delete g.cards[card.instanceId];
@@ -2400,7 +2402,7 @@ export function moveCardTo(
     emit(g, { type: "leftGraveyard", playerId: card.ownerId, cardId: id, typeLine: data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "" });
   }
   if (dies) {
-    g.creatureDiedTurn = g.turn.number;
+    noteDeath(g, dies.controllerId, diedSubtypes);
     emit(g, dies);
   }
   if (to === "battlefield" && from !== "battlefield") {
@@ -8379,4 +8381,11 @@ function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x:
     count: (filter) => mine().filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, controller.id)).length,
     quantity: (q) => ("sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest])) : 0),
   });
+}
+
+/** Une créature meurt : le tour de la dernière mort (« if a creature died this turn ») et la liste des morts de ce tour. */
+function noteDeath(g: GameState, controllerId: PlayerId, subtypes: string[]): void {
+  g.creatureDiedTurn = g.turn.number;
+  const list = g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : [];
+  g.deathsThisTurn = { turn: g.turn.number, list: [...list, { controllerId, subtypes }] };
 }
