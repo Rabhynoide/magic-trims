@@ -86,6 +86,8 @@ export interface ActivatedAbility {
   sorcery: boolean;
   /** Une fois par tour (« Activate only once each turn », loyauté). */
   oncePerTurn: boolean;
+  /** « Activate no more than twice each turn. » (Pit Imp) : nombre maximal d'activations par tour. */
+  maxPerTurn?: number;
   /** Capacité de mana : elle n'utilise pas la pile. */
   mana: boolean;
   /** Équiper. */
@@ -405,6 +407,13 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     oncePerTurn = true;
     body = body.replace(/\s*Activate only during your turn and only once each turn\.?$/i, "");
   }
+  let maxPerTurn: number | undefined;
+  const limit = /\s*Activate no more than (once|twice|(\w+) times) each turn\.?$/i.exec(body);
+  if (limit) {
+    maxPerTurn = /^once$/i.test(limit[1]!) ? 1 : /^twice$/i.test(limit[1]!) ? 2 : NUMBER_WORDS[limit[2]!.toLowerCase()];
+    if (maxPerTurn === undefined) return null;
+    body = body.replace(limit[0], "");
+  }
   if (/\s*Activate only once each turn\.?$/i.test(body)) {
     oncePerTurn = true;
     body = body.replace(/\s*Activate only once each turn\.?$/i, "");
@@ -462,7 +471,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf" || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && effects.targets.length === 0;
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}) };
 }
 
 /**

@@ -13,7 +13,7 @@ import { NUM, amount, parsePermanentFilter, permanentLabel, playerTarget } from 
 import { KEYWORD_HELP } from "./effects-support.js";
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
-import { ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, MUST_BE_BLOCKED, keywordList } from "./text.js";
+import { ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
 
 const PT = "([+-])(\\d+|X)\\/([+-])(\\d+|X)";
 
@@ -97,22 +97,36 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
     const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(duty[1]!) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(duty[1]!);
     s = `${duty[1]!} ${plural ? "each get" : "gets"} +0/+0 until end of turn and ${duty[2]!.toLowerCase()} this turn${/if able$/i.test(s) ? " if able" : ""}`;
   }
+  // « Target creature can't be regenerated this turn », « ~ can attack this turn as though it didn't have defender » : lus comme un bonus +0/+0.
+  if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) (can't be regenerated this turn|can attack this turn as though (?:it|they) didn't have defender)$/i, (_m, subj: string, what: string) => {
+    const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
+    return `${subj} ${plural ? "each get" : "gets"} +0/+0 until end of turn and ${/regenerated/i.test(what) ? "can't be regenerated this turn" : "can attack this turn as though it didn't have defender"}`;
+  });
+  // Perte de mots-clés (613.1f) : « Target creature loses flying until end of turn », « ~ loses defender and gains flying … »,
+  // « ~ gains flying and loses trample » : lus comme un bonus +0/+0 qui donne et retire des mots-clés (gagnés d'abord).
+  s = s.replace(/^(.+?) (?:gains?) ([a-z ,]+?) and (loses?) ([a-z ,]+?)( until end of turn| until your next turn)?$/i, (_m, subj: string, gain: string, verb: string, lose: string, dur: string | undefined) => `${subj} ${/^loses$/i.test(verb) ? "gets" : "get"} +0/+0 and gains ${gain} and loses ${lose}${dur ?? ""}`);
+  if (!/\bgets? [+-]|\+0\/\+0/i.test(s)) s = s.replace(/^(.+?) (loses?) ([a-z ,]+?)(?: and gains? ([a-z ,]+?))?( until end of turn| until your next turn)?$/i, (_m, subj: string, verb: string, lose: string, gain: string | undefined, dur: string | undefined) => `${subj} ${/^loses$/i.test(verb) ? "gets" : "get"} +0/+0${gain ? ` and gains ${gain}` : ""} and loses ${lose}${dur ?? ""}`);
   // « gains trample and gets +X/+X » : l'ordre habituel.
   s = s.replace(new RegExp(`^(.+?) (gains?) ([a-z ,]+?) and (gets?) (${PT.replace(/\(/g, "(?:")})`, "i"), "$1 $4 $5 and $2 $3");
   const m = new RegExp(
-    `^(.+?) (?:each )?(gets?) ${PT}(?: and gains? ([a-z ,]+?))?( until end of turn| until your next turn)?( and can't be blocked this turn| and must be blocked this turn if able| and can't attack this turn| and can't block this turn| and can't attack or block this turn| and attacks this turn if able)?(?: for each (.+)|, where X is (.+))?$`,
+    `^(.+?) (?:each )?(gets?) ${PT}(?: and gains? ([a-z ,]+?))?(?: and loses? ([a-z ,]+?))?( until end of turn| until your next turn)?( and can't be blocked this turn| and can't be regenerated this turn| and can attack this turn as though it didn't have defender| and must be blocked this turn if able| and can't attack this turn| and can't block this turn| and can't attack or block this turn| and attacks this turn if able)?(?: for each (.+)|, where X is (.+))?$`,
     "i",
   ).exec(s);
   if (!m) return null;
-  const [, subject, verb, ps, pv, ts, tv, kwText, tail, extra, forEach, whereX] = m as unknown as string[];
+  const [, subject, verb, ps, pv, ts, tv, kwText, loseText, tail, extra, forEach, whereX] = m as unknown as string[];
   // Une seule durée, en tête ou en fin.
   if (!lead === !tail) return null;
   const nextTurn = /next turn/i.test(lead ?? tail ?? "");
   const keywords = readKeywords(kwText);
   if (!keywords) return null;
   const kws: string[] = keywords;
+  const lose = loseText ? readKeywords(loseText) : [];
+  if (!lose) return null;
+  const loseField = lose.length > 0 ? { lose } : {};
   if (extra) {
-    if (/attacks this turn/i.test(extra)) keywords.push(ATTACKS_EACH_COMBAT);
+    if (/regenerated/i.test(extra)) keywords.push(CANT_BE_REGENERATED);
+    else if (/as though/i.test(extra)) keywords.push(CAN_ATTACK_DESPITE_DEFENDER);
+    else if (/attacks this turn/i.test(extra)) keywords.push(ATTACKS_EACH_COMBAT);
     else if (/can't attack or block/i.test(extra)) keywords.push(CANT_ATTACK, CANT_BLOCK);
     else if (/can't attack/i.test(extra)) keywords.push(CANT_ATTACK);
     else if (/can't block this/i.test(extra)) keywords.push(CANT_BLOCK);
@@ -135,6 +149,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         power: b.power,
         toughness: b.toughness,
         keywords,
+        ...loseField,
         ...(b.x ? { x: b.x } : {}),
       },
     ];
@@ -162,6 +177,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         power: b.power,
         toughness: b.toughness,
         keywords,
+        ...loseField,
         ...(nextTurn ? { untilNextTurn: true } : {}),
         ...(b.x ? { x: b.x } : {}),
       },
@@ -189,6 +205,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         power: b.power,
         toughness: b.toughness,
         keywords,
+        ...loseField,
         ...(nextTurn ? { untilNextTurn: true } : {}),
         ...(b.x ? { x: b.x } : {}),
       });
@@ -253,6 +270,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         type: "grantAll",
         filter,
         keywords: kws,
+        ...loseField,
         power: b.x?.power ? xs : b.power,
         toughness: b.x?.toughness ? xs : b.toughness,
         ...(xFrom !== undefined ? { xFrom } : {}),

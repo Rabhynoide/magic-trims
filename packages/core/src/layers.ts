@@ -29,6 +29,8 @@ export interface CardState {
   colors: string[];
   /** Mots-clés gagnés (minuscules). Les capacités imprimées restent dans le texte de la carte. */
   keywords: string[];
+  /** Mots-clés perdus (minuscules), y compris imprimés : « loses flying » (couche 6). Absent = aucun. */
+  lost?: string[];
   /** Capacités déclenchées gagnées (texte). */
   abilities: string[];
   /** Les capacités imprimées sont perdues (couche 6, « loses all abilities »). */
@@ -183,7 +185,15 @@ const nestedCache = new Map<string, CardState>();
 
 type Eff = LayerEffect<CardState>;
 
-const addKeywords = (keywords: string[]) => (o: CardState): CardState => ({ ...o, keywords: [...o.keywords, ...lower(keywords)] });
+const addKeywords = (keywords: string[]) => (o: CardState): CardState => {
+  const add = lower(keywords);
+  // Un effet plus récent qui redonne un mot-clé perdu l'emporte (613.7).
+  return { ...o, keywords: [...o.keywords, ...add], ...(o.lost ? { lost: o.lost.filter((k) => !add.includes(k)) } : {}) };
+};
+const loseKeywords = (keywords: string[]) => (o: CardState): CardState => {
+  const gone = lower(keywords);
+  return { ...o, keywords: o.keywords.filter((k) => !gone.includes(k)), lost: [...(o.lost ?? []), ...gone] };
+};
 const addPt = (power: number, toughness: number) => (o: CardState): CardState => ({ ...o, power: o.power + power, toughness: o.toughness + toughness });
 const addCreature = (o: CardState): CardState => (o.types.includes("Creature") ? o : { ...o, types: [...o.types, "Creature"] });
 
@@ -408,6 +418,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
   for (const e of g.continuousEffects ?? []) {
     if (!e.affected.includes(self)) continue;
     if (e.mod.kind === "keywords") out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: addKeywords(e.mod.kind === "keywords" ? e.mod.keywords : []) });
+    else if (e.mod.kind === "loseKeywords") out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: loseKeywords(e.mod.keywords) });
     else if (e.mod.kind === "addSubtypes") {
       const add = e.mod.subtypes;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
