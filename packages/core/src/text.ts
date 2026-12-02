@@ -229,6 +229,6 @@ export function expandKeywordReminders(text: string): string {
  * Retire le préfixe quand ce qui suit est une capacité (déclencheur, statique ou effet), jamais « Revolt — » ni « Choose one — ».
  */
 export function stripAbilityWord(line: string): string {
-  const m = /^\s*(?!Revolt\b)[A-Z][a-z']+(?: [A-Za-z']+)* — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Whenever)\b|~ )/.exec(line);
+  const m = /^\s*(?!Revolt\b)[A-Z][a-z']+(?: [A-Za-z']+)*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Whenever)\b|~ )/.exec(line);
   return m ? line.slice(m[0].length) : line;
 }

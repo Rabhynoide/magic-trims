@@ -630,6 +630,10 @@ export function parseCount(text: string): CountSpec | null {
   if ((m = /^((?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?cards? in (your|all) graveyards?$/i.exec(t))) {
     return { kind: "graveyard", types: m[1] ? [m[1].trim().toLowerCase()] : [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all" };
   }
+  // Descend (Basking Capybara) : « four or more permanent cards in your graveyard » (carte de permanent : artefact, créature, enchantement, terrain, planeswalker ou bataille).
+  if ((m = /^permanent cards? in (your|all) graveyards?$/i.exec(t))) {
+    return { kind: "graveyard", types: ["artifact", "creature", "enchantment", "land", "planeswalker", "battle"], whose: m[1]!.toLowerCase() === "your" ? "you" : "all", anyOf: true };
+  }
   if ((m = /^colors? among (.+)$/i.exec(t))) {
     const f = parsePermanentSubject(m[1]!);
     return f ? { kind: "colors", filter: f } : null;
@@ -1091,12 +1095,14 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^skip your draw step$/i.test(l)) return { kind: "skipDraw" };
   if (/^creatures you control can't attack$/i.test(l)) return { kind: "creaturesCantAttack" };
   if ((m = /^no more than one creature can (attack|block) each combat$/i.exec(l))) return { kind: "maxOne", attack: m[1]!.toLowerCase() === "attack" };
-  if ((m = /^~ can't (attack|block)(?: or (attack|block))?(?: unless you control (\w+) or more (.+))?$/i.exec(l))) {
+  // Deep-Sea Terror : « ~ can't attack unless there are seven or more cards in your graveyard ».
+  if ((m = /^~ can't (attack|block)(?: or (attack|block))?(?: unless (?:you control (\w+) or more (.+)|there are (\w+) or more (.+? in your graveyard)))?$/i.exec(l))) {
     const what = [m[1]!, m[2] ?? ""].map((w) => w.toLowerCase());
     const out: StaticAbility = { kind: "restriction", ...(what.includes("attack") ? { attack: true } : {}), ...(what.includes("block") ? { block: true } : {}) };
-    if (!m[3]) return out;
-    const min = NUMBER_WORDS[m[3].toLowerCase()] ?? parseInt(m[3], 10);
-    const count = parseCount(`${m[4]!} you control`);
+    if (!m[3] && !m[5]) return out;
+    const word = (m[3] ?? m[5])!;
+    const min = NUMBER_WORDS[word.toLowerCase()] ?? parseInt(word, 10);
+    const count = parseCount(m[3] ? `${m[4]!} you control` : m[6]!);
     return count && Number.isInteger(min) ? { ...out, unless: { count, min } } : null;
   }
   // Ant-Man : « can't be blocked by creatures with greater power » (plus de force que la créature elle-même).
@@ -1135,7 +1141,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     }
   }
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
-  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and has .+?)?|has .+?) as long as (.+)$/i.exec(l)) || (m = /^as long as ([^,]+), ~ (gets [+-]\d+\/[+-]\d+(?: and has .+)?|has .+)$/i.exec(l))) {
+  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+?)?|has .+?|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as ([^,]+), ~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+)?|has .+|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
     const condition = parseStaticCondition(condText);
     const gr = grant(grantText);

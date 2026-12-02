@@ -46,6 +46,12 @@ export interface TargetSpec {
   perOpponent?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
   anyNumber?: boolean;
+  /** Avec `anyNumber` : au plus ce nombre de cibles (« up to four target cards »). */
+  max?: number;
+  /** Decompose : « from a single graveyard » : toutes les cartes visées sont dans le même cimetière. */
+  singleGraveyard?: boolean;
+  /** Dwell on the Past : « target player shuffles up to four target cards from their graveyard » : les cartes sont dans le cimetière du joueur visé par cette cible (indice). */
+  ofPlayer?: number;
   /** Avec `anyNumber` : le même objet peut revenir (blessures réparties, Fire Covenant : chaque emplacement vaut 1 blessure, 601.2d). */
   repeatable?: boolean;
   /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga). */
@@ -59,7 +65,7 @@ export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlo
       ? Array.from({ length: Math.max(1, opponents) }, () => s)
       : s.anyNumber
         ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
-          Array.from({ length: Math.max(1, anySlots) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
+          Array.from({ length: Math.max(1, Math.min(s.max ?? anySlots, anySlots)) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
         : [s],
   );
 }
@@ -475,6 +481,10 @@ type EffectBase =
   | { type: "livingDeath" }
   /** Endurance : le joueur met son cimetière au-dessous de sa bibliothèque, dans un ordre aléatoire. */
   | { type: "graveyardToBottom"; who: Who }
+  /** Clear the Mind, Struggle // Survive, Feldon's Cane : « target player shuffles their graveyard into their library ». */
+  | { type: "shuffleGraveyard"; who: Who }
+  /** Decompose, Dwell on the Past, Footbottom Feast : toutes les cartes de cimetière visées à partir de l'indice `first` (autant que voulu, `TargetSpec.anyNumber`) partent au même endroit. */
+  | { type: "graveyardCards"; first: number; to: "exile" | "library" | "libraryTop" | "libraryBottom" | "hand" }
   /** Cavalier of Dawn : le contrôleur de la cible (détruite) crée un jeton. */
   | { type: "tokenForController"; target: number; token: TokenSpec }
   /** Cavalier of Thorns : révéler N cartes, un terrain sur le champ de bataille, le reste au cimetière. */

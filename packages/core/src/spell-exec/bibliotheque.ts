@@ -12,7 +12,7 @@ import type { EffectContext } from "./context.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, caster, x, ability, sourceName, state, amountOf, self, whoOf, card } = c;
+  const { g, source, effects, caster, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal } = c;
   const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
@@ -26,6 +26,46 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         log(g, null, `${p.name} met ${plural(ids.length, "carte")} de son cimetière au-dessous de sa bibliothèque.`);
       }
       break;
+    case "shuffleGraveyard":
+      for (const p of whoOf(effect.who)) {
+        const ids = [...p.zones.graveyard];
+        for (const id of ids) moveCardTo(g, id, "library", "top");
+        shuffleLibrary(g, p);
+        log(g, null, `${p.name} mélange son cimetière (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
+      }
+      break;
+    case "graveyardCards": {
+      // Cartes visées en nombre libre : chacune qui est encore dans un cimetière part au même endroit (608.2b : celles qui ne sont plus légales sont ignorées).
+      const shuffled = new Set<string>();
+      for (const [i, tgt] of targets.entries()) {
+        if (i < effect.first || !legal[i] || tgt.kind !== "card") continue;
+        const t = g.cards[tgt.id];
+        if (!t || t.zone !== "graveyard") continue;
+        const name = cardName(g, t);
+        const owner = g.players[t.ownerId]!;
+        if (effect.to === "exile") {
+          const moved = moveCardTo(g, t.instanceId, "exile", "top");
+          // « the exiled cards » (Gravegouger), « cards exiled with this » : la carte reste liée à la source.
+          if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+          log(g, null, `${caster.name} exile ${name} du cimetière de ${owner.name} (${sourceName}).`);
+        } else if (effect.to === "hand") {
+          moveCardTo(g, t.instanceId, "hand", "top");
+          log(g, null, `${name} retourne dans la main de ${owner.name}.`);
+        } else if (effect.to === "libraryBottom") {
+          moveCardTo(g, t.instanceId, "library", "bottom");
+          log(g, null, `${name} est mise au-dessous de la bibliothèque de ${owner.name}.`);
+        } else {
+          moveCardTo(g, t.instanceId, "library", "top");
+          if (effect.to === "library") shuffled.add(owner.id);
+          log(g, null, effect.to === "library" ? `${name} est mise dans la bibliothèque de ${owner.name}.` : `${name} est mise sur le dessus de la bibliothèque de ${owner.name}.`);
+        }
+      }
+      for (const id of shuffled) {
+        shuffleLibrary(g, g.players[id]!);
+        log(g, null, `${g.players[id]!.name} mélange sa bibliothèque.`);
+      }
+      break;
+    }
     case "revealLandRestGraveyard": {
       const top = caster.zones.library.slice(0, effect.count);
       for (const id of top) addRevealed(g.cards[id]!, g.turnOrder);
