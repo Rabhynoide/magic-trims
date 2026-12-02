@@ -630,7 +630,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
+  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -1667,11 +1667,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if ((?:there (?:are|is) |you(?:'ve| have) (?:gained|cast|drawn|the city's|completed)|you're |you have (?!\d+ or more life)|an? creature died).+?), (.+)$/i.exec(body);
+      const stateIf = /^if ((?:there (?:are|is) |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you're |you have (?!\d+ or more life)|an? creature died).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
       if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };
         body = stateIf[2]!;
+      }
+      // Young Hero Role : « if its toughness is 3 or less, … » (la source du déclencheur).
+      const selfStat = /^if its (power|toughness) is (\w+) or (less|greater), (.+)$/i.exec(body);
+      if (selfStat && NUMBER_WORDS_AND_DIGITS(selfStat[2]!) !== undefined && !!condition) {
+        const n = NUMBER_WORDS_AND_DIGITS(selfStat[2]!)!;
+        ifState = { ...ifState, selfStat: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", ...(selfStat[3]!.toLowerCase() === "less" ? { max: n } : { min: n }) } };
+        body = selfStat[4]!;
       }
       // Captain Marvel, Apex Avenger : « if it's not a Kree, … ».
       const notKind = /^if it's not an? ([A-Z][a-z]+), (.+)$/.exec(body);
@@ -2364,6 +2371,13 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
   if (ifState.eventNotSubtype) {
     const other = eventCardId ? g.cards[eventCardId] : undefined;
     if (!other || hasCreatureType(g, other, ifState.eventNotSubtype)) return false;
+  }
+  if (ifState.selfStat) {
+    const src = g.cards[sourceId];
+    if (!src) return false;
+    const value = creatureStats(g, src)[ifState.selfStat.stat];
+    if (ifState.selfStat.max !== undefined && value > ifState.selfStat.max) return false;
+    if (ifState.selfStat.min !== undefined && value < ifState.selfStat.min) return false;
   }
   if (ifState.echoDue && !g.cards[sourceId]?.echoDue) return false;
   if (ifState.selfCounters && (g.cards[sourceId]?.counters[ifState.selfCounters.kind] ?? 0) < ifState.selfCounters.atLeast) return false;

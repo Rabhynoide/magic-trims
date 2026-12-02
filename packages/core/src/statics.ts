@@ -139,7 +139,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
+  | { kind: "attached"; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -432,7 +432,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn"; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn"; min?: number; max?: number }
   | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
@@ -672,7 +672,7 @@ export function quotedGrants(text: string): { rest: string; quotes: string[] } |
  * « gets +1/+1 », « has flying », « gets +1/+1 and has flying », « gets +1/+1 for each artifact you control »,
  * « get +X/+X, where X is the number of legendary creatures you control ».
  */
-function grant(text: string): { keywords: string[]; power: number; toughness: number; perCount?: CountSpec; addTypes?: string[] } | null {
+function grant(text: string): { keywords: string[]; power: number; toughness: number; perCount?: CountSpec; addTypes?: string[]; grantText?: string[] } | null {
   let power = 0;
   let toughness = 0;
   let keywords: string[] = [];
@@ -726,13 +726,20 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     for (const w of [duty[1], duty[2]]) if (w) keywords.push(w.toLowerCase() === "attack" ? CANT_ATTACK : CANT_BLOCK);
     rest = duty[4] ?? "";
   }
+  // Royal Role : « Enchanted creature gets +1/+1 and has ward {1} » : le Ward est une capacité donnée en texte (couche 6).
+  let grantText: string[] | undefined;
+  const ward = /^(?:has|have) ward ((?:\{[^}]+\})+)$/i.exec(rest);
+  if (ward) {
+    grantText = [`Ward ${ward[1]!}`];
+    rest = "";
+  }
   if (rest) {
     const has = /^(?:has|have) (.+)$/i.exec(rest);
     if (!has) return null;
     keywords = [...keywords, ...keywordList(has[1]!)];
     if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA].includes(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
   }
-  return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}) };
+  return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}) };
 }
 
 /**
@@ -1292,6 +1299,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       ...(m[7] ? { name: m[7] } : {}),
     };
   }
+  // Cursed Role (111.10j) : « Enchanted creature has base power and toughness 1/1. »
+  if ((m = /^enchanted creature has base power and toughness (\d+)\/(\d+)$/i.exec(l))) {
+    return { kind: "attached", keywords: [], power: 0, toughness: 0, basePT: { power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) } };
+  }
   // Lignify : « Enchanted creature is a Treefolk with base power and toughness 0/4 and loses all abilities. »
   if ((m = /^enchanted creature is an? (\w+) with base power and toughness (\d+)\/(\d+) and loses all abilities$/i.exec(l))) {
     return { kind: "becomes", typeLine: `Creature — ${capitalize(m[1]!)}`, power: m[2]!, toughness: m[3]!, keywords: [], keepTypes: true };
@@ -1673,9 +1684,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   if (/^an? creature died this turn$/i.test(t)) return { kind: "creatureDied" };
   // Infusion (Tenured Concocter) : « you gained life this turn ».
-  if (/^you(?:'ve)? gained life this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 };
+  if (/^you(?:'ve| have)? gained life this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 };
+  // Raid (Nightsquad Commando) : « you attacked this turn ».
+  if (/^you(?:'ve| have)? attacked this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "attackedThisTurn", min: 1 };
   // Sanguine Indulgence : « you've gained 3 or more life this turn ».
-  if ((m = /^you(?:'ve| have) gained (\w+) or more life this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: numberOf(m[1]!)! };
+  if ((m = /^you(?:'ve| have)? gained (\w+) or more life this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: numberOf(m[1]!)! };
   // Fate of the Sun-Cryst : « it targets a tapped creature » (les cibles choisies en lançant le sort).
   if ((m = /^it targets an? (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[1]!);
@@ -1781,6 +1794,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "castThisTurn") return p.spellsCast?.turn === g.turn.number ? p.spellsCast.count : 0;
         if (cond.stat === "drawnThisTurn") return p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
         if (cond.stat === "speed") return p.speed ?? 0;
+        if (cond.stat === "attackedThisTurn") return p.attackedTurn === g.turn.number ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };

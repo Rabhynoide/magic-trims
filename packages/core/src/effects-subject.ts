@@ -13,6 +13,13 @@ import { NAMED_TOKEN_RE, parseToken } from "./effects-helpers.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
 import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
 
+/** Le jeton se lit en entier : « with flying », « with trample and "…" » (mots-clés simples et capacités entre guillemets, rien d'autre). */
+function plainToken(text: string): boolean {
+  const token = parseToken(text);
+  if (!token) return false;
+  return token.keywords.every((k) => /^(?:flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|defender|flash)$/i.test(k));
+}
+
 /** Les sujets joueur reconnus. */
 const SUBJECT = "(you|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|its controller|they)";
 
@@ -119,7 +126,7 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     return [{ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2], who: who() }];
   }
   // Autres jetons : « creates a 1/1 white Soldier creature token ».
-  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?)$`, "i").exec(rest)) && !/ (?:with|that|for each|equal)\b/i.test(m[3]!) && parseToken(m[3]!)) {
+  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?(?: with .+)?)$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[3]!.replace(/"[^"]*"/g, "")) && plainToken(m[3]!)) {
     return [{ type: "token", count: amount(m[1]!), token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
   }
   // Jetons en nombre propre à chaque joueur (Waiting in the Weeds) : « creates a 1/1 green Cat creature token for each untapped Forest they control ».
@@ -138,6 +145,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
 
 /** Lit « <sujet> <verbe> … » : « each player draws four cards » → un effet `draw` pour `who: "all"`. `null` si la phrase n'est pas de cette forme. */
 export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => number, lastTarget: () => number, lastPlayer: () => number = () => -1): Effect[] | null {
+  // Rapid Hybridization : « That creature's controller creates … » se lit comme « Its controller creates … » (le contrôleur de la cible précédente).
+  s = s.replace(/^that (?:creature|permanent|artifact|land|planeswalker)'s controller /i, "Its controller ");
   const split = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(s);
   if (!split) return null;
   const subject = split[1]!;

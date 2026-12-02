@@ -75,7 +75,7 @@ export function tokenGrant(text: string): { keywords: string[]; abilities: strin
 export function parseToken(text: string): TokenSpec | null {
   // « 1/1 white Soldier creature token », « 2/2 black Zombie creature tokens with deathtouch »,
   // « legendary 4/4 white Angel creature token », « 2/2 black Wizard Soldier creature token named Cadet ».
-  const m = /^(legendary )?(\d+|x)\/(\d+|x) (.+?) (artifact )?creature tokens?(?: named ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*))?(?: with (.+))?$/i.exec(text);
+  const m = /^(legendary )?(\d+|x)\/(\d+|x) (.+?) ((?:artifact |enchantment )*)creature tokens?(?: named ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*))?(?: with (.+))?$/i.exec(text);
   if (!m) return null;
   const words = m[4]!.split(/ and |\s+/).filter(Boolean);
   const colors: string[] = [];
@@ -91,7 +91,7 @@ export function parseToken(text: string): TokenSpec | null {
   const quoted = [...(m[7] ?? "").matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
   const plain = (m[7] ?? "").replace(/(?:,? and |, )?"[^"]+"/g, "").trim();
   const keywords = plain ? plain.split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
-  return { power: m[2]!.toUpperCase(), toughness: m[3]!.toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: !!m[5], ...(m[1] ? { legendary: true } : {}), ...(m[6] ? { name: m[6] } : {}) };
+  return { power: m[2]!.toUpperCase(), toughness: m[3]!.toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: /artifact/.test(m[5]!), ...(/enchantment/.test(m[5]!) ? { enchantment: true } : {}), ...(m[1] ? { legendary: true } : {}), ...(m[6] ? { name: m[6] } : {}) };
 }
 
 /** Lit « except … » d'une copie ; `null` si une partie n'est pas comprise. */

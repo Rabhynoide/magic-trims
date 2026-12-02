@@ -95,6 +95,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 704.5a/b/c PV ≤ 0, pioche vide, 10 marqueurs poison | R | « You don't lose the game for having 0 or less life » (Transcendence) : statique `noLoseAtZeroLife`, `eliminationReason(…, lifeIgnored)` | |
 | 704.5f/g/h endurance ≤ 0, blessures létales, tueur au contact | R | endurance inconnue (`*`) ignorée volontairement | |
 | 704.5j règle des légendes | R | `legendRule`, `keepLegend`, `legendChoices` | le joueur choisit laquelle garder ; le bot et le chrono gardent la plus récente ; `noLegendRule.creaturesOnly` (Council of Reeds : seulement les créatures légendaires) | |
+| 303.7 Rôles | R | `roleRule` (reducer, appelée avec `illegalAttachments`), `createRoleTokens` | Un seul Rôle par contrôleur et par hôte : les plus anciens vont au cimetière ; « le plus récent » = dernier arrivé sur le champ de bataille (approximation de l'horodatage). |
 | 704.5m aura sans hôte / hôte illégal | R | `illegalAttachments` (reducer) | hôte quitte le jeu, ne correspond plus à « Enchant … », est protégé de l'aura, ou joueur hôte parti / non conforme (« Enchant opponent ») | |
 | 704.5n équipement / fortification mal attaché | R | `illegalAttachments` | Équipement attaché à un non-créature, Fortification à un non-terrain, ou hôte protégé (toute qualité) : se détache | |
 | 704.5q marqueurs +1/+1 et −1/−1 | R | | |
@@ -237,7 +238,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 |---|---|---|---|
 | 400.7 nouvel objet à chaque changement de zone | R | `moveCardTo`, `renameInstance` (zones cachées) | |
 | 401 bibliothèque cachée, 402 main, 403 champ | R | `view.ts`, `canSee` | |
-| 111 jetons | R | `createNamedTokens`, `tokenReplacement`, `parseToken` / `tokenGrant` (`effects-helpers.ts`) | Prédéfinis (111.10) créés : Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard. Jetons « legendary », « named X », « It has / They have … » (mots-clés et capacités ajoutés au jeton créé). Pas créés : Walker, Incubator, jetons Rôle (Auras), « that creature's controller creates … », jetons terrain / enchantement-créature |
+| 111 jetons | R | `createNamedTokens`, `tokenReplacement`, `parseToken` / `tokenGrant` (`effects-helpers.ts`) | Prédéfinis (111.10) créés : Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard. Jetons « legendary », « named X », « It has / They have … » (mots-clés et capacités ajoutés au jeton créé). Rôles (111.10j-r : Cursed, Monster, Royal, Sorcerer, Virtuous, Wicked, Young Hero) créés attachés à une créature (`createRoleTokens`, effet `roleToken`), avec la règle 303.7a (`roleRule`). « That creature's controller / target opponent creates … », jetons créature-enchantement. Pas créés : Walker, Incubator, jetons terrain (« land creature token », « Planet land token »), « its owner creates » |
 | 702.26 hors phase | R | `phaseOut`, `phaseIn` | |
 | 712 faces doubles | P | `faceIndex` | |
 

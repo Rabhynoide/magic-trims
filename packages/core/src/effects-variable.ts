@@ -48,6 +48,8 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     if (/^its$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
+  // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).
+  if (/^(?:its|that (?:creature|enchantment|artifact|permanent|land|planeswalker|card)'s) mana value$/i.test(t)) return lastTarget >= 0 ? { q: { manaValueOf: lastTarget } } : null;
   if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
   if (/^the number of creatures in your party$/i.test(t)) return { q: { party: true } };
   if (/^cards? you've drawn this turn$/i.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
@@ -192,6 +194,11 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   }
   if ((m = /^(?:you )?create that many (tapped )?(.+ tokens(?: with .+)?)$/i.exec(s)) && parseToken(m[2]!)) {
     return [{ type: "token", count: "event", token: parseToken(m[2]!)!, tapped: !!m[1] }];
+  }
+  // Aura Mutation : « Create X 1/1 green Saproling creature tokens, where X is that enchantment's mana value. » (la cible de la phrase d'avant).
+  if ((m = /^(?:you )?create X (tapped )?(.+? tokens), where X is (that (?:creature|enchantment|artifact|permanent|land|planeswalker)'s mana value)$/i.exec(s)) && lastTarget() >= 0 && parseToken(m[2]!)) {
+    const q = quantityOf(m[3]!, lastTarget());
+    return q ? [{ type: "token", count: q, token: parseToken(m[2]!)!, tapped: !!m[1] }] : null;
   }
   if ((m = /^(?:you )?create a number of (tapped )?(.+? tokens) equal to (.+)$/i.exec(s))) {
     const q = quantityOf(m[3]!, lastTarget());
