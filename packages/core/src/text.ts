@@ -120,6 +120,9 @@ export const PROTECTION_COLOR_OF_CHOICE = "protection from the color of your cho
 export const CANT_BE_BLOCKED = "can't be blocked";
 /** Détenir (701.35) : marque donnée jusqu'au prochain tour du joueur qui détient ; ne peut ni attaquer, ni bloquer, ni activer de capacité. */
 export const DETAINED = "detained";
+/** « Enchanted creature … is goaded » (Predatory Impetus) : lu comme ce mot-clé, remplacé par `GOADED_BY + joueur` (le contrôleur de la source) par les couches. */
+export const GOADED = "goaded";
+export const GOADED_BY = "goaded by ";
 /** « Enchanted creature … its activated abilities can't be activated » (Gelid Shackles) : aucune capacité activée, de mana comprises. */
 export const CANT_ACTIVATE = "can't activate abilities";
 /** « … unless they're mana abilities » (Faith's Fetters, Lawmage's Binding) : les capacités de mana restent possibles. */

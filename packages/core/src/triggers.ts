@@ -1727,7 +1727,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if ((?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you're |you have (?!\d+ or more life)|an? creature died).+?), (.+)$/i.exec(body);
+      const stateIf = /^if (an opponent is the monarch|(?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you're |you have (?!\d+ or more life)|an? creature died).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
       if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };

@@ -15,7 +15,7 @@ import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf } from
 import { applyAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { attackTaxPerCreature, combatDuties, crewCost, crewPower, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
+import { attackTaxPerCreature, combatDuties, crewCost, crewPower, goadersOf, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
@@ -280,13 +280,14 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
   const chosen = chooseFreeAttacks(g, botId, foes);
   // Les créatures provoquées attaquent forcément, un autre joueur que celui qui les a provoquées si possible.
   for (const card of attackersOf(g, botId)) {
-    if (!card.goadedBy?.length) continue;
+    const goaders = goadersOf(g, card);
+    if (!goaders.length) continue;
     const allowed = foes.filter((f) => !cantAttackPlayer(g, card, f));
     if (allowed.length === 0) continue;
-    const defender = allowed.find((f) => !card.goadedBy!.includes(f)) ?? allowed[0]!;
+    const defender = allowed.find((f) => !goaders.includes(f)) ?? allowed[0]!;
     const existing = chosen.find((a) => a.cardId === card.instanceId);
     if (existing) {
-      if (card.goadedBy.includes(existing.defender) && !card.goadedBy.includes(defender)) existing.defender = defender;
+      if (goaders.includes(existing.defender) && !goaders.includes(defender)) existing.defender = defender;
     } else chosen.push({ cardId: card.instanceId, defender });
   }
   // « Attacks each combat if able » (Khârn) : vers un adversaire sans taxe d'attaque.

@@ -11,7 +11,7 @@
  * marqueurs de mot-clé et des champs d'état `animated`, `crewed`, `ptBoost`, `ptSwitches`.
  */
 import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
-import { oracleLines, selfToTilde, stationText } from "./text.js";
+import { GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
 import { countValue, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
@@ -185,6 +185,8 @@ const nestedCache = new Map<string, CardState>();
 
 type Eff = LayerEffect<CardState>;
 
+/** « is goaded » : le mot-clé devient « goaded by <contrôleur de la source> » (701.15). */
+const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === GOADED ? `${GOADED_BY}${src.controllerId}` : k));
 const addKeywords = (keywords: string[]) => (o: CardState): CardState => {
   const add = lower(keywords);
   // Un effet plus récent qui redonne un mot-clé perdu l'emporte (613.7).
@@ -229,7 +231,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
           const add = s.addTypes;
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
-        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: addKeywords(s.keywords) });
+        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: addKeywords(sourceKeywords(s.keywords, src)) });
         if (s.grantText) {
           const texts = s.grantText;
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
@@ -258,7 +260,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
           if (s.when && !staticConditionHolds(g, s.when, src)) return [];
           return matching(w, s.filters, src);
         };
-        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(s.keywords) });
+        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(sourceKeywords(s.keywords, src)) });
         if (s.grantText) {
           const texts = s.grantText;
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts.filter((t) => !o.abilities.includes(t))] }) });
@@ -322,18 +324,18 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
         } else {
           // « Loses all abilities » : les capacités imprimées et celles gagnées avant (horodatage plus ancien) disparaissent ; ce qui vient après reste (613.7).
           out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
-          if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(s.keywords) });
+          if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(sourceKeywords(s.keywords, src)) });
           out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => target, apply: (o) => ({ ...o, power: toNumber(s.power), toughness: toNumber(s.toughness) }) });
         }
         if (s.name) out.push({ id: `${id}:name`, group, layer: 3, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, name: s.name }) });
       } else if (s.kind === "monstrousKeywords") {
-        if (src.instanceId === self && src.monstrous) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(s.keywords) });
+        if (src.instanceId === self && src.monstrous) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(sourceKeywords(s.keywords, src)) });
       } else if (s.kind === "ptEquals") {
         if (src.instanceId === self) out.push({ id: `${id}:cda`, layer: "7a", timestamp, cda: true, exists, affects: () => target, apply: (o) => ({ ...o, ...(s.only === "toughness" ? {} : { power: countValue(g, s.count, src) }), ...(s.only === "power" ? {} : { toughness: countValue(g, s.count, src) }) }) });
       } else if (s.kind === "conditionalSelf") {
         if (src.instanceId === self) {
           const applies = () => (staticConditionHolds(g, s.condition, src) ? target : []);
-          if (s.keywords.length > 0) out.push({ id: `${id}:kw`, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(s.keywords) });
+          if (s.keywords.length > 0) out.push({ id: `${id}:kw`, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(sourceKeywords(s.keywords, src)) });
           if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: addPt(s.power, s.toughness) });
         }
       } else if (s.kind === "selfPump") {

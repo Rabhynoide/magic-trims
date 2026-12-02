@@ -384,6 +384,8 @@ export type Effect = EffectBase & {
   ifOpponentCast?: { colors: string[] };
   /** Return Upon the Tide : « If it's an Elf, … » : la cible (par son numéro) a ce sous-type. */
   ifTargetIs?: { target: number; subtype: string };
+  /** Cours (Court of Grace) : « If you're the monarch, … » (724), « if you have the initiative » (725), « if you've completed a dungeon » (309.7) ; `not` : « If you're not the monarch, … » et la phrase remplacée par un « … instead ». */
+  ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
 };
 
 type EffectBase =
@@ -685,7 +687,8 @@ type EffectBase =
   /** `x` : « ~ gets +1/+0 until end of turn for each creature you control », « ~ gets +X/+X …, where X is … » (quantité lue à la résolution). */
   | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Havoc Eater : provoque une créature par adversaire, puis des marqueurs selon leur force totale. */
-  | { type: "goad"; targets: number[]; countersFromPower?: boolean }
+  /** `each` : « goad each creature target player controls » (Maestros Confluence ; `player` : la cible joueur) ou « goad all creatures you don't control » (Disrupt Decorum). */
+  | { type: "goad"; targets: number[]; countersFromPower?: boolean; each?: PermanentFilter; player?: number }
   /** Myriade : une copie engagée et attaquante pour chaque autre adversaire, exilée à la fin du combat. */
   | { type: "myriad" }
   /** Fabricate N : N marqueurs +1/+1 sur la source (la capacité a été acceptée) ou N jetons Servo (refusée). */

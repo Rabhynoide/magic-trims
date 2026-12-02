@@ -324,6 +324,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   const followUps: RegExp[] = [];
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
   let pendingMainPhase: number | null = null;
+  let pendingDesignation: { from: number; cond: NonNullable<Effect["ifDesignation"]> } | null = null;
   let pendingKicked: number | null = null;
   let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" } | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
@@ -351,6 +352,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingXAtLeast = null;
     pendingIf = null;
     pendingMainPhase = null;
+    if (pendingDesignation) for (const e of result.effects.slice(pendingDesignation.from)) e.ifDesignation = pendingDesignation.cond;
+    pendingDesignation = null;
     if (pendingKicked !== null) for (const e of result.effects.slice(pendingKicked)) e.ifKicked = true;
     pendingKicked = null;
     if (pendingCastAlt) for (const e of result.effects.slice(pendingCastAlt.from)) e.ifCastAlt = pendingCastAlt.kind;
@@ -404,7 +407,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     followUps.splice(0, followUps.length, ...snap.followUps);
     result.unknown.length = snap.unknown;
     pendingIf = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
-    pendingMainPhase = pendingKicked = null;
+    pendingMainPhase = pendingKicked = pendingDesignation = null;
   };
   let current: Snapshot | null = null;
   let group: (Snapshot & { end: number }) | null = null;
@@ -760,6 +763,24 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         for (const e of result.effects.slice(previousStart, sentenceStart)) e.ifNotKicked = true;
       }
       s = s.charAt(0).toUpperCase() + s.slice(1);
+    }
+    // Monarque (724), initiative (725), donjon terminé (309.7) : « If you're the monarch, … », « Then if you have the initiative, … instead ».
+    if ((m = /^(?:then )?if you(?:'re| are) (not )?the monarch, (.+)$/i.exec(s)) || (m = /^(?:then )?if you (don't )?have the initiative, (.+)$/i.exec(s)) || (m = /^(?:then )?if you(?:'ve| have) (not )?completed a dungeon, (.+)$/i.exec(s))) {
+      const which = /monarch/i.test(s) ? "monarch" : /initiative/i.test(s) ? "initiative" : "completedDungeon";
+      const not = !!m[1];
+      let body = m[2]!;
+      const instead = /^instead,? (.+)$/i.exec(body) ?? /^(.+?),? instead$/i.exec(body);
+      if (instead) {
+        body = instead[1]!;
+        if (!not) for (const e of result.effects.slice(previousStart, sentenceStart)) e.ifDesignation = { which, not: true };
+      }
+      pendingDesignation = { from: result.effects.length, cond: { which, ...(not ? { not: true } : {}) } };
+      s = body.charAt(0).toUpperCase() + body.slice(1);
+    }
+    // Suffixe : « Draw another card if you've completed a dungeon », « … if you're the monarch ».
+    if ((m = /^(.+?),? if you(?:'ve| have) completed a dungeon$/i.exec(s)) || (m = /^(.+?),? if you(?:'re| are) the monarch$/i.exec(s))) {
+      pendingDesignation = { from: result.effects.length, cond: { which: /monarch/i.test(s) ? "monarch" : "completedDungeon" } };
+      s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
     // Addendum : « If you cast this spell during your main phase, … » (Unbreakable Formation).
     if ((m = /^(?:addendum — )?if you cast ~ during your main phase, (.+)$/i.exec(s))) {
@@ -2328,9 +2349,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Solar Blaze, Wave of Reckoning, The Akroan War : toutes en même temps (120.2).
       result.effects.push({ type: "damageSelf", each: parsePermanentFilter(m[1]!)! });
     } else if (
-      pendingKicked !== null &&
-      pendingKicked === result.effects.length &&
-      (m = new RegExp(`^(?:~|it) deals ${NUM} damage(?: to that (?:creature|permanent|player))?$`, "i").exec(s)) &&
+      ((pendingKicked !== null && pendingKicked === result.effects.length) || (pendingDesignation && pendingDesignation.from === result.effects.length)) &&
+      (m = new RegExp(`^(?:~|it|this \\w+) deals ${NUM} damage(?: to that (?:creature|permanent|player))?$`, "i").exec(s)) &&
       result.effects.slice(previousStart, sentenceStart).some((e) => e.type === "damage" && (typeof e.target === "number" || e.target === "you"))
     ) {
       // Burst Lightning, Roil Eruption : « If ~ was kicked, it deals 4 damage instead » : mêmes victimes que la phrase remplacée.
