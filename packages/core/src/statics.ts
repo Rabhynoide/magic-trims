@@ -143,7 +143,7 @@ export type StaticAbility =
   | { kind: "crewBonus"; amount: number }
   /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
   /** `only` : seulement la force (Dragon Man : « ~'s power is equal to … »), sinon force et endurance. */
-  | { kind: "ptEquals"; count: CountSpec; only?: "power" }
+  | { kind: "ptEquals"; count: CountSpec; /** « ~'s power is equal to … » (Sharpshooter Elf), « ~'s toughness is equal to … » (Treefolk Seedlings) : l'autre est imprimée. */ only?: "power" | "toughness" }
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
@@ -1041,6 +1041,11 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if ((m = /^~'s power and toughness are each equal to the number of (.+)$/i.exec(l))) {
     const count = parseCount(m[1]!);
     return count ? { kind: "ptEquals", count } : null;
+  }
+  // Sharpshooter Elf : « ~'s power is equal to the number of creatures you control » ; Treefolk Seedlings : « ~'s toughness is equal to … » (604.3, 7a).
+  if ((m = /^~'s (power|toughness) is equal to (the number of .+)$/i.exec(l))) {
+    const count = parseXValue(m[2]!);
+    if (count) return { kind: "ptEquals", count, only: m[1]!.toLowerCase() as "power" | "toughness" };
   }
   // Dragon Man : « ~'s power is equal to the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ».
   if ((m = /^~'s power is equal to the greatest mana value among (.+ permanents you control) and non(creature|land|artifact|enchantment) cards in your graveyard$/i.exec(l))) {

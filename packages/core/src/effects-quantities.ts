@@ -123,6 +123,11 @@ const OTHER_PLAYER = /\b(they|their|them|that player|its controller|its owner|ea
  */
 export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: Effect[]; targets: TargetSpec[] } | null {
   let m: RegExpExecArray | null;
+  // « … equal to Q » : la même phrase avec X, puis « where X is Q » (« gain life equal to its power » = « gain X life, where X is its power »).
+  if (/\bequal to\b/i.test(s) && !/\bX\b/.test(s)) {
+    const x = equalToAsX(s);
+    return x ? parseFactoredQuantity(x, inner) : null;
+  }
   if ((m = /^(.+?),? where X is (.+)$/i.exec(s)) && /\bX\b/.test(m[1]!) && !/\bX\b/.test(m[2]!)) {
     const read = inner(m[1]!);
     if (!read) return null;
@@ -174,4 +179,32 @@ export function parseFactoredSentence(sentence: string, inner: InnerParse): { ef
     .replace(/^then,? /i, "");
   if (/^(?:if|when|whenever|otherwise|as long as|unless|for each|each time)\b/i.test(s)) return null;
   return parseFactoredQuantity(s, inner);
+}
+
+/** Tournures « equal to » ramenées à « X …, where X is … » (le nombre de l'effet est la quantité). `null` si aucune ne s'applique. */
+function equalToAsX(s: string): string | null {
+  const rules: [RegExp, (m: RegExpExecArray) => string][] = [
+    // « you gain life equal to its mana value », « each opponent loses life equal to … ».
+    [/^(.*?\b(?:gain|gains|lose|loses)) life equal to (.+)$/i, (m) => `${m[1]} X life, where X is ${m[2]}`],
+    // « ~ deals damage equal to its power to target creature », « … deals damage to any target equal to … ».
+    [/^(.*?\bdeals?) damage equal to (.+?) to ((?:any|another|each|target|that|its|you\b).+)$/i, (m) => `${m[1]} X damage to ${m[3]}, where X is ${ownStat(m[1]!, m[2]!)}`],
+    [/^(.*?\bdeals?) damage to (.+?) equal to (.+)$/i, (m) => `${m[1]} X damage to ${m[2]}, where X is ${ownStat(m[1]!, m[3]!)}`],
+    // « draw cards equal to … », « target player mills cards equal to … ».
+    [/^(.*?\b(?:draw|draws|mill|mills)) cards equal to (.+)$/i, (m) => `${m[1]} X cards, where X is ${m[2]}`],
+    // « create a number of 1/1 white Soldier creature tokens equal to … ».
+    [/^(.*?\b(?:create|creates)) a number of (.+? tokens?) equal to (.+)$/i, (m) => `${m[1]} X ${m[2]}, where X is ${m[3]}`],
+    // « put a number of +1/+1 counters on it equal to … ».
+    [/^(.*?\b(?:put|puts)) a number of (.+? counters) on (.+?) equal to (.+)$/i, (m) => `${m[1]} X ${m[2]} on ${m[3]}, where X is ${m[4]}`],
+  ];
+  for (const [re, make] of rules) {
+    const m = re.exec(s);
+    if (m && !/\b(?:rather than|instead|plus|minus|half|twice|the difference|the result)\b/i.test(m[m.length - 1]!)) return make(m);
+  }
+  return null;
+}
+
+/** « ~ deals damage equal to its power » : « its » est la source qui inflige les blessures (« ~'s power »). */
+function ownStat(subject: string, q: string): string {
+  const m = /^its (power|toughness)$/i.exec(q.trim());
+  return m && /^(?:~|this [a-z]+) deals?$/i.test(subject.trim()) ? `~'s ${m[1]!.toLowerCase()}` : q;
 }

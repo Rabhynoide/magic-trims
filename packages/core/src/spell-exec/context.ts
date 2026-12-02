@@ -94,7 +94,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       count: (filter, all) => (all ? allMatching(filter) : controlledMatching(filter)).length,
       quantity: (q) => {
         if ("votes" in q) return state.votes?.[q.votes] ?? 0;
-        if ("counters" in q) return self?.counters[q.counters] ?? 0;
+        if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
         if ("kicks" in q) return self?.kickCount ?? (self?.kicked ? 1 : 0);
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
         if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
@@ -143,7 +143,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
             return isCreature(g, c) && typeLineHasCreatureType(currentTypeLine(g, c), data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "", type);
           }).length;
         }
-        if (q.of === "self") return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
+        if (q.of === "self") {
+          if (self?.zone !== "battlefield" && ability?.sourceStats) return Math.max(0, ability.sourceStats[q.stat]);
+          return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
+        }
         if (q.of === "event") {
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
           if (e && e.zone === "battlefield" && isCreature(g, e)) return Math.max(0, creatureStats(g, e)[q.stat]);

@@ -6203,6 +6203,8 @@ function activateAbility(
     // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
     ...(sacrificed && isCreature(g, sacrificed) ? { sacrificedStats: creatureStats(g, sacrificed) } : {}),
+    // La source sacrifiée pour le coût : sa dernière information connue (608.2h).
+    ...(cost.sacrificeSelf ? { sourceCounters: { ...card.counters }, ...(isCreature(g, card) ? { sourceStats: creatureStats(g, card) } : {}) } : {}),
     ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),
     // Ninjutsu : le joueur (et le planeswalker ou la bataille) qu'attaquait la créature renvoyée.
     ...(cost.sacrificeReturn && sacrificed && g.combat?.attackers[sacrificed.instanceId] ? { attackAs: { player: g.combat.attackers[sacrificed.instanceId]!, ...(g.combat.attackTargets?.[sacrificed.instanceId] ? { target: g.combat.attackTargets[sacrificed.instanceId]! } : {}) } } : {}),

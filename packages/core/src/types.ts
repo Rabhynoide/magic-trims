@@ -487,6 +487,9 @@ export interface StackAbility {
   eventDataId?: string;
   /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
+  /** Source sacrifiée pour le coût : ses marqueurs et sa force / endurance juste avant (dernière information connue, 608.2h : Time Bomb, Ghitu Fire-Eater). */
+  sourceCounters?: Record<string, number>;
+  sourceStats?: { power: number; toughness: number };
   /** Créatures engagées pour piloter ce Véhicule (« Crew N »). */
   crewIds?: CardInstanceId[];
   /** Ninjutsu : ce qu'attaquait la créature renvoyée (joueur, et planeswalker ou bataille). */

@@ -72,6 +72,19 @@ const CARDS: Record<string, OracleCard> = {
     oracleText:
       "Flash\nFlying\nThis creature enters with a number of +1/+1 counters on it equal to the number of creatures that died this turn.\nWhen this creature dies, you draw X cards and you lose X life, where X is the number of +1/+1 counters on it.",
   },
+  "Time Bomb": {
+    typeLine: "Artifact",
+    manaCost: "{4}",
+    oracleText: "At the beginning of your upkeep, put a time counter on this artifact.\n{1}, {T}, Sacrifice this artifact: This artifact deals damage equal to the number of time counters on it to each creature and each player.",
+  },
+  "Treefolk Seedlings": { typeLine: "Creature — Treefolk", manaCost: "{2}{G}", power: "2", toughness: "*", oracleText: "Treefolk Seedlings's toughness is equal to the number of Forests you control." },
+  "Sharpshooter Elf": {
+    typeLine: "Creature — Elf Ranger",
+    manaCost: "{2}{G}",
+    power: "*",
+    toughness: "2",
+    oracleText: "Reach\nSharpshooter Elf's power is equal to the number of creatures you control.\nWhen this creature enters, it deals damage equal to its power to target creature with flying an opponent controls.",
+  },
   "Awakened Amalgam": { typeLine: "Artifact Creature — Golem", manaCost: "{4}", power: "*", toughness: "*", oracleText: "Awakened Amalgam's power and toughness are each equal to the number of differently named lands you control." },
 };
 
@@ -154,5 +167,26 @@ describe("Décomptes partagés : en jeu", () => {
     expect(s.g.cards[beetle]!.counters["+1/+1"]).toBe(2);
     const captain = s.put("Squad Captain", { ...real("Squad Captain") });
     expect(s.g.cards[captain]!.counters["+1/+1"]).toBe(3);
+  });
+
+  it("Sharpshooter Elf : force = nombre de créatures, endurance imprimée (604.3)", () => {
+    const s = setup();
+    s.put("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2" });
+    const elf = s.put("Sharpshooter Elf", { ...real("Sharpshooter Elf") });
+    expect(creatureStats(s.g, s.g.cards[elf]!)).toMatchObject({ power: 2, toughness: 2 });
+  });
+
+  it("Time Bomb : les marqueurs de la bombe sacrifiée comptent (dernière information connue, 608.2h)", () => {
+    const s = setup();
+    const bear = s.put("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "5" });
+    const bomb = s.put("Time Bomb", { ...real("Time Bomb") });
+    s.g.cards[bomb]!.counters = { time: 3 };
+    s.g = act(s.g, "p1", { type: "nextStep", to: "main1" });
+    s.g.players.p1!.manaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 1 } as never;
+    const life = s.g.players.p2!.life;
+    s.g = act(s.g, "p1", { type: "activateAbility", cardId: bomb, index: 0 });
+    for (let i = 0; i < 20 && s.g.stack.length > 0; i++) s.g = act(s.g, s.g.priority!.playerId, { type: "passPriority" });
+    expect(s.g.players.p2!.life).toBe(life - 3);
+    expect(s.g.cards[bear]!.damage).toBe(3);
   });
 });
