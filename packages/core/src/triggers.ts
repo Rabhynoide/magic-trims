@@ -1785,7 +1785,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     const activated = parseActivatedLine(tilde, planeswalker);
     if (activated) {
       // Les capacités de mana « {T}: Add … » sans autre coût passent par « engager pour du mana ».
-      if (activated.mana && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.effects.effects.some((e) => e.type === "manaPer")) {
+      if (activated.mana && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.effects.effects.some((e) => e.type === "manaPer")) {
         continue;
       }
       result.activated.push({ ...activated, text: line });

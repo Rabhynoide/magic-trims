@@ -167,7 +167,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }
+  | { kind: "entersWithCounters"; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -586,7 +586,7 @@ export function parseCount(text: string): CountSpec | null {
   const t = text.trim().replace(/\.$/, "");
   if (/^cards? in your hand$/i.test(t)) return { kind: "hand" };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
-  if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
+  if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
   if ((m = /^([a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
     const f = parsePermanentSubject(`${m[1]!} you control`);
@@ -886,10 +886,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       if (filters.every((f): f is PermFilter => !!f)) return { kind: "othersEnterTapped", filters };
     }
   }
-  if ((m = /^~ enters with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+1\/\+1|-1\/-1|charge|time|fade|level|shield|stun|oil|ice|quest) counters? on it$/i.exec(l))) {
+  if ((m = /^~ enters( tapped)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+\d+\/\+\d+|-\d+\/-\d+|first strike|double strike|[a-z]+) counters? on it$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-    const w = m[1]!.toLowerCase();
-    return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
+    const w = m[2]!.toLowerCase();
+    return { kind: "entersWithCounters", ...(m[1] ? { tapped: true } : {}), counter: counterKey(m[3]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
   }
   // Golgari Grave-Troll : « ~ enters with a +1/+1 counter on it for each creature card in your graveyard » ;
   // Stag Beetle : « ~ enters with X +1/+1 counters on it, where X is the number of other creatures on the battlefield » ;
@@ -2114,7 +2114,7 @@ export function entersInstead(data: CardData | undefined, faceIndex: number): Ex
 }
 
 export function entersTapped(data: CardData | undefined, faceIndex: number): boolean {
-  return staticsOfData(data, faceIndex).some((s) => s.kind === "entersTapped" || (s.kind === "doesntUntap" && s.entersTapped));
+  return staticsOfData(data, faceIndex).some((s) => s.kind === "entersTapped" || (s.kind === "entersWithCounters" && s.tapped) || (s.kind === "doesntUntap" && s.entersTapped));
 }
 
 /** « doesn't untap during your untap step » : le permanent lui-même, ou une aura / un équipement attaché à lui. */

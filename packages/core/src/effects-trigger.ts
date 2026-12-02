@@ -1,5 +1,5 @@
 /** Lecture des phrases d'un déclencheur (« they lose 2 life », « you gain that much life »…). */
-import { NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
+import { COUNTER_KIND_WORDS, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { parseGraveyardReturn } from "./effects-graveyard.js";
 import { counterKind, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
@@ -221,8 +221,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] && !upTo ? { another: true } : {}), ...(upTo ? { upTo: true } : {}) }) }];
   }
   // « Tap target creature an opponent controls. Put a stun counter on it. » : le marqueur va sur la cible déjà choisie.
-  if ((m = new RegExp(`^put ${NUM} (stun|shield|charge) counters? on (?:it|that creature|that permanent)$`, "i").exec(s)) && lastTarget() >= 0 && typeof amount(m[1]!) === "number") {
-    return [{ type: "counterTarget", target: lastTarget(), kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number }];
+  if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on (?:it|that creature|that permanent)$`, "i").exec(s)) && lastTarget() >= 0 && typeof amount(m[1]!) === "number") {
+    return [{ type: "counterTarget", target: lastTarget(), kind: counterKind(m[2]!), count: amount(m[1]!) as number }];
   }
   // Ne se dégage pas (502.3) : « Tap target creature. It doesn't untap during its controller's next untap step. » (Ojutai's Breath),
   // « Whenever ~ attacks, it doesn't untap during its controller's next untap step » (Lead Golem), « …for as long as you control ~ » (Icefall Regent).
@@ -468,7 +468,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^return (?:~|this card) to its owner's hand$/i.test(s)) return [{ type: "returnSelf", anyZone: true }];
   if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
   // Fading (702.32a) : « remove a fade counter from ~ ».
-  if ((m = /^remove an? (fade|charge|age|\+1\/\+1) counter from ~$/i.exec(s))) return [{ type: "counterSelf", kind: m[1]!.toLowerCase(), count: -1 }];
+  if ((m = /^remove an? (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counter from ~$/i.exec(s)) && m[1]!.toLowerCase() !== "time") return [{ type: "counterSelf", kind: counterKind(m[1]!), count: -1 }];
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
   if (/^cast ~ by paying its madness cost$/i.test(s)) return [{ type: "madnessCast" }];
   if (/^(?:you may )?cast ~ by paying its miracle cost$/i.test(s)) return [{ type: "miracleCast" }];

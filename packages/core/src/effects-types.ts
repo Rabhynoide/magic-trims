@@ -1201,6 +1201,8 @@ export interface SpellEffects {
   paradigm?: boolean;
   /** « Exile ~. » : le sort va en exil et non au cimetière en se résolvant. */
   exileSelf?: boolean;
+  /** « Exile ~ with three time counters on it » (Arc Blade, Inspiring Refrain) : le sort s'exile avec ces marqueurs et sa suspension (702.62) le relance. */
+  exileSelfCounters?: { kind: string; n: number };
   /** Green Sun's Zenith : « Shuffle ~ into its owner's library. » (le sort va dans la bibliothèque, mélangée, en se résolvant). */
   shuffleSelf?: boolean;
   /** Phrases que le moteur ne sait pas appliquer. */

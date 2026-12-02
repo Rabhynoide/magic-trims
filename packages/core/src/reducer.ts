@@ -5361,8 +5361,14 @@ function finishSpell(g: GameState, card: CardInstance): void {
   if (g.settings.enforceRules && !card.ability && spellEffectsOf(g, card)?.exileSelf) {
     const name = cardName(g, card);
     const copy = card.spellCopy;
-    moveCardTo(g, card.instanceId, "exile", "top");
-    log(g, null, `${name} est exilé(e).`);
+    const exiled = moveCardTo(g, card.instanceId, "exile", "top");
+    const withCounters = spellEffectsOf(g, card)?.exileSelfCounters;
+    if (withCounters && !copy) {
+      // « Exile ~ with three time counters on it » : la carte a la suspension, elle revient donc au bout du compte (702.62a).
+      addCounters(g, exiled, withCounters.kind, withCounters.n);
+      if (withCounters.kind === "time" && suspendInfo(data, card.faceIndex)) exiled.suspended = true;
+      log(g, null, `${name} est exilé(e) avec ${plural(withCounters.n, "marqueur", "marqueurs")} ${counterLabel(withCounters.kind)}.`);
+    } else log(g, null, `${name} est exilé(e).`);
     if (!copy && spellEffectsOf(g, card)?.paradigm) registerParadigm(g, card);
     return;
   }
@@ -6277,8 +6283,8 @@ function activateAbility(
     const needed = crewCost(g, card, cost.crew);
     if (power < needed) throw new ActionError(`Équipage ${needed} : il faut engager des créatures de force totale ${needed} ou plus (ici ${power}).`);
   }
-  if (cost.removeCounter && (card.counters[cost.removeCounter.kind] ?? 0) < cost.removeCounter.count) {
-    throw new ActionError(`${name} n'a pas assez de marqueurs ${cost.removeCounter.kind}.`);
+  if (cost.removeCounter && (card.counters[cost.removeCounter.kind] ?? 0) < (cost.removeCounter.any ? xPaid : cost.removeCounter.count)) {
+    throw new ActionError(`${name} n'a pas assez de marqueurs ${counterLabel(cost.removeCounter.kind)}.`);
   }
   // « Exile up to three target cards from a single graveyard » : un nombre libre de cibles, comme pour un sort (601.2c).
   const specs = ability.effects.targets.some((t) => t.anyNumber) ? expandTargetSpecs(ability.effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)) : ability.effects.targets;
@@ -6322,7 +6328,7 @@ function activateAbility(
   if (cost.energy) actor.counters.energy = (actor.counters.energy ?? 0) - cost.energy;
   if (lifeCost > 0) payLife(g, actor, lifeCost);
   if (cost.loyalty !== undefined) setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + cost.loyalty);
-  if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - cost.removeCounter.count);
+  if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - (cost.removeCounter.any ? xPaid : cost.removeCounter.count));
   if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
   const costParts = [
@@ -6330,6 +6336,7 @@ function activateAbility(
     cost.tap ? "en l'engageant" : "",
     lifeCost > 0 ? `${lifeCost} PV` : "",
     cost.energy ? `${cost.energy} marqueur${cost.energy > 1 ? "s" : ""} d'énergie` : "",
+    cost.removeCounter ? `en retirant ${plural(cost.removeCounter.any ? xPaid : cost.removeCounter.count, `marqueur ${counterLabel(cost.removeCounter.kind)}`, `marqueurs ${counterLabel(cost.removeCounter.kind)}`)}` : "",
     cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
     tapped.length > 0 ? `en engageant ${tapped.map((c) => cardName(g, c)).join(", ")}` : "",
@@ -6375,7 +6382,7 @@ function activateAbility(
   if (ability.mana) {
     // Capacité de mana : pas de pile.
     log(g, actor.id, `${actor.name} active ${name}${how}.`);
-    const source = { ...card, controllerId: actor.id, ability: stackAbility } as CardInstance;
+    const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(cost.removeCounter?.any || hasX ? { xValue: xPaid } : {}) } as CardInstance;
     if (cost.sacrificeSelf) sacrificePermanent(g, card);
     // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.
     if (cost.exileSelf && card.zone === "hand") moveCardTo(g, card.instanceId, "exile", "top");
@@ -6417,7 +6424,7 @@ function activateAbility(
   instance.revealedTo = [...g.turnOrder];
   instance.ability = stackAbility;
   if (cost.discardX) instance.xValue = toDiscard.length;
-  if (hasX) instance.xValue = xPaid;
+  if (hasX || cost.removeCounter?.any) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   g.stack.push(instance.instanceId);
   emitTargeted(g, instance);

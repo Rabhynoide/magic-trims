@@ -11,8 +11,10 @@ import { parseCount } from "./statics.js";
 export function countOf(text: string): Amount | null {
   const t = text.trim();
   if (/^cards? in your hand$/i.test(t)) return "hand";
-  // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
   let mc: RegExpExecArray | null;
+  // Fountain of Cho : « for each storage counter removed this way » : le nombre retiré en payant le coût (X de la capacité).
+  if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return "X";
+  // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
   if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
   // Multikicker : « for each time it was kicked ».
   if (/^time (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
@@ -161,6 +163,15 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = quantityOf(m[2]!, -1);
     const allowed = [...m[1]!.matchAll(/\{([WUBRG])\}/gi)].map((x) => x[1]!.toUpperCase());
     if (q && allowed.length > 0) return [{ type: "manaCombo", count: q, allowed }];
+  }
+  // Blue Mana Battery : « Add {U}, then add an additional {U} for each charge counter removed this way. »
+  if ((m = /^add an additional \{([WUBRGC])\} for each (\w+) counters? removed this way$/i.exec(s))) {
+    return [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: "X" }];
+  }
+  // Saltcrusted Steppe : « Add X mana in any combination of {G} and/or {W}. » (X : les marqueurs retirés en payant le coût).
+  if ((m = /^add X mana in any combination of ((?:\{[WUBRG]\}(?:,? and\/or |, | and\/or )?)+)$/i.exec(s))) {
+    const allowed = [...m[1]!.matchAll(/\{([WUBRG])\}/gi)].map((x) => x[1]!.toUpperCase());
+    if (allowed.length > 0) return [{ type: "manaCombo", count: "X", allowed }];
   }
   if ((m = /^add \{([WUBRGC])\} for each (.+)$/i.exec(s))) {
     const q = countOf(m[2]!);
