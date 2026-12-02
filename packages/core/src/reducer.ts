@@ -6,10 +6,10 @@ import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
-import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
+import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
@@ -1545,9 +1545,18 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       const u = trigger!.unless!;
       const age = u.perAge ? Math.max(1, g.cards[ability.sourceId]?.counters["age"] ?? 1) : 1;
       if (accept) {
-        if (u.discard) {
+        if (u.discard && u.discardRandom) {
+          if (actor.zones.hand.length === 0) throw new ActionError("Ta main est vide : tu ne peux pas défausser.");
+          const hand = [...actor.zones.hand];
+          g.rngState = shuffleInPlace(hand, g.rngState);
+          const picked = getCard(g, hand[0]!);
+          const name = cardName(g, picked);
+          discardCard(g, picked.instanceId);
+          log(g, actor.id, `${actor.name} défausse ${name} (au hasard).`);
+        } else if (u.discard) {
           const chosen = choice ? g.cards[choice] : undefined;
           if (!chosen || chosen.zone !== "hand" || chosen.ownerId !== actor.id) throw new ActionError("Choisis une carte de ta main à défausser.");
+          if (u.discardType && !new RegExp(`\\b${u.discardType}\\b`, "i").test(g.cardData[chosen.cardId]?.faces?.[0]?.typeLine ?? g.cardData[chosen.cardId]?.typeLine ?? "")) throw new ActionError(`Il faut défausser une carte de type ${u.discardType}.`);
           const name = cardName(g, chosen);
           discardCard(g, chosen.instanceId);
           log(g, actor.id, `${actor.name} défausse ${name}.`);
@@ -2569,7 +2578,7 @@ function assertHandSizeRespected(g: GameState): void {
   const waiting = activePlayers(g).filter((p) => handSizeDiscards(g, p.id) > 0);
   if (waiting.length === 0) return;
   throw new ActionError(
-    `${names(waiting)} ${waiting.length > 1 ? "doivent" : "doit"} d'abord défausser jusqu'à ${MAX_HAND_SIZE} cartes en main.`,
+    `${names(waiting)} ${waiting.length > 1 ? "doivent" : "doit"} d'abord défausser jusqu'à ${[...new Set(waiting.map((p) => maxHandSizeOf(g, p.id)))].join(" / ")} cartes en main.`,
   );
 }
 
@@ -4745,6 +4754,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const options = controller.zones.hand.filter((id) => {
         const d = g.cardData[g.cards[id]!.cardId];
         const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+        if (effect.filter) return matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id);
         if (effect.land) return /\bLand\b/.test(t);
         if (effect.lesserPower && !((parseInt(d?.faces?.[0]?.power ?? d?.power ?? "0", 10) || 0) < maxPower)) return false;
         return /\bCreature\b/.test(t) && (!effect.subtype || typeLineHasCreatureType(t, d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", effect.subtype));
@@ -4753,7 +4763,9 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      const label = effect.land
+      const label = effect.filter
+        ? `Tu peux choisir ${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")} de ta main à mettre sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}`
+        : effect.land
         ? "Tu peux choisir un terrain de ta main à mettre sur le champ de bataille"
         : effect.any
           ? "Choisis les cartes de créature de ta main à mettre sur le champ de bataille (autant que tu veux)"
@@ -6143,7 +6155,14 @@ function activateAbility(
   }
   // Trading Post : les cartes de la main à défausser pour le coût.
   let toDiscard: CardInstance[] = [];
-  if (cost.discardCards) {
+  // « Discard your hand » (Null Brooch) : toute la main ; « Discard a card at random » (Ogre Shaman) : tirée au hasard, sans choix.
+  if (cost.discardHand) toDiscard = actor.zones.hand.map((id) => getCard(g, id));
+  else if (cost.discardCards && cost.discardRandom) {
+    if (actor.zones.hand.length < cost.discardCards) throw new ActionError(`Il faut ${plural(cost.discardCards, "carte")} en main à défausser au hasard.`);
+    const hand = [...actor.zones.hand];
+    g.rngState = shuffleInPlace(hand, g.rngState);
+    toDiscard = hand.slice(0, cost.discardCards).map((id) => getCard(g, id));
+  } else if (cost.discardCards) {
     const ids = [...new Set(discardIds)];
     if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main à défausser.`);
     toDiscard = ids.map((id) => getCard(g, id));
@@ -6151,6 +6170,10 @@ function activateAbility(
     // Fauna Shaman : « Discard a creature card ».
     if (cost.discardType && toDiscard.some((c) => !new RegExp(`\\b${cost.discardType}\\b`, "i").test(g.cardData[c.cardId]?.typeLine ?? ""))) {
       throw new ActionError(`Il faut défausser une carte ${{ creature: "créature", land: "terrain", artifact: "artefact", enchantment: "enchantement", instant: "éphémère", sorcery: "rituel", planeswalker: "planeswalker" }[cost.discardType]!}.`);
+    }
+    // Krovikan Sorcerer, Sanctum Spirit : « Discard a nonblack / historic card ».
+    if (cost.discardFilter && toDiscard.some((c) => !matchesCardInHand(g, c, cost.discardFilter!, actor.id))) {
+      throw new ActionError(`Il faut défausser une carte ${permanentLabel(cost.discardFilter).replace(/ que tu contrôles$/, "")}.`);
     }
     // Lys Alana Scarblade : « Discard an Elf card ».
     if (cost.discardSubtype && toDiscard.some((c) => !typeLineHasCreatureType(g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.oracleText ?? "", cost.discardSubtype!))) {
@@ -8104,9 +8127,9 @@ function enterStep(g: GameState, step: TurnStep): void {
       break;
     case "cleanup":
       for (const p of players) {
-        const excess = p.zones.hand.length - MAX_HAND_SIZE;
+        const excess = p.zones.hand.length - maxHandSizeOf(g, p.id);
         if (excess > 0 && !hasNoMaxHandSize(g, p.id)) {
-          log(g, null, `${p.name} a ${p.zones.hand.length} cartes en main et doit en défausser ${excess} (maximum ${MAX_HAND_SIZE}).`);
+          log(g, null, `${p.name} a ${p.zones.hand.length} cartes en main et doit en défausser ${excess} (maximum ${maxHandSizeOf(g, p.id)}).`);
         }
       }
       break;
@@ -8123,7 +8146,7 @@ export function handSizeDiscards(g: GameState, playerId: PlayerId): number {
   if (!g.settings.autoTurnActions || g.turn.step !== "cleanup") return 0;
   const player = activePlayers(g).find((p) => p.id === playerId);
   if (!player || player.lostReason || hasNoMaxHandSize(g, playerId)) return 0;
-  return Math.max(0, player.zones.hand.length - MAX_HAND_SIZE);
+  return Math.max(0, player.zones.hand.length - maxHandSizeOf(g, playerId));
 }
 
 /**

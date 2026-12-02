@@ -38,6 +38,9 @@ export function splitPropositions(s: string): string[] | null {
   if (/^(?:as |until |during |for each |each time |starting )/i.test(text)) return null;
   const then = /^then,? (.+)$/i.exec(text);
   if (then) return [`${cap(then[1]!)}.`];
+  // « Draw a card, then you may put a land card from your hand onto the battlefield tapped » : une proposition facultative après « , then ».
+  const thenMay = new RegExp(`^(.+?), then (you may (?:${ACTION})\\b.+)$`, "i").exec(text);
+  if (thenMay && !/\b(?:may|unless|if|where|for each)\b/i.test(thenMay[1]!) && new RegExp(`^(?:${ACTION})\\b`, "i").test(thenMay[1]!)) return [`${cap(thenMay[1]!)}.`, `${cap(thenMay[2]!)}.`];
   // Points de coupe : « , and then », « and then », « , and », « and » devant un début de proposition ; « , » seulement dans une énumération qui finit par « , and ».
   const serial = new RegExp(`, and (?:then )?${START}`, "i").test(text);
   const cut = new RegExp(`(?:,? and (?:then )?${serial ? `|, (?:then )?` : ""})(?=${START})`, "gi");

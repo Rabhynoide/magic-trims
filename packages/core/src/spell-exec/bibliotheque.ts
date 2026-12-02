@@ -196,7 +196,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
         if (effect.haste) grantKeywords(g, entered, ["haste"]);
         if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of your end step, sacrifice this permanent.");
-        if (effect.attacking) entered.tapped = true;
+        if (effect.attacking || effect.tapped) entered.tapped = true;
         if (defender && g.combat && entered.zone === "battlefield") g.combat.attackers[entered.instanceId] = defender;
         const how = effect.haste ? " avec la célérité" : defender && g.combat ? `, engagé(e) et attaquant ${g.players[defender]!.name}` : effect.attacking ? ", engagé(e)" : "";
         log(g, null, `${caster.name} met ${cardName(g, entered)} sur le champ de bataille${how}.`);

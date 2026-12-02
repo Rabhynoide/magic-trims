@@ -624,7 +624,9 @@ export interface PlayerState {
    * au début de son prochain tour. `lifeCantChange` : ses points de vie ne changent pas ;
    * `protection` : protection contre tout (ni ciblé, ni blessé) ; `protectionFromOpponents` : protection contre chaque adversaire.
    */
-  untilNextTurn?: { lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean };
+  untilNextTurn?: { lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean; noMaxHandSize?: boolean };
+  /** « You have no maximum hand size for the rest of the game » (Praetor's Counsel, Wisdom of Ages, Sea Gate Restoration). */
+  noMaxHandSizeGame?: boolean;
   /** Terrains joués ce tour (un seul par tour, règle 305.2). */
   landsPlayed: number;
   /** Terrains supplémentaires accordés pour un tour (Explore). */

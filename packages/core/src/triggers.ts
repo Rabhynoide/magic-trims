@@ -1075,6 +1075,10 @@ export interface Unless {
   mana?: string;
   life?: number;
   discard?: number;
+  /** « unless you discard a card at random » (Ogre Slumlord) : la carte est tirée au hasard dans la main, sans choix. */
+  discardRandom?: boolean;
+  /** « unless you discard a land card » : seule une carte de ce type convient. */
+  discardType?: string;
   perAge?: boolean;
   /** Écho (702.30) : à la résolution, le permanent n'est plus « arrivé depuis le dernier entretien », qu'on ait payé ou non. */
   echo?: boolean;
@@ -1142,6 +1146,15 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Solitary Confinement : « sacrifice ~ unless you discard a card ».
   const discard = /^(.+) unless you discard a card$/i.exec(bare);
   if (discard) return { effects: parseSpellEffects(cap(discard[1]!), "~"), optional: false, unless: { payer: "you", discard: 1 } };
+  // « sacrifice it unless you discard a card at random », « … unless you discard a land card / a creature card ».
+  const discardMore = /^(.+) unless you discard (?:a card (at random)|an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card)$/i.exec(bare);
+  if (discardMore && !/\bmay\b/i.test(discardMore[1]!)) {
+    return {
+      effects: parseSpellEffects(cap(discardMore[1]!.replace(/^(sacrifice|exile) it$/i, "$1 ~")), "~"),
+      optional: false,
+      unless: { payer: "you", discard: 1, ...(discardMore[2] ? { discardRandom: true } : { discardType: discardMore[3]!.toLowerCase() }) },
+    };
+  }
   // Une seule phrase : « … unless you pay {1} » (pas la dernière phrase d'un texte plus long, comme Ashling).
   const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that player pays) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
   if (unlessPay && (!unlessPay[3] || unlessPay[2] === "{X}")) {
@@ -1263,7 +1276,7 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Power Pack (capacité retardée) : « you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead. »
   if (/^you may cast that card without paying its mana cost(?:\. If that spell would be put into your graveyard, exile it instead)?\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
-  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, ""))) return null;
+  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 

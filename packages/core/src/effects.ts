@@ -30,7 +30,7 @@ export { expandTargetSpecs, graveyardLabel, specAt } from "./effects-types.js";
 export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
-export { duplicateTargetError, targetSetError, flattenModes, isLegalTarget, matchesPermanent, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
+export { duplicateTargetError, targetSetError, flattenModes, isLegalTarget, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
 export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
@@ -1185,6 +1185,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "spellsUncounterable" });
       continue;
     }
+    // Praetor's Counsel, Enter the Infinite.
+    if ((m = /^you have no maximum hand size (for the rest of the game|until your next turn)$/i.exec(s))) {
+      result.effects.push({ type: "noMaxHandSize", duration: /game/i.test(m[1]!) ? "game" : "nextTurn" });
+      continue;
+    }
     if ((m = /^you and permanents you control gain hexproof from (\w+)(?: and from (\w+))? until end of turn$/i.exec(s))) {
       const colors = [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => COPY_COLORS[c.toLowerCase()]);
       if (colors.every(Boolean)) {
@@ -1865,11 +1870,28 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const drawFirst = prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number" ? prev.count : undefined;
       if (drawFirst !== undefined) result.effects.pop();
       result.effects.push({ type: "putFromHand", land: true, ...(drawFirst !== undefined ? { drawFirst } : {}), haste: false, sacrificeAtEnd: false });
+    } else if (
+      (m = /^(?:you may )?put an? (.+?) card(?: (with .+?))? from your hand onto the battlefield( tapped)?$/i.exec(s)) &&
+      (putHandFilter(m[1]!, m[2]) ?? null)
+    ) {
+      // Elvish Pioneer, Curzon Dax, Goblin Lackey : une carte de la main filtrée (terrain de base, créature de valeur de mana ≤ 3, « Goblin permanent »…), facultative.
+      // Jefferies Tube : « Draw a card. You may put a land card… » : la pioche se fait avant le choix (comme Growth Spiral).
+      const prev = result.effects.at(-1);
+      const drawFirst = prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number" ? prev.count : undefined;
+      if (drawFirst !== undefined) result.effects.pop();
+      result.effects.push({
+        type: "putFromHand",
+        filter: putHandFilter(m[1]!, m[2])!,
+        ...(m[3] ? { tapped: true } : {}),
+        ...(drawFirst !== undefined ? { drawFirst } : {}),
+        haste: false,
+        sacrificeAtEnd: false,
+      });
     } else if ((m = /^you may play (an|one|two|three) additional lands? this turn$/i.exec(s))) {
       result.effects.push({ type: "extraLand", count: m[1]!.toLowerCase() === "an" ? 1 : (NUMBER_WORDS[m[1]!.toLowerCase()] ?? 1) });
-    } else if (/^that creature gains haste until end of turn$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {
+    } else if (/^that (?:creature|artifact|permanent) gains haste(?: until end of turn)?$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {
       (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).haste = true;
-    } else if (/^sacrifice it at the beginning of the next end step$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {
+    } else if (/^(?:sacrifice (?:it|that (?:creature|artifact|permanent)) at the beginning of the next end step|at the beginning of the next end step, sacrifice (?:it|that (?:creature|artifact|permanent)))$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {
       (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).sacrificeAtEnd = true;
     } else if (
       (m = /^choose (target .+ card in your graveyard)$/i.exec(s)) &&
@@ -2394,4 +2416,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
   }
   return result;
+}
+
+/** Filtre d'une carte de la main : « land », « basic land », « creature » + « with mana value 3 or less », « Goblin permanent » (sous-type + permanent). */
+function putHandFilter(head: string, tail?: string): PermanentFilter | null {
+  const sub = /^([A-Z][a-z]+) permanent$/.exec(head.trim());
+  if (sub && !tail) return { types: [], notTypes: [], subtype: sub[1]! };
+  return parsePermanentFilter(tail ? `${head} ${tail}` : head);
 }

@@ -15,7 +15,7 @@ import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf } from
 import { applyAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { attackTaxPerCreature, combatDuties, crewCost, crewPower, hasNoMaxHandSize } from "./statics.js";
+import { attackTaxPerCreature, combatDuties, crewCost, crewPower, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
@@ -129,7 +129,7 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
         return { type: "discardToHandSize", cardIds: worst };
       }
       // Actions du tour manuelles : le bot se défausse quand même.
-      if (me.zones.hand.length > MAX_HAND_SIZE && !hasNoMaxHandSize(g, botId)) {
+      if (me.zones.hand.length > maxHandSizeOf(g, botId) && !hasNoMaxHandSize(g, botId)) {
         const worst = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a))[0]!;
         return { type: "moveCard", cardId: worst, to: "graveyard" };
       }

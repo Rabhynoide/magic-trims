@@ -11,6 +11,11 @@ import type { EffectContext } from "./context.js";
 export function applyModificationsEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, amountOf, self, card, player, allMatching, state } = c;
   switch (effect.type) {
+    case "noMaxHandSize":
+      if (effect.duration === "game") caster.noMaxHandSizeGame = true;
+      else caster.untilNextTurn = { ...(caster.untilNextTurn ?? {}), noMaxHandSize: true };
+      log(g, null, `${caster.name} n'a plus de taille maximale de main${effect.duration === "game" ? " pour le reste de la partie" : " jusqu'à son prochain tour"}.`);
+      break;
     case "spellsUncounterable":
       caster.uncounterableTurn = g.turn.number;
       log(g, null, `Les sorts de ${caster.name} ne peuvent pas être contrés ce tour-ci.`);

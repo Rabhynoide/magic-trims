@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import { hasKeyword } from "../src/combat.js";
 import type { GameState } from "../src/types.js";
-import { endTurn, newTestGame } from "./helpers.js";
-import { act, inHand, mana, named, put, real, refuse, resolveAll, toMain } from "./argentum-helpers.js";
+import { endTurn, keepTriggerOrder, newTestGame } from "./helpers.js";
+import { act, inHand, mana, named, pending, put, real, refuse, resolveAll, toMain } from "./argentum-helpers.js";
 
 /** Met une carte au cimetière (depuis le champ de bataille, sans déclencheur à résoudre). */
 function toGraveyard(g: GameState, card: Parameters<typeof put>[2]): [GameState, string] {
@@ -176,16 +176,31 @@ describe("Capacités depuis le cimetière et d'épuisement (lot 6 argentum)", ()
     let uro: string;
     [g, uro] = inHand(g, "p1", real("Uro, Titan of Nature's Wrath"));
     g = mana(g, "p1", "GUU");
-    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: uro }));
+    g = settle(act(g, "p1", { type: "castSpell", cardId: uro }));
     // Lancé depuis la main : sacrifié à son arrivée.
     expect(g.cards[uro]!.zone).toBe("graveyard");
     const others = g.players.p1!.zones.library.slice(0, 5);
     for (const id of others) g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard", force: true });
     g = mana(g, "p1", "GGUU");
-    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: uro, graveyardCast: "escape", escapeExile: others }));
+    g = settle(act(g, "p1", { type: "castSpell", cardId: uro, graveyardCast: "escape", escapeExile: others }));
     expect(g.cards[uro]!.zone).toBe("battlefield");
   });
 });
+
+/** Uro a deux capacités à l'arrivée : ordre des déclencheurs gardé, puis le choix facultatif du terrain (aucun) est passé. */
+function settle(g: GameState): GameState {
+  for (let i = 0; i < 40; i++) {
+    g = keepTriggerOrder(g);
+    const choice = pending(g);
+    if (choice) {
+      g = act(g, g.cards[choice]!.controllerId, { type: "chooseCards", cardId: choice, cardIds: [] });
+      continue;
+    }
+    if (!g.priority || g.stack.length === 0) break;
+    g = act(g, g.priority.playerId, { type: "passPriority" });
+  }
+  return g;
+}
 
 /** Passe la priorité jusqu'à ce qu'un lancer (folie, suspension) soit proposé. */
 function untilPendingCast(g: GameState): GameState {

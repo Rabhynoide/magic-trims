@@ -1000,8 +1000,9 @@ function DecisionBanner(props: { view: GameView }) {
   // « … unless that player pays » : on demande d'abord au payeur.
   const unless = trigger?.unless && ability.unlessPaid === undefined ? trigger.unless : undefined;
   const accept = async () => {
+    if (unless?.discard && unless.discardRandom) return void act({ type: "decideOptional", cardId: id, accept: true });
     if (unless?.discard) {
-      const chosen = await ui.chooseTargets(sourceName, id, [{ label: "carte de ta main à défausser", hand: true, choice: true }]);
+      const chosen = await ui.chooseTargets(sourceName, id, [{ label: unless.discardType ? `carte de type ${unless.discardType} de ta main à défausser` : "carte de ta main à défausser", hand: true, choice: true }]);
       if (!chosen) return;
       return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
     }
@@ -1027,7 +1028,7 @@ function DecisionBanner(props: { view: GameView }) {
       <span>
         <strong>{sourceName}</strong> :{" "}
         <ManaText text={unless
-          ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? "une carte défaussée" : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
+          ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? (unless.discardRandom ? "une carte défaussée au hasard" : "une carte défaussée") : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
           : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : `« ${shownText} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`} />
       </span>
       <span className="decision-buttons">
