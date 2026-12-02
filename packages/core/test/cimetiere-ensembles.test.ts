@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import type { GameAction } from "../src/actions.js";
+import { cardSupport, parseSpellEffects } from "../src/effects.js";
+import { applyAction } from "../src/reducer.js";
+import type { ManaType } from "../src/mana.js";
+import type { CardData, GameState } from "../src/types.js";
+import { fakeCard, newTestGame } from "./helpers.js";
+
+function act(g: GameState, actorId: string, action: GameAction): GameState {
+  const r = applyAction(g, { actorId, action });
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+}
+function toMain(g: GameState): GameState {
+  return act(g, g.turn.activePlayerId, { type: "nextStep", to: "main1" });
+}
+function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+  g = structuredClone(g);
+  const id = g.players[playerId]!.zones.hand[n]!;
+  const cardId = g.cards[id]!.cardId;
+  g.cardData[cardId] = { ...card, id: cardId };
+  return [g, id];
+}
+function toGraveyard(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+  let id: string;
+  [g, id] = inHand(g, playerId, card, n);
+  g = act(g, playerId, { type: "moveCard", cardId: id, to: "graveyard" });
+  return [g, id];
+}
+function mana(g: GameState, playerId: string, pool: string): GameState {
+  for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
+  return g;
+}
+function resolveAll(g: GameState): GameState {
+  for (let i = 0; i < 100 && g.priority && g.stack.length > 0; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+  return g;
+}
+const bear = (name: string) => fakeCard(name, { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, power: "2", toughness: "2", oracleText: "" });
+const spell = (name: string, oracleText: string, typeLine = "Sorcery") => fakeCard(name, { typeLine, manaCost: "{B}", manaValue: 1, colors: ["B"], oracleText });
+
+
+const ARCHIVE = (name: string, typeLine: string, oracleText: string) => ({ name, typeLine, oracleText }) as never;
+
+describe("cimetière : cartes ciblées en nombre libre et cimetière mélangé : lecture", () => {
+  const cases: [string, string, string][] = [
+    ["Decompose", "Sorcery", "Exile up to three target cards from a single graveyard."],
+    ["Dwell on the Past", "Sorcery", "Target player shuffles up to four target cards from their graveyard into their library."],
+    ["Clear the Mind", "Sorcery", "Target player shuffles their graveyard into their library."],
+    ["Struggle // Survive", "Sorcery", "Each player shuffles their graveyard into their library."],
+    ["Footbottom Feast", "Instant", "Put any number of target creature cards from your graveyard on top of your library.\nDraw a card."],
+    ["Renewing Touch", "Sorcery", "Shuffle any number of target creature cards from your graveyard into your library."],
+    ["Cathartic Parting", "Instant", "Cathartic Parting deals 1 damage to any target.\nYou may shuffle up to four target cards from your graveyard into your library."],
+    ["Tower Geist", "Creature — Spirit", "Flying\nWhen this creature enters, look at the top two cards of your library. Put one of them into your hand and the other into your graveyard."],
+    ["Maestros Charm", "Instant", "Look at the top five cards of your library. Put one of those cards into your hand and the rest into your graveyard."],
+    ["Childhood Horror", "Creature — Horror", "Threshold — As long as there are seven or more cards in your graveyard, this creature gets +2/+2 and can't block."],
+    ["Basking Capybara", "Creature — Capybara", "Descend 4 — This creature gets +3/+0 as long as there are four or more permanent cards in your graveyard."],
+    ["Deep-Sea Terror", "Creature — Serpent", "This creature can't attack unless there are seven or more cards in your graveyard."],
+    ["Dig Up the Body", "Creature — Zombie", "When this creature enters, you may return a creature card from your graveyard to your hand."],
+  ];
+  for (const [name, typeLine, text] of cases) {
+    it(`${name} : toutes les phrases sont lues`, () => {
+      const unknown = cardSupport(ARCHIVE(name, typeLine, text)).unknown;
+      // Cathartic Parting : les blessures de la première phrase ne sont pas l'objet du test.
+      expect(unknown.filter((u) => /graveyard|library/i.test(u))).toEqual([]);
+    });
+  }
+});
+
+describe("cimetière : cartes ciblées en nombre libre : exécution", () => {
+  it("Decompose : exile jusqu'à trois cartes d'un même cimetière", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, c: string, sp: string;
+    [g, a] = toGraveyard(g, "p2", bear("Ours A"), 0);
+    [g, b] = toGraveyard(g, "p2", bear("Ours B"), 0);
+    [g, c] = toGraveyard(g, "p1", bear("Ours C"), 0);
+    [g, sp] = inHand(g, "p1", spell("Decompose", "Exile up to three target cards from a single graveyard."), 0);
+    g = mana(g, "p1", "B");
+    // Deux cimetières différents : refusé.
+    const mixed = applyAction(g, { actorId: "p1", action: { type: "castSpell", cardId: sp, targets: [{ kind: "card", id: a }, { kind: "card", id: c }] } });
+    expect(mixed.ok).toBe(false);
+    g = act(g, "p1", { type: "castSpell", cardId: sp, targets: [{ kind: "card", id: a }, { kind: "card", id: b }] });
+    g = resolveAll(g);
+    expect(g.cards[a]!.zone).toBe("exile");
+    expect(g.cards[b]!.zone).toBe("exile");
+    expect(g.cards[c]!.zone).toBe("graveyard");
+  });
+
+  it("Decompose : quatre cibles sont refusées (trois au plus)", () => {
+    let g = toMain(newTestGame(2));
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      let id: string;
+      [g, id] = toGraveyard(g, "p2", bear(`Ours ${i}`), 0);
+      ids.push(id);
+    }
+    let sp: string;
+    [g, sp] = inHand(g, "p1", spell("Decompose", "Exile up to three target cards from a single graveyard."), 0);
+    g = mana(g, "p1", "B");
+    const r = applyAction(g, { actorId: "p1", action: { type: "castSpell", cardId: sp, targets: ids.map((id) => ({ kind: "card" as const, id })) } });
+    expect(r.ok).toBe(false);
+  });
+
+  it("Dwell on the Past : les cartes viennent du cimetière du joueur visé et sont mélangées dans sa bibliothèque", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, mine: string, sp: string;
+    [g, a] = toGraveyard(g, "p2", bear("Ours A"), 0);
+    [g, mine] = toGraveyard(g, "p1", bear("Ours à moi"), 0);
+    [g, sp] = inHand(g, "p1", spell("Dwell on the Past", "Target player shuffles up to four target cards from their graveyard into their library."), 0);
+    g = mana(g, "p1", "B");
+    // La carte de p1 n'est pas dans le cimetière de p2.
+    const wrong = applyAction(g, { actorId: "p1", action: { type: "castSpell", cardId: sp, targets: [{ kind: "player", id: "p2" }, { kind: "card", id: mine }] } });
+    expect(wrong.ok).toBe(false);
+    const before = g.players.p2!.zones.library.length;
+    g = act(g, "p1", { type: "castSpell", cardId: sp, targets: [{ kind: "player", id: "p2" }, { kind: "card", id: a }] });
+    g = resolveAll(g);
+    expect(g.players.p2!.zones.graveyard).toEqual([]);
+    expect(g.players.p2!.zones.library.length).toBe(before + 1);
+  });
+
+  it("Clear the Mind : tout le cimetière du joueur visé retourne dans sa bibliothèque", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, sp: string;
+    [g, a] = toGraveyard(g, "p2", bear("Ours A"), 0);
+    [g, b] = toGraveyard(g, "p2", bear("Ours B"), 0);
+    [g, sp] = inHand(g, "p1", spell("Clear the Mind", "Target player shuffles their graveyard into their library."), 0);
+    g = mana(g, "p1", "B");
+    const before = g.players.p2!.zones.library.length;
+    g = act(g, "p1", { type: "castSpell", cardId: sp, targets: [{ kind: "player", id: "p2" }] });
+    g = resolveAll(g);
+    expect(g.players.p2!.zones.graveyard).toEqual([]);
+    expect(g.players.p2!.zones.library.length).toBe(before + 2);
+  });
+
+  it("Footbottom Feast : autant de créatures que voulu sur le dessus de la bibliothèque", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, land: string, sp: string;
+    [g, a] = toGraveyard(g, "p1", bear("Ours A"), 0);
+    [g, b] = toGraveyard(g, "p1", bear("Ours B"), 0);
+    [g, land] = toGraveyard(g, "p1", fakeCard("Forêt", { typeLine: "Basic Land — Forest", oracleText: "" }), 0);
+    [g, sp] = inHand(g, "p1", spell("Footbottom Feast", "Put any number of target creature cards from your graveyard on top of your library.\nDraw a card.", "Instant"), 0);
+    g = mana(g, "p1", "B");
+    // Une terre n'est pas une créature.
+    expect(applyAction(g, { actorId: "p1", action: { type: "castSpell", cardId: sp, targets: [{ kind: "card", id: land }] } }).ok).toBe(false);
+    const library = g.players.p1!.zones.library.length;
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "castSpell", cardId: sp, targets: [{ kind: "card", id: a }, { kind: "card", id: b }] });
+    g = resolveAll(g);
+    expect(g.cards[land]!.zone).toBe("graveyard");
+    expect(g.players.p1!.zones.graveyard).toContain(land);
+    expect(g.players.p1!.zones.graveyard).not.toContain(a);
+    expect(g.players.p1!.zones.graveyard).not.toContain(b);
+    // Deux cartes remises dessus, une piochée (la dernière remise) : bibliothèque +2 −1, main −1 (le sort) +1.
+    expect(g.players.p1!.zones.library.length).toBe(library + 1);
+    expect(g.players.p1!.zones.hand.length).toBe(hand);
+  });
+
+  it("Renewing Touch : zéro cible est permis (« any number »)", () => {
+    let g = toMain(newTestGame(2));
+    let sp: string;
+    [g, sp] = inHand(g, "p1", spell("Renewing Touch", "Shuffle any number of target creature cards from your graveyard into your library."), 0);
+    g = mana(g, "p1", "B");
+    g = act(g, "p1", { type: "castSpell", cardId: sp, targets: [] });
+    g = resolveAll(g);
+    expect(g.cards[sp]!.zone).toBe("graveyard");
+  });
+});
+
+describe("cimetière : seuil", () => {
+  it("Deep-Sea Terror : ne peut attaquer qu'avec sept cartes au cimetière", () => {
+    expect(cardSupport(ARCHIVE("Deep-Sea Terror", "Creature — Serpent", "This creature can't attack unless there are seven or more cards in your graveyard.")).level).toBe("full");
+  });
+});

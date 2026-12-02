@@ -7,7 +7,7 @@ import { counterKind } from "./effects-helpers.js";
 import { type Effect, type GraveyardFilter, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { NUMBER_WORDS } from "./text.js";
 
-const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 
 interface Tail {
   tapped?: boolean;
@@ -39,8 +39,42 @@ export function parseReturnTail(tail: string): Tail | null {
 
 const TAIL = "((?: (?:tapped and attacking|tapped|under your control|with (?:a|an|one|two|three|four|five|six) (?:additional )?(?:\\+1/\\+1|-1/-1|[a-z]+) counters? on (?:it|them|him|her)|with a finality counter on it))*)";
 
+/**
+ * Cartes de cimetière visées en nombre libre et envoyées au même endroit : Decompose « Exile up to three target cards from a single graveyard »,
+ * Dwell on the Past « Target player shuffles up to four target cards from their graveyard into their library », Footbottom Feast « Put any number of target creature cards from your graveyard on top of your library ».
+ * Et le cimetière entier : Clear the Mind « Target player shuffles their graveyard into their library ».
+ */
+function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^(?:(each player|target player|you) )?(?:you may )?shuffles? (?:their|your) graveyard into (?:their|your) library$/i.exec(s))) {
+    const who = m[1]?.toLowerCase();
+    return [{ type: "shuffleGraveyard", who: who === "each player" ? "all" : who === "target player" ? { target: target({ label: "joueur", player: true }) } : "you" }];
+  }
+  if ((m = /^shuffle your graveyard into your library$/i.exec(s))) return [{ type: "shuffleGraveyard", who: "you" }];
+  m = /^(?:(target player) )?(?:you may )?(shuffles?|exile|put) (up to (one|two|three|four|five|six|seven)|any number of) target ((?:.+? )?cards?) (?:from|in) (your|their|a single) graveyard(?: (into (?:your|their) library|on top of your library))?$/i.exec(s);
+  if (!m) return null;
+  const verb = m[2]!.toLowerCase();
+  const n = m[4] ? COUNT[m[4].toLowerCase()]! : undefined;
+  const dest = verb.startsWith("shuffle") ? "library" : verb === "exile" ? "exile" : /on top/i.test(m[7] ?? "") ? "libraryTop" : null;
+  if (!dest || (verb.startsWith("shuffle") && !m[7]) || (verb === "put" && (!m[7] || n !== undefined)) || (verb === "exile" && m[7]) || (m[1] && !/^their$/i.test(m[6]!)) || (!m[1] && /^their$/i.test(m[6]!))) return null;
+  const filter = parseGraveyardTarget(`target ${m[5]!.replace(/cards\b/i, "card")} from ${/^your$/i.test(m[6]!) ? "your" : "a"} graveyard`);
+  if (!filter) return null;
+  const player = m[1] ? target({ label: "joueur", player: true }) : undefined;
+  const first = target({
+    label: graveyardLabel(filter),
+    graveyard: filter,
+    anyNumber: true,
+    ...(n ? { max: n } : {}),
+    ...(/^a single$/i.test(m[6]!) ? { singleGraveyard: true } : {}),
+    ...(player !== undefined ? { ofPlayer: player } : {}),
+  });
+  return [{ type: "graveyardCards", first, to: dest }];
+}
+
 export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
   let m: RegExpExecArray | null;
+  const set = parseGraveyardSet(s, target);
+  if (set) return set;
   const place = (d: string): "hand" | "battlefield" | "libraryTop" | "libraryBottom" =>
     /hand$/i.test(d) ? "hand" : /^on top/i.test(d) ? "libraryTop" : /^on the bottom/i.test(d) ? "libraryBottom" : "battlefield";
   // Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield », « Put all creature cards from all graveyards onto the battlefield under your control ».

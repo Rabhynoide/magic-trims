@@ -172,6 +172,28 @@ export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): st
   return null;
 }
 
+/** Les cibles d'un même sort ou capacité forment-elles un ensemble valable ? Pas de doublon (115.3), et les cartes de cimetière dans le même cimetière si la cible l'exige (« from a single graveyard », « from their graveyard »). `null` si tout va bien. */
+export function targetSetError(g: GameState, specs: TargetSpec[], targets: Target[]): string | null {
+  const dup = duplicateTargetError(specs, targets);
+  if (dup) return dup;
+  let single: string | undefined;
+  for (let i = 0; i < targets.length; i++) {
+    const spec = specAt(specs, i);
+    const t = targets[i]!;
+    if (!spec || t.kind !== "card" || !spec.graveyard) continue;
+    const owner = g.cards[t.id]?.ownerId;
+    if (spec.singleGraveyard) {
+      if (single !== undefined && owner !== single) return "Toutes les cartes doivent être dans un même cimetière.";
+      single = owner;
+    }
+    if (spec.ofPlayer !== undefined) {
+      const p = targets[spec.ofPlayer];
+      if (p?.kind !== "player" || p.id !== owner) return "Les cartes doivent être dans le cimetière du joueur visé.";
+    }
+  }
+  return null;
+}
+
 export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, casterId: PlayerId, sourceId?: string): boolean {
   if (target.kind === "player") {
     const p = g.players[target.id];

@@ -30,7 +30,7 @@ export { expandTargetSpecs, graveyardLabel, specAt } from "./effects-types.js";
 export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
-export { duplicateTargetError, flattenModes, isLegalTarget, matchesPermanent, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
+export { duplicateTargetError, targetSetError, flattenModes, isLegalTarget, matchesPermanent, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
 export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
@@ -1269,10 +1269,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Roots of Wisdom : « return a land card or Elf card from your graveyard to your hand » (au choix, sans cible).
-    if ((m = /^return an? (.+?) card from your graveyard to your hand$/i.exec(s))) {
-      const kinds = m[1]!.split(/ card or (?:an? )?| or /i).map((w) => (CARD_TYPES.includes(w.toLowerCase()) ? { type: w.toLowerCase() } : { subtype: w.charAt(0).toUpperCase() + w.slice(1) }));
+    if ((m = /^(you may )?return an? (.+?) card from your graveyard to your hand$/i.exec(s))) {
+      const kinds = m[2]!.split(/ card or (?:an? )?| or /i).map((w) => (CARD_TYPES.includes(w.toLowerCase()) ? { type: w.toLowerCase() } : { subtype: w.charAt(0).toUpperCase() + w.slice(1) }));
       if (kinds.every((k) => k.type || /^[A-Za-z]+$/.test(k.subtype!))) {
-        result.effects.push({ type: "returnChoose", kinds });
+        result.effects.push({ type: "returnChoose", kinds, ...(m[1] ? { optional: true } : {}) });
         continue;
       }
     }
@@ -1975,7 +1975,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "takeMilled", types: cardTypeList(m[1]!) });
     } else if (
       (m = new RegExp(`^(look at|reveal) the top ${NUM} cards of your library$`, "i").exec(s)) &&
-      (dig = new RegExp(`^put (${NUM}|any number) of (them|legendary cards from among them) into your hand and the rest (on the bottom of your library in (?:any|a random) order|into your graveyard)\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))
+      (dig = new RegExp(`^put (${NUM}|any number) of (them|those cards|legendary cards from among them) into your hand and (?:the rest|the other) (on the bottom of your library in (?:any|a random) order|into your graveyard)\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))
     ) {
       // Stock Up, Dihada −3 : regarder les N cartes du dessus, en prendre quelques-unes, le reste dessous ou au cimetière.
       const count = amount(m[2]!);
@@ -1987,7 +1987,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // (NUM a sa propre parenthèse : dig[2])
       const rest = /graveyard/i.test(dig[4]!) ? "graveyard" : "bottom";
       result.effects.push({ type: "digTop", count, take, reveal: /^reveal/i.test(m[1]!), rest, ...(/legendary/i.test(dig[3]!) ? { legendary: true } : {}) });
-      followUps.push(/^put (?:.+) into your hand and the rest (?:on the bottom of your library in (?:any|a random) order|into your graveyard)$/i);
+      followUps.push(/^put (?:.+) into your hand and (?:the rest|the other) (?:on the bottom of your library in (?:any|a random) order|into your graveyard)$/i);
     } else if (
       (m = /^look at the top (three|\d+) cards of your library$/i.exec(s)) &&
       /^put one of them into your hand, put one of them on the bottom of your library, and exile one of them\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
