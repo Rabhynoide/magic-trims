@@ -8,9 +8,13 @@
 export function selfToTilde(oracleText: string, cardName: string): string {
   // « Rhys the Exiled » s'appelle « Rhys » dans son texte (« Shang-Chi and the Ten Rings » : « Shang-Chi »), comme « Vito, Thorn of the Dusk Rose » s'appelle « Vito ».
   const shortThe = /^([A-Z][A-Za-z'-]{2,}) (?:and )?the [A-Z]/.exec(cardName)?.[1];
+  // « Kiora of Fire and Ashes » s'appelle « Kiora » (« Rosie Cotton of South Lane » : « Rosie Cotton ») : le nom avant « of », seulement pour une carte sans virgule.
+  const shortOf = !cardName.includes(",") && !cardName.includes("//") ? /^([A-Z][A-Za-z'-]{2,}(?: [A-Z][A-Za-z'-]+)?) of [A-Z]/.exec(cardName)?.[1] : undefined;
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : [])].filter(Boolean);
   let text = oracleText.replace(/\([^)]*\)/g, "");
   for (const n of names) text = text.split(n).join("~");
+  // Le nom court avant « of » (« Kiora » pour « Kiora of Fire and Ashes ») ne remplace que le nom propre : mot entier, suivi d'un verbe ou d'une ponctuation (pas « Plant Wall creature », « Heroic »).
+  if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then)\\b|[,.:'])`, "g"), "~");
   return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Spacecraft|Mount|Class)\b/gi, "~");
 }
 

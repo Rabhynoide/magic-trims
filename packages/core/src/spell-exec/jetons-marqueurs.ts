@@ -3,14 +3,14 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, playersCantGetCounters } from "../statics.js";
-import type { CardInstanceId } from "../types.js";
+import type { CardInstance, CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
 /** Jetons, emblèmes, marqueurs et prolifération. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching } = c;
   switch (effect.type) {
     case "emblem": {
       const dataId = `emblem-${sourceName}-${effect.text.length}`;
@@ -38,6 +38,20 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "namedToken": {
       // Les quantités sont lues pour tous les joueurs avant de créer le moindre jeton.
       for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) createNamedTokens(g, owner, effect.name, n, effect.tapped);
+      break;
+    }
+    case "roleToken": {
+      // Rôles (111.10j-r) : le jeton Aura arrive attaché à la créature ; la règle 303.7a (un seul Rôle par contrôleur et par hôte) est une action basée sur l'état.
+      const hosts: CardInstance[] =
+        effect.host === "it"
+          ? [g.cards[ability?.eventCardId ?? ""]?.zone === "battlefield" ? g.cards[ability!.eventCardId!]! : g.cards[ability?.sourceId ?? source.instanceId]].filter((h): h is CardInstance => !!h)
+          : "target" in effect.host
+            ? [legal[effect.host.target] ? card(effect.host.target) : undefined].filter((h): h is CardInstance => !!h)
+            : allMatching(effect.host.each);
+      for (const host of hosts) {
+        if (host.zone !== "battlefield" || !isCreature(g, host)) continue;
+        createRoleTokens(g, caster, effect.role, host);
+      }
       break;
     }
     case "shieldCounter": {

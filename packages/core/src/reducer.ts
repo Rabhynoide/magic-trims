@@ -451,6 +451,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const combat = g.combat;
     combat.attackersDeclared = true;
     combat.attackTargets ??= {};
+    if (attackers.length > 0) g.players[g.turn.activePlayerId]!.attackedTurn = g.turn.number;
     for (const { cardId, defender, permanent } of attackers) {
       combat.attackers[cardId] = defender;
       if (permanent) combat.attackTargets[cardId] = permanent;
@@ -3738,6 +3739,47 @@ export function createNamedTokens(g: GameState, owner: PlayerState, name: string
     emitEnters(g, instance);
   }
   log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name}.`);
+}
+
+/** Les jetons Rôle (111.10j-r) : Aura enchantement incolore « Enchant creature ». */
+const ROLE_TEXTS: Record<string, string> = {
+  Cursed: "Enchant creature\nEnchanted creature has base power and toughness 1/1.",
+  Monster: "Enchant creature\nEnchanted creature gets +1/+1 and has trample.",
+  Royal: "Enchant creature\nEnchanted creature gets +1/+1 and has ward {1}.",
+  Sorcerer: 'Enchant creature\nEnchanted creature gets +1/+1 and has "Whenever this creature attacks, scry 1."',
+  Virtuous: "Enchant creature\nEnchanted creature gets +1/+1 for each enchantment you control.",
+  Wicked: "Enchant creature\nEnchanted creature gets +1/+1.\nWhen this Aura is put into a graveyard from the battlefield, each opponent loses 1 life.",
+  "Young Hero": 'Enchant creature\nEnchanted creature has "Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it."',
+};
+
+/** Crée un jeton Rôle sous le contrôle du joueur, attaché à `host` (les doublements de jetons s'appliquent). */
+export function createRoleTokens(g: GameState, owner: PlayerState, role: string, host: CardInstance): void {
+  const n = tokenCount(g, owner.id, 1);
+  if (n <= 0) return;
+  const id = `token:${role} Role`;
+  g.cardData[id] ??= {
+    id,
+    oracleId: id,
+    name: role,
+    manaCost: "",
+    manaValue: 0,
+    typeLine: "Token Enchantment — Aura Role",
+    oracleText: ROLE_TEXTS[role] ?? "",
+    colors: [],
+    colorIdentity: [],
+    keywords: [],
+    commanderLegality: "legal",
+    set: "tok",
+    collectorNumber: "0",
+  };
+  for (let i = 0; i < n; i++) {
+    const instance = newInstance(g, id, owner.id, "battlefield");
+    instance.isToken = true;
+    instance.attachedTo = host.instanceId;
+    owner.zones.battlefield.push(instance.instanceId);
+    emitEnters(g, instance);
+  }
+  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} Rôle ${role}, attaché à ${cardName(g, host)}.`);
 }
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
@@ -7420,6 +7462,7 @@ function checkStateBasedActions(g: GameState): void {
       ascendCheck(g);
       legendRule(g);
       illegalAttachments(g);
+      roleRule(g);
       // Un commandant au cimetière ou en exil retourne dans la zone de commandement (règle 903.9a).
       for (const card of Object.values(g.cards)) {
         if (card.isCommander && (card.zone === "graveyard" || card.zone === "exile") && !card.faceDown) {
@@ -7812,6 +7855,28 @@ function illegalAttachments(g: GameState): void {
         delete card.attachedTo;
         emitUnattached(g, card, host.instanceId);
         log(g, null, `${name} n'est plus attaché à un permanent légal : il se détache.`);
+      }
+    }
+  }
+}
+
+/**
+ * Rôles (303.7a) : si plusieurs Rôles du même contrôleur sont attachés à un même permanent, tous sauf le plus récent
+ * (le dernier arrivé sur le champ de bataille) vont au cimetière de leur propriétaire.
+ */
+function roleRule(g: GameState): void {
+  for (const player of Object.values(g.players)) {
+    const byHost = new Map<CardInstanceId, CardInstance[]>();
+    for (const id of player.zones.battlefield) {
+      const card = g.cards[id];
+      if (!card || card.zone !== "battlefield" || !card.attachedTo || card.controllerId !== player.id) continue;
+      if (!/\bAura\b/.test(currentTypeLine(g, card)) || !/\bRole\b/.test(currentTypeLine(g, card))) continue;
+      byHost.set(card.attachedTo, [...(byHost.get(card.attachedTo) ?? []), card]);
+    }
+    for (const roles of byHost.values()) {
+      for (const old of roles.slice(0, -1)) {
+        moveCardTo(g, old.instanceId, "graveyard", "top");
+        log(g, null, `${cardName(g, old)} (Rôle) va au cimetière : un Rôle plus récent est attaché au même permanent.`);
       }
     }
   }

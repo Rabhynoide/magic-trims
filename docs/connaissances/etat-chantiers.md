@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-02, après la PR 316. **15 945 cartes Commander « full » sur 32 643** (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
+Dernière mise à jour : 2026-12-02, après la PR 317. **16 110 cartes Commander « full » sur 32 643** (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
 
 ## Jalons du parseur
 - Pipeline et règle de mesure : `CLAUDE.md`. Objectif long terme : grammaire sujet / verbe / objet / quantité / durée.
@@ -29,8 +29,11 @@ Briques à réutiliser : `effects-quantities.ts` (`parseFactoredQuantity` : « S
 Garde-fous à ne pas retirer : pronom dans la quantité + cible dans la phrase → pas lu ; phrase non première avec pronom renvoyant à une phrase d'avant → pas relue seule (sauf « it deals »).
 Restes : converge (couleurs dépensées), « its mana value », « revealed this way », « it deals damage equal to its power », coûts « Remove any number of counters … for each removed this way », « For each opponent, … » distributif.
 
-## Variantes de jetons (#58) — PR 304, +108
-Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard ; jetons legendary / named ; « It has / They have … ». Famille suivante dans la file : marqueurs spéciaux, restrictions de combat (#63), sacrifice imposé (#70), flash, petits restes.
+## Variantes de jetons (#58) — PR 304 (+108) et 317 (+165) — traîne, s'arrêter
+PR 304 : Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard ; jetons legendary / named ; « It has / They have … ».
+PR 317 : jetons Rôle (`createRoleTokens`, effet `roleToken`, règle 303.7a `roleRule` ; Cursed = `basePT` de l'`attached` en couche 7b, Royal = Ward en `grantText`, Young Hero = `ifState.selfStat`), phrases de capacités entre guillemets non coupées (`splitSentencesOutsideQuotes`), intervening-if « you gained life this turn / N or more life / attacked this turn » (statistique joueur `attackedThisTurn`, `Player.attackedTurn`), sujet « that creature's controller / target opponent creates … with … » (`plainToken`), jeton créature-enchantement (`TokenSpec.enchantment`), filtre nu « token », `Quantity.manaValueOf`, nom court « X of Y » (`selfToTilde`).
+Restes (longue traîne, 1 à 6 cartes par motif) : copies de jetons (famille #66 : Splinter Twin, Electroduplicate, Minion Reflector…), « Create a Treasure token » depuis la main en défaussant la carte (Magma Opus, sort), « Whenever you create a token » (nouvel événement), « If you would create one or more tokens … instead » (Xorn, Peregrin Took, Holo-Engineer), « Those tokens gain haste / Exile those tokens at the beginning of the next end step », « create four of those tokens instead » (kicker), « Remove a counter from a creature you control » en coût, « Creature tokens get -1/-1 » (sans « you control »), jetons terrain, « its owner creates », Role « when you do » (Curse of the Werefox), Role dans une capacité donnée entre guillemets (Giant Inheritance).
+Famille suivante dans la file : marqueurs spéciaux, restrictions de combat (#63), sacrifice imposé (#70), flash, petits restes.
 
 ## Blessures (#76) — PR 296, 305, 316 (+73)
 PR 316 : filtre « that was dealt damage this turn », « it deals that much damage », « blocks or becomes blocked by a creature, ~ deals N damage to that creature », « deals damage to itself equal to its power », « deals N damage to that creature's controller » (sans cible), kicker « it deals N damage instead », dégâts = cartes en main du joueur visé, « Sacrifice: It deals damage equal to its power ».

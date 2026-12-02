@@ -380,6 +380,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     if (inner && !inner[key]) return { ...inner, [key]: true };
     return null;
   }
+  // Hardened Tactician : « Sacrifice a token », « a token you control » (n'importe quel permanent qui est un jeton).
+  const bareToken = /^tokens?( you control| an opponent controls| your opponents control| you don't control)?$/i.exec(t);
+  if (bareToken) {
+    const inner = parsePermanentFilter(`permanent${bareToken[1] ?? ""}`);
+    return inner && !inner.token ? { ...inner, token: true } : null;
+  }
   // « creature token you control », « Elf creature tokens you control ».
   const tok = /^(.+?) tokens?( you control| an opponent controls| your opponents control| you don't control)?$/i.exec(t);
   // Les jetons non-créature (« Blood tokens », « Treasure tokens », « Clue tokens ») sont lus ailleurs : leur nom n'est pas un type de créature.

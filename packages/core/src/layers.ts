@@ -234,6 +234,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
           const texts = s.grantText;
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
         }
+        if (s.basePT) {
+          const { power, toughness } = s.basePT;
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, power, toughness }) });
+        }
         if (s.power !== 0 || s.toughness !== 0) {
           out.push({
             id: `${id}:pt`,

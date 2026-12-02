@@ -599,6 +599,8 @@ export interface PlayerState {
   surveilsThisTurn?: { turn: number; count: number };
   /** Points de vie gagnés ce tour (Sanguine Indulgence : « if you've gained 3 or more life this turn »). */
   lifeGainedThisTurn?: { turn: number; amount: number };
+  /** Dernier tour où ce joueur a déclaré des attaquants (« if you attacked this turn », Raid). */
+  attackedTurn?: number;
   /** Nombre de gains et de pertes de vie de ce joueur ce tour (« for the first time each turn » : Vanguard Seraph). */
   lifeEvents?: { turn: number; gains: number; losses: number };
   /** Mana dépensé ce tour pour lancer des sorts (dépenser N, 700.14). */

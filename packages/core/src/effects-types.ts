@@ -289,6 +289,8 @@ export type Amount =
 export type Quantity =
   /** `of` : une cible (son numéro), la source (`"self"`) ou la créature de l'événement déclencheur (`"event"` : « its toughness »). */
   | { stat: "power" | "toughness"; of: number | "self" | "event" }
+  /** Aura Mutation : « where X is that enchantment's mana value » : la valeur de mana de la cible (`of`), lue au début de la résolution (avant qu'elle ne quitte le champ de bataille). */
+  | { manaValueOf: number }
   /** Skemfar Shadowsage : « the greatest number of creatures you control that have a creature type in common ». */
   | { commonType: true }
   /** Groupe (700.8) : « the number of creatures in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien, chaque créature n'en remplissant qu'un). */
@@ -1015,6 +1017,12 @@ type EffectBase =
   | { type: "untapLands"; count: number }
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
   | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who }
+  /**
+   * Rôles (111.10j-r, 303.7) : « Create a Wicked Role token attached to up to one target creature you control » (Witch's Mark).
+   * `host` : l'hôte du jeton Aura : une cible (indice), « it / that creature » (la créature de l'événement, sinon la source : Cursed Courtier),
+   * ou chaque permanent correspondant au filtre (Asinine Antics : « For each creature your opponents control, … attached to that creature »).
+   */
+  | { type: "roleToken"; role: string; host: { target: number } | "it" | { each: PermanentFilter } }
   /** « Create a token that's a copy of target Elemental you control. » */
   | { type: "copyTarget"; target: number; except?: CopyExcept }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
@@ -1100,6 +1108,8 @@ export interface TokenSpec {
   /** Capacités entre guillemets (« with "This token crews Vehicles as though its power were 2 greater." »). */
   abilities?: string[];
   artifact: boolean;
+  /** Tunnel Surveyor : « 1/1 white Glimmer enchantment creature token ». */
+  enchantment?: boolean;
   /** Jeton nommé (« create Ragavan, a legendary 2/1 red Monkey creature token »). */
   name?: string;
   legendary?: boolean;

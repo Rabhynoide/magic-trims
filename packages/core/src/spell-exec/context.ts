@@ -127,6 +127,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("eventCounters" in q) return ability?.eventCounters?.[q.eventCounters] ?? 0;
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
+        if ("manaValueOf" in q) return manaValueAtStart[q.manaValueOf] ?? 0;
         if ("eventSpell" in q) {
           const record = ability?.eventCardId ? caster.castHistory?.spells.find((r) => r.cardId === ability.eventCardId) : undefined;
           return record ? (q.eventSpell === "colors" ? record.colors.length : record.manaValue) : 0;
@@ -169,6 +170,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       },
     });
   // Force et endurance des cibles au début de la résolution (« Exile target creature. Its controller gains life equal to its power. »).
+  // Valeur de mana des cibles au début de la résolution (Aura Mutation : « that enchantment's mana value » après l'avoir détruit).
+  const manaValueAtStart = targets.map((t, i) => {
+    const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
+    return c && c.zone === "battlefield" ? (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : undefined;
+  });
   const statsAtStart = targets.map((t, i) => {
     const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
     return c && c.zone === "battlefield" && isCreature(g, c) ? creatureStats(g, c) : undefined;
@@ -252,14 +258,14 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     const toughness = token.toughness === "X" ? String(sizeX) : token.toughness;
     const kind = token.subtypes.join(" ") || "Créature";
     const name = token.name ?? kind;
-    const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.legendary ? ":l" : ""}`;
+    const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.enchantment ? "e" : ""}${token.legendary ? ":l" : ""}`;
     g.cardData[id] ??= {
       id,
       oracleId: id,
       name,
       manaCost: "",
       manaValue: 0,
-      typeLine: `${token.legendary ? "Legendary " : ""}Token ${token.artifact ? "Artifact " : ""}Creature — ${kind}`,
+      typeLine: `${token.legendary ? "Legendary " : ""}Token ${token.artifact ? "Artifact " : ""}${token.enchantment ? "Enchantment " : ""}Creature — ${kind}`,
       // « this token » désigne le jeton lui-même : le nom le remplace, que les lecteurs de capacités réduisent à « ~ ».
       oracleText: [token.keywords.join(", "), ...(token.abilities ?? []).map((t) => t.replace(/\bthis token\b/gi, name))].filter(Boolean).join("\n"),
       colors: token.colors,

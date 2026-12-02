@@ -35,6 +35,23 @@ export type { PermanentFacts } from "./effects-match.js";
 export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
 
+/** Coupe une ligne en phrases à chaque « . » suivi d'un blanc, sauf à l'intérieur d'une capacité entre guillemets (Mercenary : « "{T}: … until end of turn. Activate only as a sorcery." » reste une phrase). */
+function splitSentencesOutsideQuotes(line: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let quotes = 0;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (ch === '"') quotes++;
+    else if (ch === "." && quotes % 2 === 0 && /\s/.test(line[i + 1] ?? "")) {
+      parts.push(line.slice(start, i + 1));
+      start = i + 1;
+    }
+  }
+  parts.push(line.slice(start));
+  return parts.map((x) => x.trim()).filter(Boolean);
+}
+
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
   const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
@@ -100,6 +117,23 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   const result: SpellEffects = { targets: [], effects: [], unknown: [] };
   const target = (spec: TargetSpec) => result.targets.push(spec) - 1;
+  /** L'hôte d'un jeton Rôle : « it / that creature » (la dernière cible de permanent, sinon la créature de l'événement ou la source), « [up to one] [another] target creature [you control] », « that creature » dans un « for each ». */
+  const roleHost = (text: string): Extract<Effect, { type: "roleToken" }>["host"] | null => {
+    const t = text.trim();
+    let mm: RegExpExecArray | null;
+    if (/^(?:it|that creature)$/i.test(t)) {
+      const last = result.targets.at(-1);
+      if (!last) return "it";
+      return last.permanent && !last.graveyard && !last.spell && !last.player ? { target: result.targets.length - 1 } : null;
+    }
+    if ((mm = /^(up to one )?(other |another )?target (creature(?: you control| an opponent controls)?)$/i.exec(t))) {
+      const filter = parsePermanentFilter(mm[3]!);
+      if (!filter) return null;
+      return { target: target({ label: permanentLabel(filter), permanent: filter, ...(mm[1] ? { upTo: true } : {}), ...(mm[2] ? { another: true } : {}) }) };
+    }
+    return null;
+  };
+  let roleH: ReturnType<typeof roleHost> = null;
   /** Le destinataire d'une prévention (« you », « creatures you control », « target creature », « this creature ») : `null` si non compris. Ne crée aucune cible. */
   const preventRecipient = (text: string): { to: PreventTo; spec?: TargetSpec } | null => {
     const t = text.trim();
@@ -235,7 +269,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     .join("\n");
   const sentences = text
     .split("\n")
-    .flatMap((line) => line.split(/(?<=\.)\s+/))
+    .flatMap((line) => splitSentencesOutsideQuotes(line))
     // « Scry 2, then draw two cards. »
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
     .flatMap((s) => (/then meld them into/i.test(s) ? [s] : s.split(/,\s*then\s+/i)))
@@ -2279,6 +2313,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^(?:you )?lose ${NUM} life$`, "i").exec(s))) {
       const n = amount(m[1]!);
       result.effects.push({ type: "life", who: "you", amount: n === "X" ? "-X" : -(n as number) });
+    } else if ((m = /^(?:you )?create an? (Cursed|Monster|Royal|Sorcerer|Virtuous|Wicked|Young Hero) Role token attached to (.+)$/i.exec(s)) && (roleH = roleHost(m[2]!))) {
+      // Witch's Mark, Cursed Courtier : un jeton Aura « Role » attaché à une créature (111.10j-r).
+      result.effects.push({ type: "roleToken", role: m[1]!.replace(/\b\w/g, (ch) => ch.toUpperCase()), host: roleH });
+    } else if ((m = /^for each (creature .+?), create an? (Cursed|Monster|Royal|Sorcerer|Virtuous|Wicked|Young Hero) Role token attached to that creature$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      // Asinine Antics : un jeton Rôle par créature adverse.
+      result.effects.push({ type: "roleToken", role: m[2]!.replace(/\b\w/g, (ch) => ch.toUpperCase()), host: { each: parsePermanentFilter(m[1]!)! } });
     } else if ((m = /^create a token that's a copy of target (.+?)(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[1]!) && (!m[2] || parseCopyExcept(m[2]) !== null)) {
       // Quantum Misalignment : « …, except it isn't legendary ».
       const filter = parsePermanentFilter(m[1]!)!;
