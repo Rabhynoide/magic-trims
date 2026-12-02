@@ -293,6 +293,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if ((m = new RegExp(`^discard ${NUM} cards?$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
+  // Mardu Blazebringer : « When ~ attacks or blocks, sacrifice it at end of combat. »
+  if (/^sacrifice ~ at end of combat$/i.test(s)) return [{ type: "sacrificeSelfAtEndOfCombat" }];
   if (/^sacrifice (?:~|it) unless it escaped$/i.test(s)) return [{ type: "sacrificeSelf", unlessEscaped: true }];
   if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];

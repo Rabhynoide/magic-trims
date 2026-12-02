@@ -352,6 +352,8 @@ type TriggerConditionBase =
   | { on: "defeated" }
   /** Transcendence : « When you have 20 or more life » (déclencheur d'état, 603.8). */
   | { on: "lifeAtLeast"; amount: number }
+  /** Merchant Ship : « When you control no Islands, sacrifice this creature » (déclencheur d'état, 603.8) : la condition (lue par `parseStaticCondition`) devient vraie. */
+  | { on: "stateHolds"; condition: StaticCondition }
   /** « When ~ leaves the battlefield » ; `enchanted` : « When enchanted permanent dies or is put into exile » (`to` : zones visées). */
   /** `others` : Captain Marvel, « a creature other than ~ is exiled from the battlefield » (une autre créature, dernière information connue). */
   | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean };
@@ -889,6 +891,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
   if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
+  // Merchant Ship, Drop of Honey : « you control no Islands », « there are no creatures on the battlefield » (déclencheur d'état, 603.8).
+  if (/^(?:you control no |there are no )/i.test(t)) {
+    const cond = parseStaticCondition(t);
+    if (cond && cond.kind === "count") return { on: "stateHolds", condition: cond };
+  }
   if (/^~ becomes tapped$/i.test(t)) return { on: "tapped", whose: "any", types: [], self: true };
   if ((m = /^an? (artifact|creature|land|permanent) (you control|an opponent controls)?\s*becomes tapped$/i.exec(t))) {
     return { on: "tapped", whose: m[2] ? (/^you/i.test(m[2]) ? "you" : "opponent") : "any", types: m[1]!.toLowerCase() === "permanent" ? [] : [m[1]!.toLowerCase()] };
@@ -1075,6 +1082,20 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
 
 const cache = new Map<string, PermanentAbilities>();
 
+/** Filtre d'un coût « unless you return / sacrifice … » : « non-Lair land », « untapped Island », « Forest »… */
+function unlessFilter(text: string): PermanentFilter | null {
+  let t = text.trim();
+  let state: "untapped" | undefined;
+  if (/^untapped /i.test(t)) {
+    state = "untapped";
+    t = t.slice(9);
+  }
+  const non = /^non-?([A-Z]\w+) (.+)$/.exec(t);
+  const base = parsePermanentFilterText(non ? non[2]! : t);
+  if (!base) return null;
+  return { ...base, ...(state ? { state } : {}), ...(non ? { notSubtype: non[1]! } : {}) };
+}
+
 export interface Unless {
   payer: "event" | "you";
   mana?: string;
@@ -1089,6 +1110,12 @@ export interface Unless {
   echo?: boolean;
   /** « {X}, where X is this creature's power » : X vaut la force de la source au moment de payer (Esper Sentinel). */
   xPower?: boolean;
+  /** Darigaaz's Caldera : « unless you return a non-Lair land you control to its owner's hand » ; Rogue Elephant : « unless you sacrifice a Forest » (un permanent choisi par le payeur). */
+  permanent?: { action: "return" | "sacrifice"; filter: PermanentFilter; another?: boolean };
+  /** Rotting Giant : « unless you exile a card from your graveyard » (choix) ; `top` : Barrow Ghoul, « the top creature card of your graveyard » (automatique). */
+  exileGraveyard?: { type?: string; top?: boolean };
+  /** Junk Golem : « unless you remove a +1/+1 counter from it » (la source). */
+  removeCounter?: string;
 }
 
 /** Coût de la garde (« ward {2} », « Ward—Pay 3 life. », « Ward—Discard a card. »), payé par le contrôleur du sort ; null sinon. */
@@ -1160,13 +1187,40 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
       unless: { payer: "you", discard: 1, ...(discardMore[2] ? { discardRandom: true } : { discardType: discardMore[3]!.toLowerCase() }) },
     };
   }
+  // Darigaaz's Caldera, Rogue Elephant : « sacrifice it unless you return a non-Lair land you control to its owner's hand / sacrifice a Forest ».
+  const unlessPerm = /^(.+?) unless you (return|sacrifice) (another |an? )(.+?)(?: you control)?(?: to its owner's hand)?$/i.exec(bare);
+  if (unlessPerm && !/\bmay\b/i.test(unlessPerm[1]!)) {
+    const filter = unlessFilter(unlessPerm[4]!);
+    const eff = filter && parseSpellEffects(cap(unlessPerm[1]!), "~");
+    if (filter && eff && eff.unknown.length === 0) {
+      return {
+        effects: eff,
+        optional: false,
+        unless: { payer: "you", permanent: { action: unlessPerm[2]!.toLowerCase() as "return" | "sacrifice", filter, ...(/^another/i.test(unlessPerm[3]!) ? { another: true } : {}) } },
+      };
+    }
+  }
+  // Barrow Ghoul, Rotting Giant : « sacrifice it unless you exile the top creature card of your graveyard / a card from your graveyard ».
+  const unlessGy = /^(.+?) unless you exile (?:the top (creature|land|artifact|enchantment|instant|sorcery) card of your graveyard|a card from your graveyard)$/i.exec(bare);
+  if (unlessGy && !/\bmay\b/i.test(unlessGy[1]!)) {
+    const eff = parseSpellEffects(cap(unlessGy[1]!), "~");
+    if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", exileGraveyard: unlessGy[2] ? { type: unlessGy[2].toLowerCase(), top: true } : {} } };
+  }
+  // Junk Golem : « sacrifice it unless you remove a +1/+1 counter from it ».
+  const unlessCounter = /^(.+?) unless you remove an? (\+1\/\+1|-1\/-1|\w+) counter from (?:it|~)$/i.exec(bare);
+  if (unlessCounter && !/\bmay\b/i.test(unlessCounter[1]!)) {
+    const eff = parseSpellEffects(cap(unlessCounter[1]!), "~");
+    if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", removeCounter: unlessCounter[2]!.toLowerCase() } };
+  }
   // Une seule phrase : « … unless you pay {1} » (pas la dernière phrase d'un texte plus long, comme Ashling).
-  const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that player pays) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
+  const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that player pays|they pay) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
+  // « each opponent … unless they pay » (Rishadan Cutpurse) : plusieurs payeurs, non géré ; « that player … unless they pay » : le joueur de l'événement.
+  if (unlessPay && /unless they pay/i.test(bare) && !/\bthat player\b/i.test(unlessPay[1]!)) return null;
   if (unlessPay && (!unlessPay[3] || unlessPay[2] === "{X}")) {
     return {
       effects: parseSpellEffects(cap(unlessPay[1]!), "~"),
       optional: false,
-      unless: { payer: /that player/i.test(text) ? "event" : "you", mana: unlessPay[2]!, ...(unlessPay[3] ? { xPower: true } : {}) },
+      unless: { payer: /that player|they pay/i.test(text) ? "event" : "you", mana: unlessPay[2]!, ...(unlessPay[3] ? { xPower: true } : {}) },
     };
   }
   // « You may pay 2 life. If you do, … », « its controller may pay 1 life. If they do, they draw a card. »
@@ -1673,7 +1727,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if ((?:there (?:are|is) |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you're |you have (?!\d+ or more life)|an? creature died).+?), (.+)$/i.exec(body);
+      const stateIf = /^if ((?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you're |you have (?!\d+ or more life)|an? creature died).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
       if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };
@@ -1766,6 +1820,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // « Whenever ~ attacks, put a +1/+1 counter on it » : « it » est la source elle-même.
       // Heroic : « Whenever you cast a spell that targets ~, put a +1/+1 counter on it » : « it » est encore la source.
       if (/^~ /.test(m[2]!) || /\bthat targets ~$/.test(m[2]!)) body = body.replace(/^put (an? [^ ]+ counter) on it\b/i, "put $1 on ~").replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals").replace(/\bIt can't be blocked this turn/, "~ can't be blocked this turn");
+      // Tar Pit Warrior, Mardu Blazebringer : « When ~ becomes the target of a spell, sacrifice it » : « it » est la source (si le corps ne parle d'aucun autre objet).
+      if (/^~ /.test(m[2]!) && !/\b(?:create|target|return|exile|put|gain control|copy)\b/i.test(body.replace(/ unless .*$/i, ""))) body = body.replace(/\bsacrifice it\b(?! at the beginning)/gi, "sacrifice ~");
       const parsed = parseTriggerBody(body);
       if (!condition || !parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
         result.unknown.push(line);
@@ -2233,7 +2289,7 @@ export function conditionMatches(
     case "defeated":
       return c.on === "defeated" && event.cardId === source.instanceId;
     case "lifeState":
-      return c.on === "lifeAtLeast" && event.cardId === source.instanceId;
+      return (c.on === "lifeAtLeast" || c.on === "stateHolds") && event.cardId === source.instanceId;
     case "lore":
       return c.on === "chapter" && event.cardId === source.instanceId && c.chapters.some((n) => n > event.from && n <= event.to);
     case "draw":

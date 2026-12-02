@@ -2,7 +2,7 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
-import { addCounters, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { addCounters, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
@@ -205,7 +205,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "delayedAtEnd": {
       // 603.7 : une capacité retardée sur les objets de l'effet précédent (jetons créés, carte exilée), à la prochaine étape de fin.
-      const ids = state.lastObjectsEffect < state.current ? state.lastObjects : [];
+      const ofId = effect.of === "self" ? (ability?.sourceId ?? source.instanceId) : effect.of ? (legal[effect.of.target] ? card(effect.of.target)?.instanceId : undefined) : undefined;
+      const ids = effect.of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : [];
       if (ids.length === 0) break;
       addDelayedAction(g, { action: effect.action, cardIds: [...ids], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}) });
       const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main" }[effect.action];
@@ -387,6 +388,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           sacrificePermanent(g, c);
           log(g, null, `${p.name} sacrifie ${name}.`);
         }
+      }
+      break;
+    }
+    case "sacrificeKeep": {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal)) {
+        const kept = new Set(effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? []));
+        const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId));
+        for (const c of doomed) sacrificePermanent(g, c);
+        if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, c)).join(", ")}.`);
       }
       break;
     }

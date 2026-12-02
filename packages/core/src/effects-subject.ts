@@ -146,7 +146,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
 /** Lit « <sujet> <verbe> … » : « each player draws four cards » → un effet `draw` pour `who: "all"`. `null` si la phrase n'est pas de cette forme. */
 export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => number, lastTarget: () => number, lastPlayer: () => number = () => -1): Effect[] | null {
   // Rapid Hybridization : « That creature's controller creates … » se lit comme « Its controller creates … » (le contrôleur de la cible précédente).
-  s = s.replace(/^that (?:creature|permanent|artifact|land|planeswalker)'s controller /i, "Its controller ");
+  // Burning Sands : « Whenever a creature dies, that creature's controller sacrifices a land » : sans cible précédente, c'est le joueur de l'événement.
+  s = s.replace(/^that (?:creature|permanent|artifact|land|planeswalker)'s controller /i, lastTarget() < 0 ? "That player " : "Its controller ");
   const split = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(s);
   if (!split) return null;
   const subject = split[1]!;
