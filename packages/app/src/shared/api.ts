@@ -99,6 +99,8 @@ export interface MagicApi {
   /** Ouvre le dossier des journaux de parties contre des bots (analyse des bugs). */
   openBotLogsFolder(): Promise<void>;
   central: CentralApi;
+  /** Ouvre la page « nouvelle issue » du dépôt du projet (adresse vérifiée côté principal) dans le navigateur par défaut. */
+  openIssuePage(url: string): Promise<void>;
   appInfo(): Promise<AppInfo>;
   updates: UpdatesApi;
 }

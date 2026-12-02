@@ -15,8 +15,8 @@ import {
 import { session } from "../session";
 import type { SavedDeck } from "../storage";
 import { CommanderThumbs } from "./CommanderThumbs";
-import { copyEnginePrompt } from "../engine-prompt";
-import { AutoHeader, LegalityMark, MODES, MODE_SHORT, PromptButton, SupportMark, sortByPercent, thumbClass, type SortDir } from "./DeckBrowser";
+import { copyEnginePrompt, openEnginePromptIssue } from "../engine-prompt";
+import { AutoHeader, LegalityMark, MODES, MODE_SHORT, IssueButton, PromptButton, SupportMark, sortByPercent, thumbClass, type SortDir } from "./DeckBrowser";
 import { ManaText } from "./ManaText";
 import { DeckCardsModal, type DeckCardEntry } from "./DeckCardsModal";
 
@@ -111,6 +111,11 @@ export function PreconTable(props: {
     await copyEnginePrompt(p.name, preconCommanders(p), preconEntries(p, oracle));
   };
 
+  const issuePrompt = async (p: Precon) => {
+    const oracle = await loadPreconOracle();
+    await openEnginePromptIssue(p.name, preconCommanders(p), preconEntries(p, oracle));
+  };
+
   /** Cartes du préconstruit : texte Oracle embarqué, images cherchées sur Scryfall (une requête groupée). */
   const loadCards = async (p: Precon) => {
     const oracle = await loadPreconOracle();
@@ -149,7 +154,7 @@ export function PreconTable(props: {
                 <th>Nom</th>
                 <th className="deck-colors-col">Couleurs</th>
                 <AutoHeader sort={props.autoSort} onSort={props.onAutoSort} />
-                <th className="deck-prompt-col" title="Copie un texte à coller à Claude : les cartes du deck que le moteur ne gère pas encore">
+                <th className="deck-prompt-col" title="Copie un texte à coller à Claude (ou crée une issue GitHub préremplie) : les cartes du deck que le moteur ne gère pas encore">
                   Moteur
                 </th>
                 {MODES.map((m) => (
@@ -204,6 +209,7 @@ export function PreconTable(props: {
                     </td>
                     <td className="deck-prompt-col">
                       <PromptButton onClick={() => void copyPrompt(p)} />
+                      <IssueButton onClick={() => void issuePrompt(p)} />
                     </td>
                     {MODES.map((m) => (
                       <td key={m} className={`deck-mode-col ${m === props.currentMode ? "current" : ""}`}>
