@@ -4583,7 +4583,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
           card.choices = { ...(card.choices ?? {}), [index]: [] };
           continue;
         }
-        card.cardChoice = { index, options, min: 0, max: Math.min(effect.count, options.length), label: `Tu peux défausser ${plural(effect.count, "carte")}${effect.thenDraw ? ` pour piocher ${plural(effect.thenDraw, "carte")}` : ""} (apprendre)` };
+        card.cardChoice = { index, options, min: 0, max: Math.min(effect.count, options.length), label: `Tu peux défausser ${plural(effect.count, "carte")}${effect.thenDraw ? ` pour piocher ${plural(effect.thenDraw, "carte")}` : ""}${effect.learn ? " (apprendre)" : ""}` };
         return true;
       }
       if (options.length <= effect.count && typed.length === 0) {
@@ -5144,7 +5144,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const victim = playerId ? g.players[playerId] : undefined;
       // La main est révélée à tous avant le choix.
       for (const id of victim?.zones.hand ?? []) addRevealed(g.cards[id]!, g.turnOrder);
-      options = victim ? victim.zones.hand.filter((id) => typeOk(id, effect.types)) : [];
+      options = victim ? victim.zones.hand.filter((id) => (effect.filter ? matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id) : typeOk(id, effect.types))) : [];
       label = `Choisis la carte que ${victim?.name ?? "le joueur"} défausse`;
       min = options.length > 0 ? 1 : 0;
     }

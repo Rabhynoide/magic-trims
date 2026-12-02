@@ -721,8 +721,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
     // Artist's Talent : « You may discard a card. If you do, draw a card. » (la pioche n'a lieu que si une carte a été défaussée).
-    if ((m = /^if you do, (?:you )?draw (a|one) cards?$/i.exec(s)) && result.effects.at(-1)?.type === "discardChoose") {
-      (result.effects.at(-1) as { thenDraw?: number }).thenDraw = 1;
+    if ((m = /^if you do, (?:you )?draw (a|one|two|three) cards?$/i.exec(s)) && result.effects.at(-1)?.type === "discardChoose") {
+      (result.effects.at(-1) as { thenDraw?: number }).thenDraw = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
+      continue;
+    }
+    // Hanabi Blast, Kindle the Carnage : « Discard a card at random. » (le lanceur défausse, au hasard, sans choix).
+    if ((m = /^(?:then )?discard (a|one|two|three|four) cards? at random$/i.exec(s))) {
+      result.effects.push({ type: "discardPlayers", who: "you", count: { a: 1, one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]!, random: true });
+      continue;
+    }
+    // Vengeful Possession, Pursue the Past : « You may discard a card. If you do, draw two cards. » (sorts : le choix de défausser porte sur l'effet).
+    if ((m = /^(?:then )?you may discard (a|one|two|three) cards?$/i.exec(s))) {
+      result.effects.push({ type: "discardChoose", count: { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, optional: true });
       continue;
     }
     if ((m = /^until end of turn, whenever a player taps an? (Plains|Island|Swamp|Mountain|Forest) for mana, that player adds an additional \{([WUBRG])\}$/i.exec(s))) {
@@ -947,6 +957,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");
       if (reveal && reveal.type === "revealHand") {
         result.effects.push({ type: "chooseDiscard", who: reveal.who, types: (m[1] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean) });
+        continue;
+      }
+    }
+    // Duress, Inquisition of Kozilek, Lay Bare the Heart : « You choose a noncreature, nonland card from it », « a nonland card from it with mana value 3 or less ».
+    if ((m = /^you choose an? (?:(.+?) )?card from it(?: with mana value (\d+) or (less|greater))?$/i.exec(s)) && (m[1] || m[2]) && result.effects.some((e) => e.type === "revealHand")) {
+      const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");
+      const base = m[1] ? (/\bpermanent$/i.test(m[1]) ? parsePermanentFilter(m[1]) : parsePermanentFilter(m[1])) : { types: [], notTypes: [] };
+      if (reveal && reveal.type === "revealHand" && base) {
+        const filter: PermanentFilter = { ...base, ...(/\bpermanent$/i.test(m[1] ?? "") ? { notTypes: [...new Set([...base.notTypes, "instant", "sorcery"])] } : {}) };
+        if (m[2]) filter[m[3]!.toLowerCase() === "less" ? "maxManaValue" : "minManaValue"] = parseInt(m[2], 10);
+        result.effects.push({ type: "chooseDiscard", who: reveal.who, types: [], filter });
         continue;
       }
     }

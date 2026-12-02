@@ -431,7 +431,7 @@ type EffectBase =
   /** L'Anneau (niveau 3) : « that creature's controller sacrifices it at end of combat » (la créature de l'événement). */
   | { type: "sacrificeEventAtEndOfCombat" }
   | { type: "playerCounters"; who: Who; kind: string; count: Amount }
-  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean }
+  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean; learn?: boolean }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   | { type: "handToTop"; count: number; drawFirst?: number }
@@ -977,7 +977,8 @@ type EffectBase =
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who }
   /** « You choose a creature or planeswalker card from it. That player discards that card. » */
-  | { type: "chooseDiscard"; who: Who; types: string[] }
+  /** `filter` : « You choose a noncreature, nonland card from it » (Duress), « a nonland card from it with mana value 3 or less » (Inquisition of Kozilek). */
+  | { type: "chooseDiscard"; who: Who; types: string[]; filter?: PermanentFilter }
   | { type: "discardHand"; who: Who }
   /** Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one » : chacun défausse, puis chacun pioche autant moins `minus`. */
   | { type: "discardHandDraw"; who: Who; minus: number }
