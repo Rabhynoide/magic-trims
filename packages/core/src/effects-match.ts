@@ -265,6 +265,8 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     const data = g.cardData[card.cardId];
     const typeLine = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
     if (f.types.length > 0 && !f.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
+    if (f.notTypes?.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
+    if (f.subtypes && !f.subtypes.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
     if (f.maxManaValue !== undefined && (data?.manaValue ?? 0) > f.maxManaValue) return false;
     if (f.putThisTurn && card.graveyardTurn !== g.turn.number) return false;
     if (f.maxManaValueSelfPower) {

@@ -1,7 +1,7 @@
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { counterKey, counterLabel } from "./counters.js";
-import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
+import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -13,7 +13,7 @@ import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGet
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
-import { blockRestriction, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
+import { blockRestriction, cantAttackAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -409,6 +409,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       const forbidden = cantAttackPlayer(g, card, defender);
       if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
     }
+    // « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer.
+    if (g.settings.enforceRules && attackers.length === 1) {
+      const solo = g.cards[attackers[0]!.cardId];
+      if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
+    }
     if (g.settings.enforceRules && attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
     // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
     if (g.settings.enforceRules) {
@@ -531,9 +536,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // La menace : bloquée par deux créatures ou plus, ou pas du tout.
     for (const attackerId of Object.keys(combat.attackers)) {
       const count = Object.values(combat.blockers).filter((a) => a === attackerId).length;
-      if (count === 1 && hasKeyword(g, g.cards[attackerId]!, "Menace")) {
-        throw new ActionError(`${cardName(g, g.cards[attackerId]!)} a la menace : il faut au moins deux bloqueurs.`);
+      const attacker = g.cards[attackerId]!;
+      const min = minBlockersOf(g, attacker);
+      if (count > 0 && count < min) {
+        throw new ActionError(hasKeyword(g, attacker, "Menace") && min === 2 ? `${cardName(g, attacker)} a la menace : il faut au moins deux bloqueurs.` : `${cardName(g, attacker)} ne peut être bloqué(e) que par ${min} créatures ou plus.`);
       }
+      if (count > maxBlockersOf(g, attacker)) throw new ActionError(`${cardName(g, attacker)} ne peut pas être bloqué(e) par plus de ${maxBlockersOf(g, attacker)} créature${maxBlockersOf(g, attacker) > 1 ? "s" : ""}.`);
     }
     // Exigences de blocage (509.1c) : la déclaration est illégale si elle en respecte moins que le maximum possible sans enfreindre de restriction.
     const requirements = blockRequirementsOf(g, actor.id);
@@ -1952,7 +1960,7 @@ function insertAt(list: CardInstanceId[], id: CardInstanceId, zone: Zone, positi
  * Retourne la carte déplacée (son identifiant peut avoir changé).
  */
 /** Le marqueur de finalité (Shuri's Fabricator). */
-export const FINALITY = "finalité";
+export const FINALITY = "finality";
 
 /** Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis. */
 export function discardCard(g: GameState, cardId: CardInstanceId): void {
@@ -3443,7 +3451,7 @@ function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: B
     .map((id) => g.cards[id]!)
     .filter((c) => !bearers.includes(c.instanceId) && isCreature(g, c) && !c.tapped && !cantBlock(g, c));
   const options = bearers.map((id) => attackers.filter((a) => !blockRestriction(g, g.cards[id]!, a)));
-  const menace = (a: CardInstance) => hasKeyword(g, a, "Menace");
+  const minOf = (a: CardInstance) => minBlockersOf(g, a);
   /** Affecte un bloqueur libre distinct à chaque emplacement (un attaquant à bloquer). */
   const assign = (slots: CardInstance[], used: CardInstance[] = []): CardInstance[] | null => {
     if (slots.length === 0) return [];
@@ -3469,7 +3477,7 @@ function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: B
     const picked = bearers.flatMap((id, k) => (choice[k] ? [{ cardId: id, attackerId: choice[k]!.instanceId }] : []));
     if (oneOnly && picked.length > 1) return;
     const count = (a: CardInstance) => picked.filter((p) => p.attackerId === a.instanceId).length;
-    const needy = attackers.filter((a) => menace(a) && count(a) === 1);
+    const needy = attackers.flatMap((a) => (count(a) > 0 && count(a) < minOf(a) ? Array<CardInstance>(minOf(a) - count(a)).fill(a) : []));
     if (oneOnly && needy.length > 0) return;
     const bearerObeyed = requirements.filter((r) => r.blockerId).filter((r) => (r.attackerId ? choice[bearers.indexOf(r.blockerId!)]?.instanceId === r.attackerId : choice[bearers.indexOf(r.blockerId!)] !== null)).length;
     const mustBeBlocked = (a: CardInstance) => requirements.filter((r) => !r.blockerId && r.attackerId === a.instanceId).length;
@@ -3478,7 +3486,7 @@ function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: B
     const optional = attackers.filter((a) => count(a) === 0 && mustBeBlocked(a) > 0);
     for (let mask = 0; mask < 1 << optional.length; mask++) {
       const chosen = optional.filter((_, k) => mask & (1 << k));
-      const slots = [...needy, ...chosen.flatMap((a) => (menace(a) ? [a, a] : [a]))];
+      const slots = [...needy, ...chosen.flatMap((a) => Array<CardInstance>(Math.max(1, minOf(a))).fill(a))];
       if (oneOnly && picked.length + slots.length > 1) continue;
       const gain = chosen.reduce((n, a) => n + mustBeBlocked(a), 0);
       if (bearerObeyed + covered + gain <= best) continue;
@@ -3782,17 +3790,35 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifNotCastAlt && castAltOf === effect.ifNotCastAlt) continue;
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     c.state.current = effects.indexOf(effect);
+    const chosen = withChosenProtection(g, effect, caster.id, source);
     const outer = moveJournal;
     const journal: MoveRecord[] = [];
     moveJournal = journal;
     try {
-      for (const family of EFFECT_FAMILIES) if (family(c, effect)) break;
+      for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
     } finally {
       moveJournal = outer;
       outer?.push(...journal);
     }
     c.state.moves[c.state.current] = [...(c.state.moves[c.state.current] ?? []), ...journal];
   }
+}
+
+const COLOR_WORDS_FR: Record<string, string> = { white: "blanc", blue: "bleu", black: "noir", red: "rouge", green: "vert" };
+
+/**
+ * « protection from the color of your choice » : le contrôleur de l'effet choisit la couleur en le résolvant (608.2d),
+ * une seule fois pour tout l'effet. Recommandée : la couleur la plus présente chez les adversaires.
+ */
+function withChosenProtection(g: GameState, effect: Effect, playerId: PlayerId, source: CardInstance): Effect {
+  if (!("keywords" in effect) || !Array.isArray(effect.keywords) || !effect.keywords.includes(PROTECTION_COLOR_OF_CHOICE)) return effect;
+  const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+  const seen: Record<string, number> = {};
+  for (const o of opponentsOf(g, playerId)) for (const id of o.zones.battlefield) for (const col of colorsOf(g, g.cards[id]!)) seen[col] = (seen[col] ?? 0) + 1;
+  const best = Object.keys(letters).sort((a, b) => (seen[letters[b]!] ?? 0) - (seen[letters[a]!] ?? 0))[0]!;
+  const color = askReplacementChoice(playerId, `${cardName(g, source)} : protection contre quelle couleur ?`, Object.keys(letters).map((k) => ({ id: k, label: COLOR_WORDS_FR[k]! })), best);
+  log(g, null, `${cardName(g, source)} : couleur choisie, ${COLOR_WORDS_FR[color]}.`);
+  return { ...effect, keywords: effect.keywords.map((k: string) => (k === PROTECTION_COLOR_OF_CHOICE ? `protection from ${color}` : k)) } as Effect;
 }
 
 /**
