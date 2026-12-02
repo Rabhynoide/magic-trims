@@ -6,7 +6,7 @@ import type { AdditionalCost, TargetSpec } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, kickerInfo, morphInfo, printedEvoke } from "./statics.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, MUST_BE_BLOCKED, joinModes } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 
@@ -239,6 +239,9 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   [CANT_BE_BLOCKED]: { name: "Imblocable", help: "Ne peut pas être bloquée." },
   [ALL_MUST_BLOCK]: { name: "Tous doivent la bloquer", help: "Toutes les créatures qui peuvent la bloquer le font (509.1c), sauf si une restriction l'interdit." },
   [MUST_BE_BLOCKED]: { name: "Doit être bloquée", help: "Au moins une créature qui peut la bloquer le fait (509.1c)." },
+  [CANT_ATTACK]: { name: "Ne peut pas attaquer", help: "Ne peut pas attaquer (508.1c)." },
+  [CANT_BLOCK]: { name: "Ne peut pas bloquer", help: "Ne peut pas bloquer (509.1b)." },
+  [ATTACKS_EACH_COMBAT]: { name: "Attaque à chaque combat", help: "Attaque à chaque combat si elle le peut (508.1d)." },
   [BLOCKS_EACH_COMBAT]: { name: "Bloque à chaque combat", help: "Bloque un attaquant à chaque combat si elle le peut (509.1c)." },
 };
 

@@ -3,8 +3,8 @@
  * Fonctions pures, sans modification de la partie.
  */
 import { computePT, textBoxOf } from "./layers.js";
-import { CANT_BE_BLOCKED, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
-import { DETAINED } from "./text.js";
+import { CANT_BE_BLOCKED, type BlockerMatch, matchesFilter, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
+import { CANT_ATTACK, CANT_BLOCK, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
@@ -242,12 +242,12 @@ function hasRestriction(g: GameState, card: CardInstance, what: "attack" | "bloc
 
 /** « This creature can't block. » */
 export function cantBlock(g: GameState, card: CardInstance): boolean {
-  return hasRestriction(g, card, "block") || grantedTo(g, card).keywords.includes(DETAINED) || !!card.suspected;
+  return hasRestriction(g, card, "block") || grantedTo(g, card).keywords.some((k) => k === DETAINED || k === CANT_BLOCK) || !!card.suspected;
 }
 
 /** « This creature can't attack. » */
 export function cantAttack(g: GameState, card: CardInstance): boolean {
-  return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId) || grantedTo(g, card).keywords.includes(DETAINED);
+  return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId) || grantedTo(g, card).keywords.some((k) => k === DETAINED || k === CANT_ATTACK);
 }
 
 /**
@@ -260,10 +260,39 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
     if (s.kind !== "cantBeBlocked") return false;
     if (!s.by) return true;
     if (!blocker) return false;
+    // « can't be blocked by artifact creatures », « can't be blocked except by creatures with flying or reach ».
+    if ("match" in s.by) return blockerMatches(g, blocker, attacker, s.by.match) !== !!s.by.except;
     const v = creatureStats(g, blocker)[s.by.stat];
     if (s.by.cmp === "gtSelf") return v > creatureStats(g, attacker).power;
+    if (s.by.cmp === "ltSelf") return v < creatureStats(g, attacker).power;
+    if (!("n" in s.by)) return false;
     return s.by.cmp === "le" ? v <= s.by.n : v >= s.by.n;
   });
+}
+
+/** Le bloqueur correspond-il à la description (filtre, puis mot-clé) ? `source` : la créature qui porte la capacité. */
+function blockerMatches(g: GameState, blocker: CardInstance, source: CardInstance, match: BlockerMatch): boolean {
+  if (match.filter && !matchesFilter(g, blocker, match.filter, source)) return false;
+  return !match.keywords || match.keywords.some((k) => hasKeyword(g, blocker, k as CombatKeyword));
+}
+
+/** Nombre minimal de bloqueurs d'un attaquant (509.1b) : 2 pour la menace, N pour « can't be blocked except by N or more creatures ». */
+export function minBlockersOf(g: GameState, attacker: CardInstance): number {
+  let n = hasKeyword(g, attacker, "Menace") ? 2 : 0;
+  for (const s of staticsOf(g, attacker)) if (s.kind === "minBlockers") n = Math.max(n, s.n);
+  return n;
+}
+
+/** Nombre maximal de bloqueurs d'un attaquant (« can't be blocked by more than one creature »), ou `Infinity`. */
+export function maxBlockersOf(g: GameState, attacker: CardInstance): number {
+  let n = Infinity;
+  for (const s of staticsOf(g, attacker)) if (s.kind === "maxBlockers") n = Math.min(n, s.n);
+  return n;
+}
+
+/** « ~ can't attack alone » (508.1c). */
+export function cantAttackAlone(g: GameState, card: CardInstance): boolean {
+  return staticsOf(g, card).some((s) => s.kind === "attackAlone");
 }
 
 /**
@@ -274,6 +303,13 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   const defender = g.players[defenderId];
   if (!defender) return null;
   const power = creatureStats(g, card).power;
+  // « ~ can't attack unless defending player controls an Island » (508.1c).
+  for (const s of staticsOf(g, card)) {
+    if (s.kind !== "attackDefender") continue;
+    const has = defender.zones.battlefield.some((id) => matchesFilter(g, g.cards[id]!, s.filter, card));
+    if (has === s.unless) continue;
+    return s.unless ? `${defender.name} doit contrôler un tel permanent.` : `${defender.name} contrôle un permanent qui l'en empêche.`;
+  }
   for (const id of defender.zones.battlefield) {
     const source = g.cards[id]!;
     for (const s of staticsOf(g, source)) {
@@ -313,6 +349,7 @@ export function blockRestriction(g: GameState, blocker: CardInstance, attacker: 
   const aName = g.cardData[attacker.cardId]?.name ?? "l'attaquant";
   const no = (why: string) => `${name} ne peut pas bloquer ${aName}${why ? `, ${why}` : ""}.`;
   if (unblockableBy(g, attacker, blocker)) return `${aName} ne peut pas être bloqué(e) par ${name}.`;
+  for (const s of staticsOf(g, blocker)) if (s.kind === "blocksOnly" && !blockerMatches(g, attacker, blocker, s.match)) return no("car elle ne peut bloquer que certaines créatures");
   if (hasKeyword(g, attacker, "Flying") && !hasKeyword(g, blocker, "Flying") && !hasKeyword(g, blocker, "Reach")) return no("qui vole");
   const blockerColors = colorsOf(g, blocker);
   const isArtifact = /\bArtifact\b/.test(faceOf(g, blocker).typeLine);

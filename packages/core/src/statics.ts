@@ -9,7 +9,7 @@ import { counterKey } from "./counters.js";
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
@@ -63,7 +63,20 @@ export type StaticAbility =
    */
   /** Spider-Woman : « Artifacts and creatures your opponents control enter tapped » (l'un ou l'autre des filtres). */
   | { kind: "othersEnterTapped"; filters: PermFilter[] }
-  | { kind: "cantBeBlocked"; by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } | { stat: "power"; cmp: "gtSelf" } }
+  | { kind: "cantBeBlocked"; by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } | { stat: "power"; cmp: "gtSelf" | "ltSelf" } | { match: BlockerMatch; except?: boolean } }
+  /** Fear-like : « ~ can't be blocked except by three or more creatures » (509.1b : il faut au moins N bloqueurs). */
+  | { kind: "minBlockers"; n: number }
+  /** « ~ can't be blocked by more than one creature » (509.1b) : au plus N bloqueurs. */
+  | { kind: "maxBlockers"; n: number }
+  /** Moat-like : « ~ can block only creatures with flying » (509.1b). */
+  | { kind: "blocksOnly"; match: BlockerMatch }
+  /** « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer. */
+  | { kind: "attackAlone" }
+  /**
+   * « ~ can't attack unless defending player controls an Island » / « … if defending player controls an untapped land » (508.1c) :
+   * `unless` : permis seulement si le joueur défenseur contrôle un tel permanent ; sinon : interdit si c'est le cas.
+   */
+  | { kind: "attackDefender"; filter: PermFilter; unless: boolean }
   /**
    * Queen Mother Ramonda : « As long as you're the monarch, creatures with power 2 or less can't attack you. »
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
@@ -303,6 +316,13 @@ export type StaticAbility =
   | { kind: "controlAttached" }
   | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string; /** Lignify : seuls les types de créature changent, les autres types restent. */ keepTypes?: boolean; /** Swift Reconfiguration : un Véhicule (ses capacités et ses caractéristiques restent) avec cet équipage. */ vehicleCrew?: number };
 
+/** Quelles créatures un bloqueur doit être : le filtre (couleur, type…) ET, s'il y en a, l'un des mots-clés (« creatures with flying or reach »). */
+export interface BlockerMatch {
+  filter?: PermFilter;
+  /** Mots-clés de combat, capitalisés comme `hasKeyword` (« Flying », « Reach »). */
+  keywords?: string[];
+}
+
 /** Quels permanents un effet statique touche ou compte (« other legendary creatures you control »). */
 export interface PermFilter {
   /** Types de carte exigés, tous à la fois (« artifact creatures ») ; vide : tout permanent. */
@@ -457,6 +477,19 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
   return filter;
 }
 
+/** « artifact creatures », « Walls », « creatures with flying or reach », « black creatures » : le bloqueur visé, ou `null` si on ne sait pas le lire. */
+function parseBlockerMatch(text: string): BlockerMatch | null {
+  const t = text.trim();
+  const kw = /^(?:non-?\w+ )?creatures with ([a-z]+)(?: or ([a-z]+))?$/i.exec(t);
+  if (kw) {
+    const keywords = [kw[1]!, kw[2]].filter((k): k is string => !!k).map(capitalize);
+    return keywords.every((k) => ["Flying", "Reach", "Defender", "Menace", "Haste", "Trample", "Vigilance", "Deathtouch", "Lifelink", "Shadow", "Horsemanship"].includes(k)) ? { filter: { types: ["creature"], whose: "all" }, keywords } : null;
+  }
+  const filter = parsePermanentGroup(t, "all");
+  if (!filter || !(filter.types.includes("creature") || filter.subtype)) return null;
+  return { filter };
+}
+
 /** « creatures you control », « Zombies your opponents control », « creatures on the battlefield », « all creatures ». */
 function parsePermanentSubject(text: string): PermFilter | null {
   let m: RegExpExecArray | null;
@@ -582,7 +615,7 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     perCount = c;
     rest = where[1]!;
   }
-  const pt = /^gets? ([+-](?:\d+|X))\/([+-](?:\d+|X))(?: for each (.+?))?(?: and (ha(?:s|ve) .+))?$/i.exec(rest);
+  const pt = /^gets? ([+-](?:\d+|X))\/([+-](?:\d+|X))(?: for each (.+?))?(?: and ((?:ha(?:s|ve)|can't|attacks) .+))?$/i.exec(rest);
   if (pt) {
     if (/x/i.test(pt[1]! + pt[2]!) !== !!where) return null;
     power = ptValue(pt[1]!);
@@ -601,11 +634,18 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     keywords.push(CANT_BE_BLOCKED);
     rest = unblockable[1] ?? "";
   }
+  // Pacifism, Arrest… : « Enchanted creature can't attack or block », « gets +2/+2 and can't block », « attacks each combat if able ».
+  const duty = /^(?:can't (attack|block)(?: or (attack|block))?|(attacks each combat if able))(?: and (.+))?$/i.exec(rest);
+  if (duty) {
+    if (duty[3]) keywords.push(ATTACKS_EACH_COMBAT);
+    for (const w of [duty[1], duty[2]]) if (w) keywords.push(w.toLowerCase() === "attack" ? CANT_ATTACK : CANT_BLOCK);
+    rest = duty[4] ?? "";
+  }
   if (rest) {
     const has = /^(?:has|have) (.+)$/i.exec(rest);
     if (!has) return null;
     keywords = [...keywords, ...keywordList(has[1]!)];
-    if (keywords.some((k) => k !== CANT_BE_BLOCKED && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
+    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT].includes(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}) };
 }
@@ -958,6 +998,25 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   // Ant-Man : « can't be blocked by creatures with greater power » (plus de force que la créature elle-même).
   if (/^~ can't be blocked by creatures with greater power$/i.test(l)) return { kind: "cantBeBlocked", by: { stat: "power", cmp: "gtSelf" } };
+  if (/^creatures with power less than (?:this creature's|~'s) power can't block (?:it|~)$/i.test(l)) return { kind: "cantBeBlocked", by: { stat: "power", cmp: "ltSelf" } };
+  if ((m = /^~ can't be blocked by more than (one|two|three) creatures?$/i.exec(l))) return { kind: "maxBlockers", n: NUMBER_WORDS[m[1]!.toLowerCase()]! };
+  if ((m = /^~ can't be blocked except by (\w+) or more creatures$/i.exec(l))) {
+    const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
+    if (Number.isInteger(n)) return { kind: "minBlockers", n };
+  }
+  if ((m = /^~ can't be blocked (by|except by) (.+)$/i.exec(l)) && !/^(?:creatures with )?(?:power|toughness) \d/i.test(m[2]!)) {
+    const match = parseBlockerMatch(m[2]!);
+    if (match) return { kind: "cantBeBlocked", by: { match, ...(/^except/i.test(m[1]!) ? { except: true } : {}) } };
+  }
+  if ((m = /^~ can block only (.+)$/i.exec(l))) {
+    const match = parseBlockerMatch(m[1]!);
+    if (match) return { kind: "blocksOnly", match };
+  }
+  if (/^~ can't attack alone$/i.test(l)) return { kind: "attackAlone" };
+  if ((m = /^~ can't attack (unless|if) defending player controls an? (.+)$/i.exec(l))) {
+    const filter = parsePermanentGroup(m[2]!, "all");
+    if (filter) return { kind: "attackDefender", filter, unless: m[1]!.toLowerCase() === "unless" };
+  }
   if ((m = /^~ can't be blocked(?: by creatures with (power|toughness) (\d+) or (less|greater))?$/i.exec(l))) {
     return m[1] ? { kind: "cantBeBlocked", by: { stat: m[1].toLowerCase() as "power" | "toughness", cmp: m[3]!.toLowerCase() === "less" ? "le" : "ge", n: parseInt(m[2]!, 10) } } : { kind: "cantBeBlocked" };
   }
@@ -1582,7 +1641,7 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
     out.add(ATTACKS_EACH_COMBAT);
     out.add(BLOCKS_EACH_COMBAT);
   }
-  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT) out.add(k);
+  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === ATTACKS_EACH_COMBAT) out.add(k);
   return out;
 }
 
