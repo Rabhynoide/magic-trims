@@ -137,7 +137,7 @@ describe("Seigneurs et bonus statiques filtrés", () => {
     expect(parseStaticLine("You have hexproof.")).toMatchObject({ kind: "anthem", player: ["hexproof"] });
     // Les créatures attaquantes sont lues (Elderfang Venom) ; un groupe inconnu reste non géré.
     expect(parseStaticLine("Attacking creatures you control get +1/+0.")).toMatchObject({ kind: "anthem", filters: [{ attacking: true }], power: 1 });
-    expect(parseStaticLine("Each creature you control gets +1/+1.")).toBeNull();
+    expect(parseStaticLine("Creatures you control with power 3 or greater get +1/+1.")).toBeNull();
   });
 
   it("un équipement « pour chaque artefact » et une créature « égale au nombre de »", () => {
