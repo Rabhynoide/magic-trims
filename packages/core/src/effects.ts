@@ -19,6 +19,7 @@ import { parseGroupSentence } from "./effects-group.js";
 import { parsePumpSentence } from "./effects-pump.js";
 import { splitPropositions, splitSentence } from "./effects-clauses.js";
 import { rewriteSentence } from "./effects-synonyms.js";
+import { parseFactoredQuantity } from "./effects-quantities.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
 import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
@@ -2262,8 +2263,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         return -1;
       };
       const player = parsePlayerSentence(s, target, () => result.targets.length - 1, lastPlayer) ?? parseElidedVerb(s, result.effects.at(-1), () => result.targets.length - 1) ?? parseGroupSentence(s) ?? parsePumpSentence(s, target, () => result.targets.length - 1);
+      // Quantité en facteur (effects-quantities.ts) : « … for each … », « …, where X is … » : la phrase relue sans sa quantité.
+      const factored = player ? null : parseFactoredQuantity(s, (inner) => {
+        const read = parseSpellEffects(`${inner.charAt(0).toUpperCase()}${inner.slice(1)}.`, cardName);
+        const extra = Object.keys(read).filter((k) => !["targets", "effects", "unknown"].includes(k));
+        if (read.unknown.length > 0 || read.effects.length === 0 || extra.length > 0) return null;
+        // Relue hors contexte : seulement si la carte n'a pas encore de cible (numéros des cibles, pronoms « it », « that creature »).
+        if (result.targets.length > 0) return null;
+        return { effects: read.effects, targets: read.targets };
+      });
       if (player) result.effects.push(...player);
-      else result.unknown.push(sentence);
+      else if (factored) {
+        result.targets.push(...factored.targets);
+        result.effects.push(...factored.effects);
+      } else result.unknown.push(sentence);
     }
   }
   flushIf();

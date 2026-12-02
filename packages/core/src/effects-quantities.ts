@@ -1,0 +1,161 @@
+/**
+ * Quantités mises en facteur (deuxième brique de la lecture « grammaticale », après le sujet et les propositions).
+ *
+ * Une phrase dont la quantité est rejetée à la fin se lit en deux temps : la phrase sans la quantité, par les motifs
+ * existants, puis la quantité, par les décomptes partagés (`countOf`, `quantityOf` de effects-variable.ts) :
+ * - « Put a +1/+1 counter on target Shrine for each Shrine you control » (Go-Shintai of Boundless Vigor) :
+ *   « Put a +1/+1 counter on target Shrine » (1 marqueur) × le nombre de Shrines ;
+ * - « It gets +1/+0 until end of turn for each other attacking Goblin » (Goblin Rabblemaster) ;
+ * - « … deals X damage to that player, where X is the number of cards in their hand » : X remplacé par la quantité.
+ *
+ * Le nombre de la phrase (« a », « 2 », « +1/+0 ») devient le multiplicateur (`times`) du décompte. La lecture n'est
+ * gardée que si la phrase sans quantité est lue entière, et si exactement un nombre (ou tous les X) peut recevoir
+ * la quantité : sinon la phrase reste non reconnue.
+ */
+import type { Amount, Effect, TargetSpec } from "./effects-types.js";
+import { countOf, negate, quantityOf } from "./effects-variable.js";
+
+/** Lecture d'une phrase sans sa quantité (même carte, contexte neuf) : ses effets et ses cibles, ou `null`. */
+export type InnerParse = (sentence: string) => { effects: Effect[]; targets: TargetSpec[] } | null;
+
+/**
+ * Champ `Amount` (le nombre de l'effet) de chaque type d'effet qui en a un. Liste fermée : un champ `count: number`
+ * (sacrifices, défausse, marqueurs sur l'objet de l'événement…) est lu ailleurs comme un nombre fixe et ne reçoit jamais de décompte.
+ */
+const AMOUNT_FIELD: Record<string, "count" | "amount" | "value"> = {
+  draw: "count",
+  playerCounters: "count",
+  damage: "amount",
+  damageControllerOf: "amount",
+  damageCreaturesOf: "amount",
+  damageEach: "amount",
+  damageGroup: "amount",
+  life: "amount",
+  token: "count",
+  namedToken: "count",
+  investigate: "count",
+  discover: "count",
+  bolster: "count",
+  endure: "count",
+  exileTop: "count",
+  mill: "count",
+  manaPer: "amount",
+  manaCombo: "count",
+  setLife: "value",
+  twoPiles: "count",
+};
+
+/** Multiplie un décompte par un nombre fixe (« 2 damage for each » : 2 × le décompte). */
+function times(per: Amount, n: number): Amount | null {
+  if (n === 1) return per;
+  if (typeof per !== "object") return null;
+  if ("q" in per && per.plus) return null;
+  return { ...per, times: (per.times ?? 1) * n };
+}
+
+/** Un nombre lu dans un effet, avec de quoi le remplacer par une quantité. */
+type Slot = { value: number | string; set: (a: Amount) => boolean };
+
+function slots(e: Effect): Slot[] {
+  const r = e as Record<string, unknown>;
+  const out: Slot[] = [];
+  if (e.type === "counterTarget") {
+    if (e.x === undefined) out.push({ value: e.count, set: (a) => ((e.x = a), true) });
+    else out.push({ value: e.x as Amount as number | string, set: (a) => ((e.x = a), true) });
+    return out;
+  }
+  if (e.type === "counterSelf") {
+    if (e.times === undefined && e.count > 0) out.push({ value: 1, set: (a) => ((e.times = a), true) });
+    return out;
+  }
+  if (e.type === "pumpTarget" || e.type === "pumpSelf") {
+    if (e.x) out.push({ value: e.x.amount as number | string, set: (a) => ((e.x!.amount = a), true) });
+    return out;
+  }
+  const k = AMOUNT_FIELD[e.type];
+  const v = k ? r[k] : undefined;
+  if (k && (typeof v === "number" || v === "X" || v === "-X")) out.push({ value: v, set: (a) => ((r[k] = a), true) });
+  if (e.type === "grantAll" && !e.xFrom && (e.power === "X" || e.power === "-X" || e.toughness === "X" || e.toughness === "-X")) {
+    out.push({ value: "X", set: (a) => ((e.xFrom = a), true) });
+  }
+  return out;
+}
+
+/** Une modification de force / endurance (« +1/+0 », « +2/+2 », « -1/-1 ») mise à l'échelle d'un décompte. */
+function scalePump(e: Effect, per: Amount): boolean {
+  if (e.type !== "pumpTarget" && e.type !== "pumpSelf" && e.type !== "grantAll") return false;
+  if (e.type !== "grantAll" && e.x) return false;
+  const p = e.power ?? 0;
+  const t = e.toughness ?? 0;
+  if (typeof p !== "number" || typeof t !== "number" || (p === 0 && t === 0)) return false;
+  const k = p !== 0 ? p : t;
+  if ((p !== 0 && p !== k) || (t !== 0 && t !== k)) return false;
+  const scaled = times(per, Math.abs(k));
+  const amount = scaled && k < 0 ? negate(scaled) : scaled;
+  if (!amount) return false;
+  if (e.type === "grantAll") {
+    e.power = p !== 0 ? "X" : 0;
+    e.toughness = t !== 0 ? "X" : 0;
+    e.xFrom = amount;
+  } else {
+    e.power = 0;
+    e.toughness = 0;
+    e.x = { amount, power: p !== 0, toughness: t !== 0 };
+  }
+  return true;
+}
+
+/** Plus aucun X du lanceur dans les effets (sinon la quantité n'a pas tout remplacé). */
+const hasSpellX = (effects: Effect[]) =>
+  effects.some((e) => {
+    const r = { ...e } as Record<string, unknown>;
+    if (e.type === "grantAll" && e.xFrom) delete r.power, delete r.toughness;
+    return /"-?X"/.test(JSON.stringify(r));
+  });
+
+/** Pronoms et possessifs d'un autre joueur : le décompte serait celui du lanceur, à tort. */
+const OTHER_PLAYER = /\b(they|their|them|that player|its controller|its owner|each player|each opponent)\b/i;
+
+/**
+ * « S for each T » et « S, where X is Q » : la phrase S lue sans la quantité, puis la quantité mise à la place de son
+ * nombre (ou de ses X). `lastTargetOffset` : nombre de cibles déjà lues dans la carte (les cibles de S viennent après).
+ */
+export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: Effect[]; targets: TargetSpec[] } | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^(.+?),? where X is (.+)$/i.exec(s)) && /\bX\b/.test(m[1]!) && !/\bX\b/.test(m[2]!)) {
+    const read = inner(m[1]!);
+    if (!read) return null;
+    // « counters on it » désigne la source : pas lu quand la phrase a une cible (« it » serait la cible).
+    if (/\bit\b/i.test(m[2]!) && read.targets.length > 0) return null;
+    const q = quantityOf(m[2]!, read.targets.length - 1);
+    if (!q || (typeof q === "object" && "perPermanent" in q && OTHER_PLAYER.test(m[2]!))) return null;
+    let n = 0;
+    for (const e of read.effects) {
+      for (const slot of slots(e)) {
+        if (slot.value === "X") n += slot.set(q) ? 1 : 0;
+        else if (slot.value === "-X") {
+          const neg = negate(q);
+          n += neg && slot.set(neg) ? 1 : 0;
+        }
+      }
+    }
+    return n > 0 && !hasSpellX(read.effects) ? read : null;
+  }
+  if ((m = /^(.+?) for each (.+)$/i.exec(s)) && !/\bX\b/.test(s) && !/\bfor each\b/i.test(m[2]!) && !OTHER_PLAYER.test(m[2]!)) {
+    const per = countOf(m[2]!);
+    if (!per) return null;
+    const read = inner(m[1]!);
+    if (!read || read.effects.length !== 1) return null;
+    // « for each creature blocking it » désigne la source : pas lu quand la phrase a une cible.
+    if (/\b(?:it|its)\b/i.test(m[2]!) && read.targets.length > 0) return null;
+    const e = read.effects[0]!;
+    if (scalePump(e, per)) return read;
+    const numeric = slots(e).filter((slot) => typeof slot.value === "number" && slot.value !== 0);
+    if (numeric.length !== 1) return null;
+    const v = numeric[0]!.value as number;
+    const scaled = times(per, Math.abs(v));
+    const amount = scaled && v < 0 ? negate(scaled) : scaled;
+    return amount && numeric[0]!.set(amount) ? read : null;
+  }
+  return null;
+}
