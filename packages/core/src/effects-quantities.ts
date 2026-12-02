@@ -13,7 +13,7 @@
  * la quantité : sinon la phrase reste non reconnue.
  */
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
-import { countOf, negate, quantityOf } from "./effects-variable.js";
+import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
 
 /** Lecture d'une phrase sans sa quantité (même carte, contexte neuf) : ses effets et ses cibles, ou `null`. */
 export type InnerParse = (sentence: string) => { effects: Effect[]; targets: TargetSpec[] } | null;
@@ -177,6 +177,9 @@ export function parseFactoredSentence(sentence: string, inner: InnerParse): { ef
     .replace(/\.$/, "")
     .replace(/^[A-Z][\w' ]*? — /, "")
     .replace(/^then,? /i, "");
+  // « For each creature card milled this way, create a 2/2 … token » = « Create a 2/2 … token for each creature card milled this way ».
+  const each = /^for each (.+?), (.+)$/i.exec(s);
+  if (each && thisWayOf(each[1]!)) return parseFactoredQuantity(`${each[2]!} for each ${each[1]!}`, inner);
   if (/^(?:if|when|whenever|otherwise|as long as|unless|for each|each time)\b/i.test(s)) return null;
   return parseFactoredQuantity(s, inner);
 }

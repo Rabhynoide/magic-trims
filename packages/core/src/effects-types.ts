@@ -302,8 +302,21 @@ export type Quantity =
   | { graveyard: { types: string[]; notTypes: string[] } }
   /** Rampage-like : « for each creature blocking it [beyond the first] » (Elvish Berserker, Hunding Gjornersen) : les bloqueurs de la source. */
   | { blockingSelf: true; beyondFirst?: boolean }
+  /**
+   * « for each card exiled this way », « the number of creatures destroyed this way », « card discarded this way » : les cartes
+   * déplacées par l'effet précédent de la même résolution (le plus récent qui en a déplacé), avec leur zone de départ / d'arrivée et leur type.
+   */
+  | { thisWay: ThisWay }
   /** Décompte des effets statiques (`parseCount` de statics.ts), réutilisé par les effets : domaine (Gaea's Might), « other creature you control », « opponent you have »… */
   | { count: CountSpec };
+
+/** Les cartes déplacées « this way » : zones (départ, arrivée) et types (« creature card », « nonland card »). */
+export interface ThisWay {
+  from?: "battlefield" | "hand" | "library" | "graveyard";
+  to?: "exile" | "graveyard" | "hand" | "library" | "battlefield";
+  types?: string[];
+  notTypes?: string[];
+}
 
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
@@ -319,6 +332,8 @@ export type Effect = EffectBase & {
   ifSelfNoCounters?: string;
   /** Rescue : « If it was an artifact, … » : la cible (déjà retournée en main) avait ce type de carte. */
   ifTargetType?: { target: number; type: string };
+  /** « If a land card was milled this way, … » (Hedge Whisperer) : au moins une carte de ce genre a été déplacée par un effet précédent. */
+  ifThisWay?: ThisWay;
   /** Daredevil : « If that card is a Hero card, … » : l'une des cartes exilées par l'effet précédent a ce sous-type. */
   ifExiledSubtype?: string;
   /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */

@@ -39,7 +39,7 @@ import { applyManaEffect } from "./spell-exec/mana.js";
 import { applyBlessuresVieEffect } from "./spell-exec/blessures-vie.js";
 import { applyModificationsEffect } from "./spell-exec/modifications.js";
 import { applyTourCombatEffect } from "./spell-exec/tour-combat.js";
-import { makeEffectContext, type EffectContext } from "./spell-exec/context.js";
+import { countThisWay, makeEffectContext, type EffectContext, type MoveRecord } from "./spell-exec/context.js";
 
 export type ActionResult =
   | { ok: true; state: GameState }
@@ -2013,6 +2013,8 @@ export function moveCardTo(
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
+  // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
+  if (moveJournal && from !== to) moveJournal.push({ cardId, from, to, typeLine: card.faceDown ? "" : currentTypeLine(g, card) });
   // Prototype (702.160c), raccord : hors de la pile et du champ de bataille, la carte retrouve ses caractéristiques normales.
   if (card.originalCardId && (from === "stack" || from === "battlefield") && to !== "battlefield") {
     card.cardId = card.originalCardId;
@@ -3715,6 +3717,8 @@ const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [appl
 /** Applique les effets reconnus d'un sort qui se résout. Les cibles devenues invalides sont ignorées. */
 /** Le joueur dont l'effet est en train de se résoudre (qui « met » les marqueurs : Captain Marvel). */
 let countersActor: PlayerId | undefined;
+/** Déplacements de l'effet en cours de résolution (« for each card exiled this way ») ; `null` hors d'un effet. */
+let moveJournal: MoveRecord[] | null = null;
 
 export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
   const previous = countersActor;
@@ -3747,6 +3751,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       const was = card(effect.ifTargetType.target);
       if (!was || !new RegExp(`\\b${effect.ifTargetType.type}\\b`, "i").test(g.cardData[was.cardId]?.typeLine ?? "")) continue;
     }
+    if (effect.ifThisWay) {
+      c.state.current = effects.indexOf(effect);
+      if (countThisWay(c.state, effect.ifThisWay) === 0) continue;
+    }
     if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
     if (effect.ifOpponentCast) {
@@ -3774,7 +3782,16 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifNotCastAlt && castAltOf === effect.ifNotCastAlt) continue;
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     c.state.current = effects.indexOf(effect);
-    for (const family of EFFECT_FAMILIES) if (family(c, effect)) break;
+    const outer = moveJournal;
+    const journal: MoveRecord[] = [];
+    moveJournal = journal;
+    try {
+      for (const family of EFFECT_FAMILIES) if (family(c, effect)) break;
+    } finally {
+      moveJournal = outer;
+      outer?.push(...journal);
+    }
+    c.state.moves[c.state.current] = [...(c.state.moves[c.state.current] ?? []), ...journal];
   }
 }
 
