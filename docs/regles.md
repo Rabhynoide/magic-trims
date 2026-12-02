@@ -231,7 +231,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 |---|---|---|---|
 | 400.7 nouvel objet à chaque changement de zone | R | `moveCardTo`, `renameInstance` (zones cachées) | |
 | 401 bibliothèque cachée, 402 main, 403 champ | R | `view.ts`, `canSee` | |
-| 111 jetons | R | `createNamedTokens`, `tokenReplacement` | |
+| 111 jetons | R | `createNamedTokens`, `tokenReplacement`, `parseToken` / `tokenGrant` (`effects-helpers.ts`) | Prédéfinis (111.10) créés : Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard. Jetons « legendary », « named X », « It has / They have … » (mots-clés et capacités ajoutés au jeton créé). Pas créés : Walker, Incubator, jetons Rôle (Auras), « that creature's controller creates … », jetons terrain / enchantement-créature |
 | 702.26 hors phase | R | `phaseOut`, `phaseIn` | |
 | 712 faces doubles | P | `faceIndex` | |
 

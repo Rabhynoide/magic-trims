@@ -2707,6 +2707,14 @@ const NAMED_TOKENS: Record<string, string> = {
   Blood: "{1}, {T}, Discard a card, Sacrifice this artifact: Draw a card.",
   // Marvel (Wakanda Forever) : artefact indestructible dont le mana ne sert qu'aux sorts d'artefact (et aux capacités).
   Vibranium: "Indestructible\n{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.",
+  // 111.10c, h, s, t, u, v, e : les autres jetons prédéfinis (« this token » du texte officiel devient « this artifact » comme pour Treasure).
+  Gold: "Sacrifice this artifact: Add one mana of any color.",
+  Powerstone: "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.",
+  Map: "{1}, {T}, Sacrifice this artifact: Target creature you control explores. Activate only as a sorcery.",
+  Junk: "{T}, Sacrifice this artifact: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery.",
+  Lander: "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+  Mutagen: "{1}, {T}, Sacrifice this artifact: Put a +1/+1 counter on target creature. Activate only as a sorcery.",
+  Shard: "{2}, Sacrifice this enchantment: Scry 1, then draw a card.",
 };
 
 /** Index des capacités déclenchées données (Malakir Rebirth), pour les distinguer de celles de la carte. */
@@ -3689,7 +3697,7 @@ export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
     .filter((p) => !p.hasConceded && p.id !== playerId && !areTeammates(g, p.id, playerId));
 }
 
-/** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium) créés sous le contrôle du joueur. */
+/** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard) créés sous le contrôle du joueur. */
 export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean): void {
   n = tokenCount(g, owner.id, n);
   if (n <= 0) return;
@@ -3700,7 +3708,7 @@ export function createNamedTokens(g: GameState, owner: PlayerState, name: string
     name,
     manaCost: "",
     manaValue: 0,
-    typeLine: `Token Artifact — ${name}`,
+    typeLine: `Token ${name === "Shard" ? "Enchantment" : "Artifact"} — ${name}`,
     oracleText: NAMED_TOKENS[name] ?? "",
     colors: [],
     colorIdentity: [],

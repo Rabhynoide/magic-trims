@@ -9,7 +9,7 @@
  * jamais la lecture d'une phrase déjà comprise, elle comble seulement les combinaisons sujet × effet qui manquaient.
  */
 import { NUM, amount, neg, parsePermanentFilter, playerTarget } from "./effects-filters.js";
-import { parseToken } from "./effects-helpers.js";
+import { NAMED_TOKEN_RE, parseToken } from "./effects-helpers.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
 import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
 
@@ -114,7 +114,7 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     return m[2]!.toLowerCase() === "poison" ? [{ type: "poison", who: who(), count: amount(m[1]!) as number }] : [{ type: "playerCounters", who: who(), kind: "rad", count: amount(m[1]!) }];
   }
   // Jetons nommés (111.10) : « creates a Treasure token », « create two tapped Food tokens ».
-  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(Treasure|Food|Clue|Blood|Vibranium) tokens?$`, "i").exec(rest))) {
+  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(${NAMED_TOKEN_RE}) tokens?$`, "i").exec(rest))) {
     const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
     return [{ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2], who: who() }];
   }
