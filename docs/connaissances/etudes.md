@@ -1,0 +1,23 @@
+# Index des études
+
+Rapports complets dans `docs/etudes/` (à lire par section : `grep -n "^#"`). Idées seulement, jamais de code copié.
+
+| Rapport | Sujet |
+|---|---|
+| `moteurs-ouverts.md` | Forge, XMage, argentum (2026-11-30) : remplacements 616 / prévention 615, retardés 603.7, kicker, face cachée, couches 613.8, effets manquants, idées d'architecture |
+| `inventaire-effets.md` | Motifs manquants classés par famille et par nombre de cartes Commander (relance du 2026-12-01 ; une famille = une issue `effet`) |
+| `argentum-ecarts.md` | Effets d'argentum absents chez nous, en 9 lots (tous faits) |
+| `argentum-affichage-effets.md` | Interfaces de choix d'argentum comparées aux nôtres (faites en PR 270) |
+
+Les données brutes (`argentum-ecarts-donnees.json`, `inventaire-effets-familles.json`) et le script `inventaire-effets.ts` restent dans le dossier partagé du projet (`/mnt/project-files/etudes/`) ; relancer le script avec `npx tsx` depuis la racine pour rafraîchir l'inventaire.
+
+## À retenir des études
+- **Remplacements / prévention** (écarts #231, 616.1, 615) : Forge range chaque remplacement dans une couche (impossible, contrôle, copie, retournement, autre) et le joueur concerné choisit s'il reste plusieurs candidats ; XMage met remplacement et prévention dans la même liste ; argentum traite les dégâts en lot simultané. **Chez nous** : champ `layer` sur `Replacement` (`replacement.ts`) pour brancher les remplacements d'entrée dans `resolveReplacements`, drapeau `prevention` dans la même liste, lot de dégâts simultanés. `ReplacementChoiceNeeded` (rejouer l'action avec la réponse) est déjà la bonne voie.
+- **Retardés 603.7** : remplacer `delayedTriggers.step` par `{condition: TriggerCondition, effets, durée, unique|répété, propriétaire}` testé avec les déclencheurs normaux ; couvre 603.7, 603.12 (« When you do »), 800.4.
+- **Kicker** : remplacer `kicked: boolean` par un compteur par coût (multikicker), en réutilisant `parseActivationCost`.
+- **Couches 613.8** : `layer-engine.ts` est du même type que Forge/XMage/argentum ; ajouter le repli sur l'horodatage si dépendance circulaire et la boucle de stabilité de la couche 2.
+- **Face cachée** : 708.5, une carte face cachée en exil reste cachée même à son propriétaire.
+- **Effets absents** (recherche de mots au 2026-11-30, partiellement faits depuis) : investigate, connive, discover, learn, vote, venture, time travel, balance, changer la cible, échange de vie, cloak. Vérifier par `grep` avant de supposer qu'un effet manque encore.
+- **Idées d'architecture** : (1) test aller-retour (argentum « Assay ») : régénérer l'anglais depuis nos `Effect` et comparer à la phrase d'origine, repère les motifs trop larges ; (2) suspension sérialisable unique pour toute question au joueur ; (3) état de base + état projeté en cache pour les couches 3 à 6 ; (4) visibilité centralisée dans `view.ts`, aussi pour bots et tests ; (5) pile gelée pendant l'annonce (601.2), déclencheurs simultanés groupés en APNAP, garde-fous de boucle (731) ; (6) IA Forge : évaluateur de créature, profils de difficulté en données, simulation sur copie de l'état ; (7) persistance : état chaud séparé des données durables, code ami non devinable pour le serveur central ; (8) registres par famille plutôt qu'un `switch` géant ; (9) tests de scénario déclaratifs.
+- **Ne pas reprendre** : le passage de priorité automatique d'argentum (selon les actions légales) contredit notre règle de ne jamais révéler la main.
+- **Chantiers déjà faits** : lots argentum 1 à 9 (PR 263, 264, 265, 273 ; mutation, station, craft, meld, contrôle du tour, etc.), normalisation du sujet (PR 266-268), propositions (PR 288), sept familles (PR 272 : prévention, réduction de coût, coûts supplémentaires, énergie, blessures ciblées, copie à l'arrivée, heroic).

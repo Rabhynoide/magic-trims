@@ -1,0 +1,25 @@
+# Préférences du user et façon de travailler
+
+## Préférences
+- **Langue : français** partout (interface, journal, PR, commits, commentaires).
+- **Une PR par lot cohérent**, plusieurs PR ouvertes d'un coup possibles ; pour un deck restant (prompt moteur), viser **une seule PR** plutôt que des lots successifs (Lathril : « traite toutes les cartes en une fois », fusionné quelques minutes après la CI verte).
+- **Économiser les tokens** : clore les fils finis, ouvrir un fil neuf par lot ou sujet plutôt que prolonger un long fil. Conseiller Sonnet ou Opus avant de lancer un fil et attendre le choix du user, sauf pour la file Sonnet ci-dessous.
+- **Pas d'amélioration du bot pour l'instant** (coût jugé trop élevé) : le bot sert à générer des logs en jouant les decks.
+- **Marqueurs** : clés internes en anglais (`loyalty`, `lore`, `age`…), affichage en français (PR 269).
+- **Interface** (goûts du user, pas une demande ferme) : contour lumineux sur les cartes jouables, et étape du tour (« YOUR TURN », pastilles de phases) au centre de l'écran entre les deux champs de bataille, comme dans argentum-engine. Les actions légales viennent du moteur, sans révéler la main des adversaires. Voir `docs/etudes/argentum-affichage-effets.md` pour les priorités d'interface.
+
+## File de travail (accord du 2026-12-02)
+« Traiter tous les Sonnet un par un pour ne pas générer de conflit, merger les PR au fur et à mesure. » Un seul fil à la fois, en Sonnet, sans redemander le modèle ; chaque fil fusionne ses PR lui-même (CI verte, zéro régression).
+Ordre : bonus temporaires → capacités conférées → retour du cimetière → défausse/main → blessures → variantes de jetons → marqueurs spéciaux → restrictions de combat → sacrifice imposé → flash → petits restes (« unless you pay », goad, monarque).
+**Hors file** (Opus, avec le user) : remplacement/prévention, animer/couches, quantités « pour chaque » / « égal à » mixtes, portes/Rooms.
+
+## Fusion des PR
+- Le second Claude (decks) n'a plus de tokens (2026-12-02) : le user a demandé aux fils de gérer eux-mêmes la fusion (rebase sur `main`, mesure, CI verte avant fusion). Contributeurs externes : jamais de fusion de leur part (voir `CLAUDE.md`).
+- GitHub refuse de demander la relecture à l'auteur de la PR (le propriétaire du dépôt) : ne pas insister.
+- Un fil ne pousse que sur sa branche `claude/project-thread-*`. Pour plusieurs lots : commits locaux, un lot publié à la fois, puis à chaque fusion repartir de `origin/main`, cherry-pick du lot suivant, suite complète, push, PR.
+- Gros chantier moteur : photo `cardSupport` avant/après sur tout le bulk Oracle, **0 carte en baisse** (méthode dans `CLAUDE.md`, scripts `scripts/photo-moteur/`).
+
+## Outils et accès
+- Cartes Oracle en cache dans `/mnt/project-files/donnees/oracle-cards-*.jsonl` (hors dépôt, dossier partagé du projet) ; à rafraîchir après chaque extension (`ORACLE_REFRESH=1`).
+- Accès web limité : pour lire les dépôts Forge/XMage/argentum, `git clone --depth 1 --filter=blob:none --sparse <url>` puis `git sparse-checkout set <dossiers>` fonctionne (via le proxy). Forks du user : `Rabhynoide/forge`, `Rabhynoide/mage` (non utilisés).
+- Licence : Forge et XMage sont en GPL, **jamais de code copié** ; argentum-engine est en MIT (© Vincent Bons), à créditer si une implémentation s'en inspire.

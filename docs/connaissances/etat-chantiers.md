@@ -1,0 +1,38 @@
+# État du moteur et des chantiers
+
+Dernière mise à jour : 2026-12-02, après la PR 314. **15 872 cartes Commander « full » sur 32 643** (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
+
+## Jalons du parseur
+- Pipeline et règle de mesure : `CLAUDE.md`. Objectif long terme : grammaire sujet / verbe / objet / quantité / durée.
+- PR 266-268 : normalisation du sujet joueur (`effects-subject.ts`). PR 288 : découpage en propositions (`effects-clauses.ts`). Puis synonymes (`effects-synonyms.ts`).
+- Écarts aux règles : issue #231 et `docs/regles.md`. Restent : autres choix du joueur (aide, miracle, déchaîner/émeute, « in any order », Beseech the Mirror), mana « Max speed », dessus de bibliothèque du joueur contrôlé, victime/réplique, thèmes 4 à 8, plus « maximum hand size » multiples (on prend le plus petit, pas l'horodatage).
+- Restes hors famille : « Sacrifice any number of permanents » (Pitiless Carnage), « Ward—Pay life », capacités de mana « Max speed — {T}: Add », Fuse, portes / Rooms (non gérées du tout), « those cards » (Amzu).
+
+## Bonus temporaires (#56) — en cours de traîne
+PR 308 (+90). Restants : « where X is », pronoms, exert, « until end of combat ».
+
+## Capacités conférées (#60) — traîne, s'arrêter
+PR 301 (+132), 306 (+61), 309 (seigneurs à filtre, +54), 310 (Auras « can't be activated », +20). Les corps entre guillemets sont tous différents (1 à 3 cartes par motif).
+Pistes chiffrées : « can't attack you or planeswalkers you control » (5), « is goaded » (4), « Enchanted land is an Island » (5, besoin d'un filtre « attaché »), « Creatures with KW get » sans contrôleur (4), « Creatures your opponents control lose KW and can't have or gain KW » (5), « your choice of flying, deathtouch, or lifelink » (~15 lignes : réutiliser le choix de `withChosenProtection` dans `reducer.ts` avec un test `knownKeyword(k)`), « protection from colorless / artifacts or from the color of your choice », pronoms « they gain », « ally creatures you control gain », exert « When you do, it gets … and gains », capacités de mana données et statiques entre guillemets non lues.
+Attention : ~23 seigneurs qui donnent une capacité déclenchée non lue ont été retirés du « full » (PR 307, liste dans `docs/regles.md`). Ne pas normaliser « this token » en « ~ » dans un corps donné : ça casse 226 lectures.
+Où reprendre : `quotedGrants` (`statics.ts`), `grantedTextsRead` (`triggers.ts`), `withChosenProtection` (`reducer.ts`).
+
+## Retour depuis le cimetière (#52) — traîne, s'arrêter
+PR 311 (+76) et 312 (+57). Restes (2 à 6 cartes par motif) : se renvoyer « attached to that creature » (6), « gains flashback » (4), « Return X target … » et « that share a creature type » (3+3), « Exile the top card of your graveyard » en coût (4), « pay {m}. If you do, return this card » avec conditions d'attaque / « while this card is in your graveyard » (4), Raid « you attacked this turn », coûts « Sacrifice a snow land » / « Blood tokens » / « a Swamp and a Forest », « Mill four cards ».
+Où reprendre : `effects-graveyard.ts` (`parseGraveyardSet`, `parseGraveyardReturn`), `activated.ts` (`activateIf`, `exileFromGraveyard`).
+
+## Défausse / main (#57) — traîne, s'arrêter
+PR 313 (+71) et 314 (+32). Restes : « that player discards that many cards / those cards » (Mind Warp, Extortion, Abandon Hope), « you may have target opponent discard » (2), Raid « if you attacked this turn » (2), « discard any number of cards » (Last Rites…), « mana value X or less » pour la main, « Spirit or Arcane card », « nonlegendary, nonland », « Discard X cards at random », Equip/Eternalize/Buyback avec défausse en coût.
+
+## Quantités « pour chaque » / « égal à » (#50, #54) — PR 303, +234
+Briques à réutiliser : `effects-quantities.ts` (`parseFactoredQuantity` : « S for each T », « S, where X is Q », « equal to » ramené à « where X is » ; essayé en dernier recours et sur la phrase entière non lue, avant les synonymes ; liste fermée `AMOUNT_FIELD`) ; `CountSpec` (`statics.ts`) enrichi (party, playerCounters, devotion, lifeGainedThisTurn, lifeTotal, namedLands, drawnThisTurn, attached, opponentsHurt, diedThisTurn via `g.deathsThisTurn`) ; « this way » : `moveJournal` dans `moveCardTo`, `EffectState.moves`, `Quantity.thisWay`, `Effect.ifThisWay` ; les sous-types non-créature (Shrine, Locus, Food, Gate…) gardent leur type dans `parsePermanentFilter`.
+Garde-fous à ne pas retirer : pronom dans la quantité + cible dans la phrase → pas lu ; phrase non première avec pronom renvoyant à une phrase d'avant → pas relue seule (sauf « it deals »).
+Restes : converge (couleurs dépensées), « its mana value », « revealed this way », « it deals damage equal to its power », coûts « Remove any number of counters … for each removed this way », « For each opponent, … » distributif.
+
+## Variantes de jetons (#58) — PR 304, +108
+Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard ; jetons legendary / named ; « It has / They have … ». Famille suivante dans la file : blessures (#76, fil parallèle en cours au moment de l'écriture), puis marqueurs spéciaux, restrictions de combat (#63), sacrifice imposé (#70), flash, petits restes.
+
+## Chantiers précédents (faits, pour mémoire)
+- Argentum lots 1 à 9 : mutation, station, craft, meld, complot, prototype, émergence, rôder, miracle, ninjutsu, bestow, vitesse, contrôle du tour (règle 722, `turnControl` posé dans `startTurn`, `controlledToAct` dans `clock.ts`, `applyAction` remappe l'acteur, `viewFor` donne la vue du joueur contrôlé ; non testé dans l'appli réelle).
+- PR 272 : sept familles en une PR, photo `cardSupport` +415, 0 baisse. PR 273 : `Amount.perPlayer`, « target player sacrifices », filtres nontoken, lot 9.
+- Le user a validé une normalisation du sujet par famille (pioche, vie, défausse, meule, puis jetons/marqueurs) : faite dans les PR 266-268.
