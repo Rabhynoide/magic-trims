@@ -98,7 +98,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "endure", count: amount(m[2]!), on: m[1] === "~" ? "self" : "event" }];
   }
   // Apprendre (701.48) : sans réserve en Commander, on peut défausser une carte pour piocher, ou ne rien faire.
-  if (/^(?:then )?learn$/i.test(s)) return [{ type: "discardChoose", count: 1, thenDraw: 1, optional: true }];
+  if (/^(?:then )?learn$/i.test(s)) return [{ type: "discardChoose", count: 1, thenDraw: 1, optional: true, learn: true }];
   // Échanger les totaux de vie (119.7) : Profane Transfusion, Axis of Mortality.
   if (/^(?:you may have )?two target players exchange life totals$/i.test(s)) {
     return [{ type: "exchangeLife", a: target({ ...playerTarget("target player"), distinct: true }), b: target({ ...playerTarget("target player"), distinct: true }) }];
