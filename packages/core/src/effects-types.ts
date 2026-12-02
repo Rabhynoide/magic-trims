@@ -1,5 +1,5 @@
 /** Types des effets : cibles, filtres, quantités, `Effect` et `SpellEffects`. */
-import type { CountSpec } from "./statics.js";
+import type { CountSpec, SpellClass } from "./statics.js";
 import { amount } from "./effects-filters.js";
 import type { PlayerId } from "./types.js";
 
@@ -716,6 +716,8 @@ type EffectBase =
   /** `linked` : Scarlet Witch, « exile them face down » : les cartes restent liées à la source (« cards exiled with ~ »). */
   | { type: "exileTop"; who: Who; count: Amount; faceDown?: boolean; linked?: boolean }
   /** Scarlet Witch : « you may cast a Hero or noncreature spell from among cards exiled with ~ without paying its mana cost » (`types` : l'un ou l'autre). */
+  /** Alchemist's Refuge : « You may cast spells this turn as though they had flash » ; `next` : Savage Summoning, « The next creature spell you cast this turn … » (`classes` vide = tous les sorts). */
+  | { type: "flashGrant"; classes: SpellClass[]; next: boolean }
   | { type: "castExiledWithFree"; types: string[]; /** Nombre de cartes du dessus de la bibliothèque exilées face cachée (et liées à la source) juste avant le choix. */ exileFirst?: number }
   /**
    * Necropotence : « Put that card into your hand at the beginning of your next end step. » Crée une capacité déclenchée retardée (603.7)
@@ -1193,9 +1195,6 @@ export interface SpellEffects {
   payLifeX?: boolean;
   /** Thrill of Possibility : « As an additional cost to cast this spell, discard a card. » (payé par `castSpell`, `discardCost`). */
   discardCost?: boolean;
-  /** « Cast this spell only during combat on an opponent's turn » (Wake the Dead). */
-  /** `beforeCombatDamage` : Berserk, « Cast this spell only before the combat damage step. » */
-  castOnly?: "opponentCombat" | "beforeCombatDamage";
   /**
    * « Choose one or more — • … » : les modes. Sans cible, ils sont choisis à la résolution ;
    * si un mode a des cibles (`targets`, numérotées dans le mode), ils sont choisis en lançant le sort.

@@ -22,6 +22,12 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} peut lancer ce tour ${granted.length > 0 ? granted.join(", ") : "aucune carte"} depuis l'exil (${sourceName}).`);
       break;
     }
+    case "flashGrant": {
+      // Alchemist's Refuge, Savage Summoning : le lanceur peut lancer ces sorts comme s'ils avaient le flash jusqu'à la fin du tour.
+      caster.flashGrants = [...(caster.flashGrants ?? []).filter((x) => x.turn === g.turn.number), { turn: g.turn.number, classes: effect.classes, next: effect.next }];
+      log(g, null, `${caster.name} peut lancer ${effect.next ? "son prochain sort de ce type" : effect.classes.length > 0 ? "des sorts de ce type" : "ses sorts"} comme s'ils avaient le flash ce tour-ci (${sourceName}).`);
+      break;
+    }
     case "castExiledWithFree": {
       const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
       if (!c || c.zone !== "exile") {

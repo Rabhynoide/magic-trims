@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
@@ -823,7 +823,17 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (/\bLand\b/.test(typeLine)) throw new ActionError("Un terrain se joue, il ne se lance pas.");
     // Après-coup (702.127a) : cette moitié ne se lance que depuis un cimetière.
     if (g.settings.enforceRules && card.zone !== "graveyard" && /^Aftermath\b/m.test(faceData?.oracleText ?? "")) throw new ActionError("Cette moitié (après-coup) ne se lance que depuis ton cimetière.");
-    const fast = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (g.settings.enforceRules && flashAllowed(g, actor.id, typeLine));
+    const spellInfo = { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText };
+    // Flash du sort lui-même (Asinine Antics : « if you pay {2} more »), puis donné par un permanent ou par un effet de ce tour.
+    const selfFlash = g.settings.enforceRules && card.zone === "hand" ? selfFlashCost(g, actor.id, card, faceIndex, x ?? 0) : null;
+    const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (g.settings.enforceRules && flashAllowed(g, actor.id, spellInfo));
+    const fast = otherFlash || selfFlash !== null;
+    const offTiming = !!selfFlash && !otherFlash && !sorceryTimingNow(g, actor);
+    const selfFlashExtra = offTiming ? selfFlash!.cost : "";
+    // Teferi, Mage of Zhalfir / Dosan : les sorts d'un joueur ne se lancent qu'à vitesse de rituel, ou seulement pendant son tour.
+    const timingRule = g.settings.enforceRules && !permission?.ignoreTiming && g.pendingCast?.cardId !== cardId ? castTimingRestriction(g, actor.id) : null;
+    if (timingRule === "ownTurn" && !isActivePlayer(g, actor.id)) throw new ActionError("Un permanent t'empêche de lancer des sorts en dehors de ton tour.");
+    if (timingRule === "sorcery") assertSorceryTiming(g, actor, "lancer ce sort");
     if (g.pendingCast?.cardId === cardId) {
       // Lancé pendant la résolution de la capacité (608.2g) : pas de priorité à avoir.
     } else if (permission?.plotted) {
@@ -880,12 +890,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       throw new ActionError(`Il faut contrôler un(e) ${permanentLabel({ ...effects.alternativeIfControls, controller: undefined })} pour lancer ce sort à ce coût.`);
     }
     if (alternative && effects?.alternativeLife && actor.life < effects.alternativeLife) throw new ActionError(`Tu n'as pas assez de points de vie (${effects.alternativeLife} à payer).`);
-    if (effects?.castOnly === "opponentCombat" && (isActivePlayer(g, actor.id) || !["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"].includes(g.turn.step))) {
-      throw new ActionError("Ce sort ne se lance que pendant le combat, au tour d'un adversaire.");
-    }
-    // Berserk : seulement avant l'étape des blessures de combat (début du tour, première phase principale, début du combat, attaquants, bloqueurs).
-    if (g.settings.enforceRules && effects?.castOnly === "beforeCombatDamage" && !["untap", "upkeep", "draw", "main1", "beginCombat", "declareAttackers", "declareBlockers"].includes(g.turn.step)) {
-      throw new ActionError("Ce sort ne se lance qu'avant l'étape des blessures de combat.");
+    // « Cast ~ only during combat / if you've cast another spell this turn » (Angelic Favor, Illusory Angel) : lu sur la carte, vaut aussi depuis la main.
+    if (g.settings.enforceRules && !permission?.ignoreTiming) {
+      const early = castWhenError(g, actor.id, card, faceIndex);
+      if (early) throw new ActionError(early);
     }
     const chosen = targets ?? [];
     if (effects && effects.targets.length > 0) {
@@ -1002,7 +1010,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const reduction = permission?.free || (alternative && effects?.alternativeIf) ? 0 : reductions.generic + selfReduction + emergeReduction;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
-    let paidCost = costText + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + (g.settings.enforceRules ? striveExtraCost(g, card, faceIndex, chosen.length) : "");
+    let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + (g.settings.enforceRules ? striveExtraCost(g, card, faceIndex, chosen.length) : "");
     // Bargain (702.166) : sacrifier un artefact, un enchantement ou un jeton en coût supplémentaire facultatif.
     let bargained: CardInstance | undefined;
     if (bargain) {
@@ -1242,6 +1250,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     };
     const history = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };
+    consumeFlashGrant(g, actor.id, spellInfo);
+    if (offTiming && selfFlash?.sacrifice) cast.sacrificeAtCleanup = true;
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine, spell: record });
     cast.faceIndex = faceIndex;
     if (alternative) cast.alternative = true;
@@ -6590,6 +6600,16 @@ function findManaSource(
 }
 
 /** Vitesse de rituel : son propre tour, phase principale, pile vide. */
+/** Le joueur pourrait-il lancer un sort à vitesse de rituel maintenant ? */
+function sorceryTimingNow(g: GameState, actor: PlayerState): boolean {
+  try {
+    assertSorceryTiming(g, actor, "lancer ce sort");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function assertSorceryTiming(g: GameState, actor: PlayerState, what: string): void {
   if (!isActivePlayer(g, actor.id)) throw new ActionError(`Tu ne peux ${what} que pendant ton tour.`);
   assertNoResponseWindow(g);
@@ -8220,6 +8240,15 @@ function enterStep(g: GameState, step: TurnStep): void {
       g.combat = null;
       break;
     case "cleanup":
+      // Spider Climb, Lightning Reflexes : lancé hors vitesse de rituel, le permanent est sacrifié au prochain nettoyage.
+      for (const card of Object.values(g.cards)) {
+        if (!card.sacrificeAtCleanup) continue;
+        delete card.sacrificeAtCleanup;
+        if (card.zone === "battlefield") {
+          log(g, null, `${cardName(g, card)} est sacrifié (lancé avec le flash hors vitesse de rituel).`);
+          sacrificePermanent(g, card);
+        }
+      }
       // Les blessures et les effets « jusqu'à la fin du tour » disparaissent (règle 514.2).
       for (const card of Object.values(g.cards)) {
         delete card.damage;
