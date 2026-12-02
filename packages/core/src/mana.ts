@@ -66,6 +66,8 @@ export interface ManaOption {
   damage?: number;
   /** « Pay N life » (coût) ou « You lose N life » : points de vie payés ou perdus (terrains de l'Horizon). */
   life?: number;
+  /** Mogg Hollows, Thalakos Lowlands : « This land doesn't untap during your next untap step » (502.3). */
+  noUntapNext?: boolean;
 }
 
 /**
@@ -79,9 +81,10 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
   // Effet supplémentaire de la capacité de mana (Ancient Tomb, terrains de douleur) : blessures à son contrôleur, PV payés ou perdus.
   let damage = 0;
   let life = 0;
+  let noUntapNext = false;
   const add = (mana: ManaType[]) => {
-    if (mana.length > 0 && !options.some((o) => o.mana.join() === mana.join() && !!o.only === !!only && (o.damage ?? 0) === damage && (o.life ?? 0) === life)) {
-      options.push({ mana, ...(only ? { only } : {}), ...(damage > 0 ? { damage } : {}), ...(life > 0 ? { life } : {}) });
+    if (mana.length > 0 && !options.some((o) => o.mana.join() === mana.join() && !!o.only === !!only && (o.damage ?? 0) === damage && (o.life ?? 0) === life && !!o.noUntapNext === noUntapNext)) {
+      options.push({ mana, ...(only ? { only } : {}), ...(damage > 0 ? { damage } : {}), ...(life > 0 ? { life } : {}), ...(noUntapNext ? { noUntapNext } : {}) });
     }
   };
 
@@ -102,6 +105,7 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     const lost = /\bYou lose (\d+) life\./i.exec(rest);
     damage = hurt ? Number(hurt[1]) : 0;
     life = (match[1] ? Number(match[1]) : 0) + (lost ? Number(lost[1]) : 0);
+    noUntapNext = /\b(?:this land|~) doesn't untap during your next untap step\b/i.test(rest);
     only = manaRestriction(line);
     if (/^two mana in any combination of colors$/i.test(effect)) {
       const colors = ["W", "U", "B", "R", "G"] as const;

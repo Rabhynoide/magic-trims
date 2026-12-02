@@ -21,6 +21,8 @@ export interface Synonym {
   example: string;
   from: RegExp;
   to: string;
+  /** Appliquée même si la ligne d'origine semble déjà lue (une lecture qui abandonne silencieusement la fin de la phrase : « gets +2/+2 and … »). */
+  force?: boolean;
 }
 
 export const LINE_SYNONYMS: Synonym[] = [
@@ -29,6 +31,13 @@ export const LINE_SYNONYMS: Synonym[] = [
     example: "When this creature enters or dies, surveil 1.",
     from: new RegExp(`^((?:When|Whenever) [^,]+?) (${EVENT}) or (${EVENT}), (.+)$`, "i"),
     to: "$1 $2, $4\n$1 $3, $4",
+  },
+  {
+    id: "aura-ne-se-degage-pas",
+    example: "Enchanted creature gets +2/+2 and doesn't untap during its controller's untap step.",
+    from: /^((?:Enchanted|Equipped) \w+) (.+?) and doesn't untap during its controller's untap step\.?$/i,
+    to: "$1 $2.\n$1 doesn't untap during its controller's untap step.",
+    force: true,
   },
 ];
 
@@ -46,6 +55,12 @@ export function rewriteLine(line: string): string[] {
     if (s.from.test(line)) return line.replace(s.from, s.to).split("\n");
   }
   return [line];
+}
+
+/** Les lignes d'un synonyme `force`, ou `null` : la lecture d'origine perdait la fin de la ligne sans la signaler. */
+export function rewriteLineForced(line: string): string[] | null {
+  const s = LINE_SYNONYMS.find((x) => x.force && x.from.test(line));
+  return s ? line.replace(s.from, s.to).split("\n") : null;
 }
 
 /** La phrase réécrite, ou `null` si aucun synonyme ne s'applique. */

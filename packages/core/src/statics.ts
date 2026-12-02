@@ -205,7 +205,9 @@ export type StaticAbility =
    * « ~ doesn't untap during your untap step » (Traxos : `entersTapped`, « enters tapped and doesn't untap… ») ;
    * `attached` : « Enchanted creature doesn't untap during its controller's untap step » (Claustrophobia).
    */
-  | { kind: "doesntUntap"; entersTapped?: boolean; attached?: boolean }
+  | { kind: "doesntUntap"; entersTapped?: boolean; attached?: boolean; /** Veldt : « …doesn't untap during your untap step if it has a depletion counter on it ». */ when?: StaticCondition }
+  /** Meekstone, Hokori, Intruder Alarm : « Creatures with power 4 or greater don't untap during their controllers' untap steps » (tous les permanents du filtre, quel que soit leur contrôleur). */
+  | { kind: "noUntapGroup"; filter: PermFilter }
   /** « Untap all creatures you control during each other player's untap step » (Drumbellower, Unwinding Clock). */
   | { kind: "untapEachOtherTurn"; filter: PermFilter }
   /** « Creatures can't attack you unless their controller pays {2} for each creature… » (X : nombre d'enchantements). */
@@ -943,8 +945,18 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     if (filter && filter.whose === "you") return { kind: "untapEachOtherTurn", filter };
   }
   if ((m = /^~ (enters tapped and )?doesn't untap during your untap step$/i.exec(l))) return { kind: "doesntUntap", ...(m[1] ? { entersTapped: true } : {}) };
+  // Veldt : « This land doesn't untap during your untap step if it has a depletion counter on it. » ; Walking Dream : « …if an opponent controls two or more creatures ».
+  if ((m = /^~ doesn't untap during your untap step if (.+)$/i.exec(l))) {
+    const when = parseStaticCondition(m[1]!);
+    if (when) return { kind: "doesntUntap", when };
+  }
   if (/^(?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker) doesn't untap during its controller's untap step$/i.test(l)) {
     return { kind: "doesntUntap", attached: true };
+  }
+  // Meekstone, Hokori, Intruder Alarm, Back to Basics, Choke : « Lands don't untap during their controllers' untap steps. »
+  if ((m = /^(.+?) (?:don't|doesn't) untap during (?:their controllers'|its controller's) untap steps?$/i.exec(l)) && !/^(?:~|enchanted|equipped|this|it|that|those|they|players)\b/i.test(m[1]!)) {
+    const filter = parsePermanentSubject(m[1]!) ?? parsePermanentSubject(`all ${m[1]!}`);
+    if (filter) return { kind: "noUntapGroup", filter };
   }
   if ((m = /^~ enters tapped unless you control (\w+) or more basic lands$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
@@ -2123,8 +2135,12 @@ export function untapDuringOthers(g: GameState, playerId: PlayerId): CardInstanc
 }
 
 export function doesntUntap(g: GameState, card: CardInstance): boolean {
-  if (staticsOf(g, card).some((s) => s.kind === "doesntUntap" && !s.attached)) return true;
-  return battlefield(g).some((other) => other.attachedTo === card.instanceId && staticsOf(g, other).some((s) => s.kind === "doesntUntap" && s.attached));
+  if (staticsOf(g, card).some((s) => s.kind === "doesntUntap" && !s.attached && (!s.when || staticConditionHolds(g, s.when, card)))) return true;
+  return battlefield(g).some(
+    (other) =>
+      (other.attachedTo === card.instanceId && staticsOf(g, other).some((s) => s.kind === "doesntUntap" && s.attached)) ||
+      staticsOf(g, other).some((s) => s.kind === "noUntapGroup" && matchesFilter(g, card, s.filter, other)),
+  );
 }
 
 /** Un permanent qui arrive : un effet statique d'un autre permanent le fait-il arriver engagé (Spider-Woman) ? */

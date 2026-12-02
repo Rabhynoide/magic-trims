@@ -9,7 +9,7 @@
  * moteur ne comprend pas tout l'effet ne se déclenche pas : elle reste à
  * gérer à la main (et la carte porte sa pastille).
  */
-import { rewriteLine } from "./effects-synonyms.js";
+import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
@@ -1353,6 +1353,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   const rawLines = joinModes(oracleText).split("\n").flatMap((rawOrig) => {
     // Synonymes (effects-synonyms.ts) : « When ~ enters or dies, X » devient deux déclencheurs.
     // Dernier recours : seulement si la ligne n'est pas déjà lue telle quelle (une lecture existante ne change jamais).
+    const forced = noLineRewrite ? null : rewriteLineForced(rawOrig.trim());
+    if (forced) return forced;
     const rewritten = noLineRewrite ? [rawOrig] : rewriteLine(rawOrig.trim());
     if (rewritten.length > 1) {
       noLineRewrite = true;

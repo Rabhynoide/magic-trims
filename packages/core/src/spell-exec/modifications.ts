@@ -132,6 +132,20 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       break;
     }
+    case "noUntap": {
+      // 502.3 : l'effet porte sur la prochaine étape de dégagement du contrôleur actuel ; il est consommé même si le permanent est dégagé.
+      const hosts = "filter" in (effect.on as object) ? allMatching((effect.on as { filter: Parameters<typeof allMatching>[0] }).filter) : effect.on === "self" ? (self ? [self] : []) : effect.on === "event" ? (ability?.eventCardId && g.cards[ability.eventCardId] ? [g.cards[ability.eventCardId]!] : []) : [card((effect.on as { target: number }).target)];
+      const held: string[] = [];
+      for (const h of hosts) {
+        if (!h || h.zone !== "battlefield") continue;
+        if (effect.tap && !h.tapped) tapCard(g, h);
+        if (effect.hold) h.untapHold = [...(h.untapHold ?? []), { source: source.instanceId, controllerId: caster.id, mode: effect.hold }];
+        else h.skipUntap = { player: h.controllerId, steps: (h.skipUntap?.player === h.controllerId ? h.skipUntap.steps : 0) + (effect.steps ?? 1) };
+        held.push(cardName(g, h));
+      }
+      if (held.length > 0) log(g, null, `${held.join(", ")} ne ${held.length > 1 ? "se dégageront" : "se dégagera"} pas ${effect.hold === "control" ? `tant que ${caster.name} contrôle ${sourceName}` : effect.hold === "tapped" ? `tant que ${sourceName} reste engagé` : effect.steps === 2 ? "pendant les deux prochaines étapes de dégagement de son contrôleur" : "pendant la prochaine étape de dégagement de son contrôleur"}.`);
+      break;
+    }
     case "untapSelf":
       if (self?.zone === "battlefield" && self.tapped) {
         untap(g, self);

@@ -400,6 +400,10 @@ export interface CardInstance {
   phasedOutIndirectly?: boolean;
   /** Provoquée par ces joueurs (jusqu'à leur prochain tour) : doit attaquer, et un autre joueur si possible. */
   goadedBy?: PlayerId[];
+  /** « Doesn't untap during its controller's next untap step » (Ojutai's Breath) : cette étape de dégagement de `player` laisse le permanent engagé, `steps` fois. */
+  skipUntap?: { player: PlayerId; steps: number };
+  /** « …doesn't untap during its controller's untap step for as long as you control ~ / ~ remains tapped » (Icefall Regent, Amber Prison). */
+  untapHold?: { source: CardInstanceId; controllerId: PlayerId; mode: "control" | "tapped" }[];
   /** Kimoyo Beads : les modes déjà choisis par cette capacité (« choose one that hasn't been chosen »). */
   modesChosen?: number[];
   /** Fight for the Throne : si cette créature meurt ce tour (numéro `turn`), ce joueur devient le monarque. */
