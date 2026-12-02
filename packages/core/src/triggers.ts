@@ -13,7 +13,7 @@ import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
-import { cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
+import { cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
@@ -1800,6 +1800,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         continue;
       }
       result.activated.push({ ...activated, text: line });
+      continue;
+    }
+    const pair = parseStaticPair(tilde);
+    if (pair) {
+      result.statics.push(...pair);
       continue;
     }
     let stat = parseStaticLine(tilde);

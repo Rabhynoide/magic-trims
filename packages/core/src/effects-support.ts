@@ -6,7 +6,7 @@ import type { AdditionalCost, TargetSpec } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, kickerInfo, morphInfo, printedEvoke } from "./statics.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 
@@ -257,6 +257,11 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   [CANT_BE_REGENERATED]: { name: "Ne peut pas être régénérée", help: "Les boucliers de régénération sont ignorés (701.19)." },
   [CAN_ATTACK_DESPITE_DEFENDER]: { name: "Peut attaquer malgré le défenseur", help: "Peut attaquer comme si elle n'avait pas le défenseur (702.3b)." },
   [CANT_BLOCK]: { name: "Ne peut pas bloquer", help: "Ne peut pas bloquer (509.1b)." },
+  [CANT_BLOCK_THIS]: { name: "Ne peut pas bloquer cette créature", help: "Ne peut pas bloquer la créature source de l'effet (509.1b)." },
+  [CANT_BE_BLOCKED_POWER_LE_2]: { name: "Imblocable par force 2 ou moins", help: "Ne peut pas être bloquée par des créatures de force 2 ou moins (509.1b)." },
+  [CANT_BE_BLOCKED_EXCEPT_HASTE]: { name: "Imblocable sauf par célérité", help: "Ne peut être bloquée que par des créatures avec la célérité (509.1b)." },
+  [CANT_BE_BLOCKED_EXCEPT_DEFENDER]: { name: "Imblocable sauf par défenseur", help: "Ne peut être bloquée que par des créatures avec le défenseur (509.1b)." },
+  [CANT_BE_BLOCKED_EXCEPT_FLYING_REACH]: { name: "Imblocable sauf par vol ou portée", help: "Ne peut être bloquée que par des créatures avec le vol ou la portée (509.1b)." },
   [ATTACKS_EACH_COMBAT]: { name: "Attaque à chaque combat", help: "Attaque à chaque combat si elle le peut (508.1d)." },
   [BLOCKS_EACH_COMBAT]: { name: "Bloque à chaque combat", help: "Bloque un attaquant à chaque combat si elle le peut (509.1c)." },
 };

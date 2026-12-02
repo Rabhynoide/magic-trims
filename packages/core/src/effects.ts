@@ -9,7 +9,7 @@
  */
 import { counterLabel } from "./counters.js";
 import { parseStaticLine } from "./statics.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { COPY_COLORS, parseAdditionalCost, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken, tokenGrant, NAMED_TOKEN_RE } from "./effects-helpers.js";
@@ -532,6 +532,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Engulfing Flames : « ~ deals X damage to target creature. It can't be regenerated this turn. » : la dernière cible.
     if (/^(?:it|that creature) can't be regenerated this turn$/i.test(s) && result.targets.at(-1)?.permanent) {
       result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: [CANT_BE_REGENERATED] });
+      continue;
+    }
+    // Mugging, Wrap in Flames : « ~ deals 2 damage to target creature. That creature can't block this turn. » / « Those creatures can't block this turn. » : les cibles de permanent déjà lues.
+    if ((m = /^(it|that creature|they|those creatures) can't (attack|block|attack or block) this turn$/i.exec(s)) && result.targets.some((t) => t.permanent)) {
+      const plural = /^(?:they|those)/i.test(m[1]!);
+      const kws = /^attack or block$/i.test(m[2]!) ? [CANT_ATTACK, CANT_BLOCK] : /^attack$/i.test(m[2]!) ? [CANT_ATTACK] : [CANT_BLOCK];
+      const idx = result.targets.map((t, i) => (t.permanent ? i : -1)).filter((i) => i >= 0);
+      for (const i of plural ? idx : [idx.at(-1)!]) result.effects.push({ type: "pumpTarget", target: i, power: 0, toughness: 0, keywords: kws });
       continue;
     }
     // « Creatures you control get +1/+0 until end of turn. They gain haste until end of turn. » : mots-clés ajoutés à l'effet précédent (mêmes objets, même durée).
