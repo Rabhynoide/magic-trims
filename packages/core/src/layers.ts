@@ -413,9 +413,17 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
   // Bonus jusqu'à la fin du tour, marqueurs +1/+1 et −1/−1 (7c), échanges (7d).
   const boost = card.ptBoost;
   if (boost) out.push({ id: "bonus", layer: "7c", timestamp: stamp(card), affects: () => target, apply: addPt(boost.power, boost.toughness) });
-  const plus = card.counters["+1/+1"] ?? 0;
-  const minus = card.counters["-1/-1"] ?? 0;
-  if (plus || minus) out.push({ id: "marqueurs", layer: "7c", timestamp: stamp(card), affects: () => target, apply: addPt(plus - minus, plus - minus) });
+  // 122.1b : un marqueur « +N/+M » (ou « -N/-M ») donne ces bonus à la créature, autant de fois qu'il y a de marqueurs (+1/+1, +2/+2, +1/+0…).
+  let counterPower = 0;
+  let counterToughness = 0;
+  for (const [kind, n] of Object.entries(card.counters)) {
+    const pt = /^([+-]\d+)\/([+-]\d+)$/.exec(kind);
+    if (pt && n > 0) {
+      counterPower += n * Number(pt[1]);
+      counterToughness += n * Number(pt[2]);
+    }
+  }
+  if (counterPower || counterToughness) out.push({ id: "marqueurs", layer: "7c", timestamp: stamp(card), affects: () => target, apply: addPt(counterPower, counterToughness) });
   for (let i = 0; i < (card.ptSwitches ?? 0); i++) out.push({ id: `échange:${i}`, layer: "7d", timestamp: stamp(card), affects: () => target, apply: (o) => ({ ...o, power: o.toughness, toughness: o.power }) });
 
   // Effets stockés par les sorts et capacités résolus (611.2) : couche 6.
@@ -504,7 +512,7 @@ function layerActive(w: LayerWorld, card: CardInstance): boolean {
   if (reconfiguredAttached(w.g, card)) return true;
   if ((card.counters?.["charge"] ?? 0) > 0 && stationOf(w.g, card)) return true;
   if ((w.g.continuousEffects?.length ?? 0) > 0) return true;
-  for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && (kind === "+1/+1" || kind === "-1/-1" || KEYWORD_COUNTERS.has(kind))) return true;
+  for (const [kind, n] of Object.entries(card.counters ?? {})) if (n > 0 && (/^[+-]\d+\/[+-]\d+$/.test(kind) || KEYWORD_COUNTERS.has(kind))) return true;
   return w.anySource;
 }
 

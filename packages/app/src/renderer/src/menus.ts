@@ -533,6 +533,14 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
           discard = chosen.map((t) => t.id);
         } else discard = [];
       }
+      // Fountain of Cho : « Remove any number of storage counters » : on choisit combien (X de la capacité).
+      let removed: number | undefined;
+      if (ability.cost.removeCounter?.any) {
+        const have = card.counters[ability.cost.removeCounter.kind] ?? 0;
+        const n = await ui.askNumber(`Combien de marqueurs ${counterLabel(ability.cost.removeCounter.kind)} retirer (de 0 à ${have}) ?`, have);
+        if (n === null || n === undefined || n < 0 || n > have) return;
+        removed = n;
+      }
       let crew: string[] | undefined;
       if (ability.cost.station) {
         // Station : une autre créature dégagée que l'on contrôle ; sa force donne les marqueurs de charge.
@@ -562,6 +570,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         ...(tap ? { tap } : {}),
         ...(discard ? { discard } : {}),
         ...(color ? { color } : {}),
+        ...(removed !== undefined ? { x: removed } : {}),
       };
       const payWith = await chooseManaSources(view, `Payer ${name}`, activateAction, ability.cost.tap ? id : undefined);
       if (payWith === null) return;

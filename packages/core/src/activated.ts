@@ -8,6 +8,7 @@
  * capacité de mana (« Add … ») se résout tout de suite, sans la pile.
  */
 import { NUMBER_WORDS } from "./text.js";
+import { counterKey } from "./counters.js";
 import { parseStaticCondition, type StaticCondition } from "./statics.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { COLORS } from "./effects-filters.js";
@@ -70,7 +71,7 @@ export interface ActivationCost {
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
   loyalty?: number;
   /** « Remove a charge counter from this Vehicle » (Reckoner Bankbuster) : retirer des marqueurs de la source. */
-  removeCounter?: { kind: string; count: number };
+  removeCounter?: { kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
   /** Station : engager une seule autre créature (sa force donne les marqueurs de charge). */
@@ -180,8 +181,12 @@ export function parseActivationCost(text: string): ActivationCost | null {
       const filter: GraveyardFilter = { types: m[3] ? m[3].trim().toLowerCase().split(" or ") : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
     }
-    else if ((m = /^remove (a|an|one|two|three|four|\d+) ([\w+/-]+) counters? from ~$/i.exec(part))) {
-      cost.removeCounter = { kind: m[2]!.toLowerCase(), count: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
+    else if ((m = /^remove (a|an|one|two|three|four|five|\d+) ([\w+/-]+) counters? from ~$/i.exec(part))) {
+      cost.removeCounter = { kind: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
+    }
+    // Fountain of Cho, Blue Mana Battery : « Remove any number of storage counters from ~ » ; Saltcrusted Steppe : « Remove X storage counters from ~ ».
+    else if ((m = /^remove (any number of|x) ([\w+/-]+) counters? from ~$/i.exec(part))) {
+      cost.removeCounter = { kind: counterKey(m[2]!), count: 0, any: true };
     }
     else if (/^discard x cards$/i.test(part)) cost.discardX = true;
     else if (/^discard your hand$/i.test(part)) cost.discardHand = true;

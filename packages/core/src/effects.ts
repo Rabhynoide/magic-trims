@@ -52,6 +52,19 @@ function splitSentencesOutsideQuotes(line: string): string[] {
   return parts.map((x) => x.trim()).filter(Boolean);
 }
 
+/** Les cibles visées par la dernière série d'effets de même type (« Tap two target creatures. Put … on each of them. ») : leurs numéros. */
+function eachOfThem(effects: Effect[]): number[] {
+  const last = effects.at(-1) as { type: string; target?: unknown } | undefined;
+  if (!last || typeof last.target !== "number") return [];
+  const out: number[] = [];
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const e = effects[i] as { type: string; target?: unknown };
+    if (e.type !== last.type || typeof e.target !== "number") break;
+    out.unshift(e.target);
+  }
+  return out;
+}
+
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
   const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
@@ -632,7 +645,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
     if ((m = /^if there are no (\w+) counters on ~, (.+)$/i.exec(s))) {
       pendingNoCounters = { from: result.effects.length, kind: counterKind(m[1]!) };
-      s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+      // Hickory Woodlot : « If there are no depletion counters on this land, sacrifice it. » : « it » est la source.
+      s = /^sacrifice it$/i.test(m[2]!) ? "Sacrifice ~" : m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // Fabled Passage : « Then if you control four or more lands, untap that land. » (la terre qui vient d'arriver).
     if ((m = /^(?:then )?if you control (\w+) or more lands,? untap that land$/i.exec(s))) {
@@ -2150,6 +2164,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       followUps.push(/^return it to the battlefield under its owner's control$/i);
     } else if (/^exile ~$/i.test(s)) {
       result.exileSelf = true;
+    } else if ((m = new RegExp(`^exile ~ with ${NUM} (${COUNTER_KIND_WORDS}) counters? on it$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+      result.exileSelf = true;
+      result.exileSelfCounters = { kind: counterKind(m[2]!), n: amount(m[1]!) as number };
     } else if (
       // Nykthos : « Choose a color. Add an amount of mana of that color equal to your devotion to that color. » (la couleur est choisie à l'activation).
       /^choose a color$/i.test(s) &&
@@ -2370,6 +2387,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const count = amount(m[1]!) as number;
       if (m[3]!.toLowerCase() === "each") result.effects.push({ type: "counterAll", filter, kind: m[2]!, count });
       else result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[2]!, count });
+    } else if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on each of them$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && eachOfThem(result.effects).length > 0) {
+      // Succumb to the Cold, Donatello : « Tap one or two target creatures. Put a stun counter on each of them. » : une pose par cible de la phrase précédente.
+      for (const t of eachOfThem(result.effects)) result.effects.push({ type: "counterTarget", target: t, kind: counterKind(m[2]!), count: amount(m[1]!) as number });
     } else if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on (?:up to ${NUM} )?(other |another )?target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[5]!) && typeof amount(m[1]!) === "number") {
       // « put a flying counter on target creature », « put three +1/+1 counters on up to one target creature », « put a +1/+1 counter on another target creature » :
       // le nombre de cibles (« up to two target creatures »), « another / other » et les marqueurs de mot-clé se lisent ici, une seule fois.
