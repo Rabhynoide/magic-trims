@@ -324,8 +324,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         break;
       }
       // Malevolent Hermit : le contrôleur du sort a choisi de payer (le paiement a eu lieu en répondant).
-      if (effect.unlessPay && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
-        log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé ${effect.unlessPay}.`);
+      if ((effect.unlessPay || effect.unlessPayPer) && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
+        log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé le coût demandé.`);
         break;
       }
       // 614 : « exile it instead » / « put it on top of its owner's library instead ».

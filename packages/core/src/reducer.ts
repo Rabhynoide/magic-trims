@@ -4548,20 +4548,31 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     }
     if (card.choices?.[index]) continue;
     // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.
-    if (effect.type === "counter" && effect.unlessPay) {
+    if (effect.type === "counter" && (effect.unlessPay || effect.unlessPayPer)) {
       const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
       if (t && t.zone === "stack" && !t.ability && !cantBeCountered(g, t)) {
+        // Montant variable (Oppressive Will, Spell Rupture) : lu maintenant, à la résolution ; un montant nul se paie sans rien dépenser.
+        let cost = effect.unlessPay ?? "";
+        if (effect.unlessPayPer) {
+          const n = Math.max(0, makeEffectContext(g, card, effects, targets, legal).amountOf(effect.unlessPayPer.amount)) * effect.unlessPayPer.each;
+          const base = /^\{(\d+)\}$/.exec(cost);
+          cost = base ? `{${parseInt(base[1]!, 10) + n}}` : n > 0 ? `${cost}{${n}}` : cost;
+        }
+        if (!cost || cost === "{0}") {
+          card.choices = { ...(card.choices ?? {}), [index]: [card.instanceId] };
+          continue;
+        }
         card.cardChoice = {
           index,
           options: [card.instanceId],
           min: 0,
           max: 1,
-          label: `Payer ${effect.unlessPay} pour que ${cardName(g, t)} ne soit pas contré(e) ?`,
+          label: `Payer ${cost} pour que ${cardName(g, t)} ne soit pas contré(e) ?`,
           playerId: t.controllerId,
           confirm: true,
-          payMana: effect.unlessPay,
+          payMana: cost,
         };
-        log(g, null, `${g.players[t.controllerId]!.name} peut payer ${effect.unlessPay} pour éviter que ${cardName(g, t)} soit contré(e).`);
+        log(g, null, `${g.players[t.controllerId]!.name} peut payer ${cost} pour éviter que ${cardName(g, t)} soit contré(e).`);
         return true;
       }
     }

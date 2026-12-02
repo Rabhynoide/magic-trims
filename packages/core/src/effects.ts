@@ -80,6 +80,12 @@ function parseKeepGroups(list: string, poolWord: string | undefined): { pool: Pe
   return { pool, groups };
 }
 
+/** « for each card in your hand » : le décompte (`countOf`, sinon la formulation « the number of … » de `quantityOf`) et le nombre de mana par unité. */
+function payPer(text: string, each: number): { amount: Amount; each: number } | null {
+  const amount = countOf(text) ?? quantityOf(`the number of ${text}`, -1);
+  return amount === null ? null : { amount, each };
+}
+
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
   const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
@@ -2560,13 +2566,27 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
       const label = [stackAbility.activated && stackAbility.triggered ? "capacité activée ou déclenchée" : stackAbility.activated ? "capacité activée" : stackAbility.triggered ? "capacité déclenchée" : "", spell ? `sort ${spellLabel(spell)}`.trim() : ""].filter(Boolean).join(" ou ");
       result.effects.push({ type: "counter", target: target({ label, stackAbility, ...(spell ? { spell } : {}) }) });
-    } else if ((m = /^counter target (?:(.+) )?spell( unless its controller pays ((?:\{[^}]+\})+))?$/i.exec(s))) {
+    } else if ((m = /^counter target (?:(.+) )?spell(?: unless its controller pays (?:((?:\{[^}]+\})+)(?: plus an additional \{(\d+)\} for each (.+))?|\{(\d+)\} for each (.+?)|\{X\}, where X is (.+?)))?$/i.exec(s))) {
       const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
       if (!spec) {
         result.unknown.push(sentence);
         continue;
       }
-      result.effects.push({ type: "counter", target: target({ label: spellLabel(spec), spell: spec }), ...(m[3] ? { unlessPay: m[3] } : {}) });
+      const t = target({ label: spellLabel(spec), spell: spec });
+      // Montant variable (Oppressive Will, Spell Rupture) : « {1} for each card in your hand », « {X}, where X is the greatest power among creatures you control ».
+      const per: { amount: Amount; each: number } | null | undefined = m[4]
+        ? payPer(m[4], parseInt(m[3]!, 10))
+        : m[6]
+          ? payPer(m[6], parseInt(m[5]!, 10))
+          : m[7]
+            ? ((a) => (a ? { amount: a, each: 1 } : null))(quantityOf(m[7], t))
+            : undefined;
+      if (per === null) {
+        result.targets.pop();
+        result.unknown.push(sentence);
+        continue;
+      }
+      result.effects.push({ type: "counter", target: t, ...(m[2] ? { unlessPay: m[2] } : {}), ...(per ? { unlessPayPer: per } : {}) });
     } else {
       // Dernier recours : sujet joueur normalisé (« each player gains 3 life », « target opponent draws two cards »…).
       const lastPlayer = () => {
