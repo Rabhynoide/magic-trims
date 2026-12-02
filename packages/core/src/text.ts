@@ -116,6 +116,10 @@ export const PROTECTION_COLOR_OF_CHOICE = "protection from the color of your cho
 export const CANT_BE_BLOCKED = "can't be blocked";
 /** Détenir (701.35) : marque donnée jusqu'au prochain tour du joueur qui détient ; ne peut ni attaquer, ni bloquer, ni activer de capacité. */
 export const DETAINED = "detained";
+/** « Enchanted creature … its activated abilities can't be activated » (Gelid Shackles) : aucune capacité activée, de mana comprises. */
+export const CANT_ACTIVATE = "can't activate abilities";
+/** « … unless they're mana abilities » (Faith's Fetters, Lawmage's Binding) : les capacités de mana restent possibles. */
+export const CANT_ACTIVATE_NONMANA = "can't activate non-mana abilities";
 
 /**
  * Pseudo-mots-clés d'obligation de blocage (509.1c), donnés par une aura, un équipement ou un effet jusqu'à la fin du tour :
