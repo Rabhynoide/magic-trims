@@ -20,6 +20,8 @@ const ORACLE: Record<string, { typeLine: string; oracleText: string }> = {
   "Dauthi Embrace": { typeLine: "Enchantment", oracleText: "{B}{B}: Target creature gains shadow until end of turn. (It can block or be blocked by only creatures with shadow.)" },
   "Nature's Cloak": { typeLine: "Sorcery", oracleText: "Green creatures you control gain forestwalk until end of turn. (They can't be blocked as long as defending player controls a Forest.)" },
   "Crimson Acolyte": { typeLine: "Creature — Human Cleric", oracleText: "Protection from red\n{W}: Target creature gains protection from red until end of turn." },
+  "Mother of Runes": { typeLine: "Creature — Human Cleric", oracleText: "{T}: Target creature you control gains protection from the color of your choice until end of turn." },
+  "Gods Willing": { typeLine: "Instant", oracleText: "Target creature you control gains protection from the color of your choice until end of turn. (It can't be blocked, targeted, dealt damage, enchanted, or equipped by anything of that color.)\nScry 1." },
   "Hideous Visage": { typeLine: "Sorcery", oracleText: "Creatures you control gain intimidate until end of turn. (Each of those creatures can't be blocked except by artifact creatures and/or creatures that share a color with it.)" },
 };
 
@@ -83,5 +85,21 @@ describe("Mots-clés de combat gagnés", () => {
     expect(protectedFrom(g, g.cards[bear]!, ["R"])).toBe(false);
     g = resolveAll(act(mana(g, "p1", "W"), "p1", { type: "activateAbility", cardId: acolyte, index: 0, targets: [{ kind: "card", id: bear }] }));
     expect(protectedFrom(g, g.cards[bear]!, ["R"])).toBe(true);
+  });
+
+  it("Mother of Runes : son contrôleur choisit la couleur à la résolution (608.2d), la protection ne vaut que contre elle", () => {
+    let g = toMain(newTestGame(2));
+    let mother: string, bear: string;
+    [g, mother] = put(g, "p1", real("Mother of Runes"));
+    [g, bear] = put(g, "p1", BEAR);
+    g = act(g, "p1", { type: "activateAbility", cardId: mother, index: 0, targets: [{ kind: "card", id: bear }] });
+    g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "passPriority" });
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    expect(g.replacementChoice?.options.map((o) => o.id)).toEqual(["white", "blue", "black", "red", "green"]);
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "black" });
+    expect(g.replacementChoice).toBeUndefined();
+    expect(protectedFrom(g, g.cards[bear]!, ["B"])).toBe(true);
+    expect(protectedFrom(g, g.cards[bear]!, ["R"])).toBe(false);
   });
 });

@@ -6,7 +6,7 @@ import type { AdditionalCost, TargetSpec } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, kickerInfo, morphInfo, printedEvoke } from "./statics.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes } from "./text.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 
@@ -220,6 +220,7 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   hexproof: { name: "Défense talismanique", help: "Les adversaires ne peuvent pas la cibler." },
   shroud: { name: "Linceul", help: "Personne ne peut la cibler." },
   "protection from each color": { name: "Protection contre chaque couleur", help: "Ni ciblée, ni bloquée, ni blessée par une source de couleur." },
+  [PROTECTION_COLOR_OF_CHOICE]: { name: "Protection contre la couleur de ton choix", help: "La couleur est choisie à la résolution ; ni ciblée, ni bloquée, ni blessée par une source de cette couleur." },
   "protection from white": { name: "Protection contre le blanc", help: "Ni ciblée, ni bloquée, ni blessée par une source blanche." },
   "protection from blue": { name: "Protection contre le bleu", help: "Ni ciblée, ni bloquée, ni blessée par une source bleue." },
   "protection from black": { name: "Protection contre le noir", help: "Ni ciblée, ni bloquée, ni blessée par une source noire." },
