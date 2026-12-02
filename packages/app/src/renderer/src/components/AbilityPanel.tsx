@@ -1,4 +1,4 @@
-import { abilityReport, type AbilityReportItem, type CardData, type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { abilityReport, type AbilityReportItem, type CardEffectInfo, type CardData, type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { cardData } from "../cards";
 import { ManaText } from "./ManaText";
 
@@ -30,6 +30,7 @@ export function AbilityPanel(props: { view: GameView; card: CardView; className?
       data={data}
       faceIndex={(card as VisibleCardView).faceIndex}
       rulesOff={!view.settings.enforceRules}
+      effects={(card as VisibleCardView).effects ?? []}
       {...(props.className ? { className: props.className } : {})}
       {...(props.style ? { style: props.style } : {})}
     />
@@ -41,13 +42,16 @@ export function CardAbilities(props: {
   data: CardData;
   faceIndex?: number;
   rulesOff?: boolean;
+  /** Effets en cours sur le permanent (temporaires ou conférés), affichés en tête sur un fond à part. */
+  effects?: CardEffectInfo[];
   className?: string;
   style?: React.CSSProperties;
 }) {
   const { data } = props;
   const faceIndex = props.faceIndex ?? 0;
   const items = abilityReport(data, faceIndex);
-  if (items.length === 0) return null;
+  const effects = props.effects ?? [];
+  if (items.length === 0 && effects.length === 0) return null;
 
   // Texte français ligne à ligne, quand la traduction a le même nombre de lignes que l'anglais.
   const english = lines(data.faces?.[faceIndex]?.oracleText ?? data.oracleText);
@@ -62,6 +66,21 @@ export function CardAbilities(props: {
   return (
     <div className={`ability-panel ${props.className ?? ""}`} style={props.style}>
       {rulesOff && <div className="ability-note">L'hôte n'applique pas les règles : tout est à faire à la main.</div>}
+      {effects.map((e, i) => (
+        <div key={`effet-${i}`} className={`ability-item effect ${e.temporary ? "temporary" : "granted"}`}>
+          <div className="ability-head">
+            <span className="ability-icon" aria-hidden>
+              {e.kind === "lose" ? "✕" : e.kind === "pt" ? "±" : "✦"}
+            </span>
+            <strong>{e.label}</strong>
+            <span className="ability-status">{e.temporary ? "temporaire" : "conféré"}</span>
+          </div>
+          <div className="ability-text">
+            {e.duration}
+            {e.source ? ` · source : ${e.source}` : ""}
+          </div>
+        </div>
+      ))}
       {items.map((item, i) => {
         const status = rulesOff ? "manual" : item.status;
         // Le texte d'aide des mots-clés n'est jamais une ligne Oracle : `translate` le laisse tel quel.

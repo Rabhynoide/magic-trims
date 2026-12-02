@@ -1,4 +1,5 @@
 import { characteristics, withLayerScope } from "./layers.js";
+import { cardEffects, type CardEffectInfo } from "./card-effects.js";
 
 export { withLayerScope };
 import { creatureStats } from "./combat.js";
@@ -23,6 +24,8 @@ import {
 export interface VisibleCardView extends CardInstance {
   hidden: false;
   /** Ce que les couches (613) changent aux capacités et au nom d'un permanent : capacités imprimées perdues, capacités activées gagnées, nom. */
+  /** Effets qui modifient ce permanent en ce moment (temporaires ou conférés), avec source et durée. */
+  effects?: CardEffectInfo[];
   layered?: { noPrinted: boolean; abilities: string[]; textBox?: string[]; name?: string; typeLine?: string };
 }
 
@@ -136,6 +139,8 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
           view.layered = { noPrinted: st.noPrinted, abilities: [...st.abilities], ...(st.textBox ? { textBox: [...st.textBox] } : {}), ...(st.name ? { name: st.name } : {}), ...(typeLine !== printedLine ? { typeLine } : {}) };
         }
       }
+      const effects = cardEffects(g, card);
+      if (effects.length > 0) view.effects = effects;
       return view;
     }
     const hidden: HiddenCardView = {

@@ -1,7 +1,7 @@
 import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
-import { addContinuousEffect, nextTimestamp } from "../layers.js";
+import { addContinuousEffect, addPtBoost, nextTimestamp } from "../layers.js";
 import { CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, tapCard, untap } from "../reducer.js";
 import { CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
@@ -110,8 +110,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "pumpAttached": {
       const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
       if (!host || host.zone !== "battlefield") break;
-      const boost = host.ptBoost ?? { power: 0, toughness: 0 };
-      host.ptBoost = { power: boost.power + effect.power, toughness: boost.toughness + effect.toughness };
+      addPtBoost(host, effect.power, effect.toughness);
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
       log(g, null, `${cardName(g, host)} gagne ${sign(effect.power)}/${sign(effect.toughness)} jusqu'à la fin du tour.`);
       break;
@@ -195,12 +194,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "pumpSelf": {
       const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!pumped || pumped.zone !== "battlefield") break;
-      const boost = pumped.ptBoost ?? { power: 0, toughness: 0 };
       // « for each … », « where X is … » : la quantité est lue à la résolution.
       const xv = effect.type === "pumpSelf" && effect.x ? amountOf(effect.x.amount) : 0;
       const dPower = effect.power + (effect.type === "pumpSelf" && effect.x?.power ? xv : 0);
       const dToughness = effect.toughness + (effect.type === "pumpSelf" && effect.x?.toughness ? xv : 0);
-      pumped.ptBoost = { power: boost.power + dPower, toughness: boost.toughness + dToughness };
+      addPtBoost(pumped, dPower, dToughness);
       if (effect.keywords?.length) grantKeywords(g, pumped, effect.keywords);
       if (effect.lose?.length) loseKeywordsUntil(g, pumped, effect.lose);
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -216,8 +214,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const blockers = Object.entries(g.combat.blockers).filter(([b, a]) => a === src.instanceId && g.cards[b]?.zone === "battlefield").length;
       const k = Math.max(0, blockers - 1) * effect.n;
       if (k === 0) break;
-      const boost = src.ptBoost ?? { power: 0, toughness: 0 };
-      src.ptBoost = { power: boost.power + k, toughness: boost.toughness + k };
+      addPtBoost(src, k, k);
       log(g, null, `${cardName(g, src)} gagne +${k}/+${k} jusqu'à la fin du tour (rampage).`);
       break;
     }
@@ -248,8 +245,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         const power = effect.power + (effect.x?.power ? x : 0);
         const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
         if (power || toughness) {
-          const boost = c.ptBoost ?? { power: 0, toughness: 0 };
-          c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
+          addPtBoost(c, power, toughness);
         }
         // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
         grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.untilNextTurn ? caster.id : undefined);
@@ -280,8 +276,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
       for (const c of all) {
         if (power || toughness) {
-          const boost = c.ptBoost ?? { power: 0, toughness: 0 };
-          c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
+          addPtBoost(c, power, toughness);
         }
         grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
         if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.untilNextTurn ? caster.id : undefined);

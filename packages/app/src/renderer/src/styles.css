@@ -2372,3 +2372,48 @@ textarea:focus {
   display: block;
   color: var(--text-dim);
 }
+
+/* Effets en cours sur une carte : badges sur la carte (à droite), fond de couleur différent dans la liste au survol. */
+.card-effects {
+  position: absolute;
+  top: 26%;
+  right: 2px;
+  max-width: calc(100% - 4px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  pointer-events: none;
+}
+.card-effect {
+  background: rgb(10 12 16 / 0.88);
+  border: 1px solid #5aa9ff;
+  border-radius: 8px;
+  padding: 0 4px;
+  font-size: 9px;
+  line-height: 13px;
+  color: #bfe0ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.card-effect.granted {
+  border-color: #b48cff;
+  color: #e0d0ff;
+}
+.card-effect.lose {
+  border-color: var(--danger);
+  color: #ffc4c4;
+}
+.ability-item.effect {
+  border-left-color: #5aa9ff;
+  background: rgb(20 48 84 / 0.94);
+}
+.ability-item.effect.granted {
+  border-left-color: #b48cff;
+  background: rgb(52 34 84 / 0.94);
+}
+.ability-item.effect .ability-icon {
+  color: #8fc4ff;
+}

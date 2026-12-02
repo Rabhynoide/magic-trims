@@ -210,6 +210,8 @@ export interface ContinuousEffect {
   duration: EffectDuration;
   affected: CardInstanceId[];
   mod: EffectMod;
+  /** Nom du sort ou du permanent qui l'a créé (affichage seulement ; `sourceId` sert à la durée « source »). */
+  sourceName?: string;
 }
 
 export interface CardInstance {
@@ -293,6 +295,8 @@ export interface CardInstance {
   ptSwitches?: number;
   /** Bonus de force et d'endurance jusqu'à la fin du tour (+3/+3 d'une Croissance gigantesque…). */
   ptBoost?: { power: number; toughness: number };
+  /** Noms des sorts ou permanents qui ont donné `ptBoost` (affichage seulement). */
+  ptBoostFrom?: string[];
   /** Le contrôleur à son arrivée sur le champ de bataille (110.2) : celui que les effets de contrôle (couche 2) modifient. */
   baseControllerId?: PlayerId;
   /** Capacités activées « une fois par tour » déjà utilisées (loyauté comprise) : le tour et leurs index. */
