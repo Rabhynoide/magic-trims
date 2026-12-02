@@ -151,7 +151,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }
+  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -782,6 +782,21 @@ export function parseStaticLine(line: string): StaticAbility | null {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
+  }
+  // Golgari Grave-Troll : « ~ enters with a +1/+1 counter on it for each creature card in your graveyard » ;
+  // Stag Beetle : « ~ enters with X +1/+1 counters on it, where X is the number of other creatures on the battlefield » ;
+  // Bone Devourer : « ~ enters with a number of +1/+1 counters on it equal to the number of creatures that died this turn ».
+  {
+    const KIND = "(\\+1\\/\\+1|-1\\/-1|[a-z]+)";
+    const per =
+      new RegExp(`^~ enters with (a|an|one|two|three|four|five) ${KIND} counters? on it for each (.+)$`, "i").exec(l) ??
+      new RegExp(`^~ enters with (X) ${KIND} counters on it, where X is the number of (.+)$`, "i").exec(l) ??
+      new RegExp(`^~ enters with (a number of) ${KIND} counters on it equal to the number of (.+)$`, "i").exec(l);
+    if (per && !/\btime (?:it|~) was kicked\b/i.test(per[3]!)) {
+      const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, x: 1, "a number of": 1 };
+      const spec = parseCount(per[3]!);
+      if (spec) return { kind: "entersWithCounters", counter: counterKey(per[2]!), count: words[per[1]!.toLowerCase()] ?? 1, per: spec };
+    }
   }
   // Déchaîner (702.98a), émeute (702.136a) : le contrôleur choisit en arrivant ; sans le marqueur, l'émeute donne la célérité.
   if ((m = /^you may have ~ enter with a \+1\/\+1 counter on it(\. if you don't, it gains haste)?$/i.exec(l))) {
@@ -1760,8 +1775,8 @@ export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }[] {
-  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.condition ? { condition: s.condition } : {}) }] : []));
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; per?: CountSpec; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }[] {
+  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.per ? { per: s.per } : {}), ...(s.condition ? { condition: s.condition } : {}) }] : []));
 }
 
 /** Le coût pour retourner une créature face visible (702.37) : mana, points de vie, défausse ou révélation d'une carte de la main. */

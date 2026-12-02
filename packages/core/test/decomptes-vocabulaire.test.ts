@@ -56,6 +56,22 @@ const CARDS: Record<string, OracleCard> = {
     manaCost: "{2}{B}",
     oracleText: "Spectacle {B} (You may cast this spell for its spectacle cost rather than its mana cost if an opponent lost life this turn.)\nDraw a card for each creature that died under your control this turn.",
   },
+  "Stag Beetle": { typeLine: "Creature — Insect", manaCost: "{3}{G}{G}", power: "0", toughness: "0", oracleText: "This creature enters with X +1/+1 counters on it, where X is the number of other creatures on the battlefield." },
+  "Squad Captain": {
+    typeLine: "Creature — Human Soldier",
+    manaCost: "{4}{W}",
+    power: "2",
+    toughness: "2",
+    oracleText: "Vigilance (Attacking doesn't cause this creature to tap.)\nThis creature enters with a +1/+1 counter on it for each other creature you control.",
+  },
+  "Bone Devourer": {
+    typeLine: "Creature — Dragon",
+    manaCost: "{3}{B}",
+    power: "2",
+    toughness: "2",
+    oracleText:
+      "Flash\nFlying\nThis creature enters with a number of +1/+1 counters on it equal to the number of creatures that died this turn.\nWhen this creature dies, you draw X cards and you lose X life, where X is the number of +1/+1 counters on it.",
+  },
   "Awakened Amalgam": { typeLine: "Artifact Creature — Golem", manaCost: "{4}", power: "*", toughness: "*", oracleText: "Awakened Amalgam's power and toughness are each equal to the number of differently named lands you control." },
 };
 
@@ -128,5 +144,15 @@ describe("Décomptes partagés : en jeu", () => {
     s.g = act(s.g, "p1", { type: "castSpell", cardId: spell } as GameAction);
     for (let i = 0; i < 20 && s.g.cards[spell]!.zone === "stack"; i++) s.g = act(s.g, s.g.priority!.playerId, { type: "passPriority" });
     expect(s.g.players.p1!.zones.hand.length).toBe(hand - 1 + 2);
+  });
+
+  it("Stag Beetle et Squad Captain : marqueurs selon les autres créatures, lus à l'arrivée (614.1c)", () => {
+    const s = setup();
+    s.put("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2" });
+    s.put("Ours 2", { typeLine: "Creature — Bear", power: "2", toughness: "2" });
+    const beetle = s.put("Stag Beetle", { ...real("Stag Beetle") });
+    expect(s.g.cards[beetle]!.counters["+1/+1"]).toBe(2);
+    const captain = s.put("Squad Captain", { ...real("Squad Captain") });
+    expect(s.g.cards[captain]!.counters["+1/+1"]).toBe(3);
   });
 });
