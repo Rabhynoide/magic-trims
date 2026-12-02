@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Nouveautés
+- **Groupe d'amis : cause de l'échec affichée** : sous « (injoignable) », le panneau montre maintenant la raison exacte (délai, DNS, certificat…) et un bouton « Réessayer ». Si le serveur répond mais refuse ta connexion (jeton expiré), le panneau dit « connexion expirée » et propose de rejoindre à nouveau avec le code. (PR 334)
 - **Serveur central « injoignable » à tort** : les appels au serveur central passent désormais par la pile réseau de Chromium (proxy, certificats et DNS de Windows, comme ton navigateur) au lieu du réseau de Node, et le délai passe de 5 à 15 s. Quand ça échoue, le message donne la vraie cause (délai dépassé, DNS, certificat, connexion refusée) au lieu d'un « injoignable » muet. (PR 333)
 - **Créer une issue depuis le prompt d'un deck** : un bouton 🐙 à côté du bouton 📋 (decks et préconstruits) ouvre dans ton navigateur la page « nouvelle issue » du dépôt, titre et prompt moteur déjà remplis ; tu n'as qu'à valider avec ton compte GitHub (aucun jeton dans l'appli). Si le prompt est trop long pour l'adresse, il est copié et tu le colles. (PR 332)
 

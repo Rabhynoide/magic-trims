@@ -14,6 +14,8 @@ export interface Community {
   settings: CentralSettings | null;
   status: "off" | "loading" | "ok" | "error";
   error?: string;
+  /** Le serveur répond mais refuse le jeton (401) : il faut rejoindre le groupe à nouveau. */
+  expired?: boolean;
   decks: SharedDeck[];
   busy: boolean;
   refresh(): void;
@@ -36,6 +38,7 @@ export function useCommunity(): Community {
   const [settings, setSettings] = useState<CentralSettings | null>(storage.getCentral());
   const [status, setStatus] = useState<Community["status"]>(settings ? "loading" : "off");
   const [error, setError] = useState<string>();
+  const [expired, setExpired] = useState(false);
   const [decks, setDecks] = useState<SharedDeck[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -54,9 +57,11 @@ export function useCommunity(): Community {
     void api.listDecks(settings).then((r) => {
       if (r.ok) {
         setDecks(r.value);
+        setExpired(false);
         setStatus("ok");
       } else {
         setError(r.error);
+        setExpired(r.status === 401);
         setStatus("error");
       }
     });
@@ -119,6 +124,7 @@ export function useCommunity(): Community {
     settings,
     status,
     ...(error !== undefined ? { error } : {}),
+    ...(expired ? { expired } : {}),
     decks,
     busy,
     refresh,

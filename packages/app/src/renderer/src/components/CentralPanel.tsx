@@ -22,7 +22,24 @@ export function CentralPanel(props: { community: Community; name: string }) {
             Groupe <strong>« {settings.group.name} »</strong>, en tant que <strong>{settings.member.name}</strong>.
             <br />
             Serveur : {settings.url}
-            {community.status === "error" && <span className="central-offline"> (injoignable)</span>}
+            {community.status === "error" && (
+              <span className="central-offline"> ({community.expired ? "connexion expirée" : "injoignable"})</span>
+            )}
+            {community.status === "error" && community.error && (
+              <>
+                <br />
+                <span className="central-offline">{community.error}</span>{" "}
+                {community.expired ? (
+                  <button className="link" onClick={community.disconnect}>
+                    Rejoindre à nouveau avec le code
+                  </button>
+                ) : (
+                  <button className="link" onClick={community.refresh}>
+                    Réessayer
+                  </button>
+                )}
+              </>
+            )}
           </p>
           <div className="row">
             <button className="link danger" onClick={community.disconnect}>
