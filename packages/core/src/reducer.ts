@@ -1,7 +1,7 @@
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { counterKey, counterLabel } from "./counters.js";
-import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
+import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -9,11 +9,11 @@ import { MANA_LABELS, emptyPool, formatMana, isManaType, manaOptionsDetailed, ty
 import { cardSupport, isLegalTarget, duplicateTargetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties } from "./statics.js";
+import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
-import { blockRestriction, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
+import { blockRestriction, cantAttackAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -39,7 +39,7 @@ import { applyManaEffect } from "./spell-exec/mana.js";
 import { applyBlessuresVieEffect } from "./spell-exec/blessures-vie.js";
 import { applyModificationsEffect } from "./spell-exec/modifications.js";
 import { applyTourCombatEffect } from "./spell-exec/tour-combat.js";
-import { makeEffectContext, type EffectContext } from "./spell-exec/context.js";
+import { countThisWay, makeEffectContext, type EffectContext, type MoveRecord } from "./spell-exec/context.js";
 
 export type ActionResult =
   | { ok: true; state: GameState }
@@ -409,6 +409,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       const forbidden = cantAttackPlayer(g, card, defender);
       if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
     }
+    // « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer.
+    if (g.settings.enforceRules && attackers.length === 1) {
+      const solo = g.cards[attackers[0]!.cardId];
+      if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
+    }
     if (g.settings.enforceRules && attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
     // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
     if (g.settings.enforceRules) {
@@ -531,9 +536,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // La menace : bloquée par deux créatures ou plus, ou pas du tout.
     for (const attackerId of Object.keys(combat.attackers)) {
       const count = Object.values(combat.blockers).filter((a) => a === attackerId).length;
-      if (count === 1 && hasKeyword(g, g.cards[attackerId]!, "Menace")) {
-        throw new ActionError(`${cardName(g, g.cards[attackerId]!)} a la menace : il faut au moins deux bloqueurs.`);
+      const attacker = g.cards[attackerId]!;
+      const min = minBlockersOf(g, attacker);
+      if (count > 0 && count < min) {
+        throw new ActionError(hasKeyword(g, attacker, "Menace") && min === 2 ? `${cardName(g, attacker)} a la menace : il faut au moins deux bloqueurs.` : `${cardName(g, attacker)} ne peut être bloqué(e) que par ${min} créatures ou plus.`);
       }
+      if (count > maxBlockersOf(g, attacker)) throw new ActionError(`${cardName(g, attacker)} ne peut pas être bloqué(e) par plus de ${maxBlockersOf(g, attacker)} créature${maxBlockersOf(g, attacker) > 1 ? "s" : ""}.`);
     }
     // Exigences de blocage (509.1c) : la déclaration est illégale si elle en respecte moins que le maximum possible sans enfreindre de restriction.
     const requirements = blockRequirementsOf(g, actor.id);
@@ -1952,7 +1960,7 @@ function insertAt(list: CardInstanceId[], id: CardInstanceId, zone: Zone, positi
  * Retourne la carte déplacée (son identifiant peut avoir changé).
  */
 /** Le marqueur de finalité (Shuri's Fabricator). */
-export const FINALITY = "finalité";
+export const FINALITY = "finality";
 
 /** Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis. */
 export function discardCard(g: GameState, cardId: CardInstanceId): void {
@@ -2013,6 +2021,8 @@ export function moveCardTo(
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
+  // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
+  if (moveJournal && from !== to) moveJournal.push({ cardId, from, to, typeLine: card.faceDown ? "" : currentTypeLine(g, card) });
   // Prototype (702.160c), raccord : hors de la pile et du champ de bataille, la carte retrouve ses caractéristiques normales.
   if (card.originalCardId && (from === "stack" || from === "battlefield") && to !== "battlefield") {
     card.cardId = card.originalCardId;
@@ -2129,6 +2139,8 @@ export function moveCardTo(
           stats: creatureStats(g, card),
         } as const)
       : null;
+  // Sous-types de la créature qui meurt (dernière information connue) : « Zubera that died this turn ».
+  const diedSubtypes = dies ? (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean) : [];
   // Dernière information connue d'une créature qui quitte le champ de bataille (Captain Marvel : « gain life equal to its power »).
   const leavingStats = from === "battlefield" && !card.faceDown && isCreature(g, card) ? creatureStats(g, card) : undefined;
   const splitting = from === "battlefield" && to !== "battlefield" && to !== "phasedOut" && card.merged ? card.merged.length : 0;
@@ -2187,7 +2199,7 @@ export function moveCardTo(
     if (!card.faceDown && g.settings.enforceRules && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown && g.settings.enforceRules) {
-      for (const { counter, count, condition } of entersWithCounters(data, card.faceIndex)) {
+      for (const { counter, count, per, condition } of entersWithCounters(data, card.faceIndex)) {
         if (condition === "kicked" && !(from === "stack" && card.kicked)) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
         if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
@@ -2204,8 +2216,10 @@ export function moveCardTo(
             continue;
           }
         }
-        const n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) : 0) : count;
-        addCounters(g, card, counter, n);
+        let n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) : 0) : count;
+        // 614.1c : le décompte est lu avant que le permanent n'arrive, il ne se compte donc pas lui-même.
+        if (per) n *= countValue(g, per.kind === "permanents" ? { ...per, filter: { ...per.filter, others: true } } : per, card);
+        if (n > 0) addCounters(g, card, counter, n);
       }
     }
     // Suspension : une créature lancée ainsi a la célérité tant que son contrôleur la contrôle (702.62a).
@@ -2301,7 +2315,7 @@ export function moveCardTo(
     }
     if (card.isToken) {
       if (dies) {
-        g.creatureDiedTurn = g.turn.number;
+        noteDeath(g, dies.controllerId, diedSubtypes);
         emit(g, dies);
       }
       delete g.cards[card.instanceId];
@@ -2400,7 +2414,7 @@ export function moveCardTo(
     emit(g, { type: "leftGraveyard", playerId: card.ownerId, cardId: id, typeLine: data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "" });
   }
   if (dies) {
-    g.creatureDiedTurn = g.turn.number;
+    noteDeath(g, dies.controllerId, diedSubtypes);
     emit(g, dies);
   }
   if (to === "battlefield" && from !== "battlefield") {
@@ -3445,7 +3459,7 @@ function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: B
     .map((id) => g.cards[id]!)
     .filter((c) => !bearers.includes(c.instanceId) && isCreature(g, c) && !c.tapped && !cantBlock(g, c));
   const options = bearers.map((id) => attackers.filter((a) => !blockRestriction(g, g.cards[id]!, a)));
-  const menace = (a: CardInstance) => hasKeyword(g, a, "Menace");
+  const minOf = (a: CardInstance) => minBlockersOf(g, a);
   /** Affecte un bloqueur libre distinct à chaque emplacement (un attaquant à bloquer). */
   const assign = (slots: CardInstance[], used: CardInstance[] = []): CardInstance[] | null => {
     if (slots.length === 0) return [];
@@ -3471,7 +3485,7 @@ function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: B
     const picked = bearers.flatMap((id, k) => (choice[k] ? [{ cardId: id, attackerId: choice[k]!.instanceId }] : []));
     if (oneOnly && picked.length > 1) return;
     const count = (a: CardInstance) => picked.filter((p) => p.attackerId === a.instanceId).length;
-    const needy = attackers.filter((a) => menace(a) && count(a) === 1);
+    const needy = attackers.flatMap((a) => (count(a) > 0 && count(a) < minOf(a) ? Array<CardInstance>(minOf(a) - count(a)).fill(a) : []));
     if (oneOnly && needy.length > 0) return;
     const bearerObeyed = requirements.filter((r) => r.blockerId).filter((r) => (r.attackerId ? choice[bearers.indexOf(r.blockerId!)]?.instanceId === r.attackerId : choice[bearers.indexOf(r.blockerId!)] !== null)).length;
     const mustBeBlocked = (a: CardInstance) => requirements.filter((r) => !r.blockerId && r.attackerId === a.instanceId).length;
@@ -3480,7 +3494,7 @@ function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: B
     const optional = attackers.filter((a) => count(a) === 0 && mustBeBlocked(a) > 0);
     for (let mask = 0; mask < 1 << optional.length; mask++) {
       const chosen = optional.filter((_, k) => mask & (1 << k));
-      const slots = [...needy, ...chosen.flatMap((a) => (menace(a) ? [a, a] : [a]))];
+      const slots = [...needy, ...chosen.flatMap((a) => Array<CardInstance>(Math.max(1, minOf(a))).fill(a))];
       if (oneOnly && picked.length + slots.length > 1) continue;
       const gain = chosen.reduce((n, a) => n + mustBeBlocked(a), 0);
       if (bearerObeyed + covered + gain <= best) continue;
@@ -3719,6 +3733,8 @@ const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [appl
 /** Applique les effets reconnus d'un sort qui se résout. Les cibles devenues invalides sont ignorées. */
 /** Le joueur dont l'effet est en train de se résoudre (qui « met » les marqueurs : Captain Marvel). */
 let countersActor: PlayerId | undefined;
+/** Déplacements de l'effet en cours de résolution (« for each card exiled this way ») ; `null` hors d'un effet. */
+let moveJournal: MoveRecord[] | null = null;
 
 export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
   const previous = countersActor;
@@ -3751,6 +3767,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       const was = card(effect.ifTargetType.target);
       if (!was || !new RegExp(`\\b${effect.ifTargetType.type}\\b`, "i").test(g.cardData[was.cardId]?.typeLine ?? "")) continue;
     }
+    if (effect.ifThisWay) {
+      c.state.current = effects.indexOf(effect);
+      if (countThisWay(c.state, effect.ifThisWay) === 0) continue;
+    }
     if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
     if (effect.ifOpponentCast) {
@@ -3778,8 +3798,35 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifNotCastAlt && castAltOf === effect.ifNotCastAlt) continue;
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     c.state.current = effects.indexOf(effect);
-    for (const family of EFFECT_FAMILIES) if (family(c, effect)) break;
+    const chosen = withChosenProtection(g, effect, caster.id, source);
+    const outer = moveJournal;
+    const journal: MoveRecord[] = [];
+    moveJournal = journal;
+    try {
+      for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
+    } finally {
+      moveJournal = outer;
+      outer?.push(...journal);
+    }
+    c.state.moves[c.state.current] = [...(c.state.moves[c.state.current] ?? []), ...journal];
   }
+}
+
+const COLOR_WORDS_FR: Record<string, string> = { white: "blanc", blue: "bleu", black: "noir", red: "rouge", green: "vert" };
+
+/**
+ * « protection from the color of your choice » : le contrôleur de l'effet choisit la couleur en le résolvant (608.2d),
+ * une seule fois pour tout l'effet. Recommandée : la couleur la plus présente chez les adversaires.
+ */
+function withChosenProtection(g: GameState, effect: Effect, playerId: PlayerId, source: CardInstance): Effect {
+  if (!("keywords" in effect) || !Array.isArray(effect.keywords) || !effect.keywords.includes(PROTECTION_COLOR_OF_CHOICE)) return effect;
+  const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+  const seen: Record<string, number> = {};
+  for (const o of opponentsOf(g, playerId)) for (const id of o.zones.battlefield) for (const col of colorsOf(g, g.cards[id]!)) seen[col] = (seen[col] ?? 0) + 1;
+  const best = Object.keys(letters).sort((a, b) => (seen[letters[b]!] ?? 0) - (seen[letters[a]!] ?? 0))[0]!;
+  const color = askReplacementChoice(playerId, `${cardName(g, source)} : protection contre quelle couleur ?`, Object.keys(letters).map((k) => ({ id: k, label: COLOR_WORDS_FR[k]! })), best);
+  log(g, null, `${cardName(g, source)} : couleur choisie, ${COLOR_WORDS_FR[color]}.`);
+  return { ...effect, keywords: effect.keywords.map((k: string) => (k === PROTECTION_COLOR_OF_CHOICE ? `protection from ${color}` : k)) } as Effect;
 }
 
 /**
@@ -6207,6 +6254,8 @@ function activateAbility(
     // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
     ...(sacrificed && isCreature(g, sacrificed) ? { sacrificedStats: creatureStats(g, sacrificed) } : {}),
+    // La source sacrifiée pour le coût : sa dernière information connue (608.2h).
+    ...(cost.sacrificeSelf ? { sourceCounters: { ...card.counters }, ...(isCreature(g, card) ? { sourceStats: creatureStats(g, card) } : {}) } : {}),
     ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),
     // Ninjutsu : le joueur (et le planeswalker ou la bataille) qu'attaquait la créature renvoyée.
     ...(cost.sacrificeReturn && sacrificed && g.combat?.attackers[sacrificed.instanceId] ? { attackAs: { player: g.combat.attackers[sacrificed.instanceId]!, ...(g.combat.attackTargets?.[sacrificed.instanceId] ? { target: g.combat.attackTargets[sacrificed.instanceId]! } : {}) } } : {}),
@@ -8387,4 +8436,11 @@ function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x:
     count: (filter) => mine().filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, controller.id)).length,
     quantity: (q) => ("sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest])) : 0),
   });
+}
+
+/** Une créature meurt : le tour de la dernière mort (« if a creature died this turn ») et la liste des morts de ce tour. */
+function noteDeath(g: GameState, controllerId: PlayerId, subtypes: string[]): void {
+  g.creatureDiedTurn = g.turn.number;
+  const list = g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : [];
+  g.deathsThisTurn = { turn: g.turn.number, list: [...list, { controllerId, subtypes }] };
 }

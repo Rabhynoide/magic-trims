@@ -22,6 +22,7 @@ const LABELS: Record<string, string> = {
   quest: "quête",
   rad: "radiation",
   energy: "énergie",
+  finality: "finalité",
 };
 
 /** Libellé français → clé (pour un nom saisi à la main : « étourdissement » → « stun », « loyauté » → « loyalty »). */

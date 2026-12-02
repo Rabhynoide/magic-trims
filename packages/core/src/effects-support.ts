@@ -6,7 +6,7 @@ import type { AdditionalCost, TargetSpec } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, kickerInfo, morphInfo, printedEvoke } from "./statics.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, joinModes } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 
@@ -220,6 +220,20 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   hexproof: { name: "Défense talismanique", help: "Les adversaires ne peuvent pas la cibler." },
   shroud: { name: "Linceul", help: "Personne ne peut la cibler." },
   "protection from each color": { name: "Protection contre chaque couleur", help: "Ni ciblée, ni bloquée, ni blessée par une source de couleur." },
+  [PROTECTION_COLOR_OF_CHOICE]: { name: "Protection contre la couleur de ton choix", help: "La couleur est choisie à la résolution ; ni ciblée, ni bloquée, ni blessée par une source de cette couleur." },
+  "protection from white": { name: "Protection contre le blanc", help: "Ni ciblée, ni bloquée, ni blessée par une source blanche." },
+  "protection from blue": { name: "Protection contre le bleu", help: "Ni ciblée, ni bloquée, ni blessée par une source bleue." },
+  "protection from black": { name: "Protection contre le noir", help: "Ni ciblée, ni bloquée, ni blessée par une source noire." },
+  "protection from red": { name: "Protection contre le rouge", help: "Ni ciblée, ni bloquée, ni blessée par une source rouge." },
+  "protection from green": { name: "Protection contre le vert", help: "Ni ciblée, ni bloquée, ni blessée par une source verte." },
+  intimidate: { name: "Intimidation", help: "Ne peut être bloquée que par des créatures-artefacts et/ou des créatures qui partagent une couleur avec elle." },
+  horsemanship: { name: "Cavalerie", help: "Ne peut être bloquée que par des créatures avec la cavalerie." },
+  shadow: { name: "Ombre", help: "Ne peut bloquer ou être bloquée que par des créatures avec l'ombre." },
+  plainswalk: { name: "Traversée des plaines", help: "Imblocable tant que le joueur défenseur contrôle une Plaine." },
+  islandwalk: { name: "Traversée des îles", help: "Imblocable tant que le joueur défenseur contrôle une Île." },
+  swampwalk: { name: "Traversée des marais", help: "Imblocable tant que le joueur défenseur contrôle un Marais." },
+  mountainwalk: { name: "Traversée des montagnes", help: "Imblocable tant que le joueur défenseur contrôle une Montagne." },
+  forestwalk: { name: "Traversée des forêts", help: "Imblocable tant que le joueur défenseur contrôle une Forêt." },
   spree: { name: "Spree", help: "En lançant le sort, tu choisis un ou plusieurs modes et paies le coût en plus de chacun." },
   "read ahead": { name: "Lecture anticipée", help: "En lançant la saga, tu choisis le chapitre de départ ; les chapitres sautés ne se déclenchent pas." },
   exploit: { name: "Exploitation", help: "En arrivant, tu peux sacrifier une créature (le moteur te le demande)." },
@@ -239,6 +253,9 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   [CANT_BE_BLOCKED]: { name: "Imblocable", help: "Ne peut pas être bloquée." },
   [ALL_MUST_BLOCK]: { name: "Tous doivent la bloquer", help: "Toutes les créatures qui peuvent la bloquer le font (509.1c), sauf si une restriction l'interdit." },
   [MUST_BE_BLOCKED]: { name: "Doit être bloquée", help: "Au moins une créature qui peut la bloquer le fait (509.1c)." },
+  [CANT_ATTACK]: { name: "Ne peut pas attaquer", help: "Ne peut pas attaquer (508.1c)." },
+  [CANT_BLOCK]: { name: "Ne peut pas bloquer", help: "Ne peut pas bloquer (509.1b)." },
+  [ATTACKS_EACH_COMBAT]: { name: "Attaque à chaque combat", help: "Attaque à chaque combat si elle le peut (508.1d)." },
   [BLOCKS_EACH_COMBAT]: { name: "Bloque à chaque combat", help: "Bloque un attaquant à chaque combat si elle le peut (509.1c)." },
 };
 

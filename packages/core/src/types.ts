@@ -487,6 +487,9 @@ export interface StackAbility {
   eventDataId?: string;
   /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
+  /** Source sacrifiée pour le coût : ses marqueurs et sa force / endurance juste avant (dernière information connue, 608.2h : Time Bomb, Ghitu Fire-Eater). */
+  sourceCounters?: Record<string, number>;
+  sourceStats?: { power: number; toughness: number };
   /** Créatures engagées pour piloter ce Véhicule (« Crew N »). */
   crewIds?: CardInstanceId[];
   /** Ninjutsu : ce qu'attaquait la créature renvoyée (joueur, et planeswalker ou bataille). */
@@ -795,6 +798,8 @@ export interface GameState {
   designationCardIds?: Record<string, CardInstanceId>;
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
+  /** Les créatures mortes ce tour (« for each creature that died this turn », Bone Devourer) : contrôleur et sous-types au moment de mourir. */
+  deathsThisTurn?: { turn: number; list: { controllerId: PlayerId; subtypes: string[] }[] };
   /**
    * Équipes. En chacun pour soi, chaque joueur est seul dans son équipe.
    * L'ordre des joueurs à l'intérieur d'une équipe suit l'ordre du tour.

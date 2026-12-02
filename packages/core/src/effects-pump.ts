@@ -13,7 +13,7 @@ import { NUM, amount, parsePermanentFilter, permanentLabel, playerTarget } from 
 import { KEYWORD_HELP } from "./effects-support.js";
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
-import { CANT_BE_BLOCKED, MUST_BE_BLOCKED, keywordList } from "./text.js";
+import { ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, MUST_BE_BLOCKED, keywordList } from "./text.js";
 
 const PT = "([+-])(\\d+|X)\\/([+-])(\\d+|X)";
 
@@ -90,10 +90,17 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
     lead = leading[1]!;
     s = leading[2]!;
   }
+  // Restrictions et obligations de combat jusqu'à la fin du tour (508.1c, 509.1b) : « Target creature can't block this turn »,
+  // « Creatures without flying can't block this turn », « Target creature attacks this turn if able » : lues comme un bonus +0/+0.
+  const duty = /^(.+?) (can't (?:attack|block)(?: or block)?|attacks?) this turn(?: if able)?$/i.exec(s);
+  if (duty && !/\b(?:it|its|that|those|they|them)\b/i.test(duty[1]!) && (!/^attacks?$/i.test(duty[2]!) || /if able$/i.test(s))) {
+    const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(duty[1]!) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(duty[1]!);
+    s = `${duty[1]!} ${plural ? "each get" : "gets"} +0/+0 until end of turn and ${duty[2]!.toLowerCase()} this turn${/if able$/i.test(s) ? " if able" : ""}`;
+  }
   // « gains trample and gets +X/+X » : l'ordre habituel.
   s = s.replace(new RegExp(`^(.+?) (gains?) ([a-z ,]+?) and (gets?) (${PT.replace(/\(/g, "(?:")})`, "i"), "$1 $4 $5 and $2 $3");
   const m = new RegExp(
-    `^(.+?) (?:each )?(gets?) ${PT}(?: and gains? ([a-z ,]+?))?( until end of turn| until your next turn)?( and can't be blocked this turn| and must be blocked this turn if able)?(?: for each (.+)|, where X is (.+))?$`,
+    `^(.+?) (?:each )?(gets?) ${PT}(?: and gains? ([a-z ,]+?))?( until end of turn| until your next turn)?( and can't be blocked this turn| and must be blocked this turn if able| and can't attack this turn| and can't block this turn| and can't attack or block this turn| and attacks this turn if able)?(?: for each (.+)|, where X is (.+))?$`,
     "i",
   ).exec(s);
   if (!m) return null;
@@ -104,7 +111,13 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   const keywords = readKeywords(kwText);
   if (!keywords) return null;
   const kws: string[] = keywords;
-  if (extra) keywords.push(/blocked this turn$/i.test(extra) && /can't/i.test(extra) ? CANT_BE_BLOCKED : MUST_BE_BLOCKED);
+  if (extra) {
+    if (/attacks this turn/i.test(extra)) keywords.push(ATTACKS_EACH_COMBAT);
+    else if (/can't attack or block/i.test(extra)) keywords.push(CANT_ATTACK, CANT_BLOCK);
+    else if (/can't attack/i.test(extra)) keywords.push(CANT_ATTACK);
+    else if (/can't block this/i.test(extra)) keywords.push(CANT_BLOCK);
+    else keywords.push(/blocked this turn$/i.test(extra) && /can't/i.test(extra) ? CANT_BE_BLOCKED : MUST_BE_BLOCKED);
+  }
   const subj = subject!;
   // « gets » pour un seul objet, « get » pour plusieurs (« Target creatures get … » n'est pas une tournure Oracle).
   const singular = /^gets$/i.test(verb!);

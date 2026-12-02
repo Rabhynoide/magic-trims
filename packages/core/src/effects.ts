@@ -19,14 +19,15 @@ import { parseGroupSentence } from "./effects-group.js";
 import { parsePumpSentence } from "./effects-pump.js";
 import { splitPropositions, splitSentence } from "./effects-clauses.js";
 import { rewriteSentence } from "./effects-synonyms.js";
+import { parseFactoredQuantity, parseFactoredSentence } from "./effects-quantities.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
-import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
-import { countOf, negate, parseVariableSentence, quantityOf } from "./effects-variable.js";
+import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type ThisWay, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { countOf, negate, parseVariableSentence, quantityOf, thisWayOf } from "./effects-variable.js";
 
 export { selfToTilde };
 export { expandTargetSpecs, graveyardLabel, specAt } from "./effects-types.js";
-export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, TokenSpec, Who } from "./effects-types.js";
+export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
 export { duplicateTargetError, flattenModes, isLegalTarget, matchesPermanent, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
@@ -204,6 +205,23 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     const spec = /^targets$/i.test(rest) ? damageTarget("any target") : damageTarget(rest.replace(/^target (.+?)s?$/i, "target $1"));
     return spec ? { spec, count } : null;
   };
+  // « divided as you choose among any number of target creatures » (X ou N blessures), « among one, two, or three targets » (N = le maximum de cibles).
+  const dividedTargets = (total: Amount, what: string): { spec: TargetSpec; slots: number; anyNumber: boolean } | null => {
+    const plural = (t: string) => t.replace(/\b(creature|planeswalker|player|artifact|enchantment|permanent|battle|opponent)s\b/g, "$1");
+    const spec = (rest: string) => (/^targets$/i.test(rest) ? damageTarget("any target") : /^target /i.test(rest) ? damageTarget(plural(rest).replace(/ and\/or /g, " or ")) : null);
+    let m: RegExpExecArray | null;
+    if ((m = /^any number of (targets|target .+)$/i.exec(what))) {
+      const sp = spec(m[1]!);
+      return sp ? { spec: sp, slots: 1, anyNumber: true } : null;
+    }
+    if ((m = new RegExp(`^(?:${NUM}, )*${NUM},? or ${NUM} (targets|target .+)$`, "i").exec(what))) {
+      const words = what.split(/ (?:targets|target )/i)[0]!.split(/,? or |, /);
+      const max = amount(words.at(-1)!);
+      const sp = spec(m.at(-1)!);
+      return sp && typeof max === "number" && max === total && max >= 2 && max <= 5 ? { spec: sp, slots: max, anyNumber: false } : null;
+    }
+    return null;
+  };
   // Texte de rappel entre parenthèses, nom de la carte remplacé par « ~ ».
   // Nom complet, faces d'une carte double, et nom court d'un légendaire (« Vito » pour « Vito, Thorn of the Dusk Rose »).
   // « When you cast this spell, … » (Ancestral Communion) : une capacité déclenchée du sort, lue par triggers.ts.
@@ -256,7 +274,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingNoCounters: { from: number; kind: string } | null = null;
   let pendingXAtLeast: { from: number; n: number } | null = null;
   let pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null = null;
+  // « If a land card was milled this way, … » : les cartes déplacées par un effet précédent.
+  let pendingThisWay: { from: number; way: ThisWay } | null = null;
   const flushIf = () => {
+    if (pendingThisWay) for (const e of result.effects.slice(pendingThisWay.from)) e.ifThisWay = pendingThisWay.way;
+    pendingThisWay = null;
     if (pendingTargetIs) for (const e of result.effects.slice(pendingTargetIs.from)) e.ifTargetIs = pendingTargetIs.cond;
     pendingTargetIs = null;
     if (pendingIf) for (const e of result.effects.slice(pendingIf.from)) e.ifControls = pendingIf.cond;
@@ -319,11 +341,26 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     result.targets.splice(0, result.targets.length, ...structuredClone(snap.targets));
     followUps.splice(0, followUps.length, ...snap.followUps);
     result.unknown.length = snap.unknown;
-    pendingIf = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = null;
+    pendingIf = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
     pendingMainPhase = pendingKicked = null;
   };
   let current: Snapshot | null = null;
   let group: (Snapshot & { end: number }) | null = null;
+  // Quantité en facteur (effects-quantities.ts) : une phrase relue sans sa quantité, hors contexte (même carte, contexte neuf).
+  // `readAfterOther` : la phrase n'est pas la première du texte.
+  let readAfterOther = false;
+  const readAlone = (inner: string) => {
+    const read = parseSpellEffects(`${inner.charAt(0).toUpperCase()}${inner.slice(1)}.`, cardName);
+    const extra = Object.keys(read).filter((k) => !["targets", "effects", "unknown"].includes(k));
+    if (read.unknown.length > 0 || read.effects.length === 0 || extra.length > 0) return null;
+    // Seulement si la carte n'a pas encore de cible (numéros des cibles, pronoms « it », « that creature »).
+    if (result.targets.length > 0) return null;
+    // Après une autre phrase, un pronom renvoie à ce qu'elle a désigné (« Destroy all creatures target player controls. For each
+    // creature that died this way, that player creates … ») : relue seule, la phrase le lirait autrement.
+    // « then it deals X damage » (Rolling Hamsphere) garde sa lecture : les blessures viennent de la source de la capacité.
+    if (readAfterOther && /\b(?:that player|that creature|that card|those|they|them|their|its controller|its owner|it)\b/i.test(inner.replace(/^it deals\b/i, ""))) return null;
+    return { effects: read.effects, targets: read.targets };
+  };
   for (let index = 0; ; index++) {
     if (group && index > group.end) {
       // Fin d'un découpage : gardé seulement si toutes les propositions ont été lues.
@@ -333,13 +370,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
       group = null;
     } else if (!group && current && result.unknown.length > current.unknown && result.unknown.at(-1) === current.sentence) {
-      // Synonymes (effects-synonyms.ts) : la phrase est réécrite sous la forme que les motifs lisent, puis éventuellement découpée.
-      const rewritten = rewriteSentence(current.sentence);
-      const pieces = rewritten ? (splitSentence(rewritten) ?? [rewritten]) : splitSentence(current.sentence);
-      if (pieces) {
+      // Quantité en facteur, sur la phrase entière : un motif plus général a pu la refuser avant le dernier recours.
+      readAfterOther = current.index > 0;
+      const factored = result.targets.length === current.targets.length ? parseFactoredSentence(current.sentence, readAlone) : null;
+      if (factored) {
         restore(current);
-        sentences.splice(current.index + 1, 0, ...pieces);
-        group = { ...current, index: current.index + 1, end: current.index + pieces.length };
+        result.targets.push(...factored.targets);
+        result.effects.push(...factored.effects);
+      } else {
+        // Synonymes (effects-synonyms.ts) : la phrase est réécrite sous la forme que les motifs lisent, puis éventuellement découpée.
+        const rewritten = rewriteSentence(current.sentence);
+        const pieces = rewritten ? (splitSentence(rewritten) ?? [rewritten]) : splitSentence(current.sentence);
+        if (pieces) {
+          restore(current);
+          sentences.splice(current.index + 1, 0, ...pieces);
+          group = { ...current, index: current.index + 1, end: current.index + pieces.length };
+        }
       }
     }
     current = null;
@@ -560,6 +606,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.alternativeExileColor = COLORS[m[2]!.toLowerCase()]!;
       if (m[1]) result.alternativeNotYourTurn = true;
       continue;
+    }
+    // Hedge Whisperer : « If a land card was milled this way, … », « If a creature card is exiled this way, … ».
+    if ((m = /^if (?:a|an|one or more) (.+?) (?:is|was|are|were) (exiled|destroyed|sacrificed|discarded|milled)( from (?:their|your|its owner's) (?:hand|graveyard|library))? this way, (.+)$/i.exec(s))) {
+      const way = thisWayOf(`${m[1]!} ${m[2]!}${m[3] ?? ""} this way`);
+      if (way) {
+        pendingThisWay = { from: result.effects.length, way };
+        s = m[4]!.charAt(0).toUpperCase() + m[4]!.slice(1);
+      }
     }
     // Dwynen's Elite : « if you control another Elf, create … » (sans compter la source).
     if ((m = /^if you control (an?|another) (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[2]!)) {
@@ -1928,19 +1982,22 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "randomSacrificeLoop", player: target({ label: "adversaire", player: true, opponent: true }) });
       followUps.push(/^if a nonland permanent is sacrificed this way, repeat this process$/i);
     } else if (
-      (m = /^(target creature you control|it) deals damage equal to its power to target (creature .+)$/i.exec(s)) &&
-      parsePermanentFilter(m[2]!) &&
+      (m = /^(target (.+? you control)|it) deals damage equal to (twice |three times )?its power to (another )?(target .+|any target)$/i.exec(s)) &&
+      (m[1]!.toLowerCase() === "it" || parsePermanentFilter(m[2]!)) &&
+      damageTarget(m[5]!) &&
       (m[1]!.toLowerCase() !== "it" || lastFightable() >= 0)
     ) {
       // Rabid Bite, Nature's Way, Ram Through : la créature inflige des blessures égales à sa force, sans riposte.
-      const fb = parsePermanentFilter(m[2]!)!;
+      // Flesh // Blood (« any target »), Punishing Punch (« twice its power »), Fall of the Hammer (« another target creature »).
+      const bSpec = damageTarget(m[5]!)!;
       let a: number;
       if (m[1]!.toLowerCase() === "it") a = lastFightable();
       else {
-        const fa = parsePermanentFilter("creature you control")!;
-        a = target({ label: permanentLabel(fa), permanent: fa });
+        const fa = parsePermanentFilter(m[2]!)!;
+        a = target({ label: permanentLabel(fa), permanent: fa, ...(m[4] ? { distinct: true } : {}) });
       }
-      result.effects.push({ type: "bite", a, b: target({ label: permanentLabel(fb), permanent: fb }) });
+      const times = m[3] ? (/twice/i.test(m[3]) ? 2 : 3) : undefined;
+      result.effects.push({ type: "bite", a, b: target({ ...bSpec, ...(m[4] ? { distinct: true } : {}) }), ...(times ? { times } : {}) });
     } else if (/^if the creature you control has trample, excess damage is dealt to that creature's controller instead$/i.test(s) && result.effects.at(-1)?.type === "bite") {
       (result.effects.at(-1) as Extract<Effect, { type: "bite" }>).trampleExcess = true;
     } else if ((m = /^target (creature you control) fights (up to one )?target (creature .+)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
@@ -2100,6 +2157,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact|player or planeswalker)'s controller$`, "i").exec(s)) && result.targets.length > 0 && (result.targets.at(-1)!.permanent || result.targets.at(-1)!.spell)) {
       // Melt Terrain, Ionize : « ~ deals 2 damage to that land's controller. » (la dernière cible lue).
       result.effects.push({ type: "damageControllerOf", target: result.targets.length - 1, amount: amount(m[1]!) });
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage divided as you choose among (.+)$`, "i").exec(s)) && dividedTargets(amount(m[1]!), m[2]!)) {
+      // Fire Covenant, Electrolyze, Arc Lightning : blessures réparties (601.2d), un emplacement de cible par blessure.
+      const d = dividedTargets(amount(m[1]!), m[2]!)!;
+      const from = result.targets.length;
+      for (let i = 0; i < d.slots; i++) target(d.anyNumber ? { ...d.spec, anyNumber: true, repeatable: true } : d.spec);
+      result.effects.push({ type: "damageDivided", from, amount: amount(m[1]!) });
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each of (up to )?(${NUM}) (?:other )?(targets|target .+)$`, "i").exec(s)) && eachOfTargets(m[3]!, m[5]!)) {
       // Meteor Blast (sans X), Cast into the Fire : « ~ deals 2 damage to each of up to three target creatures. » : autant de cibles distinctes.
       const specs = eachOfTargets(m[3]!, m[5]!)!;
@@ -2272,8 +2335,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         return -1;
       };
       const player = parsePlayerSentence(s, target, () => result.targets.length - 1, lastPlayer) ?? parseElidedVerb(s, result.effects.at(-1), () => result.targets.length - 1) ?? parseGroupSentence(s) ?? parsePumpSentence(s, target, () => result.targets.length - 1);
+      // Quantité en facteur (effects-quantities.ts) : « … for each … », « …, where X is … » : la phrase relue sans sa quantité.
+      readAfterOther = index > 0;
+      const factored = player ? null : parseFactoredQuantity(s, readAlone);
       if (player) result.effects.push(...player);
-      else result.unknown.push(sentence);
+      else if (factored) {
+        result.targets.push(...factored.targets);
+        result.effects.push(...factored.effects);
+      } else result.unknown.push(sentence);
     }
   }
   flushIf();
