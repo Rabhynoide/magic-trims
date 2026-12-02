@@ -8,9 +8,17 @@
 - **Marqueurs** : clés internes en anglais (`loyalty`, `lore`, `age`…), affichage en français (PR 269).
 - **Interface** (goûts du user, pas une demande ferme) : contour lumineux sur les cartes jouables, et étape du tour (« YOUR TURN », pastilles de phases) au centre de l'écran entre les deux champs de bataille, comme dans argentum-engine. Les actions légales viennent du moteur, sans révéler la main des adversaires. Voir `docs/etudes/argentum-affichage-effets.md` pour les priorités d'interface. **Effets temporaires** (demande du user) : badges sur la carte + liste au survol à fond différent, source et durée ; calcul dans `core/src/card-effects.ts` (`cardEffects`), exposé par `VisibleCardView.effects`, rendu dans `Card.tsx` et `AbilityPanel.tsx`. Reste : source des mots-clés conférés par un statique (non nommée), effets de joueur.
 
+- **Tests réels** : l'appli n'est lancée que par le user, sous Windows ; les Claude ne la voient pas. Ne pas affirmer qu'un rendu fonctionne sans l'avoir demandé au user (indiquer « non vérifié à l'écran »).
+- **Mesure** : zéro régression sur tout le bulk Oracle avant chaque fusion, gain chiffré dans la PR.
+
+## Conseils déjà donnés au user (ne pas redonner)
+- Avertissements `npm install` normaux ; pour esbuild : `npm approve-scripts esbuild` ; ne pas lancer `npm audit fix --force`.
+- Rester sur Electron (pas de réécriture en Godot).
+- Une IA locale (Ollama / LM Studio + Aider / Continue) est possible pour de petites tâches si les tokens manquent.
+
 ## File de travail (accord du 2026-12-02)
 « Traiter tous les Sonnet un par un pour ne pas générer de conflit, merger les PR au fur et à mesure. » Un seul fil à la fois, en Sonnet, sans redemander le modèle ; chaque fil fusionne ses PR lui-même (CI verte, zéro régression).
-Ordre : bonus temporaires → capacités conférées → retour du cimetière → défausse/main → blessures → variantes de jetons → marqueurs spéciaux → restrictions de combat → sacrifice imposé → flash → petits restes (« unless you pay », goad, monarque).
+État : **file terminée** le 2026-12-02 (PR 316 à 329). Suite proposée dans `etat-chantiers.md` (« File de travail suivante »). Ordre suivi : bonus temporaires → capacités conférées → retour du cimetière → défausse/main → blessures → variantes de jetons → marqueurs spéciaux → restrictions de combat → sacrifice imposé → flash → petits restes (« unless you pay », goad, monarque).
 **Hors file** (Opus, avec le user) : remplacement/prévention, animer/couches, quantités « pour chaque » / « égal à » mixtes, portes/Rooms.
 
 ## Fusion des PR

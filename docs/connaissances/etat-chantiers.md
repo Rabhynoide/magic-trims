@@ -2,6 +2,21 @@
 
 Dernière mise à jour : 2026-12-02, après la PR « unless … pay (lot 1) ». **16 652 cartes Commander « full » sur 32 634** (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
 
+## Reprise : où en est-on (2026-12-02)
+- **File Sonnet des familles terminée** (PR 316 à 329) : blessures, jetons, ne se dégage pas, marqueurs, restrictions de combat, sacrifice imposé, flash, monarque / goad, « unless … pay ». Total **16 652 Commander full** (PR 329).
+- **Interface / correctifs hors moteur** : menus déroulants à la place des saisies libres (PR 322), badges et liste d'effets temporaires sur les cartes (PR 324, `card-effects.ts` ; **jamais vérifiée à l'écran** : seul le user lance l'appli, sous Windows), journal de partie corrigé (PR 325 : fausse « réduction », ordre des lignes, « Tour 1 », origine zone de commandement), Scryfall : file de requêtes, attente après un 429, localisations en série (PR 326).
+- **Aucune PR ouverte** à cette date. Le second Claude (decks) n'a plus de tokens : les fils fusionnent eux-mêmes.
+
+### File de travail suivante (proposée, par rendement décroissant)
+1. **Longue traîne « unless … pay »** (~100 cartes bloquées seules, 1 à 3 par motif) : rentable seulement par motif groupé (voir la section dédiée).
+2. **Goad** : « for the rest of the game », « for as long as you control » (jetons de Rendmaw, Nettling Nuisance, Life of the Party), « Goaded creatures … can't block », « Whenever a goaded creature attacks ».
+3. **Initiative / donjon** : variantes restantes (voir « Monarque et goad »).
+4. **« can block an additional creature »** (~27 cartes) : demande un modèle à plusieurs attaquants par bloqueur dans `combat.blockers` (aujourd'hui `Record<bloqueur, attaquant>`).
+5. **« assigns combat damage equal to its toughness »** (21) et **« as though it weren't blocked »** (15).
+6. **« You may choose not to untap »** (~41, choix du joueur) et exert (~11).
+7. Vérifier à l'écran (par le user) les badges d'effets temporaires (PR 324) et les menus (PR 322) ; corriger ce qui cloche.
+**Hors file (Opus, avec le user)** : remplacement / prévention, animer / couches, portes / Rooms. Avant de choisir, relire les « Restes » de chaque famille ci-dessous (une longue traîne signifie qu'il vaut mieux passer à autre chose) et mesurer (`CLAUDE.md`).
+
 ## Jalons du parseur
 - Pipeline et règle de mesure : `CLAUDE.md`. Objectif long terme : grammaire sujet / verbe / objet / quantité / durée.
 - PR 266-268 : normalisation du sujet joueur (`effects-subject.ts`). PR 288 : découpage en propositions (`effects-clauses.ts`). Puis synonymes (`effects-synonyms.ts`).

@@ -6,6 +6,9 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+### Documentation
+- **Reprise** : état au 2 décembre, file de travail suivante et conseils déjà donnés consignés dans `docs/connaissances/` pour qu'un autre Claude puisse continuer sans contexte. Aucun changement de moteur. (PR 330)
+
 ### Journal de partie
 - **Journal plus fidèle** : plus de fausse « réduction » quand le coût n'a pas de générique, « détruit(e) » dit avant la chute de l'aura attachée, « Tour 1 » affiché au début de la partie, et un commandant lancé précise « depuis la zone de commandement ».
 
