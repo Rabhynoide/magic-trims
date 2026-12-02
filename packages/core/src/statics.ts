@@ -355,6 +355,10 @@ export interface PermFilter {
   notSubtype?: string;
   /** « creature you control with a +1/+1 counter on it » (Hamza) : au moins un marqueur de ce genre. */
   withCounter?: string;
+  /** Thunderclap Wyvern : « creatures you control with flying » : porte l'un de ces mots-clés (`without` : n'en porte aucun). */
+  withKeyword?: { keywords: string[]; without?: boolean };
+  /** Maze Glider : « multicolored creatures you control » (105.2) : au moins deux couleurs. */
+  multicolored?: boolean;
   /** Wave Goodbye, Damning Verdict : sans marqueur (`none`), avec un marqueur quelconque (`any`). */
   counters?: "none" | "any";
   /** Matt Murdock, Iron Man : permanent modifié (700.9). */
@@ -488,6 +492,7 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
     else if (lw === "token") filter.token = true;
     else if (lw === "commander") filter.commander = true;
     else if (lw === "modified") filter.modified = true;
+    else if (lw === "multicolored") filter.multicolored = true;
     else if (lw === "attacking") filter.attacking = true;
     else if (lw === "tapped") filter.tapped = true;
     else if (lw === "untapped") filter.untapped = true;
@@ -516,9 +521,16 @@ function parseBlockerMatch(text: string): BlockerMatch | null {
 /** « creatures you control », « Zombies your opponents control », « creatures on the battlefield », « all creatures ». */
 function parsePermanentSubject(text: string): PermFilter | null {
   let m: RegExpExecArray | null;
-  let t = text.trim();
+  let t = text.trim().replace(/^each (?=.+ (?:you control|your opponents control|an opponent controls)\b)/i, "");
+  // Thunderclap Wyvern : « creatures you control with flying », « creatures you control without flying or reach ».
+  const kwFilter = / (with|without) ((?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)$/i.exec(t);
+  if (kwFilter) {
+    const base = parsePermanentSubject(t.slice(0, kwFilter.index));
+    const keywords = kwFilter[2]!.toLowerCase().split(/,? or |, /).filter(Boolean);
+    return base && !base.withKeyword ? { ...base, withKeyword: { keywords, ...(kwFilter[1]!.toLowerCase() === "without" ? { without: true } : {}) } } : null;
+  }
   // « creatures you control with a +1/+1 counter on it ».
-  const anyCounter = / with (an? counter|no counters) on (?:it|them)$/i.exec(t);
+  const anyCounter = / with (an? counter|no counters|counters) on (?:it|them)$/i.exec(t);
   if (anyCounter) {
     const base = parsePermanentSubject(t.slice(0, anyCounter.index));
     return base ? { ...base, counters: /^no/i.test(anyCounter[1]!) ? "none" : "any" } : null;
@@ -738,7 +750,7 @@ function parseAnthem(line: string, noQuoted = false): StaticAbility | null {
 }
 
 function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
-  const m = /^(.+? (?:you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them))?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
+  const m = /^(.+? (?:you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
   if (!m) return null;
   // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
   // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.
@@ -1483,7 +1495,28 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
   if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
   if (filter.modified && !isModified(g, card)) return false;
+  if (filter.multicolored && st.colors.length < 2) return false;
+  if (filter.withKeyword) {
+    const has = filter.withKeyword.keywords.some((k) => stateHasKeyword(g, card, st, k));
+    if (has === !!filter.withKeyword.without) return false;
+  }
   return true;
+}
+
+/**
+ * Ces caractéristiques ont-elles ce mot-clé (en minuscules) ? Les mots-clés gagnés (couche 6) et les imprimés : sans passer par
+ * `grantedTo`, que la lecture d'un filtre ne doit pas rappeler (boucle) ; l'ordre des couches n'est donc pas celui de 613.8 pour
+ * un mot-clé donné par un autre seigneur (approximation connue).
+ */
+function stateHasKeyword(g: GameState, card: CardInstance, st: CardState, keyword: string): boolean {
+  if (st.keywords.includes(keyword)) return true;
+  if (st.noPrinted || st.lost?.includes(keyword) || card.faceDown) return false;
+  const data = g.cardData[card.cardId];
+  const text = (data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "").split("\n");
+  return text.some((line) => {
+    const clean = line.replace(/\([^)]*\)/g, "").trim();
+    return !clean.includes(".") && clean.split(/[,;]\s*/).some((part) => part.toLowerCase() === keyword);
+  });
 }
 
 /** Ces caractéristiques comptent-elles ce type de créature (Changelin compris) ? */
