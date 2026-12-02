@@ -57,7 +57,20 @@ export type StaticAbility =
   | { kind: "preventSelfGiveControl" }
   /** Khârn the Betrayer : « ~ attacks or blocks each combat if able » (508.1d et 509.1c). */
   | { kind: "attacksOrBlocks" }
-  | { kind: "restriction"; attack?: boolean; block?: boolean; unless?: { count: CountSpec; min: number }; /** Déchaîner (702.98) : « as long as it has a +1/+1 counter on it ». */ whileCounter?: string }
+  | {
+      kind: "restriction";
+      attack?: boolean;
+      block?: boolean;
+      unless?: { count: CountSpec; min: number };
+      /** Déchaîner (702.98) : « as long as it has a +1/+1 counter on it ». */
+      whileCounter?: string;
+      /** Steelclad Serpent : « ~ can't attack unless you control another artifact » (permis seulement si la condition est remplie). */
+      unlessCond?: StaticCondition;
+      /** Veteran Brawlers : « ~ can't block if you control an untapped land » (interdit seulement si la condition est remplie). */
+      ifCond?: StaticCondition;
+      /** Mogg Toady : « can't attack unless you control more creatures than defending player » (blocage : « attacking player »). */
+      unlessMoreCreatures?: boolean;
+    }
   /** Toxique N (702.164) : marqueurs poison en plus pour un joueur blessé au combat. */
   | { kind: "toxic"; n: number }
   /**
@@ -66,15 +79,33 @@ export type StaticAbility =
    */
   /** Spider-Woman : « Artifacts and creatures your opponents control enter tapped » (l'un ou l'autre des filtres). */
   | { kind: "othersEnterTapped"; filters: PermFilter[] }
-  | { kind: "cantBeBlocked"; by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } | { stat: "power"; cmp: "gtSelf" | "ltSelf" } | { match: BlockerMatch; except?: boolean } }
+  | {
+      kind: "cantBeBlocked";
+      by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } | { stat: "power"; cmp: "gtSelf" | "ltSelf" } | { match: BlockerMatch; except?: boolean };
+      /** Dream Prowler, June : « as long as … » (la capacité ne joue que si la condition est remplie). */
+      when?: StaticCondition;
+      /** Bouncing Beebles : « as long as defending player controls an artifact » (le joueur défenseur contrôle un tel permanent). */
+      defenderControls?: PermFilter;
+    }
+  /**
+   * « ~ can't block creatures with power 4 or greater », « ~ can't block Humans », « Cowards can't block Warriors » (509.1b) :
+   * le bloqueur ne peut pas bloquer l'attaquant décrit. `subject` : d'autres créatures que la source (« Cowards »).
+   */
+  | { kind: "cantBlockMatch"; match?: BlockerMatch; power?: { cmp: "ge" | "le" | "gtSelf"; n: number }; subject?: PermFilter }
+  /** Grand Melee, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. » */
+  | { kind: "groupDuty"; duty: typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT; filter: PermFilter }
+  /** Moat : « Creatures without flying can't attack. », Evil Eye : « Non-Eye creatures you control can't attack. » */
+  | { kind: "groupCantAttack"; filter: PermFilter }
+  /** Loyal Pegasus : « ~ can't block alone » (509.1b : une autre créature doit aussi bloquer). */
+  | { kind: "blockAlone" }
   /** Fear-like : « ~ can't be blocked except by three or more creatures » (509.1b : il faut au moins N bloqueurs). */
   | { kind: "minBlockers"; n: number }
   /** « ~ can't be blocked by more than one creature » (509.1b) : au plus N bloqueurs. */
-  | { kind: "maxBlockers"; n: number }
+  | { kind: "maxBlockers"; n: number; /** Yuan Shao : « Each creature you control can't be blocked by more than one creature » : les créatures concernées (par défaut, la source). */ subject?: PermFilter }
   /** Moat-like : « ~ can block only creatures with flying » (509.1b). */
   | { kind: "blocksOnly"; match: BlockerMatch }
   /** « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer. */
-  | { kind: "attackAlone" }
+  | { kind: "attackAlone"; /** « can't attack or block alone » : vaut aussi pour le blocage. */ block?: boolean }
   /**
    * « ~ can't attack unless defending player controls an Island » / « … if defending player controls an untapped land » (508.1c) :
    * `unless` : permis seulement si le joueur défenseur contrôle un tel permanent ; sinon : interdit si c'est le cas.
@@ -364,6 +395,8 @@ export interface PermFilter {
   withKeyword?: { keywords: string[]; without?: boolean };
   /** Maze Glider : « multicolored creatures you control » (105.2) : au moins deux couleurs. */
   multicolored?: boolean;
+  /** Goblin Mutant : « creature with power 3 or greater » : force (ou endurance) actuelle au moins / au plus N. */
+  stat?: { stat: "power" | "toughness"; cmp: "ge" | "le"; n: number };
   /** Wave Goodbye, Damning Verdict : sans marqueur (`none`), avec un marqueur quelconque (`any`). */
   counters?: "none" | "any";
   /** Matt Murdock, Iron Man : permanent modifié (700.9). */
@@ -435,7 +468,7 @@ export type CountSpec =
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
   | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn"; min?: number; max?: number }
-  | { kind: "self"; state: "attacking" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
+  | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
@@ -471,6 +504,12 @@ const NOT_SUBTYPES = /^(attacking|blocking|tapped|untapped|enchanted|equipped|mo
  * le groupe nominal devant « you control ». `whose` est fixé par l'appelant.
  */
 function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilter | null {
+  // Goblin Mutant : « untapped creature with power 3 or greater ».
+  const stat = / with (power|toughness) (\d+) or (greater|less)$/i.exec(text.trim());
+  if (stat) {
+    const base = parsePermanentGroup(text.trim().slice(0, stat.index), whose);
+    return base && !base.stat ? { ...base, stat: { stat: stat[1]!.toLowerCase() as "power" | "toughness", cmp: stat[3]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(stat[2]!, 10) } } : null;
+  }
   let words = text.trim().split(/\s+/);
   const filter: PermFilter = { types: [], whose };
   if (words[0] && /^(other|another)$/i.test(words[0])) {
@@ -528,6 +567,11 @@ function parsePermanentSubject(text: string): PermFilter | null {
   let m: RegExpExecArray | null;
   let t = text.trim().replace(/^each (?=.+ (?:you control|your opponents control|an opponent controls)\b)/i, "");
   // Thunderclap Wyvern : « creatures you control with flying », « creatures you control without flying or reach ».
+  const statSuffix = / with (power|toughness) (\d+) or (greater|less)$/i.exec(t);
+  if (statSuffix) {
+    const base = parsePermanentSubject(t.slice(0, statSuffix.index));
+    return base && !base.stat ? { ...base, stat: { stat: statSuffix[1]!.toLowerCase() as "power" | "toughness", cmp: statSuffix[3]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(statSuffix[2]!, 10) } } : null;
+  }
   const kwFilter = / (with|without) ((?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)$/i.exec(t);
   if (kwFilter) {
     const base = parsePermanentSubject(t.slice(0, kwFilter.index));
@@ -848,6 +892,22 @@ function parseSpellClass(text: string): SpellClass | null {
   return out;
 }
 
+/**
+ * Une ligne qui porte deux effets statiques : Inkfathom Infiltrator « ~ can't block and can't be blocked. »,
+ * Sneaky Homunculus « ~ can't block or be blocked by creatures with power 2 or greater. » ; `null` si la ligne n'est pas de ce genre.
+ */
+export function parseStaticPair(line: string): StaticAbility[] | null {
+  const l = line.replace(/\.$/, "").trim();
+  let m: RegExpExecArray | null;
+  if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
+  if ((m = /^~ can't block or be blocked by creatures with power (\d+) or (greater|less)$/i.exec(l))) {
+    const greater = m[2]!.toLowerCase() === "greater";
+    const n = parseInt(m[1]!, 10);
+    return [{ kind: "cantBlockMatch", power: { cmp: greater ? "ge" : "le", n } }, { kind: "cantBeBlocked", by: { stat: "power", cmp: greater ? "ge" : "le", n } }];
+  }
+  return null;
+}
+
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
 /** `noQuoted` : sans la lecture des capacités données entre guillemets (quand l'une d'elles n'est pas lue). */
 export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
@@ -1139,6 +1199,60 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const min = NUMBER_WORDS[word.toLowerCase()] ?? parseInt(word, 10);
     const count = parseCount(m[3] ? `${m[4]!} you control` : m[6]!);
     return count && Number.isInteger(min) ? { ...out, unless: { count, min } } : null;
+  }
+  // Yuan Shao, Challenger Troll : « Each creature you control (with power 4 or greater) can't be blocked by more than one creature. »
+  if ((m = /^(?:each )?(creatures? you control(?: with .+)?) can't be blocked by more than (one|two|three) creatures?$/i.exec(l))) {
+    const subject = parsePermanentSubject(m[1]!.replace(/^creature /i, "creatures "));
+    if (subject) return { kind: "maxBlockers", n: NUMBER_WORDS[m[2]!.toLowerCase()]!, subject };
+  }
+  // Steelclad Serpent, Veteran Brawlers, Relic Golem : « ~ can't attack unless you control another artifact », « ~ can't block if you control an untapped land ».
+  if ((m = /^~ can't (attack|block)(?: or (attack|block))? (unless|if) (.+)$/i.exec(l)) && !/\b(?:defending|attacking) player\b/i.test(m[4]!)) {
+    const cond = parseStaticCondition(m[4]!);
+    if (cond) {
+      const what = [m[1]!, m[2] ?? ""].map((w) => w.toLowerCase());
+      return { kind: "restriction", ...(what.includes("attack") ? { attack: true } : {}), ...(what.includes("block") ? { block: true } : {}), ...(m[3]!.toLowerCase() === "unless" ? { unlessCond: cond } : { ifCond: cond }) };
+    }
+  }
+  // Mogg Toady : « ~ can't attack unless you control more creatures than defending player » (comparé au joueur attaqué ; au blocage, à l'attaquant).
+  if ((m = /^~ can't (attack|block) unless you control more creatures than (?:defending|attacking) player$/i.exec(l))) {
+    return { kind: "restriction", [m[1]!.toLowerCase()]: true, unlessMoreCreatures: true } as StaticAbility;
+  }
+  // Loyal Pegasus : « ~ can't attack or block alone. »
+  if ((m = /^~ can't (attack|block)(?: or (attack|block))? alone$/i.exec(l))) {
+    const what = [m[1]!, m[2] ?? ""].map((w) => w.toLowerCase());
+    if (what.includes("attack")) return { kind: "attackAlone", ...(what.includes("block") ? { block: true } : {}) };
+    return { kind: "blockAlone" };
+  }
+  // Goblin Mutant, Cyclops Tyrant, Spitfire Handler : « ~ can't block creatures with power 4 or greater / with power greater than this creature's power ».
+  if ((m = /^~ can't block creatures with power (?:(\d+) or (greater|less)|greater than (?:this creature's|~'s) power)$/i.exec(l))) {
+    return { kind: "cantBlockMatch", power: m[1] ? { cmp: m[2]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(m[1], 10) } : { cmp: "gtSelf", n: 0 } };
+  }
+  // Hunted Ghoul, Kargan Intimidator : « ~ can't block Humans », « Cowards can't block Warriors ».
+  if ((m = /^(~|[A-Z][a-z]+s) can't block ([A-Z][a-z]+s)$/.exec(l))) {
+    const match = parseBlockerMatch(m[2]!);
+    const subject = m[1] === "~" ? undefined : parsePermanentGroup(m[1]!, "all");
+    if (match && (m[1] === "~" || subject)) return { kind: "cantBlockMatch", match, ...(subject ? { subject } : {}) };
+  }
+  // Bouncing Beebles, Scrapdiver Serpent : « ~ can't be blocked as long as defending player controls an artifact » ; Dream Prowler : « … as long as it's attacking alone ».
+  if ((m = /^~ can't be blocked as long as (.+)$/i.exec(l))) {
+    const def = /^defending player controls an? (.+)$/i.exec(m[1]!);
+    if (def) {
+      const filter = parsePermanentGroup(def[1]!, "all");
+      if (filter) return { kind: "cantBeBlocked", defenderControls: filter };
+    } else {
+      const cond = parseStaticCondition(m[1]!);
+      if (cond) return { kind: "cantBeBlocked", when: cond };
+    }
+  }
+  // Grand Melee, Warmonger Hellkite, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. »
+  if ((m = /^(.+?) (attack|block) each combat if able$/i.exec(l)) && !/^(?:~|it|this|enchanted|equipped)\b/i.test(m[1]!)) {
+    const filter = /^all creatures$/i.test(m[1]!) ? ({ types: ["creature"], whose: "all" } as PermFilter) : parsePermanentSubject(m[1]!);
+    if (filter && filter.types.includes("creature")) return { kind: "groupDuty", duty: m[2]!.toLowerCase() === "attack" ? ATTACKS_EACH_COMBAT : BLOCKS_EACH_COMBAT, filter };
+  }
+  // Moat, Evil Eye of Orms-by-Gore : « Creatures without flying can't attack. », « Non-Eye creatures you control can't attack. »
+  if ((m = /^((?:non-?[A-Za-z]+ )?creatures(?: you control)?(?: without (?:flying|reach|defender|haste))?) can't attack$/i.exec(l)) && !/^creatures you control$/i.test(m[1]!)) {
+    const filter = parsePermanentSubject(m[1]!) ?? parsePermanentSubject(`all ${m[1]!}`);
+    if (filter && filter.types.includes("creature")) return { kind: "groupCantAttack", filter };
   }
   // Ant-Man : « can't be blocked by creatures with greater power » (plus de force que la créature elle-même).
   if (/^~ can't be blocked by creatures with greater power$/i.test(l)) return { kind: "cantBeBlocked", by: { stat: "power", cmp: "gtSelf" } };
@@ -1553,6 +1667,10 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
   if (filter.modified && !isModified(g, card)) return false;
   if (filter.multicolored && st.colors.length < 2) return false;
+  if (filter.stat) {
+    const v = st[filter.stat.stat];
+    if (filter.stat.cmp === "ge" ? v < filter.stat.n : v > filter.stat.n) return false;
+  }
   if (filter.withKeyword) {
     const has = filter.withKeyword.keywords.some((k) => stateHasKeyword(g, card, st, k));
     if (has === !!filter.withKeyword.without) return false;
@@ -1723,6 +1841,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Vitesse maximale (702.179f) : « Max speed — … » se lit « as long as your speed is 4 ».
   if (/^your speed is 4$/i.test(t)) return { kind: "player", whose: "you", stat: "speed", min: 4 };
   if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
+  if (/^it(?:'s| is) attacking alone$/i.test(t)) return { kind: "self", state: "attackingAlone" };
   if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
@@ -1841,6 +1960,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return isRingBearer(g, source);
         case "attacking":
           return !!g.combat?.attackers[source.instanceId];
+        case "attackingAlone":
+          return !!g.combat?.attackers[source.instanceId] && Object.keys(g.combat.attackers).length === 1;
         case "tapped":
           return !!source.tapped;
         case "untapped":
@@ -1871,6 +1992,12 @@ export function grantedTo(g: GameState, card: CardInstance): { keywords: string[
 export function combatDuties(g: GameState, card: CardInstance): Set<string> {
   const out = new Set<string>();
   for (const s of staticsOf(g, card)) if (s.kind === "combatDuty") out.add(s.duty);
+  // Grand Melee, Angler Turtle : « All creatures attack each combat if able. » : donné par un autre permanent.
+  if (card.zone === "battlefield") {
+    for (const p of battlefield(g)) {
+      for (const s of staticsOf(g, p)) if (s.kind === "groupDuty" && matchesFilter(g, card, s.filter, p)) out.add(s.duty);
+    }
+  }
   // Khârn : « ~ attacks or blocks each combat if able » : les deux obligations (lues ensemble par parsePermanentAbilities).
   for (const s of staticsOf(g, card)) {
     if (s.kind !== "attacksOrBlocks") continue;

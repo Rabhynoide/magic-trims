@@ -137,6 +137,18 @@ export const ATTACKS_EACH_COMBAT = "attacks each combat if able";
 /** Restrictions (508.1c, 509.1b) données par une aura ou un effet : « Enchanted creature can't attack or block », « Target creature can't block this turn ». */
 export const CANT_ATTACK = "can't attack";
 export const CANT_BLOCK = "can't block";
+/**
+ * « Target creature can't block this creature this turn » (Spin Engine) : lu `CANT_BLOCK_THIS`, donné à la résolution sous la forme
+ * `CANT_BLOCK_PREFIX + identifiant de la source (minuscules)` : la créature ne peut pas bloquer cette source.
+ */
+export const CANT_BLOCK_THIS = "can't block this creature";
+export const CANT_BLOCK_PREFIX = "can't block #";
+/** « This creature can't be blocked by creatures with power 2 or less this turn » (Verdant Outrider). */
+export const CANT_BE_BLOCKED_POWER_LE_2 = "can't be blocked by creatures with power 2 or less";
+/** « This creature can't be blocked this turn except by creatures with haste / defender / flying or reach » (Gingerbrute). */
+export const CANT_BE_BLOCKED_EXCEPT_HASTE = "can't be blocked except by creatures with haste";
+export const CANT_BE_BLOCKED_EXCEPT_DEFENDER = "can't be blocked except by creatures with defender";
+export const CANT_BE_BLOCKED_EXCEPT_FLYING_REACH = "can't be blocked except by creatures with flying or reach";
 /** Régénération (701.19) : « Target creature can't be regenerated this turn » (Furnace Brood) : les boucliers de régénération sont ignorés. */
 export const CANT_BE_REGENERATED = "can't be regenerated";
 /** « ~ can attack this turn as though it didn't have defender » (Krotiq Nestguard) : le défenseur (702.3) n'empêche plus d'attaquer. */

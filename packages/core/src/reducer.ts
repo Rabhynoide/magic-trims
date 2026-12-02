@@ -13,7 +13,7 @@ import { staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbi
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
-import { blockRestriction, cantAttackAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, defenderBlocksAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
+import { blockRestriction, cantAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, defenderBlocksAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -507,6 +507,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (g.settings.enforceRules && maxOneCreature(g, false)) {
       const already = Object.keys(combat.blockers).length;
       if (already + new Set(blocks.map((b) => b.cardId)).size > 1) throw new ActionError("Une seule créature peut bloquer à chaque combat.");
+    }
+    // « ~ can't block alone » (509.1b) : une autre créature doit aussi bloquer (avec les autres bloqueurs déjà déclarés).
+    if (g.settings.enforceRules && blocks.length > 0 && Object.keys(combat.blockers).length + new Set(blocks.map((b) => b.cardId)).size === 1) {
+      const solo = g.cards[blocks[0]!.cardId];
+      if (solo && cantBlockAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas bloquer seule.`);
     }
     const seen = new Set<CardInstanceId>();
     for (const { cardId, attackerId } of blocks) {
