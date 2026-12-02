@@ -1212,6 +1212,12 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const eff = parseSpellEffects(cap(unlessCounter[1]!), "~");
     if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", removeCounter: unlessCounter[2]!.toLowerCase() } };
   }
+  // Sangrophage, Carnophage : « tap this creature unless you pay 2 life » (la vie se paie comme le mana, à la réponse).
+  const unlessLife = /\.\s/.test(bare) ? null : /^(.+) unless (you|that player) pays? (\d+) life$/i.exec(bare);
+  if (unlessLife) {
+    const eff = parseSpellEffects(cap(unlessLife[1]!), "~");
+    if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: /^you$/i.test(unlessLife[2]!) ? "you" : "event", life: parseInt(unlessLife[3]!, 10) } };
+  }
   // Une seule phrase : « … unless you pay {1} » (pas la dernière phrase d'un texte plus long, comme Ashling).
   const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that player pays|they pay) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
   // « each opponent … unless they pay » (Rishadan Cutpurse) : plusieurs payeurs, non géré ; « that player … unless they pay » : le joueur de l'événement.
