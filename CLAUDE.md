@@ -17,6 +17,8 @@ Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core`
 
 **Texte officiel en local : `docs/cr/`** (une section par fichier, `INDEX.md`, `glossaire.md`) ; lire seulement la section utile (`docs/cr/603.md`, ou `grep -rn "^616.1" docs/cr/`), sans passer par le web ni la mémoire. Mise à jour à chaque extension : `node scripts/regles-cr.mjs`. Tout ce qui est implémenté doit respecter les Comprehensive Rules actuelles. **Lire `docs/regles.md`** (tableau règle / statut / où dans le code / écart / issue) avant de toucher une section du moteur ; mettre à jour la ligne concernée dans la même PR quand un écart est comblé. Ne pas copier un automatisme existant qui remplace un choix du joueur.
 
+**Connaissances du projet** : `docs/connaissances/README.md` (index) regroupe l'état chiffré des chantiers et leurs restes (`etat-chantiers.md`), les préférences du user et la file de travail (`preferences-et-workflow.md`), l'index des études (`etudes.md`). **À lire avant de commencer un lot, et à mettre à jour dans la même PR dès qu'une PR change l'état** (famille d'effets traitée, restes, total « Commander full », nouvelle préférence ou étude). Pas d'informations personnelles dedans.
+
 **Étude des moteurs ouverts** : `docs/etudes/moteurs-ouverts.md` (Forge, XMage, argentum-engine : remplacements 616, prévention, retardés, couches, kicker, effets manquants, idées d'architecture). À lire avant un chantier sur ces sujets ; idées seulement, jamais de code copié.
 
 ## Le moteur : le texte Oracle est lu par motifs
