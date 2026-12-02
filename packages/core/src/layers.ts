@@ -220,6 +220,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: addKeywords(s.keywords) });
+        if (s.grantText) {
+          const texts = s.grantText;
+          out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
+        }
         if (s.power !== 0 || s.toughness !== 0) {
           out.push({
             id: `${id}:pt`,
