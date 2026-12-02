@@ -426,7 +426,8 @@ function costLabel(cost: ActivationCost): string {
     cost.exileFromGraveyard ? `exiler ${cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
     cost.discardX ? "défausser X cartes" : "",
-    cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : `défausser une carte${cost.discardSubtype ? ` ${cost.discardSubtype}` : cost.discardType ? ` ${DISCARD_TYPES_FR[cost.discardType] ?? cost.discardType}` : ""}`) : "",
+    cost.discardHand ? "défausser sa main" : "",
+    cost.discardCards && cost.discardRandom ? `défausser ${cost.discardCards > 1 ? `${cost.discardCards} cartes` : "une carte"} au hasard` : cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : `défausser une carte${cost.discardSubtype ? ` ${cost.discardSubtype}` : cost.discardType ? ` ${DISCARD_TYPES_FR[cost.discardType] ?? cost.discardType}` : ""}`) : "",
     cost.tapOthers ? `engager ${cost.tapOthers.count} × ${permanentLabel(cost.tapOthers.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}` : "",
   ].filter(Boolean);
   return parts.join(", ") || "gratuit";
@@ -504,9 +505,9 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       }
       // Trading Post : les cartes de la main à défausser, une par une.
       let discard: string[] | undefined;
-      if (ability.cost.discardCards) {
+      if (ability.cost.discardCards && !ability.cost.discardRandom) {
         const n = ability.cost.discardCards;
-        const specs = Array.from({ length: n }, (_, i) => ({ label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ability.cost.discardType ? ` ${DISCARD_TYPES_FR[ability.cost.discardType] ?? ability.cost.discardType}` : ""} de ta main à défausser (${i + 1}/${n})`, hand: true, choice: true }));
+        const specs = Array.from({ length: n }, (_, i) => ({ label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ability.cost.discardType ? ` ${DISCARD_TYPES_FR[ability.cost.discardType] ?? ability.cost.discardType}` : ability.cost.discardFilter ? ` ${permanentLabel(ability.cost.discardFilter)}` : ""} de ta main à défausser (${i + 1}/${n})`, hand: true, choice: true }));
         const chosen = await ui.chooseTargets(name, id, specs);
         if (!chosen) return;
         discard = chosen.map((t) => t.id);

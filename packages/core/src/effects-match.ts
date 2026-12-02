@@ -155,6 +155,31 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   );
 }
 
+/** Une carte hors du champ de bataille (main…) correspond-elle au filtre (type, sous-type, valeur de mana, couleur) ? Elvish Pioneer : « a basic land card from your hand ». */
+export function matchesCardInHand(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
+  const d = g.cardData[card.cardId];
+  if (!d) return false;
+  const face = d.faces?.[card.faceIndex] ?? d.faces?.[0];
+  const typeLine = face?.typeLine ?? d.typeLine;
+  return permanentMatches(
+    {
+      typeLine,
+      colors: d.colors,
+      manaValue: d.manaValue,
+      isToken: card.isToken,
+      controllerId: casterId,
+      ownerId: card.ownerId,
+      tapped: false,
+      attacking: false,
+      blocking: false,
+      power: parseInt(face?.power ?? d.power ?? "0", 10) || 0,
+      toughness: parseInt(face?.toughness ?? d.toughness ?? "0", 10) || 0,
+    },
+    filter,
+    casterId,
+  );
+}
+
 /**
  * La cible est-elle valable ? Une carte doit correspondre au filtre et ne
  * pas avoir la défense talismanique (ou la défense d'un adversaire).

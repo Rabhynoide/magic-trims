@@ -9,6 +9,7 @@ import { counterKey } from "./counters.js";
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
+import { MAX_HAND_SIZE } from "./turn.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
@@ -32,6 +33,8 @@ export type StaticAbility =
   | { kind: "ascend" }
   /** « You have no maximum hand size. » */
   | { kind: "noMaxHandSize" }
+  /** Thought Nibbler : « Your maximum hand size is reduced by two », Locust Miser : « Each opponent's … », Null Profusion : « Your maximum hand size is two ». */
+  | { kind: "maxHandSize"; who: "you" | "opponents"; delta?: number; set?: number }
   /** « Your opponents can't gain life. » */
   | { kind: "opponentsCantGainLife" }
   /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
@@ -843,6 +846,13 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
+  const handWord = (w: string): number | undefined => NUMBER_WORDS[w.toLowerCase()] ?? ({ eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 } as Record<string, number>)[w.toLowerCase()];
+  // Taille maximale de main (402.2) : « Your maximum hand size is increased by one », « Each opponent's maximum hand size is reduced by seven », « Your maximum hand size is eight ».
+  if ((m = /^(your|each opponent's) maximum hand size is (increased|reduced) by (\w+)$/i.exec(l)) && handWord(m[3]!) !== undefined) {
+    const n = handWord(m[3]!)!;
+    return { kind: "maxHandSize", who: /^your$/i.test(m[1]!) ? "you" : "opponents", delta: /^reduced$/i.test(m[2]!) ? -n : n };
+  }
+  if ((m = /^your maximum hand size is (\w+)$/i.exec(l)) && handWord(m[1]!) !== undefined) return { kind: "maxHandSize", who: "you", set: handWord(m[1]!)! };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
   if (/^ascend$/i.test(l)) return { kind: "ascend" };
   // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
@@ -1922,7 +1932,28 @@ export function enterAsCopyOf(data: CardData | undefined, faceIndex = 0): Extrac
 
 /** Le joueur n'a pas de taille maximale de main. */
 export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "noMaxHandSize") || g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "noMaxHandSizeAll"));
+  const p = g.players[playerId]!;
+  return !!p.noMaxHandSizeGame || !!p.untilNextTurn?.noMaxHandSize || controls(g, playerId, "noMaxHandSize") || g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "noMaxHandSizeAll"));
+}
+
+/**
+ * Taille maximale de main du joueur (402.2) : sept, ou la valeur fixée par un effet (« Your maximum hand size is two », le plus petit si plusieurs :
+ * approximation, la règle prend le plus récent), puis les augmentations et réductions. Jamais négative.
+ */
+export function maxHandSizeOf(g: GameState, playerId: PlayerId): number {
+  const sets: number[] = [];
+  let delta = 0;
+  for (const controllerId of g.turnOrder) {
+    if (g.players[controllerId]!.hasConceded) continue;
+    for (const id of g.players[controllerId]!.zones.battlefield) {
+      for (const s of staticsOf(g, g.cards[id]!)) {
+        if (s.kind !== "maxHandSize" || (s.who === "you" ? controllerId !== playerId : controllerId === playerId)) continue;
+        if (s.set !== undefined) sets.push(s.set);
+        if (s.delta !== undefined) delta += s.delta;
+      }
+    }
+  }
+  return Math.max(0, (sets.length > 0 ? Math.min(...sets) : MAX_HAND_SIZE) + delta);
 }
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */

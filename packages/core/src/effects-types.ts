@@ -452,6 +452,10 @@ type EffectBase =
       any?: boolean;
       lesserPower?: boolean;
       attacking?: boolean;
+      /** Elvish Pioneer, Curzon Dax, Goblin Lackey : « a basic land card », « a creature card with mana value 3 or less », « a Goblin permanent card » de sa main (filtre sur la carte). */
+      filter?: PermanentFilter;
+      /** « … from your hand onto the battlefield tapped » (Elvish Pioneer, Terrain Generator). */
+      tapped?: boolean;
     }
   /** Explore : « You may play an additional land this turn. » */
   | { type: "extraLand"; count: number }
@@ -899,6 +903,8 @@ type EffectBase =
   | { type: "wheelHand"; who: Who }
   /** Veil of Summer : « Spells you control can't be countered this turn. » */
   | { type: "spellsUncounterable" }
+  /** Praetor's Counsel : « You have no maximum hand size for the rest of the game » (`game`) ; Enter the Infinite : « … until your next turn » (`nextTurn`). */
+  | { type: "noMaxHandSize"; duration: "game" | "nextTurn" }
   /** Veil of Summer : « You and permanents you control gain hexproof from blue and from black until end of turn. » */
   | { type: "hexproofFromColors"; colors: string[] }
   /** Immortus : « Each player shuffles their hand and graveyard into their library » (la pioche suit, comme effet à part). */

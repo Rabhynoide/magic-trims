@@ -10,6 +10,7 @@
 import { NUMBER_WORDS } from "./text.js";
 import { parseStaticCondition, type StaticCondition } from "./statics.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
+import { COLORS } from "./effects-filters.js";
 
 export interface ActivationCost {
   /** Coût de mana (« {2}{B}{B} »), vide s'il n'y en a pas. */
@@ -53,6 +54,12 @@ export interface ActivationCost {
   discardSubtype?: string;
   /** « Discard a creature card » (Fauna Shaman) : seules les cartes de la main de ce type de carte conviennent. */
   discardType?: string;
+  /** « Discard a nonblack card » (Krovikan Sorcerer), « Discard a historic card » (Sanctum Spirit), « Discard a legendary card » : la carte de la main doit correspondre au filtre. */
+  discardFilter?: PermanentFilter;
+  /** « Discard a card at random » (Ogre Shaman, Amok) : les cartes sont tirées au hasard dans la main au paiement, sans choix. */
+  discardRandom?: boolean;
+  /** « Discard your hand » (Null Brooch, Slate of Ancestry) : toute la main est défaussée au paiement. */
+  discardHand?: boolean;
   /**
    * « Tap four untapped creatures you control » (Nullmage Shepherd, Voice of the Woods) : engager d'autres permanents
    * dégagés du filtre, choisis à l'activation (le mal d'invocation n'empêche pas de les engager).
@@ -177,6 +184,12 @@ export function parseActivationCost(text: string): ActivationCost | null {
       cost.removeCounter = { kind: m[2]!.toLowerCase(), count: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
     }
     else if (/^discard x cards$/i.test(part)) cost.discardX = true;
+    else if (/^discard your hand$/i.test(part)) cost.discardHand = true;
+    // Ogre Shaman, Greel : « Discard a card at random », « Discard two cards at random ».
+    else if ((m = /^discard (a|one|two|three|four) cards? at random$/i.exec(part))) {
+      cost.discardCards = { a: 1, one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]!;
+      cost.discardRandom = true;
+    }
     else if ((m = /^discard (a|one|two|three) cards?$/i.exec(part))) cost.discardCards = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
     // Lys Alana Scarblade : « Discard an Elf card ».
     else if ((m = /^discard an? ([A-Za-z]+) card$/i.exec(part)) && /^[A-Z]/.test(part.replace(/^discard an? /i, ""))) {
@@ -187,6 +200,19 @@ export function parseActivationCost(text: string): ActivationCost | null {
     else if ((m = /^discard an? (creature|land|artifact|enchantment|instant|sorcery|planeswalker) card$/i.exec(part))) {
       cost.discardCards = 1;
       cost.discardType = m[1]!.toLowerCase();
+    }
+    // Krovikan Sorcerer (« a nonblack card »), Sanctum Spirit (« a historic card »), Solitary Cell (« a legendary card »), Bullseye (« a nonland card »).
+    else if ((m = /^discard an? (non)?(white|blue|black|red|green|colorless|land|historic|legendary) card$/i.exec(part))) {
+      const w = m[2]!.toLowerCase();
+      const neg = !!m[1];
+      const filter: PermanentFilter = { types: [], notTypes: [] };
+      if (w === "land") { if (!neg) return null; filter.notTypes = ["land"]; }
+      else if (w === "historic" || w === "legendary") { if (neg) return null; filter[w] = true; }
+      else if (w === "colorless") { if (neg) return null; filter.colorless = true; }
+      else if (neg) filter.notColors = [COLORS[w]!];
+      else filter.colors = [COLORS[w]!];
+      cost.discardCards = 1;
+      cost.discardFilter = filter;
     }
     // « Tap five untapped Elves you control », « Tap an untapped creature you control ».
     else if ((m = /^tap (an?|two|three|four|five|six|seven|eight|nine|ten|\d+) untapped (.+?) you control$/i.exec(part))) {
@@ -399,6 +425,12 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     ifAttached = true;
     sorcery = true;
     body = body.replace(/\s*Activate only if (?:~|this permanent) is attached to a creature and only as a sorcery\.?$/i, "");
+  }
+  // Gaea's Touch : « Activate only as a sorcery and only once each turn. »
+  if (/\s*Activate only as a sorcery and only once each turn\.?$/i.test(body)) {
+    sorcery = true;
+    oncePerTurn = true;
+    body = body.replace(/\s*Activate only as a sorcery and only once each turn\.?$/i, "");
   }
   if (/\s*Activate only as a sorcery\.?$/i.test(body)) {
     sorcery = true;
