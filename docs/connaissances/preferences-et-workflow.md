@@ -33,3 +33,5 @@ Gains estimés des chantiers Opus (inventaire `docs/etudes/inventaire-effets.md`
 - Cartes Oracle en cache dans `/mnt/project-files/donnees/oracle-cards-*.jsonl` (hors dépôt, dossier partagé du projet) ; à rafraîchir après chaque extension (`ORACLE_REFRESH=1`).
 - Accès web limité : pour lire les dépôts Forge/XMage/argentum, `git clone --depth 1 --filter=blob:none --sparse <url>` puis `git sparse-checkout set <dossiers>` fonctionne (via le proxy). Forks du user : `Rabhynoide/forge`, `Rabhynoide/mage` (non utilisés).
 - Licence : Forge et XMage sont en GPL, **jamais de code copié** ; argentum-engine est en MIT (© Vincent Bons), à créditer si une implémentation s'en inspire.
+
+- **Prompt moteur → issue** (PR 332) : bouton 🐙 à côté de 📋 ; ouvre `issues/new?title=&body=` via `shell.openExternal` (IPC `issue:open`, adresse vérifiée par `isIssueUrl`), sans jeton GitHub. Au-delà de ~8 000 caractères d'adresse, le prompt est copié dans le presse-papiers et le corps ne contient qu'une invite à coller. Logique testée dans `core/test/issue-link.test.ts` ; l'appli n'a pas été vérifiée à l'écran. Reste possible : création directe par l'API (demanderait un jeton, déconseillé).

@@ -23,6 +23,7 @@ const api: MagicApi = {
     listGames: (conn) => ipcRenderer.invoke("central:listGames", conn),
     downloadGameLog: (conn, id, fileName) => ipcRenderer.invoke("central:downloadGameLog", conn, id, fileName),
   },
+  openIssuePage: (url) => ipcRenderer.invoke("issue:open", url),
   appInfo: () => ipcRenderer.invoke("app:info"),
   updates: {
     status: () => ipcRenderer.invoke("updates:status"),

@@ -7,6 +7,7 @@ import {
   CentralClient,
   CentralError,
   fetchArchidektDeck,
+  isIssueUrl,
   parseDeckList,
   resolveDeck,
   ScryfallClient,
@@ -234,6 +235,10 @@ ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: strin
     return filePath;
   }),
 );
+
+ipcMain.handle("issue:open", async (_e, url: string) => {
+  if (typeof url === "string" && isIssueUrl(url)) await shell.openExternal(url);
+});
 
 ipcMain.handle(
   "app:info",

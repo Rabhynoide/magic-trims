@@ -17,7 +17,7 @@ import { CommanderThumbs } from "./CommanderThumbs";
 import { ManaText } from "./ManaText";
 import { PreconTable } from "./PreconTable";
 import { loadPrecons } from "../precons";
-import { copyEnginePrompt, deckEntries } from "../engine-prompt";
+import { copyEnginePrompt, deckEntries, openEnginePromptIssue } from "../engine-prompt";
 import { DeckCardsModal } from "./DeckCardsModal";
 
 /**
@@ -191,7 +191,7 @@ export function DeckBrowser(props: Props) {
                 <th className="deck-colors-col">Couleurs</th>
                 <th>Format</th>
                 <AutoHeader sort={autoSort} onSort={setAutoSort} />
-                <th className="deck-prompt-col" title="Copie un texte à coller à Claude : les cartes du deck que le moteur ne gère pas encore">
+                <th className="deck-prompt-col" title="Copie un texte à coller à Claude (ou crée une issue GitHub préremplie) : les cartes du deck que le moteur ne gère pas encore">
                   Moteur
                 </th>
                 {MODES.map((m) => (
@@ -296,6 +296,7 @@ function DeckRow(props: {
       </td>
       <td className="deck-prompt-col" onClick={(e) => e.stopPropagation()}>
         <PromptButton onClick={() => void copyEnginePrompt(deck.name, commanders, deckEntries(deck.deck))} />
+        <IssueButton onClick={() => void openEnginePromptIssue(deck.name, commanders, deckEntries(deck.deck))} />
       </td>
       {MODES.map((m) => (
         <td key={m} className={`deck-mode-col ${m === props.currentMode ? "current" : ""}`}>
@@ -322,6 +323,21 @@ export function PromptButton(props: { onClick: () => void; disabled?: boolean })
       aria-label="Copier le prompt moteur"
     >
       📋
+    </button>
+  );
+}
+
+/** Bouton « Créer une issue » d'une ligne : ouvre l'issue GitHub préremplie avec le prompt moteur (une icône, hauteur de ligne inchangée). */
+export function IssueButton(props: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      className="link prompt-btn"
+      disabled={props.disabled}
+      onClick={props.onClick}
+      title="Créer une issue GitHub : ouvre dans ton navigateur une issue préremplie avec le prompt moteur de ce deck (tu la valides avec ton compte GitHub)"
+      aria-label="Créer une issue GitHub avec le prompt moteur"
+    >
+      🐙
     </button>
   );
 }

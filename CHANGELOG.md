@@ -6,6 +6,9 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+### Nouveautés
+- **Créer une issue depuis le prompt d'un deck** : un bouton 🐙 à côté du bouton 📋 (decks et préconstruits) ouvre dans ton navigateur la page « nouvelle issue » du dépôt, titre et prompt moteur déjà remplis ; tu n'as qu'à valider avec ton compte GitHub (aucun jeton dans l'appli). Si le prompt est trop long pour l'adresse, il est copié et tu le colles. (PR 332)
+
 ### Documentation
 - **Choix du modèle** : gains estimés des chantiers Opus et règle « proposer Sonnet ou Opus, effort moyen, avant chaque fil » consignés dans `docs/connaissances/`. (PR 331)
 - **Reprise** : état au 2 décembre, file de travail suivante et conseils déjà donnés consignés dans `docs/connaissances/` pour qu'un autre Claude puisse continuer sans contexte. Aucun changement de moteur. (PR 330)
