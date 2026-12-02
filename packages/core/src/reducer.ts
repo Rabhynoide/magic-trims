@@ -5940,6 +5940,20 @@ export function tapCard(g: GameState, card: CardInstance): void {
  * Dégage un permanent. 122.1g : s'il porte un marqueur d'étourdissement, il reste engagé et perd un de ces marqueurs
  * (`ignoreStun` : correction manuelle d'un joueur, qui n'est pas un dégagement du jeu).
  */
+/** « …doesn't untap for as long as you control ~ / ~ remains tapped » : la source tient encore le permanent (les retenues périmées sont retirées). */
+function untapHeld(g: GameState, card: CardInstance): boolean {
+  if (!card.untapHold) return false;
+  card.untapHold = card.untapHold.filter((h) => {
+    const src = g.cards[h.source];
+    return src?.zone === "battlefield" && (h.mode === "control" ? src.controllerId === h.controllerId : src.tapped);
+  });
+  if (card.untapHold.length === 0) {
+    delete card.untapHold;
+    return false;
+  }
+  return true;
+}
+
 export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?: boolean }): void {
   if (!card.tapped) return;
   if (!options?.ignoreStun && (card.counters.stun ?? 0) > 0) {
@@ -6431,6 +6445,8 @@ function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice
     if (detail.life > owner.life) throw new ActionError(`Tu n'as pas assez de points de vie pour engager ${cardName(g, card)}.`);
   }
   tapCard(g, card);
+  // Mogg Hollows, Thalakos Lowlands : le terrain ne se dégage pas à la prochaine étape de dégagement de son contrôleur (502.3).
+  if (detail?.noUntapNext) card.skipUntap = { player: owner.id, steps: (card.skipUntap?.player === owner.id ? card.skipUntap.steps : 0) + 1 };
   if (detail?.life) payLife(g, owner, detail.life);
   // Le coût en points de vie (Mana Confluence, City of Brass…) est dit dans le journal : sinon la perte est invisible.
   const lifeNote = detail?.life ? ` en payant ${detail.life} PV (${owner.life} PV)` : "";
@@ -6534,6 +6550,7 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
     mana: o.mana,
     ...(o.damage ? { damage: o.damage } : {}),
     ...(o.life ? { life: o.life } : {}),
+    ...(o.noUntapNext ? { noUntapNext: true } : {}),
     ...(o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}) } } : {}),
   }));
   // Chrome Mox : une couleur de la carte exilée avec l'empreinte (rien si elle est incolore ou n'existe plus).
@@ -8156,11 +8173,19 @@ function enterStep(g: GameState, step: TurnStep): void {
   const players = activePlayers(g);
   switch (step) {
     case "untap":
+      // « doesn't untap during its controller's next untap step » : l'étape de ces joueurs est consommée, même pour un permanent déjà dégagé.
+      const skippedNow = new Set<string>();
+      for (const other of Object.values(g.cards)) {
+        if (other.zone !== "battlefield" || !other.skipUntap || !players.some((p) => p.id === other.skipUntap!.player)) continue;
+        skippedNow.add(other.instanceId);
+        if (other.skipUntap.steps > 1) other.skipUntap.steps--;
+        else delete other.skipUntap;
+      }
       for (const p of players) {
         for (const id of p.zones.battlefield) {
           const c = g.cards[id]!;
-          // « doesn't untap during your untap step » (Traxos, Claustrophobia).
-          if (c.tapped && g.settings.enforceRules && doesntUntap(g, c)) {
+          // « doesn't untap during your untap step » (Traxos, Claustrophobia), « …next untap step » (Ojutai's Breath).
+          if (c.tapped && g.settings.enforceRules && (doesntUntap(g, c) || skippedNow.has(id) || untapHeld(g, c))) {
             log(g, null, `${cardName(g, c)} ne se dégage pas.`);
             continue;
           }

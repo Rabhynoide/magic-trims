@@ -812,6 +812,13 @@ type EffectBase =
   /** « Tap target creature » (Dispatch). */
   | { type: "tap"; target: number }
   | { type: "untapSelf" }
+  /**
+   * « Tap target creature. It doesn't untap during its controller's next untap step. » (Ojutai's Breath) : `on` désigne la cible
+   * déjà choisie, la source (« it » d'un déclencheur de la carte), le permanent de l'événement (« that creature » : Labyrinth Minotaur),
+   * ou `filter` tous les permanents du filtre (« Lands you control don't untap during your next untap step »).
+   * `steps` : « next two untap steps » (Telekinesis). `hold` : « for as long as you control ~ » (Icefall Regent) ou « …~ remains tapped » (Amber Prison).
+   */
+  | { type: "noUntap"; on: { target: number } | "self" | "event" | { filter: PermanentFilter }; steps?: number; hold?: "control" | "tapped"; /** Kashi-Tribe Warriors : « tap that creature and it doesn't untap… » (engage d'abord). */ tap?: boolean }
   /** Instill Energy : « Untap enchanted creature » (la créature à laquelle la source est attachée). */
   | { type: "untapAttached" }
   /** Umbral Mantle : « equipped creature gets +2/+2 until end of turn » (la créature à laquelle la source est attachée). */

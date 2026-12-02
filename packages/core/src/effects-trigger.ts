@@ -224,6 +224,30 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^put ${NUM} (stun|shield|charge) counters? on (?:it|that creature|that permanent)$`, "i").exec(s)) && lastTarget() >= 0 && typeof amount(m[1]!) === "number") {
     return [{ type: "counterTarget", target: lastTarget(), kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number }];
   }
+  // Ne se dégage pas (502.3) : « Tap target creature. It doesn't untap during its controller's next untap step. » (Ojutai's Breath),
+  // « Whenever ~ attacks, it doesn't untap during its controller's next untap step » (Lead Golem), « …for as long as you control ~ » (Icefall Regent).
+  if ((m = /^(it|that creature|that permanent|that land|that artifact) doesn't untap during its controller's (?:next (two )?untap steps?|untap step for as long as (you control (?:~|[A-Z][A-Za-z' -]+)|(?:~|this \w+) remains tapped))$/i.exec(s))) {
+    const hold = m[3] ? (/remains tapped$/i.test(m[3]) ? ("tapped" as const) : ("control" as const)) : undefined;
+    const on = lastTarget() >= 0 ? { target: lastTarget() } : /^it$/i.test(m[1]!) ? ("self" as const) : ("event" as const);
+    return [{ type: "noUntap", on, ...(m[2] ? { steps: 2 } : {}), ...(hold ? { hold } : {}) }];
+  }
+  // Kashi-Tribe Warriors : « …tap that creature and it doesn't untap during its controller's next untap step. » (le permanent de l'événement)
+  if (/^tap that creature and it doesn't untap during its controller's next untap step$/i.test(s) && lastTarget() < 0) return [{ type: "noUntap", on: "event", tap: true }];
+  // House Guildmage, Sleeper Dart : « Target creature doesn't untap during its controller's next untap step. »
+  if ((m = /^target (.+?) doesn't untap during its controller's (?:next untap step|untap step for as long as (you control (?:~|[A-Z][A-Za-z' -]+)|(?:~|this \w+) remains tapped))$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      const hold = m[2] ? (/remains tapped$/i.test(m[2]) ? ("tapped" as const) : ("control" as const)) : undefined;
+      return [{ type: "noUntap", on: { target: target({ label: permanentLabel(filter), permanent: filter }) }, ...(hold ? { hold } : {}) }];
+    }
+  }
+  // Arbalest Elite, Samite Alchemist : « This creature doesn't untap during your next untap step. »
+  if (/^~ doesn't untap during your next untap step$/i.test(s)) return [{ type: "noUntap", on: "self" }];
+  // Rhonas's Last Stand : « Lands you control don't untap during your next untap step. »
+  if ((m = /^(.+? you control) don't untap during your next untap step$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) return [{ type: "noUntap", on: { filter } }];
+  }
   // « Untap all lands you control. », « Tap all creatures your opponents control. », « Tap each creature an opponent controls. »
   if ((m = /^(tap|untap) (?:all|each) (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);
@@ -241,9 +265,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     }
   }
   // Dispatch : « Tap target creature. … exile that creature. » (la cible déjà choisie).
-  if ((m = /^tap target (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[1]!);
-    if (filter) return [{ type: "tap", target: target({ label: permanentLabel(filter), permanent: filter }) }];
+  // Ty Lee : « Tap up to one target creature. » (cible facultative).
+  if ((m = /^tap (up to one )?target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) return [{ type: "tap", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) }];
   }
   if ((m = /^(destroy|exile) (?:it|that creature|that permanent)$/i.exec(s)) && lastTarget() >= 0) {
     return [{ type: m[1]!.toLowerCase() === "destroy" ? "destroy" : "exile", target: lastTarget() }];

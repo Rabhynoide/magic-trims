@@ -1705,6 +1705,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       (result.effects.at(-1) as Extract<Effect, { type: "fromGraveyard" }>).extraCounter = { subtype: extra[1]!.charAt(0).toUpperCase() + extra[1]!.slice(1).toLowerCase(), kind: extra[2]! };
       continue;
     }
+    // Snow Day : « Tap up to two target creatures. Those creatures don't untap during their controller's next untap step. » : chaque cible engagée juste avant.
+    const those = /^those (?:creatures|permanents|lands) don't untap during (?:their controllers'|their controller's) next untap steps?$/i.test(s);
+    if (those) {
+      const taps = [];
+      for (let i = result.effects.length - 1; i >= 0 && result.effects[i]!.type === "tap"; i--) taps.unshift(result.effects[i] as Extract<Effect, { type: "tap" }>);
+      if (taps.length > 0) {
+        result.effects.push(...taps.map((t) => ({ type: "noUntap" as const, on: { target: t.target } })));
+        continue;
+      }
+    }
     const triggered = parseTriggerSentence(s, target, () => result.targets.length - 1);
     if (triggered) {
       if (pumpSelfX && triggered[0]?.type === "pumpSelf") triggered[0] = { ...triggered[0], x: pumpSelfX };

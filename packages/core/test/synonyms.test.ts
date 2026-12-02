@@ -48,7 +48,7 @@ describe("synonymes de phrase", () => {
   it("l'exemple de chaque synonyme est lu entier (aucune phrase non reconnue)", () => {
     for (const s of [...LINE_SYNONYMS, ...SENTENCE_SYNONYMS]) {
       const text = s.example;
-      const unknown = /^(?:When|Whenever|At) /.test(text) || /^[^.]*: /.test(text)
+      const unknown = /^(?:When|Whenever|At|Enchanted|Equipped) /.test(text) || /^[^.]*: /.test(text)
         ? parsePermanentAbilities(text, "Exemple", "Enchantment").unknown
         : parseSpellEffects(text, "Exemple").unknown;
       expect(unknown, s.id).toEqual([]);
