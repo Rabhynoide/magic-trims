@@ -1,5 +1,8 @@
 import type { CardView, GameView, PlayerId, Target, VisibleCardView, Zone } from "@magic-trims/core";
 import {
+  CARD_COUNTER_KINDS,
+  CHOOSABLE_CARD_TYPES,
+  CREATURE_TYPES,
   counterLabel,
   expandTargetSpecs,
   abilitiesOf,
@@ -93,11 +96,13 @@ function moveItems(view: GameView, card: CardView, from: Zone): MenuItem[] {
   ];
 }
 
+const CARD_TYPE_FR: Record<string, string> = { artifact: "Artefact", creature: "Créature", enchantment: "Enchantement", instant: "Éphémère", sorcery: "Rituel" };
+
 async function askCounter(cardId: string) {
-  const kind = await ui.ask("Type de marqueur (ex. charge, loyauté, +1/+1)", "charge");
-  if (!kind?.trim()) return;
-  const n = await ui.askNumber(`Nombre de marqueurs ${kind}`, 1);
-  if (n) void act({ type: "adjustCardCounter", cardId, kind: kind.trim(), delta: n });
+  const kind = await ui.askChoice("Type de marqueur", CARD_COUNTER_KINDS.map((k) => ({ value: k, label: counterLabel(k) })), "charge");
+  if (!kind) return;
+  const n = await ui.askNumber(`Nombre de marqueurs ${counterLabel(kind)}`, 1);
+  if (n) void act({ type: "adjustCardCounter", cardId, kind, delta: n });
 }
 
 /** Menu d'une carte, selon sa zone et qui la regarde. */
@@ -144,8 +149,11 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       items.push({
         label: "Bonus jusqu'à la fin du tour…",
         onClick: async () => {
-          const value = await ui.ask("Bonus jusqu'à la fin du tour (ex. +3/+3, -2/-0)", "+1/+1");
-          const m = value?.replace(/\s/g, "").match(/^([+-]?\d+)\/([+-]?\d+)$/);
+          const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+          const pairs: { value: string }[] = [];
+          for (let p = -5; p <= 5; p++) for (let t = -5; t <= 5; t++) pairs.push({ value: `${signed(p)}/${signed(t)}` });
+          const value = await ui.askChoice("Bonus jusqu'à la fin du tour", pairs, "+1/+1");
+          const m = value?.match(/^([+-]?\d+)\/([+-]?\d+)$/);
           if (!m) return;
           void act({ type: "boostCreature", cardId: id, power: Number(m[1]), toughness: Number(m[2]) });
         },
@@ -701,11 +709,11 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
         if (!what) return undefined;
         if (what === "option") {
           const options = chooseOptionsOf(data, f.face ?? 0) ?? [];
-          return ui.ask(`Choix à l'arrivée (${options.join(" ou ")})`, options[0] ?? "", "text");
+          return ui.askChoice("Choix à l'arrivée", options.map((o) => ({ value: o })), options[0]);
         }
-        if (what === "color") return ui.ask("Couleur choisie (W, U, B, R ou G)", "G", "text");
-        if (what === "card") return ui.ask("Type choisi (artifact, creature, enchantment, instant ou sorcery)", "creature", "text");
-        return ui.ask("Type de créature choisi (en anglais : Elemental, Elf…)", mostCommonCreatureType(stateFromView(view), view.viewerId), "text");
+        if (what === "color") return ui.askChoice("Couleur choisie", [{ value: "W", label: "Blanc" }, { value: "U", label: "Bleu" }, { value: "B", label: "Noir" }, { value: "R", label: "Rouge" }, { value: "G", label: "Vert" }], "G");
+        if (what === "card") return ui.askChoice("Type de carte choisi", CHOOSABLE_CARD_TYPES.map((t) => ({ value: t, label: CARD_TYPE_FR[t] ?? t })), "creature");
+        return ui.askChoice("Type de créature choisi", CREATURE_TYPES.map((t) => ({ value: t })), mostCommonCreatureType(stateFromView(view), view.viewerId));
       };
       if (/\bLand\b/.test(f.typeLine)) {
         const play = (untap: boolean) => async () => {

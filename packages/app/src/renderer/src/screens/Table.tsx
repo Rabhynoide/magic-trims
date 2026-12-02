@@ -30,6 +30,7 @@ import {
   type TargetSpec,
   TURN_PHASES,
   counterLabel,
+  PLAYER_COUNTER_KINDS,
   starEnemies,
   type CardData,
   type CardView,
@@ -1948,8 +1949,8 @@ function PlayerArea(props: {
           <button
             className="link small"
             onClick={async () => {
-              const kind = await ui.ask("Marqueur de joueur (ex. énergie, expérience)", "énergie");
-              if (kind?.trim()) void act({ type: "adjustPlayerCounter", playerId, kind: kind.trim(), delta: 1 });
+              const kind = await ui.askChoice("Marqueur de joueur", PLAYER_COUNTER_KINDS.map((k) => ({ value: k, label: counterLabel(k) })), "energy");
+              if (kind) void act({ type: "adjustPlayerCounter", playerId, kind, delta: 1 });
             }}
           >
             + marqueur

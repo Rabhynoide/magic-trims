@@ -23,6 +23,7 @@ export * from "./effects.js";
 export * from "./triggers.js";
 export * from "./activated.js";
 export * from "./statics.js";
+export * from "./choices.js";
 export * from "./bot.js";
 export * from "./clock.js";
 export * from "./view.js";

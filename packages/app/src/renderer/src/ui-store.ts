@@ -12,8 +12,10 @@ export interface MenuItem {
 
 export interface PromptRequest {
   title: string;
-  kind: "number" | "text";
+  kind: "number" | "text" | "choice";
   initial: string;
+  /** Mode « choice » : menu déroulant (valeur interne, libellé affiché), sans saisie libre. */
+  options?: { value: string; label: string }[];
   resolve: (value: string | null) => void;
 }
 
@@ -121,6 +123,12 @@ export const ui = {
   /** Remplace window.prompt (absent d'Electron). */
   ask(title: string, initial = "", kind: PromptRequest["kind"] = "text"): Promise<string | null> {
     return new Promise((resolve) => set({ prompt: { title, kind, initial, resolve } }));
+  },
+  /** Menu déroulant (avec filtre si la liste est longue) : renvoie la valeur choisie, ou `null` si annulé. */
+  askChoice(title: string, options: { value: string; label?: string }[], initial?: string): Promise<string | null> {
+    const opts = options.map((o) => ({ value: o.value, label: o.label ?? o.value }));
+    const start = opts.some((o) => o.value === initial) ? initial! : (opts[0]?.value ?? "");
+    return new Promise((resolve) => set({ prompt: { title, kind: "choice", initial: start, options: opts, resolve } }));
   },
   async askNumber(title: string, initial = 1): Promise<number | null> {
     const value = await ui.ask(title, String(initial), "number");
