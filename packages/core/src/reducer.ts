@@ -6065,7 +6065,7 @@ function checkChosenType(what: "creature" | "card" | "color" | "option", value: 
     if (!["artifact", "creature", "enchantment", "instant", "sorcery"].includes(t)) throw new ActionError("Choisis : artifact, creature, enchantment, instant ou sorcery.");
     return t;
   }
-  if (!/^[A-Za-z][A-Za-z'-]*$/.test(v)) throw new ActionError("Type de créature invalide (un seul mot, en anglais : Elemental, Elf…).");
+  if (!/^[A-Za-z][A-Za-z'’-]*$/.test(v)) throw new ActionError("Type de créature invalide (un seul mot, en anglais : Elemental, Elf…).");
   return v.charAt(0).toUpperCase() + v.slice(1).toLowerCase();
 }
 

@@ -62,7 +62,36 @@ function ContextMenu(props: { x: number; y: number; items: MenuItem[] }) {
 function Prompt() {
   const { prompt } = useUi();
   const [value, setValue] = useState(prompt?.initial ?? "");
+  const [filter, setFilter] = useState("");
   if (!prompt) return null;
+  if (prompt.kind === "choice") {
+    const all = prompt.options ?? [];
+    const shown = all.filter((o) => o.label.toLowerCase().includes(filter.trim().toLowerCase()));
+    const current = shown.some((o) => o.value === value) ? value : (shown[0]?.value ?? "");
+    return (
+      <Modal title={prompt.title} onClose={() => ui.closePrompt(null)}>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (current) ui.closePrompt(current);
+          }}
+        >
+          {all.length > 12 && <input autoFocus value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrer…" />}
+          <select autoFocus={all.length <= 12} value={current} onChange={(e) => setValue(e.target.value)}>
+            {shown.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <button className="primary" type="submit" disabled={!current}>
+            OK
+          </button>
+        </form>
+      </Modal>
+    );
+  }
   return (
     <Modal title={prompt.title} onClose={() => ui.closePrompt(null)}>
       <form
