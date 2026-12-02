@@ -43,19 +43,33 @@ export interface ScryfallClientOptions {
   userAgent?: string;
   /** Pause entre deux requêtes, en millisecondes. */
   delayMs?: number;
+  /** Attente (remplaçable dans les tests). */
+  sleep?: (ms: number) => Promise<void>;
+  /** Nouvelles tentatives après une réponse 429 (défaut 2). */
+  maxRetries?: number;
 }
+
+/** Attente maximale acceptée après un 429 (Scryfall demande ~60 s). */
+const MAX_RETRY_WAIT_MS = 120_000;
+const DEFAULT_RETRY_WAIT_MS = 60_000;
 
 export class ScryfallClient {
   private readonly fetchFn: FetchLike;
   private readonly cache: CardCache;
   private readonly headers: Record<string, string>;
   private readonly delayMs: number;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly maxRetries: number;
+  /** File des requêtes : une seule à la fois, même si plusieurs appels se chevauchent. */
+  private queue: Promise<unknown> = Promise.resolve();
   private lastRequest = 0;
 
   constructor(options: ScryfallClientOptions = {}) {
     this.fetchFn = options.fetch ?? ((url, init) => fetch(url, init));
     this.cache = options.cache ?? new MemoryCardCache();
     this.delayMs = options.delayMs ?? MIN_DELAY_MS;
+    this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.maxRetries = options.maxRetries ?? 2;
     this.headers = {
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -202,16 +216,36 @@ export class ScryfallClient {
     }
   }
 
-  private async request(path: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
-    const wait = this.lastRequest + this.delayMs - Date.now();
-    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-    this.lastRequest = Date.now();
-    const response = await this.fetchFn(`${SCRYFALL_API}${path}`, { ...init, headers: this.headers });
-    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!response.ok) {
-      throw new ScryfallError(response.status, String(body.details ?? response.statusText));
+  /**
+   * Toutes les requêtes passent par une file : jamais deux en même temps, au
+   * moins `delayMs` entre deux, et un 429 fait attendre (Retry-After, sinon
+   * 60 s) avant de réessayer un nombre borné de fois.
+   */
+  private request(path: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
+    const run = this.queue.then(() => this.send(path, init));
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async send(path: string, init: RequestInit): Promise<Record<string, unknown>> {
+    for (let attempt = 0; ; attempt++) {
+      const wait = this.lastRequest + this.delayMs - Date.now();
+      if (wait > 0) await this.sleep(wait);
+      this.lastRequest = Date.now();
+      const response = await this.fetchFn(`${SCRYFALL_API}${path}`, { ...init, headers: this.headers });
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (response.status === 429 && attempt < this.maxRetries) {
+        const seconds = Number(response.headers?.get?.("Retry-After"));
+        const ms = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_WAIT_MS;
+        await this.sleep(Math.min(ms, MAX_RETRY_WAIT_MS));
+        this.lastRequest = Date.now();
+        continue;
+      }
+      if (!response.ok) {
+        throw new ScryfallError(response.status, String(body.details ?? response.statusText));
+      }
+      return body;
     }
-    return body;
   }
 }
 

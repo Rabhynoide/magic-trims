@@ -69,6 +69,10 @@ class Localizer {
     this.timer ??= setTimeout(() => void this.fetch(), 50);
   }
 
+  /** Cartes par appel : les traductions arrivent par morceaux, et un échec n'en perd qu'un. */
+  private static readonly CHUNK = 30;
+  private retries = 0;
+
   private async fetch() {
     this.timer = null;
     const lang = this.lang;
@@ -80,17 +84,28 @@ class Localizer {
     }));
     this.queued.clear();
     if (cards.length === 0 || !window.magic) return;
-    let result: Record<string, LocalizedCard | null>;
-    try {
-      result = await window.magic.localizeCards(cards, lang);
-    } catch (err) {
-      // Scryfall injoignable : on garde l'anglais pour cette fois.
-      console.warn("Traduction des cartes impossible", err);
-      return;
+    for (let i = 0; i < cards.length; i += Localizer.CHUNK) {
+      const chunk = cards.slice(i, i + Localizer.CHUNK);
+      let result: Record<string, LocalizedCard | null>;
+      try {
+        result = await window.magic.localizeCards(chunk, lang);
+      } catch (err) {
+        // Scryfall injoignable ou limité : anglais pour l'instant, nouvel essai dans une minute (3 fois au plus).
+        console.warn("Traduction des cartes impossible", err);
+        const failed = cards.slice(i);
+        if (lang === this.lang && this.retries++ < 3) {
+          setTimeout(() => {
+            if (lang !== this.lang) return;
+            for (const c of failed) this.asked.delete(c.id);
+            this.notify();
+          }, 60_000);
+        }
+        return;
+      }
+      if (lang !== this.lang) return;
+      for (const card of chunk) this.found.set(card.id, result[card.id] ?? null);
+      this.notify();
     }
-    if (lang !== this.lang) return;
-    for (const card of cards) this.found.set(card.id, result[card.id] ?? null);
-    this.notify();
   }
 }
 

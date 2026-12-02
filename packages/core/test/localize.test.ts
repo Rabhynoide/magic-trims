@@ -97,3 +97,42 @@ describe("cartes traduites", () => {
     await expect(client.localize([], "fr) or (x")).rejects.toThrow();
   });
 });
+
+describe("limitation de débit Scryfall", () => {
+  const ok = () => new Response(JSON.stringify({ data: [] }));
+
+  it("attend Retry-After après un 429 puis réessaie", async () => {
+    const sleeps: number[] = [];
+    let n = 0;
+    const fetch = async () =>
+      ++n === 1 ? new Response("{}", { status: 429, headers: { "Retry-After": "7" } }) : ok();
+    const client = new ScryfallClient({ fetch, delayMs: 0, sleep: async (ms) => void sleeps.push(ms) });
+    await client.search("t:plane");
+    expect(n).toBe(2);
+    expect(sleeps).toContain(7000);
+  });
+
+  it("attend 60 s sans Retry-After et abandonne après les tentatives permises", async () => {
+    const sleeps: number[] = [];
+    let n = 0;
+    const fetch = async () => (n++, new Response(JSON.stringify({ details: "lent" }), { status: 429 }));
+    const client = new ScryfallClient({ fetch, delayMs: 0, maxRetries: 1, sleep: async (ms) => void sleeps.push(ms) });
+    await expect(client.search("x")).rejects.toMatchObject({ status: 429 });
+    expect(n).toBe(2);
+    expect(sleeps).toEqual([60000]);
+  });
+
+  it("ne lance jamais deux requêtes en même temps", async () => {
+    let active = 0;
+    let peak = 0;
+    const fetch = async () => {
+      peak = Math.max(peak, ++active);
+      await new Promise((r) => setTimeout(r, 5));
+      active--;
+      return ok();
+    };
+    const client = new ScryfallClient({ fetch, delayMs: 0 });
+    await Promise.all([client.search("a"), client.search("b"), client.search("c")]);
+    expect(peak).toBe(1);
+  });
+});

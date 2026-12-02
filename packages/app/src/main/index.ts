@@ -153,9 +153,17 @@ ipcMain.handle("cards:resolve", async (_e, lines: string[]): Promise<(CardData |
   return result;
 });
 
-ipcMain.handle(
-  "cards:localize",
-  async (_e, cards: CardToLocalize[], lang: string): Promise<Record<string, LocalizedCard | null>> => {
+/** Une seule localisation à la fois : les appels de l'interface se suivent au lieu de se chevaucher. */
+let localizeQueue: Promise<unknown> = Promise.resolve();
+
+ipcMain.handle("cards:localize", (_e, cards: CardToLocalize[], lang: string) => {
+  const run = localizeQueue.then(() => localizeCards(cards, lang));
+  localizeQueue = run.catch(() => undefined);
+  return run;
+});
+
+async function localizeCards(cards: CardToLocalize[], lang: string): Promise<Record<string, LocalizedCard | null>> {
+  {
     const result: Record<string, LocalizedCard | null> = {};
     const missing: CardToLocalize[] = [];
     for (const card of cards) {
@@ -172,8 +180,8 @@ ipcMain.handle(
       }
     }
     return result;
-  },
-);
+  }
+}
 
 /**
  * Serveur central facultatif. Les erreurs (serveur injoignable, code faux…)
