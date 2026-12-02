@@ -1,7 +1,7 @@
 /** Lecture des quantités variables : « égal à », « pour chaque », X. */
 import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { counterKind, damageTarget, parseToken } from "./effects-helpers.js";
-import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
+import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
 import { parseCount } from "./statics.js";
 
 /**
@@ -20,6 +20,8 @@ export function countOf(text: string): Amount | null {
   if (/^creatures? in your party$/i.test(t)) return { q: { party: true } };
   // Elvish Berserker : « for each creature blocking it », Hunding Gjornersen : « … beyond the first » (les bloqueurs de la source).
   if ((mc = /^creatures? blocking (?:it|~)( beyond the first)?$/i.exec(t))) return { q: { blockingSelf: true, ...(mc[1] ? { beyondFirst: true } : {}) } };
+  const way = thisWayOf(t);
+  if (way) return { q: { thisWay: way } };
   const onBattlefield = /^(.+?) on the battlefield$/i.exec(t);
   const filter = parsePermanentFilter(onBattlefield ? onBattlefield[1]! : t);
   if (!filter) {
@@ -39,9 +41,9 @@ export function countOf(text: string): Amount | null {
 export function quantityOf(text: string, lastTarget: number): Amount | null {
   const t = text.trim();
   let m: RegExpExecArray | null;
-  if ((m = /^(its|that creature's|~'s|her|his) (power|toughness)$/i.exec(t))) {
+  if ((m = /^(its|that creature's|~'s|this (?:creature|artifact|enchantment|Vehicle)'s|her|his) (power|toughness)$/i.exec(t))) {
     const stat = m[2]!.toLowerCase() as "power" | "toughness";
-    if (/^(~'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
+    if (/^(~'s|this \w+'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
     // Sans cible : la créature de l'événement (Wolverine Riders : « gain life equal to its toughness »).
     if (/^its$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
@@ -81,6 +83,11 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
   if ((m = /^the number of (.+)$/i.exec(t))) return countOf(m[1]!);
+  // Décomptes des statiques sans « the number of » : « your life total », « your devotion to black », « the amount of life you gained this turn ».
+  if (/^(?:your life total|your devotion to |the amount of life you)/i.test(t)) {
+    const spec = parseCount(t);
+    return spec ? { q: { count: spec } } : null;
+  }
   return null;
 }
 
@@ -228,4 +235,28 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     return spec ? [{ type: "damage", target: target(spec), amount: per }] : null;
   }
   return null;
+}
+
+/**
+ * « card exiled this way », « creature card exiled from their hand this way », « creatures destroyed this way », « card discarded this way »,
+ * « creature card milled this way », « permanents sacrificed this way », « creatures that died this way » : les cartes déplacées par
+ * l'effet précédent. `null` si ce n'est pas une de ces tournures.
+ */
+export function thisWayOf(text: string): ThisWay | null {
+  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
+  if (!m) return null;
+  const types: string[] = [];
+  const notTypes: string[] = [];
+  for (const w of m[1]!.trim().toLowerCase().split(/\s+/).filter(Boolean)) (w.startsWith("non") ? notTypes : types).push(w.replace(/^non/, ""));
+  const noun = m[2]!.toLowerCase().replace(/s$/, "");
+  if (noun !== "card" && noun !== "permanent") types.push(noun);
+  const verb = m[3]!.toLowerCase();
+  const zone = m[4]?.toLowerCase() as ThisWay["from"] | undefined;
+  const way: ThisWay =
+    verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
+    : verb === "discarded" ? { from: "hand", to: "graveyard" }
+    : verb === "milled" ? { from: "library", to: "graveyard" }
+    : { from: "battlefield", to: "graveyard" };
+  if (verb === "died" && !types.includes("creature")) types.push("creature");
+  return { ...way, ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };
 }

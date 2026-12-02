@@ -122,9 +122,21 @@ const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwa
 /** « Elves » → « Elf », « Zombies » → « Zombie », « Sphinxes » → « Sphinx ». */
 function singularSubtypeName(word: string): string {
   if (IRREGULAR_SUBTYPES[word]) return IRREGULAR_SUBTYPES[word]!;
+  // Locus, Octopus, Fungus : le « s » final n'est pas un pluriel.
+  if (/us$/.test(word)) return word;
   if (/(x|ch|sh)es$/.test(word)) return word.slice(0, -2);
   return /s$/.test(word) && !/ss$/.test(word) ? word.slice(0, -1) : word;
 }
+
+/**
+ * Sous-types qui ne sont pas des types de créature (205.3g à 205.3i) : « for each Shrine you control » compte des
+ * enchantements, « Locus » des terrains, « Bobblehead » des artefacts (et non des créatures de ce type).
+ */
+const NONCREATURE_SUBTYPES: Record<string, "artifact" | "enchantment" | "land"> = {
+  ...Object.fromEntries(["Equipment", "Treasure", "Food", "Clue", "Blood", "Gold", "Map", "Powerstone", "Junk", "Incubator", "Bobblehead", "Fortification", "Contraption", "Attraction", "Lander", "Spacecraft"].map((s) => [s, "artifact" as const])),
+  ...Object.fromEntries(["Aura", "Shrine", "Saga", "Class", "Case", "Curse", "Room", "Rune", "Background", "Role", "Cartouche", "Shard"].map((s) => [s, "enchantment" as const])),
+  ...Object.fromEntries(["Locus", "Gate", "Desert", "Lair", "Mine", "Tower", "Cave", "Sphere", "Town", "Planet"].map((s) => [s, "land" as const])),
+};
 
 function parsePermanentFilterCore(text: string): PermanentFilter | null {
   // Sheoldred's Edict : « nontoken creature », « creature token » (jeton ou carte, en plus du type).
@@ -141,9 +153,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   // Un type de créature (« Elemental you control », « Plant creatures you control », « Elves you control », « attacking Elf you control », « nontoken Elf »).
   const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)([A-Z][a-z]+)( creatures?)?( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)s?$/.test(sub[2]!)) {
-    const base = parsePermanentFilter(`creature${sub[4] ?? ""}`);
+    const name = singularSubtypeName(sub[2]!);
+    const kind = sub[3] ? undefined : NONCREATURE_SUBTYPES[name];
+    const base = parsePermanentFilter(`${kind ?? "creature"}${sub[4] ?? ""}`);
     if (!base) return null;
-    const out: PermanentFilter = { ...base, subtype: singularSubtypeName(sub[2]!) };
+    const out: PermanentFilter = { ...base, subtype: name };
     for (const w of sub[1]!.trim().split(/\s+/).filter(Boolean)) {
       if (w === "nontoken") out.nontoken = true;
       else if (w === "token") out.token = true;

@@ -156,7 +156,7 @@ export type StaticAbility =
   | { kind: "crewBonus"; amount: number }
   /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
   /** `only` : seulement la force (Dragon Man : « ~'s power is equal to … »), sinon force et endurance. */
-  | { kind: "ptEquals"; count: CountSpec; only?: "power" }
+  | { kind: "ptEquals"; count: CountSpec; /** « ~'s power is equal to … » (Sharpshooter Elf), « ~'s toughness is equal to … » (Treefolk Seedlings) : l'autre est imprimée. */ only?: "power" | "toughness" }
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
@@ -164,7 +164,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }
+  | { kind: "entersWithCounters"; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -393,7 +393,30 @@ export type CountSpec =
   /** Délire : « N or more card types among cards in your graveyard » : le nombre de types de cartes différents dans votre cimetière (205.2a). */
   | { kind: "graveyardTypes" }
   /** Door of Destinies : « for each charge counter on this artifact » (marqueur en minuscules, comme dans `counters`). */
-  | { kind: "selfCounters"; counter: string };
+  | { kind: "selfCounters"; counter: string }
+  /** Groupe (700.8) : « creature in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien). */
+  | { kind: "party" }
+  /** Marqueurs d'un joueur : « experience counter you have » (Kelsien), « poison counter your opponents have » (Vishgraz). */
+  | { kind: "playerCounters"; counter: string; whose: "you" | "opponents" }
+  /** « the amount of life you gained this turn », « 1 life you gained this turn » (Licia). */
+  | { kind: "lifeGainedThisTurn" }
+  /** « your life total ». */
+  | { kind: "lifeTotal" }
+  /** Dévotion (700.5) : « your devotion to black », « … to black and red » (symboles de mana des permanents que vous contrôlez). */
+  | { kind: "devotion"; colors: string[] }
+  /** « differently named lands you control » (Field of the Dead, Myriad Landscape). */
+  | { kind: "namedLands" }
+  /** « card you've drawn this turn » (Inspired Fire). */
+  | { kind: "drawnThisTurn" }
+  /**
+   * « Aura attached to it », « Equipment attached to it », « Aura and Equipment attached to it » : les permanents attachés
+   * à la créature que la source enchante ou équipe (Strong Back, Golem-Skin Gauntlets), sinon à la source elle-même (Kor Spiritdancer).
+   */
+  | { kind: "attached"; subtypes: string[] }
+  /** Adversaires qui ont perdu des PV ce tour, ou à qui des blessures ont été infligées ce tour. */
+  | { kind: "opponentsHurt"; how: "lostLife" | "dealtDamage" }
+  /** « creature that died this turn », « … under your control this turn », « Zubera that died this turn ». */
+  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string };
 
 /**
  * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
@@ -569,6 +592,26 @@ export function parseCount(text: string): CountSpec | null {
     return { kind: "graveyard", types: [], whose: "you", notTypes: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] };
   }
   if (/^different mana values? among cards in your graveyard$/i.test(t)) return { kind: "graveyardManaValues" };
+  if (/^creatures? in your party$/i.test(t)) return { kind: "party" };
+  if ((m = /^([a-z]+) counters? (you|your opponents) have$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
+    return { kind: "playerCounters", counter: m[1]!.toLowerCase(), whose: /^you$/i.test(m[2]!) ? "you" : "opponents" };
+  }
+  if (/^(?:the amount of life|1 life) you(?:'ve| have)? gained this turn$/i.test(t)) return { kind: "lifeGainedThisTurn" };
+  if (/^your life total$/i.test(t)) return { kind: "lifeTotal" };
+  if ((m = /^your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))?$/i.exec(t))) {
+    const letter: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+    return { kind: "devotion", colors: [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => letter[c.toLowerCase()]!) };
+  }
+  if (/^differently named lands you control$/i.test(t)) return { kind: "namedLands" };
+  if (/^cards? you've drawn this turn$/i.test(t)) return { kind: "drawnThisTurn" };
+  if ((m = /^(Auras?|Equipment)(?: and (Auras?|Equipment))? attached to (?:it|~)$/.exec(t))) {
+    return { kind: "attached", subtypes: [m[1]!, m[2]].filter((s): s is string => !!s).map((s) => s.replace(/s$/, "")) };
+  }
+  if ((m = /^(creatures?|[A-Z][a-z]+) that died (?:under (your|your opponents') control )?this turn$/.exec(t))) {
+    const sub = /^creatures?$/.test(m[1]!) ? undefined : m[1]!.replace(/s$/, "");
+    return { kind: "diedThisTurn", ...(m[2] ? { whose: m[2] === "your" ? "you" : "opponents" } : {}), ...(sub ? { subtype: sub } : {}) };
+  }
+  if ((m = /^opponents? who (lost life|(?:was|were) dealt damage) this turn$/i.exec(t))) return { kind: "opponentsHurt", how: /^lost/i.test(m[1]!) ? "lostLife" : "dealtDamage" };
   if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
   if (/^opponents? you have$/i.test(t)) return { kind: "opponents" };
   if (/^attacking creatures?$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } };
@@ -806,6 +849,21 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
+  }
+  // Golgari Grave-Troll : « ~ enters with a +1/+1 counter on it for each creature card in your graveyard » ;
+  // Stag Beetle : « ~ enters with X +1/+1 counters on it, where X is the number of other creatures on the battlefield » ;
+  // Bone Devourer : « ~ enters with a number of +1/+1 counters on it equal to the number of creatures that died this turn ».
+  {
+    const KIND = "(\\+1\\/\\+1|-1\\/-1|[a-z]+)";
+    const per =
+      new RegExp(`^~ enters with (a|an|one|two|three|four|five) ${KIND} counters? on it for each (.+)$`, "i").exec(l) ??
+      new RegExp(`^~ enters with (X) ${KIND} counters on it, where X is the number of (.+)$`, "i").exec(l) ??
+      new RegExp(`^~ enters with (a number of) ${KIND} counters on it equal to the number of (.+)$`, "i").exec(l);
+    if (per && !/\btime (?:it|~) was kicked\b/i.test(per[3]!)) {
+      const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, x: 1, "a number of": 1 };
+      const spec = parseCount(per[3]!);
+      if (spec) return { kind: "entersWithCounters", counter: counterKey(per[2]!), count: words[per[1]!.toLowerCase()] ?? 1, per: spec };
+    }
   }
   // Déchaîner (702.98a), émeute (702.136a) : le contrôleur choisit en arrivant ; sans le marqueur, l'émeute donne la célérité.
   if ((m = /^you may have ~ enter with a \+1\/\+1 counter on it(\. if you don't, it gains haste)?$/i.exec(l))) {
@@ -1069,6 +1127,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if ((m = /^~'s power and toughness are each equal to the number of (.+)$/i.exec(l))) {
     const count = parseCount(m[1]!);
     return count ? { kind: "ptEquals", count } : null;
+  }
+  // Sharpshooter Elf : « ~'s power is equal to the number of creatures you control » ; Treefolk Seedlings : « ~'s toughness is equal to … » (604.3, 7a).
+  if ((m = /^~'s (power|toughness) is equal to (the number of .+)$/i.exec(l))) {
+    const count = parseXValue(m[2]!);
+    if (count) return { kind: "ptEquals", count, only: m[1]!.toLowerCase() as "power" | "toughness" };
   }
   // Dragon Man : « ~'s power is equal to the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ».
   if ((m = /^~'s power is equal to the greatest mana value among (.+ permanents you control) and non(creature|land|artifact|enchantment) cards in your graveyard$/i.exec(l))) {
@@ -1485,6 +1548,44 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     }
     case "opponents":
       return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId)).length;
+    case "party":
+      return partySize(g, source.controllerId);
+    case "playerCounters": {
+      const players = spec.whose === "you" ? [me] : g.turnOrder.filter((id) => id !== me.id && !areTeammates(g, id, me.id)).map((id) => g.players[id]!);
+      return players.reduce((n, p) => n + (spec.counter === "poison" ? p.poison : (p.counters?.[spec.counter] ?? 0)), 0);
+    }
+    case "lifeGainedThisTurn":
+      return me.lifeGainedThisTurn?.turn === g.turn.number ? me.lifeGainedThisTurn.amount : 0;
+    case "lifeTotal":
+      return me.life;
+    case "devotion":
+      // 700.5 : chaque symbole de mana qui contient l'une des couleurs compte une fois (hybrides compris).
+      return battlefield(g)
+        .filter((c) => c.controllerId === me.id && !c.faceDown)
+        .reduce((n, c) => {
+          const data = g.cardData[c.cardId];
+          const cost = data?.faces?.[c.faceIndex]?.manaCost || data?.manaCost || "";
+          return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").some((s) => spec.colors.includes(s))).length;
+        }, 0);
+    case "namedLands":
+      return new Set(battlefield(g).filter((c) => c.controllerId === me.id && stateTypeLine(stateOf(g, c)).includes("Land")).map((c) => stateOf(g, c).name)).size;
+    case "drawnThisTurn":
+      return me.drawsThisTurn?.turn === g.turn.number ? me.drawsThisTurn.count : 0;
+    case "attached": {
+      const host = source.attachedTo && g.cards[source.attachedTo]?.zone === "battlefield" ? source.attachedTo : source.instanceId;
+      return battlefield(g).filter((c) => c.attachedTo === host && spec.subtypes.some((s) => stateOf(g, c).subtypes.includes(s))).length;
+    }
+    case "opponentsHurt":
+      return g.turnOrder
+        .filter((id) => id !== me.id && !areTeammates(g, id, me.id))
+        .map((id) => g.players[id]!)
+        .filter((p) => (spec.how === "lostLife" ? p.lifeEvents?.turn === g.turn.number && p.lifeEvents.losses > 0 : p.damagedTurn === g.turn.number)).length;
+    case "diedThisTurn":
+      return (g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : []).filter(
+        (d) =>
+          (!spec.whose || (spec.whose === "you" ? d.controllerId === me.id : d.controllerId !== me.id && !areTeammates(g, d.controllerId, me.id))) &&
+          (!spec.subtype || d.subtypes.includes(spec.subtype)),
+      ).length;
     case "graveyardTypes": {
       const types = new Set<string>();
       for (const id of me.zones.graveyard) {
@@ -1778,8 +1879,8 @@ export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }[] {
-  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.condition ? { condition: s.condition } : {}) }] : []));
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; per?: CountSpec; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }[] {
+  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.per ? { per: s.per } : {}), ...(s.condition ? { condition: s.condition } : {}) }] : []));
 }
 
 /** Le coût pour retourner une créature face visible (702.37) : mana, points de vie, défausse ou révélation d'une carte de la main. */
@@ -2643,4 +2744,24 @@ export function colorsAmongPermanents(g: GameState, playerId: PlayerId, filter?:
     for (const color of g.cardData[c.cardId]?.colors ?? []) found.add(color);
   }
   return (["W", "U", "B", "R", "G"] as string[]).filter((c) => found.has(c));
+}
+
+/** Groupe (700.8) : un Clerc, un Voleur, un Guerrier, un Magicien au plus, chaque créature ne remplissant qu'un rôle (couplage maximal). */
+export function partySize(g: GameState, playerId: PlayerId): number {
+  const roles = ["Cleric", "Rogue", "Warrior", "Wizard"];
+  const mine = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c));
+  const owner: Record<string, string> = {};
+  const place = (c: CardInstance, seen: Set<string>): boolean => {
+    for (const r of roles) {
+      if (seen.has(r) || !hasCreatureType(g, c, r)) continue;
+      seen.add(r);
+      const held = owner[r];
+      if (!held || place(g.cards[held]!, seen)) {
+        owner[r] = c.instanceId;
+        return true;
+      }
+    }
+    return false;
+  };
+  return mine.filter((c) => place(c, new Set())).length;
 }

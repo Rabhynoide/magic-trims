@@ -315,7 +315,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
       } else if (s.kind === "monstrousKeywords") {
         if (src.instanceId === self && src.monstrous) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(s.keywords) });
       } else if (s.kind === "ptEquals") {
-        if (src.instanceId === self) out.push({ id: `${id}:cda`, layer: "7a", timestamp, cda: true, exists, affects: () => target, apply: (o) => ({ ...o, power: countValue(g, s.count, src), ...(s.only === "power" ? {} : { toughness: countValue(g, s.count, src) }) }) });
+        if (src.instanceId === self) out.push({ id: `${id}:cda`, layer: "7a", timestamp, cda: true, exists, affects: () => target, apply: (o) => ({ ...o, ...(s.only === "toughness" ? {} : { power: countValue(g, s.count, src) }), ...(s.only === "power" ? {} : { toughness: countValue(g, s.count, src) }) }) });
       } else if (s.kind === "conditionalSelf") {
         if (src.instanceId === self) {
           const applies = () => (staticConditionHolds(g, s.condition, src) ? target : []);

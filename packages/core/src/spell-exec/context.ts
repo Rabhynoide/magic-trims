@@ -1,9 +1,9 @@
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
-import { type Effect, type PermanentFilter, type Target, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
+import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
-import { type DamageSource, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, typeLineHasCreatureType } from "../statics.js";
+import { type DamageSource, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
@@ -35,6 +35,16 @@ export interface EffectState {
   paid: boolean;
   /** L'indice de l'effet en cours de résolution. */
   current: number;
+  /** Les cartes déplacées par chaque effet de la résolution (« … this way »), par indice d'effet. */
+  moves: Record<number, MoveRecord[]>;
+}
+
+/** Un déplacement de carte pendant un effet : zones et type de carte juste avant (dernière information connue). */
+export interface MoveRecord {
+  cardId: CardInstanceId;
+  from: Zone;
+  to: Zone;
+  typeLine: string;
 }
 
 export function makeEffectContext(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]) {
@@ -56,6 +66,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const state: EffectState = {
     dealt: 0,
     exiledThisWay: [],
+    moves: {},
     foundInGraveyard: false,
     lost: 0,
     lastExiled: undefined,
@@ -94,36 +105,19 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       count: (filter, all) => (all ? allMatching(filter) : controlledMatching(filter)).length,
       quantity: (q) => {
         if ("votes" in q) return state.votes?.[q.votes] ?? 0;
-        if ("counters" in q) return self?.counters[q.counters] ?? 0;
+        if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
         if ("kicks" in q) return self?.kickCount ?? (self?.kicked ? 1 : 0);
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
         if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
         if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? source.sacrificedStats)?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
-        if ("party" in q) {
-          // 700.8 : un Clerc, un Voleur, un Guerrier, un Magicien au plus, chaque créature ne remplissant qu'un rôle (couplage maximal).
-          const roles = ["Cleric", "Rogue", "Warrior", "Wizard"];
-          const mine = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c));
-          const owner: Record<string, CardInstanceId> = {};
-          const place = (c: CardInstance, seen: Set<string>): boolean => {
-            for (const r of roles) {
-              if (seen.has(r) || !hasCreatureType(g, c, r)) continue;
-              seen.add(r);
-              const held = owner[r];
-              if (!held || place(g.cards[held]!, seen)) {
-                owner[r] = c.instanceId;
-                return true;
-              }
-            }
-            return false;
-          };
-          return mine.filter((c) => place(c, new Set())).length;
-        }
+        if ("party" in q) return partySize(g, caster.id);
         if ("opponentsFewerCreatures" in q) {
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
         if ("eventAmount" in q) return eventAmount;
+        if ("thisWay" in q) return countThisWay(state, q.thisWay);
         if ("count" in q) return countValue(g, q.count, self ?? source);
         if ("blockingSelf" in q) {
           // Les bloqueurs encore sur le champ de bataille au moment de la résolution (608.2h).
@@ -161,7 +155,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
             return isCreature(g, c) && typeLineHasCreatureType(currentTypeLine(g, c), data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "", type);
           }).length;
         }
-        if (q.of === "self") return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
+        if (q.of === "self") {
+          if (self?.zone !== "battlefield" && ability?.sourceStats) return Math.max(0, ability.sourceStats[q.stat]);
+          return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
+        }
         if (q.of === "event") {
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
           if (e && e.zone === "battlefield" && isCreature(g, e)) return Math.max(0, creatureStats(g, e)[q.stat]);
@@ -297,3 +294,20 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
 }
 
 export type EffectContext = ReturnType<typeof makeEffectContext>;
+
+/**
+ * « … this way » : le nombre de cartes de ce genre déplacées par l'effet précédent le plus récent qui en a déplacé
+ * (« Destroy all creatures. You gain 1 life for each creature destroyed this way. »).
+ */
+export function countThisWay(state: EffectState, w: ThisWay): number {
+  const fits = (m: MoveRecord) =>
+    (!w.from || m.from === w.from) &&
+    (!w.to || m.to === w.to) &&
+    (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&
+    !(w.notTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine));
+  for (let i = state.current; i >= 0; i--) {
+    const found = (state.moves[i] ?? []).filter(fits);
+    if (found.length > 0) return found.length;
+  }
+  return 0;
+}
