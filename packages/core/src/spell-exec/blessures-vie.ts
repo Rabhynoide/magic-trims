@@ -332,6 +332,29 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       lifelinkGain(g, a, dealtTotal);
       break;
     }
+    case "damageEventController": {
+      // Dingus Staff : la créature de l'événement est peut-être déjà au cimetière ; son contrôleur est alors celui d'avant (603.10a).
+      const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const victimId = e && e.zone === "battlefield" ? e.controllerId : (ability?.eventControllerId ?? e?.controllerId);
+      if (victimId && !g.players[victimId]?.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: victimId }, amountOf(effect.amount), damageFrom);
+      break;
+    }
+    case "damageSelf": {
+      // Repentance : la créature est la source de blessures égales à sa force, infligées à elle-même (120.3 : contact mortel, lien de vie).
+      const list: CardInstance[] = [];
+      if (effect.each) list.push(...allMatching(effect.each));
+      else if (effect.target !== undefined && legal[effect.target]) {
+        const t = targets[effect.target]!;
+        const c = t.kind === "card" ? g.cards[t.id] : undefined;
+        if (c) list.push(c);
+      }
+      const hits = list.filter((c) => c.zone === "battlefield" && isCreature(g, c)).map((c) => ({ c, n: Math.max(0, creatureStats(g, c).power) }));
+      for (const { c, n } of hits) {
+        log(g, null, `${cardName(g, c)} s'inflige des blessures égales à sa force (${n}).`);
+        lifelinkGain(g, c, creatureDamage(g, c, { kind: "card", id: c.instanceId }, n));
+      }
+      break;
+    }
     case "otherChosenLoses": {
       const chosen = self?.chosenPlayers ?? [];
       const other = chosen.find((id) => id !== ability?.eventPlayerId);

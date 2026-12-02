@@ -520,7 +520,8 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       body = body.slice(0, gen.index);
     }
   }
-  const effects = parseSpellEffects(body, "~");
+  // Skarrgan Skybreaker : « {1}, Sacrifice this creature: It deals damage equal to its power to any target » (« it » est la source sacrifiée, sa force en dernière information connue).
+  const effects = parseSpellEffects(cost.sacrificeSelf ? body.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : body, "~");
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf" || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   const mana = effects.effects.length > 0 && effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && effects.targets.length === 0;

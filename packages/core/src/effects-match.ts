@@ -134,6 +134,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   if (filter.withoutCounter && (card.counters[filter.withoutCounter] ?? 0) > 0) return false;
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
   if (filter.modified && !isModified(g, card)) return false;
+  if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
   const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
   return permanentMatches(
     {
