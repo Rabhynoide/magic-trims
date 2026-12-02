@@ -27,6 +27,7 @@ export * from "./choices.js";
 export * from "./bot.js";
 export * from "./clock.js";
 export * from "./view.js";
+export * from "./card-effects.js";
 export * from "./rng.js";
 export * from "./deck/parse.js";
 export * from "./deck/archidekt.js";
