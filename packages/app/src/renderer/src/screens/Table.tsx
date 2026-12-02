@@ -1007,6 +1007,18 @@ function DecisionBanner(props: { view: GameView }) {
       if (!chosen) return;
       return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
     }
+    // « … unless you return / sacrifice un permanent » : le payeur choisit sur la table.
+    if (unless?.permanent) {
+      const chosen = await ui.chooseTargets(sourceName, id, [{ label: `${permanentLabel(unless.permanent.filter)} à ${unless.permanent.action === "sacrifice" ? "sacrifier" : "remettre dans ta main"}`, permanent: unless.permanent.filter, choice: true }]);
+      if (!chosen) return;
+      return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
+    }
+    // « … unless you exile a card from your graveyard » : le payeur choisit la carte (« the top creature card » est automatique).
+    if (unless?.exileGraveyard && !unless.exileGraveyard.top) {
+      const chosen = await ui.chooseTargets(sourceName, id, [{ label: "carte de ton cimetière à exiler", graveyard: { types: [], whose: "you" }, choice: true }]);
+      if (!chosen) return;
+      return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
+    }
     if (unless) return void act({ type: "decideOptional", cardId: id, accept: true });
     if (sacrifice && sacrifice.type === "sacrifice") {
       const chosen = await ui.chooseTargets(sourceName, id, [
@@ -1029,7 +1041,7 @@ function DecisionBanner(props: { view: GameView }) {
       <span>
         <strong>{sourceName}</strong> :{" "}
         <ManaText text={unless
-          ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? (unless.discardRandom ? "une carte défaussée au hasard" : "une carte défaussée") : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
+          ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? (unless.discardRandom ? "une carte défaussée au hasard" : "une carte défaussée") : "", unless.permanent ? `${unless.permanent.action === "sacrifice" ? "sacrifier" : "remettre dans ta main"} un(e) ${permanentLabel(unless.permanent.filter)}` : "", unless.exileGraveyard ? (unless.exileGraveyard.top ? `exiler la carte ${unless.exileGraveyard.type ?? ""} du dessus de ton cimetière` : "exiler une carte de ton cimetière") : "", unless.removeCounter ? `retirer un marqueur ${unless.removeCounter}` : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
           : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : `« ${shownText} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`} />
       </span>
       <span className="decision-buttons">

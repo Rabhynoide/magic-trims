@@ -1567,6 +1567,35 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
           discardCard(g, chosen.instanceId);
           log(g, actor.id, `${actor.name} défausse ${name}.`);
         }
+        // Coûts de permanent, de cimetière ou de marqueur : vérifiés avant tout paiement, puis payés.
+        const src = g.cards[ability.sourceId];
+        if (u.permanent) {
+          const chosen = choice ? g.cards[choice] : undefined;
+          if (!chosen || chosen.controllerId !== actor.id || !matchesPermanent(g, chosen, u.permanent.filter, actor.id) || (u.permanent.another && chosen.instanceId === ability.sourceId)) {
+            throw new ActionError(`Choisis un(e) ${permanentLabel(u.permanent.filter)} que tu contrôles.`);
+          }
+          const name = cardName(g, chosen);
+          if (u.permanent.action === "sacrifice") {
+            sacrificePermanent(g, chosen);
+            log(g, actor.id, `${actor.name} sacrifie ${name}.`);
+          } else {
+            moveCardTo(g, chosen.instanceId, "hand", "top");
+            log(g, actor.id, `${actor.name} remet ${name} dans sa main.`);
+          }
+        }
+        if (u.exileGraveyard) {
+          const gy = actor.zones.graveyard.map((id) => g.cards[id]!).filter((c) => !u.exileGraveyard!.type || new RegExp(`\\b${u.exileGraveyard!.type}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""));
+          const chosen = u.exileGraveyard.top ? gy.at(-1) : choice ? g.cards[choice] : undefined;
+          if (!chosen || chosen.zone !== "graveyard" || chosen.ownerId !== actor.id) throw new ActionError(u.exileGraveyard.top ? `Tu n'as aucune carte ${u.exileGraveyard.type ?? ""} dans ton cimetière.` : "Choisis une carte de ton cimetière à exiler.");
+          const name = cardName(g, chosen);
+          moveCardTo(g, chosen.instanceId, "exile", "top");
+          log(g, actor.id, `${actor.name} exile ${name} de son cimetière.`);
+        }
+        if (u.removeCounter) {
+          if (!src || src.zone !== "battlefield" || (src.counters[u.removeCounter] ?? 0) <= 0) throw new ActionError(`Il n'y a aucun marqueur ${u.removeCounter} à retirer.`);
+          src.counters[u.removeCounter] = src.counters[u.removeCounter]! - 1;
+          log(g, actor.id, `${actor.name} retire un marqueur ${u.removeCounter} de ${cardName(g, src)}.`);
+        }
         if (u.life) {
           if (actor.life < u.life * age) throw new ActionError("Tu n'as pas assez de points de vie.");
           payLife(g, actor, u.life * age);
@@ -3152,6 +3181,8 @@ function flushTriggers(g: GameState): boolean {
       instance.ability.eventZone = p.delayedZone ?? "exile";
     }
     if (ev.type === "dies" || ev.type === "leaves") instance.ability.eventControllerId = ev.controllerId;
+    // « that creature's controller » (Burning Sands, Genesis Chamber) : le contrôleur de la créature disparue ou arrivée est « le joueur de l'événement ».
+    if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\bthat (?:creature|permanent|artifact|land|planeswalker)'s controller\b|\bthat player\b/i.test(trigger.text)) instance.ability.eventPlayerId = ev.controllerId;
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
     // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).
@@ -4023,6 +4054,8 @@ export function noncreatureSpellTypes(player: PlayerState, turn: number): string
 export const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
 
 export const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
+/** Cataclysm : le choix du joueur du rang `seat` pour le groupe `gi` d'un « sacrificeKeep ». */
+export const keepSeatKey = (index: number, seat: number, gi: number) => -(30000 + index * 100 + seat * 10 + gi);
 
 /** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
 export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined, targets: Target[] = [], legal: boolean[] = []): { player: PlayerState; seat: number }[] {
@@ -4881,6 +4914,26 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.cardChoice = { index: key, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "permanent")} (${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")}) à sacrifier`, playerId: p.id };
         log(g, null, `${p.name} choisit quoi sacrifier pour ${cardName(g, card)}.`);
         return true;
+      }
+      continue;
+    }
+    // Cataclysm : chaque joueur choisit ce qu'il garde, dans l'ordre du tour ; le reste est sacrifié à la résolution.
+    if (effect.type === "sacrificeKeep") {
+      const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal)) {
+        for (const [gi, group] of effect.groups.entries()) {
+          const key = keepSeatKey(index, seat, gi);
+          if (card.choices?.[key]) continue;
+          const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.pool, p.id) && matchesPermanent(g, g.cards[id]!, group.filter, p.id));
+          if (options.length <= group.count) {
+            card.choices = { ...(card.choices ?? {}), [key]: options };
+            continue;
+          }
+          const noun = permanentLabel(group.filter).replace(/ que tu contrôles$/, "");
+          card.cardChoice = { index: key, options, min: group.upTo ? 0 : group.count, max: group.count, label: `Choisis ${group.upTo ? "jusqu'à " : ""}${plural(group.count, "permanent")} (${noun}) à garder ; le reste sera sacrifié`, playerId: p.id };
+          log(g, null, `${p.name} choisit ce qu'il garde pour ${cardName(g, card)}.`);
+          return true;
+        }
       }
       continue;
     }
@@ -7467,7 +7520,9 @@ function checkStateBasedActions(g: GameState): void {
       for (const card of Object.values(g.cards)) {
         if (card.zone !== "battlefield" || card.faceDown) continue;
         for (const t of abilitiesOfCard(g, card).triggers) {
-          if (t.condition.on !== "lifeAtLeast" || (g.players[card.controllerId]?.life ?? 0) < t.condition.amount) continue;
+          if (t.condition.on === "stateHolds") {
+            if (!staticConditionHolds(g, t.condition.condition, card)) continue;
+          } else if (t.condition.on !== "lifeAtLeast" || (g.players[card.controllerId]?.life ?? 0) < t.condition.amount) continue;
           if ((g.events ?? []).some((e) => e.type === "lifeState" && e.cardId === card.instanceId)) continue;
           if (g.stack.some((id) => g.cards[id]!.ability?.sourceId === card.instanceId && g.cards[id]!.ability?.text === t.text)) continue;
           if (g.triggerOrder?.some((o) => o.ids.some((id) => g.cards[id]?.ability?.sourceId === card.instanceId))) continue;

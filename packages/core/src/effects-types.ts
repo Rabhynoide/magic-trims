@@ -434,6 +434,8 @@ type EffectBase =
   | { type: "increaseSpeed" }
   /** L'Anneau (niveau 3) : « that creature's controller sacrifices it at end of combat » (la créature de l'événement). */
   | { type: "sacrificeEventAtEndOfCombat" }
+  /** Mardu Blazebringer : « When ~ attacks or blocks, sacrifice it at end of combat » (la source). */
+  | { type: "sacrificeSelfAtEndOfCombat" }
   | { type: "playerCounters"; who: Who; kind: string; count: Amount }
   | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean; learn?: boolean }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
@@ -518,7 +520,8 @@ type EffectBase =
    * « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
    * `anyPlayer` : la prochaine étape de fin de n'importe quel joueur ; sinon celle de son contrôleur.
    */
-  | { type: "delayedAtEnd"; action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand"; tapped?: boolean }
+  /** `of` : la source (Deathknell Kami) ou la cible d'un effet précédent (Krovikan Elementalist) ; sans `of`, les objets créés par l'effet précédent. */
+  | { type: "delayedAtEnd"; action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand"; tapped?: boolean; of?: "self" | { target: number } }
   /** Mechtitan : le jeton rend les cartes exilées avec la Véhicule qui l'a créé (lien `exileLink`), sauf cette Véhicule, engagées. */
   | { type: "returnLinkedExile" }
   /** « return each other card exiled with ~ to the battlefield under its owner's control », seulement si l'exil précédent a eu lieu. */
@@ -804,6 +807,12 @@ type EffectBase =
    * sacrifie `count` permanents du filtre, choisis par lui-même.
    */
   | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter }
+  /**
+   * Cataclysm : chaque joueur concerné choisit dans `groups` ce qu'il garde parmi ses permanents de la réserve `pool`
+   * (un artefact, une créature, un enchantement et un terrain ; six terrains ; jusqu'à deux créatures…), puis sacrifie le reste de `pool`.
+   * `upTo` : « up to two creatures » (garder moins est permis).
+   */
+  | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[] }
   /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
   /** `target` : Ezuri, « Regenerate another target Elf » (le bouclier va sur la cible). */
   | { type: "regenerate"; target?: number }

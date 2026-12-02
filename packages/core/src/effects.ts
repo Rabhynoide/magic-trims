@@ -65,6 +65,21 @@ function eachOfThem(effects: Effect[]): number[] {
   return out;
 }
 
+/** « an artifact, a creature, an enchantment, and a land », « six lands », « up to two creatures », « a creature or planeswalker » : ce qu'un joueur garde (Cataclysm). */
+function parseKeepGroups(list: string, poolWord: string | undefined): { pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[] } | null {
+  const groups: { filter: PermanentFilter; count: number; upTo?: boolean }[] = [];
+  for (const item of list.split(/, (?:and )?|,? and /i)) {
+    const m = new RegExp(`^(up to )?${NUM} (.+?)$`, "i").exec(item.trim());
+    const count = m && typeof amount(m[2]!) === "number" ? (amount(m[2]!) as number) : null;
+    const filter = m && count !== null ? parsePermanentFilter(m[3]!.replace(/(?<=\w)s$/i, "").replace(/\bpermanent$/i, "permanent")) : null;
+    if (!m || count === null || !filter) return null;
+    groups.push({ filter: { ...filter, controller: "you" }, count, ...(m[1] ? { upTo: true } : {}) });
+  }
+  if (groups.length === 0) return null;
+  const pool: PermanentFilter = /^nonland/i.test(poolWord ?? "") ? { types: [], notTypes: ["land"], controller: "you" } : poolWord || groups.length > 1 ? { types: [], notTypes: [], controller: "you" } : groups[0]!.filter;
+  return { pool, groups };
+}
+
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
   const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
@@ -285,7 +300,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     .flatMap((line) => splitSentencesOutsideQuotes(line))
     // « Scry 2, then draw two cards. »
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
-    .flatMap((s) => (/then meld them into/i.test(s) ? [s] : s.split(/,\s*then\s+/i)))
+    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$/i.test(s) ? [s] : s.split(/,\s*then\s+/i)))
     // Hercules : « put a +1/+1 counter on him. He gains indestructible until end of turn. » : « him » et « he » sont la source.
     // « He gains … » ne vise la source que juste après une phrase sur « him / her » (seule, la phrase reste inconnue).
     .map((s, i, all) => {
@@ -1682,6 +1697,31 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const from = verb === "return" ? ["exile"] : ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"];
       if (action && prev && from.includes(prev.type)) {
         result.effects.push({ type: "delayedAtEnd", action, ...(m[5] ? { tapped: true } : {}) });
+        continue;
+      }
+    }
+    // « It gains haste. Sacrifice it at the beginning of the next end step. » : « it » est le jeton créé juste avant (la pompe n'a pas d'objets propres).
+    if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpTarget" && ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"].includes(result.effects.at(-2)?.type ?? "")) {
+      result.effects.push({ type: "delayedAtEnd", action: "sacrifice" });
+      continue;
+    }
+    // Deathknell Kami : « ~ gets +1/+1 until end of turn. Sacrifice it at the beginning of the next end step. » (la source).
+    if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpSelf") {
+      result.effects.push({ type: "delayedAtEnd", action: "sacrifice", of: "self" });
+      continue;
+    }
+    // Slave of Bolas, Krovikan Elementalist : « Gain control of target creature. It gains haste. Sacrifice it at the beginning of the next end step. » (la cible).
+    if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpTarget") {
+      const ctl = result.effects.at(-2);
+      const target = ctl?.type === "takeControl" && ctl.target !== undefined ? ctl.target : prev.target;
+      result.effects.push({ type: "delayedAtEnd", action: "sacrifice", of: { target } });
+      continue;
+    }
+    // Cataclysm, Cataclysmic Gearhulk, Planetary Annihilation, Covetous Elegy : « each player chooses … they control, then sacrifices the rest ».
+    if ((m = /^(each player|each opponent|that player) chooses (?:from among the (nonland permanents|permanents) they control )?(.+?)(?: from among the (nonland permanents|permanents) they control| they control)?,? then sacrifices the rest$/i.exec(s))) {
+      const keep = parseKeepGroups(m[3]!, m[2] ?? m[4]);
+      if (keep) {
+        result.effects.push({ type: "sacrificeKeep", who: /^each player/i.test(m[1]!) ? "all" : /^each opponent/i.test(m[1]!) ? "opponents" : "event", ...keep });
         continue;
       }
     }

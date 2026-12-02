@@ -238,6 +238,11 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (id && g.cards[id]?.zone === "battlefield") (g.endOfCombatSacrifice ??= []).push(id);
       break;
     }
+    case "sacrificeSelfAtEndOfCombat": {
+      const id = c.ability?.sourceId;
+      if (id && g.cards[id]?.zone === "battlefield") (g.endOfCombatSacrifice ??= []).push(id);
+      break;
+    }
     case "clash": {
       // Le résultat est établi pendant le choix (révélation et dessus / dessous) ; « whenever you clash » se déclenche ensuite.
       const res = source.choices?.[clashResultKey(state.current)] ?? [];
