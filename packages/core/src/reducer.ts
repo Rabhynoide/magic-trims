@@ -1,7 +1,7 @@
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { counterKey, counterLabel } from "./counters.js";
-import { classLevelText, isClassText, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
+import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -3770,8 +3770,26 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifNotCastAlt && castAltOf === effect.ifNotCastAlt) continue;
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     c.state.current = effects.indexOf(effect);
-    for (const family of EFFECT_FAMILIES) if (family(c, effect)) break;
+    const chosen = withChosenProtection(g, effect, caster.id, source);
+    for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
   }
+}
+
+const COLOR_WORDS_FR: Record<string, string> = { white: "blanc", blue: "bleu", black: "noir", red: "rouge", green: "vert" };
+
+/**
+ * « protection from the color of your choice » : le contrôleur de l'effet choisit la couleur en le résolvant (608.2d),
+ * une seule fois pour tout l'effet. Recommandée : la couleur la plus présente chez les adversaires.
+ */
+function withChosenProtection(g: GameState, effect: Effect, playerId: PlayerId, source: CardInstance): Effect {
+  if (!("keywords" in effect) || !Array.isArray(effect.keywords) || !effect.keywords.includes(PROTECTION_COLOR_OF_CHOICE)) return effect;
+  const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+  const seen: Record<string, number> = {};
+  for (const o of opponentsOf(g, playerId)) for (const id of o.zones.battlefield) for (const col of colorsOf(g, g.cards[id]!)) seen[col] = (seen[col] ?? 0) + 1;
+  const best = Object.keys(letters).sort((a, b) => (seen[letters[b]!] ?? 0) - (seen[letters[a]!] ?? 0))[0]!;
+  const color = askReplacementChoice(playerId, `${cardName(g, source)} : protection contre quelle couleur ?`, Object.keys(letters).map((k) => ({ id: k, label: COLOR_WORDS_FR[k]! })), best);
+  log(g, null, `${cardName(g, source)} : couleur choisie, ${COLOR_WORDS_FR[color]}.`);
+  return { ...effect, keywords: effect.keywords.map((k: string) => (k === PROTECTION_COLOR_OF_CHOICE ? `protection from ${color}` : k)) } as Effect;
 }
 
 /**

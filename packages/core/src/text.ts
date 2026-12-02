@@ -106,6 +106,12 @@ export function keywordList(text: string): string[] {
  */
 export const OPPONENT_UNTARGETABLE = "untargetable by opponents of ";
 
+/**
+ * Mother of Runes, Gods Willing : « gains protection from the color of your choice until end of turn ». Le moteur lit ce
+ * mot-clé tel quel ; la couleur est choisie à la résolution (608.2d) et remplace ce texte par « protection from <couleur> ».
+ */
+export const PROTECTION_COLOR_OF_CHOICE = "protection from the color of your choice";
+
 /** Pseudo-mot-clé donné par un équipement, une aura ou un effet : « can't be blocked ». */
 export const CANT_BE_BLOCKED = "can't be blocked";
 /** Détenir (701.35) : marque donnée jusqu'au prochain tour du joueur qui détient ; ne peut ni attaquer, ni bloquer, ni activer de capacité. */
