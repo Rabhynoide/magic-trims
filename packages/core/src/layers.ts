@@ -582,10 +582,31 @@ export type { Layer };
 // Effets continus stockés et couche 2 : changement de contrôle (613.1b)
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Nom de la source dont les effets se résolvent en ce moment (affichage : « Gagne vol, d'après Craterhoof Behemoth »). */
+let effectSourceName: string | undefined;
+
+/** Exécute `fn` en notant `name` comme source des effets continus et des bonus créés pendant ce temps. */
+export function withEffectSource<T>(name: string | undefined, fn: () => T): T {
+  const previous = effectSourceName;
+  effectSourceName = name;
+  try {
+    return fn();
+  } finally {
+    effectSourceName = previous;
+  }
+}
+
+/** Ajoute un bonus de force et d'endurance jusqu'à la fin du tour (+3/+3 d'une Croissance gigantesque…), en retenant sa source. */
+export function addPtBoost(card: CardInstance, power: number, toughness: number): void {
+  const boost = card.ptBoost ?? { power: 0, toughness: 0 };
+  card.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
+  if (effectSourceName) card.ptBoostFrom = [...(card.ptBoostFrom ?? []), effectSourceName];
+}
+
 /** Ajoute un effet continu stocké (611.2) ; renvoie l'effet. */
 export function addContinuousEffect(g: GameState, effect: Omit<ContinuousEffect, "id" | "timestamp"> & { timestamp?: number }): ContinuousEffect {
   const timestamp = effect.timestamp ?? nextTimestamp(g);
-  const stored: ContinuousEffect = { ...effect, id: `effet:${timestamp}:${(g.continuousEffects ?? []).length}`, timestamp };
+  const stored: ContinuousEffect = { ...(effectSourceName && !effect.sourceName ? { sourceName: effectSourceName } : {}), ...effect, id: `effet:${timestamp}:${(g.continuousEffects ?? []).length}`, timestamp };
   (g.continuousEffects ??= []).push(stored);
   return stored;
 }

@@ -109,6 +109,15 @@ export function Card(props: {
             })}
           </div>
         )}
+        {!card.hidden && card.effects && card.effects.length > 0 && (
+          <div className="card-effects">
+            {card.effects.map((e, i) => (
+              <span key={i} className={`card-effect ${e.temporary ? "temporary" : "granted"} ${e.kind}`} title={`${e.label} ${e.duration}${e.source ? ` (${e.source})` : ""}`}>
+                {e.badge}
+              </span>
+            ))}
+          </div>
+        )}
         {(() => {
           // Face cachée vue de l'extérieur : force et endurance publiques (2/2 de base).
           const pt = card.hidden && card.faceDownStats ? { ...card.faceDownStats, base: card.faceDownStats.power === 2 && card.faceDownStats.toughness === 2, printed: { power: "2", toughness: "2" } } : creaturePT(view, card);

@@ -10,6 +10,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 - **Journal plus fidèle** : plus de fausse « réduction » quand le coût n'a pas de générique, « détruit(e) » dit avant la chute de l'aura attachée, « Tour 1 » affiché au début de la partie, et un commandant lancé précise « depuis la zone de commandement ».
 
 ### Interface
+- **Effets temporaires visibles sur les cartes** (PR 324) : un badge par effet en cours (mot-clé gagné ou perdu comme « Vol », « +2/+2 », créature animée ou pilotée) à droite de la carte, et, au survol, la liste des effets sur fond bleu (temporaires) ou violet (conférés par un autre permanent), avec la durée (« jusqu'à la fin du tour », « jusqu'au début du prochain tour de … ») et la source quand elle est connue. La force et l'endurance modifiées restaient déjà en couleur.
 - **Menus déroulants à la place des saisies libres** : type de créature à choisir en jouant une carte (liste officielle 205.3m, avec filtre), couleur, type de carte, choix « au choix » de la carte, type de marqueur sur une carte ou sur un joueur, bonus de force/endurance. Plus aucune valeur invalide possible ; « C’tan » et « Shi’ar » sont désormais acceptés comme types.
 
 ### Règles et cartes

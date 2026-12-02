@@ -11,7 +11,7 @@ import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
 import { staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
-import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
+import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, cantAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, defenderBlocksAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
@@ -588,7 +588,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const boost = card.ptBoost ?? { power: 0, toughness: 0 };
     boost.power += power;
     boost.toughness += toughness;
-    if (boost.power === 0 && boost.toughness === 0) delete card.ptBoost;
+    if (boost.power === 0 && boost.toughness === 0) { delete card.ptBoost; delete card.ptBoostFrom; }
     else card.ptBoost = boost;
     const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
     log(g, actor.id, `${cardName(g, card)} reçoit ${sign(power)}/${sign(toughness)} jusqu'à la fin du tour.`);
@@ -2337,7 +2337,7 @@ export function moveCardTo(
     delete card.deathtouched;
     delete card.damagedBy;
     delete card.blockRequirements;
-    delete card.ptBoost;
+    { delete card.ptBoost; delete card.ptBoostFrom; }
     delete card.ptSwitches;
     delete card.crewed;
     delete card.crewedBy;
@@ -3853,7 +3853,7 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
   const previous = countersActor;
   countersActor = source.controllerId;
   try {
-    applySpellEffectsInner(g, source, effects, targets, legal);
+    withEffectSource(g.cardData[source.cardId]?.name, () => applySpellEffectsInner(g, source, effects, targets, legal));
   } finally {
     countersActor = previous;
   }
@@ -8256,7 +8256,7 @@ function enterStep(g: GameState, step: TurnStep): void {
         delete card.damagedBy;
         delete card.blockRequirements;
         delete card.regenerationShield;
-        delete card.ptBoost;
+        { delete card.ptBoost; delete card.ptBoostFrom; }
         delete card.ptSwitches;
         delete card.crewed;
         delete card.crewedBy;
