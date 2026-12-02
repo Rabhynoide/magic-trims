@@ -106,7 +106,7 @@ describe("Wakanda : retour depuis le cimetière", () => {
     g = act(g, "p1", { type: "activateAbility", cardId: fab, index, targets: [{ kind: "card", id: gadget }] });
     g = resolveAll(g);
     expect(g.cards[gadget]!.zone).toBe("battlefield");
-    expect(g.cards[gadget]!.counters["finalité"]).toBe(1);
+    expect(g.cards[gadget]!.counters["finality"]).toBe(1);
     g = act(g, "p1", { type: "moveCard", cardId: gadget, to: "graveyard", force: true });
     expect(g.cards[gadget]!.zone).toBe("exile");
   });

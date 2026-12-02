@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
-import { applyAction } from "../src/reducer.js";
+import { FINALITY, applyAction } from "../src/reducer.js";
 import type { ManaType } from "../src/mana.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -58,6 +58,10 @@ describe("retour depuis le cimetière : lecture", () => {
   it("Retrofitted Transmogrant : revenir avec des marqueurs", () => {
     const c = { name: "Retrofitted Transmogrant", typeLine: "Artifact Creature — Phyrexian Shapeshifter", oracleText: "{3}{B}: Return this card from your graveyard to the battlefield tapped with two +1/+1 counters on it. Activate only as a sorcery." };
     expect(cardSupport(c as never).unknown).toEqual([]);
+  });
+  it("Balustrade Wurm : le marqueur de finalité lu dans la phrase est bien celui du remplacement (même clé)", () => {
+    const effects = parseSpellEffects("Return this card from your graveyard to the battlefield with a finality counter on it.", "Balustrade Wurm").effects;
+    expect(effects).toEqual([{ type: "returnSelfToBattlefield", faceChoice: false, counters: { kind: FINALITY, n: 1 } }]);
   });
 });
 
