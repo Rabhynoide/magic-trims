@@ -1771,7 +1771,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     let stat = parseStaticLine(tilde);
     // Une capacité donnée entre guillemets doit être lue, et ne pas nommer la source (« ~ » y désigne le permanent qui la reçoit) ;
     // sinon, la lecture d'avant (sans les guillemets) reste.
-    if (stat && "grantText" in stat && stat.grantText && !grantedTextsRead(stat.grantText, line, cardName)) stat = parseStaticLine(tilde, { noQuoted: true });
+    if (stat && "grantText" in stat && stat.grantText && !grantedTextsRead(stat.grantText, line, cardName)) {
+      stat = parseStaticLine(tilde, { noQuoted: true });
+      // La lecture de repli (« Creatures you control have "Whenever …" ») garde elle aussi le texte donné : s'il n'est pas lu,
+      // la ligne n'est pas gérée (sinon la carte est comptée « full » à tort : Kira, Nadu, Mesmeric Sliver…).
+      if (stat && "grantText" in stat && stat.grantText && !grantedTextsRead(stat.grantText, line, cardName)) stat = null;
+    }
     if (stat) result.statics.push(stat);
   }
   for (const t of result.triggers) {
