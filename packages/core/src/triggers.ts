@@ -148,6 +148,8 @@ export type TriggerEvent =
       faceIndex: number;
       to: Zone;
       granted?: string[];
+      /** Marqueurs qu'il avait en partant (dernière information connue) : « put its counters on target creature you control » (Hei Bai). */
+      counters?: Record<string, number>;
       /** Mechtitan : la source qui a exilé des cartes avant de créer ce jeton. */
       exileLink?: CardInstanceId;
       auras?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[];
@@ -636,6 +638,8 @@ export interface TriggeredAbility {
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
    */
   ifNoCounters?: string;
+  /** « if it had counters on it » (Host of the Hereafter, Buzzard-Wasp Colony) : la créature morte avait au moins un marqueur (dernière information connue). */
+  ifHadCounters?: boolean;
   /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
   ifKicked?: boolean;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
@@ -1718,6 +1722,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifNoCounters = hadNo[1]!;
         body = hadNo[2]!;
       }
+      let ifHadCounters = false;
+      const hadSome = /^if it had counters on it, (.+)$/i.exec(body);
+      if (hadSome && condition?.on === "dies") {
+        ifHadCounters = true;
+        body = hadSome[1]!;
+      }
       // Kicker (702.33d) : « When ~ enters, if it was kicked, … ».
       let ifKicked = false;
       const wasKicked = /^if (?:it|~|he|she) was kicked, (.+)$/i.exec(body);
@@ -1777,6 +1787,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),
+        ...(ifHadCounters ? { ifHadCounters } : {}),
         ...(ifKicked ? { ifKicked } : {}),
         ...(ifCastAlt ? { ifCastAlt } : {}),
       });

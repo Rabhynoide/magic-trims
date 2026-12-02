@@ -128,7 +128,7 @@ export type StaticAbility =
   /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
   /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
   | { kind: "choosePlayers"; count: number }
-  | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[] }
+  | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[]; /** « enters with your choice of a reach counter or a vigilance counter » (Flycatcher Giraffid) : l'option choisie est le marqueur posé en arrivant. */ counterOption?: boolean }
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
   | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G" }
   /** Instill Energy : « Enchanted creature can attack as though it had haste » (elle n'a pas la célérité : ses capacités avec {T} restent soumises au mal d'invocation, règle 702.10). */
@@ -167,7 +167,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }
+  | { kind: "entersWithCounters"; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -247,7 +247,7 @@ export type StaticAbility =
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
   /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
-  | { kind: "preventDamage"; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean }
+  | { kind: "preventDamage"; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean; /** Phantom Nantuko : « … prevent that damage. Remove a +1/+1 counter from this creature. » */ removeCounter?: string }
   /**
    * Crystal Barricade, Emmara Tandris, Iroas, The Wanderer, Blessed Sanctuary : « Prevent all noncombat damage that would be dealt to other creatures you control »,
    * « … to creature tokens you control », « … to attacking creatures you control », « … to you and other permanents you control ».
@@ -891,6 +891,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const w = m[2]!.toLowerCase();
     return { kind: "entersWithCounters", ...(m[1] ? { tapped: true } : {}), counter: counterKey(m[3]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
   }
+  // Myojin of Night's Reach : « ~ enters with a divinity counter on it if you cast it from your hand. »
+  if ((m = /^~ enters with (an?) ([a-z]+) counter on it if you cast it from your hand$/i.exec(l))) {
+    return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: 1, condition: "castFromHand" };
+  }
   // Golgari Grave-Troll : « ~ enters with a +1/+1 counter on it for each creature card in your graveyard » ;
   // Stag Beetle : « ~ enters with X +1/+1 counters on it, where X is the number of other creatures on the battlefield » ;
   // Bone Devourer : « ~ enters with a number of +1/+1 counters on it equal to the number of creatures that died this turn ».
@@ -1050,6 +1054,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^prevent all combat damage that would be dealt to and dealt by ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true, bySelf: true };
   if (/^prevent all combat damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true };
   if (/^prevent all damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", toSelf: true };
+  // Phantom Nantuko, Phantom Centaur : « If damage would be dealt to this creature, prevent that damage. Remove a +1/+1 counter from this creature. »
+  if ((m = /^if damage would be dealt to ~, prevent that damage\. remove an? (\+1\/\+1|-1\/-1|[a-z]+) counter from ~$/i.exec(l))) return { kind: "preventDamage", toSelf: true, removeCounter: counterKey(m[1]!) };
   if ((m = /^prevent all (combat |noncombat )?damage that would be dealt to ~ by creatures$/i.exec(l))) {
     return { kind: "preventDamage", toSelf: true, fromCreatures: true, ...(m[1]?.startsWith("combat") ? { combat: true } : {}), ...(m[1]?.startsWith("noncombat") ? { noncombat: true } : {}) };
   }
@@ -1212,6 +1218,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^as ~ enters, choose two players$/i.test(l)) return { kind: "choosePlayers", count: 2 };
   if (/^as ~ enters, choose a creature type$/i.test(l)) return { kind: "chooseType", what: "creature" };
   // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » (les lignes des modes sont lues à part).
+  // Flycatcher Giraffid, Boot Nipper, Denry Klin : « ~ enters with your choice of a reach counter or a vigilance counter on it. »
+  if ((m = /^~ enters with your choice of (.+?) on it$/i.exec(l)) && /counters?$/i.test(m[1]!)) {
+    const options = m[1]!.split(/,? or |, /i).map((o) => counterKey(o.trim().replace(/^an?\s+/i, "").replace(/\s+counters?$/i, "")));
+    if (options.length >= 2 && options.every((o) => /^(\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+(?: strike)?)$/.test(o))) return { kind: "chooseType", what: "option", options, counterOption: true };
+  }
   if ((m = /^As ~ enters, choose ([A-Z][a-z]+) or ([A-Z][a-z]+)\.?(?: •.*)?$/.exec(l))) return { kind: "chooseType", what: "option", options: [m[1]!, m[2]!] };
   if (/^as ~ enters, choose artifact, creature, enchantment, instant, or sorcery$/i.test(l)) return { kind: "chooseType", what: "card" };
   if (/^as ~ enters, choose a color$/i.test(l)) return { kind: "chooseType", what: "color" };
@@ -1984,7 +1995,7 @@ export function maxHandSizeOf(g: GameState, playerId: PlayerId): number {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; per?: CountSpec; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" }[] {
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; per?: CountSpec; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }[] {
   return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.per ? { per: s.per } : {}), ...(s.condition ? { condition: s.condition } : {}) }] : []));
 }
 
@@ -2692,7 +2703,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   })();
   if (target.card) {
     staticsOf(g, target.card).forEach((s, i) => {
-      if (s.kind === "preventDamage" && s.toSelf && (!s.combat || source.combat) && (!s.noncombat || !source.combat) && (!s.fromCreatures || isCreatureSource(g, source))) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0);
+      if (s.kind === "preventDamage" && s.toSelf && (!s.combat || source.combat) && (!s.noncombat || !source.combat) && (!s.fromCreatures || isCreatureSource(g, source))) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0, s.removeCounter ? () => { const t = target.card!; const had = t.counters[s.removeCounter!] ?? 0; if (had > 1) t.counters[s.removeCounter!] = had - 1; else delete t.counters[s.removeCounter!]; } : undefined);
     });
   }
   if (sourcePermanent && sourcePermanent.zone === "battlefield" && !source.spell) {

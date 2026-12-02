@@ -3,7 +3,7 @@ import type { GameAction } from "../src/actions.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import { creatureStats } from "../src/combat.js";
 import { applyAction } from "../src/reducer.js";
-import { parseStaticLine } from "../src/statics.js";
+import { modifyDamage, parseStaticLine } from "../src/statics.js";
 import { parseActivatedLine } from "../src/activated.js";
 import { parsePermanentAbilities } from "../src/triggers.js";
 import type { GameState } from "../src/types.js";
@@ -118,5 +118,63 @@ describe("Marqueurs spéciaux : exécution", () => {
     expect(card.zone).toBe("exile");
     expect(card.counters["time"]).toBe(3);
     expect(card.suspended).toBe(true);
+  });
+});
+
+describe("Marqueurs spéciaux, lot 2 : lecture", () => {
+  it("« put its counters on target creature you control » à la mort ou au départ (Star Pupil, Hei Bai)", () => {
+    const a = parsePermanentAbilities("When this creature dies, put its counters on target creature you control.", "Star Pupil", "Creature — Human");
+    expect(a.unknown).toEqual([]);
+    expect(a.triggers[0]!.effects.effects).toEqual([{ type: "counterEventTo", target: 0 }]);
+    const b = parsePermanentAbilities("When Hei Bai leaves the battlefield, put its counters on target creature you control.", "Hei Bai, Spirit of Balance", "Creature — Spirit");
+    expect(b.unknown).toEqual([]);
+    const c = parsePermanentAbilities("Whenever another creature you control dies, if it had counters on it, put its counters on this creature.", "Buzzard-Wasp Colony", "Creature — Insect");
+    expect(c.unknown).toEqual([]);
+    expect(c.triggers[0]!.ifHadCounters).toBe(true);
+    expect(c.triggers[0]!.effects.effects).toEqual([{ type: "counterSelfEvent" }]);
+  });
+
+  it("« enters with an indestructible counter on it if you cast it from your hand » (Myojin)", () => {
+    expect(parseStaticLine("~ enters with an indestructible counter on it if you cast it from your hand")).toEqual({ kind: "entersWithCounters", counter: "indestructible", count: 1, condition: "castFromHand" });
+  });
+
+  it("« enters with your choice of a reach counter or a vigilance counter » (Flycatcher Giraffid) : une option à choisir", () => {
+    expect(parseStaticLine("~ enters with your choice of a reach counter or a vigilance counter on it")).toEqual({ kind: "chooseType", what: "option", options: ["reach", "vigilance"], counterOption: true });
+    expect(parseStaticLine("~ enters with your choice of a +1/+1, first strike, or vigilance counter on it")).toMatchObject({ options: ["+1/+1", "first strike", "vigilance"] });
+  });
+
+  it("Phantom Nantuko : prévient les blessures et retire un marqueur +1/+1", () => {
+    expect(parseStaticLine("If damage would be dealt to ~, prevent that damage. Remove a +1/+1 counter from ~")).toEqual({ kind: "preventDamage", toSelf: true, removeCounter: "+1/+1" });
+  });
+});
+
+describe("Marqueurs spéciaux, lot 2 : exécution", () => {
+  it("Phantom Nantuko : une blessure est prévenue et coûte un marqueur", () => {
+    const s = withCards([{ name: "Fantôme", extra: { typeLine: "Creature — Spirit", power: "2", toughness: "2", manaCost: "{0}", oracleText: "This creature enters with two +1/+1 counters on it.\nIf damage would be dealt to this creature, prevent that damage. Remove a +1/+1 counter from this creature." } }]);
+    let g = act(s.g, "p1", { type: "moveCard", cardId: s.ids[0]!, to: "battlefield", force: true });
+    g = structuredClone(g);
+    const phantom = g.cards[s.ids[0]!]!;
+    phantom.counters["+1/+1"] = 2;
+    const dealt = modifyDamage(g, { controllerId: "p2", spell: true, combat: false }, { card: phantom }, 3);
+    expect(dealt).toBe(0);
+    expect(phantom.counters["+1/+1"]).toBe(1);
+  });
+
+  it("Star Pupil : en mourant, ses marqueurs passent sur une autre créature", () => {
+    const s = withCards([
+      { name: "Élève", extra: { typeLine: "Creature — Human", power: "0", toughness: "1", manaCost: "{0}", oracleText: "When this creature dies, put its counters on target creature you control." } },
+      { name: "Ours", extra: { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{0}" } },
+    ]);
+    let g = act(s.g, "p1", { type: "moveCard", cardId: s.ids[0]!, to: "battlefield", force: true });
+    g = act(g, "p1", { type: "moveCard", cardId: s.ids[1]!, to: "battlefield", force: true });
+    g = structuredClone(g);
+    g.cards[s.ids[0]!]!.counters["+1/+1"] = 2;
+    g.cards[s.ids[0]!]!.counters["oil"] = 1;
+    g = act(g, "p1", { type: "moveCard", cardId: s.ids[0]!, to: "graveyard", force: true });
+    const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability);
+    expect(trigger).toBeDefined();
+    for (let i = 0; i < 6 && g.stack.length > 0; i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    expect(g.cards[s.ids[1]!]!.counters["+1/+1"]).toBe(2);
+    expect(g.cards[s.ids[1]!]!.counters["oil"]).toBe(1);
   });
 });
