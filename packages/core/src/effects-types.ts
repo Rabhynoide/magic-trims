@@ -46,6 +46,8 @@ export interface TargetSpec {
   perOpponent?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
   anyNumber?: boolean;
+  /** Avec `anyNumber` : le même objet peut revenir (blessures réparties, Fire Covenant : chaque emplacement vaut 1 blessure, 601.2d). */
+  repeatable?: boolean;
   /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga). */
   eventPlayer?: boolean;
 }
@@ -57,7 +59,7 @@ export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlo
       ? Array.from({ length: Math.max(1, opponents) }, () => s)
       : s.anyNumber
         ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
-          Array.from({ length: Math.max(1, anySlots) }, () => ({ ...s, upTo: true, distinct: true }))
+          Array.from({ length: Math.max(1, anySlots) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
         : [s],
   );
 }
@@ -96,34 +98,46 @@ export interface GraveyardFilter {
   putThisTurn?: boolean;
   /** « permanent card » / « nonland permanent card » : seulement pour le libellé (les types sont déjà développés). */
   permanent?: "any" | "nonland";
+  /** « noncreature, nonland card » (Warden of the Eye) : aucun de ces types. */
+  notTypes?: string[];
+  /** « Aura or Equipment card » (Brotherhood Outcast) : au moins un de ces sous-types. */
+  subtypes?: string[];
 }
 
 /** « carte de créature (valeur de mana 3 ou moins) de ton cimetière ». */
 export function graveyardLabel(f: GraveyardFilter): string {
   const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel", vehicle: "Véhicule" };
-  const type = f.subtype ? ` ${f.subtype}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
+  const type = f.subtype ? ` ${f.subtype}` : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : "";
-  return `carte${f.legendary ? " légendaire" : ""}${type}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}`;
+  const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
+  return `carte${f.legendary ? " légendaire" : ""}${type}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}`;
 }
 
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
 export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   // Soulshift : « target Spirit card with mana value 3 or less from your graveyard ».
-  const sub = /^(another )?target ([A-Z][a-z]+) card(?: with mana value (\d+) or less)? from (your|a) graveyard$/.exec(text.trim());
-  if (sub && !/^(Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Permanent)$/.test(sub[2]!)) {
-    return { types: [], subtype: sub[2]!, whose: sub[4]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}), ...(sub[3] ? { maxManaValue: parseInt(sub[3], 10) } : {}) };
+  const sub = /^(another )?target ([A-Z][a-z]+(?: or [A-Z][a-z]+)*) card(?: with mana value (\d+) or less)? from (your|a) graveyard$/.exec(text.trim());
+  if (sub && !sub[2]!.split(" or ").some((w) => /^(Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Permanent)$/.test(w))) {
+    const names = sub[2]!.split(" or ");
+    return { types: [], ...(names.length > 1 ? { subtypes: names } : { subtype: names[0]! }), whose: sub[4]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}), ...(sub[3] ? { maxManaValue: parseInt(sub[3], 10) } : {}) };
   }
   // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
   const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent|vehicle";
+  // « instant, sorcery, or creature card » → « instant or sorcery or creature card » ; « noncreature, nonland card » : types exclus.
+  const notTypes: string[] = [];
+  text = text
+    .replace(new RegExp(`\\b(${T})(?:, or|,| and/or) (?=(?:${T})\\b)`, "gi"), "$1 or ")
+    .replace(/\bnon(creature|artifact|enchantment|planeswalker)(?:,|,? and)? /gi, (_, t: string) => (notTypes.push(t.toLowerCase()), ""));
   const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
   if (permanent) types = [...new Set(types.flatMap((t) => (t === "permanent" ? PERMANENT_TYPES : [t])))];
   if (m[3]) types = types.filter((t) => t !== "land");
-  if (m[3] && types.length === 0) return null;
+  if (m[3] && types.length === 0) notTypes.push("land");
   return {
     types,
+    ...(notTypes.length > 0 ? { notTypes } : {}),
     ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
     ...(m[6] ? { maxManaValueSelfPower: true } : {}),
     ...(m[11] ? { putThisTurn: true } : {}),
@@ -501,6 +515,11 @@ type EffectBase =
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount }
   /** Chandra's Outrage, Melt Terrain : « ~ deals 2 damage to that creature's controller » (le contrôleur de la cible `target`, même si elle a quitté le champ de bataille). */
+  /**
+   * Blessures réparties (601.2d) : Fire Covenant, Electrolyze : « ~ deals X damage divided as you choose among any number of target creatures ».
+   * Chaque emplacement de cible à partir de `from` vaut 1 blessure (le même objet peut revenir) ; au plus `amount` blessures sont infligées.
+   */
+  | { type: "damageDivided"; from: number; amount: Amount }
   | { type: "damageControllerOf"; target: number; amount: Amount }
   /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
   /**
@@ -620,7 +639,7 @@ type EffectBase =
   | { type: "miracleCast" }
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
   /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
-  | { type: "returnSelfToBattlefield"; faceChoice: boolean; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean }
+  | { type: "returnSelfToBattlefield"; faceChoice: boolean; /** Retrofitted Transmogrant : « with two +1/+1 counters on it ». */ counters?: { kind: string; n: number }; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean }
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
   /** `x` : « ~ gets +1/+0 until end of turn for each creature you control », « ~ gets +X/+X …, where X is … » (quantité lue à la résolution). */
@@ -905,7 +924,9 @@ type EffectBase =
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
   /** `finality` : avec un marqueur de finalité (s'il devait aller au cimetière, il est exilé à la place). */
   /** `libraryBottom` : Bow of Nylea, « on the bottom of your library in any order » (dans l'ordre des cibles choisies). */
-  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; /** « …to the battlefield tapped » (Grave Betrayal…). */ tapped?: boolean; /** Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter ». */ extraCounter?: { subtype: string; kind: string }; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean }
+  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; /** « …to the battlefield tapped » (Grave Betrayal…). */ tapped?: boolean; /** Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter ». */ extraCounter?: { subtype: string; kind: string }; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean; /** Yore-Tiller Nephilim : « tapped and attacking ». */ attacking?: boolean; /** Evil Reawakened : « with two additional +1/+1 counters on it ». */ counters?: { kind: string; n: number }; /** « under your control » (carte d'un autre cimetière) ; sinon la carte arrive sous le contrôle de son propriétaire (110.2). */ yourControl?: boolean }
+  /** Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield » / « Put all creature cards from all graveyards onto the battlefield under your control » (aucun choix, aucune cible). */
+  | { type: "graveyardAll"; filter: GraveyardFilter; to: "battlefield" | "hand"; tapped?: boolean; yourControl?: boolean }
   /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */
   /**
    * `types` : au moins un de ces types ou sous-types (« Forest or Island ») ; `basic` : terrain de base ;
@@ -966,7 +987,7 @@ type EffectBase =
    * Rabid Bite : « Target creature you control deals damage equal to its power to target creature you don't control. »
    * (pas de riposte, contrairement à `fight`). `trampleExcess` (Ram Through) : si `a` a le piétinement, le surplus va au contrôleur de `b`.
    */
-  | { type: "bite"; a: number; b: number; trampleExcess?: boolean }
+  | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number }
   /** Tangle Angler : « Target creature blocks ~ this turn if able » (règle 509.1c). */
   | { type: "forceBlock"; target: number }
   /**

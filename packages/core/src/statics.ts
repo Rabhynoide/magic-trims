@@ -136,7 +136,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean }
+  | { kind: "attached"; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -590,6 +590,23 @@ function ptValue(v: string): number {
 }
 
 /**
+ * Les capacités entre guillemets en fin de phrase : « has "A" », « has "A" and "B" », « gets +1/+1 and has flying and "A" ».
+ * Rend le reste (« gets +1/+1 and has flying », vide si seulement des guillemets) et les textes, ou `null`.
+ */
+export function quotedGrants(text: string): { rest: string; quotes: string[] } | null {
+  const quotes: string[] = [];
+  let rest = text.trim();
+  let q: RegExpExecArray | null;
+  while ((q = /^(.*?)(?:,? and |, | )"([^"]+)"$/i.exec(rest))) {
+    quotes.unshift(q[2]!);
+    rest = q[1]!.trim();
+  }
+  if (quotes.length === 0 || rest.includes('"')) return null;
+  rest = rest.replace(/^ha(?:s|ve)$/i, "").replace(/,?(?: and)? ha(?:s|ve)$/i, "").trim();
+  return { rest, quotes };
+}
+
+/**
  * « gets +1/+1 », « has flying », « gets +1/+1 and has flying », « gets +1/+1 for each artifact you control »,
  * « get +X/+X, where X is the number of legendary creatures you control ».
  */
@@ -654,12 +671,12 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
  * Seigneurs : « Legendary creatures you control get +X/+X… », « Horses you control have haste »,
  * « You, planeswalkers you control, and other creatures you control have hexproof ».
  */
-function parseAnthem(line: string): StaticAbility | null {
+function parseAnthem(line: string, noQuoted = false): StaticAbility | null {
   // Nadaar, Voracious Hunter… : « Other creatures you control get +1/+1 as long as <condition> » (condition autre qu'un nombre de permanents).
   const general = /^(.+?) as long as (.+)$/i.exec(line);
   if (general && !/^you control (?:\w+) or more /i.test(general[2]!)) {
     const when = parseStaticCondition(general[2]!);
-    const base = when ? parseAnthemBase(general[1]!) : null;
+    const base = when ? parseAnthemBase(general[1]!, noQuoted) : null;
     if (when && base && base.kind === "anthem") return { ...base, when };
   }
   // Métal : « Artifacts you control have shroud as long as you control three or more artifacts ».
@@ -673,13 +690,22 @@ function parseAnthem(line: string): StaticAbility | null {
     condition = { count: { kind: "permanents", filter: f }, min };
     l = cond[1]!;
   }
-  const out = parseAnthemBase(l);
+  const out = parseAnthemBase(l, noQuoted);
   return out && condition && out.kind === "anthem" ? { ...out, condition } : condition ? null : out;
 }
 
-function parseAnthemBase(l: string): StaticAbility | null {
+function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
   const m = /^(.+? (?:you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them))?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
   if (!m) return null;
+  // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
+  // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.
+  const quoted = !noQuoted && /"$/.test(m[2]!) ? quotedGrants(m[2]!) : null;
+  if (quoted) {
+    const filters = m[1]!.split(/,\s*and\s+|,\s*|\s+and\s+/).filter(Boolean).map((part) => parsePermanentSubject(part.replace(/^each /i, "")));
+    const g = quoted.rest ? grant(quoted.rest) : { keywords: [], power: 0, toughness: 0 };
+    if (!g || g.addTypes || filters.length === 0 || !filters.every((f): f is PermFilter => !!f)) return null;
+    return { kind: "anthem", filters, ...g, grantText: quoted.quotes };
+  }
   // Matt Murdock : « Each creature you control with a counter on it has ward {1} » ; Danny Pink, Folk Hero : « Creatures you control have "Whenever …" ».
   const text = /^ha(?:s|ve) (?:"((?:When|Whenever|At) .+)"|(ward (?:\{[^}]+\})+))$/i.exec(m[2]!);
   if (text) {
@@ -746,7 +772,8 @@ function parseSpellClass(text: string): SpellClass | null {
 }
 
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
-export function parseStaticLine(line: string): StaticAbility | null {
+/** `noQuoted` : sans la lecture des capacités données entre guillemets (quand l'une d'elles n'est pas lue). */
+export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
   const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
@@ -1186,6 +1213,19 @@ export function parseStaticLine(line: string): StaticAbility | null {
   if (/^~ attacks each combat if able$/i.test(l)) return { kind: "combatDuty", duty: ATTACKS_EACH_COMBAT };
   if (/^~ attacks or blocks each combat if able$/i.test(l)) return { kind: "attacksOrBlocks" };
   if (/^if damage would be dealt to ~, prevent that damage and an opponent of your choice gains control of it$/i.test(l)) return { kind: "preventSelfGiveControl" };
+  // Capacités données entre guillemets (613.1f, couche 6) : « Enchanted creature has "{T}: Draw a card." », « Enchanted land has "{T}: …" »,
+  // « Equipped creature gets +1/+1 and has flying and "…" ». La capacité est celle du permanent qui la reçoit (« this creature » : lui) ;
+  // `parsePermanentAbilities` vérifie qu'elle est lue (sinon la ligne reste non gérée).
+  if (!opts.noQuoted && (m = /^(?:equipped|enchanted) (creature|land|permanent|artifact) (.+")$/i.exec(l))) {
+    const q = quotedGrants(m[2]!);
+    if (q) {
+      const g = q.rest ? grant(q.rest) : { keywords: [], power: 0, toughness: 0 };
+      // Un terrain ou un artefact enchanté : seulement des capacités (pas de bonus de force, ni de mot-clé de créature).
+      if (g && !g.perCount && !g.addTypes && (/^creature$/i.test(m[1]!) || (!g.power && !g.toughness && g.keywords.length === 0))) {
+        return { kind: "attached", keywords: g.keywords, power: g.power, toughness: g.toughness, grantText: q.quotes };
+      }
+    }
+  }
   if ((m = /^(?:equipped|enchanted) creature (.+)$/i.exec(l))) {
     // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
     const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
@@ -1198,7 +1238,7 @@ export function parseStaticLine(line: string): StaticAbility | null {
   }
   // Jeton Pilote : « This token crews Vehicles as though its power were 2 greater. »
   if ((m = /^(?:~|this token) crews vehicles as though its power were (\d+) greater$/i.exec(l))) return { kind: "crewBonus", amount: parseInt(m[1]!, 10) };
-  return parseAnthem(l);
+  return parseAnthem(l, opts.noQuoted);
 }
 
 const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"];

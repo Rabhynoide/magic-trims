@@ -1,0 +1,74 @@
+/**
+ * Retour depuis le cimetière (CR 400.7, 110.2) : « Return target creature card from your graveyard to your hand »,
+ * « Return up to two target … cards … to the battlefield tapped », « Return all enchantment cards from your graveyard to the battlefield ».
+ * Une seule lecture pour les variantes de nombre, de destination et de fin de phrase (tapped, attacking, under your control, with N counters).
+ */
+import { counterKind } from "./effects-helpers.js";
+import { type Effect, type GraveyardFilter, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { NUMBER_WORDS } from "./text.js";
+
+const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+
+interface Tail {
+  tapped?: boolean;
+  attacking?: boolean;
+  yourControl?: boolean;
+  finality?: boolean;
+  counters?: { kind: string; n: number };
+}
+
+/** La fin d'une phrase « … to the battlefield » : « tapped and attacking », « under your control », « with two +1/+1 counters on it ». */
+export function parseReturnTail(tail: string): Tail | null {
+  const out: Tail = {};
+  let rest = tail.trim();
+  while (rest) {
+    let m: RegExpExecArray | null;
+    if ((m = /^tapped and attacking\b\s*/i.exec(rest))) (out.tapped = true), (out.attacking = true);
+    else if ((m = /^tapped\b\s*/i.exec(rest))) out.tapped = true;
+    else if ((m = /^under your control\b\s*/i.exec(rest))) out.yourControl = true;
+    else if ((m = /^with a finality counter on it\b\s*/i.exec(rest))) out.finality = true;
+    else if ((m = /^with (a|an|one|two|three|four|five|six) (?:additional )?(\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|them|him|her)\b\s*/i.exec(rest))) {
+      const n = m[1]!.toLowerCase();
+      out.counters = { kind: counterKind(m[2]!), n: n === "a" || n === "an" ? 1 : (NUMBER_WORDS[n] ?? NaN) };
+      if (Number.isNaN(out.counters.n)) return null;
+    } else return null;
+    rest = rest.slice(m[0].length);
+  }
+  return out;
+}
+
+const TAIL = "((?: (?:tapped and attacking|tapped|under your control|with (?:a|an|one|two|three|four|five|six) (?:additional )?(?:\\+1/\\+1|-1/-1|[a-z]+) counters? on (?:it|them|him|her)|with a finality counter on it))*)";
+
+export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
+  let m: RegExpExecArray | null;
+  const place = (d: string): "hand" | "battlefield" | "libraryTop" | "libraryBottom" =>
+    /hand$/i.test(d) ? "hand" : /^on top/i.test(d) ? "libraryTop" : /^on the bottom/i.test(d) ? "libraryBottom" : "battlefield";
+  // Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield », « Put all creature cards from all graveyards onto the battlefield under your control ».
+  if ((m = new RegExp(`^(?:you may )?(?:return|put) (?:all|each) (?:(.+?) )?cards? from (your graveyard|all graveyards) (to your hand|to the battlefield|onto the battlefield)${TAIL}$`, "i").exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1] ? `${m[1].replace(/ and /gi, " or ")} ` : ""}card from ${/^your/i.test(m[2]!) ? "your" : "a"} graveyard`);
+    const to = place(m[3]!);
+    const tail = parseReturnTail(m[4]!);
+    if (!filter || !tail || tail.attacking || tail.counters || tail.finality || (to === "hand" && (tail.tapped || tail.yourControl))) return null;
+    return [{ type: "graveyardAll", filter, to: to as "hand" | "battlefield", ...(tail.tapped ? { tapped: true } : {}), ...(tail.yourControl ? { yourControl: true } : {}) }];
+  }
+  // Regenesis, Gravedigger, Death's Duet, Yore-Tiller Nephilim, Evil Reawakened, Puppeteer Clique…
+  m = new RegExp(`^(?:you may )?(?:return|put) (?:up to (one|two|three|four|five) |(two|three|four|five) )?((?:another )?target .+?) from (your|a|an opponent's) graveyard (to your hand|to its owner's hand|to the battlefield|onto the battlefield|on top of your library|on the bottom of your library)${TAIL}$`, "i").exec(s);
+  if (!m) return null;
+  const filter: GraveyardFilter | null = parseGraveyardTarget(`${m[3]!.replace(/cards\b/i, "card")} from ${m[4]!} graveyard`);
+  const to = place(m[5]!);
+  const tail = parseReturnTail(m[6]!);
+  if (!filter || !tail) return null;
+  if (to !== "battlefield" && Object.keys(tail).length > 0) return null;
+  const n = COUNT[(m[1] ?? m[2] ?? "one").toLowerCase()]!;
+  const upTo = !!m[1];
+  return Array.from({ length: n }, () => ({
+    type: "fromGraveyard" as const,
+    target: target({ label: graveyardLabel(filter), graveyard: filter, ...(upTo ? { upTo: true } : {}), ...(n > 1 ? { distinct: true } : {}) }),
+    to,
+    ...(tail.tapped ? { tapped: true } : {}),
+    ...(tail.attacking ? { attacking: true } : {}),
+    ...(tail.finality ? { finality: true } : {}),
+    ...(tail.counters ? { counters: tail.counters } : {}),
+    ...(tail.yourControl ? { yourControl: true } : {}),
+  }));
+}
