@@ -126,8 +126,9 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
   if ((m = /^(.+?),? where X is (.+)$/i.exec(s)) && /\bX\b/.test(m[1]!) && !/\bX\b/.test(m[2]!)) {
     const read = inner(m[1]!);
     if (!read) return null;
-    // « counters on it » désigne la source : pas lu quand la phrase a une cible (« it » serait la cible).
-    if (/\bit\b/i.test(m[2]!) && read.targets.length > 0) return null;
+    // « counters on it », « its power », « that creature's power » : avec une cible dans la phrase, le pronom serait lu comme la cible
+    // alors qu'il désigne souvent la source ou la créature de l'événement : pas lu.
+    if (/\b(?:it|its|that creature's|their|his|her)\b/i.test(m[2]!) && read.targets.length > 0) return null;
     const q = quantityOf(m[2]!, read.targets.length - 1);
     if (!q || (typeof q === "object" && "perPermanent" in q && OTHER_PLAYER.test(m[2]!))) return null;
     let n = 0;
