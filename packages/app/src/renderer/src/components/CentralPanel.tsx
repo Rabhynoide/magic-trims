@@ -23,6 +23,15 @@ export function CentralPanel(props: { community: Community; name: string }) {
             <br />
             Serveur : {settings.url}
             {community.status === "error" && <span className="central-offline"> (injoignable)</span>}
+            {community.status === "error" && community.error && (
+              <>
+                <br />
+                <span className="central-offline">{community.error}</span>{" "}
+                <button className="link" onClick={community.refresh}>
+                  Réessayer
+                </button>
+              </>
+            )}
           </p>
           <div className="row">
             <button className="link danger" onClick={community.disconnect}>
