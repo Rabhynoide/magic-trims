@@ -368,7 +368,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     ];
   }
   // City of Brass : « it deals 1 damage to you » (« it » : la source de la capacité).
-  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to you$`, "i").exec(s))) return [{ type: "damage", target: "you", amount: amount(m[1]!) }];
+  // Shinka Gatekeeper : « it deals that much damage to you » (les blessures subies, `eventAmount`).
+  if ((m = new RegExp(`^(?:~|it) deals ${AMT} damage to you$`, "i").exec(s))) return [{ type: "damage", target: "you", amount: much(m[1]!) }];
+  // Filthy Cur : « you lose that much life ».
+  if (/^you lose that much life$/i.test(s)) return [{ type: "life", who: "you", amount: neg(much("that much")) }];
   if ((m = /^(target opponent|target player other than ~'s owner|target player|an opponent) gains control of (~|it|target (.+?)|any number of target .+?)(?: and puts an? (\w+) counter on it)?$/i.exec(s))) {
     const who = m[1]!.toLowerCase();
     const player =

@@ -366,6 +366,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   const core = parsePermanentFilterCore(text);
   if (core) return core;
   const t = text.trim();
+  // Fatal Blow : « creature (an opponent controls) that was dealt damage this turn ».
+  const dmg = /^(.+?) that was dealt damage this turn$/i.exec(t);
+  if (dmg) {
+    const inner = parsePermanentFilter(dmg[1]!);
+    return inner && !inner.damagedThisTurn ? { ...inner, damagedThisTurn: true } : null;
+  }
   // « nontoken creature you control », « multicolored permanent », « colorless creature », « historic permanent », « basic land you control ».
   const adj = /^(nontoken|multicolored|monocolored|colorless|historic|basic) (.+)$/i.exec(t);
   if (adj) {
@@ -430,6 +436,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];
+  if (f.damagedThisTurn) label += " blessé(e) ce tour";
   if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";

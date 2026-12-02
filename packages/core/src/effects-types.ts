@@ -219,6 +219,8 @@ export interface PermanentFilter {
   defendingPlayer?: boolean;
   /** Modifiée (700.9) : a un marqueur, est équipée, ou est enchantée par une Aura de son contrôleur (Iron Man, Araña). */
   modified?: boolean;
+  /** « that was dealt damage this turn » (Fatal Blow, Stingblade Assassin) : a reçu des blessures ce tour (`CardInstance.lastDamagedTurn`). */
+  damagedThisTurn?: boolean;
   /** « with no counters on them » (Damning Verdict) : `none` ; « with a counter on it » : `any`. */
   counters?: "none" | "any";
   /** « without a +1/+1 counter on it » (Wave Goodbye) : pas de marqueur de ce genre. */
@@ -550,6 +552,10 @@ type EffectBase =
    */
   | { type: "damageDivided"; from: number; amount: Amount }
   | { type: "damageControllerOf"; target: number; amount: Amount }
+  /** Repentance, Solar Blaze : « target creature deals damage to itself equal to its power » (`target`), « each (tapped) creature deals damage to itself equal to its power » (`each`) ; la créature est la source (contact mortel, lien de vie). */
+  | { type: "damageSelf"; target?: number; each?: PermanentFilter }
+  /** Heat of Battle, Dingus Staff : « ~ deals N damage to that creature's controller » (la créature de l'événement, sans cible). */
+  | { type: "damageEventController"; amount: Amount }
   /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
   /**
    * « ~ deals 3 damage to each creature without flying and each player », « … to each other creature »,

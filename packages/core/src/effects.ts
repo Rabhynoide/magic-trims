@@ -2209,6 +2209,34 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Questing Beast : « it deals that much damage to target planeswalker that player controls » (le joueur blessé, autant que les blessures de l'événement).
       const filter = parsePermanentFilter(m[1]!)!;
       result.effects.push({ type: "damage", target: target({ label: permanentLabel(filter), permanent: filter, eventPlayer: true }), amount: "event" });
+    } else if (/^target creature deals damage to itself equal to its power$/i.test(s)) {
+      // Repentance, Justice Strike : la créature ciblée est la source de ses propres blessures.
+      result.effects.push({ type: "damageSelf", target: target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }) });
+    } else if ((m = /^each ((?:tapped |untapped )?creature) deals damage to itself equal to its power$/i.exec(s))) {
+      // Solar Blaze, Wave of Reckoning, The Akroan War : toutes en même temps (120.2).
+      result.effects.push({ type: "damageSelf", each: parsePermanentFilter(m[1]!)! });
+    } else if (
+      pendingKicked !== null &&
+      pendingKicked === result.effects.length &&
+      (m = new RegExp(`^(?:~|it) deals ${NUM} damage(?: to that (?:creature|permanent|player))?$`, "i").exec(s)) &&
+      result.effects.slice(previousStart, sentenceStart).some((e) => e.type === "damage" && (typeof e.target === "number" || e.target === "you"))
+    ) {
+      // Burst Lightning, Roil Eruption : « If ~ was kicked, it deals 4 damage instead » : mêmes victimes que la phrase remplacée.
+      const old = result.effects.slice(previousStart, sentenceStart).find((e) => e.type === "damage")! as Extract<Effect, { type: "damage" }>;
+      result.effects.push({ type: "damage", target: old.target, amount: amount(m[1]!) });
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that (?:creature|permanent)'s controller$`, "i").exec(s)) && result.targets.length === 0) {
+      // Heat of Battle, Dingus Staff, Lust for War : le contrôleur de la créature de l'événement (dernière information connue si elle a quitté le champ de bataille).
+      result.effects.push({ type: "damageEventController", amount: amount(m[1]!) });
+    } else if ((m = /^(?:~|it) deals damage to (target (?:player|opponent)) equal to the number of cards in (?:that player's|their) hand$/i.exec(s))) {
+      // Runeflare Trap, Sudden Impact, Gaze of Adamaro : les cartes de la main du joueur visé, comptées à la résolution.
+      const idx = target(damageTarget(m[1]!)!);
+      result.effects.push({ type: "damage", target: idx, amount: { q: { handOf: idx } } });
+    } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that creature$`, "i").exec(s)) && result.targets.length === 0) {
+      // Somberwald Vigilante, Inferno Elemental : « ~ deals 1 damage to that creature » (la créature de l'événement).
+      result.effects.push({ type: "damage", target: "eventCard", amount: amount(m[1]!) });
+    } else if ((m = /^(?:~|it) deals that much damage to (any target|target .+)$/i.exec(s)) && damageTarget(m[1]!)) {
+      // Boros Reckoner : « it deals that much damage to any target » (autant que les blessures subies, `eventAmount`).
+      result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: "event" });
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?) and ${NUM} damage to (.+)$`, "i").exec(s)) && damageRecipients(m[2]!, m[4]!)) {
       // Lunge : « ~ deals 2 damage to target creature and 2 damage to target player or planeswalker. », Chandra's Outrage : « … and 2 damage to that creature's controller. »,
       // Psionic Blast : « … to any target and 2 damage to you. », Boulder Dash : « … to any target and 2 damage to any other target. »

@@ -3120,6 +3120,8 @@ function flushTriggers(g: GameState): boolean {
     } else if (ev.type === "tapped" || ev.type === "blocks") {
       // « When enchanted land becomes tapped, destroy it », « Whenever a creature you control blocks » : le permanent de l'événement.
       instance.ability.eventCardId = ev.cardId;
+      // Inferno Elemental : « blocks or becomes blocked by a creature, ~ deals 3 damage to that creature » : l'attaquant bloqué.
+      if (ev.type === "blocks" && trigger.condition.on === "combat" && trigger.condition.orBecomesBlockedBy) instance.ability.eventCardId = g.combat?.blockers[ev.cardId];
     } else if (ev.type === "unblocked") {
       // « Whenever ~ attacks and isn't blocked, defending player … » : le joueur attaqué ; « that creature » s'il n'y en a qu'une.
       if (ev.cardIds.length === 1) instance.ability.eventCardId = ev.cardIds[0];
@@ -3136,6 +3138,7 @@ function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = p.delayedCardId;
       instance.ability.eventZone = p.delayedZone ?? "exile";
     }
+    if (ev.type === "dies" || ev.type === "leaves") instance.ability.eventControllerId = ev.controllerId;
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
     // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).

@@ -483,6 +483,8 @@ export interface StackAbility {
   faceIndex: number;
   /** Joueur et quantité de l'événement (« that player », « that much »). */
   eventPlayerId?: PlayerId;
+  /** Le contrôleur de la créature de l'événement quand elle est partie (dernière information connue) : « deals 2 damage to that creature's controller » (Dingus Staff). */
+  eventControllerId?: PlayerId;
   /** Carte de l'événement (« return that card »), et la zone où elle est allée. */
   eventCardId?: CardInstanceId;
   /** Données de la carte de l'événement (Ashling copie l'Élémental sacrifié). */

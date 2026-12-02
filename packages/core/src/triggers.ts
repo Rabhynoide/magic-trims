@@ -243,7 +243,7 @@ type TriggerConditionBase =
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean } }
+  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; /** Inferno Elemental : « blocks or becomes blocked by a creature » (une fois par bloqueur, 509.3d ; « that creature » est l'autre créature). */ orBecomesBlockedBy?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean } }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked"; /** She-Hulk : « a Hero you control becomes blocked » (une autre créature que la source). */ whose?: Whose; subtype?: string }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -843,6 +843,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Rot Wolf : « a creature dealt damage by ~ this turn dies ».
   if (/^a creature dealt damage by ~ this turn dies$/i.test(t)) return { on: "dies", self: false, others: true, whose: "any", damagedBySelf: true };
   if (/^~ blocks or becomes blocked$/i.test(t)) return { on: "combat", attacks: false, blocks: true, orBecomesBlocked: true };
+  if (/^~ blocks or becomes blocked by an? creature$/i.test(t)) return { on: "combat", attacks: false, blocks: true, orBecomesBlockedBy: true };
   // Exalted (702.83) : « a creature you control attacks alone ».
   if (/^a creature you control attacks alone$/i.test(t)) return { on: "attack", whose: "you", alone: true };
   // Flanking (702.25) : « ~ becomes blocked by a creature without flanking ».
@@ -2069,6 +2070,7 @@ export function conditionMatches(
       }
       return c.on === "becomesBlocked" && event.cardId === source.instanceId;
     case "blockedBy": {
+      if (c.on === "combat" && c.orBecomesBlockedBy) return event.cardId === source.instanceId;
       if (c.on !== "becomesBlockedBy" || event.cardId !== source.instanceId) return false;
       if (c.withoutKeyword) {
         const blocker = g.cards[event.blockerId];

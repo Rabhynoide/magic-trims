@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-02, après la PR 314. **15 872 cartes Commander « full » sur 32 643** (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
+Dernière mise à jour : 2026-12-02, après la PR 316. **15 945 cartes Commander « full » sur 32 643** (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
 
 ## Jalons du parseur
 - Pipeline et règle de mesure : `CLAUDE.md`. Objectif long terme : grammaire sujet / verbe / objet / quantité / durée.
@@ -30,7 +30,11 @@ Garde-fous à ne pas retirer : pronom dans la quantité + cible dans la phrase �
 Restes : converge (couleurs dépensées), « its mana value », « revealed this way », « it deals damage equal to its power », coûts « Remove any number of counters … for each removed this way », « For each opponent, … » distributif.
 
 ## Variantes de jetons (#58) — PR 304, +108
-Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard ; jetons legendary / named ; « It has / They have … ». Famille suivante dans la file : blessures (#76, fil parallèle en cours au moment de l'écriture), puis marqueurs spéciaux, restrictions de combat (#63), sacrifice imposé (#70), flash, petits restes.
+Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard ; jetons legendary / named ; « It has / They have … ». Famille suivante dans la file : marqueurs spéciaux, restrictions de combat (#63), sacrifice imposé (#70), flash, petits restes.
+
+## Blessures (#76) — PR 296, 305, 316 (+73)
+PR 316 : filtre « that was dealt damage this turn », « it deals that much damage », « blocks or becomes blocked by a creature, ~ deals N damage to that creature », « deals damage to itself equal to its power », « deals N damage to that creature's controller » (sans cible), kicker « it deals N damage instead », dégâts = cartes en main du joueur visé, « Sacrifice: It deals damage equal to its power ».
+Restes (longue traîne, 1 à 8 cartes par motif) : « assign its combat damage as though it weren't blocked » (15, choix du joueur), « assigns combat damage equal to its toughness rather than its power » (21, statique de combat), « tap that creature and it doesn't untap during its controller's next untap step » après blessures (9), « If a creature dealt damage this way would die, exile it instead » (remplacement), « any player may have ~ deal N damage », « excess damage », dégâts = main de chaque adversaire. Motif voisin non traité : « doesn't untap during its controller's next untap step » (~120 cartes, aucun effet existant).
 
 ## Chantiers précédents (faits, pour mémoire)
 - Argentum lots 1 à 9 : mutation, station, craft, meld, complot, prototype, émergence, rôder, miracle, ninjutsu, bestow, vitesse, contrôle du tour (règle 722, `turnControl` posé dans `startTurn`, `controlledToAct` dans `clock.ts`, `applyAction` remappe l'acteur, `viewFor` donne la vue du joueur contrôlé ; non testé dans l'appli réelle).
