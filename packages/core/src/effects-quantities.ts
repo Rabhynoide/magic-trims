@@ -48,6 +48,7 @@ const AMOUNT_FIELD: Record<string, "count" | "amount" | "value"> = {
 /** Multiplie un décompte par un nombre fixe (« 2 damage for each » : 2 × le décompte). */
 function times(per: Amount, n: number): Amount | null {
   if (n === 1) return per;
+  if (per === "hand") return { q: { count: { kind: "hand" } }, times: n };
   if (typeof per !== "object") return null;
   if ("q" in per && per.plus) return null;
   return { ...per, times: (per.times ?? 1) * n };
@@ -158,4 +159,18 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     return amount && numeric[0]!.set(amount) ? read : null;
   }
   return null;
+}
+
+/**
+ * Une phrase entière restée non lue (avec son point, son mot de capacité, son « Then ») : sa quantité en facteur,
+ * ou `null`. Une condition de tête (« If you do, … ») renvoie aux phrases d'avant : pas relue hors contexte.
+ */
+export function parseFactoredSentence(sentence: string, inner: InnerParse): { effects: Effect[]; targets: TargetSpec[] } | null {
+  const s = sentence
+    .trim()
+    .replace(/\.$/, "")
+    .replace(/^[A-Z][\w' ]*? — /, "")
+    .replace(/^then,? /i, "");
+  if (/^(?:if|when|whenever|otherwise|as long as|unless|for each|each time)\b/i.test(s)) return null;
+  return parseFactoredQuantity(s, inner);
 }

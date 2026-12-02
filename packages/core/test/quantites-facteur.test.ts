@@ -47,6 +47,10 @@ const CARDS: Record<string, OracleCard> = {
       "+1: Put a loyalty counter on Huatli for each creature you control.\n−1: Target creature gets +X/+X until end of turn, where X is the number of creatures you control.\n−8: You get an emblem with \"Whenever a creature you control enters, you may draw a card.\"",
   },
   Trenchpost: { typeLine: "Land — Locus", oracleText: "{T}: Add {C}.\n{3}, {T}: Target player mills a card for each Locus you control." },
+  "Krenko, Mob Boss": { typeLine: "Legendary Creature — Goblin Warrior", manaCost: "{2}{R}{R}", power: "3", toughness: "3", oracleText: "{T}: Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control." },
+  "Gerrard's Wisdom": { typeLine: "Sorcery", manaCost: "{2}{W}{W}", oracleText: "You gain 2 life for each card in your hand." },
+  "Chain Reaction": { typeLine: "Sorcery", manaCost: "{2}{R}{R}", oracleText: "Chain Reaction deals X damage to each creature, where X is the number of creatures on the battlefield." },
+  "Gates Ablaze": { typeLine: "Sorcery", manaCost: "{2}{R}", oracleText: "Gates Ablaze deals X damage to each creature, where X is the number of Gates you control." },
   "Surrakar Spellblade": {
     typeLine: "Creature — Surrakar",
     manaCost: "{1}{U}{U}",
@@ -82,6 +86,13 @@ describe("Quantités en facteur : lecture", () => {
     const e = parseSpellEffects("Each player creates X Treasure tokens and this enchantment deals X damage to each player, where X is the number of descent counters on this enchantment.", "Descent into Avernus").effects;
     expect(JSON.stringify(e)).not.toMatch(/"X"/);
     expect(e.map((x) => x.type)).toEqual(["namedToken", "damageGroup"]);
+  });
+
+  it("phrase refusée par un motif plus général, relue entière : « 2 life for each card in your hand »", () => {
+    expect(parseSpellEffects("You gain 2 life for each card in your hand.", "Gerrard's Wisdom").effects).toEqual([{ type: "life", who: "you", amount: { q: { count: { kind: "hand" } }, times: 2 } }]);
+    expect(parseSpellEffects("Gates Ablaze deals X damage to each creature, where X is the number of Gates you control.", "Gates Ablaze").effects).toMatchObject([
+      { type: "damageGroup", amount: { perPermanent: { types: ["land"], subtype: "Gate", controller: "you" } } },
+    ]);
   });
 
   it("refus : décompte inconnu, X sans place", () => {
