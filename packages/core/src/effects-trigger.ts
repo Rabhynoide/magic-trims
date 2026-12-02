@@ -551,7 +551,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^~ deals damage to you equal to the number of (\w+) counters on it$/i.exec(s))) {
     return [{ type: "selfCounterDamage", kind: counterKind(m[1]!) }];
   }
-  if ((m = /^it gets \+(\d+)\/\+(\d+) until end of turn$/i.exec(s))) {
+  // « it gets +1/-2 until end of turn » (Cave People), « it gets -1/-0 » (Briar Patch) : bonus signé de la créature de l'événement.
+  if ((m = /^it gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpEvent", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
   }
   if ((m = /^sacrifice another (.+)$/i.exec(s))) {

@@ -658,7 +658,7 @@ type EffectBase =
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
   /** `x` : « ~ gets +1/+0 until end of turn for each creature you control », « ~ gets +X/+X …, where X is … » (quantité lue à la résolution). */
-  | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
+  | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Havoc Eater : provoque une créature par adversaire, puis des marqueurs selon leur force totale. */
   | { type: "goad"; targets: number[]; countersFromPower?: boolean }
   /** Myriade : une copie engagée et attaquante pour chaque autre adversaire, exilée à la fin du combat. */
@@ -753,12 +753,12 @@ type EffectBase =
   /** `untilNextTurn` : « until your next turn » (Dihada) au lieu de la fin du tour. */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
   /** `each` : « any number of target creatures each get +1/+1 … » (Desperate Stand) : toutes les cibles à partir de `target` (spécification `anyNumber`). */
-  | { type: "pumpTarget"; target: number; power: number; toughness: number; keywords: string[]; untilNextTurn?: boolean; x?: { amount: Amount; power: boolean; toughness: boolean }; each?: boolean }
+  | { type: "pumpTarget"; target: number; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; untilNextTurn?: boolean; x?: { amount: Amount; power: boolean; toughness: boolean }; each?: boolean }
   /** « Creatures you control gain lifelink until end of turn. » */
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
   /** `untap` : « … get +1/+1 until end of turn. Untap those creatures. » (Jeskai Ascendancy). */
-  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean; /** « Creatures target player controls get -1/-1 until end of turn » (Marsh Casualties) : le numéro de la cible joueur. */ ofTarget?: number }
+  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; /** « loses flying until end of turn ». */ lose?: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean; /** « Creatures target player controls get -1/-1 until end of turn » (Marsh Casualties) : le numéro de la cible joueur. */ ofTarget?: number }
   /** Équiper : attache la source à la cible. */
   | { type: "attach"; target: number }
   /** Reconfigurer (702.151a) : « Unattach this permanent » (Lizard Blades). */
@@ -828,7 +828,7 @@ type EffectBase =
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
-  | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[] }
+  | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[] }
   /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
   | { type: "counterEvent"; kind: string; count: number; /** She-Hulk : « for each creature blocking it » (multiplie par le nombre de bloqueurs). */ perBlocker?: boolean }
   /** Odric, Lunarch Marshal : chaque mot-clé qu'a une de vos créatures est donné à toutes jusqu'à la fin du tour. */

@@ -1,7 +1,7 @@
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { counterKey, counterLabel } from "./counters.js";
-import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED } from "./text.js";
+import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED, CANT_BE_REGENERATED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
@@ -13,7 +13,7 @@ import { attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGet
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
-import { blockRestriction, cantAttackAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
+import { blockRestriction, cantAttackAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, defenderBlocksAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -394,7 +394,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (card.summoningSick && !hasKeyword(g, card, "Haste") && !canAttackAsThoughHaste(g, card)) {
         throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
       }
-      if (hasKeyword(g, card, "Defender")) throw new ActionError(`${name} a le défenseur et ne peut pas attaquer.`);
+      if (defenderBlocksAttack(g, card)) throw new ActionError(`${name} a le défenseur et ne peut pas attaquer.`);
       if (cantAttack(g, card)) throw new ActionError(`${name} ne peut pas attaquer.`);
       const target = getPlayer(g, defender);
       if (target.hasConceded) throw new ActionError(`${target.name} a abandonné.`);
@@ -3644,7 +3644,7 @@ export function replaceDestruction(g: GameState, card: CardInstance): boolean {
       },
     });
   }
-  if (card.regenerationShield) {
+  if (card.regenerationShield && !grantedTo(g, card).keywords.includes(CANT_BE_REGENERATED)) {
     effects.push({
       id: "regeneration",
       label: "Régénération",
@@ -5183,6 +5183,12 @@ export function grantKeywords(g: GameState, card: CardInstance, keywords: string
   addContinuousEffect(g, { layer: 6, duration: untilTurnOf ? { type: "untilTurnOf", playerId: untilTurnOf } : { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: keywords.map((k) => k.toLowerCase()) } });
 }
 
+/** « Target creature loses flying until end of turn » : perte de mots-clés, y compris imprimés (couche 6, 613.1f). */
+export function loseKeywordsUntil(g: GameState, card: CardInstance, keywords: string[], untilTurnOf?: PlayerId): void {
+  if (keywords.length === 0) return;
+  addContinuousEffect(g, { layer: 6, duration: untilTurnOf ? { type: "untilTurnOf", playerId: untilTurnOf } : { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "loseKeywords", keywords: keywords.map((k) => k.toLowerCase()) } });
+}
+
 /** Donne une capacité déclenchée (texte « At the beginning of … ») jusqu'à la fin du tour (couche 6, 613.1f). */
 export function grantAbilityText(g: GameState, card: CardInstance, text: string): void {
   addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
@@ -6065,6 +6071,7 @@ function activateAbility(
   if (ability.oncePerTurn && used.includes(usedKey)) {
     throw new ActionError(loyaltyAbility ? `${name} a déjà activé une capacité de loyauté ce tour.` : "Cette capacité s'active une seule fois par tour.");
   }
+  if (ability.maxPerTurn && used.filter((i) => i === usedKey).length >= ability.maxPerTurn) throw new ActionError(`Cette capacité ne s'active pas plus de ${ability.maxPerTurn === 1 ? "une fois" : `${ability.maxPerTurn} fois`} par tour.`);
   if (cost.tap) {
     if (card.tapped) throw new ActionError(`${name} est déjà engagé.`);
     if (card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId)) {
@@ -6230,7 +6237,7 @@ function activateAbility(
   if (lifeCost > 0) payLife(g, actor, lifeCost);
   if (cost.loyalty !== undefined) setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + cost.loyalty);
   if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - cost.removeCounter.count);
-  if (ability.oncePerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
+  if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
   const costParts = [
     paid && paid.spent.length > 0 ? formatMana(paid.spent) : "",

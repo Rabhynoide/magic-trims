@@ -2,7 +2,8 @@
  * Combat : caractéristiques des créatures et mots-clés reconnus par le moteur.
  * Fonctions pures, sans modification de la partie.
  */
-import { computePT, textBoxOf } from "./layers.js";
+import { characteristics, computePT, textBoxOf } from "./layers.js";
+import { CAN_ATTACK_DESPITE_DEFENDER } from "./text.js";
 import { CANT_BE_BLOCKED, type BlockerMatch, matchesFilter, canAttackAsThoughHaste, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
 import { CANT_ATTACK, CANT_BLOCK, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
@@ -177,6 +178,8 @@ export function hasKeyword(g: GameState, card: CardInstance, keyword: CombatKeyw
   if (card.suspected && keyword.toLowerCase() === "menace" && card.zone === "battlefield") return true;
   if (card.faceDown) return false;
   if (grantedTo(g, card).keywords.includes(keyword.toLowerCase())) return true;
+  // « loses flying » (couche 6) : le mot-clé imprimé est perdu, sauf si un effet plus récent le redonne (traité ci-dessus).
+  if (card.zone === "battlefield" && characteristics(g, card).lost?.includes(keyword.toLowerCase())) return false;
   // Les capacités imprimées sont perdues (Darksteel Mutation) : il ne reste que celles qu'on lui a données.
   if (lostPrintedAbilities(g, card)) return false;
   // Un effet de texte a remplacé la zone de texte (Exchange of Words) : ses lignes remplacent aussi la liste de mots-clés de la carte.
@@ -327,6 +330,11 @@ function monarchOf(g: GameState): PlayerId | undefined {
   return (g as GameState & { monarch?: PlayerId | null }).monarch ?? undefined;
 }
 
+/** Le défenseur (702.3) empêche-t-il d'attaquer ? Pas si un effet l'ignore ce tour (Krotiq Nestguard : « can attack this turn as though it didn't have defender »). */
+export function defenderBlocksAttack(g: GameState, card: CardInstance): boolean {
+  return hasKeyword(g, card, "Defender") && !grantedTo(g, card).keywords.includes(CAN_ATTACK_DESPITE_DEFENDER);
+}
+
 /** La créature peut-elle attaquer maintenant (dégagée, sans mal d'invocation, sans défenseur) ? */
 export function canAttack(g: GameState, card: CardInstance): boolean {
   return (
@@ -334,7 +342,7 @@ export function canAttack(g: GameState, card: CardInstance): boolean {
     isCreature(g, card) &&
     !card.tapped &&
     (!card.summoningSick || hasKeyword(g, card, "Haste") || canAttackAsThoughHaste(g, card)) &&
-    !hasKeyword(g, card, "Defender") &&
+    !defenderBlocksAttack(g, card) &&
     !cantAttack(g, card)
   );
 }

@@ -129,6 +129,10 @@ export const ATTACKS_EACH_COMBAT = "attacks each combat if able";
 /** Restrictions (508.1c, 509.1b) données par une aura ou un effet : « Enchanted creature can't attack or block », « Target creature can't block this turn ». */
 export const CANT_ATTACK = "can't attack";
 export const CANT_BLOCK = "can't block";
+/** Régénération (701.19) : « Target creature can't be regenerated this turn » (Furnace Brood) : les boucliers de régénération sont ignorés. */
+export const CANT_BE_REGENERATED = "can't be regenerated";
+/** « ~ can attack this turn as though it didn't have defender » (Krotiq Nestguard) : le défenseur (702.3) n'empêche plus d'attaquer. */
+export const CAN_ATTACK_DESPITE_DEFENDER = "can attack as though it didn't have defender";
 
 /**
  * Mots-clés définis entièrement par leur texte de rappel (702) : la ligne est remplacée par ce texte, lu comme le reste

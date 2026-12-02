@@ -185,6 +185,8 @@ export type EffectMod =
   | { kind: "control"; playerId: PlayerId }
   /** Couche 6 : gagne ces mots-clés (en minuscules : « haste », « flying »…), 613.1f. */
   | { kind: "keywords"; keywords: string[] }
+  /** Couche 6 : perd ces mots-clés (« Target creature loses flying until end of turn »), 613.1f ; un effet plus récent qui les redonne l'emporte. */
+  | { kind: "loseKeywords"; keywords: string[] }
   /** Couche 4 : gagne ces sous-types en plus des siens (amass : « it becomes an Orc in addition to its other types », 701.47). */
   | { kind: "addSubtypes"; subtypes: string[] }
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */

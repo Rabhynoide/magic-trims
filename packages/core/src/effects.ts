@@ -9,7 +9,7 @@
  */
 import { counterLabel } from "./counters.js";
 import { parseStaticLine } from "./statics.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { COPY_COLORS, parseAdditionalCost, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken, tokenGrant, NAMED_TOKEN_RE } from "./effects-helpers.js";
@@ -467,6 +467,33 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const last = result.effects.at(-1);
       if (last?.type === "grantAll") {
         last.untap = true;
+        continue;
+      }
+    }
+    // « Target creature gets +3/+3 until end of turn. Untap that creature. » (Seedcradle Witch), « … Untap it. » : le même objet.
+    if (/^untap (?:that creature|it)$/i.test(s)) {
+      const last = result.effects.at(-1);
+      if (last?.type === "pumpTarget") {
+        result.effects.push({ type: "untapTarget", target: last.target });
+        continue;
+      }
+      if (last?.type === "pumpSelf") {
+        result.effects.push({ type: "untapSelf" });
+        continue;
+      }
+    }
+    // Engulfing Flames : « ~ deals X damage to target creature. It can't be regenerated this turn. » : la dernière cible.
+    if (/^(?:it|that creature) can't be regenerated this turn$/i.test(s) && result.targets.at(-1)?.permanent) {
+      result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: [CANT_BE_REGENERATED] });
+      continue;
+    }
+    // « Creatures you control get +1/+0 until end of turn. They gain haste until end of turn. » : mots-clés ajoutés à l'effet précédent (mêmes objets, même durée).
+    if ((m = /^(they|those creatures|it|that creature) (?:also )?gains? ([a-z ,]+?) until end of turn$/i.exec(s))) {
+      const last = result.effects.at(-1);
+      const plural = /^(?:they|those creatures)$/i.test(m[1]!);
+      const kws = keywordList(m[2]!);
+      if (last && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k]) && ((plural && last.type === "grantAll" && !last.untilNextTurn) || (!plural && (last.type === "pumpTarget" || last.type === "pumpSelf") && !("untilNextTurn" in last && last.untilNextTurn) && !("each" in last && last.each)))) {
+        last.keywords = [...(last.keywords ?? []), ...kws];
         continue;
       }
     }

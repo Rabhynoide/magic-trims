@@ -1616,6 +1616,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   let m: RegExpExecArray | null;
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   if (/^an? creature died this turn$/i.test(t)) return { kind: "creatureDied" };
+  // Infusion (Tenured Concocter) : « you gained life this turn ».
+  if (/^you(?:'ve)? gained life this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 };
   // Sanguine Indulgence : « you've gained 3 or more life this turn ».
   if ((m = /^you(?:'ve| have) gained (\w+) or more life this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: numberOf(m[1]!)! };
   // Fate of the Sun-Cryst : « it targets a tapped creature » (les cibles choisies en lançant le sort).

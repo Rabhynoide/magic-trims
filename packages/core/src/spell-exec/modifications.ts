@@ -2,7 +2,7 @@ import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
-import { CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, names, tapCard, untap } from "../reducer.js";
+import { CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, tapCard, untap } from "../reducer.js";
 import { DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -183,9 +183,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const dToughness = effect.toughness + (effect.type === "pumpSelf" && effect.x?.toughness ? xv : 0);
       pumped.ptBoost = { power: boost.power + dPower, toughness: boost.toughness + dToughness };
       if (effect.keywords?.length) grantKeywords(g, pumped, effect.keywords);
+      if (effect.lose?.length) loseKeywordsUntil(g, pumped, effect.lose);
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
       const parts = [...(dPower || dToughness ? [`${sign(dPower)}/${sign(dToughness)}`] : []), ...(effect.keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
-      log(g, null, `${cardName(g, pumped)} gagne ${parts.join(" et ")} jusqu'à la fin du tour.`);
+      const lost = (effect.lose ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k);
+      log(g, null, `${cardName(g, pumped)} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} jusqu'à la fin du tour.`);
       break;
     }
     case "rampage": {
@@ -232,12 +234,14 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         }
         // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
         grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k)), effect.untilNextTurn ? caster.id : undefined);
+        if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.untilNextTurn ? caster.id : undefined);
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [
           ...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []),
           ...effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `« ne peut pas être la cible des sorts et capacités des adversaires de ${caster.name} »` : (KEYWORD_HELP[k]?.name.toLowerCase() ?? k))),
         ];
-        log(g, null, `${cardName(g, c)} gagne ${parts.join(" et ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+        const lost = (effect.lose ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k);
+        log(g, null, `${cardName(g, c)} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       }
       break;
     }
@@ -261,6 +265,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           c.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
         }
         grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
+        if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.untilNextTurn ? caster.id : undefined);
         if (effect.untap && c.tapped) {
           untap(g, c);
           log(g, null, `${cardName(g, c)} se dégage.`);
@@ -273,6 +278,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       ];
       const noun = effect.filter.types.includes("creature") ? "créatures" : "permanents";
       const what = `${effect.others ? "Les autres" : "Les"} ${noun}${effect.filter.legendary ? " légendaires" : ""}${effect.filter.controller === "you" ? ` de ${caster.name}` : ""}`;
+      const lostAll = (effect.lose ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k);
+      if (lostAll.length > 0) log(g, null, `${what} perdent ${lostAll.join(", ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       if (parts.length > 0) log(g, null, `${what} gagnent ${parts.join(", ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       break;
     }
