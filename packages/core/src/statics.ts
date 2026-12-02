@@ -373,7 +373,28 @@ export type CountSpec =
   /** Délire : « N or more card types among cards in your graveyard » : le nombre de types de cartes différents dans votre cimetière (205.2a). */
   | { kind: "graveyardTypes" }
   /** Door of Destinies : « for each charge counter on this artifact » (marqueur en minuscules, comme dans `counters`). */
-  | { kind: "selfCounters"; counter: string };
+  | { kind: "selfCounters"; counter: string }
+  /** Groupe (700.8) : « creature in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien). */
+  | { kind: "party" }
+  /** Marqueurs d'un joueur : « experience counter you have » (Kelsien), « poison counter your opponents have » (Vishgraz). */
+  | { kind: "playerCounters"; counter: string; whose: "you" | "opponents" }
+  /** « the amount of life you gained this turn », « 1 life you gained this turn » (Licia). */
+  | { kind: "lifeGainedThisTurn" }
+  /** « your life total ». */
+  | { kind: "lifeTotal" }
+  /** Dévotion (700.5) : « your devotion to black », « … to black and red » (symboles de mana des permanents que vous contrôlez). */
+  | { kind: "devotion"; colors: string[] }
+  /** « differently named lands you control » (Field of the Dead, Myriad Landscape). */
+  | { kind: "namedLands" }
+  /** « card you've drawn this turn » (Inspired Fire). */
+  | { kind: "drawnThisTurn" }
+  /**
+   * « Aura attached to it », « Equipment attached to it », « Aura and Equipment attached to it » : les permanents attachés
+   * à la créature que la source enchante ou équipe (Strong Back, Golem-Skin Gauntlets), sinon à la source elle-même (Kor Spiritdancer).
+   */
+  | { kind: "attached"; subtypes: string[] }
+  /** Adversaires qui ont perdu des PV ce tour, ou à qui des blessures ont été infligées ce tour. */
+  | { kind: "opponentsHurt"; how: "lostLife" | "dealtDamage" };
 
 /**
  * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
@@ -536,6 +557,22 @@ export function parseCount(text: string): CountSpec | null {
     return { kind: "graveyard", types: [], whose: "you", notTypes: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] };
   }
   if (/^different mana values? among cards in your graveyard$/i.test(t)) return { kind: "graveyardManaValues" };
+  if (/^creatures? in your party$/i.test(t)) return { kind: "party" };
+  if ((m = /^([a-z]+) counters? (you|your opponents) have$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
+    return { kind: "playerCounters", counter: m[1]!.toLowerCase(), whose: /^you$/i.test(m[2]!) ? "you" : "opponents" };
+  }
+  if (/^(?:the amount of life|1 life) you(?:'ve| have)? gained this turn$/i.test(t)) return { kind: "lifeGainedThisTurn" };
+  if (/^your life total$/i.test(t)) return { kind: "lifeTotal" };
+  if ((m = /^your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))?$/i.exec(t))) {
+    const letter: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+    return { kind: "devotion", colors: [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => letter[c.toLowerCase()]!) };
+  }
+  if (/^differently named lands you control$/i.test(t)) return { kind: "namedLands" };
+  if (/^cards? you've drawn this turn$/i.test(t)) return { kind: "drawnThisTurn" };
+  if ((m = /^(Auras?|Equipment)(?: and (Auras?|Equipment))? attached to (?:it|~)$/.exec(t))) {
+    return { kind: "attached", subtypes: [m[1]!, m[2]].filter((s): s is string => !!s).map((s) => s.replace(/s$/, "")) };
+  }
+  if ((m = /^opponents? who (lost life|(?:was|were) dealt damage) this turn$/i.exec(t))) return { kind: "opponentsHurt", how: /^lost/i.test(m[1]!) ? "lostLife" : "dealtDamage" };
   if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
   if (/^opponents? you have$/i.test(t)) return { kind: "opponents" };
   if (/^attacking creatures?$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } };
@@ -1386,6 +1423,38 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     }
     case "opponents":
       return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId)).length;
+    case "party":
+      return partySize(g, source.controllerId);
+    case "playerCounters": {
+      const players = spec.whose === "you" ? [me] : g.turnOrder.filter((id) => id !== me.id && !areTeammates(g, id, me.id)).map((id) => g.players[id]!);
+      return players.reduce((n, p) => n + (spec.counter === "poison" ? p.poison : (p.counters?.[spec.counter] ?? 0)), 0);
+    }
+    case "lifeGainedThisTurn":
+      return me.lifeGainedThisTurn?.turn === g.turn.number ? me.lifeGainedThisTurn.amount : 0;
+    case "lifeTotal":
+      return me.life;
+    case "devotion":
+      // 700.5 : chaque symbole de mana qui contient l'une des couleurs compte une fois (hybrides compris).
+      return battlefield(g)
+        .filter((c) => c.controllerId === me.id && !c.faceDown)
+        .reduce((n, c) => {
+          const data = g.cardData[c.cardId];
+          const cost = data?.faces?.[c.faceIndex]?.manaCost || data?.manaCost || "";
+          return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").some((s) => spec.colors.includes(s))).length;
+        }, 0);
+    case "namedLands":
+      return new Set(battlefield(g).filter((c) => c.controllerId === me.id && stateTypeLine(stateOf(g, c)).includes("Land")).map((c) => stateOf(g, c).name)).size;
+    case "drawnThisTurn":
+      return me.drawsThisTurn?.turn === g.turn.number ? me.drawsThisTurn.count : 0;
+    case "attached": {
+      const host = source.attachedTo && g.cards[source.attachedTo]?.zone === "battlefield" ? source.attachedTo : source.instanceId;
+      return battlefield(g).filter((c) => c.attachedTo === host && spec.subtypes.some((s) => stateOf(g, c).subtypes.includes(s))).length;
+    }
+    case "opponentsHurt":
+      return g.turnOrder
+        .filter((id) => id !== me.id && !areTeammates(g, id, me.id))
+        .map((id) => g.players[id]!)
+        .filter((p) => (spec.how === "lostLife" ? p.lifeEvents?.turn === g.turn.number && p.lifeEvents.losses > 0 : p.damagedTurn === g.turn.number)).length;
     case "graveyardTypes": {
       const types = new Set<string>();
       for (const id of me.zones.graveyard) {
@@ -2544,4 +2613,24 @@ export function colorsAmongPermanents(g: GameState, playerId: PlayerId, filter?:
     for (const color of g.cardData[c.cardId]?.colors ?? []) found.add(color);
   }
   return (["W", "U", "B", "R", "G"] as string[]).filter((c) => found.has(c));
+}
+
+/** Groupe (700.8) : un Clerc, un Voleur, un Guerrier, un Magicien au plus, chaque créature ne remplissant qu'un rôle (couplage maximal). */
+export function partySize(g: GameState, playerId: PlayerId): number {
+  const roles = ["Cleric", "Rogue", "Warrior", "Wizard"];
+  const mine = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c));
+  const owner: Record<string, string> = {};
+  const place = (c: CardInstance, seen: Set<string>): boolean => {
+    for (const r of roles) {
+      if (seen.has(r) || !hasCreatureType(g, c, r)) continue;
+      seen.add(r);
+      const held = owner[r];
+      if (!held || place(g.cards[held]!, seen)) {
+        owner[r] = c.instanceId;
+        return true;
+      }
+    }
+    return false;
+  };
+  return mine.filter((c) => place(c, new Set())).length;
 }

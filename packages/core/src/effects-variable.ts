@@ -39,9 +39,9 @@ export function countOf(text: string): Amount | null {
 export function quantityOf(text: string, lastTarget: number): Amount | null {
   const t = text.trim();
   let m: RegExpExecArray | null;
-  if ((m = /^(its|that creature's|~'s|her|his) (power|toughness)$/i.exec(t))) {
+  if ((m = /^(its|that creature's|~'s|this (?:creature|artifact|enchantment|Vehicle)'s|her|his) (power|toughness)$/i.exec(t))) {
     const stat = m[2]!.toLowerCase() as "power" | "toughness";
-    if (/^(~'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
+    if (/^(~'s|this \w+'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
     // Sans cible : la créature de l'événement (Wolverine Riders : « gain life equal to its toughness »).
     if (/^its$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
@@ -81,6 +81,11 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
   if ((m = /^the number of (.+)$/i.exec(t))) return countOf(m[1]!);
+  // Décomptes des statiques sans « the number of » : « your life total », « your devotion to black », « the amount of life you gained this turn ».
+  if (/^(?:your life total|your devotion to |the amount of life you)/i.test(t)) {
+    const spec = parseCount(t);
+    return spec ? { q: { count: spec } } : null;
+  }
   return null;
 }
 

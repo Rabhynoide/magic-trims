@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import type { GameAction } from "../src/actions.js";
+import { creatureStats } from "../src/combat.js";
+import { cardSupport } from "../src/index.js";
+import { applyAction } from "../src/reducer.js";
+import { parseCount } from "../src/statics.js";
+import type { CardData, GameState } from "../src/types.js";
+import { fakeCard, newTestGame } from "./helpers.js";
+
+// Vocabulaire des décomptes partagés (`parseCount` / `countValue` de statics.ts), servi aux statiques, aux coûts et aux effets.
+
+function act(g: GameState, actorId: string, action: GameAction): GameState {
+  const r = applyAction(g, { actorId, action });
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+}
+
+type OracleCard = { typeLine: string; oracleText: string; manaCost?: string; power?: string; toughness?: string };
+
+/** Texte Oracle exact (Scryfall, 2026-12-01). */
+const CARDS: Record<string, OracleCard> = {
+  "Master of Waves": {
+    typeLine: "Creature — Merfolk Wizard",
+    manaCost: "{3}{U}",
+    power: "2",
+    toughness: "1",
+    oracleText:
+      "Protection from red\nElemental creatures you control get +1/+1.\nWhen this creature enters, create a number of 1/0 blue Elemental creature tokens equal to your devotion to blue. (Each {U} in the mana costs of permanents you control counts toward your devotion to blue.)",
+  },
+  "Deadly Alliance": {
+    typeLine: "Instant",
+    manaCost: "{4}{B}",
+    oracleText: "This spell costs {1} less to cast for each creature in your party. (Your party consists of up to one each of Cleric, Rogue, Warrior, and Wizard.)\nDestroy target creature or planeswalker.",
+  },
+  "Golem-Skin Gauntlets": { typeLine: "Artifact — Equipment", manaCost: "{1}", oracleText: "Equipped creature gets +1/+0 for each Equipment attached to it.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)" },
+  "Kor Spiritdancer": { typeLine: "Creature — Kor Wizard", manaCost: "{1}{W}", power: "0", toughness: "2", oracleText: "This creature gets +2/+2 for each Aura attached to it.\nWhenever you cast an Aura spell, you may draw a card." },
+  "Blossoming Bogbeast": {
+    typeLine: "Creature — Beast",
+    manaCost: "{4}{G}",
+    power: "3",
+    toughness: "3",
+    oracleText: "Whenever this creature attacks, you gain 2 life. Then creatures you control gain trample and get +X/+X until end of turn, where X is the amount of life you gained this turn.",
+  },
+  "Kemba, Kha Regent": { typeLine: "Legendary Creature — Cat Cleric", manaCost: "{1}{W}{W}", power: "2", toughness: "4", oracleText: "At the beginning of your upkeep, create a 2/2 white Cat creature token for each Equipment attached to Kemba." },
+  "Licia, Sanguine Tribune": {
+    typeLine: "Legendary Creature — Vampire Soldier",
+    manaCost: "{5}{R}{W}{B}",
+    power: "4",
+    toughness: "4",
+    oracleText: "This spell costs {1} less to cast for each 1 life you gained this turn.\nFirst strike, lifelink\nPay 5 life: Put three +1/+1 counters on Licia. Activate only during your turn and only once each turn.",
+  },
+  "Inspired Fire": { typeLine: "Instant", manaCost: "{3}{R}", oracleText: "This spell costs {1} less to cast for each card you've drawn this turn.\nInspired Fire deals 4 damage to target creature." },
+  "Awakened Amalgam": { typeLine: "Artifact Creature — Golem", manaCost: "{4}", power: "*", toughness: "*", oracleText: "Awakened Amalgam's power and toughness are each equal to the number of differently named lands you control." },
+};
+
+const real = (name: string): CardData => {
+  const c = CARDS[name]!;
+  return fakeCard(name, { typeLine: c.typeLine, oracleText: c.oracleText, manaCost: c.manaCost, power: c.power, toughness: c.toughness });
+};
+
+describe("Décomptes partagés : lecture", () => {
+  for (const name of Object.keys(CARDS)) {
+    it(`${name} est gérée`, () => {
+      expect(cardSupport(real(name))).toMatchObject({ level: "full", unknown: [] });
+    });
+  }
+
+  it("vocabulaire", () => {
+    expect(parseCount("creature in your party")).toEqual({ kind: "party" });
+    expect(parseCount("experience counter you have")).toEqual({ kind: "playerCounters", counter: "experience", whose: "you" });
+    expect(parseCount("poison counter your opponents have")).toEqual({ kind: "playerCounters", counter: "poison", whose: "opponents" });
+    expect(parseCount("your devotion to black and red")).toEqual({ kind: "devotion", colors: ["B", "R"] });
+    expect(parseCount("Aura and Equipment attached to it")).toEqual({ kind: "attached", subtypes: ["Aura", "Equipment"] });
+    expect(parseCount("opponent who lost life this turn")).toEqual({ kind: "opponentsHurt", how: "lostLife" });
+  });
+});
+
+describe("Décomptes partagés : en jeu", () => {
+  function setup() {
+    let g = structuredClone(newTestGame(2, 7));
+    const put = (name: string, extra: Partial<CardData>) => {
+      const id = g.players.p1!.zones.hand[0]!;
+      const cardId = g.cards[id]!.cardId;
+      g.cardData[cardId] = { ...fakeCard(name, extra), id: cardId };
+      g = act(g, "p1", { type: "moveCard", cardId: id, to: "battlefield", force: true });
+      return id;
+    };
+    return { get g() { return g; }, set g(v) { g = v; }, put };
+  }
+
+  it("Kor Spiritdancer : +2/+2 par Aura attachée à elle", () => {
+    const s = setup();
+    const dancer = s.put("Kor Spiritdancer", { ...real("Kor Spiritdancer") });
+    const aura = s.put("Aura", { typeLine: "Enchantment — Aura", oracleText: "Enchant creature" });
+    s.g.cards[aura]!.attachedTo = dancer;
+    expect(creatureStats(s.g, s.g.cards[dancer]!)).toMatchObject({ power: 2, toughness: 4 });
+  });
+
+  it("Golem-Skin Gauntlets : compte les Équipements attachés à la créature équipée", () => {
+    const s = setup();
+    const bear = s.put("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2" });
+    const gauntlets = s.put("Golem-Skin Gauntlets", { ...real("Golem-Skin Gauntlets") });
+    const sword = s.put("Épée", { typeLine: "Artifact — Equipment", oracleText: "Equip {1}" });
+    s.g.cards[gauntlets]!.attachedTo = bear;
+    s.g.cards[sword]!.attachedTo = bear;
+    expect(creatureStats(s.g, s.g.cards[bear]!)).toMatchObject({ power: 4, toughness: 2 });
+  });
+});

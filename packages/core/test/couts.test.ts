@@ -175,7 +175,8 @@ describe("Réductions de coût et sorts gratuits", () => {
     expect(red("This spell costs {X} less to cast, where X is the total power of creatures you control.")).toMatchObject({ kind: "selfCost", x: { kind: "power", total: true } });
     // Ce qui n'est pas compris reste non géré.
     expect(red("Creature spells you cast with power 4 or greater cost {1} less to cast.")).toBeNull();
-    expect(red("This spell costs {1} less to cast for each creature in your party.")).toBeNull();
+    // Groupe (700.8) : désormais compté (décomptes partagés).
+    expect(red("This spell costs {1} less to cast for each creature in your party.")).toEqual({ kind: "selfCost", amount: 1, per: { kind: "party" } });
   });
 
   it("Blasphemous Act : {1} de moins par créature sur le champ de bataille", () => {
