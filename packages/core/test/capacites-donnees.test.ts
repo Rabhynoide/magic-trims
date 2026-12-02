@@ -146,7 +146,7 @@ describe("Capacités données entre guillemets : en jeu", () => {
     [g, aura] = put(g, "p1", real("Commanding Presence"));
     g = attach(g, aura, bear);
     expect(creatureStats(g, g.cards[bear]!)).toEqual({ power: 4, toughness: 4 });
-    expect(hasKeyword(g, g.cards[bear]!, "first strike")).toBe(true);
+    expect(hasKeyword(g, g.cards[bear]!, "First strike")).toBe(true);
     expect(grantedAbilityTexts(g, g.cards[bear]!)).toEqual(["Whenever ~ deals combat damage to a player, create a 1/1 white Human Soldier creature token."]);
   });
 });
