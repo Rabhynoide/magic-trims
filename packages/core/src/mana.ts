@@ -206,6 +206,19 @@ export function manaTapSourceFits(effect: ManaTapEffect, typeLine: string): bool
   return new RegExp(`\\b${effect.source}\\b`, "i").test(typeLine);
 }
 
+const CARD_TYPE_FR: Record<string, string> = { Artifact: "artefact", Creature: "créature", Enchantment: "enchantement", Land: "terrain", Planeswalker: "planeswalker", Instant: "éphémère", Sorcery: "rituel" };
+
+/**
+ * Libellé français de la restriction d'un mana, pour le journal et la réserve : ce que le mana permet vraiment de payer.
+ * Vibranium (« can't be spent to cast a nonartifact spell ») : « sorts d'artefact ou capacités ».
+ */
+export function manaRestrictionLabel(r: { subtype: string; abilities?: boolean; anyAbility?: boolean }): string {
+  const fr = CARD_TYPE_FR[r.subtype];
+  const kind = !r.subtype ? "du type choisi" : fr ? (/^[aeéiou]/.test(fr) ? `d'${fr}` : `de ${fr}`) : `de type ${r.subtype}`;
+  if (r.anyAbility) return `sorts ${kind} ou capacités`;
+  return r.abilities ? `sorts et capacités ${kind}` : `sorts ${kind}`;
+}
+
 /** « Spend this mana only to cast an Elemental spell or activate an ability of an Elemental. » */
 function manaRestriction(line: string): ManaRestriction | undefined {
   // « This mana can't be spent to cast a nonartifact spell » (jeton Vibranium) : les sorts d'artefact, et toute capacité.

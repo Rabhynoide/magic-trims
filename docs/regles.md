@@ -168,7 +168,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 |---|---|---|---|
 | 106 mana, types, réserve | R | `mana.ts` | |
 | 107.4 hybride, phyrexien | R | `parseManaCost`, `payFromPool` | {S} neige absent |
-| 605 capacités de mana sans pile ; 605.3 effet supplémentaire de la capacité (blessures d'Ancient Tomb et des terrains de douleur, PV payés des terrains de l'Horizon) appliqué à l'activation, aussi pendant le paiement d'un coût | R | `tapForMana`, `ManaOption` (`damage`, `life`) | mana de déclencheurs « Whenever ~ becomes tapped » (City of Brass) non géré ici | |
+| 605 capacités de mana sans pile ; 605.1a une capacité activée qui peut ajouter du mana, sans cible et hors loyauté, est une capacité de mana même avec un autre effet (Chromatic Sphere, Gemstone Mine, Ether ; les capacités de loyauté qui ajoutent du mana passent par la pile, à vitesse de rituel) ; 605.3 effet supplémentaire de la capacité (blessures d'Ancient Tomb, des terrains de douleur et des Talismans, PV payés des terrains de l'Horizon) appliqué à l'activation, aussi pendant le paiement d'un coût ; ces lignes-là ne sont plus proposées comme capacités à mettre sur la pile | R | `tapForMana`, `ManaOption` (`damage`, `life`), `ActivatedAbility.mana` (`activated.ts`), `manaRiderLine` (`triggers.ts`) | mana de déclencheurs « Whenever ~ becomes tapped » (City of Brass) non géré ici | |
 | 605 capacité de mana activée depuis la main (Elvish Spirit Guide : « Exile this card from your hand ») | R | `ActivationCost.fromHand`, `zone: "hand"` | | |
 | 118.3 / 119 payer des PV, ne pas pouvoir | R | `payLife` | |
 | 118.9 coût alternatif en PV sous condition (Snuff Out : « If you control a Swamp, you may pay 4 life ») | R | `SpellEffects.alternativeLife` / `alternativeIfControls`, `red.castSpell` | le coût en PV n'est demandé que si on a assez de PV (119.4) | |
@@ -258,7 +258,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 903.3 partenaires, arrière-plans | R | `validate.ts` (`Pairing`) | | |
 | 800.4 / 801 portée d'influence | A | | portée illimitée seulement (Commander standard) | |
 | 103.1 ordre du tour aléatoire | R | `setup.ts` | | |
-| 724 monarque | R | `setMonarch`, `Effect.ifDesignation` (« if you're the monarch, … instead », 608.2e), condition `designation` (`opponentMonarch`) | | |
+| 724 monarque ; 724.4 le monarque qui quitte la partie (au joueur actif, ou au suivant si c'est lui) ; 104.1 la partie finie, le titre ne passe plus | R | `setMonarch`, `leaveGame`, `Effect.ifDesignation` (« if you're the monarch, … instead », 608.2e), condition `designation` (`opponentMonarch`) | | |
 
 ## Mots-clés (702) : lus ou non (sondage du 2026-11-29)
 

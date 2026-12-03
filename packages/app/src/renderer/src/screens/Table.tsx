@@ -22,6 +22,7 @@ import {
   hasKeyword,
   stateFromView,
   permanentLabel,
+  manaRestrictionLabel,
   permanentMatches,
   priorityStopsOf,
   TURN_TIMER_WARNING_SECONDS,
@@ -149,7 +150,14 @@ function useCombatUi(view: GameView, isActive: boolean): CombatUi {
     else if (blockPlan[id]) props.combat = { kind: "blocking", label: `bloquera ${name(blockPlan[id])}` };
 
     const mine = card.controllerId === me || (mode === "attack" && sameSide(view, card.controllerId, me));
-    if (mode === "attack" && mine && !card.tapped) {
+    // Le moteur dit quelles créatures peuvent attaquer (mal d'invocation, défenseur, effets) : les autres ne sont pas sélectionnables.
+    if (mode === "attack" && mine && !card.tapped && !card.hidden && card.canAttack === false) {
+      props.onSelect = () =>
+        session.toast(
+          card.summoningSick ? `${cardName(view, card)} vient d'arriver : mal d'invocation, elle ne peut pas attaquer ce tour.` : `${cardName(view, card)} ne peut pas attaquer.`,
+          "info",
+        );
+    } else if (mode === "attack" && mine && !card.tapped) {
       props.selected = Boolean(attackPlan[id]);
       props.onSelect = () =>
         setAttackPlan((plan) => {
@@ -2109,7 +2117,7 @@ function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
       ))}
       {reserved.length > 0 && (
         <span className="mana-reserved" title="Mana réservé à certains sorts">
-          {reserved.map((r) => `{${r.mana}}`).join("")} ({[...new Set(reserved.map((r) => r.subtype))].join(", ")})
+          {reserved.map((r) => `{${r.mana}}`).join("")} ({[...new Set(reserved.map((r) => manaRestrictionLabel(r)))].join(", ")})
         </span>
       )}
     </span>

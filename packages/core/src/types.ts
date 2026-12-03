@@ -448,6 +448,8 @@ export interface CardInstance {
   /** Sower of Discord : les joueurs choisis en arrivant. */
   chosenPlayers?: PlayerId[];
   /** Opposition Agent : le joueur dont la recherche de ce sort ou de cette capacité est contrôlée. */
+  /** La résolution est déjà annoncée dans le journal (« … se résout »), avant un choix de carte fait pendant la résolution (608.2). */
+  resolveAnnounced?: boolean;
   searchedBy?: PlayerId;
   /** Sort ou capacité sur la pile qui commence par un regard : `done` une fois les cartes rangées. */
   /** `topOnly` / `mayShuffle` : Ponder (tout remettre au-dessus dans l'ordre voulu, puis mélanger si on veut). */

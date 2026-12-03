@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction } from "../src/reducer.js";
 import { manaOptionsDetailed } from "../src/mana.js";
+import { parsePermanentAbilities } from "../src/triggers.js";
 import type { GameAction } from "../src/actions.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -68,5 +69,56 @@ describe("Capacités de mana avec effet supplémentaire (605.3)", () => {
     [g, c] = put(g, "p1", horizon, "battlefield");
     g = act(g, "p1", { type: "tapForMana", cardId: c, choice: 0 });
     expect(g.players.p1!.life).toBe(38);
+  });
+});
+
+describe("Capacités de mana : sans la pile (605.1a, 605.3b)", () => {
+  // Oracle exact (Scryfall).
+  const realTomb = fakeCard("Ancient Tomb", { typeLine: "Land", oracleText: "{T}: Add {C}{C}. This land deals 2 damage to you.", manaCost: "" });
+  const talisman = fakeCard("Talisman of Conviction", { typeLine: "Artifact", oracleText: "{T}: Add {C}.\n{T}: Add {R} or {W}. This artifact deals 1 damage to you.", manaCost: "{2}" });
+  const sphere = fakeCard("Chromatic Sphere", {
+    typeLine: "Artifact",
+    oracleText: "{1}, {T}, Sacrifice this artifact: Add one mana of any color. Draw a card. (Activate only as an instant.)",
+    manaCost: "{1}",
+  });
+  const chandra = fakeCard("Chandra, Torch of Defiance", {
+    typeLine: "Legendary Planeswalker — Chandra",
+    manaCost: "{2}{R}{R}",
+    oracleText:
+      "+1: Exile the top card of your library. You may cast that card. If you don't, Chandra deals 2 damage to each opponent.\n+1: Add {R}{R}.\n−3: Chandra deals 4 damage to target creature.\n−7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\"",
+  });
+
+  it("Ancient Tomb et les Talismans n'ont pas de capacité activée à mettre sur la pile : on les engage pour du mana", () => {
+    expect(parsePermanentAbilities(realTomb.oracleText, realTomb.name, realTomb.typeLine).activated).toEqual([]);
+    expect(parsePermanentAbilities(talisman.oracleText, talisman.name, talisman.typeLine).activated).toEqual([]);
+    let g = act(newTestGame(2), "p1", { type: "nextStep", to: "main1" });
+    let id: string;
+    [g, id] = put(g, "p1", talisman, "battlefield");
+    g = act(g, "p1", { type: "tapForMana", cardId: id, choice: 2 });
+    expect(g.players.p1!.manaPool.W).toBe(1);
+    expect(g.players.p1!.life).toBe(39);
+    expect(g.stack).toEqual([]);
+  });
+
+  it("Chromatic Sphere : le mana et la pioche arrivent tout de suite, sans passer par la pile", () => {
+    const ability = parsePermanentAbilities(sphere.oracleText, sphere.name, sphere.typeLine).activated[0]!;
+    expect(ability.mana).toBe(true);
+    let g = act(newTestGame(2), "p1", { type: "nextStep", to: "main1" });
+    let id: string;
+    [g, id] = put(g, "p1", sphere, "battlefield");
+    g = structuredClone(g);
+    g.players.p1!.manaPool.C = 1;
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "activateAbility", cardId: id, index: 0, color: "U" });
+    expect(g.stack).toEqual([]);
+    expect(g.players.p1!.manaPool.U).toBe(1);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
+    expect(g.cards[id]!.zone).toBe("graveyard");
+  });
+
+  it("une capacité de loyauté qui ajoute du mana n'est pas une capacité de mana : pile et vitesse de rituel", () => {
+    const plus = parsePermanentAbilities(chandra.oracleText, chandra.name, chandra.typeLine).activated.find((a) => a.text === "+1: Add {R}{R}.")!;
+    expect(plus.mana).toBe(false);
+    expect(plus.sorcery).toBe(true);
   });
 });

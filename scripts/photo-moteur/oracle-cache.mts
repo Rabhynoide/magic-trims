@@ -9,13 +9,17 @@ export async function oracleCards(arg?: string): Promise<string> {
   mkdirSync(dir, { recursive: true });
   const local = readdirSync(dir).filter((f) => /^oracle-cards-\d+\.jsonl$/.test(f)).sort().at(-1);
   if (local && !process.env.ORACLE_REFRESH) return `${dir}/${local}`;
-  const meta = (await (await fetch("https://api.scryfall.com/bulk-data/oracle-cards")).json()) as { download_uri: string; updated_at: string };
+  // Scryfall demande un User-Agent et un Accept explicites ; le lien du fichier est `jsonl_download_uri` (JSON Lines, gzip), `download_uri` sur l'ancienne API.
+  const headers = { "User-Agent": "magic-trims-photo-moteur/1.0", Accept: "application/json" };
+  const meta = (await (await fetch("https://api.scryfall.com/bulk-data/oracle-cards", { headers })).json()) as { download_uri?: string; jsonl_download_uri?: string; updated_at: string };
+  const uri = meta.jsonl_download_uri ?? meta.download_uri;
+  if (!uri || !meta.updated_at) throw new Error(`Réponse inattendue de Scryfall : ${JSON.stringify(meta).slice(0, 200)}`);
   const stamp = meta.updated_at.replace(/\D/g, "").slice(0, 14);
   const file = `${dir}/oracle-cards-${stamp}.jsonl`;
   if (!existsSync(file)) {
     console.log("Téléchargement du bulk Oracle Cards", stamp);
-    const buf = Buffer.from(await (await fetch(meta.download_uri)).arrayBuffer());
-    writeFileSync(file, meta.download_uri.endsWith(".gz") ? gunzipSync(buf) : buf);
+    const buf = Buffer.from(await (await fetch(uri, { headers: { "User-Agent": headers["User-Agent"] } })).arrayBuffer());
+    writeFileSync(file, uri.endsWith(".gz") ? gunzipSync(buf) : buf);
   }
   return file;
 }

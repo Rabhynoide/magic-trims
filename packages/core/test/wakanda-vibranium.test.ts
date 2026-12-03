@@ -133,6 +133,8 @@ describe("Deck Wakanda Forever : jeton Vibranium", () => {
     g = act(g, "p1", { type: "tapForMana", cardId: vibraniums(g)[0]!.instanceId });
     expect(g.players.p1!.manaPool.C).toBe(0);
     expect(g.players.p1!.restrictedMana).toHaveLength(1);
+    // Le journal dit ce que le mana paie vraiment : sorts d'artefact, et toute capacité (pas seulement celles d'artefacts).
+    expect(g.log.some((l) => /pour \{C\} \(réservé : sorts d'artefact ou capacités\)\./.test(l.message))).toBe(true);
     expect(refuse(g, "p1", { type: "castSpell", cardId: bear })).toMatch(/mana/);
     // Un artefact à {2} : payé par les deux Vibranium.
     let ring: string;
