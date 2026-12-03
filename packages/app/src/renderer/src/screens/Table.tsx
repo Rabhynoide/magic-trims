@@ -22,6 +22,7 @@ import {
   hasKeyword,
   stateFromView,
   permanentLabel,
+  manaRestrictionLabel,
   permanentMatches,
   priorityStopsOf,
   TURN_TIMER_WARNING_SECONDS,
@@ -2116,7 +2117,7 @@ function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
       ))}
       {reserved.length > 0 && (
         <span className="mana-reserved" title="Mana réservé à certains sorts">
-          {reserved.map((r) => `{${r.mana}}`).join("")} ({[...new Set(reserved.map((r) => r.subtype))].join(", ")})
+          {reserved.map((r) => `{${r.mana}}`).join("")} ({[...new Set(reserved.map((r) => manaRestrictionLabel(r)))].join(", ")})
         </span>
       )}
     </span>
