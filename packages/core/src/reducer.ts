@@ -3347,7 +3347,8 @@ function resolveAbility(g: GameState, card: CardInstance): void {
     log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);
   } else {
     if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
-    log(g, null, `La capacité de ${ability.sourceName} se résout.`);
+    if (!card.resolveAnnounced) log(g, null, `La capacité de ${ability.sourceName} se résout.`);
+    delete card.resolveAnnounced;
     applySpellEffects(g, card, withModes(effects, card), targets, legal);
     if (effects.unknown.length > 0) log(g, null, `À appliquer à la main pour ${ability.sourceName} : « ${effects.unknown.join(" ")} »`);
     if (lateSurveilPending(g.cards[card.instanceId])) return;
@@ -3458,7 +3459,7 @@ function emitTargeted(g: GameState, instance: CardInstance): void {
   }
 }
 
-function targetName(g: GameState, t: Target): string {
+export function targetName(g: GameState, t: Target): string {
   if (t.kind === "player") return g.players[t.id]?.name ?? "?";
   const card = g.cards[t.id];
   return card ? cardName(g, card) : "?";
@@ -5295,6 +5296,11 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       continue;
     }
     card.cardChoice = { index, options, min, max: effect.type === "search" ? Math.min(effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1), options.length) : 1, label, ...(effect.type === "search" && effect.sameLandType ? { sameLandType: true } : {}), ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
+    // Le choix se fait pendant la résolution (608.2) : la résolution est annoncée d'abord, une seule fois.
+    if (!card.resolveAnnounced) {
+      log(g, null, card.ability ? `La capacité de ${card.ability.sourceName} se résout.` : `${cardName(g, card)} se résout.`);
+      card.resolveAnnounced = true;
+    }
     log(g, null, `${chooser.name} choisit une carte pour ${cardName(g, card)}.`);
     return true;
   }
@@ -5688,7 +5694,8 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       return;
     }
     if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
-    log(g, null, `${name} se résout.`);
+    if (!card.resolveAnnounced) log(g, null, `${name} se résout.`);
+    delete card.resolveAnnounced;
     applySpellEffects(g, card, withModes(effects, card), targets, legal);
     if (effects.unknown.length > 0) {
       log(g, null, `À appliquer à la main pour ${name} : « ${effects.unknown.join(" ")} »`);
@@ -6631,7 +6638,9 @@ function assertSorceryTiming(g: GameState, actor: PlayerState, what: string): vo
   if (!isActivePlayer(g, actor.id)) throw new ActionError(`Tu ne peux ${what} que pendant ton tour.`);
   assertNoResponseWindow(g);
   if (g.turn.step !== "main1" && g.turn.step !== "main2") {
-    throw new ActionError(`Tu ne peux ${what} que pendant une phase principale.`);
+    // Entretien ou pioche de son propre tour : le joueur a souvent juste oublié de passer à la phase principale.
+    const early = g.turn.step === "untap" || g.turn.step === "upkeep" || g.turn.step === "draw";
+    throw new ActionError(`Tu ne peux ${what} que pendant une phase principale${early ? " : passe d'abord à la phase principale (étape suivante)" : ""}.`);
   }
   if (g.stack.length > 0) throw new ActionError(`Tu ne peux ${what} que quand la pile est vide.`);
 }
@@ -7387,12 +7396,18 @@ function offerRebound(g: GameState): void {
 export function leaveGame(g: GameState, leaving: PlayerState[]): void {
   for (const p of leaving) p.hasConceded = true;
   // Dernière équipe en lice : la victoire est dite dans le journal (le joueur n'a pas à la deviner).
-  if (evaluateOutcomeOver(g)) {
+  const over = evaluateOutcomeOver(g);
+  if (over) {
     const alive = g.turnOrder.filter((id) => !g.players[id]!.hasConceded).map((id) => g.players[id]!);
     if (alive.length > 0) log(g, null, `${names(alive)} ${alive.length > 1 ? "gagnent" : "gagne"} la partie.`);
   }
   // Le monarque quitte la partie : le joueur actif le devient, ou le suivant dans l'ordre du tour si c'est lui qui part (règle 724.4).
   // L'initiative quitte la partie avec son joueur : le joueur actif la prend, ou le suivant (725.4).
+  // La partie est finie (104.1) : plus rien ne passe d'un joueur à l'autre (sinon « X devient le monarque » suit l'annonce de la victoire).
+  if (over) {
+    if (g.initiative && leaving.some((p) => p.id === g.initiative)) delete g.initiative;
+    if (g.monarch && leaving.some((p) => p.id === g.monarch)) delete g.monarch;
+  }
   if (g.initiative && leaving.some((p) => p.id === g.initiative)) {
     const from = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
     const next = [...g.turnOrder.slice(from), ...g.turnOrder.slice(0, from)].map((id) => g.players[id]!).find((p) => !p.hasConceded);
@@ -8573,7 +8588,8 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
     // Miracle (702.94a) : la première carte piochée du tour peut être révélée (choix caché du joueur, action « revealMiracle »).
     if (before === 0 && g.settings.enforceRules && miracleCost(g.cardData[g.cards[drawnId]!.cardId])) player.miracleOffer = { cardId: drawnId, turn: g.turn.number };
   }
-  if (drawn > 0 || empty || count === 0) log(g, player.id, `${player.name} pioche ${plural(drawn, "carte")}.`);
+  // « pioche X cartes » avec X = 0 (Zedruu sans permanent donné) : « ne pioche aucune carte » plutôt que « pioche 0 carte ».
+  if (drawn > 0 || empty || count === 0) log(g, player.id, drawn === 0 ? `${player.name} ne pioche aucune carte.` : `${player.name} pioche ${plural(drawn, "carte")}.`);
   if (empty) {
     player.drewFromEmpty = true;
     log(g, player.id, `${player.name} tente de piocher dans une bibliothèque vide.`);

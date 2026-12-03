@@ -2,7 +2,7 @@ import { creatureStats } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
-import { COMBAT_STEPS, addCounters, assignAbilityTargets, cardName, changeLife, currentTypeLine, emit, emitEnters, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import { COMBAT_STEPS, addCounters, assignAbilityTargets, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -171,7 +171,17 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         break;
       }
       g.stack.push(reflex.instanceId);
-      log(g, null, `Capacité réflexe de ${sourceName} (${caster.name} choisit ses cibles).`);
+      // Une seule cible possible : le moteur la prend, et le journal la nomme (sinon on ne sait pas qui reçoit l'effet).
+      const chosen = reflex.targets ?? [];
+      log(
+        g,
+        null,
+        reflex.ability.needsTargets
+          ? `Capacité réflexe de ${sourceName} (${caster.name} choisit ses cibles).`
+          : chosen.length > 0
+            ? `Capacité réflexe de ${sourceName} : ${caster.name} vise ${chosen.map((t) => targetName(g, t)).join(", ")} (seule cible possible).`
+            : `Capacité réflexe de ${sourceName}.`,
+      );
       break;
     }
     case "forceBlock": {

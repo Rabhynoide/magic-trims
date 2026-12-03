@@ -11,6 +11,7 @@
  */
 import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
+import { manaOptionsDetailed } from "./mana.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
 import { cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
@@ -1406,6 +1407,22 @@ export { keywordReminderLines };
 /** Vrai pendant la relecture d'une ligne telle quelle (synonymes de ligne : voir effects-synonyms.ts). */
 let noLineRewrite = false;
 /** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
+/**
+ * « {T}: Add X. ~ deals N damage to you. » (Ancient Tomb, terrains de douleur), « {T}, Pay N life: Add X. », « You lose N life. » :
+ * une capacité de mana dont l'effet en plus est appliqué par « engager pour du mana » (`manaOptionsDetailed`, 605.3).
+ */
+function manaRiderLine(tilde: string): boolean {
+  const m = /^\{T\}(?:, Pay \d+ life)?: Add ([^.]+)\.(.*)$/.exec(tilde.trim());
+  if (!m) return false;
+  const rest = m[2]!
+    .replace(/\s*(?:~|This (?:land|artifact|creature)) deals \d+ damage to you\./gi, "")
+    .replace(/\s*You lose \d+ life\./gi, "")
+    .trim();
+  // Sans effet en plus, la lecture ordinaire suit (elle sait déjà écarter les capacités de mana simples).
+  if (rest !== "" || m[2]!.trim() === "") return false;
+  return manaOptionsDetailed("", m[0]).length > 0;
+}
+
 export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
   const key = `${cardName}\u0000${typeLine}\u0000${oracleText}`;
   const cached = cache.get(key);
@@ -1858,7 +1875,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     const activated = parseActivatedLine(tilde, planeswalker);
     if (activated) {
       // Les capacités de mana « {T}: Add … » sans autre coût passent par « engager pour du mana ».
-      if (activated.mana && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.effects.effects.some((e) => e.type === "manaPer")) {
+      // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
+      // terrains de douleur), aussi : c'est une capacité de mana (605.1a), sans la pile (605.3b), même si la phrase « Add {B} or {R} » n'est pas lue ici.
+      if (manaRiderLine(tilde)) continue;
+      if (activated.mana && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.effects.effects.some((e) => e.type === "manaPer")) {
         continue;
       }
       result.activated.push({ ...activated, text: line });

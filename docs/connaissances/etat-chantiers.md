@@ -1,10 +1,12 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-02, après la PR « unless … pay (lot 1) ». **16 652 cartes Commander « full » sur 32 634** (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
+Dernière mise à jour : 2026-12-02, après la PR « unless … pay (lot 1) ». **16 653 cartes Commander « full » sur 32 643** (bulk du 2026-12-02) (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
 
 ## Reprise : où en est-on (2026-12-02)
 - **File Sonnet des familles terminée** (PR 316 à 329) : blessures, jetons, ne se dégage pas, marqueurs, restrictions de combat, sacrifice imposé, flash, monarque / goad, « unless … pay ». Total **16 652 Commander full** (PR 329).
 - **Interface / correctifs hors moteur** : menus déroulants à la place des saisies libres (PR 322), badges et liste d'effets temporaires sur les cartes (PR 324, `card-effects.ts` ; **jamais vérifiée à l'écran** : seul le user lance l'appli, sous Windows), journal de partie corrigé (PR 325 : fausse « réduction », ordre des lignes, « Tour 1 », origine zone de commandement), Scryfall : file de requêtes, attente après un 429, localisations en série (PR 326).
+- **Analyse d'une partie réelle** (journal du 2026-12-02, Zedruu / Captain America / T'Challa, 36 tours) : moteur conforme sauf les capacités de mana avec effet en plus (Ancient Tomb activée depuis le menu passait par la pile) ; corrigé avec 605.1a (`ActivatedAbility.mana` : peut ajouter du mana, sans cible, hors loyauté) et `manaRiderLine` (`triggers.ts`) ; plus des défauts de journal et d'interface (choix pendant la résolution, pioche de 0, Wrong Turn sans effet, cible unique d'une capacité réflexe, monarque après la victoire, attaquants impossibles grisés via `VisibleCardView.canAttack`). Une partie exportée (`journal-partie-*.json`) contient `actions` (refus compris : même `version` que l'action suivante), `log`, `oracle`, `timeline`.
+- **Mesure** : Scryfall n'est joignable que dans l'environnement cloud « magic-trims » (hôtes `api.scryfall.com`, `data.scryfall.io`) ; Node : `NODE_USE_ENV_PROXY=1` si `fetch` échoue ; le cache tombe dans `/tmp/oracle-cache/` quand `/mnt/project-files/donnees/` est absent ; `oracle-cache.mts` lit `jsonl_download_uri` (nouvelle API).
 - **Aucune PR ouverte** à cette date. Le second Claude (decks) n'a plus de tokens : les fils fusionnent eux-mêmes.
 
 ### File de travail suivante (proposée, par rendement décroissant)

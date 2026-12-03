@@ -251,11 +251,19 @@ describe("Monarque (deck Wakanda Forever)", () => {
   });
 
   it("le monarque qui quitte la partie passe le titre au joueur actif", () => {
-    let g = act(newTestGame(3), "p1", { type: "setMonarch", playerId: "p2" });
+    // À quatre : la partie continue après les deux départs.
+    let g = act(newTestGame(4), "p1", { type: "setMonarch", playerId: "p2" });
     g = act(g, "p2", { type: "concede" });
     expect(g.monarch).toBe("p1");
     // Le joueur actif part : le suivant dans l'ordre du tour.
     g = act(g, "p1", { type: "concede" });
     expect(g.monarch).toBe("p3");
+  });
+
+  it("la partie finie, le titre ne passe plus au gagnant (104.1) : rien après l'annonce de la victoire", () => {
+    let g = act(newTestGame(2), "p1", { type: "setMonarch", playerId: "p2" });
+    g = act(g, "p2", { type: "concede" });
+    expect(g.monarch).toBeUndefined();
+    expect(g.log.at(-1)!.message).not.toMatch(/monarque/);
   });
 });

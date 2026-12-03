@@ -2,9 +2,9 @@ import { characteristics, withLayerScope } from "./layers.js";
 import { cardEffects, type CardEffectInfo } from "./card-effects.js";
 
 export { withLayerScope };
-import { creatureStats } from "./combat.js";
+import { canAttack, creatureStats, isCreature } from "./combat.js";
 import { cardTypeLine, morphInfo, noLoseAtZeroLife } from "./statics.js";
-import { evaluateOutcome, type Outcome } from "./modes.js";
+import { areTeammates, evaluateOutcome, type Outcome } from "./modes.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { canSee, handSizeDiscards } from "./reducer.js";
 import {
@@ -27,6 +27,8 @@ export interface VisibleCardView extends CardInstance {
   /** Effets qui modifient ce permanent en ce moment (temporaires ou conférés), avec source et durée. */
   effects?: CardEffectInfo[];
   layered?: { noPrinted: boolean; abilities: string[]; textBox?: string[]; name?: string; typeLine?: string };
+  /** Pendant la déclaration des attaquants : la créature du joueur actif peut-elle attaquer (mal d'invocation, défenseur, effets) ? */
+  canAttack?: boolean;
 }
 
 /** Une carte dont le joueur ne connaît pas l'identité. */
@@ -141,6 +143,10 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       }
       const effects = cardEffects(g, card);
       if (effects.length > 0) view.effects = effects;
+      // L'interface ne propose comme attaquants que les créatures qui le peuvent (information publique : mal d'invocation, défenseur…).
+      if (g.turn.step === "declareAttackers" && card.zone === "battlefield" && isCreature(g, card) && (card.controllerId === g.turn.activePlayerId || areTeammates(g, card.controllerId, g.turn.activePlayerId))) {
+        view.canAttack = canAttack(g, card);
+      }
       return view;
     }
     const hidden: HiddenCardView = {

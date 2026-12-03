@@ -362,6 +362,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (!c || !p || c.zone !== "battlefield") break;
       // « … you control » : le permanent doit toujours être à toi.
       if (effect.permanent === "self" ? c.controllerId !== caster.id : false) break;
+      // Wrong Turn sur une créature que l'adversaire visé contrôle déjà : l'effet de contrôle existe (couche 2) mais rien ne change ; le journal le dit.
+      if (c.controllerId === p.id) log(g, null, `${p.name} contrôle déjà ${cardName(g, c)} : rien ne change.`);
       giveControl(g, c, p.id);
       break;
     }
