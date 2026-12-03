@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-02, après la PR « unless … pay (lot 1) ». **16 653 cartes Commander « full » sur 32 643** (bulk du 2026-12-02) (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
+Dernière mise à jour : 2026-12-03, après la PR « prévention : source de ton choix ». **16 686 cartes Commander « full » sur 32 643** (bulk du 2026-12-02) (mesure `scripts/photo-moteur/`). Historique chiffré PR par PR : `CHANGELOG.md`. Chaque famille ci-dessous = une issue `effet:<slug>` ; une longue traîne (2 à 5 cartes par motif) signifie qu'il vaut mieux s'arrêter, sauf motif groupé.
 
 ## Reprise : où en est-on (2026-12-02)
 - **File Sonnet des familles terminée** (PR 316 à 329) : blessures, jetons, ne se dégage pas, marqueurs, restrictions de combat, sacrifice imposé, flash, monarque / goad, « unless … pay ». Total **16 652 Commander full** (PR 329).
@@ -17,7 +17,8 @@ Dernière mise à jour : 2026-12-02, après la PR « unless … pay (lot 1) ». 
 5. **« assigns combat damage equal to its toughness »** (21) et **« as though it weren't blocked »** (15).
 6. **« You may choose not to untap »** (~41, choix du joueur) et exert (~11).
 7. Vérifier à l'écran (par le user) les badges d'effets temporaires (PR 324) et les menus (PR 322) ; corriger ce qui cloche.
-**Hors file (Opus, avec le user)** : remplacement / prévention, animer / couches, portes / Rooms. Avant de choisir, relire les « Restes » de chaque famille ci-dessous (une longue traîne signifie qu'il vaut mieux passer à autre chose) et mesurer (`CLAUDE.md`).
+**Chantier prévention (Opus, 2026-12-03)** : lot 1 « source of your choice » / « the next time » fait (+33). Restes mesurés (cartes où la seule phrase non lue parle de prévention : 219 au départ, longue traîne) : suites « prevented this way » (~31 : « You gain life equal to the damage prevented this way », « For each 1 damage prevented this way, put a +1/+1 counter », « ~ deals that much damage to any target », 615.5) = **lot 2 proposé** ; « Damage can't be prevented [this turn] » / « The damage can't be prevented » (~14, 615.12) = **lot 3** ; puis « of the color of your choice » (Avacyn), « of the chosen color », « prevent half / all but 1 », répartition (Embolden).
+**Hors file (Opus, avec le user)** : remplacement / prévention (suite ci-dessus), animer / couches, portes / Rooms. Avant de choisir, relire les « Restes » de chaque famille ci-dessous (une longue traîne signifie qu'il vaut mieux passer à autre chose) et mesurer (`CLAUDE.md`).
 
 ## Jalons du parseur
 - Pipeline et règle de mesure : `CLAUDE.md`. Objectif long terme : grammaire sujet / verbe / objet / quantité / durée.

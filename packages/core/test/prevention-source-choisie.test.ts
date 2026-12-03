@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import type { GameAction } from "../src/actions.js";
+import { cardSupport } from "../src/effects.js";
+import { applyAction } from "../src/reducer.js";
+import type { ManaType } from "../src/mana.js";
+import type { CardData, GameState } from "../src/types.js";
+import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+
+// 609.7 / 615.8 / 615.9 : préventions qui visent « une source de ton choix », et « la prochaine fois » qu'une source infligerait des blessures.
+
+function act(g: GameState, actorId: string, action: GameAction): GameState {
+  const r = applyAction(g, { actorId, action });
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+}
+function refuse(g: GameState, actorId: string, action: GameAction): string {
+  const r = applyAction(g, { actorId, action });
+  if (r.ok) throw new Error("action acceptée");
+  return r.error;
+}
+function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+  g = structuredClone(g);
+  const id = g.players[playerId]!.zones.hand[n]!;
+  const cardId = g.cards[id]!.cardId;
+  g.cardData[cardId] = { ...card, id: cardId };
+  return [g, id];
+}
+function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+  let id: string;
+  [g, id] = inHand(g, playerId, card, n);
+  g = act(g, playerId, { type: "moveCard", cardId: id, to: "battlefield", force: true });
+  delete g.cards[id]!.summoningSick;
+  return [g, id];
+}
+function mana(g: GameState, playerId: string, pool: string): GameState {
+  for (const m of pool.match(/[WUBRGC]/g) ?? []) g = act(g, playerId, { type: "adjustMana", mana: m as ManaType, delta: 1 });
+  return g;
+}
+/** Résout la pile jusqu'à un choix de carte en attente (renvoyé) ou une pile vide. */
+function resolveUntilChoice(g: GameState): [GameState, string | undefined] {
+  for (let i = 0; i < 50 && g.priority && g.stack.length > 0; i++) {
+    const pending = g.stack.find((id) => g.cards[id]!.cardChoice);
+    if (pending) return [g, pending];
+    g = act(g, g.priority.playerId, { type: "passPriority" });
+  }
+  return [g, g.stack.find((id) => g.cards[id]!.cardChoice)];
+}
+function resolveAll(g: GameState): GameState {
+  for (let i = 0; i < 50 && g.priority && g.stack.length > 0; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+  return g;
+}
+const creature = (name: string, colors: string[], power = "2") => fakeCard(name, { typeLine: "Creature — Bear", power, toughness: "2", colors });
+const oracle = (name: string, typeLine: string, manaCost: string, oracleText: string) => fakeCard(name, { typeLine, manaCost, oracleText, colors: ["W"], manaValue: 1 });
+const CIRCLE = oracle("Circle of Protection: Red", "Enchantment", "{1}{W}", "{1}: The next time a red source of your choice would deal damage to you this turn, prevent that damage.");
+const PAY_NO_HEED = oracle("Pay No Heed", "Instant", "{W}", "Prevent all damage a source of your choice would deal this turn.");
+const HEALING_GRACE = oracle("Healing Grace", "Instant", "{W}", "Prevent the next 3 damage that would be dealt to any target this turn by a source of your choice. You gain 3 life.");
+const AWE_STRIKE = oracle("Awe Strike", "Instant", "{W}", "The next time target creature would deal damage this turn, prevent that damage. You gain life equal to the damage prevented this way.");
+
+function attack(g: GameState, attackers: string[]): GameState {
+  g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+  return act(g, "p1", { type: "declareAttackers", attackers: attackers.map((cardId) => ({ cardId, defender: "p2" })) });
+}
+const toDamage = (g: GameState) => act(g, "p1", { type: "nextStep", to: "combatDamage" });
+
+describe("Prévention : une source de ton choix (609.7) et la prochaine fois (615.8)", () => {
+  it("les cartes sont entièrement gérées", () => {
+    for (const c of [CIRCLE, PAY_NO_HEED, HEALING_GRACE]) expect(cardSupport(c), c.name).toMatchObject({ level: "full", unknown: [] });
+  });
+
+  it("Circle of Protection: Red : seule une source rouge peut être choisie, et seule sa prochaine blessure est prévenue", () => {
+    let g = newTestGame(2);
+    let red: string, green: string, circle: string;
+    [g, red] = put(g, "p1", creature("Ours rouge", ["R"]));
+    [g, green] = put(g, "p1", creature("Ours vert", ["G"], "3"), 1);
+    [g, circle] = put(g, "p2", CIRCLE);
+    g = attack(g, [red, green]);
+    g = mana(g, "p2", "C");
+    g = act(g, "p2", { type: "activateAbility", cardId: circle, index: 0 });
+    let pending: string | undefined;
+    [g, pending] = resolveUntilChoice(g);
+    expect(pending).toBeDefined();
+    expect(g.cards[pending!]!.cardChoice!.options).toContain(red);
+    expect(g.cards[pending!]!.cardChoice!.options).not.toContain(green);
+    expect(refuse(g, "p2", { type: "chooseCards", cardId: pending!, cardIds: [green] })).toBeTruthy();
+    g = act(g, "p2", { type: "chooseCards", cardId: pending!, cardIds: [red] });
+    g = resolveAll(g);
+    g = toDamage(g);
+    // L'ours rouge est prévenu, l'ours vert inflige ses 3 blessures.
+    expect(g.players.p2!.life).toBe(37);
+    expect(g.damagePreventions?.[0]).toMatchObject({ once: true, used: true });
+  });
+
+  it("Pay No Heed : toutes les blessures de la source choisie sont prévenues jusqu'à la fin du tour", () => {
+    let g = newTestGame(2);
+    let bear: string, heed: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "4"));
+    [g, heed] = inHand(g, "p2", PAY_NO_HEED);
+    g = attack(g, [bear]);
+    g = mana(g, "p2", "W");
+    g = act(g, "p2", { type: "castSpell", cardId: heed });
+    let pending: string | undefined;
+    [g, pending] = resolveUntilChoice(g);
+    g = act(g, "p2", { type: "chooseCards", cardId: pending!, cardIds: [bear] });
+    g = resolveAll(g);
+    g = toDamage(g);
+    expect(g.players.p2!.life).toBe(40);
+    expect(g.log.map((l) => l.message).join("\n")).toMatch(/Pay No Heed : chaque fois que Ours infligerait des blessures ce tour, elles sont prévenues/);
+    g = endTurn(g, "p1");
+    expect(g.damagePreventions).toBeUndefined();
+  });
+
+  it("Healing Grace : seules 3 blessures de la source choisie sont prévenues pour la cible", () => {
+    let g = newTestGame(2);
+    let bear: string, grace: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "5"));
+    [g, grace] = inHand(g, "p2", HEALING_GRACE);
+    g = attack(g, [bear]);
+    g = mana(g, "p2", "W");
+    g = act(g, "p2", { type: "castSpell", cardId: grace, targets: [{ kind: "player", id: "p2" }] });
+    let pending: string | undefined;
+    [g, pending] = resolveUntilChoice(g);
+    g = act(g, "p2", { type: "chooseCards", cardId: pending!, cardIds: [bear] });
+    g = resolveAll(g);
+    g = toDamage(g);
+    // 40 + 3 PV gagnés - (5 - 3) blessures.
+    expect(g.players.p2!.life).toBe(41);
+  });
+
+  it("Awe Strike : la prochaine blessure de la créature ciblée est prévenue (lecture de la prévention, la suite reste à faire)", () => {
+    let g = newTestGame(2);
+    let bear: string, strike: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "3"));
+    [g, strike] = inHand(g, "p2", AWE_STRIKE);
+    g = attack(g, [bear]);
+    g = mana(g, "p2", "W");
+    g = act(g, "p2", { type: "castSpell", cardId: strike, targets: [{ kind: "card", id: bear }] });
+    g = resolveAll(g);
+    g = toDamage(g);
+    expect(g.players.p2!.life).toBe(40);
+    expect(g.damagePreventions?.[0]).toMatchObject({ once: true, used: true });
+  });
+
+  it("sans source possible, rien n'est demandé ni prévenu", () => {
+    let g = newTestGame(2);
+    let circle: string;
+    [g, circle] = put(g, "p2", CIRCLE);
+    g = mana(g, "p2", "C");
+    g = act(g, "p2", { type: "activateAbility", cardId: circle, index: 0 });
+    g = resolveAll(g);
+    expect(g.log.map((l) => l.message).join("\n")).toMatch(/aucune source choisie/);
+    expect(g.damagePreventions ?? []).toHaveLength(0);
+  });
+});

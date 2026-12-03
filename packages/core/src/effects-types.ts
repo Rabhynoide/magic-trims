@@ -515,8 +515,9 @@ type EffectBase =
    * Prévention jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn », « Prevent the next 1 damage that would be dealt to any target this turn »
    * (Barrenton Medic), « Prevent all damage that would be dealt to creatures you control this turn », « … by nongreen creatures », « … to and dealt by target creature ».
    * `to` : les destinataires (une seule clause suffit) ; `by` : la source. `next` : les N prochaines blessures seulement. `both` : « to and dealt by » (deux préventions).
+   * `once` (615.8) : « The next time a source of your choice would deal damage to you this turn, prevent that damage » (Circle of Protection: Red) : seulement la prochaine fois.
    */
-  | { type: "preventDamage"; combat?: boolean; noncombat?: boolean; next?: number; both?: boolean; to?: PreventTo; by?: PreventBy }
+  | { type: "preventDamage"; combat?: boolean; noncombat?: boolean; next?: number; both?: boolean; once?: boolean; to?: PreventTo; by?: PreventBy }
   /**
    * Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
    * « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
@@ -1150,9 +1151,16 @@ export interface PreventTo {
   self?: boolean;
   target?: number;
 }
+/** Les propriétés d'une source choisie (609.7b, 615.9 : revérifiées au moment des blessures) : une de ces couleurs, un de ces types. */
+export interface ChosenSource {
+  colors?: string[];
+  types?: string[];
+}
 /** La source des blessures prévenues : certaines créatures (sauf un sous-type, adverses, filtre), la source elle-même ou la cible numéro `target`. */
 export interface PreventBy {
   creatures?: { notType?: string; opponents?: boolean; filter?: PermanentFilter };
+  /** 609.7 : « a [red] source of your choice », « an artifact source of your choice », « a creature of your choice » : choisie à la résolution parmi les objets qui ont ces propriétés. */
+  chosen?: ChosenSource;
   self?: boolean;
   target?: number;
 }
