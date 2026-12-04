@@ -8335,6 +8335,7 @@ function enterStep(g: GameState, step: TurnStep): void {
         if (card.animated && !card.animated.forever) delete card.animated;
       }
       delete g.damagePreventions;
+      delete g.damageUnpreventableTurn;
       delete g.damageRedirects;
       // Fin des effets « jusqu'à la fin du tour » (514.2), contrôle compris (Dihada −11) : le contrôleur est recalculé.
       endTurnEffects(g);

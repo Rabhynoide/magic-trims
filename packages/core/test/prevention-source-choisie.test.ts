@@ -254,3 +254,79 @@ describe("Prévention : la suite « prevented this way » (615.5)", () => {
     }
   });
 });
+
+const red = (name: string, typeLine: string, manaCost: string, oracleText: string, extra: Partial<CardData> = {}) => fakeCard(name, { typeLine, manaCost, oracleText, colors: ["R"], manaValue: 2, ...extra });
+const FLARING_PAIN = red("Flaring Pain", "Instant", "{1}{R}", "Damage can't be prevented this turn.\nFlashback {R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)");
+const COMBUST = red("Combust", "Instant", "{1}{R}", "This spell can't be countered.\nCombust deals 5 damage to target white or blue creature. The damage can't be prevented.");
+const EXCRUCIATOR = red("Excruciator", "Creature — Avatar", "{6}{R}{R}", "Damage that would be dealt by this creature can't be prevented.", { power: "7", toughness: "7", manaValue: 8 });
+const WILD_SLASH = red("Wild Slash", "Instant", "{R}", "Ferocious — If you control a creature with power 4 or greater, damage can't be prevented this turn.\nWild Slash deals 2 damage to any target.", { manaValue: 1 });
+const DARKNESS = fakeCard("Darkness", { typeLine: "Instant", manaCost: "{B}", manaValue: 1, colors: ["B"], oracleText: "Prevent all combat damage that would be dealt this turn." });
+const SHIELDED = fakeCard("Gardien blanc", { typeLine: "Creature — Spirit", power: "2", toughness: "2", colors: ["W"], oracleText: "Prevent all damage that would be dealt to this creature." });
+
+describe("Blessures qui ne peuvent pas être prévenues (615.12)", () => {
+  it("les cartes sont entièrement gérées", () => {
+    for (const c of [FLARING_PAIN, COMBUST, EXCRUCIATOR, WILD_SLASH]) expect(cardSupport(c), c.name).toMatchObject({ level: "full", unknown: [] });
+  });
+
+  it("Flaring Pain : Pay No Heed ne prévient plus rien ce tour, et l'effet cesse au nettoyage", () => {
+    let g = newTestGame(2);
+    let bear: string, pain: string, heed: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "3"));
+    [g, pain] = inHand(g, "p1", FLARING_PAIN, 1);
+    [g, heed] = inHand(g, "p2", PAY_NO_HEED);
+    g = mana(g, "p1", "RC");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: pain }));
+    expect(g.damageUnpreventableTurn).toBe(true);
+    g = attack(g, [bear]);
+    g = mana(g, "p2", "W");
+    g = castAndChoose(g, heed, {}, bear);
+    expect(g.players.p2!.life).toBe(37);
+    g = endTurn(g, "p1");
+    expect(g.damageUnpreventableTurn).toBeUndefined();
+  });
+
+  it("Combust : ses blessures passent à travers une prévention de la créature", () => {
+    let g = newTestGame(2);
+    let guard: string, combust: string;
+    [g, guard] = put(g, "p2", SHIELDED);
+    [g, combust] = inHand(g, "p1", COMBUST);
+    g = mana(g, "p1", "RC");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: combust, targets: [{ kind: "card", id: guard }] }));
+    expect(g.cards[guard]!.zone).toBe("graveyard");
+  });
+
+  it("sans « can't be prevented », la même prévention protège la créature (témoin)", () => {
+    let g = newTestGame(2);
+    let guard: string, bolt: string;
+    [g, guard] = put(g, "p2", SHIELDED);
+    [g, bolt] = inHand(g, "p1", red("Éclair", "Instant", "{R}", "Éclair deals 5 damage to target creature.", { manaValue: 1 }));
+    g = mana(g, "p1", "R");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: bolt, targets: [{ kind: "card", id: guard }] }));
+    expect(g.cards[guard]!.zone).toBe("battlefield");
+  });
+
+  it("Excruciator : ses blessures de combat ne sont pas prévenues par Darkness, celles d'une autre créature si", () => {
+    let g = newTestGame(2);
+    let exc: string, bear: string, dark: string;
+    [g, exc] = put(g, "p1", EXCRUCIATOR);
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "2"), 1);
+    [g, dark] = inHand(g, "p2", DARKNESS);
+    g = attack(g, [exc, bear]);
+    g = mana(g, "p2", "B");
+    g = castAndChoose(g, dark, {});
+    expect(g.players.p2!.life).toBe(33);
+  });
+
+  it("Wild Slash : la condition Ferocious est lue (sans créature de force 4, la prévention fonctionne)", () => {
+    for (const [power, unpreventable] of [["4", true], ["2", undefined]] as const) {
+      let g = newTestGame(2);
+      let slash: string;
+      [g] = put(g, "p1", creature("Ours", ["G"], power));
+      [g, slash] = inHand(g, "p1", WILD_SLASH, 1);
+      g = mana(g, "p1", "R");
+      g = resolveAll(act(g, "p1", { type: "castSpell", cardId: slash, targets: [{ kind: "player", id: "p2" }] }));
+      expect(g.damageUnpreventableTurn, power).toBe(unpreventable);
+      expect(g.players.p2!.life).toBe(38);
+    }
+  });
+});

@@ -295,6 +295,8 @@ export type StaticAbility =
   | { kind: "preventDamageAttached"; to?: boolean; by?: boolean; combat?: boolean }
   /** Questing Beast : « Combat damage that would be dealt by creatures you control can't be prevented. » (615.12) */
   | { kind: "combatDamageUnpreventable" }
+  /** 615.12 Excruciator : « Damage that would be dealt by this creature can't be prevented. » */
+  | { kind: "selfDamageUnpreventable" }
   /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
   | { kind: "spellDamageBonus"; amount: number }
   /** Artist's Talent : blessures non liées au combat infligées par une source que tu contrôles à un adversaire ou à son permanent, plus N. */
@@ -1278,6 +1280,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     }
   }
   if (/^combat damage that would be dealt by creatures you control can't be prevented$/i.test(l)) return { kind: "combatDamageUnpreventable" };
+  if (/^damage that would be dealt by (?:~|this creature) can't be prevented$/i.test(l)) return { kind: "selfDamageUnpreventable" };
   if ((m = /^if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus (\d+) to that permanent or player instead$/i.exec(l))) {
     return { kind: "spellDamageBonus", amount: parseInt(m[1]!, 10) };
   }
@@ -2927,6 +2930,8 @@ export interface DamageSource {
   colors?: string[];
   /** Le permanent source (ou le sort), pour les déclencheurs « deals damage ». */
   sourceId?: string;
+  /** 615.12 : « The damage can't be prevented » (Combust, Pinpoint Avalanche). */
+  unpreventable?: boolean;
 }
 
 /** Les blessures viennent-elles d'une créature (permanent ou capacité d'une créature) ? */
@@ -2991,7 +2996,13 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   if (amount <= 0) return 0;
   // Questing Beast : les blessures de combat des créatures de ce joueur ne peuvent pas être prévenues (615.12 : les effets de
   // prévention s'appliquent quand même, sans rien prévenir, et leurs effets en plus ont lieu).
-  const unpreventable = !!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable");
+  // 615.12 : aussi « Damage can't be prevented this turn » (Flaring Pain), « The damage can't be prevented » (Combust), Excruciator.
+  const unpreventableBy = (() => {
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+    return !!perm && perm.zone === "battlefield" && !source.spell && staticsOf(g, perm).some((s) => s.kind === "selfDamageUnpreventable");
+  })();
+  const unpreventable = (!!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable")) || !!g.damageUnpreventableTurn || !!source.unpreventable || unpreventableBy;
   // Protection contre une couleur : les blessures de cette couleur sont prévenues (prévention complète : l'ordre ne change rien).
   if (target.card && !unpreventable) {
     const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);

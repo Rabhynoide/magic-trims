@@ -554,7 +554,10 @@ type EffectBase =
   /** Golgari Rot Farm (karoo) : « return a land you control to its owner's hand » (choix obligatoire, la source comprise). */
   | { type: "bounceOwnChoose"; filter: PermanentFilter }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
-  | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount }
+  /** `unpreventable` (615.12) : « The damage can't be prevented » (Combust). */
+  | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount; unpreventable?: boolean }
+  /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain, Unstable Footing). */
+  | { type: "damageUnpreventableTurn" }
   /** Chandra's Outrage, Melt Terrain : « ~ deals 2 damage to that creature's controller » (le contrôleur de la cible `target`, même si elle a quitté le champ de bataille). */
   /**
    * Blessures réparties (601.2d) : Fire Covenant, Electrolyze : « ~ deals X damage divided as you choose among any number of target creatures ».
