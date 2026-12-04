@@ -309,7 +309,8 @@ export type StaticAbility =
    */
   | { kind: "entersInstead"; optional: boolean; pay: { discard: string } | { sacrifice: string } }
   /** Aesi, Azusa : « You may play an additional land on each of your turns. » */
-  | { kind: "extraLandPlays"; count: number }
+  /** `everyone` : Rites of Flourishing, « Each player may play an additional land on each of their turns. » */
+  | { kind: "extraLandPlays"; count: number; everyone?: boolean }
   /**
    * « ~ doesn't untap during your untap step » (Traxos : `entersTapped`, « enters tapped and doesn't untap… ») ;
    * `attached` : « Enchanted creature doesn't untap during its controller's untap step » (Claustrophobia).
@@ -472,6 +473,8 @@ export interface PermFilter {
   notTypes?: string[];
   /** Pas la source elle-même. */
   others?: boolean;
+  /** La source seulement (Sylvan Advocate : « this creature and land creatures you control get +2/+2 »). */
+  self?: boolean;
   legendary?: boolean;
   nonlegendary?: boolean;
   token?: boolean;
@@ -743,6 +746,12 @@ export function parseCount(text: string): CountSpec | null {
     const f = parsePermanentSubject(`${m[1]!} you control`);
     return f ? { kind: "permanents", filter: { ...f, orSubtype: m[2]! } } : null;
   }
+  // Multani, Yavimaya's Avatar : « for each land you control and each land card in your graveyard ».
+  const andEach = /^(.+?) and each (.+)$/i.exec(t);
+  if (andEach) {
+    const parts = [parseCount(andEach[1]!), parseCount(andEach[2]!)];
+    if (parts.every((p): p is CountSpec => !!p)) return { kind: "sum", parts };
+  }
   // « the number of Elves you control plus the number of Elf cards in your graveyard ».
   const plus = /^(.+?) plus (?:the number of )?(.+)$/i.exec(t);
   if (plus) {
@@ -912,6 +921,9 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
  * « You, planeswalkers you control, and other creatures you control have hexproof ».
  */
 function parseAnthem(line: string, noQuoted = false): StaticAbility | null {
+  // Sylvan Advocate : « As long as you control six or more lands, … land creatures you control get +2/+2 » : la condition en tête.
+  const lead = /^as long as ([^,]+), (.+)$/i.exec(line);
+  if (lead) return parseAnthem(`${lead[2]!} as long as ${lead[1]!}`, noQuoted);
   // Nadaar, Voracious Hunter… : « Other creatures you control get +1/+1 as long as <condition> » (condition autre qu'un nombre de permanents).
   const general = /^(.+?) as long as (.+)$/i.exec(line);
   if (general && !/^you control (?:\w+) or more /i.test(general[2]!)) {
@@ -960,6 +972,11 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
   for (const part of parts) {
     if (/^you$/i.test(part)) {
       you = true;
+      continue;
+    }
+    // Sylvan Advocate : « this creature and land creatures you control » (la source et les autres, chacune une seule fois).
+    if (/^~$/.test(part) && parts.length > 1) {
+      filters.push({ types: [], whose: "all", self: true });
       continue;
     }
     const f = parsePermanentSubject(part);
@@ -1258,6 +1275,9 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if ((m = /^~ enters tapped unless you control (\w+) or (fewer|more) other lands$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
     if (Number.isInteger(n)) return m[2]!.toLowerCase() === "fewer" ? { kind: "entersTapped", unlessLandsAtMost: n } : { kind: "entersTapped", unlessLandsAtLeast: n };
+  }
+  if ((m = /^each player may play (an|one|two) additional lands? on each of their turns$/i.exec(l))) {
+    return { kind: "extraLandPlays", count: m[1]!.toLowerCase() === "two" ? 2 : 1, everyone: true };
   }
   if ((m = /^you may play (an|one|two|three) additional lands? on each of your turns$/i.exec(l))) {
     const n = m[1]!.toLowerCase() === "an" ? 1 : NUMBER_WORDS[m[1]!.toLowerCase()];
@@ -1921,6 +1941,7 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
  */
 export function matchesFilterState(g: GameState, card: CardInstance, st: CardState, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
   if (filter.others && card.instanceId === source.instanceId) return false;
+  if (filter.self) return card.instanceId === source.instanceId;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   const typeLine = stateTypeLine(st);
@@ -2104,6 +2125,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^an? creature died this turn$/i.test(t)) return { kind: "creatureDied" };
   if (/^you(?:'ve| have) cast another spell this turn$/i.test(t)) return { kind: "castOther" };
   if ((m = /^you(?:'ve| have) cast another (white|blue|black|red|green) spell this turn$/i.exec(t))) return { kind: "castOther", color: COLOR_WORDS[m[1]!.toLowerCase()] };
+  // Hour of Revelation : « there are ten or more nonland permanents on the battlefield ».
+  if ((m = /^there are (\w+) or more (.+? on the battlefield)$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    const count = parseCount(m[2]!);
+    if (count) return { kind: "count", count, min: numberOf(m[1]!)! };
+  }
   // Infusion (Tenured Concocter) : « you gained life this turn ».
   if (/^you(?:'ve| have)? gained life this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 };
   // Raid (Nightsquad Commando) : « you attacked this turn ».
@@ -2646,7 +2672,12 @@ export function landPlaysAllowed(g: GameState, playerId: PlayerId): number {
   const player = g.players[playerId]!;
   let n = 1;
   for (const id of player.zones.battlefield) {
-    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraLandPlays") n += s.count;
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraLandPlays" && !s.everyone) n += s.count;
+  }
+  // Rites of Flourishing : chaque joueur, quel que soit le contrôleur.
+  for (const c of Object.values(g.cards)) {
+    if (c.zone !== "battlefield") continue;
+    for (const s of staticsOf(g, c)) if (s.kind === "extraLandPlays" && s.everyone) n += s.count;
   }
   if (player.extraLands?.turn === g.turn.number) n += player.extraLands.count;
   return n;

@@ -80,7 +80,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       for (const c of cards) {
         if (!c || c.zone !== "battlefield" || c.faceDown) continue;
         const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
-        const base = effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
+        const fixed = effect.ptX ? (effect.ptFrom !== undefined ? amountOf(effect.ptFrom) : x) : undefined;
+        const base = fixed !== undefined ? { power: fixed, toughness: fixed } : effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
         // Inkmoth Nexus, Scale Up : types, sous-types et couleurs de ce qu'il devient (couches 4 et 5).
         const becomes = {
           ...(effect.types ? { types: effect.types } : {}),
@@ -163,7 +164,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "untapAll": {
       const tapping = effect.type === "tapAll";
       const done: string[] = [];
+      // Naya Charm : seulement les permanents du joueur ciblé (rien si la cible est devenue illégale).
+      const owner = effect.player !== undefined ? player(effect.player) : undefined;
+      if (effect.player !== undefined && !owner) break;
       for (const c of allMatching(effect.filter)) {
+        if (owner && c.controllerId !== owner.id) continue;
         if (tapping && !c.tapped) {
           tapCard(g, c);
           done.push(cardName(g, c));

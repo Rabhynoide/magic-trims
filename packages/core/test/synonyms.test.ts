@@ -36,6 +36,10 @@ describe("synonymes de phrase", () => {
   it("« that card » = « it »", () => {
     expect(rewriteSentence("Return that card to its owner's hand.")).toBe("Return it to its owner's hand.");
   });
+  it("« target X other than ~ » = « another target X »", () => {
+    expect(rewriteSentence("You may exile target nonland permanent other than ~.")).toBe("You may exile another target nonland permanent.");
+    expect(rewriteSentence("Exile up to one target creature other than ~.")).toBe("Exile up to one other target creature.");
+  });
   it("une phrase sans synonyme n'est pas réécrite", () => {
     expect(rewriteSentence("Draw a card.")).toBeNull();
   });

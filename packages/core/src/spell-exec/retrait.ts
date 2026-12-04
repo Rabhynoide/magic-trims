@@ -186,7 +186,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         moved.exiledUntilMonarch = caster.id;
         log(g, null, `${name} reviendra quand un adversaire de ${caster.name} deviendra le monarque.`);
       }
-      if (effect.type === "exile" && effect.withSource && ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+      // « cards exiled with ~ » (406.6, 607.2a) : toute carte exilée par une capacité d'un permanent lui reste liée (Admonition Angel).
+      if (effect.type === "exile" && ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
       if (effect.type === "exile" && effect.untilLeaves && moved.zone === "exile") {
         state.exiledWithSource = true;
         const holder = ability ? g.cards[ability.sourceId] : undefined;
@@ -250,6 +251,17 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
         back.tapped = true;
         log(g, null, `${cardName(g, back)} revient sur le champ de bataille engagé(e), sous le contrôle de son propriétaire.`);
+      }
+      break;
+    }
+    case "returnAllExiledWith": {
+      // Admonition Angel, Trove Warden : les cartes exilées avec la source reviennent sous le contrôle de leur propriétaire (610.3).
+      const src = ability?.sourceId ?? source.instanceId;
+      for (const other of Object.values(g.cards)) {
+        if (other.zone !== "exile" || other.exiledWith !== src || other.isToken) continue;
+        if (effect.permanentsOnly && !/\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(g.cardData[other.cardId]?.faces?.[0]?.typeLine ?? g.cardData[other.cardId]?.typeLine ?? "")) continue;
+        const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
+        log(g, null, `${cardName(g, back)} revient sur le champ de bataille sous le contrôle de son propriétaire.`);
       }
       break;
     }
@@ -481,7 +493,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "exileGraveyardCard": {
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
-      moveCardTo(g, c.instanceId, "exile", "top");
+      const moved = moveCardTo(g, c.instanceId, "exile", "top");
+      // « cards exiled with ~ » (406.6, 607.2a) : exilée par une capacité de ce permanent (Trove Warden).
+      if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
       log(g, null, `${caster.name} exile ${cardName(g, c)} du cimetière de ${g.players[c.ownerId]!.name} (${sourceName}).`);
       break;
     }

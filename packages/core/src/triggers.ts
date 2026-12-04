@@ -1346,11 +1346,14 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Silverback Elder : un mode « Look at the top five cards … You may put a land card from among them … » : le « may » est porté par l'effet (prise facultative).
   if (/^choose (?:one|two|one or more|one or both)\b/i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");
-    const optionalPick = (e: { type: string }) => e.type === "digPicks" || e.type === "takeMilled";
+    // Scaretiller : « You may put a land card from your hand onto the battlefield tapped » (`putFromHand` : choix facultatif).
+    const optionalPick = (e: { type: string }) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "putFromHand";
     if (parsed.unknown.length === 0 && parsed.modes?.list.every((m) => !/\bmay\b/i.test(m.label) || m.effects.some(optionalPick))) return { effects: parsed, optional: false };
   }
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
-  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, ""))) return null;
+  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "")
+    // The Mending of Dominaria : « Mill two cards, then you may return a creature card from your graveyard to your hand » (`returnChoose.optional`).
+    .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to your hand\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 

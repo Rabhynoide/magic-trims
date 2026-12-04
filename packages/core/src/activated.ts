@@ -157,11 +157,14 @@ export function parseActivationCost(text: string): ActivationCost | null {
       cost.sacrificeCount = { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!;
     }
     // Quirion Ranger, Wirewood Symbiote : « Return a Forest you control to its owner's hand ».
-    else if ((m = /^return (?:a|an) (.+?) you control to its owner's hand$/i.exec(part))) {
-      const filter = parsePermanentFilterText(m[1]!);
+    // Multani, Yavimaya's Avatar : « Return two lands you control to their owner's hand ».
+    else if ((m = /^return (a|an|two|three) (.+?) you control to (?:its|their) owner's hand$/i.exec(part))) {
+      const n = { a: 1, an: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
+      const filter = parsePermanentFilterText(n > 1 ? m[2]!.replace(/s$/, "") : m[2]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
       cost.sacrificeReturn = true;
+      if (n > 1) cost.sacrificeCount = n;
     }
     else if (/^\{Q\}$/.test(part)) cost.untapAttached = true;
     else if (/^exile ~ from your graveyard$/i.test(part)) {
@@ -181,8 +184,10 @@ export function parseActivationCost(text: string): ActivationCost | null {
       const filter: GraveyardFilter = { types: m[3] ? m[3].trim().toLowerCase().split(" or ") : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
     }
-    else if ((m = /^remove (a|an|one|two|three|four|five|\d+) ([\w+/-]+) counters? from ~$/i.exec(part))) {
+    // Khalni Heart Expedition : « Remove three quest counters from this enchantment and sacrifice it ».
+    else if ((m = /^remove (a|an|one|two|three|four|five|\d+) ([\w+/-]+) counters? from ~( and sacrifice (?:it|~))?$/i.exec(part))) {
       cost.removeCounter = { kind: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
+      if (m[3]) cost.sacrificeSelf = true;
     }
     // Fountain of Cho, Blue Mana Battery : « Remove any number of storage counters from ~ » ; Saltcrusted Steppe : « Remove X storage counters from ~ ».
     else if ((m = /^remove (any number of|x) ([\w+/-]+) counters? from ~$/i.exec(part))) {
@@ -283,6 +288,26 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       mana: false,
       equip: false,
     };
+  }
+  // Recyclage de type (702.29e) : « Basic landcycling {2} », « Islandcycling {2} », « Slivercycling {3} » = « {coût}, Discard this card: Search your
+  // library for a [type] card, reveal it, put it into your hand, then shuffle. » (lu par le tuteur ordinaire).
+  const typecycling = /^(Basic land|[A-Z][a-z]+)cycling ((?:\{[^}]+\})+)$/.exec(line);
+  if (typecycling) {
+    const kind = typecycling[1]!.toLowerCase() === "basic land" || typecycling[1] === "Land" ? typecycling[1]!.toLowerCase() : typecycling[1]!;
+    const effects = parseSpellEffects(`Search your library for a ${kind} card, reveal it, put it into your hand, then shuffle.`, "");
+    if (effects.unknown.length === 0 && effects.effects.length > 0) {
+      return {
+        text: line,
+        costText: typecycling[2]!,
+        cost: { mana: typecycling[2]!.replace(/\{0\}/g, ""), tap: false, life: 0, sacrificeSelf: false, discardSelf: true },
+        effects,
+        zone: "hand",
+        sorcery: false,
+        oncePerTurn: false,
+        mana: false,
+        equip: false,
+      };
+    }
   }
   // Ninjutsu (702.49a) : depuis la main (ou la zone de commandement), renvoyer un attaquant non bloqué ; la carte arrive engagée et attaquante.
   const ninjutsu = /^(Commander )?Ninjutsu ((?:\{[^}]+\})+)$/i.exec(line);

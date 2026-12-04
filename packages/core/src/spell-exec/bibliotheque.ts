@@ -387,13 +387,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const c = card(effect.target);
       if (!c || c.zone !== "graveyard") break;
       const name = cardName(g, c);
-      if (effect.to === "libraryTop") {
+      // Emeria Shepherd : sur le champ de bataille si le joueur l'a choisi (terrain de l'événement du bon type), sinon en main.
+      const to = effect.battlefieldIfEvent ? ((source.choices?.[effects.indexOf(effect)]?.length ?? 0) > 0 ? "battlefield" : "hand") : effect.to;
+      if (to === "libraryTop") {
         moveCardTo(g, c.instanceId, "library", "top");
         log(g, null, `${name} est mise sur le dessus de la bibliothèque de ${g.players[c.ownerId]!.name}.`);
-      } else if (effect.to === "libraryBottom") {
+      } else if (to === "libraryBottom") {
         moveCardTo(g, c.instanceId, "library", "bottom");
         log(g, null, `${name} est mise au-dessous de la bibliothèque de ${g.players[c.ownerId]!.name}.`);
-      } else if (effect.to === "hand") {
+      } else if (to === "hand") {
         moveCardTo(g, c.instanceId, "hand", "top");
         log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
       } else {
@@ -445,6 +447,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         for (const c of doomed) sacrificePermanent(g, c);
         if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, c)).join(", ")}.`);
       }
+      break;
+    }
+    case "permanentToLibrary": {
+      const c = card(effect.target);
+      if (!c) break;
+      const owner = g.players[c.ownerId]!;
+      const name = cardName(g, c);
+      moveCardTo(g, c.instanceId, "library", effect.position);
+      log(g, null, `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
       break;
     }
     case "shuffleIntoLibrary": {

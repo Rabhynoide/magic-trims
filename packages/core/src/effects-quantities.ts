@@ -69,6 +69,10 @@ function slots(e: Effect): Slot[] {
     if (e.times === undefined && e.count > 0) out.push({ value: 1, set: (a) => ((e.times = a), true) });
     return out;
   }
+  if (e.type === "animate") {
+    if (e.ptX && e.ptFrom === undefined) out.push({ value: "X", set: (a) => ((e.ptFrom = a), true) });
+    return out;
+  }
   if (e.type === "pumpTarget" || e.type === "pumpSelf") {
     if (e.x) out.push({ value: e.x.amount as number | string, set: (a) => ((e.x!.amount = a), true) });
     return out;

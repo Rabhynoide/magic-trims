@@ -33,6 +33,9 @@ export interface DrawReplace {
   skip?: boolean;
   counter?: string;
   loseLife?: number;
+  /** Abundance : « choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind. Put that card into
+   * your hand and put all other cards revealed this way on the bottom of your library in any order. » */
+  revealKind?: boolean;
 }
 
 function num(w: string): number | undefined {
@@ -112,6 +115,7 @@ export function parseDrawReplace(line: string): { rep: DrawReplace; cond?: strin
     }
   } else if (self ? /^(?:you )?skip that draw$/.test(out) : /^that player skips that draw$/.test(out)) rep.skip = true;
   else if (self && (r = /^put an? (\w+) counter on (?:~|this (?:enchantment|artifact|creature|permanent))$/.exec(out))) rep.counter = r[1]!;
+  else if (self && /^choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind\. put that card into your hand and put all other cards revealed this way on the bottom of your library in any order$/.test(out)) rep.revealKind = true;
   else return null;
   return { rep, ...(cond ? { cond } : {}) };
 }
