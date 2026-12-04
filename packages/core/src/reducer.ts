@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
@@ -148,9 +148,10 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
       log(draft, null, `Tour ${draft.turn.number} : c'est à ${activeNames(draft)}.`);
     }
     // Le joueur qui devait choisir l'ordre a abandonné : la question n'a plus d'objet.
+    // Un lancer gratuit en attente reste valable tant que la carte est en exil, dans la main (« from your hand ») ou au cimetière avec sa permission (Torrential Gearhulk).
     if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
     const pendingZone = draft.pendingCast ? draft.cards[draft.pendingCast.cardId]?.zone : undefined;
-    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand)))) {
+    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand) && !(pendingZone === "graveyard" && draft.cards[draft.pendingCast.cardId]?.castPermission)))) {
       const done = draft.pendingCast;
       delete draft.pendingCast;
       if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue);
@@ -2105,32 +2106,57 @@ export function moveCardTo(
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
   }
-  // Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead » (de n'importe quelle zone, pas seulement le champ de bataille).
-  if (to === "graveyard" && !card.ability && !card.isToken) {
+  // Remplacements d'une mise au cimetière (614.1a, 614.6), dans la file 616.1 (le contrôleur de l'objet, ou son propriétaire, choisit l'ordre) :
+  // Benevolent Geist, marqueur de finalité, statiques `graveyardReplace` (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano)
+  // et effets « this turn » (Malicious Eclipse).
+  let shuffleAfter = false;
+  if (to === "graveyard" && !card.ability && !card.spellCopy) {
+    type GyEvent = { to: Zone; position: "top" | "bottom" | number; shuffle?: boolean };
+    const reps: Replacement<GyEvent>[] = [];
+    const destLabel: Record<GraveyardReplace["to"], string> = { exile: "exilé(e) à la place", libraryTop: "mis(e) sur la bibliothèque de son propriétaire à la place", libraryBottom: "mis(e) sous la bibliothèque de son propriétaire à la place", libraryShuffle: "mélangé(e) dans la bibliothèque de son propriétaire à la place" };
+    const destEvent = (t: GraveyardReplace["to"]): GyEvent => (t === "exile" ? { to: "exile", position: "top" } : { to: "library", position: t === "libraryBottom" ? "bottom" : "top", ...(t === "libraryShuffle" ? { shuffle: true } : {}) });
+    const push = (id: string, label: string, t: GraveyardReplace["to"], self: boolean) =>
+      reps.push({ id, label, ...(self ? { self: true } : {}), applies: (e) => e.to === "graveyard", apply: () => destEvent(t), commit: () => log(g, null, `${cardName(g, card)} est ${destLabel[t]}.`) });
     const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
-    if (own.some((s) => s.kind === "exileInsteadOfGraveyard")) {
-      const selfExile: Replacement<{ to: Zone }> = {
-        id: "exil-à-la-place",
-        label: `${cardName(g, card)} : exilé(e) à la place`,
-        self: true,
-        applies: (e) => e.to === "graveyard",
-        apply: () => ({ to: "exile" }),
-        commit: () => log(g, null, `${cardName(g, card)} est exilé(e) à la place.`),
-      };
-      to = resolveReplacements({ to }, [selfExile]).event.to;
+    if (!card.isToken && own.some((s) => s.kind === "exileInsteadOfGraveyard")) push("exil-à-la-place", `${cardName(g, card)} : exilé(e) à la place`, "exile", true);
+    if (from === "battlefield" && (card.counters[FINALITY] ?? 0) > 0) {
+      reps.push({ id: "finalité", label: "Marqueur de finalité", self: true, applies: (e) => e.to === "graveyard", apply: () => ({ to: "exile", position: "top" }), commit: () => log(g, null, `${cardName(g, card)} est exilé à la place (marqueur de finalité).`) });
     }
-  }
-  // Marqueur de finalité : un permanent qui irait au cimetière est exilé à la place (remplacement, il ne « meurt » pas).
-  if (from === "battlefield" && (card.counters[FINALITY] ?? 0) > 0) {
-    const finality: Replacement<{ to: Zone }> = {
-      id: "finalité",
-      label: "Marqueur de finalité",
-      self: true,
-      applies: (e) => e.to === "graveyard",
-      apply: () => ({ to: "exile" }),
-      commit: () => log(g, null, `${cardName(g, card)} est exilé à la place (marqueur de finalité).`),
+    const typeLine = from === "battlefield" ? currentTypeLine(g, card) : (g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "");
+    const fits = (rep: GraveyardReplace, ctrl: PlayerId, holder: CardInstance | undefined): boolean => {
+      if (!rep.anywhere && from !== "battlefield") return false;
+      if (rep.dies && (from !== "battlefield" || card.faceDown || !isCreature(g, card))) return false;
+      if (rep.self) return !!holder && holder.instanceId === card.instanceId;
+      if (rep.filter && (from !== "battlefield" || !matchesPermanent(g, card, rep.filter, ctrl))) return false;
+      if (rep.cards) {
+        if (card.isToken && !rep.cards.tokens) return false;
+        if (rep.cards.types && !rep.cards.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) return false;
+        if (rep.cards.owner === "you" && card.ownerId !== ctrl) return false;
+        if (rep.cards.owner === "opponents" && (card.ownerId === ctrl || areTeammates(g, card.ownerId, ctrl))) return false;
+      }
+      if (rep.damagedBy === "self" && (!holder || !card.damagedBy?.includes(holder.instanceId))) return false;
+      if (rep.damagedBy === "attached" && (!holder?.attachedTo || !card.damagedBy?.includes(holder.attachedTo))) return false;
+      return true;
     };
-    to = resolveReplacements({ to }, [finality]).event.to;
+    // Remplacement de soi-même (616.1a), imprimé sur la carte qui bouge (de n'importe quelle zone avec « from anywhere »).
+    own.forEach((s, i) => {
+      if (s.kind === "graveyardReplace" && s.rep.self && fits(s.rep, card.controllerId, card)) push(`soi:${i}`, `${cardName(g, card)} : ${destLabel[s.rep.to]}`, s.rep.to, true);
+    });
+    for (const holder of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!))) {
+      staticsOf(g, holder).forEach((s, i) => {
+        if (s.kind === "graveyardReplace" && !s.rep.self && fits(s.rep, holder.controllerId, holder)) push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}`, s.rep.to, false);
+      });
+    }
+    (g.graveyardReplaces ?? []).forEach((r, i) => {
+      if (fits(r.rep, r.controllerId, undefined)) push(`tour:${i}`, `${r.sourceName} : ${destLabel[r.rep.to]}`, r.rep.to, false);
+    });
+    if (reps.length > 0) {
+      const chooserId = from === "battlefield" ? card.controllerId : card.ownerId;
+      const out = resolveReplacements<GyEvent>({ to, position }, reps, { chooser: { playerId: chooserId, what: `${cardName(g, card)} irait au cimetière` } }).event;
+      to = out.to;
+      position = out.position;
+      shuffleAfter = !!out.shuffle;
+    }
   }
   // Mox Diamond, Lake of the Dead (614.12) : « If this would enter, … instead » : le coût remplace l'arrivée, sinon la carte va au cimetière.
   if (to === "battlefield" && from !== "battlefield" && g.settings.enforceRules && !card.ability) {
@@ -2511,6 +2537,8 @@ export function moveCardTo(
   }
   const result = g.cards[id]!;
   if (from !== to) delete result.commanderDeclined;
+  // Darksteel Colossus : « shuffle it into its owner's library » (le mélange change les identifiants : l'objet renvoyé reste le même).
+  if (shuffleAfter && result.zone === "library") shuffleLibrary(g, g.players[result.ownerId]!);
   return result;
 }
 
@@ -8336,6 +8364,7 @@ function enterStep(g: GameState, step: TurnStep): void {
       }
       delete g.damagePreventions;
       delete g.damageModifiers;
+      delete g.graveyardReplaces;
       delete g.damageUnpreventableTurn;
       delete g.damageRedirects;
       // Fin des effets « jusqu'à la fin du tour » (514.2), contrôle compris (Dihada −11) : le contrôleur est recalculé.

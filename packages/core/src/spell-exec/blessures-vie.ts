@@ -142,7 +142,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         for (const c of allMatching(filter)) if (!(effect.other && c.instanceId === sourceId)) hit.set(c.instanceId, c);
       }
       const players = effect.players === "all" ? g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded) : effect.players === "opponents" ? opponentsOf(g, caster.id) : [];
-      for (const c of hit.values()) state.dealt += dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
+      for (const c of hit.values()) {
+        const dealt = dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
+        state.dealt += dealt;
+        // 614.1a : posé avant les actions d'état qui suivent la résolution, seulement si des blessures ont été infligées.
+        if (effect.exileIfDies && dealt > 0 && c.zone === "battlefield") c.exileIfDiesTurn = g.turn.number;
+      }
       for (const p of players) state.dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
       break;
     }

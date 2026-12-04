@@ -8,7 +8,7 @@
  * appliquer à la main, et le journal le rappelle.
  */
 import { counterLabel } from "./counters.js";
-import { parseFlashClasses, parseStaticLine } from "./statics.js";
+import { parseFlashClasses, parseGraveyardReplace, parseStaticLine } from "./statics.js";
 import { parseDamageModify } from "./damage-modify.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde, stripAbilityWord } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
@@ -1217,8 +1217,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // Fiery Temper-like, Kolaghan's Command-like : « If that creature would die this turn, exile it instead. » (la cible de l'effet précédent, 614.1a).
-    if (/^if (?:that|target) (?:creature|creature or planeswalker|permanent|planeswalker) would die this turn, exile it instead$|^if a creature dealt damage this way would die this turn, exile it instead$/i.test(s)) {
+    if (/^if (?:that|target) (?:creature|creature or planeswalker|permanent|planeswalker) would die this turn, exile it instead$|^if a (?:creature|permanent) dealt damage this way would die this turn, exile it instead$/i.test(s)) {
       const last = result.effects.at(-1);
+      // Anger of the Gods, Underworld Fires : chaque créature blessée par les blessures de groupe qui précèdent.
+      if (last?.type === "damageGroup" && /dealt damage this way/i.test(s)) {
+        last.exileIfDies = true;
+        continue;
+      }
       if (last && "target" in last && typeof last.target === "number") {
         result.effects.push({ type: "exileIfDies", target: last.target });
         continue;
@@ -1231,6 +1236,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "damageModifyTurn", mod: dm.mod });
         continue;
       }
+    }
+    // « If a creature an opponent controls would die this turn, exile it instead » (Malicious Eclipse) ; Nexus of Fate : « If ~ would be put
+    // into a graveyard from anywhere, reveal ~ and shuffle it into its owner's library instead » (remplacement de soi-même lu par `moveCardTo`).
+    {
+      const gr = /^if /i.test(s) ? parseGraveyardReplace(s) : null;
+      if (gr?.turn && !gr.rep.self && !gr.rep.damagedBy) {
+        result.effects.push({ type: "graveyardReplaceTurn", rep: gr.rep });
+        continue;
+      }
+      if (gr && !gr.turn && gr.rep.self && gr.rep.anywhere) continue;
     }
     // Power Pack : « exile target instant or sorcery card from your graveyard chosen at random ».
     if ((m = /^exile target (instant or sorcery|instant|sorcery) card from your graveyard chosen at random$/i.exec(s))) {
@@ -1255,9 +1270,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "delayedCastExiled", target: (result.effects.at(-1) as Extract<Effect, { type: "exileGraveyardCard" }>).target });
       continue;
     }
-    if (/^if that spell would be put into your graveyard, exile it instead$/i.test(s)) {
+    // Torrential Gearhulk : « You may cast target instant card from your graveyard without paying its mana cost. » (lancé pendant la résolution).
+    if ((m = /^(?:you may )?cast (target .+) without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
+      const filter = parseGraveyardTarget(m[1]!)!;
+      if (!filter.types.includes("land") || filter.types.length > 1) {
+        result.effects.push({ type: "castGraveyardFree", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+        continue;
+      }
+    }
+    if (/^if that spell would be put into (?:your|a|their|its owner.s) graveyard, exile it instead$/i.test(s)) {
       const last = result.effects.at(-1);
-      if (last?.type === "delayedCastExiled" || last?.type === "castEventCardFree") {
+      if (last?.type === "delayedCastExiled" || last?.type === "castEventCardFree" || last?.type === "castGraveyardFree") {
         last.exileInstead = true;
         continue;
       }

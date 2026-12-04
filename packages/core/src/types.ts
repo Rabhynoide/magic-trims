@@ -9,7 +9,7 @@ import type { GameAction } from "./actions.js";
 import type { CombatState } from "./combat.js";
 import type { Effect, PermanentFilter, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
-import type { SpellClass } from "./statics.js";
+import type { GraveyardReplace, SpellClass } from "./statics.js";
 import type { DamageModify } from "./damage-modify.js";
 import type { ManaPool, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
@@ -809,6 +809,8 @@ export interface GameState {
    */
   /** 614.1a modifications de blessures jusqu'à la fin du tour (Insult, Goblin Goliath, The Flame of Keld III), appliquées par `modifyDamage`, effacées au nettoyage. */
   damageModifiers?: { controllerId: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify }[];
+  /** 614.1a remplacements de mise au cimetière jusqu'à la fin du tour (Malicious Eclipse), appliqués par `moveCardTo`, effacés au nettoyage. */
+  graveyardReplaces?: { controllerId: PlayerId; sourceName: string; rep: GraveyardReplace }[];
   /** Préventions de blessures actives jusqu'à la fin du tour (615). */
   damagePreventions?: DamagePrevention[];
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain), effacé au nettoyage. */

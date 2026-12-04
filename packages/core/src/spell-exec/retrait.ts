@@ -462,6 +462,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${caster.name} exile ${plural(state.exiledThisWay.length, "carte")} du dessus de sa bibliothèque (valeur de mana totale ${total}).`);
       break;
     }
+    case "graveyardReplaceTurn": {
+      // 614.1a : jusqu'à la fin du tour, appliqué par `moveCardTo` comme les statiques `graveyardReplace`.
+      (g.graveyardReplaces ??= []).push({ controllerId: caster.id, sourceName, rep: effect.rep });
+      log(g, null, `${sourceName} : jusqu'à la fin du tour, ${effect.rep.dies ? "les créatures concernées qui mourraient" : "les objets concernés qui iraient au cimetière"} sont ${effect.rep.to === "exile" ? "exilés" : "mis dans la bibliothèque"} à la place.`);
+      break;
+    }
     case "exileIfDies": {
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "battlefield") break;
