@@ -17,7 +17,7 @@ node scripts/photo-moteur/mesure.mjs
 - « Après » = la copie de travail, modifications non commitées comprises.
 - Photos dans `$MESURE_DIR` (défaut : `<tmp>/photo-moteur/avant.json`, `apres.json`), réutilisables avec `cmp.mjs`.
 - Code de sortie 1 en cas de baisse ou de carte en erreur.
-- Le bulk Oracle est pris en cache (`/mnt/project-files/donnees/`, sinon `/tmp/oracle-cache/`), téléchargé seulement s'il manque ; `ORACLE_REFRESH=1` après une nouvelle extension. Compter quelques minutes : lancer en arrière-plan et continuer.
+- Le bulk Oracle est pris en cache (`$ORACLE_DIR`, sinon `/mnt/project-files/donnees/` s'il est monté, sinon `/tmp/oracle-cache/`), téléchargé seulement s'il manque ; `ORACLE_REFRESH=1` après une nouvelle extension. Compter quelques minutes : lancer en arrière-plan et continuer.
 
 ## Lire le résultat
 

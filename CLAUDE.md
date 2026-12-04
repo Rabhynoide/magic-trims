@@ -23,19 +23,7 @@ Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core`
 
 ## Le moteur : le texte Oracle est lu par motifs
 
-**Aucune carte n'est codée à la main** : le moteur lit le texte Oracle avec des expressions régulières et produit des structures typées. Une carte est « gérée » si toutes ses lignes sont reconnues. Ne jamais tester le nom d'une carte dans le moteur.
-
-Fichiers clés de `packages/core/src/` :
-
-- `text.ts` : outils de lecture (`selfToTilde` remplace le nom de la carte par `~`, `oracleLines`, `joinModes`, `NUMBER_WORDS`).
-- `effects.ts` (le gros morceau, ~1 600 lignes ; réexporte les fichiers `effects-*.ts` : `effects-types.ts` = types `Effect` / `SpellEffects` / `Amount` / `Quantity` / `Who` / `TargetSpec` / `PermanentFilter`, `effects-filters.ts`, `effects-trigger.ts` = `parseTriggerSentence`, `effects-variable.ts` = `parseVariableSentence`, `effects-helpers.ts`, `effects-match.ts` = cibles légales et `matchesPermanent`, `effects-support.ts` = `cardSupport` / `abilityReport`) : `parseSpellEffects(oracleText, cardName)` qui découpe le texte en phrases puis les essaie dans l'ordre. Les phrases sont lues par `parseSpellEffects` lui-même, puis `parseTriggerSentence` et `parseVariableSentence` (quantités « égal à », « pour chaque », X). Phrase non reconnue → `result.unknown`. Aussi `cardSupport` / `faceSupport` / `permanentLineStatus` (niveau de support d'une carte : `full | partial | manual`), `permanentMatches`, `isLegalTarget`, `abilityReport`.
-- `triggers.ts` : capacités déclenchées. `TriggerEvent` (événements émis par le moteur), `TriggerCondition` (`parseTriggerCondition`), `parsePermanentAbilities(oracleText, name, typeLine)` qui range les lignes en déclencheurs, activées et statiques. Le corps d'un déclencheur passe par `parseTriggerBody` puis `parseSpellEffects`. `conditionMatches` décide si un événement active un déclencheur.
-- `activated.ts` : capacités activées (`parseActivationCost`, `parseActivatedLine`), coûts (engager, mana, sacrifice, défausse, loyauté, équiper).
-- `statics.ts` : effets statiques (`StaticAbility`, `parseStaticLine`), seigneurs, réductions de coût, restrictions, `grantedTo`, `selfStats`, `modifyDamage`, `matchesFilter`.
-- `mana.ts` : réserve de mana, `parseManaCost`, `payFromPool`, capacités de mana.
-- `combat.ts`, `turn.ts`, `modes.ts` (modes de jeu et conditions de défaite), `setup.ts` (`createGame`), `actions.ts` (`GameAction`), `view.ts` (vue filtrée par joueur), `bot.ts`, `protocol.ts` / `client.ts` (réseau).
-- `reducer.ts` (~6 700 lignes) : `applyAction` et le reste du moteur d'actions. `applySpellEffects` prépare un contexte (`spell-exec/context.ts`) puis essaie chaque famille d'effets, un `switch (effect.type)` par fichier de `spell-exec/` (`retrait`, `bibliotheque`, `lancer-jouer`, `copies`, `jetons-marqueurs`, `mana`, `blessures-vie`, `modifications`, `tour-combat`), un `case` par type d'effet. Les sorts (`resolveTop`) et les capacités déclenchées / activées passent tous par là.
-- `deck/` : `parse.ts` / `archidekt.ts` / `scryfall.ts` / `resolve.ts` (import), `validate.ts` (légalité : banlist Duel pour Duel, Commander sinon), `support.ts` (`deckSupport`, `cardsSupport`, `deckSupportPercent`), `prompt.ts` (Prompt moteur, compétence `prompt-moteur`).
+**Aucune carte n'est codée à la main** : le moteur lit le texte Oracle avec des expressions régulières (`packages/core/src/effects*.ts`, `triggers.ts`, `activated.ts`, `statics.ts`) et produit des structures typées, exécutées par `spell-exec/` via `reducer.ts`. Une carte est « gérée » (`cardSupport` : `full | partial | manual`) si toutes ses lignes sont reconnues. Ne jamais tester le nom d'une carte dans le moteur. Carte détaillée des fichiers et des aides de test : `.claude/skills/moteur-motif/reference.md`. Tests : vitest dans `packages/core/test/` ; les tests de deck vérifient `cardSupport(...).level` : ne jamais faire régresser une carte « full ».
 
 ## Compétences Claude Code (`.claude/skills/`) : procédures chargées à la demande
 
@@ -43,24 +31,22 @@ Les procédures détaillées ne sont plus ici (économie de tokens) : invoquer l
 
 | Compétence | Quand |
 |---|---|
-| `moteur-motif` | Ajouter ou corriger la lecture d'une phrase Oracle (type, lecture, exécution, test, support ; pipeline sujet / propositions / synonymes) |
+| `moteur-motif` | Ajouter ou corriger la lecture d'une phrase Oracle (type, lecture, exécution, test, support) ; `reference.md` = carte des fichiers du moteur et des tests |
 | `moteur-mesure` | Avant toute PR du moteur : `node scripts/photo-moteur/mesure.mjs`, 0 baisse sur tout le bulk Oracle, gain chiffré |
 | `prompt-moteur` | Un « Prompt moteur » collé par le user (= feu vert pour ce deck, une seule PR), nouvelle famille `classifyGap` |
-| `preparer-pr` | Fin de lot : vérifications, CHANGELOG, `docs/connaissances/`, `docs/regles.md`, #231, Refs/Closes, fusion |
+| `analyse-partie` | Un journal de partie (`journal-partie-*.json`) ou un compte rendu de partie réelle : trouver et corriger les écarts |
+| `interface` | Travail sur l'appli Electron / React (`packages/app`) : textes, localisation, IPC, contraintes du user |
+| `preparer-pr` | Fin de lot : vérifications, CHANGELOG, `docs/connaissances/`, `docs/regles.md`, #231, Refs/Closes |
+| `steward` | Suivi d'une PR ouverte par le fil (CI, conflits, relectures, fusion) ; lue automatiquement à chaque événement de PR |
 | `relire-pr` | Relire / valider / fusionner la PR du second Claude ou d'un contributeur externe |
+
+**Proposer une compétence** : en fin de fil, si une procédure de plusieurs étapes a été refaite à la main (déjà vue dans un fil précédent, ou appelée à revenir), ou si une compétence existante a égaré le fil (étape fausse, chemin absent, oubli), le dire au user **en une ligne** : nom proposé et ce qu'elle couvrirait, ou correction proposée. Ne la créer ou la modifier qu'avec son accord (comme une `proposal`), sauf correction d'une erreur factuelle évidente (chemin, nom de commande) faite dans la PR du lot. Une procédure répétée va dans une compétence, jamais dans un paragraphe de plus de `CLAUDE.md`.
 
 Repères qui restent ici : **étendre la normalisation** (`effects-subject.ts`, `effects-clauses.ts`, `effects-synonyms.ts`) plutôt qu'ajouter une regex ad hoc ; **réutiliser les briques** (`parsePermanentFilter`, `quantityOf` / `countOf`, conditions de `triggers.ts`) ; un motif plus spécifique se place **avant** les motifs généraux ; **mesurer sur tout le bulk** avant chaque PR du moteur (0 baisse, gain « Commander full » avant → après dans la PR). Objectif long terme : une grammaire sujet / verbe / objet / quantité / durée.
 
-## Tests (`packages/core/test/`, vitest)
-
-- `helpers.ts` : `fakeCard(name, extra)`, `fakeDeck`, **`newTestGame(n, seed, stops)`** (mains gardées, sans arrêts de priorité), **`openingTestGame`** (au moment des mains de départ, personne n'a gardé), **`keepAllHands`**, **`endTurn(g, actorId)`** (passe le tour **et** défausse jusqu'à la taille de main : toujours l'utiliser pour passer un tour, à cause de la défausse au nettoyage).
-- Motif récurrent : `act(g, actorId, action)` appelle `applyAction` et lève si refusé ; `refuse(...)` attend un refus ; `real(nom)` lit une carte dans un JSON Oracle ; `put(...)` pose une carte de la main sur le champ de bataille. Copier l'en-tête d'un test voisin (ex. `wakanda-vibranium.test.ts`).
-- Oracle exact des decks de test : `packages/core/test/*-oracle.json` (Ashling, Jodah, Wakanda, Sheoldred, Zedruu), copies dans `/mnt/project-files/decks/` (dont Elven Empire). Préconstruits : `packages/app/src/renderer/src/data/precon-oracle.json` (régénéré par `npm run precons:oracle`).
-- Les tests de deck (`jodah*.test.ts`, `wakanda-*.test.ts`, `zedruu.test.ts`…) comparent le niveau de support des cartes du deck (`cardSupport(...).level`) : ne pas faire régresser une carte déjà « full ».
-
 ## Suivi des effets manquants
 
-- Backlog = issues GitHub. Labels : `enhancement` / `bug`, `effet` (identifiant `effet:<slug>`, table dans `/mnt/project-files/inventaire/effets-ids.csv`), `proposal` (idée à étudier : **ne pas implémenter sans demande du user**), `area: engine|client|server`.
+- Backlog = issues GitHub. Labels : `enhancement` / `bug`, `effet` (identifiant `effet:<slug>`, table dans `/mnt/project-files/inventaire/effets-ids.csv` si le dossier est monté), `proposal` (idée à étudier : **ne pas implémenter sans demande du user**), `area: engine|client|server`.
 - **Refs / Closes** : une PR partielle dit « Refs #N ». « Closes #N » seulement quand plus aucune carte des préconstruits n'est concernée par l'issue `effet`.
 
 ## Conventions et pièges
@@ -71,7 +57,7 @@ Repères qui restent ici : **étendre la normalisation** (`effects-subject.ts`, 
 - Le moteur bloque les actions hors timing (avec contournement possible). Jamais de passage de priorité automatique selon la main d'un joueur (ne pas révéler l'absence d'éphémère).
 - Interface, journal, libellés : français. **Tout texte de carte affiché suit la langue choisie côté client si disponible (anglais en repli)** : passer par `packages/app/src/renderer/src/localization.ts`, ne jamais afficher l'Oracle anglais en dur. Côté moteur, l'Oracle anglais de Scryfall reste la seule source de lecture.
 - Pas de carte codée en dur, pas de test sauté ou désactivé pour passer au vert.
-- Un fil par lot de travail (économie de tokens) : ne pas relire tout le moteur ; partir des fichiers ci-dessus et de `grep` sur le nom de l'effet.
+- Un fil par lot de travail (économie de tokens) : ne pas relire tout le moteur ; partir de `.claude/skills/moteur-motif/reference.md` et de `grep` sur le nom de l'effet.
 
 ## Workflow Git et contributeurs
 
@@ -96,10 +82,3 @@ Repères qui restent ici : **étendre la normalisation** (`effects-subject.ts`, 
 - Avant de toucher une section du moteur, lire sa ligne dans `docs/regles.md`, et la mettre à jour dans la même PR.
 - Inventaire des effets manquants : issues `effet`, jamais re-scanner les 186 préconstruits à la main.
 
-## Pièges connus
-
-- Passer un tour dans un test : `endTurn(g, actorId)` (défausse au nettoyage), jamais l'action brute.
-- `newTestGame` garde les mains ; `openingTestGame` non ; sinon `keepAllHands`.
-- Un `case` d'effet ajouté dans `spell-exec/` sans motif de lecture (ou l'inverse) reste invisible : toujours les deux, plus un test sur l'Oracle exact.
-- Un motif trop général placé trop haut vole les phrases des autres : l'ordre des motifs compte (`parseSpellEffects`, `RULES` de `classifyGap`), et les tests de deck « full » détectent la régression.
-- Ne jamais révéler l'état de la main d'un joueur (vue filtrée dans `view.ts`) ni passer la priorité automatiquement selon la main.
