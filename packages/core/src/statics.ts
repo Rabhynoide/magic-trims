@@ -248,7 +248,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
+  | { kind: "attached"; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string }; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -416,7 +416,7 @@ export type StaticAbility =
    */
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
   /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
-  | { kind: "uncounterable"; noncreature: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string }
+  | { kind: "uncounterable"; noncreature: boolean; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string }
   /** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
   | { kind: "abilitiesAsHaste" }
   /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */
@@ -1414,10 +1414,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const gr = /^if /i.test(l) ? parseGraveyardReplace(l) : null;
     if (gr && !gr.turn) return { kind: "graveyardReplace", rep: gr.rep };
   }
-  if ((m = /^(noncreature |white |blue |black |red |green )?spells you control can't be countered$/i.exec(l))) {
+  if ((m = /^(noncreature |creature |white |blue |black |red |green )?spells you control can't be countered$/i.exec(l))) {
     const color = /^(white|blue|black|red|green) $/i.test(m[1] ?? "") ? { W: "white", U: "blue", B: "black", R: "red", G: "green" } : null;
     const letter = color ? Object.entries(color).find(([, w]) => w === m![1]!.trim().toLowerCase())![0] : undefined;
-    return { kind: "uncounterable", noncreature: /^noncreature/i.test(m[1] ?? ""), ...(letter ? { color: letter } : {}) };
+    return { kind: "uncounterable", noncreature: /^noncreature/i.test(m[1] ?? ""), ...(/^creature/i.test(m[1] ?? "") ? { creature: true } : {}), ...(letter ? { color: letter } : {}) };
   }
   if (/^you may activate abilities of creatures you control as though those creatures had haste$/i.test(l)) return { kind: "abilitiesAsHaste" };
   if (/^you may look at the top card of your library any time$/i.test(l)) return { kind: "lookTop" };
@@ -1740,6 +1740,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
         return { kind: "attached", keywords: g.keywords, power: g.power, toughness: g.toughness, grantText: q.quotes };
       }
     }
+  }
+  // Combat Research : « As long as enchanted creature is legendary, it gets +1/+1 and has ward {1}. »
+  if ((m = /^as long as (?:equipped|enchanted) creature is (legendary|an? ([A-Z][a-z]+)), it (.+)$/.exec(l.replace(/^As long/, "as long")))) {
+    const g = grant(m[3]!);
+    if (g) return { kind: "attached", ...g, ifHost: m[2] ? { subtype: m[2] } : { supertype: "Legendary" } };
   }
   // Faith's Fetters, Silken Strength : « Enchanted permanent can't attack or block … » : la même lecture que pour une créature (613.4c ne touche que les créatures).
   if ((m = /^(?:equipped|enchanted) (?:creature|permanent) (.+)$/i.exec(l))) {
@@ -2340,13 +2345,15 @@ function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"])
 /** Un sort sur la pile ne peut pas être contré : son propre texte, un permanent de son contrôleur (Benevolent Geist) ou un effet du tour (Veil of Summer). */
 export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
   const data = g.cardData[spell.cardId];
-  if (/can't be countered/i.test(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "")) return true;
+  // Seulement « This spell can't be countered » (Toski, Carnage Tyrant), pas un permanent qui protège d'autres sorts (Rhythm of the Wild).
+  const name = data?.faces?.[spell.faceIndex]?.name ?? data?.name ?? "";
+  if (/(?:^|\. )(?:this spell|~) can't be countered/im.test(selfToTilde(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "", name))) return true;
   const owner = g.players[spell.controllerId];
   if (owner?.uncounterableTurn === g.turn.number) return true;
   const creature = /\bCreature\b/.test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? "");
   for (const id of owner?.zones.battlefield ?? []) {
     for (const s of staticsOf(g, g.cards[id]!)) {
-      if (s.kind !== "uncounterable" || (s.noncreature && creature)) continue;
+      if (s.kind !== "uncounterable" || (s.noncreature && creature) || (s.creature && !creature)) continue;
       if (s.color && !(data?.colors ?? []).includes(s.color)) continue;
       return true;
     }

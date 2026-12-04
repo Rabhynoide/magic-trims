@@ -439,6 +439,8 @@ export interface CardInstance {
   /** Lancé grâce à la suspension : la créature arrive avec la célérité (702.62a). */
   suspendCast?: boolean;
   /** Lancé avec son coût de kicker (« If this creature was kicked »). */
+  /** Cadeau (702.174) : l'adversaire à qui le cadeau a été promis en lançant le sort (suit le permanent sur le champ de bataille). */
+  giftTo?: PlayerId;
   kicked?: boolean;
   /** Lancée avec l'échappée (702.138c) : « escapes with », « unless it escaped ». */
   escaped?: boolean;

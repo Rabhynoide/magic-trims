@@ -34,6 +34,7 @@ import {
   morphInfo,
   suspendInfo,
   flattenModes,
+  giftEffects,
   modesAtCast,
   modesMax,
   mostCommonCreatureType,
@@ -734,7 +735,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty", castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow") => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty", castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow", promise?: boolean) => async () => {
           let x: number | undefined;
           if (hasX(f.manaCost)) {
             const value = await ui.ask("Valeur de X", "1", "number");
@@ -775,7 +776,19 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             if (!picked) return;
             modes = picked;
           }
-          const effects = parsed && modes ? flattenModes(parsed, modes) : parsed;
+          // Cadeau (702.174) : l'adversaire à qui il est promis ; les cibles de « If the gift was promised » ne se choisissent que dans ce cas.
+          let gift: string | undefined;
+          if (promise) {
+            const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
+            if (foes.length === 1) gift = foes[0]!.id;
+            else if (foes.length > 1) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: "adversaire à qui promettre le cadeau", player: true, opponent: true, choice: true }]);
+              if (!chosen) return;
+              gift = chosen[0]!.id;
+            }
+          }
+          const flat = parsed && modes ? flattenModes(parsed, modes) : parsed;
+          const effects = flat ? giftEffects(flat, gift !== undefined) : flat;
           // Coût supplémentaire : la créature à sacrifier (Village Rites…).
           let sacrifice: string | undefined;
           if (effects?.sacrifice) {
@@ -987,6 +1000,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(kicked && kicked !== "casualty" ? { kicked: true } : {}),
             ...(casualty ? { casualty } : {}),
             ...(kickCount ? { kickCount } : {}),
+            ...(gift ? { gift } : {}),
             ...(evokeExile ? { evokeExile } : {}),
             ...(lifeOpponent ? { lifeOpponent } : {}),
             ...(chosenType ? { chosenType } : {}),
@@ -1025,6 +1039,9 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       else if (kicker?.mana) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.sacrifice) items.push({ label: `Lancer ${f.name} avec kicker (sacrifier un(e) ${kicker.sacrifice})`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
+      // Cadeau (702.174) : promis à un adversaire en lançant le sort.
+      const giftLine = view.settings.enforceRules ? /^Gift (an? [^(\n]+?)\s*(?:\(|$)/m.exec(faceText) : null;
+      if (giftLine) items.push({ label: `Lancer ${f.name} en promettant un cadeau (${giftLabel(giftLine[1]!)})`, onClick: cast(false, undefined, undefined, undefined, undefined, true) });
       // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
       if (view.settings.enforceRules) {
         const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)" } as const;
@@ -1048,4 +1065,10 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
       }
       return items;
     });
+}
+
+/** Le cadeau promis (702.174d-i), en français. */
+function giftLabel(kind: string): string {
+  const k = kind.trim().toLowerCase();
+  return k === "a card" ? "une carte" : k === "a tapped fish" ? "un Poisson engagé" : k === "a food" ? "un jeton Nourriture" : k === "a treasure" ? "un Trésor" : k === "an extra turn" ? "un tour supplémentaire" : k === "an octopus" ? "un Poulpe 8/8" : kind;
 }

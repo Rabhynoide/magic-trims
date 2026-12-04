@@ -342,7 +342,7 @@ type TriggerConditionBase =
     }
   /** Shang-Chi : « When the tenth +1/+1 counter is put on ~ » (`nth`) ; sans `nth` : à chaque pose de marqueurs. */
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
-  | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** « you put one or more -1/-1 counters on a creature » (Nest of Scarabs) : sur n'importe quelle créature, par vous. */ byYouOnAny?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean }
+  | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** Terrasymbiosis : « on a creature you control ». */ yours?: boolean; /** « you put one or more -1/-1 counters on a creature » (Nest of Scarabs) : sur n'importe quelle créature, par vous. */ byYouOnAny?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
   | { on: "targeted"; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean }
   /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
@@ -620,6 +620,8 @@ export interface TriggeredAbility {
   unless?: Unless;
   /** « This ability triggers only once each turn. » */
   oncePerTurn?: boolean;
+  /** Terrasymbiosis : « Do this only once each turn » : l'effet n'a lieu qu'une fois par tour ; décliner le « you may » ne compte pas. */
+  onceIfDone?: boolean;
   /** Deathmist Raptor : la capacité fonctionne depuis le cimetière (113.6) et non depuis le champ de bataille. */
   fromGraveyard?: boolean;
   /** Cosima : cette capacité ne se déclenche que si la source est exilée (et les autres, que si elle est sur le champ de bataille). */
@@ -635,7 +637,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
+  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -936,7 +938,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if ((m = /^one or more counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: "*", ...(m[1] ? { firstEachTurn: true } : {}) };
   if ((m = /^one or more (\+1\/\+1|-1\/-1|[a-z]+) counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase(), ...(m[2] ? { firstEachTurn: true } : {}) };
-  if ((m = /^you put one or more (\+1\/\+1|-1\/-1) counters on a creature$/i.exec(t))) return { on: "countersPut", kind: m[1]!, byYouOnAny: true };
+  if ((m = /^you put one or more (\+1\/\+1|-1\/-1) counters on a creature( you control)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!, byYouOnAny: true, ...(m[2] ? { yours: true } : {}) };
   if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
   if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
@@ -1341,6 +1343,12 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   if (/^you may cast a copy of that card without paying its mana cost\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
   // Power Pack (capacité retardée) : « you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead. »
   if (/^you may cast that card without paying its mana cost(?:\. If that spell would be put into your graveyard, exile it instead)?\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
+  // Silverback Elder : un mode « Look at the top five cards … You may put a land card from among them … » : le « may » est porté par l'effet (prise facultative).
+  if (/^choose (?:one|two|one or more|one or both)\b/i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    const optionalPick = (e: { type: string }) => e.type === "digPicks" || e.type === "takeMilled";
+    if (parsed.unknown.length === 0 && parsed.modes?.list.every((m) => !/\bmay\b/i.test(m.label) || m.effects.some(optionalPick))) return { effects: parsed, optional: false };
+  }
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
   if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
@@ -1669,6 +1677,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         oncePerTurn = true;
         body = body.replace(/\s*This ability triggers only once each turn\.?$/i, "");
       }
+      let onceIfDone = false;
+      // Sauf si l'effet le lit déjà lui-même (Cosmic Crucible : « copy it … Do this only once each turn »).
+      if (/\s*Do this only once each turn\.?$/i.test(body) && (parseTriggerBody(body)?.effects.unknown.length ?? 1) > 0) {
+        onceIfDone = true;
+        body = body.replace(/\s*Do this only once each turn\.?$/i, "");
+      }
       let ifUntapped = entersUntappedCond;
       let ifTapped = false;
       let onlyIf: TriggeredAbility["onlyIf"];
@@ -1742,6 +1756,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (castNon) {
         ifState = { ...ifState, castNoncreature: true };
         body = castNon[1]!;
+      }
+      const castBoth = /^if you've cast both a creature spell and a noncreature spell this turn, (.+)$/i.exec(body);
+      if (castBoth) {
+        ifState = { ...ifState, castNoncreature: true, castBoth: true };
+        body = castBoth[1]!;
       }
       // Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn, … ».
       const heroTurn = /^if you attacked with an? ([A-Z][a-z]+) this turn or an? ([A-Z][a-z]+) entered the battlefield under your control this turn, (.+)$/.exec(body);
@@ -1843,6 +1862,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // « Whenever ~ attacks, put a +1/+1 counter on it » : « it » est la source elle-même.
       // Heroic : « Whenever you cast a spell that targets ~, put a +1/+1 counter on it » : « it » est encore la source.
       if (/^~ /.test(m[2]!) || /\bthat targets ~$/.test(m[2]!)) body = body.replace(/^put (an? [^ ]+ counter) on it\b/i, "put $1 on ~").replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals").replace(/\bIt can't be blocked this turn/, "~ can't be blocked this turn");
+      // Bonecrusher Giant : « Whenever ~ becomes the target of a spell, ~ deals 2 damage to that spell's controller » : le joueur de l'événement.
+      if (/becomes the target of a spell\b/i.test(m[2]!)) body = body.replace(/\bthat spell's controller\b/gi, "that player");
       // Tar Pit Warrior, Mardu Blazebringer : « When ~ becomes the target of a spell, sacrifice it » : « it » est la source (si le corps ne parle d'aucun autre objet).
       if (/^~ /.test(m[2]!) && !/\b(?:create|target|return|exile|put|gain control|copy)\b/i.test(body.replace(/ unless .*$/i, ""))) body = body.replace(/\bsacrifice it\b(?! at the beginning)/gi, "sacrifice ~");
       const parsed = parseTriggerBody(body);
@@ -1861,6 +1882,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(parsed.payLife ? { payLife: parsed.payLife } : {}),
         ...(parsed.unless ? { unless: parsed.unless } : {}),
         ...(oncePerTurn ? { oncePerTurn } : {}),
+        ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
         ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield") ? { fromGraveyard: true } : {}),
         ...(ifControls ? { ifControls } : {}),
@@ -2280,7 +2302,7 @@ export function conditionMatches(
     case "countersPut":
       if (c.on === "countersPut" && c.byYouOnAny) {
         const target = g.cards[event.cardId];
-        return !!target && target.zone === "battlefield" && /\bCreature\b/.test(cardTypeLine(g, target)) && event.by === source.controllerId && event.kind === c.kind;
+        return !!target && target.zone === "battlefield" && /\bCreature\b/.test(cardTypeLine(g, target)) && event.by === source.controllerId && event.kind === c.kind && (!c.yours || target.controllerId === source.controllerId);
       }
       if (c.on === "countersPut" && c.byYouOnOther) {
         const other = g.cards[event.cardId];
@@ -2461,6 +2483,7 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     const player = g.players[controllerId];
     const spells = player?.castHistory?.turn === g.turn.number ? player.castHistory.spells : [];
     if (!spells.some((r) => !/\bCreature\b/.test(r.typeLine))) return false;
+    if (ifState.castBoth && !spells.some((r) => /\bCreature\b/.test(r.typeLine))) return false;
   }
   if (ifState.heroTurn) {
     const seen = g.players[controllerId]?.turnSeen;

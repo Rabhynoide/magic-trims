@@ -200,6 +200,12 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       const p = d ? g.players[d] : undefined;
       return p && !p.hasConceded ? [p] : [];
     }
+    // Cadeau (702.174) : l'adversaire choisi en lançant le sort (ou le permanent source de la capacité « when it enters »).
+    if (who === "gift") {
+      const id = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;
+      const p = id ? g.players[id] : undefined;
+      return p && !p.hasConceded ? [p] : [];
+    }
     if ("controllerOf" in who) {
       const id = legal[who.controllerOf] ? controllers[who.controllerOf] : undefined;
       const p = id ? g.players[id] : undefined;

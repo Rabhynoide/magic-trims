@@ -227,14 +227,21 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
         const host = src.attachedTo;
         if (!host || !inWorld.has(host)) return;
         const hostIds = [host];
+        // Combat Research : seulement tant que l'hôte est légendaire (ou du sous-type demandé), dans l'état laissé par les couches précédentes.
+        const hostOk = (w: ReadonlyMap<string, CardState>) => {
+          const st = w.get(host);
+          if (s.ifHost?.supertype && !st?.supertypes.includes(s.ifHost.supertype)) return false;
+          if (s.ifHost?.subtype && !st?.subtypes.includes(s.ifHost.subtype)) return false;
+          return true;
+        };
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
-        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: addKeywords(sourceKeywords(s.keywords, src)) });
+        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: addKeywords(sourceKeywords(s.keywords, src)) });
         if (s.grantText) {
           const texts = s.grantText;
-          out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
+          out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
         }
         if (s.basePT) {
           const { power, toughness } = s.basePT;
@@ -247,7 +254,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
             layer: "7c",
             timestamp,
             exists,
-            affects: (w) => (!s.ifCreature || w.get(host)?.types.includes("Creature") ? hostIds : []),
+            affects: (w) => ((!s.ifCreature || w.get(host)?.types.includes("Creature")) && hostOk(w) ? hostIds : []),
             apply: (o) => {
               const times = s.perCount ? countValue(g, s.perCount, src) : 1;
               return addPt(s.power * times, s.toughness * times)(o);

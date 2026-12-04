@@ -32,12 +32,22 @@ export { expandTargetSpecs, graveyardLabel, specAt } from "./effects-types.js";
 export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
-export { duplicateTargetError, targetSetError, flattenModes, isLegalTarget, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
+export { duplicateTargetError, targetSetError, flattenModes, giftEffects, isLegalTarget, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
 export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
 
 /** Coupe une ligne en phrases à chaque « . » suivi d'un blanc, sauf à l'intérieur d'une capacité entre guillemets (Mercenary : « "{T}: … until end of turn. Activate only as a sorcery." » reste une phrase). */
+/** L'effet d'un cadeau (702.174d-i), donné au joueur choisi (`who: "gift"`). */
+function giftEffect(kind: string): Effect {
+  const creature = (power: string, subtype: string) => ({ power, toughness: power, colors: ["U"], subtypes: [subtype], keywords: [], artifact: false });
+  if (kind === "a card") return { type: "draw", who: "gift", count: 1 };
+  if (kind === "a tapped fish") return { type: "token", count: 1, token: creature("1", "Fish"), tapped: true, who: "gift" };
+  if (kind === "an octopus") return { type: "token", count: 1, token: creature("8", "Octopus"), tapped: false, who: "gift" };
+  if (kind === "an extra turn") return { type: "extraTurn", who: "gift" };
+  return { type: "namedToken", name: kind === "a food" ? "Food" : "Treasure", count: 1, tapped: false, who: "gift" };
+}
+
 function splitSentencesOutsideQuotes(line: string): string[] {
   const parts: string[] = [];
   let start = 0;
@@ -348,6 +358,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingMainPhase: number | null = null;
   let pendingDesignation: { from: number; cond: NonNullable<Effect["ifDesignation"]> } | null = null;
   let pendingKicked: number | null = null;
+  // Cadeau (702.174) : « If the gift was promised, … » (`not` : « If the gift wasn't promised, … »).
+  let pendingGift: { from: number; not: boolean } | null = null;
   let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" } | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
   // 615.5 : la suite d'une prévention (« If damage is prevented this way, ~ deals that much damage to any target ») : les effets lus à partir de `from` passent dans `prevention.then`.
@@ -388,6 +400,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingDesignation = null;
     if (pendingKicked !== null) for (const e of result.effects.slice(pendingKicked)) e.ifKicked = true;
     pendingKicked = null;
+    if (pendingGift) for (const e of result.effects.slice(pendingGift.from)) e[pendingGift.not ? "ifNotGift" : "ifGift"] = true;
+    pendingGift = null;
     if (pendingCastAlt) for (const e of result.effects.slice(pendingCastAlt.from)) e.ifCastAlt = pendingCastAlt.kind;
     pendingCastAlt = null;
     if (pendingFlip) for (const e of result.effects.slice(pendingFlip.from)) e.ifFlip = pendingFlip.result;
@@ -420,6 +434,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Début des effets de la phrase courante et de la précédente (« If ~ was kicked, … instead » remplace la phrase d'avant).
   let sentenceStart = 0;
   let previousStart = 0;
+  let beforePreviousStart = 0;
   // Phrase non reconnue : elle est relue découpée en propositions (effects-clauses.ts), à la suite et dans le même contexte
   // (cibles, condition de tête portée par toutes les propositions). Si l'une n'est pas lue, l'état d'avant la phrase est rétabli
   // et la phrase entière reste « non reconnue » : jamais d'effet ni de cible partiels. L'état est copié, car une proposition peut
@@ -440,7 +455,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     result.unknown.length = snap.unknown;
     pendingIf = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
     pendingPrevented = null;
-    pendingMainPhase = pendingKicked = pendingDesignation = null;
+    pendingMainPhase = pendingKicked = pendingDesignation = pendingGift = null;
   };
   let current: Snapshot | null = null;
   let group: (Snapshot & { end: number }) | null = null;
@@ -492,6 +507,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Dans un découpage, la condition de tête (« If you control a Wizard, … ») porte sur toutes les propositions : pas de clôture entre elles.
     if (!group) {
       flushIf();
+      beforePreviousStart = previousStart;
       previousStart = sentenceStart;
       sentenceStart = result.effects.length;
       current = snapshot(index, sentence);
@@ -782,8 +798,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const base = parsePermanentFilter(m[2]!);
       const filter = base && !base.controller ? { ...base, controller: "you" as const } : null;
       if (filter) {
-        pendingIf = { from: result.effects.length, cond: { filter, atLeast: 1, ...(/^another$/i.test(m[1]!) ? { another: true } : {}) } };
+        const cond = { filter, atLeast: 1, ...(/^another$/i.test(m[1]!) ? { another: true } : {}) };
+        pendingIf = { from: result.effects.length, cond };
         s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+        // Entish Restoration : « If you control a creature with power 4 or greater, instead … » : la phrase précédente n'a lieu que sans ce permanent (608.2e).
+        const instead = /^instead,? (.+)$/i.exec(s);
+        if (instead) {
+          s = instead[1]!.charAt(0).toUpperCase() + instead[1]!.slice(1);
+          // « …, then shuffle » est lu comme une phrase à part : la phrase remplacée commence alors une phrase plus tôt.
+          const from = result.effects.slice(previousStart, sentenceStart).every((e) => e.type === "shuffle") ? beforePreviousStart : previousStart;
+          for (const e of result.effects.slice(from, sentenceStart)) if (!e.ifControls) e.ifControls = { ...cond, not: true };
+        }
       }
     }
     // « If you control eight or more lands, draw a card. »
@@ -820,6 +845,24 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (instead) {
         s = instead[1]!;
         for (const e of result.effects.slice(previousStart, sentenceStart)) e.ifNotCastAlt = kind;
+      }
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+    }
+    // Cadeau (702.174a, d-i) : « Gift a card », « Gift a tapped Fish »… : le joueur choisi en lançant le sort reçoit le cadeau, avant les autres effets (702.174j).
+    if ((m = /^gift (a card|a tapped fish|a food|a treasure|an extra turn|an octopus)$/i.exec(s))) {
+      result.gift = true;
+      result.effects.push({ ...giftEffect(m[1]!.toLowerCase()), ifGift: true });
+      continue;
+    }
+    // « If the gift was promised, … » (702.174k) ; « … instead » : la phrase précédente n'a lieu que sans cadeau. « If the gift wasn't promised, … ».
+    if ((m = /^if the gift (was|wasn't|was not) promised, (.+)$/i.exec(s))) {
+      const not = m[1]!.toLowerCase() !== "was";
+      pendingGift = { from: result.effects.length, not };
+      s = m[2]!;
+      const instead = /^instead,? (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
+      if (instead && !not) {
+        s = instead[1]!;
+        for (const e of result.effects.slice(previousStart, sentenceStart)) e.ifNotGift = true;
       }
       s = s.charAt(0).toUpperCase() + s.slice(1);
     }
