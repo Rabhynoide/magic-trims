@@ -620,16 +620,77 @@ describe("Coûts et attaques", () => {
   });
 });
 
+describe("Salles (Rooms, 709.5)", () => {
+  it("Secret Arcade : la porte lancée est déverrouillée ; vos permanents et sorts de permanent sont des enchantements", () => {
+    let g = toMain(newTestGame(2));
+    let room: string, b: string, spell: string;
+    [g, room] = inHand(g, "p1", real("Secret Arcade // Dusty Parlor"));
+    [g, b] = put(g, "p1", bear(), 1);
+    g = mana(g, "p1", "CCCCW");
+    g = act(g, "p1", { type: "castSpell", cardId: room, face: 0, targets: [] });
+    g = settle(g);
+    const r = g.cards[room]!;
+    expect(r.zone).toBe("battlefield");
+    expect(r.unlocked).toEqual([true, false]);
+    expect(g.cardData[r.cardId]!.name).toBe("Secret Arcade");
+    expect(g.cardData[r.cardId]!.manaValue).toBe(5);
+    expect(characteristics(g, g.cards[b]!).types).toContain("Enchantment");
+    // Un sort de créature est un sort d'enchantement : Inquisitive Glimmer le réduit.
+    [g] = put(g, "p1", real("Inquisitive Glimmer"), 0);
+    [g, spell] = inHand(g, "p1", bear("Ourson"), 0);
+    g = mana(g, "p1", "G");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [] });
+    expect(g.cards[spell]!.zone).toBe("stack");
+  });
+
+  it("Déverrouiller l'autre porte (réduite par Inquisitive Glimmer) : la Salle est entièrement déverrouillée, Fear of Sleep Paralysis étourdit", () => {
+    let g = toMain(newTestGame(2));
+    let room: string, foe: string, ours: string;
+    [g, room] = inHand(g, "p1", real("Secret Arcade // Dusty Parlor"));
+    g = mana(g, "p1", "CCCCW");
+    g = act(g, "p1", { type: "castSpell", cardId: room, face: 0, targets: [] });
+    g = settle(g);
+    [g] = put(g, "p1", real("Inquisitive Glimmer"), 0);
+    [g] = put(g, "p1", real("Fear of Sleep Paralysis"), 0);
+    g = settle(g, 60, () => []);
+    [g, foe] = put(g, "p2", bear("Ennemi"));
+    // Le déverrouillage coûte {2}{W} − {1}.
+    g = mana(g, "p1", "W");
+    expect(() => act(g, "p1", { type: "unlockDoor", cardId: room, door: 1 })).toThrow();
+    g = mana(g, "p1", "C");
+    g = act(g, "p1", { type: "unlockDoor", cardId: room, door: 1 });
+    expect(g.cards[room]!.unlocked).toEqual([true, true]);
+    expect(g.cardData[g.cards[room]!.cardId]!.name).toBe("Secret Arcade // Dusty Parlor");
+    g = settle(g, 60, () => [{ kind: "card", id: foe }]);
+    expect(g.cards[foe]!.tapped).toBe(true);
+    expect(g.cards[foe]!.counters.stun).toBe(1);
+    // Dusty Parlor : un sort d'enchantement (une créature, grâce à Secret Arcade) donne autant de marqueurs que sa valeur de mana.
+    [g, ours] = put(g, "p1", bear("Cible"), 0);
+    let spell: string;
+    [g, spell] = inHand(g, "p1", fakeCard("Géant", { typeLine: "Creature — Giant", power: "3", toughness: "3", manaCost: "{2}{G}", manaValue: 3, oracleText: "" }), 0);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [] });
+    g = settle(g, 60, () => [{ kind: "card", id: ours }]);
+    expect(g.cards[ours]!.counters["+1/+1"]).toBe(3);
+  });
+
+  it("Fear of Sleep Paralysis : les marqueurs d'étourdissement ne quittent pas les permanents adverses", () => {
+    let g = toMain(newTestGame(2));
+    let foe: string;
+    [g] = put(g, "p1", real("Fear of Sleep Paralysis"));
+    g = settle(g, 60, () => []);
+    [g, foe] = put(g, "p2", bear("Ennemi"));
+    g.cards[foe]!.tapped = true;
+    g.cards[foe]!.counters = { stun: 1 };
+    g = endTurn(settle(g), "p1");
+    expect(g.turn.activePlayerId).toBe("p2");
+    expect(g.cards[foe]!.tapped).toBe(true);
+    expect(g.cards[foe]!.counters.stun).toBe(1);
+  });
+});
+
 describe("deck Aminatou : support", () => {
-  // Cartes déjà gérées : à compléter jusqu'à tout le fichier Oracle du deck.
-  const gerees = [
-    "Diabolic Vision", "Terminus", "Arcane Denial", "Sensei's Divining Top", "Aminatou, the Fateshifter", "Summon: Primal Odin",
-    "Hyena Umbra", "The Master of Keys", "Metamorphosis Fanatic", "Omniscience", "One with the Multiverse", "Demon of Fate's Design", "Aminatou's Augury",
-    "Verge Rangers", "Aminatou, Veil Piercer", "Summon: Bahamut",
-    "Athreos, Shroud-Veiled", "Enduring Curiosity", "Zur, Eternal Schemer", "Starfield of Nyx", "Archetype of Finality",
-    "Ancient Cellarspawn", "Soaring Lightbringer", "Storm of Saruman", "Extravagant Replication", "Imprisoned in the Moon", "Spirit-Sister's Call",
-  ];
-  it("les cartes traitées sont « full »", () => {
-    for (const name of gerees) expect(cardSupport(real(name)), name).toMatchObject({ level: "full", unknown: [] });
+  it("toutes les cartes du deck sont « full »", () => {
+    for (const c of deck as OracleCard[]) expect(cardSupport(real(c.name)), c.name).toMatchObject({ level: "full", unknown: [] });
   });
 });

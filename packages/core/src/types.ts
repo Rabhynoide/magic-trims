@@ -351,6 +351,8 @@ export interface CardInstance {
   /** Lancé pour son coût de précipitation, de blitz, de spectacle ou de déferlement. */
   /** Prototype (702.160) : les données d'origine, la carte portant les données du prototype tant qu'elle est sur la pile ou le champ de bataille. */
   originalCardId?: string;
+  /** Salles (709.5c) : les portes déverrouillées (gauche, droite) ; les données de carte (`cardId`) ne gardent que ces moitiés. */
+  unlocked?: [boolean, boolean];
   /** Grâce (702.103) : lancée ou sur le champ de bataille comme une Aura (données `bestow:` tant que `originalCardId` est là). */
   bestowed?: boolean;
   /** Déchaîner, émeute : le choix fait à la résolution (arriver avec un marqueur +1/+1). */

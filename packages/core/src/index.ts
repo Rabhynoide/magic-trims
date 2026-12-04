@@ -8,6 +8,7 @@ export {
   exilePermissionHolds,
   priorityStopsOf,
   suggestPayment,
+  unlockCost,
   RESPONSE_STEPS,
   wantsToRespond,
   type ActionResult,

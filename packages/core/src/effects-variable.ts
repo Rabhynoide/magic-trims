@@ -137,11 +137,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     return [{ type: "playerCounters", who, kind: "rad", count: q }];
   }
   // Scavenge (702.97a) : « Put a number of +1/+1 counters equal to ~'s power on target creature. »
-  if ((m = /^put a number of (\+1\/\+1|-1\/-1) counters equal to (.+?) on target (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[3]!);
+  // Dusty Parlor : « … on up to one target creature ».
+  if ((m = /^put a number of (\+1\/\+1|-1\/-1) counters equal to (.+?) on (up to one )?target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[4]!);
     const q = quantityOf(m[2]!, lastTarget());
     if (!filter || !q) return null;
-    return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[1]!, count: 0, x: q }];
+    return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { upTo: true } : {}) }), kind: m[1]!, count: 0, x: q }];
   }
   // Nova Flame : « It deals damage equal to its power to each other creature. » (la créature ciblée par les marqueurs).
   if (/^it deals damage equal to its power to each other creature$/i.test(s) && lastTarget() >= 0) return [{ type: "biteAll", source: lastTarget() }];

@@ -87,6 +87,8 @@ export type TriggerEvent =
   | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId> }
   /** 508.3e « Whenever you attack a player » : une fois par joueur attaqué (pas un planeswalker ni une bataille) ; `playerId` = le joueur attaqué. */
   | { type: "playerAttacked"; playerId: PlayerId; attackerId: PlayerId }
+  /** Salles (709.5h-i) : une porte déverrouillée ; `full` : la Salle a maintenant ses deux portes déverrouillées. */
+  | { type: "doorUnlocked"; playerId: PlayerId; cardId: CardInstanceId; door: 0 | 1; full: boolean }
   /** Les bloqueurs de `defender` sont déclarés et des créatures de `playerId` qui l'attaquent ne sont pas bloquées. */
   | { type: "unblocked"; playerId: PlayerId; defender: PlayerId; cardIds: CardInstanceId[] }
   | { type: "blocks"; cardId: CardInstanceId }
@@ -360,6 +362,8 @@ type TriggerConditionBase =
   /** « When ~ leaves the battlefield » ; `enchanted` : « When enchanted permanent dies or is put into exile » (`to` : zones visées). */
   /** `others` : Captain Marvel, « a creature other than ~ is exiled from the battlefield » (une autre créature, dernière information connue). */
   /** `counter` : Athreos, Shroud-Veiled, « a creature with a coin counter on it dies or is put into exile » (n'importe quelle créature, elle-même comprise). */
+  /** Fear of Sleep Paralysis : « whenever you fully unlock a Room » (709.5i). */
+  | { on: "fullyUnlocked"; whose: Whose }
   /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
   | { on: "attackPlayer"; whose: Whose }
   | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string };
@@ -921,6 +925,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true };
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
   if (/^you attack a player$/i.test(t)) return { on: "attackPlayer", whose: "you" };
+  if (/^you fully unlock a room$/i.test(t)) return { on: "fullyUnlocked", whose: "you" };
   if (/^one or more vehicles you control attack$/i.test(t)) return { on: "attack", whose: "you", vehicles: true };
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
   if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
@@ -2284,6 +2289,8 @@ export function conditionMatches(
       const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
+    case "doorUnlocked":
+      return c.on === "fullyUnlocked" && event.full && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "playerAttacked":
       return c.on === "attackPlayer" && whoseMatches(g, c.whose, source.controllerId, event.attackerId);
     case "unblocked":

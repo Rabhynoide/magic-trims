@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -366,6 +366,27 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       names.push(cardName(g, card));
     }
     log(g, actor.id, `${actor.name} ${tapped ? "engage" : "dégage"} ${names.join(", ")}.`);
+  },
+
+  unlockDoor(g, actor, { cardId, door }) {
+    const card = getCard(g, cardId);
+    if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur d'une Salle déverrouille ses portes.");
+    const price = unlockCost(g, card, door);
+    if (!price) throw new ActionError("Cette porte n'est pas une porte verrouillée d'une Salle.");
+    // 709.5e : action spéciale, quand on a la priorité, pile vide, pendant une phase principale de son tour.
+    if (g.settings.enforceRules) {
+      assertSorceryTiming(g, actor, "déverrouiller une porte");
+      if (g.stack.length > 0) throw new ActionError("Tu ne peux déverrouiller une porte que si la pile est vide.");
+    }
+    const base = g.cardData[card.originalCardId ?? card.cardId]!;
+    const doorName = base.faces![door]!.name;
+    payMana(g, actor, price.cost, 0, -price.reduction, card.instanceId, `déverrouiller ${doorName}`);
+    const unlocked: [boolean, boolean] = [...(card.unlocked ?? [false, false])] as [boolean, boolean];
+    const wasFull = unlocked[0] && unlocked[1];
+    unlocked[door] = true;
+    setRoomDoors(g, card, unlocked);
+    log(g, actor.id, `${actor.name} déverrouille ${doorName}${price.reduction > 0 ? ` (coût réduit de {${price.reduction}})` : ""}.`);
+    emit(g, { type: "doorUnlocked", playerId: actor.id, cardId: card.instanceId, door, full: !wasFull && unlocked[0] && unlocked[1] });
   },
 
   tapForMana(g, actor, { cardId, choice }) {
@@ -838,7 +859,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const data = g.cardData[card.cardId]!;
     const faceData = data.faces?.[faceIndex];
     if ((face !== undefined || permission?.castFace !== undefined) && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
-    const typeLine = faceData?.typeLine ?? data.typeLine;
+    // Secret Arcade : les sorts de permanent du joueur ont les types que ses permanents leur donnent (couche 4, sur la pile).
+    const typeLine = spellTypeLineFor(g, actor.id, faceData?.typeLine ?? data.typeLine);
     if (/\bLand\b/.test(typeLine)) throw new ActionError("Un terrain se joue, il ne se lance pas.");
     // Après-coup (702.127a) : cette moitié ne se lance que depuis un cimetière.
     if (g.settings.enforceRules && card.zone !== "graveyard" && /^Aftermath\b/m.test(faceData?.oracleText ?? "")) throw new ActionError("Cette moitié (après-coup) ne se lance que depuis ton cimetière.");
@@ -2151,6 +2173,7 @@ export function moveCardTo(
     card.cardId = card.originalCardId;
     delete card.originalCardId;
     delete card.bestowed;
+    delete card.unlocked;
   }
   // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
   if (from === "stack" && card.exileIfLeaves && to === "graveyard") {
@@ -2555,6 +2578,11 @@ export function moveCardTo(
     card.baseControllerId = card.controllerId;
   }
   card.faceDown = (to === "battlefield" || to === "exile") && (options.faceDown ?? false);
+  // Salles (709.5d) : la moitié lancée arrive déverrouillée ; sinon aucune porte ne l'est.
+  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && isRoomData(g.cardData[card.originalCardId ?? card.cardId])) {
+    const cast = from === "stack" && !card.ability ? card.faceIndex : -1;
+    setRoomDoors(g, card, [cast === 0, cast === 1]);
+  }
   if (to !== "battlefield") card.faceIndex = 0;
   if (to === "battlefield") card.tapped = options.tapped ?? false;
   // « This land enters tapped », éventuellement « unless … ».
@@ -6066,6 +6094,55 @@ function subtypesOf(typeLine: string): string[] {
 }
 
 /** Les données d'une carte lancée prototypée (702.160) : coût, couleur, valeur de mana, force et endurance du prototype. */
+/** Salles (709.5) : une carte à deux moitiés qui partagent la ligne de type « Room ». */
+export function isRoomData(d: CardData | undefined): boolean {
+  return !!d && d.faces?.length === 2 && d.faces.every((f) => /\bRoom\b/.test(f.typeLine));
+}
+
+/**
+ * Les caractéristiques d'une Salle sur le champ de bataille (709.5) : seulement le nom, le coût de mana et le texte des
+ * portes déverrouillées, la ligne de type partagée. Données mises en cache par combinaison de portes.
+ */
+export function roomData(g: GameState, baseId: string, unlocked: [boolean, boolean]): string {
+  const id = `salle:${baseId}:${unlocked.map((u) => (u ? 1 : 0)).join("")}`;
+  if (g.cardData[id]) return id;
+  const base = g.cardData[baseId]!;
+  const faces = base.faces!;
+  const costs = base.manaCost.split(" // ");
+  const open = faces.map((f, i) => ({ f, cost: f.manaCost || costs[i] || "" })).filter((_, i) => unlocked[i]);
+  const cost = open.map((o) => o.cost).join("");
+  g.cardData[id] = {
+    ...base,
+    id,
+    // Sans porte déverrouillée, la Salle n'a pas de nom (709.5) : le nom de la carte reste affiché.
+    name: open.length > 0 ? open.map((o) => o.f.name).join(" // ") : base.name,
+    typeLine: faces[0]!.typeLine,
+    oracleText: open.map((o) => o.f.oracleText).join("\n"),
+    manaCost: cost,
+    manaValue: manaValueOfCost(cost),
+    colors: colorsOfCost(cost),
+    faces: undefined,
+  };
+  return id;
+}
+
+/** Donne à une Salle ses portes déverrouillées et les données de carte qui vont avec. */
+function setRoomDoors(g: GameState, card: CardInstance, unlocked: [boolean, boolean]): void {
+  const baseId = card.originalCardId ?? card.cardId;
+  card.originalCardId = baseId;
+  card.unlocked = unlocked;
+  card.cardId = roomData(g, baseId, unlocked);
+  card.faceIndex = 0;
+}
+
+/** Ce que coûte le déverrouillage d'une porte : son coût de mana, moins les réductions (Inquisitive Glimmer). */
+export function unlockCost(g: GameState, card: CardInstance, door: 0 | 1): { cost: string; reduction: number } | null {
+  const base = g.cardData[card.originalCardId ?? card.cardId];
+  if (!isRoomData(base) || card.zone !== "battlefield" || card.unlocked?.[door]) return null;
+  const cost = base!.faces![door]!.manaCost || base!.manaCost.split(" // ")[door] || "";
+  return { cost, reduction: unlockReduction(g, card.controllerId) };
+}
+
 function prototypeData(g: GameState, dataId: string): string {
   const id = `proto:${dataId}`;
   if (g.cardData[id]) return id;
@@ -6581,6 +6658,11 @@ function untapHeld(g: GameState, card: CardInstance): boolean {
 export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?: boolean }): void {
   if (!card.tapped) return;
   if (!options?.ignoreStun && (card.counters.stun ?? 0) > 0) {
+    // 122.1d : l'action de dégager est remplacée par le retrait d'un marqueur ; s'il ne peut pas être retiré (Fear of Sleep Paralysis), le permanent reste engagé.
+    if (counterRemovalLocked(g, card, "stun")) {
+      log(g, null, `${cardName(g, card)} reste engagé : ses marqueurs d'étourdissement ne peuvent pas être retirés.`);
+      return;
+    }
     if (card.counters.stun! > 1) card.counters.stun!--;
     else delete card.counters.stun;
     log(g, null, `${cardName(g, card)} reste engagé : un marqueur d'étourdissement est retiré.`);

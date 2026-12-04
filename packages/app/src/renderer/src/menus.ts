@@ -18,6 +18,7 @@ import {
   exilePermissionHolds,
   foretellCostFor,
   miracleCostFor,
+  unlockCost,
   grantedAltCosts,
   spliceCost,
   aftermathFace,
@@ -147,6 +148,15 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       );
     }
     if (!card.tapped) items.push(...manaItems(view, card));
+    // Salles (709.5e) : déverrouiller une porte verrouillée en payant son coût de mana (en vitesse de rituel).
+    if (zone === "battlefield" && card.controllerId === me) {
+      const state = stateFromView(view);
+      const inst = state.cards[id];
+      for (const door of [0, 1] as const) {
+        const price = inst ? unlockCost(state, inst, door) : null;
+        if (price) items.push({ label: `Déverrouiller la porte ${door === 0 ? "gauche" : "droite"} (${price.cost}${price.reduction > 0 ? `, {${price.reduction}} de moins` : ""})`, onClick: () => void act({ type: "unlockDoor", cardId: id, door }) });
+      }
+    }
     if (!auto && creaturePT(view, card)) {
       items.push({
         label: "Bonus jusqu'à la fin du tour…",
