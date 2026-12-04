@@ -171,4 +171,24 @@ describe("Fynn v2 : coûts alternatifs, mana de la main, lancer gratuit", () => 
     expect(g.cards[cheap]!.zone).toBe("battlefield");
     expect(g.players.p1!.manaPool.G ?? 0).toBe(0);
   });
+
+  it("608.2g : le sort lancé par Rishkar's Expertise passe sous les capacités déclenchées pendant sa résolution", () => {
+    let g = toMain(newTestGame(2));
+    let rishkar: string, cheap: string;
+    [g] = put(g, "p1", creature("Costaud", 2));
+    [g] = put(g, "p1", fakeCard("Bibliothécaire", { typeLine: "Enchantment", oracleText: "Whenever you draw a card, you gain 1 life." }));
+    [g, rishkar] = inHand(g, "p1", real("Rishkar's Expertise"));
+    [g, cheap] = inHand(g, "p1", fakeCard("Moyen", { typeLine: "Sorcery", manaValue: 1, manaCost: "{1}", oracleText: "Draw a card." }), 1);
+    g = mana(g, "p1", "GGGGGG");
+    g = act(g, "p1", { type: "castSpell", cardId: rishkar });
+    g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "passPriority" });
+    const top = g.cards[pending(g)!]!;
+    g = act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [cheap] });
+    const triggers = g.stack.filter((id) => g.cards[id]!.ability);
+    expect(triggers).toHaveLength(2);
+    g = act(g, "p1", { type: "castSpell", cardId: cheap });
+    // Le sort est sous les deux capacités de pioche : elles se résolvent d'abord.
+    expect(g.stack).toEqual([cheap, ...triggers]);
+  });
 });

@@ -90,7 +90,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         if (self.copiedTurn === g.turn.number) break;
         self.copiedTurn = g.turn.number;
       }
-      const n = effect.perSpellCast ? (spell.stormCount ?? 0) : effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : 1;
+      const n = effect.perReplicate ? (spell.replicatePaid ?? 0) : effect.perSpellCast ? (spell.stormCount ?? 0) : effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : 1;
       for (let i = 0; i < n; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets || effect.perSpellCast);
       if (n > 0) log(g, null, `${caster.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
       else if (!effect.perSpellCast) log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);

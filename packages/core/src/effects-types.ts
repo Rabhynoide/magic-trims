@@ -1122,7 +1122,7 @@ type EffectBase =
    */
   /** `once` : « Do this only once each turn » (Cosmic Crucible : une seule copie par tour). */
   /** `perSpellCast` : Tempête (702.40), une copie par sort lancé avant celui-ci ce tour-ci. */
-  | { type: "copySpell"; perCommanderCast?: boolean; perSpellCast?: boolean; newTargets?: boolean; once?: boolean }
+  | { type: "copySpell"; perCommanderCast?: boolean; perSpellCast?: boolean; /** Réplique (702.56a) : une copie par paiement du coût de réplique. */ perReplicate?: boolean; newTargets?: boolean; once?: boolean }
   /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
   | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
   /** Rampage N (702.23a) : +N/+N jusqu'à la fin du tour pour chaque créature qui la bloque au-delà de la première. */

@@ -2,7 +2,7 @@ import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../
 import { addRevealed, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
 import { madnessCost, miracleCost } from "../statics.js";
-import type { CardInstance, CardInstanceId, CastRecord } from "../types.js";
+import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
 /** Lancer ou jouer des cartes depuis une zone, cascade, suspension, rejouer des cartes exilées. Retourne faux si l'effet n'est pas de cette famille. */
@@ -35,7 +35,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         break;
       }
       c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
-      g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer un sort exilé avec ${sourceName} sans payer son coût de mana.`);
       break;
     }
@@ -46,7 +46,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         break;
       }
       c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
-      g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
       break;
     }
@@ -135,7 +135,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         const reason = effect.ofEvent ? sourceName : "cascade";
         hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason };
         // 702.85a : lancée pendant la résolution ; sinon elle va au-dessous de la bibliothèque avec les autres cartes exilées.
-        g.pendingCast = { cardId: hit.instanceId, playerId: caster.id, declined: "bottom" };
+        g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: caster.id, declined: "bottom" };
         log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : ${caster.name} exile ${cardName(g, hit)} (et ${plural(exiled.length, "autre carte", "autres cartes")} mises dessous) et peut la lancer sans payer son coût.`);
       } else log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : aucune carte trouvée.`);
       break;
@@ -161,7 +161,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         emit(g, { type: "discovered", playerId: p.id });
         if (hit) {
           hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: `découvrir ${n}` };
-          g.pendingCast = { cardId: hit.instanceId, playerId: p.id, declined: "hand" };
+          g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: p.id, declined: "hand" };
           log(g, null, `${p.name} découvre ${n} : ${cardName(g, hit)} (${plural(exiled.length, "autre carte mise", "autres cartes mises")} dessous) ; à lancer sans payer son coût, sinon dans sa main.`);
         } else log(g, null, `${p.name} découvre ${n} : aucune carte trouvée.`);
         break; // un seul lancer en attente à la fois
@@ -215,7 +215,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       });
       for (const id of spells) g.cards[id]!.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, caster: caster.id };
       if (spells.length > 0) {
-        g.pendingCast = { cardId: spells[0]!, playerId: caster.id, declined: "stay", ...(spells.length > 1 ? { queue: spells.slice(1) } : {}) };
+        g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: spells[0]!, playerId: caster.id, declined: "stay", ...(spells.length > 1 ? { queue: spells.slice(1) } : {}) };
         log(g, null, `${caster.name} peut lancer ${plural(spells.length, "sort")} parmi les cartes exilées sans payer leur coût de mana (${sourceName}).`);
       }
       break;
@@ -276,7 +276,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
       c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
-      g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis le cimetière sans payer son coût de mana (${sourceName}).`);
       break;
     }
@@ -285,20 +285,19 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!c || c.zone !== "exile" || c.ability || /\bLand\b/.test(c.faceDown ? "" : (g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) break;
       c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
-      g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "castExiledFree": {
-      // Le choix (« lancer ? ») a été posé avant la résolution ; la carte garde la permission jusqu'à la fin de l'étape.
-      const yes = (source.choices?.[effects.indexOf(effect)] ?? []).length > 0;
-      if (!yes || !source.bargained) break;
-      for (const id of state.exiledThisWay) {
-        const c = g.cards[id];
-        if (!c || c.zone !== "exile") continue;
-        c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, toHandIfNotCast: true, reason: sourceName };
-        log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
-      }
+      // 608.2g : la carte exilée se lance pendant la résolution (offre de lancer, sans payer son coût) ; refusée, elle va dans la main.
+      if (!source.bargained) break;
+      const c = state.exiledThisWay.map((id) => g.cards[id]).find((x) => x?.zone === "exile");
+      const data = c ? g.cardData[c.cardId] : undefined;
+      if (!c || !data || data.manaValue > effect.maxMv || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) break;
+      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "hand" };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}) ; sinon elle ira dans sa main.`);
       break;
     }
     case "suspendTick": {
@@ -327,7 +326,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       // Elle se lance gratuitement tout de suite (avant la fin de l'étape) ou jamais : elle reste alors en exil.
       self.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, suspend: true, reason: "suspension" };
       // 702.62a : pendant la résolution de la capacité ; sinon elle reste exilée.
-      g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
       log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} sans payer son coût (suspension) ; sinon elle reste exilée.`);
       break;
     }
@@ -337,7 +336,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       if (!cost) break;
       // 702.94a : lancée pendant la résolution, en ignorant le moment ; sinon elle reste en main.
       self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, altCost: cost, reason: "miracle" };
-      g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: self.instanceId, playerId: self.ownerId, declined: "stay" };
       log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} pour son coût de miracle ${cost}.`);
       break;
     }
@@ -347,7 +346,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       if (!cost) break;
       // 702.35a : lancée pendant la résolution de la capacité, en ignorant le moment ; sinon elle va au cimetière.
       self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, altCost: cost, reason: "folie" };
-      g.pendingCast = { cardId: self.instanceId, playerId: self.ownerId, declined: "graveyard" };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: self.instanceId, playerId: self.ownerId, declined: "graveyard" };
       log(g, null, `${g.players[self.ownerId]!.name} peut lancer ${cardName(g, self)} pour son coût de folie ${cost} ; sinon elle va au cimetière.`);
       break;
     }
@@ -355,4 +354,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       return false;
   }
   return true;
+}
+
+/** 608.2g : la pile jusqu'à l'objet qui se résout (toute la pile s'il n'y est pas) ; ce qui est au-dessus est arrivé pendant sa résolution. */
+function resolvingStack(g: GameState, source: CardInstance): CardInstanceId[] {
+  const at = g.stack.indexOf(source.instanceId);
+  return at < 0 ? [...g.stack] : g.stack.slice(0, at + 1);
 }

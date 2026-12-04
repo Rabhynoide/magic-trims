@@ -88,6 +88,21 @@ describe("Transmutation (lot 6 argentum)", () => {
 });
 
 describe("Victime et réplique : copies du sort (lot 6 argentum)", () => {
+  /** Les deux joueurs passent : la capacité déclenchée du dessus se résout. */
+  function resolveTrigger(g: GameState): GameState {
+    g = act(g, "p1", { type: "passPriority" });
+    return act(g, "p2", { type: "passPriority" });
+  }
+  /** Sans coût de victime payé, la capacité ne se déclenche pas (si intervenant, 603.4). */
+  it("Victime non payée : pas de capacité déclenchée, pas de copie", () => {
+    let g = toMain(newTestGame(2));
+    let light: string, a: string;
+    [g, light] = inHand(g, "p1", real("Light 'Em Up"));
+    [g, a] = put(g, "p2", creature("Cible A", 2, 2));
+    g = mana(g, "p1", "RR");
+    g = act(g, "p1", { type: "castSpell", cardId: light, targets: [{ kind: "card", id: a }] });
+    expect(g.stack).toEqual([light]);
+  });
   /** Donne de nouvelles cibles à chaque copie qui en attend. */
   function retarget(g: GameState, target: { kind: "player" | "card"; id: string }): GameState {
     for (let i = 0; i < 10; i++) {
@@ -105,7 +120,11 @@ describe("Victime et réplique : copies du sort (lot 6 argentum)", () => {
     [g, pyro] = inHand(g, "p1", real("Pyromatics"));
     g = mana(g, "p1", "RRRRRR");
     g = act(g, "p1", { type: "castSpell", cardId: pyro, targets: [{ kind: "player", id: "p2" }], kicked: true, kickCount: 2 });
-    expect(g.stack.length).toBe(3);
+    // 702.56a : la capacité déclenchée de réplique est sur la pile, au-dessus du sort ; on peut y répondre avant les copies.
+    expect(g.stack).toHaveLength(2);
+    expect(g.cards[g.stack[1]!]!.ability?.text).toBe("Replicate");
+    g = resolveTrigger(g);
+    expect(g.stack).toHaveLength(3);
     g = resolveAll(retarget(g, { kind: "player", id: "p2" }));
     expect(g.players.p2!.life).toBe(37);
   });
@@ -123,7 +142,8 @@ describe("Victime et réplique : copies du sort (lot 6 argentum)", () => {
     expect(refuse(g, "p1", { type: "castSpell", cardId: light, targets: [{ kind: "card", id: a }], casualty: small })).toMatch(/force 2/);
     g = act(g, "p1", { type: "castSpell", cardId: light, targets: [{ kind: "card", id: a }], casualty: big });
     expect(g.cards[big]!.zone).toBe("graveyard");
-    g = resolveAll(retarget(g, { kind: "card", id: b }));
+    expect(g.cards[g.stack.at(-1)!]!.ability?.text).toBe("Casualty");
+    g = resolveAll(retarget(resolveTrigger(g), { kind: "card", id: b }));
     expect(g.cards[a]!.zone).toBe("graveyard");
     expect(g.cards[b]!.zone).toBe("graveyard");
   });
