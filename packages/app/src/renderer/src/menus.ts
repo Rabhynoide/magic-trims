@@ -227,7 +227,11 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
     const instance = state.cards[id];
     const option = instance ? topPlayOption(state, instance, me) : null;
     if (option) {
-      const play = playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (dessus de la bibliothèque${option.lifeForMv ? ", en PV" : ""})` }));
+      // Bolas's Citadel et Realmwalker à la fois : le joueur choisit de payer en mana ou en PV (601.3).
+      const ways = [...(option.mana ? [false] : []), ...(option.lifeForMv ? [true] : [])];
+      const play = ways.flatMap((life) =>
+        playItems(view, card, life && option.mana).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (dessus de la bibliothèque${life ? ", en PV" : ""})` })),
+      );
       if (play.length > 0) items.push(...play, { separator: true, label: "" });
     }
   }
@@ -688,7 +692,7 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
  * Jouer la carte avec les règles : « Jouer » pour un terrain, « Lancer » pour
  * un sort (une entrée par face jouable d'une carte scindée ou modale).
  */
-export function playItems(view: GameView, card: CardView): MenuItem[] {
+export function playItems(view: GameView, card: CardView, topPayLife?: boolean): MenuItem[] {
   const id = card.instanceId;
   const data = cardData(view, card);
   if (!id || !data) return [];
@@ -1003,6 +1007,7 @@ export function playItems(view: GameView, card: CardView): MenuItem[] {
             ...(gift ? { gift } : {}),
             ...(evokeExile ? { evokeExile } : {}),
             ...(lifeOpponent ? { lifeOpponent } : {}),
+            ...(topPayLife ? { topPayLife } : {}),
             ...(chosenType ? { chosenType } : {}),
             ...(protector ? { protector } : {}),
             ...(modes ? { modes } : {}),

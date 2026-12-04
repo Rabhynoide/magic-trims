@@ -216,6 +216,48 @@ describe("Lathril : lot 3 (reste du deck)", () => {
     expect(fodder.every((id) => g.cards[id]!.zone === "graveyard")).toBe(true);
   });
 
+  it("Bolas's Citadel : la Citadelle peut être l'un des dix permanents sacrifiés pour son propre coût", () => {
+    let g = toMain(newTestGame(2));
+    let citadel: string;
+    [g, citadel] = put(g, "p1", real("Bolas's Citadel"));
+    const fodder: string[] = [];
+    for (let i = 0; i < 9; i++) {
+      g = structuredClone(g);
+      const id = g.players.p1!.zones.library[i]!;
+      g.cardData[g.cards[id]!.cardId] = { ...creature(`Bête ${i}`, 1), id: g.cards[id]!.cardId };
+      g = act(g, "p1", { type: "moveCard", cardId: id, to: "battlefield", force: true });
+      fodder.push(id);
+    }
+    const life = g.players.p2!.life;
+    const mv = g.cardData[g.cards[citadel]!.cardId]!.manaValue ?? 0;
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: citadel, index: 0, sacrifice: citadel, sacrifices: fodder }));
+    expect(g.cards[citadel]!.zone).toBe("graveyard");
+    expect(g.players.p2!.life).toBe(life - 9 - mv);
+  });
+
+  it("Bolas's Citadel et Realmwalker : le joueur choisit de payer en mana ou en PV (601.3)", () => {
+    let g = toMain(newTestGame(2));
+    let walker: string;
+    [g] = put(g, "p1", real("Bolas's Citadel"));
+    [g, walker] = put(g, "p1", real("Realmwalker"));
+    g.cards[walker]!.chosenType = "Elf";
+    let ids: string[];
+    [g, ids] = library(g, "p1", [creature("Elfe", 1, ["G"], { typeLine: "Creature — Elf", manaCost: "{1}{G}", manaValue: 2 }), creature("Elfe 2", 1, ["G"], { typeLine: "Creature — Elf", manaCost: "{1}{G}", manaValue: 2 }), creature("Ours", 2)]);
+    const life = g.players.p1!.life;
+    // En PV : le mana n'est pas touché.
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: ids[0]!, topPayLife: true }));
+    expect(g.cards[ids[0]!]!.zone).toBe("battlefield");
+    expect(g.players.p1!.life).toBe(life - 2);
+    // En mana (sans `topPayLife`) : les PV ne bougent pas.
+    g = mana(g, "p1", "GG");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: ids[1]! }));
+    expect(g.cards[ids[1]!]!.zone).toBe("battlefield");
+    expect(g.players.p1!.life).toBe(life - 2);
+    // L'Ours n'est pas un Elfe : seule la Citadelle s'applique, `topPayLife` est inutile mais permis.
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: ids[2]!, topPayLife: true }));
+    expect(g.players.p1!.life).toBe(life - 2 - (g.cardData[g.cards[ids[2]!]!.cardId]!.manaValue ?? 0));
+  });
+
   it("Realmwalker : les sorts de créature du type choisi se lancent depuis le dessus de la bibliothèque (en mana)", () => {
     let g = toMain(newTestGame(2));
     let walker: string;

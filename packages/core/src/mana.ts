@@ -113,7 +113,9 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
       continue;
     }
     // « any color that a land … could produce » (Exotic Orchard, Reflecting Pool, 106.7) : dépend de la partie, calculé par le moteur.
-    if (/^one mana of any (?:color|type) that a land (?:you control|an opponent controls) could produce$/i.test(effect)) continue;
+    if (/^one mana of any (?:color|type) that a (?:land|Gate) (?:you control|an opponent controls) could produce$/i.test(effect)) continue;
+    // « any color among legendary permanents you control » (Plaza of Heroes, Mox Amber, The Grey Havens) : dépend des objets en jeu, calculé par le moteur.
+    if (/^one mana of any color among legendary (?:permanents|creatures and planeswalkers) you control$|^one mana of any color among legendary creature cards in your graveyard$/i.test(effect)) continue;
     // Command Tower : les couleurs de l'identité des commandants (903.4) ; aucune s'il n'y en a pas (903.4f).
     if (/^one mana of any color in your commanders?'(?:s)? color identity$/i.test(effect)) {
       for (const m of commanderColors ?? (["W", "U", "B", "R", "G"] as const)) add([m]);

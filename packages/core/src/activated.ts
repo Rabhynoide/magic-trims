@@ -43,6 +43,8 @@ export interface ActivationCost {
   sacrifice?: PermanentFilter;
   /** Combien de permanents du filtre `sacrifice` (« Sacrifice two artifacts », Metalwork Colossus) ; 1 si absent. */
   sacrificeCount?: number;
+  /** « Sacrifice another creature », « four other artifact creatures » : la source n'est pas parmi les permanents choisis. Sans lui, elle peut l'être (« Sacrifice ten nonland permanents », Bolas's Citadel). */
+  sacrificeOther?: boolean;
   /** « Exile this Vehicle and four other artifact creatures… » (Mechtitan Core) : les permanents choisis (`sacrifice`) sont exilés, pas sacrifiés, et liés à la source. */
   sacrificeExile?: boolean;
   /** « Return a Forest you control to its owner's hand » (Quirion Ranger) : le permanent choisi (`sacrifice`) retourne dans la main de son propriétaire au lieu d'être sacrifié. */
@@ -153,6 +155,7 @@ export function parseActivationCost(text: string): ActivationCost | null {
       if (!filter) return null;
       cost.exileSelf = true;
       cost.sacrificeExile = true;
+      cost.sacrificeOther = true;
       cost.sacrifice = { ...filter, controller: "you", ...(m[3] ? { orVehicle: true } : {}) };
       cost.sacrificeCount = { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!;
     }
@@ -231,10 +234,11 @@ export function parseActivationCost(text: string): ActivationCost | null {
       if (!filter) return null;
       cost.tapOthers = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: { ...filter, controller: "you", state: "untapped" } };
     }
-    else if ((m = /^sacrifice (?:a|an|another) (.+)$/i.exec(part))) {
-      const filter = parsePermanentFilterText(m[1]!);
+    else if ((m = /^sacrifice (a|an|another) (.+)$/i.exec(part))) {
+      const filter = parsePermanentFilterText(m[2]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
+      if (/^another$/i.test(m[1]!)) cost.sacrificeOther = true;
     } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten) (.+)$/i.exec(part))) {
       // Metalwork Colossus : « Sacrifice two artifacts » ; Eldrazi Ravager : « Sacrifice two Eldrazi » (pluriel invariable) ; Falkenrath Forebear : « Sacrifice two Blood tokens ».
       const filter = parsePermanentFilterText(m[2]!.replace(/s$/, "")) ?? parsePermanentFilterText(m[2]!);

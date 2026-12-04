@@ -139,6 +139,17 @@ describe("Fynn v2 : coûts alternatifs, mana de la main, lancer gratuit", () => 
     expect(g.players.p3!.life).toBe(life + 3);
   });
 
+  it("Invigorate : coût refusé si l'adversaire ne peut pas gagner de PV (119.7)", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string, inv: string;
+    [g, bear] = put(g, "p1", creature("Ours", 2));
+    [g] = put(g, "p1", fakeCard("Forêt", { typeLine: "Basic Land — Forest" }));
+    [g] = put(g, "p1", fakeCard("Sulfurique", { typeLine: "Enchantment", oracleText: "Your opponents can't gain life." }));
+    [g, inv] = inHand(g, "p1", real("Invigorate"));
+    expect(refuse(g, "p1", { type: "castSpell", cardId: inv, alternative: true, targets: [{ kind: "card", id: bear }] })).toMatch(/ne peut pas gagner/);
+    expect(g.cards[inv]!.zone).toBe("hand");
+  });
+
   it("Elvish Spirit Guide : exilée de la main pour {G}, à tout moment", () => {
     let g = toMain(newTestGame(2));
     let guide: string;

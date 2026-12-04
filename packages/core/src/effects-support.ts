@@ -119,7 +119,9 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^\{T\}(?:, Pay \d+ life)?: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Reflecting Pool : le mana dépend de ce que les terrains du joueur pourraient produire.
-  if (/^\{T\}: Add one mana of any (?:type|color) that a land (?:you control|an opponent controls) could produce\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
+  if (/^\{T\}: Add one mana of any (?:type|color) that a (?:land|Gate) (?:you control|an opponent controls) could produce\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
+  // Plaza of Heroes, Mox Amber, The Grey Havens : le mana dépend des objets légendaires du joueur.
+  if (/^\{T\}: Add one mana of any color among legendary (?:permanents|creatures and planeswalkers) you control\.?$|^\{T\}: Add one mana of any color among legendary creature cards in your graveyard\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Chrome Mox : le mana dépend de la carte exilée avec l'empreinte.
   if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   if (grantedManaAbility(line)) return { title: "Capacité de mana donnée", status: "auto" };

@@ -104,6 +104,8 @@ export type GameAction =
       evoke?: boolean | "granted";
       /** Évocation « Exile a green card from your hand », Force of Vigor (coût alternatif) : la carte de la main exilée. */
       evokeExile?: CardInstanceId;
+      /** Carte du dessus de la bibliothèque : payer des PV (Bolas's Citadel) plutôt que son coût de mana quand un autre effet (Realmwalker) permet aussi de la lancer. */
+      topPayLife?: boolean;
       /** Invigorate : l'adversaire qui gagne les PV du coût alternatif (« you may have an opponent gain 3 life »). */
       lifeOpponent?: PlayerId;
       /** « As ~ enters, choose a creature type » : le type choisi (Herald's Horn, Morophon). */
