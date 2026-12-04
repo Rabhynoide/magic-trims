@@ -191,6 +191,8 @@ export type EffectMod =
   | { kind: "loseKeywords"; keywords: string[] }
   /** Couche 4 : gagne ces sous-types en plus des siens (amass : « it becomes an Orc in addition to its other types », 701.47). */
   | { kind: "addSubtypes"; subtypes: string[] }
+  /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
+  | { kind: "setCardTypes"; types: string[] }
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */
   | { kind: "ability"; text: string }
   /** Couche 3 : échange les zones de texte de ces deux objets (Exchange of Words, 612.5). */

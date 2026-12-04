@@ -333,6 +333,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (transformed) back.faceIndex = 1;
       const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped });
       log(g, null, `${cardName(g, back)} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}${transformed ? " et transformé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
+      if (effect.setTypes && returned.zone === "battlefield") {
+        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [returned.instanceId], mod: { kind: "setCardTypes", types: effect.setTypes } });
+      }
       // Résurrection, persistance : elle revient avec un marqueur (posé à l'arrivée, avant toute action d'état).
       if (effect.counters && returned.zone === "battlefield") {
         const n = addCounters(g, returned, effect.counters.kind, effect.counters.count);

@@ -916,7 +916,7 @@ type EffectBase =
    * « becomes a green Wurm with base power and toughness 6/4 » (le nouveau type de créature remplace les autres, 205.1b).
    * `ptX` / `ptFrom` : Obuun, « becomes an X/X … where X is Obuun's power » (X fixé à la résolution, 608.2h).
    */
-  | { type: "animate"; target?: number; filter?: PermanentFilter; self?: boolean; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean; types?: string[]; subtypes?: string[]; replaceCreatureTypes?: boolean; colors?: string[]; ptX?: true; ptFrom?: Amount }
+  | { type: "animate"; target?: number; filter?: PermanentFilter; self?: boolean; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean; types?: string[]; subtypes?: string[]; replaceCreatureTypes?: boolean; colors?: string[]; ptX?: true; ptFrom?: Amount; /** Zur : « has base power and base toughness each equal to its mana value » (valeur fixée à la résolution, 608.2h). */ ptMv?: true }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
@@ -1005,7 +1005,7 @@ type EffectBase =
   | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
   /** `counters` : « with a +1/+1 counter on it » (Résurrection : Vorapede ; persistance : Glen Elendra Archmage). */
-  | { type: "returnEventCard"; tapped: boolean; owner: boolean; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean }
+  | { type: "returnEventCard"; tapped: boolean; owner: boolean; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[] }
   /** Ojer Pakpatiq : « Whenever you cast an instant spell from your hand, it gains rebound » : le sort de l'événement a le rebond (702.88). */
   | { type: "grantReboundEvent" }
   /**

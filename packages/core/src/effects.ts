@@ -1127,6 +1127,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "castExiledPerType" });
       continue;
     }
+    // Cartes « Enduring » : « … return it to the battlefield under its owner's control. It's an enchantment. » (elle n'est plus une créature).
+    if ((m = /^it's an (enchantment|artifact|land)$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard") {
+      const prev = result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>;
+      prev.setTypes = [m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase()];
+      continue;
+    }
     // Sensei's Divining Top : « Draw a card, then put this artifact on top of its owner's library. » (le permanent source de la capacité).
     if ((m = /^put ~ on (top|the bottom) of its owner's library$/i.exec(s))) {
       result.effects.push({ type: "selfToLibrary", position: /top/i.test(m[1]!) ? "top" : "bottom" });
@@ -1730,6 +1736,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.toughness = parseInt(m[2]!, 10);
       prev.unlessVehicle = true;
       continue;
+    }
+    // Zur, Eternal Schemer : « Target non-Aura enchantment you control becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value. »
+    if ((m = /^target (.+?) becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!);
+      if (filter) {
+        result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), keywords: [], forever: true, ptMv: true });
+        continue;
+      }
     }
     // « Target Vehicle becomes an artifact creature until end of turn » (Mech Hangar, Peacewalker Colossus, Mobilizer Mech),
     // « Until end of turn, target noncreature artifact you control becomes an artifact creature and gains flying » (Katsumasa).

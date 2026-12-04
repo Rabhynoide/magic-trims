@@ -257,7 +257,7 @@ export type StaticAbility =
    */
   | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; /** Matt Murdock (ward), Danny Pink (capacité déclenchée donnée) : capacités données, en texte (couche 6). */ grantText?: string[]; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition }
   /** Krosan Beast, Mire Kavu : « ~ gets +7/+7 as long as there are seven or more cards in your graveyard », « ~ has first strike as long as it's attacking ». */
-  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[] }
+  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
   | { kind: "abilityCostReduction"; type: string; amount: number }
@@ -468,7 +468,7 @@ export type StaticAbility =
    * `addSubtypes` : sous-types ajoutés (« chosen » : le type choisi par la source ; « basicLandTypes » : les cinq) ;
    * `setSubtypes` : sous-types fixés (un terrain qui devient un type de terrain de base perd ses capacités, 305.7).
    */
-  | { kind: "layered"; filters: PermFilter[]; addTypes?: string[]; addSubtypes?: string[] | "chosen" | "basicLandTypes"; setSubtypes?: string[]; basePT?: { power: number; toughness: number }; loseAbilities?: boolean }
+  | { kind: "layered"; filters: PermFilter[]; addTypes?: string[]; addSubtypes?: string[] | "chosen" | "basicLandTypes"; setSubtypes?: string[]; basePT?: { power: number; toughness: number } | "manaValue"; loseAbilities?: boolean; /** Starfield of Nyx : « As long as you control five or more enchantments, … ». */ when?: StaticCondition; /** Archetypes : « Creatures your opponents control lose deathtouch and can't have or gain deathtouch » (couche 6 ; `forbid` : aucun effet ne le redonne). */ loseKeywords?: string[]; forbid?: boolean }
   /** Control Magic : « You control enchanted creature. » (couche 2, 613.1b). */
   | { kind: "controlAttached" }
   | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string; /** Lignify : seuls les types de créature changent, les autres types restent. */ keepTypes?: boolean; /** Swift Reconfiguration : un Véhicule (ses capacités et ses caractéristiques restent) avec cet équipage. */ vehicleCrew?: number };
@@ -1636,6 +1636,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       return { kind: "conditionalSelf", condition: { kind: "self", state: /^your/i.test(m[1]!) ? "yourTurn" : "opponentTurn" }, power: gr.power, toughness: gr.toughness, keywords: gr.keywords };
     }
   }
+  // Dieux de Theros : « As long as your devotion to white and black is less than seven, ~ isn't a creature. »
+  if ((m = /^as long as ([^,]+), ~ isn't a creature$/i.exec(l)) || (m = /^~ isn't a creature as long as (.+)$/i.exec(l))) {
+    const condition = parseStaticCondition(m[1]!);
+    return condition ? { kind: "conditionalSelf", condition, power: 0, toughness: 0, keywords: [], notCreature: true } : null;
+  }
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
   if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+?)?|has .+?|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as ([^,]+), ~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+)?|has .+|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
@@ -1863,6 +1868,18 @@ function parseLayered(l: string): StaticAbility | null {
   if ((m = /^(.+?) lose all abilities and have base power and toughness (\d+)\/(\d+)$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
     return filter ? { kind: "layered", filters: [filter], loseAbilities: true, basePT: { power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) } } : null;
+  }
+  // Archetype of Finality, Archetype of Courage… : « Creatures your opponents control lose deathtouch and can't have or gain deathtouch. »
+  if ((m = /^(.+?) lose ([a-z ]+?) and can't have or gain ([a-z ]+)$/i.exec(l)) && m[2]!.toLowerCase() === m[3]!.toLowerCase() && /^(?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|flash)$/i.test(m[2]!)) {
+    const filter = parsePermanentSubject(m[1]!);
+    return filter ? { kind: "layered", filters: [filter], loseKeywords: [m[2]!.toLowerCase()], forbid: true } : null;
+  }
+  // Opalescence, Starfield of Nyx : « [As long as …, ] each other non-Aura enchantment is a creature in addition to its other types and has base power and base toughness each equal to its mana value ».
+  if ((m = /^(?:as long as ([^,]+), )?(.+?) (?:are|is) ((?:an? )?(?:artifact )?creatures?) in addition to (?:their|its) other types and (?:has|have) base power and base toughness each equal to (?:its|their) mana value$/i.exec(l))) {
+    const when = m[1] ? parseStaticCondition(m[1]) : undefined;
+    const filter = parsePermanentSubject(m[2]!);
+    if (!filter || when === null) return null;
+    return { kind: "layered", filters: [filter], addTypes: /artifact/i.test(m[3]!) ? ["Artifact", "Creature"] : ["Creature"], basePT: "manaValue", ...(when ? { when } : {}) };
   }
   // « … are Forest lands in addition to their other types », « Each land is a Swamp in addition to its other land types ».
   if ((m = /^(.+?) (?:are|is) (.+?) in addition to (?:their|its) other (?:(?:land|creature) )?types$/i.exec(l))) {

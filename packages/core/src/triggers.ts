@@ -357,7 +357,8 @@ type TriggerConditionBase =
   | { on: "stateHolds"; condition: StaticCondition }
   /** « When ~ leaves the battlefield » ; `enchanted` : « When enchanted permanent dies or is put into exile » (`to` : zones visées). */
   /** `others` : Captain Marvel, « a creature other than ~ is exiled from the battlefield » (une autre créature, dernière information connue). */
-  | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean };
+  /** `counter` : Athreos, Shroud-Veiled, « a creature with a coin counter on it dies or is put into exile » (n'importe quelle créature, elle-même comprise). */
+  | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string };
 
 /**
  * Ce que doit être un sort lancé : « a legendary spell », « a white spell »,
@@ -1004,6 +1005,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you expend (\d+)$/i.exec(t))) return { on: "expend", n: parseInt(m[1]!, 10) };
   if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
   if (/^a creature other than ~ is exiled from the battlefield$/i.test(t)) return { on: "leaves", to: ["exile"], others: true };
+  if ((m = /^a creature with an? ([a-z+\/0-9-]+) counter on it (dies|is put into exile|dies or is put into exile)$/i.exec(t))) {
+    const what = m[2]!.toLowerCase();
+    const to: Zone[] = [...(what.includes("dies") ? (["graveyard"] as Zone[]) : []), ...(what.includes("exile") ? (["exile"] as Zone[]) : [])];
+    return { on: "leaves", to, others: true, counter: m[1]!.toLowerCase() };
+  }
   if (/^~ becomes unattached from a permanent$/i.test(t)) return { on: "unattached" };
   // Rancor : « When this Aura is put into a graveyard from the battlefield ».
   if (/^~ is put into a graveyard from the battlefield$/i.test(t)) return { on: "leaves", to: ["graveyard"] };
@@ -1838,6 +1844,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
         body = selfCounters[3]!;
       }
+      // Cartes « Enduring » : « When ~ dies, if it was a creature, … » : seule une créature meurt dans le moteur (700.4, événement `dies`), la condition est donc remplie.
+      const wasCreature = /^if it was a creature, (.+)$/i.exec(body);
+      if (wasCreature && condition?.on === "dies" && condition.self) body = wasCreature[1]!;
       // Résurrection, persistance : « When ~ dies, if it had no +1/+1 counters on it, … » (dernière information connue de la créature).
       let ifNoCounters: string | undefined;
       const hadNo = /^if it had no (\+1\/\+1|-1\/-1) counters on it, (.+)$/i.exec(body);
@@ -2384,6 +2393,7 @@ export function conditionMatches(
       if (c.on !== "leaves") return false;
       if (c.to && !c.to.includes(event.to)) return false;
       if (c.enchanted) return Boolean(event.auras?.some((a) => a.cardId === source.instanceId));
+      if (c.counter) return !!event.creature && (event.counters?.[c.counter] ?? 0) > 0;
       if (c.others) return event.cardId !== source.instanceId && !!event.creature;
       return event.cardId === source.instanceId;
     case "playerDamaged":

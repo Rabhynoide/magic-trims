@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
-import { creatureStats } from "../src/combat.js";
+import { creatureStats, hasKeyword } from "../src/combat.js";
+import { addContinuousEffect, characteristics } from "../src/layers.js";
 import { cardSupport } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "../src/reducer.js";
@@ -429,12 +430,96 @@ describe("Lancer sans payer, depuis le dessus de la bibliothèque", () => {
   });
 });
 
+describe("Animer, types et déclencheurs de départ", () => {
+  const kill = (g: GameState, target: string, n = 1): GameState => {
+    let k: string;
+    [g, k] = inHand(g, "p1", fakeCard("Meurtre", { typeLine: "Instant", oracleText: "Destroy target creature.", manaCost: "{B}" }), n);
+    g = mana(g, "p1", "B");
+    g = act(g, "p1", { type: "castSpell", cardId: k, targets: [card(g, target)] });
+    return settle(g);
+  };
+  const isCreatureNow = (g: GameState, id: string) => characteristics(g, g.cards[id]!).types.includes("Creature");
+
+  it("Athreos : pas une créature sous sept de dévotion ; une créature avec un marqueur pièce qui meurt revient sous votre contrôle", () => {
+    let g = toMain(newTestGame(2));
+    let ath: string, b: string;
+    [g, ath] = put(g, "p1", real("Athreos, Shroud-Veiled"));
+    expect(isCreatureNow(g, ath)).toBe(false);
+    [g, b] = put(g, "p2", bear());
+    g.cards[b]!.counters = { coin: 1 };
+    const cid = g.cards[b]!.cardId;
+    g = kill(g, b);
+    const back = g.players.p1!.zones.battlefield.find((id) => g.cards[id]!.cardId === cid);
+    expect(back).toBeDefined();
+    expect(g.cards[back!]!.controllerId).toBe("p1");
+  });
+
+  it("Enduring Curiosity : revient en enchantement qui n'est plus une créature", () => {
+    let g = toMain(newTestGame(2));
+    let cur: string;
+    [g, cur] = put(g, "p1", real("Enduring Curiosity"));
+    const cid = g.cards[cur]!.cardId;
+    g = kill(g, cur);
+    const back = g.players.p1!.zones.battlefield.find((id) => g.cards[id]!.cardId === cid)!;
+    expect(back).toBeDefined();
+    const ch = characteristics(g, g.cards[back]!);
+    expect(ch.types).toEqual(["Enchantment"]);
+    expect(ch.subtypes).toEqual([]);
+  });
+
+  it("Zur : un enchantement non-Aura devient une créature de force et endurance égales à sa valeur de mana", () => {
+    let g = toMain(newTestGame(2));
+    let zur: string, ench: string;
+    [g, zur] = put(g, "p1", real("Zur, Eternal Schemer"));
+    [g, ench] = put(g, "p1", fakeCard("Glyphe", { typeLine: "Enchantment", manaCost: "{2}{W}", manaValue: 3, oracleText: "" }), 1);
+    g = mana(g, "p1", "WC");
+    g = act(g, "p1", { type: "activateAbility", cardId: zur, index: abilityIndex(g, zur, "{1}{W}"), targets: [card(g, ench)] });
+    g = settle(g);
+    expect(isCreatureNow(g, ench)).toBe(true);
+    expect(creatureStats(g, g.cards[ench]!)).toMatchObject({ power: 3, toughness: 3 });
+  });
+
+  it("Starfield of Nyx : à cinq enchantements, les autres enchantements non-Aura sont des créatures (valeur de mana)", () => {
+    let g = toMain(newTestGame(2));
+    let star: string;
+    const ench: string[] = [];
+    [g, star] = put(g, "p1", real("Starfield of Nyx"));
+    for (let i = 1; i <= 3; i++) {
+      let e: string;
+      [g, e] = put(g, "p1", fakeCard(`Glyphe ${i}`, { typeLine: "Enchantment", manaCost: "{1}{W}", manaValue: 2, oracleText: "" }), 0);
+      ench.push(e);
+    }
+    expect(isCreatureNow(g, ench[0]!)).toBe(false);
+    let e4: string;
+    [g, e4] = put(g, "p1", fakeCard("Glyphe 4", { typeLine: "Enchantment", manaCost: "{1}{W}", manaValue: 2, oracleText: "" }), 0);
+    expect(isCreatureNow(g, e4)).toBe(true);
+    expect(creatureStats(g, g.cards[e4]!)).toMatchObject({ power: 2, toughness: 2 });
+    expect(isCreatureNow(g, star)).toBe(false);
+  });
+
+  it("Archetype of Finality : les créatures adverses perdent le contact mortel et ne peuvent pas le regagner", () => {
+    let g = toMain(newTestGame(2));
+    let b: string, mine: string;
+    [g, b] = put(g, "p2", fakeCard("Vipère", { typeLine: "Creature — Snake", power: "1", toughness: "1", manaCost: "{G}", oracleText: "Deathtouch" }));
+    [g, mine] = put(g, "p1", fakeCard("Vipère alliée", { typeLine: "Creature — Snake", power: "1", toughness: "1", manaCost: "{G}", oracleText: "Deathtouch" }), 0);
+    expect(hasKeyword(g, g.cards[b]!, "deathtouch")).toBe(true);
+    [g] = put(g, "p1", real("Archetype of Finality"), 0);
+    expect(hasKeyword(g, g.cards[b]!, "deathtouch")).toBe(false);
+    expect(hasKeyword(g, g.cards[mine]!, "deathtouch")).toBe(true);
+    // Un effet plus récent qui le donne ne le rend pas.
+    g = structuredClone(g);
+    addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [b], mod: { kind: "keywords", keywords: ["deathtouch"] } });
+    expect(hasKeyword(g, g.cards[b]!, "deathtouch")).toBe(false);
+  });
+});
+
 describe("deck Aminatou : support", () => {
   // Cartes déjà gérées : à compléter jusqu'à tout le fichier Oracle du deck.
   const gerees = [
     "Diabolic Vision", "Terminus", "Arcane Denial", "Sensei's Divining Top", "Aminatou, the Fateshifter", "Summon: Primal Odin",
     "Hyena Umbra", "The Master of Keys", "Metamorphosis Fanatic", "Omniscience", "One with the Multiverse", "Demon of Fate's Design", "Aminatou's Augury",
     "Verge Rangers", "Aminatou, Veil Piercer", "Summon: Bahamut",
+    "Athreos, Shroud-Veiled", "Enduring Curiosity", "Zur, Eternal Schemer", "Starfield of Nyx", "Archetype of Finality",
   ];
   it("les cartes traitées sont « full »", () => {
     for (const name of gerees) expect(cardSupport(real(name)), name).toMatchObject({ level: "full", unknown: [] });
