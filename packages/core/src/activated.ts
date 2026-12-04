@@ -188,9 +188,11 @@ export function parseActivationCost(text: string): ActivationCost | null {
       cost.exileFromGraveyard = { count, filter };
     }
     // Khalni Heart Expedition : « Remove three quest counters from this enchantment and sacrifice it ».
-    else if ((m = /^remove (a|an|one|two|three|four|five|\d+) ([\w+/-]+) counters? from ~( and sacrifice (?:it|~))?$/i.exec(part))) {
-      cost.removeCounter = { kind: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
-      if (m[3]) cost.sacrificeSelf = true;
+    // Trenzalore Clocktower : « Remove twelve time counters from ~ and exile it ».
+    else if ((m = /^remove (a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) ([\w+/-]+) counters? from ~( and (sacrifice|exile) (?:it|~))?$/i.exec(part))) {
+      cost.removeCounter = { kind: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
+      if (m[3] && /sacrifice/i.test(m[4]!)) cost.sacrificeSelf = true;
+      if (m[3] && /exile/i.test(m[4]!)) cost.exileSelf = true;
     }
     // Fountain of Cho, Blue Mana Battery : « Remove any number of storage counters from ~ » ; Saltcrusted Steppe : « Remove X storage counters from ~ ».
     else if ((m = /^remove (any number of|x) ([\w+/-]+) counters? from ~$/i.exec(part))) {

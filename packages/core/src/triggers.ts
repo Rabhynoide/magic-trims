@@ -268,7 +268,7 @@ type TriggerConditionBase =
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */
-  | { on: "sacrificed"; whose: Whose; subtype?: string; nontoken: boolean }
+  | { on: "sacrificed"; whose: Whose; subtype?: string; nontoken: boolean; /** Astrid Peth : « a Clue or Food » (l'un ou l'autre). */ orSubtype?: string }
   /** Bronze Bombshell : « When a player other than ~'s owner controls it ». */
   | { on: "controlledByNonOwner" }
   /** Khârn : « When you lose control of ~ » (contrôlée par le joueur qui l'a perdu). */
@@ -348,7 +348,7 @@ type TriggerConditionBase =
     }
   /** Shang-Chi : « When the tenth +1/+1 counter is put on ~ » (`nth`) ; sans `nth` : à chaque pose de marqueurs. */
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
-  | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** Terrasymbiosis : « on a creature you control ». */ yours?: boolean; /** « you put one or more -1/-1 counters on a creature » (Nest of Scarabs) : sur n'importe quelle créature, par vous. */ byYouOnAny?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean }
+  | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** Terrasymbiosis : « on a creature you control ». */ yours?: boolean; /** « you put one or more -1/-1 counters on a creature » (Nest of Scarabs) : sur n'importe quelle créature, par vous. */ byYouOnAny?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean; /** Kate Stewart : « you put one or more time counters on a permanent you control » (tout permanent, par vous). */ byYouOnPermanent?: boolean }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
   | { on: "targeted"; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean }
   /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
@@ -368,7 +368,7 @@ type TriggerConditionBase =
   | { on: "fullyUnlocked"; whose: Whose }
   /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
   | { on: "attackPlayer"; whose: Whose }
-  | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string };
+  | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string; /** Sally Sparrow : « one or more other creatures you control leave the battlefield » (une fois par action). */ batched?: boolean };
 
 /**
  * Ce que doit être un sort lancé : « a legendary spell », « a white spell »,
@@ -940,9 +940,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if (/^a player other than ~'s owner controls it$/i.test(t)) return { on: "controlledByNonOwner" };
   if (/^you lose control of ~$/i.test(t)) return { on: "lostControl" };
-  if ((m = /^you sacrifice an? (nontoken )?(\w+)$/i.exec(t))) {
+  if ((m = /^you sacrifice an? (nontoken )?(\w+)(?: or (?:an? )?([A-Z]\w+))?$/i.exec(t))) {
     const what = m[2]!.toLowerCase();
-    return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }) };
+    return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }), ...(m[3] ? { orSubtype: m[3] } : {}) };
   }
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
   // Wall of Essence : « ~ is dealt combat damage » ; Frozen Solid, Fiendlash : « enchanted / equipped creature is dealt damage ».
@@ -956,6 +956,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^one or more counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: "*", ...(m[1] ? { firstEachTurn: true } : {}) };
   if ((m = /^one or more (\+1\/\+1|-1\/-1|[a-z]+) counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase(), ...(m[2] ? { firstEachTurn: true } : {}) };
   if ((m = /^you put one or more (\+1\/\+1|-1\/-1) counters on a creature( you control)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!, byYouOnAny: true, ...(m[2] ? { yours: true } : {}) };
+  if ((m = /^you put one or more ([a-z]+) counters on a permanent you control$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase(), byYouOnPermanent: true, yours: true };
   if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
   if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
@@ -2300,7 +2301,7 @@ export function conditionMatches(
       return c.on === "unblocked" && event.defender === source.controllerId && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "sacrificed":
       if (c.on !== "sacrificed" || (c.nontoken && event.isToken)) return false;
-      if (c.subtype && !sacrificedHasType(g, event, c.subtype)) return false;
+      if (c.subtype && !sacrificedHasType(g, event, c.subtype) && !(c.orSubtype && sacrificedHasType(g, event, c.orSubtype))) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "controlChanged":
       if (c.on === "lostControl") return event.cardId === source.instanceId && event.previousControllerId !== undefined && event.previousControllerId === source.controllerId;
@@ -2380,6 +2381,10 @@ export function conditionMatches(
       if (c.on === "countersPut" && c.byYouOnAny) {
         const target = g.cards[event.cardId];
         return !!target && target.zone === "battlefield" && /\bCreature\b/.test(cardTypeLine(g, target)) && event.by === source.controllerId && event.kind === c.kind && (!c.yours || target.controllerId === source.controllerId);
+      }
+      if (c.on === "countersPut" && c.byYouOnPermanent) {
+        const target = g.cards[event.cardId];
+        return !!target && target.zone === "battlefield" && event.by === source.controllerId && event.kind === c.kind && target.controllerId === source.controllerId;
       }
       if (c.on === "countersPut" && c.byYouOnOther) {
         const other = g.cards[event.cardId];

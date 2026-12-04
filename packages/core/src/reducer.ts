@@ -3290,7 +3290,7 @@ function flushTriggers(g: GameState): boolean {
             return;
           }
         }
-        const once = trigger.oncePerTurn || ((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard") && trigger.condition.batched);
+        const once = trigger.oncePerTurn || ((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves") && trigger.condition.batched);
         if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
         if (trigger.oncePerTurn) {
           const live = g.cards[card.instanceId];
@@ -7104,7 +7104,7 @@ function activateAbility(
   if (cost.energy) actor.counters.energy = (actor.counters.energy ?? 0) - cost.energy;
   if (lifeCost > 0) payLife(g, actor, lifeCost);
   if (cost.loyalty !== undefined) setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + cost.loyalty);
-  if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - (cost.removeCounter.any ? xPaid : cost.removeCounter.count));
+  if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
   if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
   const costParts = [

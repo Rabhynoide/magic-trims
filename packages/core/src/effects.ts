@@ -1615,8 +1615,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
-    if ((m = /^(each player|you) shuffles? (?:their|your) hand and graveyard into (?:their|your) library$/i.exec(s))) {
-      result.effects.push({ type: "shuffleHandGraveyard", who: /^each/i.test(m[1]!) ? "all" : "you" });
+    if ((m = /^(?:(each player|you) )?shuffles? (?:their|your) (?:hand and graveyard|graveyard and hand) into (?:their|your) library$/i.exec(s))) {
+      result.effects.push({ type: "shuffleHandGraveyard", who: /^each/i.test(m[1] ?? "") ? "all" : "you" });
       continue;
     }
     if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(s)) && result.effects.at(-1)?.type === "shuffleHandGraveyard") {
@@ -1729,7 +1729,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Artificer Class : « Reveal cards from the top of your library until you reveal an artifact card. »
     // Ecstatic Beauty, The Parting of the Ways : des marqueurs de temps sur les cartes exilées par l'effet précédent.
-    if ((m = /^put (\w+) time counters on each of those cards that has suspend$/i.exec(s)) && prev?.type === "exileTop") {
+    if ((m = /^put (\w+) time counters on each of those cards that has suspend$/i.exec(s)) && (prev?.type === "exileTop" || (prev?.type === "playExiledThisTurn" && result.effects.at(-2)?.type === "exileTop"))) {
       const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
       if (Number.isFinite(n)) {
         result.effects.push({ type: "timeCountersExiled", count: n, onlySuspend: true });
@@ -1743,6 +1743,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^if it doesn't have suspend, it gains suspend$/i.test(s) && (prev?.type === "timeCountersExiled" || prev?.type === "exileFromHandTime")) {
       prev.gainSuspend = true;
       continue;
+    }
+    // RMS Titanic : « sacrifice it and create that many Treasure tokens » (« it » : la source, aucune cible ni effet avant).
+    if ((m = /^sacrifice it and (.+)$/i.exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
+      const rest = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), cardName);
+      if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+        result.effects.push({ type: "sacrificeSelf" }, ...rest.effects);
+        continue;
+      }
     }
     // The Wedding of River Song, The Eleventh Doctor : exiler une carte de sa main avec autant de marqueurs de temps que sa valeur de mana.
     if ((m = /^(?:then )?(?:you may )?exile an? (nonland )?card from your hand with a number of time counters on it equal to its mana value$/i.exec(s))) {
@@ -2068,7 +2076,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // Chaos Warp.
-    if ((m = /^the owner of target (.+?) shuffles it into their library$/i.exec(s))) {
+    // Ominous Cemetery : « Target creature's owner shuffles it into their library. » ; « Shuffle target creature into its owner's library. »
+    if ((m = /^(?:the owner of target (.+?) shuffles it into their library|target (.+?)'s owner shuffles it into their library|shuffle target (.+?) into its owner's library)$/i.exec(s))) {
+      m[1] = m[1] ?? m[2] ?? m[3]!;
       const filter = parsePermanentFilter(m[1]!);
       if (filter) {
         result.effects.push({ type: "shuffleIntoLibrary", target: target({ label: permanentLabel(filter), permanent: filter }) });

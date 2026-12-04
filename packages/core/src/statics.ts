@@ -585,7 +585,11 @@ export type CountSpec =
   /** Adversaires qui ont perdu des PV ce tour, ou à qui des blessures ont été infligées ce tour. */
   | { kind: "opponentsHurt"; how: "lostLife" | "dealtDamage" }
   /** « creature that died this turn », « … under your control this turn », « Zubera that died this turn ». */
-  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string };
+  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string }
+  /** Rose Tyler : « suspended card you own » (702.62b). */
+  | { kind: "suspended" }
+  /** Kate Stewart : « time counters among permanents you control ». */
+  | { kind: "countersAmong"; counter: string; filter: PermFilter };
 
 /**
  * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
@@ -761,6 +765,11 @@ export function parseCount(text: string): CountSpec | null {
   const t = text.trim().replace(/\.$/, "");
   if (/^cards? in your hand$/i.test(t)) return { kind: "hand" };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
+  if (/^suspended cards? you own$/i.test(t)) return { kind: "suspended" };
+  if ((m = /^(?:the number of )?([a-z]+) counters among (.+)$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
+    const f = parsePermanentSubject(m[2]!);
+    if (f) return { kind: "countersAmong", counter: m[1]!.toLowerCase(), filter: f };
+  }
   if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
   if ((m = /^([a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
@@ -2129,6 +2138,10 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
     case "selfCounters":
       return source.counters[spec.counter] ?? 0;
+    case "suspended":
+      return (g.players[source.controllerId]?.zones.exile ?? []).filter((id) => isSuspended(g, g.cards[id]!)).length;
+    case "countersAmong":
+      return permanentsMatching(g, spec.filter, source).reduce((n, c) => n + (c.counters[spec.counter] ?? 0), 0);
     case "sum":
       return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
     case "permanents":

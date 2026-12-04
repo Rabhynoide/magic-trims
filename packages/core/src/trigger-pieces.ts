@@ -119,8 +119,7 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
         if (/an opponent's/.test(verb)) return null;
       }
       if (gone) return { on: "dies", self: s.orSelf, others: true, whose: "any", ...(plural ? { batched: true } : {}), ...common };
-      if (plural) return null;
-      return { on: "leaves", ...common };
+      return { on: "leaves", ...(plural ? { batched: true } : {}), ...common };
     }
     if (plural && /^attack$/.test(verb)) return { on: "attack", whose: "any", ...common };
     if (plural && /^deal/.test(verb)) {
