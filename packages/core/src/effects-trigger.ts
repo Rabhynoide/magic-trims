@@ -332,6 +332,16 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "pumpSelf", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [], ifExiledSubtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() }];
   }
   if (/^you may play (?:them|the exiled cards?|that card) this turn$/i.test(s)) return [{ type: "playExiledThisTurn" }];
+  // Ragavan, Nimble Pilferer : « Until end of turn, you may cast that card » (sorts seulement : pas de terrain).
+  if (/^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card)(?: this turn)?$/i.test(s)) return [{ type: "playExiledThisTurn", castOnly: true }];
+  if (/^until end of turn, you may play (?:them|the exiled cards?|that card)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
+  // Ragavan : « exile the top card of that player's library » (le joueur de l'événement : celui qui a subi les blessures).
+  if ((m = new RegExp(`^exile the top (card|${NUM} cards) of that player's library$`, "i").exec(s))) {
+    return [{ type: "exileTop", who: "event", count: m[1]!.toLowerCase() === "card" ? 1 : (amount(m[2]!) as number) }];
+  }
+  if ((m = /^exile the top card of (target opponent|target player)'s library$/i.exec(s))) {
+    return [{ type: "exileTop", who: { target: target(playerTarget(m[1]!)) }, count: 1 }];
+  }
   if ((m = new RegExp(`^exile the top ${NUM} cards? of (target opponent|target player)'s library$`, "i").exec(s))) {
     return [{ type: "exileTop", who: { target: target(playerTarget(m[2]!)) }, count: amount(m[1]!) }];
   }
