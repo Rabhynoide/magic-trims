@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
-import { badges, cadeau, citadelle, eveil, sansPayer } from "./scenarios.js";
+import { badges, cadeau, citadelle, eveil, fusion, nomEtType, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -42,4 +42,27 @@ test("badges d'effets temporaires (+2/+2 et vol)", async () => {
   const carte = appli.page.locator(`[data-instance-id="${appli.ids.ours}"]`).first();
   const textes = await carte.getByTestId("badge-effet").allTextContents();
   expect(textes).toEqual(expect.arrayContaining(["Vol", "+2/+2"]));
+});
+
+test("menu « fusionnée » (Gallifrey Falls // No More)", async () => {
+  appli = await lancer(fusion());
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.some((e) => /Lancer Gallifrey Falls \/\/ No More fusionnée/.test(e))).toBe(true);
+  expect(entrees.some((e) => /Lancer No More/.test(e))).toBe(true);
+  await appli.page.screenshot({ path: "e2e-captures/menu-fusion.png" });
+});
+
+test("menu « Ne pas dégager à l'étape de dégagement » (The Pandorica)", async () => {
+  appli = await lancer(resterEngage());
+  const entrees = await menuDeCarte(appli.page, appli.ids.pandorica!);
+  expect(entrees.some((e) => /Ne pas dégager à l'étape de dégagement/.test(e))).toBe(true);
+  await appli.page.screenshot({ path: "e2e-captures/menu-rester-engage.png" });
+});
+
+test("bandeau du choix du nom et du type (Psychic Paper)", async () => {
+  appli = await lancer(nomEtType());
+  const bandeau = appli.page.getByTestId("name-type-banner");
+  await expect(bandeau).toBeVisible();
+  await expect(bandeau.getByRole("button", { name: "Choisir le nom et le type" })).toBeVisible();
+  await appli.page.screenshot({ path: "e2e-captures/bandeau-nom-type.png" });
 });

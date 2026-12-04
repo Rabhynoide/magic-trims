@@ -8,3 +8,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-04 | Land's Wrath / Obuun (issue 351, PR 352) | Opus | 2 | 1 h | 26 / 26 du deck (+227 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-04 | Eshki Dragonclaw, reste Ragavan (PR 361) | Sonnet | 1 | 25 min | 1 / 1 (+4 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-04 | Aminatou, Veil Piercer (PR 362 et 363) | Opus | 2 | 4 h | 30 / 30 du deck (+132 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-04 | Timey-Wimey / Rose Tyler & The Tenth Doctor (PR 367 et PRNUM) | Opus | 2 | 7 h | 49 / 49 du deck (+161 Commander full) | oui (avec `prompt-moteur`) |
