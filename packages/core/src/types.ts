@@ -334,6 +334,10 @@ export interface CardInstance {
   commanderDeclined?: boolean;
   /** Saga avec lecture anticipée : le chapitre de départ choisi en la lançant. */
   chapter?: number;
+  /** Victime (702.153a) : le coût de victime a été payé (sa capacité déclenchée copie le sort). */
+  casualtyPaid?: boolean;
+  /** Réplique (702.56a) : le nombre de fois où le coût de réplique a été payé. */
+  replicatePaid?: number;
   /** Sort lancé avec Bargain : un permanent a été sacrifié en coût supplémentaire. */
   bargained?: boolean;
   /** Sort lancé pour son coût alternatif (Baleful Mastery). */
@@ -366,8 +370,6 @@ export interface CardInstance {
     ignoreTiming?: boolean;
     /** Suspension : lancé quand le dernier marqueur de temps est retiré (il gagne la célérité s'il arrive comme créature). */
     suspend?: boolean;
-    /** Beseech the Mirror : si la carte n'est pas lancée avant la fin de l'étape, elle va dans la main de son propriétaire. */
-    toHandIfNotCast?: boolean;
     /** Power Pack : si le sort lancé ainsi allait au cimetière, il est exilé à la place. */
     exileInstead?: boolean;
     /** Opposition Agent : le mana peut être dépensé comme s'il était de n'importe quelle couleur pour la lancer. */
@@ -928,7 +930,18 @@ export interface GameState {
    * de la capacité. Tant que le joueur n'a ni lancé la carte (`castSpell`) ni renoncé (`declineCast`), personne d'autre
    * n'agit : aucun joueur ne reçoit la priorité entre la résolution et le lancer. `declined` : où va la carte s'il renonce.
    */
-  pendingCast?: { cardId: CardInstanceId; playerId: PlayerId; declined: "stay" | "bottom" | "hand" | "graveyard"; /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */ queue?: CardInstanceId[] };
+  pendingCast?: {
+    cardId: CardInstanceId;
+    playerId: PlayerId;
+    declined: "stay" | "bottom" | "hand" | "graveyard";
+    /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */
+    queue?: CardInstanceId[];
+    /**
+     * Lancer pendant une résolution (608.2g) : la pile jusqu'à l'objet qui se résout. Le sort lancé passe sous les capacités
+     * déclenchées mises sur la pile pendant cette résolution (elles attendaient sa fin pour y aller, 603.3).
+     */
+    stackBefore?: CardInstanceId[];
+  };
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
   priority: PriorityState | null;

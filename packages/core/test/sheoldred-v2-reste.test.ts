@@ -1,6 +1,7 @@
 // Deck Sheoldred v2, lot 3 : The One Ring, Bloodchief Ascension, Orcish Bowmasters, Sower of Discord, Nykthos, Takenuma…
 import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
+import type { GameState } from "../src/types.js";
 import { newTestGame, endTurn } from "./helpers.js";
 import { BEAR, act, inHand, mana, put, real, resolveAll, setData, toMain, waiting } from "./sheoldred-v2-helpers.js";
 
@@ -308,47 +309,42 @@ describe("Beseech the Mirror", () => {
     expect(g.players.p1!.zones.hand.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")).toBe(true);
     expect(g.players.p1!.zones.library.length).toBe(lib - 1);
   });
-  it("avec Bargain : lancer gratuitement la carte trouvée (valeur ≤ 4)", () => {
+  const findTrouvaille = (g: GameState): GameState => {
+    const top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    return act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [g.cards[top]!.cardChoice!.options.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")!] });
+  };
+  const trouvaille = (g: GameState) => Object.values(g.cards).find((c) => g.cardData[c.cardId]?.name === "Trouvaille")!;
+  it("avec Bargain : la carte trouvée se lance gratuitement pendant la résolution (608.2g, valeur ≤ 4)", () => {
     let { g, gadget, spell } = setup(2);
     g = mana(g, "p1", "CBBB");
     g = act(g, "p1", { type: "castSpell", cardId: spell, bargain: gadget });
     expect(g.cards[gadget]!.zone).toBe("graveyard");
-    g = resolveAll(g);
-    let top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
-    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [g.cards[top]!.cardChoice!.options.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")!] });
-    top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
-    expect(g.cards[top]!.cardChoice!.confirm).toBe(true);
-    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [top] });
-    g = resolveAll(g);
-    const exiled = g.players.p1!.zones.exile.map((id) => g.cards[id]!).find((c) => g.cardData[c.cardId]?.name === "Trouvaille")!;
+    g = findTrouvaille(resolveAll(g));
+    // Pas de question avant : l'offre de lancer arrive pendant la résolution, rien d'autre n'est permis d'ici là.
+    const exiled = trouvaille(g);
+    expect(exiled.zone).toBe("exile");
+    expect(g.pendingCast).toMatchObject({ cardId: exiled.instanceId, playerId: "p1", declined: "hand" });
     expect(exiled.castPermission?.free).toBe(true);
     g = act(g, "p1", { type: "castSpell", cardId: exiled.instanceId });
     expect(g.cards[exiled.instanceId]!.zone).toBe("stack");
+    expect(g.pendingCast).toBeUndefined();
   });
   it("avec Bargain mais en refusant : la carte va dans la main", () => {
     let { g, gadget, spell } = setup(2);
     g = mana(g, "p1", "CBBB");
     g = act(g, "p1", { type: "castSpell", cardId: spell, bargain: gadget });
-    g = resolveAll(g);
-    let top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
-    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [g.cards[top]!.cardChoice!.options.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")!] });
-    top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
-    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [] });
-    g = resolveAll(g);
-    expect(g.players.p1!.zones.hand.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")).toBe(true);
+    g = findTrouvaille(resolveAll(g));
+    const exiled = trouvaille(g);
+    g = act(g, "p1", { type: "declineCast", cardId: exiled.instanceId });
+    expect(g.cards[exiled.instanceId]!.zone).toBe("hand");
   });
-  it("la carte exilée non lancée à la fin de l'étape va dans la main", () => {
-    let { g, gadget, spell } = setup(3);
+  it("avec Bargain, valeur de mana 5 : pas d'offre, la carte va dans la main", () => {
+    let { g, gadget, spell } = setup(5);
     g = mana(g, "p1", "CBBB");
     g = act(g, "p1", { type: "castSpell", cardId: spell, bargain: gadget });
-    g = resolveAll(g);
-    let top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
-    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [g.cards[top]!.cardChoice!.options.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")!] });
-    top = g.stack.find((id) => g.cards[id]!.cardChoice)!;
-    g = act(g, "p1", { type: "chooseCards", cardId: top, cardIds: [top] });
-    g = resolveAll(g);
-    g = act(g, "p1", { type: "nextStep", to: "combatDamage" } as never);
-    expect(g.players.p1!.zones.hand.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Trouvaille")).toBe(true);
+    g = findTrouvaille(resolveAll(g));
+    expect(g.pendingCast).toBeUndefined();
+    expect(trouvaille(g).zone).toBe("hand");
   });
 });
 

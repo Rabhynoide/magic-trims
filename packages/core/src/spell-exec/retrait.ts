@@ -502,7 +502,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "exiledToHandUnlessCast": {
       for (const id of state.exiledThisWay) {
         const c = g.cards[id];
-        if (!c || c.zone !== "exile" || c.castPermission?.toHandIfNotCast) continue;
+        // Offerte au lancer (Beseech the Mirror) : c'est le refus qui la mettra dans la main.
+        if (!c || c.zone !== "exile" || g.pendingCast?.cardId === id) continue;
         moveCardTo(g, id, "hand", "top");
         log(g, null, `${caster.name} met ${cardName(g, c)} dans sa main.`);
       }

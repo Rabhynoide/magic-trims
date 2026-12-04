@@ -136,6 +136,10 @@ describe("Mister Fantastic : copier un sort ou une capacité", () => {
     const life = g.players.p1!.life;
     [g, spell] = place(g, free(), "hand", "p1", 0);
     g = act(g, "p1", { type: "castSpell", cardId: spell });
+    // 603.7 / 707.10 : la capacité retardée va sur la pile au-dessus du sort ; la copie est faite à sa résolution.
+    expect(g.stack).toHaveLength(2);
+    expect(g.cards[g.stack[1]!]!.ability).toBeTruthy();
+    expect(g.stack.some((id) => g.cards[id]!.spellCopy)).toBe(false);
     g = resolveAll(g);
     expect(g.players.p1!.life).toBe(life + 2);
     expect(g.delayedTriggers).toBeUndefined();

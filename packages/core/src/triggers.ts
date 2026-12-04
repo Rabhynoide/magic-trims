@@ -239,7 +239,7 @@ type TriggerConditionBase =
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
-  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean } & CastFilter)
+  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" } & CastFilter)
   /**
    * « Whenever ~ attacks », « … blocks », « … attacks or blocks ». `defender` : le joueur attaqué
    * (« attacks you », « attacks one of your opponents », « attacks the monarch ») ; `attached` : « equipped creature attacks » ;
@@ -1507,6 +1507,19 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       result.triggers.push(EXPLOIT);
       continue;
     }
+    // Victime et réplique (702.153a, 702.56a) : « When you cast this spell, if a casualty / replicate cost was paid for it, copy it
+    // [for each time its replicate cost was paid]. If the spell has any targets, you may choose new targets for the copies. »
+    if (/^(?:casualty (?:\d+|x)|replicate (?:\{[^}]+\})+)$/i.test(line)) {
+      const paid = /^casualty/i.test(line) ? ("casualty" as const) : ("replicate" as const);
+      result.triggers.push({
+        text: paid === "casualty" ? "Casualty" : "Replicate",
+        condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true, paid },
+        effects: { targets: [], effects: [{ type: "copySpell", newTargets: true, ...(paid === "replicate" ? { perReplicate: true } : {}) }], unknown: [] },
+        ifUntapped: false,
+        optional: false,
+      });
+      continue;
+    }
     // Cascade (une fois par mot) : se déclenche quand on lance le sort.
     if (/^cascade(?:, cascade)*$/i.test(line)) {
       for (const _ of line.split(",")) {
@@ -2118,6 +2131,10 @@ export function conditionMatches(
       if (c.on !== "cast" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (event.copied && !c.orCopy) return false;
       if (c.whileCommander && !controlsOwnCommander(g, source.controllerId)) return false;
+      if (c.paid) {
+        const spell = g.cards[event.cardId];
+        if (event.cardId !== source.instanceId || !spell || !(c.paid === "casualty" ? spell.casualtyPaid : (spell.replicatePaid ?? 0) > 0)) return false;
+      }
       if (c.self) return event.cardId === source.instanceId;
       const spell: CastRecord = event.spell ?? { cardId: event.cardId, typeLine: event.typeLine, colors: [], manaValue: 0, fromHand: true, hasX: false };
       if (!castFilterMatches(c, spell)) return false;

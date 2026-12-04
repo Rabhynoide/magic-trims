@@ -132,7 +132,11 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     }
     // Miracle (702.94a) : la révélation se fait tout de suite ; toute autre action du joueur y renonce.
     if (actor.miracleOffer && envelope.action.type !== "revealMiracle") delete actor.miracleOffer;
+    const offered = draft.pendingCast;
     handlers[envelope.action.type](draft, actor, envelope.action as never);
+    // 608.2g : le sort lancé pendant la résolution est devenu l'objet du dessus avant que les capacités déclenchées pendant cette
+    // résolution ne soient mises sur la pile (603.3) : il passe sous celles qui y sont arrivées depuis l'offre.
+    if (offered?.stackBefore && envelope.action.type === "castSpell" && envelope.action.cardId === offered.cardId) placeUnderNewTriggers(draft, offered.cardId, offered.stackBefore);
     if (draft.commanderChoices) {
       // Un choix devient sans objet si la carte a changé de zone entre-temps, ou si son propriétaire a abandonné.
       draft.commanderChoices = draft.commanderChoices.filter((c) => {
@@ -1334,11 +1338,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       .join(", ");
     const aimed = cast.targets && cast.targets.length > 0 ? ` sur ${cast.targets.map((t) => targetName(g, t)).join(", ")}` : "";
     log(g, actor.id, `${actor.name} lance ${cardName(g, cast)}${aimed}${details ? ` (${details})` : ""} en payant ${paid}.`);
-    // Victime (702.153a) et réplique (702.56a) : des copies du sort, que le joueur peut recibler.
-    // Approximation : les copies sont créées tout de suite, sans la capacité déclenchée intermédiaire (« When you do, copy this spell »).
-    const replicas = (casualtyVictim ? 1 : 0) + (kicks > 0 && kickerInfo(data, faceIndex)?.replicate ? kicks : 0);
-    for (let i = 0; i < replicas; i++) copySpellOnStack(g, cast, actor.id, true);
-    if (replicas > 0) log(g, actor.id, `${name} est copié${replicas > 1 ? ` ${replicas} fois` : ""} (${casualtyVictim ? "victime" : "réplique"}).`);
+    // Victime (702.153a) et réplique (702.56a) : les coûts payés ; leurs capacités déclenchées « When you cast this spell » font les copies.
+    if (casualtyVictim) cast.casualtyPaid = true;
+    if (kicks > 0 && kickerInfo(data, faceIndex)?.replicate) cast.replicatePaid = kicks;
   },
 
   adjustMana(g, actor, { mana, delta }) {
@@ -5409,18 +5411,6 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées à remettre dans ta main` };
       return true;
     }
-    // Beseech the Mirror : lancer la carte trouvée gratuitement ? (la question se pose une fois la carte connue)
-    if (effect.type === "castExiledFree") {
-      const found = effects[index - 2]?.type === "search" ? card.choices?.[index - 2] : effects[index - 1]?.type === "search" ? card.choices?.[index - 1] : undefined;
-      const id = found?.[0];
-      const data = id ? g.cardData[g.cards[id]?.cardId ?? ""] : undefined;
-      if (!card.bargained || !id || !data || data.manaValue > effect.maxMv || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) {
-        card.choices = { ...(card.choices ?? {}), [index]: [] };
-        continue;
-      }
-      card.cardChoice = { index, options: [card.instanceId], min: 0, max: 1, label: `Lancer ${data.name} sans payer son coût de mana ? (sinon elle va dans ta main)`, confirm: true };
-      return true;
-    }
     // Peupler (701.30) : le jeton de créature à copier.
     if (effect.type === "populate") {
       const options = controller.zones.battlefield.filter((id) => g.cards[id]!.isToken && isCreature(g, g.cards[id]!));
@@ -5695,6 +5685,16 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   if (p.turn !== g.turn.number) return false;
   if (p.step && g.turn.step !== p.step) return false;
   return true;
+}
+
+/** 608.2g : met le sort `cardId` sous les objets arrivés sur la pile depuis `before` (capacités déclenchées pendant la résolution). */
+function placeUnderNewTriggers(g: GameState, cardId: CardInstanceId, before: CardInstanceId[]): void {
+  const at = g.stack.indexOf(cardId);
+  if (at < 0) return;
+  const first = g.stack.findIndex((id, i) => i < at && !before.includes(id));
+  if (first < 0) return;
+  g.stack.splice(at, 1);
+  g.stack.splice(first, 0, cardId);
 }
 
 /** Improvisation Capstone : propose la carte suivante de la file (« any number of spells »), s'il en reste en exil. */
@@ -8424,14 +8424,6 @@ function enterStep(g: GameState, step: TurnStep): void {
       log(g, null, "Étape d'entretien supplémentaire.");
     }
     g.turn.upkeeps = (g.turn.upkeeps ?? 0) + 1;
-  }
-  // Beseech the Mirror : la carte exilée qu'on pouvait lancer gratuitement et qui ne l'a pas été va dans la main.
-  for (const c of Object.values(g.cards)) {
-    if (c.zone === "exile" && c.castPermission?.toHandIfNotCast && g.stack.length === 0) {
-      const name = cardName(g, c);
-      moveCardTo(g, c.instanceId, "hand", "top");
-      log(g, null, `${name} n'a pas été lancée : elle va dans la main de ${g.players[c.ownerId]!.name}.`);
-    }
   }
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
