@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Nouveautés
+- **CI renforcée** : mesure « Commander full » automatique sur les PR du moteur (échec en cas de baisse), typecheck des scripts, annulation des passages obsolètes d'une PR et délais maximum ; aucun changement du moteur ni de la publication Windows.
 - **Outils pour les Claude du projet** : compétences `ajout-deck` et `lot-chantier`, script `scripts/deck-oracle.mts` (fichier Oracle d'un deck depuis le bulk), procédure de rafraîchissement du bulk dans `moteur-mesure` ; aucun changement du moteur. (PR 345)
 - **Gain de vie et pioche remplacés** : Rhox Faithmender, Boon Reflection, Angel of Vitality, Heron of Hope, Tainted Remedy, Sulfuric Vortex, Phial of Galadriel, Thought Reflection, Alhammarret's Archive, Mr. Spock, Bard, Teferi's Ageless Insight, Reed Richards, Blood Scrivener, Obstinate Familiar, Pursuit of Knowledge, Words of Worship, Words of Wilding… (remplacements 614 ; s'il y en a plusieurs, le joueur concerné choisit l'ordre). **16 854 cartes Commander gérées** (+24). (PR 344)
 - **Blessures redirigées** : Pariah, Empyrial Archangel, Palisade Giant, Treacherous Link, les gardes du corps (Weathered / Veteran Bodyguards, Kjeldoran Royal Guard), les en-Kor, Kor Chant, Beacon of Destiny, Harm's Way, Mirror Strike, Captain's Maneuver, Shining Shoal… (redirections 614.9 : seulement les N prochaines blessures quand la carte le dit, rien si la nouvelle destination a quitté le champ de bataille). **16 831 cartes Commander gérées** (+46). (PR 343)

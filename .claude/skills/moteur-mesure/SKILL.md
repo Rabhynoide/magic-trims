@@ -19,6 +19,10 @@ node scripts/photo-moteur/mesure.mjs
 - Code de sortie 1 en cas de baisse ou de carte en erreur.
 - Le bulk Oracle est pris en cache (`$ORACLE_DIR`, sinon `/mnt/project-files/donnees/` s'il est monté, sinon `/tmp/oracle-cache/`), téléchargé seulement s'il manque ; `ORACLE_REFRESH=1` après une nouvelle extension. Compter quelques minutes : lancer en arrière-plan et continuer.
 
+## Mesure automatique en CI
+
+`.github/workflows/mesure-moteur.yml` lance la même commande sur toute PR qui touche `packages/core/src/**` ou `scripts/photo-moteur/**` (avant = `origin/main`, après = la PR). Le bulk Oracle est mis en cache avec pour clé la date du bulk Scryfall du jour ; le job échoue en cas de baisse ou d'erreur et écrit « Commander full A → B (+N) » dans son résumé. **Le bulk de la CI est le plus récent de Scryfall** : son total peut différer de celui du bulk local, mais A et B sont mesurés sur le même bulk, donc l'écart est fiable. La mesure locale reste utile pour corriger vite ; reporter dans la PR le chiffre A → B (local ou résumé du job).
+
 ## Lire le résultat
 
 `commander full A -> B | baisses … hausses … moins de phrases … plus de phrases … lecture changée (même niveau) …`
