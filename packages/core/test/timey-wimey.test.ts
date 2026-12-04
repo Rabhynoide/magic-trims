@@ -315,9 +315,136 @@ describe("Autres cartes du deck", () => {
   });
 });
 
+describe("Timey-Wimey, second lot", () => {
+  it("Run for Your Life : deux cibles gagnent la célérité et ne peuvent être bloquées que par des créatures avec la célérité", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string;
+    [g, a] = put(g, "p1", bear("Ours A"));
+    [g, b] = put(g, "p1", bear("Ours B"), 1);
+    [g] = castFree(g, "p1", real("Run for Your Life"), { targets: [card(g, a), card(g, b)] });
+    g = resolveAll(g);
+    for (const id of [a, b]) {
+      expect(characteristics(g, g.cards[id]!).keywords).toEqual(expect.arrayContaining(["haste", "can't be blocked except by creatures with haste"]));
+    }
+  });
+
+  it("Judoon Enforcers : une seule créature peut attaquer son contrôleur à chaque combat", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string;
+    [g] = put(g, "p2", real("Judoon Enforcers"));
+    [g, a] = put(g, "p1", bear("Ours A"));
+    [g, b] = put(g, "p1", bear("Ours B"), 1);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    expect(refuse(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }, { cardId: b, defender: "p2" }] })).toMatch(/Une seule créature/);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }] });
+    expect(g.cards[a]!.attackedTurn).toBe(g.turn.number);
+  });
+
+  it("Gallifrey Falls // No More : lancée fusionnée depuis la main, les deux moitiés s'appliquent (coût total)", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, theirs: string, spell: string;
+    [g, mine] = put(g, "p1", bear("Mon ours"));
+    [g, theirs] = put(g, "p2", bear("Ours adverse"));
+    [g, spell] = inHand(g, "p1", real("Gallifrey Falls // No More"), 1);
+    g = mana(g, "p1", "CCCCRR");
+    expect(refuse(g, "p1", { type: "castSpell", cardId: spell, fuse: true, targets: [card(g, mine)] })).toBeTruthy();
+    g = mana(g, "p1", "CCW");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, fuse: true, targets: [card(g, mine)] });
+    g = resolveAll(g);
+    // Les blessures d'abord (moitié gauche), puis la mise hors phase (702.102d) : l'ours adverse est exilé ; le mien, hors phase
+    // avant les actions d'état, ne meurt pas.
+    expect(g.cards[theirs]!.zone).toBe("exile");
+    expect(g.cards[mine]!.zone).toBe("phasedOut");
+    expect(g.cardData[g.cards[spell]!.cardId]!.name).toBe("Gallifrey Falls // No More");
+    expect(g.cards[spell]!.zone).toBe("graveyard");
+  });
+
+  it("The Ninth Doctor : dégagé pendant l'étape de dégagement, une étape d'entretien supplémentaire", () => {
+    let g = toMain(newTestGame(2));
+    let doc: string;
+    [g, doc] = put(g, "p1", real("The Ninth Doctor"));
+    g.cards[doc]!.tapped = true;
+    g = nextMainP1(g);
+    expect(g.log.some((l) => /entretien supplémentaire/i.test(l.message))).toBe(true);
+    expect(g.log.filter((l) => /^Étape : entretien|entretien/i.test(l.message)).length).toBeGreaterThan(0);
+  });
+
+  it("As Foretold : une fois par tour, un sort de valeur de mana au plus égale à ses marqueurs de temps pour {0}", () => {
+    let g = toMain(newTestGame(2));
+    let af: string, spell: string;
+    [g, af] = put(g, "p1", real("As Foretold"));
+    g.cards[af]!.counters.time = 2;
+    [g, spell] = inHand(g, "p1", bear("Ours"), 1);
+    g = act(g, "p1", { type: "castSpell", cardId: spell, grantedAlt: "free" });
+    expect(g.stack).toContain(spell);
+  });
+
+  it("The Face of Boe : lancer un sort avec la suspension de sa main pour son coût de suspension", () => {
+    let g = toMain(newTestGame(2));
+    let boe: string, sus: string;
+    [g, boe] = put(g, "p1", real("The Face of Boe"));
+    [g, sus] = inHand(g, "p1", fakeCard("Sort suspendu", { typeLine: "Sorcery", manaCost: "{5}{R}", manaValue: 6, oracleText: "Suspend 3—{R}\nYou gain 5 life." }), 1);
+    g = act(g, "p1", { type: "activateAbility", cardId: boe, index: abilityIndex(g, boe, "suspend") });
+    g = resolveAll(g);
+    g = mana(g, "p1", "R");
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g).instanceId, cardIds: [sus] });
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: sus });
+    g = settle(g);
+    expect(g.players.p1!.life).toBe(life + 5);
+  });
+
+  it("Everybody Lives! : les joueurs ne peuvent pas perdre de PV ni la partie ce tour", () => {
+    let g = toMain(newTestGame(2));
+    [g] = castFree(g, "p1", real("Everybody Lives!"));
+    g = resolveAll(g);
+    const life = g.players.p2!.life;
+    // Défense talismanique : l'adversaire ne peut plus être ciblé.
+    const [h, aimed] = inHand(g, "p1", fakeCard("Saignée", { typeLine: "Instant", manaCost: "", oracleText: "Target player loses 50 life." }), 1);
+    expect(refuse(h, "p1", { type: "castSpell", cardId: aimed, targets: [{ kind: "player", id: "p2" }] })).toMatch(/Cible/);
+    [g] = castFree(g, "p1", fakeCard("Saignée", { typeLine: "Instant", manaCost: "", oracleText: "Each opponent loses 50 life." }));
+    g = resolveAll(g);
+    expect(g.players.p2!.life).toBe(life);
+    expect(g.players.p2!.hasConceded).toBe(false);
+  });
+
+  it("Coward // Killer : la créature devient un Coward ; Killer blesse aussi celles qui partagent un type de créature", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, c: string;
+    [g, a] = put(g, "p2", bear("Ours A"));
+    [g, b] = put(g, "p2", bear("Ours B"), 1);
+    [g, c] = put(g, "p2", fakeCard("Elfe", { typeLine: "Creature — Elf", power: "1", toughness: "4" }), 2);
+    [g] = castFree(g, "p1", real("Coward // Killer"), { face: 0, targets: [card(g, c)] });
+    g = resolveAll(g);
+    g = settle(g);
+    expect(characteristics(g, g.cards[c]!).subtypes).toContain("Coward");
+    [g] = castFree(g, "p1", real("Coward // Killer"), { face: 1, targets: [card(g, a)] });
+    g = resolveAll(g);
+    expect(g.cards[a]!.zone).toBe("graveyard");
+    expect(g.cards[b]!.zone).toBe("graveyard");
+    expect(g.cards[c]!.zone).toBe("battlefield");
+  });
+
+  it("Donna Noble : appariée à l'arrivée d'une autre créature ; blessures à la créature appariée renvoyées à un adversaire", () => {
+    let g = toMain(newTestGame(2));
+    let donna: string, bearId: string;
+    [g, donna] = put(g, "p1", real("Donna Noble"));
+    g = settle(g);
+    [g, bearId] = put(g, "p1", bear("Ours"), 1);
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g).instanceId, cardIds: [bearId] });
+    g = settle(g);
+    expect(g.cards[donna]!.pairedWith).toBe(bearId);
+    const life = g.players.p2!.life;
+    [g] = castFree(g, "p1", fakeCard("Choc", { typeLine: "Instant", manaCost: "", oracleText: "Choc deals 2 damage to any target." }), { targets: [card(g, bearId)] });
+    g = settle(g, 60, () => [{ kind: "player", id: "p2" }]);
+    expect(g.players.p2!.life).toBe(life - 2);
+  });
+});
+
 describe("deck Timey-Wimey : support", () => {
   // Cartes encore à traiter (seconde PR du deck) : la liste ne fait que diminuer.
-  const restantes = new Set(["Donna Noble", "Psychic Paper", "Adipose Offspring", "Coward // Killer", "Everybody Lives!", "Everything Comes to Dust", "Wilfred Mott", "Out of Time", "The Moment", "TARDIS", "The Pandorica", "Idris, Soul of the TARDIS", "The Face of Boe", "Run for Your Life", "The Ninth Doctor", "Judoon Enforcers", "Gallifrey Falls // No More", "As Foretold"]);
+  const restantes = new Set(["Psychic Paper", "Adipose Offspring", "Everything Comes to Dust", "Wilfred Mott", "Out of Time", "The Moment", "TARDIS", "The Pandorica", "Idris, Soul of the TARDIS"]);
   it("toutes les cartes du deck sont « full » (hors cartes restantes)", () => {
     for (const c of deck as OracleCard[]) {
       if (restantes.has(c.name)) expect(cardSupport(real(c.name)).level, c.name).not.toBe("full");

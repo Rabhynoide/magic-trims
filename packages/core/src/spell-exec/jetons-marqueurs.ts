@@ -3,7 +3,7 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -148,6 +148,16 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       addCounters(g, ex, "time", n);
       if (effect.gainSuspend && !hasSuspend(g, ex)) ex.gainsSuspend = true;
       log(g, null, `${g.players[ex.ownerId]!.name} exile ${cardName(g, ex)} de sa main avec ${plural(n, "marqueur de temps", "marqueurs de temps")}${ex.gainsSuspend ? " (elle gagne la suspension)" : ""}.`);
+      break;
+    }
+    case "soulbondPair": {
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? [])[0];
+      const src = ability ? g.cards[ability.sourceId] : undefined;
+      const other = chosen ? g.cards[chosen] : undefined;
+      if (!src || !other || src.zone !== "battlefield" || other.zone !== "battlefield" || pairedPartner(g, src) || pairedPartner(g, other) || src.controllerId !== caster.id || other.controllerId !== caster.id) break;
+      src.pairedWith = other.instanceId;
+      other.pairedWith = src.instanceId;
+      log(g, null, `${cardName(g, src)} et ${cardName(g, other)} sont appariées (âme liée).`);
       break;
     }
     case "timeTravel": {

@@ -104,7 +104,7 @@ export type TriggerEvent =
   /** Un permanent devient la cible d'un sort ou d'une capacité (`spellId`) contrôlé par `playerId` (garde). */
   | { type: "targeted"; cardId: CardInstanceId; playerId: PlayerId; spellId: CardInstanceId }
   /** Un permanent engagé se dégage. */
-  | { type: "untapped"; cardId: CardInstanceId }
+  | { type: "untapped"; cardId: CardInstanceId; /** Dégagé pendant l'étape de dégagement (502.3) : The Ninth Doctor. */ untapStep?: boolean }
   /** Un permanent est retourné face visible (702.37e) : Deathmist Raptor. */
   | { type: "turnedFaceUp"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Le dernier marqueur de temps d'une carte suspendue est retiré (702.62a). */
@@ -131,7 +131,7 @@ export type TriggerEvent =
   | { type: "classLevel"; cardId: CardInstanceId; level: number }
   | { type: "crewed"; cardId: CardInstanceId; crewIds: CardInstanceId[]; first: boolean }
   /** Un permanent subit des blessures (Body of Knowledge). */
-  | { type: "damaged"; cardId: CardInstanceId; amount: number; /** Première fois ce tour (Hercules). */ first?: boolean; /** Blessures de combat (Wall of Essence : « is dealt combat damage »). */ combat?: boolean; /** Ce qu'était le permanent blessé, s'il meurt de ces blessures (la capacité se déclenche quand même, 603.2). */ was?: { controllerId: PlayerId; dataId: string; faceIndex: number } }
+  | { type: "damaged"; cardId: CardInstanceId; amount: number; /** La créature appariée avec le permanent blessé à ce moment-là (âme liée, Donna Noble). */ pairedWith?: CardInstanceId; /** Première fois ce tour (Hercules). */ first?: boolean; /** Blessures de combat (Wall of Essence : « is dealt combat damage »). */ combat?: boolean; /** Ce qu'était le permanent blessé, s'il meurt de ces blessures (la capacité se déclenche quand même, 603.2). */ was?: { controllerId: PlayerId; dataId: string; faceIndex: number } }
   /**
    * Une source inflige des blessures (120.2) : `cardId` = la source (le permanent, ou le sort), `controllerId` = son contrôleur ;
    * le destinataire est un joueur (`playerId`) ou un permanent (`targetId`). Une capacité « Whenever ~ deals damage » ne se déclenche
@@ -280,7 +280,7 @@ type TriggerConditionBase =
   /** « When ~ exploits a creature ». */
   | { on: "exploits" }
   /** « Whenever ~ becomes untapped ». */
-  | { on: "untapped" }
+  | { on: "untapped"; /** « during your untap step » (The Ninth Doctor). */ untapStep?: boolean }
   /** « Whenever a permanent you control is turned face up » (`self` : « When ~ is turned face up »). */
   | { on: "turnedFaceUp"; whose: Whose; self?: boolean }
   /** « When the last time counter is removed from ~ » (suspension). */
@@ -334,7 +334,7 @@ type TriggerConditionBase =
   /** Dépenser N (700.14) : « Whenever you expend 4 » (Bark-Knuckle Boxer). */
   | { on: "expend"; n: number }
   /** « Whenever ~ is dealt damage ». */
-  | { on: "damaged"; /** Hercules : « for the first time each turn ». */ first?: boolean; /** Wall of Essence : « is dealt combat damage ». */ combat?: boolean; /** Frozen Solid : « enchanted creature is dealt damage » (le permanent auquel la source est attachée). */ attached?: boolean }
+  | { on: "damaged"; /** Donna Noble : la source ou la créature appariée avec elle (702.95). */ orPaired?: boolean; /** Hercules : « for the first time each turn ». */ first?: boolean; /** Wall of Essence : « is dealt combat damage ». */ combat?: boolean; /** Frozen Solid : « enchanted creature is dealt damage » (le permanent auquel la source est attachée). */ attached?: boolean }
   /**
    * Blessures infligées par une source, une fois par source pour des blessures simultanées (603.2c), la quantité étant le total :
    * « ~ deals damage » (Mourning Thrull), « enchanted creature deals damage » (Armadillo Cloak), « equipped creature deals combat damage » (Umezawa's Jitte),
@@ -909,6 +909,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
   if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
+  if (/^~ becomes untapped during your untap step$/i.test(t)) return { on: "untapped", untapStep: true };
   if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
   if (/^you discard ~ this way$/i.test(t)) return { on: "madness" };
   if (/^you reveal ~ this way$/i.test(t)) return { on: "miracle" };
@@ -958,6 +959,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
   if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
+  // Donna Noble (âme liée) : « ~ or a creature it's paired with is dealt damage ».
+  if (/^~ or a creature it's paired with is dealt damage$/i.test(t)) return { on: "damaged", orPaired: true };
   // Wall of Essence : « ~ is dealt combat damage » ; Frozen Solid, Fiendlash : « enchanted / equipped creature is dealt damage ».
   if ((m = /^(~|enchanted creature|equipped creature) is dealt (combat )?damage$/i.exec(t))) {
     return { on: "damaged", ...(m[1] !== "~" ? { attached: true } : {}), ...(m[2] ? { combat: true } : {}) };
@@ -1551,6 +1554,15 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     tilde = stripAbilityWord(tilde);
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);
+      continue;
+    }
+    // Âme liée (702.95a) : « When this creature enters, if it's unpaired, you may pair it with another unpaired creature you control » et
+    // « Whenever another creature you control enters, if this creature is unpaired, you may pair it with that creature ».
+    if (/^soulbond$/i.test(line.replace(/\s*\(.*\)\s*$/, "").trim())) {
+      result.triggers.push(
+        { text: "Soulbond", condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair" }], unknown: [] }, ifUntapped: false, optional: false },
+        { text: "Soulbond", condition: { on: "enters", self: false, another: true, creature: true, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair", event: true }], unknown: [] }, ifUntapped: false, optional: false },
+      );
       continue;
     }
     // Partenaire avec (702.124j) : « When this creature enters, target player may put [le partenaire] into their hand from their library, then shuffle. »
@@ -2345,7 +2357,7 @@ export function conditionMatches(
     case "exploits":
       return c.on === "exploits" && event.cardId === source.instanceId;
     case "untapped":
-      return c.on === "untapped" && event.cardId === source.instanceId;
+      return c.on === "untapped" && event.cardId === source.instanceId && (!c.untapStep || !!event.untapStep);
     case "lastTimeCounter":
       return c.on === "timeCounter" && event.cardId === source.instanceId;
     case "countersRemoved":
@@ -2378,6 +2390,7 @@ export function conditionMatches(
       return c.on === "crewed" && event.cardId === source.instanceId && (!c.first || event.first);
     case "damaged": {
       if (c.on !== "damaged" || (c.first && !event.first) || (c.combat && !event.combat)) return false;
+      if (c.orPaired && event.cardId !== source.instanceId && event.pairedWith === source.instanceId) return true;
       return c.attached ? !!event.cardId && g.cards[source.instanceId]?.attachedTo === event.cardId : event.cardId === source.instanceId;
     }
     case "toGraveyard": {

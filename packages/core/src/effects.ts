@@ -548,6 +548,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       pendingClash = { from: result.effects.length, result: clashIf[1] ? "lose" : "win" };
       s = clashIf[2]!.charAt(0).toUpperCase() + clashIf[2]!.slice(1);
     }
+    // Run for Your Life : « One or two target creatures each gain haste … They can't be blocked this turn except by creatures with haste » :
+    // « They » reprend les cibles (créatures) de la phrase d'avant ; un bonus par cible.
+    {
+      const they = /^they (get [+-]\d+\/[+-]\d+.*|gain .+ until end of turn|can't be blocked this turn except by creatures with .+|can't block this turn)$/i.exec(s);
+      const prevTargets = they && !group ? [...new Set(result.effects.slice(previousStart, sentenceStart).map((e) => (e as { target?: unknown }).target).filter((t): t is number => typeof t === "number"))] : [];
+      if (they && prevTargets.length > 1 && prevTargets.every((t) => result.targets[t]?.permanent?.types.includes("creature"))) {
+        const one = `Target creature ${they[1]!.replace(/^get /i, "gets ").replace(/^gain /i, "gains ")}`;
+        const per = prevTargets.map((t) => parsePumpSentence(one, () => t, () => t));
+        if (per.every((e) => e && e.length > 0)) {
+          for (const e of per) result.effects.push(...e!);
+          continue;
+        }
+      }
+    }
     // 615.5 : suite d'une prévention lue à la phrase d'avant (« You gain life equal to the damage prevented this way », « For each 1 damage
     // prevented this way, put a +1/+1 counter on that creature », « If damage [from a red source] is prevented this way, ~ deals that much damage to … »).
     {
@@ -1025,6 +1039,36 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^choose a counter on target permanent or suspended card$/i.test(s) && /^remove that counter from that permanent or card or put another of those counters on it\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
       result.effects.push({ type: "counterTweak", target: target({ label: "permanent ou carte suspendue", permanent: { types: [], notTypes: [] }, suspended: true }) });
       followUps.push(/^remove that counter from that permanent or card or put another of those counters on it$/i);
+      continue;
+    }
+    // Killer : « ~ deals 3 damage to target creature and each other creature that shares a creature type with it ».
+    if ((m = /^~ deals (\w+) damage to target creature and each other creature that shares a creature type with it$/i.exec(s)) && typeof amount(m[1]!) === "number") {
+      result.effects.push({ type: "damageSharedType", target: target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }), amount: amount(m[1]!) });
+      continue;
+    }
+    // Everybody Lives! : protections de tous les joueurs jusqu'à la fin du tour.
+    if (/^(?:players|each player) /i.test(s)) {
+      const parts = s.split(/,? and (?=players |each player )/i);
+      const shield: Extract<Effect, { type: "playersTurnShield" }> = { type: "playersTurnShield" };
+      const ok = parts.every((part) => {
+        const body = part.replace(/^(?:players|each player) /i, "");
+        if (/^gains? hexproof until end of turn$/i.test(body)) return (shield.hexproof = true);
+        if (/^can't lose life this turn$/i.test(body)) return (shield.cantLoseLife = true);
+        const game = /^can't (lose the game|win the game|lose the game or win the game|win the game or lose the game) this turn$/i.exec(body);
+        if (!game) return false;
+        if (/lose/i.test(game[1]!)) shield.cantLoseGame = true;
+        if (/win/i.test(game[1]!)) shield.cantWinGame = true;
+        return true;
+      });
+      if (ok) {
+        result.effects.push(shield);
+        continue;
+      }
+    }
+    // The Face of Boe : « You may cast a spell with suspend from your hand. If you do, pay its suspend cost rather than its mana cost. »
+    if (/^you may cast a spell with suspend from your hand$/i.test(s) && /^if you do, pay its suspend cost rather than its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "castFromHandFree", suspendCost: true });
+      followUps.push(/^if you do, pay its suspend cost rather than its mana cost$/i);
       continue;
     }
     // Amy Pond : « choose a suspended card you own and remove that many time counters from it ».
@@ -1857,6 +1901,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.unlessVehicle = true;
       continue;
     }
+    // Coward : « Target creature can't block this turn and becomes a Coward in addition to its other types until end of turn » (le nom de la
+    // carte, remplacé par « ~ » à la lecture, est ici un sous-type).
+    if ((m = /^target (.+?) (can't block this turn and )?becomes an? (~|[A-Z][a-z]+) in addition to its other (?:creature )?types until end of turn$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+      const filter = parsePermanentFilter(m[1]!);
+      const subtype = m[3] === "~" ? cardName : m[3]!;
+      if (filter?.types.includes("creature") && /^[A-Z][a-z]+$/.test(subtype)) {
+        const t = target({ label: permanentLabel(filter), permanent: filter });
+        if (m[2]) result.effects.push(...(parsePumpSentence("Target creature can't block this turn", () => t, () => t) ?? []));
+        result.effects.push({ type: "animate", target: t, keywords: [], subtypes: [subtype] });
+        continue;
+      }
+    }
     // Zur, Eternal Schemer : « Target non-Aura enchantment you control becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value. »
     if ((m = /^target (.+?) becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
@@ -2418,7 +2474,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "pumpTarget", target: t, power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10), keywords: m[5] ? keywordList(m[5]) : [] });
       }
     } else if (
-      (m = new RegExp(`^up to ${NUM} target (.+?) gains? (.+?) until end of turn$`, "i").exec(s)) &&
+      (m = new RegExp(`^up to ${NUM} target (.+?) (?:each )?gains? (.+?) until end of turn$`, "i").exec(s)) &&
       typeof amount(m[1]!) === "number" &&
       parsePermanentFilter(m[2]!) &&
       keywordList(m[3]!).length > 0 &&

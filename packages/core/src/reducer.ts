@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -446,6 +446,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
     }
     if (g.settings.enforceRules && attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
+    // Judoon Enforcers (508.1c) : au plus une créature attaque ce joueur (ses planeswalkers et batailles ne comptent pas).
+    if (g.settings.enforceRules) {
+      for (const id of new Set(attackers.map((a) => a.defender))) {
+        if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
+      }
+    }
     // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
     if (g.settings.enforceRules) {
       const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
@@ -794,7 +800,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -854,6 +860,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (castAlt === "surge" && g.settings.enforceRules && !(actor.castHistory?.turn === g.turn.number && actor.castHistory.spells.length > 0)) {
         throw new ActionError("Déferlement : tu n'as pas encore lancé d'autre sort ce tour.");
       }
+    }
+    // Fusion (702.102a, c) : depuis la main, les deux moitiés à la fois ; coût total, effets de la moitié gauche puis de la droite (702.102d).
+    if (fuse) {
+      const both = g.cardData[card.cardId]?.faces;
+      if (card.zone !== "hand" || face !== undefined || !both || both.length !== 2 || !both.every((f) => /^Fuse\b/m.test(f.oracleText ?? ""))) throw new ActionError("Seule une carte scindée avec la fusion se lance fusionnée, depuis ta main.");
+      card.originalCardId = card.cardId;
+      card.cardId = fusedData(g, card.cardId);
     }
     const faceIndex = permission?.castFace ?? gyCast?.face ?? face ?? 0;
     const data = g.cardData[card.cardId]!;
@@ -2566,6 +2579,12 @@ export function moveCardTo(
     delete card.counters["time"];
   }
   card.controllerId = to === "battlefield" || to === "stack" ? (options.controllerId ?? card.controllerId) : card.ownerId;
+  // Âme liée (702.95b) : l'appariement cesse quand l'une des deux quitte le champ de bataille.
+  if (from === "battlefield" && to !== "battlefield" && card.pairedWith) {
+    const other = g.cards[card.pairedWith];
+    if (other?.pairedWith === card.instanceId) delete other.pairedWith;
+    delete card.pairedWith;
+  }
   if (from === "battlefield" && to !== "battlefield") {
     card.controllerId = card.ownerId;
     // Un nouvel objet (400.7) : les effets continus qui le touchaient ne lui sont plus liés.
@@ -3959,7 +3978,8 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
     else card.damage = (card.damage ?? 0) + amount;
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
   }
-  emit(g, { type: "damaged", cardId: card.instanceId, amount, first: card.lastDamagedTurn !== g.turn.number, ...(from.combat ? { combat: true } : {}), ...(!card.faceDown ? { was: { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex } } : {}) });
+  const partner = pairedPartner(g, card);
+  emit(g, { type: "damaged", cardId: card.instanceId, amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: card.lastDamagedTurn !== g.turn.number, ...(from.combat ? { combat: true } : {}), ...(!card.faceDown ? { was: { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex } } : {}) });
   card.lastDamagedTurn = g.turn.number;
   log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${cardName(g, card)}.`);
   return amount;
@@ -4056,6 +4076,10 @@ export function changeLife(g: GameState, playerId: PlayerId, delta: number): num
   }
   if (delta > 0 && cantGainLife(g, playerId)) {
     log(g, null, `${g.players[playerId]!.name} ne peut pas gagner de points de vie.`);
+    return 0;
+  }
+  if (delta < 0 && g.players[playerId]!.cantLoseLifeTurn === g.turn.number) {
+    log(g, null, `${g.players[playerId]!.name} ne peut pas perdre de points de vie ce tour.`);
     return 0;
   }
   // 614.1a / 616 : gain de vie remplacé (Rhox Faithmender, Tainted Remedy, Sulfuric Vortex, Lich…).
@@ -5104,6 +5128,19 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.cardChoice = { index, options: counterTweakOptions(kinds), min: 1, max: 1, label: `Choisis un marqueur sur ${cardName(g, t)} : le retirer, ou en mettre un autre`, playerId: controller.id };
       return true;
     }
+    // Âme liée (702.95a) : la créature à apparier (facultatif), parmi les créatures non appariées du contrôleur.
+    if (effect.type === "soulbondPair") {
+      if (card.choices?.[index]) continue;
+      const src = card.ability ? g.cards[card.ability.sourceId] : undefined;
+      const free = (c: CardInstance | undefined): c is CardInstance => !!c && c.zone === "battlefield" && c.controllerId === controller.id && isCreature(g, c) && !pairedPartner(g, c);
+      const options = !free(src) ? [] : effect.event ? [card.ability?.eventCardId ?? ""].filter((id) => id !== src.instanceId && free(g.cards[id])) : controller.zones.battlefield.filter((id) => id !== src.instanceId && free(g.cards[id]));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux apparier ${cardName(g, src!)} avec une autre créature (âme liée)`, playerId: controller.id };
+      return true;
+    }
     // Amy Pond : la carte suspendue qui perd les marqueurs de temps.
     if (effect.type === "removeTimeSuspended") {
       if (card.choices?.[index]) continue;
@@ -5465,11 +5502,15 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const options = effect.ifX !== undefined && (card.xValue ?? 0) < effect.ifX ? [] : controller.zones.hand.filter((id) => {
         const d = g.cardData[g.cards[id]!.cardId];
         const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
-        return !!d && !/\bLand\b/.test(t) && (effect.maxMv === undefined || d.manaValue <= effect.maxMv) && (!effect.subtype || typeLineHasCreatureType(t, d.faces?.[0]?.oracleText ?? d.oracleText ?? "", effect.subtype));
+        return !!d && !/\bLand\b/.test(t) && (effect.maxMv === undefined || d.manaValue <= effect.maxMv) && (!effect.subtype || typeLineHasCreatureType(t, d.faces?.[0]?.oracleText ?? d.oracleText ?? "", effect.subtype)) && (!effect.suspendCost || !!suspendInfo(d, 0));
       });
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
+      }
+      if (effect.suspendCost) {
+        card.cardChoice = { index, options, min: 0, max: 1, label: "Tu peux choisir un sort avec la suspension de ta main à lancer en payant son coût de suspension" };
+        return true;
       }
       card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un sort${effect.subtype ? ` ${effect.subtype}` : ""}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""} de ta main à lancer sans payer son coût de mana` };
       return true;
@@ -6184,6 +6225,18 @@ function splicedData(g: GameState, dataId: string, faceIndex: number, spliced: s
   return id;
 }
 
+/** Fusion (702.102) : les données d'un sort scindé fusionné (coût total, texte des deux moitiés, gauche puis droite). */
+function fusedData(g: GameState, dataId: string): string {
+  const id = `fuse:${dataId}`;
+  if (g.cardData[id]) return id;
+  const data = g.cardData[dataId]!;
+  const faces = data.faces!;
+  const text = faces.map((f) => (f.oracleText ?? "").split("\n").filter((l) => !/^Fuse\b/i.test(l)).join("\n").replaceAll(f.name, data.name)).join("\n");
+  const typeLine = [...new Set(faces.map((f) => f.typeLine ?? ""))].join(" // ");
+  g.cardData[id] = { ...data, id, oracleText: text, typeLine, manaCost: faces.map((f) => f.manaCost ?? "").join(""), faces: undefined };
+  return id;
+}
+
 /** Grâce (702.103b) : les données d'Aura d'une carte lancée pour son coût de grâce (sans types ni sous-types de créature). */
 function bestowData(g: GameState, dataId: string): string {
   const id = `bestow:${dataId}`;
@@ -6788,10 +6841,17 @@ export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?:
     return;
   }
   card.tapped = false;
-  emit(g, { type: "untapped", cardId: card.instanceId });
+  emit(g, { type: "untapped", cardId: card.instanceId, ...(g.turn.step === "untap" && card.controllerId === g.turn.activePlayerId ? { untapStep: true } : {}) });
 }
 
 /** Les points de vie de ce joueur (ou de son équipe, s'ils sont partagés) ne peuvent pas changer (Teferi's Protection). */
+/** Âme liée (702.95b) : la créature appariée, tant que les deux sont sur le champ de bataille sous le contrôle du même joueur. */
+export function pairedPartner(g: GameState, card: CardInstance): CardInstance | undefined {
+  const other = card.pairedWith ? g.cards[card.pairedWith] : undefined;
+  if (!other || card.zone !== "battlefield" || other.zone !== "battlefield" || other.controllerId !== card.controllerId || other.pairedWith !== card.instanceId || !isCreature(g, card) || !isCreature(g, other)) return undefined;
+  return other;
+}
+
 function lifeLocked(g: GameState, playerId: PlayerId): boolean {
   return lifeSharers(g, playerId).some((p) => p.untilNextTurn?.lifeCantChange);
 }
@@ -8068,7 +8128,8 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
       if (isCreature(g, target) && !target.damagedBy?.includes(source.instanceId)) (target.damagedBy ??= []).push(source.instanceId);
     }
     if (hasKeyword(g, source, "Deathtouch")) target.deathtouched = true;
-    emit(g, { type: "damaged", cardId: target.instanceId, amount: hit.amount, first: target.lastDamagedTurn !== g.turn.number, combat: true, ...(!target.faceDown ? { was: { controllerId: target.controllerId, dataId: target.cardId, faceIndex: target.faceIndex } } : {}) });
+    const partner = pairedPartner(g, target);
+    emit(g, { type: "damaged", cardId: target.instanceId, amount: hit.amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: target.lastDamagedTurn !== g.turn.number, combat: true, ...(!target.faceDown ? { was: { controllerId: target.controllerId, dataId: target.cardId, faceIndex: target.faceIndex } } : {}) });
     target.lastDamagedTurn = g.turn.number;
     log(g, null, `${sourceName} inflige ${plural(hit.amount, "blessure")} à ${cardName(g, target)}.`);
   } else if (hit.player) {
@@ -8148,6 +8209,20 @@ function offerRebound(g: GameState): void {
       return;
     }
   }
+}
+
+/**
+ * Everybody Lives! (104.3, 104.2) : les joueurs qui ne peuvent pas perdre la partie ce tour restent en lice ; si le gagnant
+ * annoncé (`winner`) ne peut pas gagner, personne ne perd. La concession reste toujours possible (104.3a).
+ */
+export function gameLosers(g: GameState, losers: PlayerState[], winner?: PlayerState): PlayerState[] {
+  if (winner && winner.cantWinGameTurn === g.turn.number) {
+    if (losers.length > 0) log(g, null, `${winner.name} ne peut pas gagner la partie ce tour.`);
+    return [];
+  }
+  const kept = losers.filter((p) => p.cantLoseGameTurn === g.turn.number);
+  if (kept.length > 0) log(g, null, `${names(kept)} ne ${kept.length > 1 ? "peuvent" : "peut"} pas perdre la partie ce tour.`);
+  return losers.filter((p) => p.cantLoseGameTurn !== g.turn.number);
 }
 
 export function leaveGame(g: GameState, leaving: PlayerState[]): void {
@@ -8378,7 +8453,7 @@ function checkStateBasedActions(g: GameState): void {
         .map((id) => g.players[id]!)
         .filter((p) => !p.hasConceded)
         .map((p) => [p, eliminationReason(g, p, noLoseAtZeroLife(g, p.id))] as const)
-        .filter(([, reason]) => reason !== null);
+        .filter(([p, reason]) => reason !== null && p.cantLoseGameTurn !== g.turn.number);
       if (losers.length > 0 && !evaluateOutcomeOver(g)) {
         for (const [p, reason] of losers) {
           p.lostReason = reason!;
@@ -9563,7 +9638,8 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
     if (player.hasConceded) break;
     const rep = drawReplacement(g, player, stolen);
     if (rep.result === "win") {
-      const losers = opponentsOf(g, player.id);
+      const losers = gameLosers(g, opponentsOf(g, player.id), player);
+      if (losers.length === 0) continue;
       for (const p of losers) p.lostReason = `${player.name} gagne avec ${rep.via}`;
       log(g, null, `${player.name} gagne la partie grâce à ${rep.via} !`);
       leaveGame(g, losers);

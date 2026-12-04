@@ -138,6 +138,8 @@ export type GameAction =
       graveyardCast?: "flashback" | "disturb" | "escape" | "discard" | "aftermath";
       /** Raccord (splice onto Arcane, 702.47) : les cartes de la main dont le texte s'ajoute au sort Arcane (elles restent en main). */
       splice?: CardInstanceId[];
+      /** Fusion (702.102) : lancer les deux moitiés d'une carte scindée avec « Fuse », depuis la main. */
+      fuse?: boolean;
       /** Aide (assist, 702.132) : le joueur qui a proposé son aide paie cette part du coût générique. */
       assist?: { playerId: PlayerId; amount: number };
       /** « You may cast this card from your graveyard by discarding a card in addition to paying its other costs » (Dragon Man) : la carte de la main défaussée. */

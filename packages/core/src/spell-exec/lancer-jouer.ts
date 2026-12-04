@@ -1,7 +1,7 @@
 import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
 import { addRevealed, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
-import { isSuspended, madnessCost, miracleCostFor } from "../statics.js";
+import { isSuspended, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -45,9 +45,12 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         log(g, null, `${caster.name} ne lance aucun sort de sa main (${sourceName}).`);
         break;
       }
-      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
+      // The Face of Boe : le coût de suspension remplace le coût de mana (coût alternatif, 118.9).
+      const suspendCost = effect.suspendCost ? suspendInfo(g.cardData[c.cardId], 0)?.cost : undefined;
+      if (effect.suspendCost && !suspendCost) break;
+      c.castPermission = { free: !suspendCost, ...(suspendCost ? { altCost: suspendCost } : {}), turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
-      log(g, null, `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
+      log(g, null, suspendCost ? `${caster.name} peut lancer ${cardName(g, c)} de sa main en payant son coût de suspension ${suspendCost} (${sourceName}).` : `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "extraLand": {
