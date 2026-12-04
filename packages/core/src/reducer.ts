@@ -4359,6 +4359,9 @@ function noteSurveil(g: GameState, player: PlayerState): void {
   emit(g, { type: "surveilled", playerId: player.id, nth: before + 1 });
 }
 
+/** Oui / non attaché à l'effet d'index `index` (The Day of the Doctor IV). */
+export const confirmKey = (index: number) => -(61000 + index);
+
 /** Voyage dans le temps : la clé du second choix (les objets qui perdent un marqueur de temps). */
 export const timeTravelRemoveKey = (index: number) => -(60000 + index);
 
@@ -5052,6 +5055,20 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux exiler une carte${effect.nonland ? " non-terrain" : ""} de ta main avec autant de marqueurs de temps que sa valeur de mana`, playerId: chooser.id };
       return true;
+    }
+    // The Day of the Doctor IV : d'abord les créatures gardées (jusqu'à `max` du sous-type), puis oui / non pour l'exil des autres.
+    if (effect.type === "chooseKeepExileOthers") {
+      if (!card.choices?.[index]) {
+        const options = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => hasCreatureType(g, g.cards[id]!, effect.subtype));
+        card.cardChoice = { index, options, min: 0, max: Math.min(effect.max, options.length), label: `Choisis jusqu'à ${effect.max} ${effect.subtype} (ils ne seront pas exilés)`, playerId: controller.id };
+        if (options.length === 0) card.choices = { ...(card.choices ?? {}), [index]: [] };
+        else return true;
+      }
+      if (!card.choices?.[confirmKey(index)]) {
+        card.cardChoice = { index: confirmKey(index), options: [card.instanceId], min: 0, max: 1, label: `Exiler toutes les autres créatures ? (${cardName(g, card)} t'inflige alors ${effect.damage} blessures)`, confirm: true, playerId: controller.id };
+        return true;
+      }
+      continue;
     }
     // Voyage dans le temps (701.56a) : les effets qui précèdent ont lieu d'abord (les cartes exilées avec des marqueurs de temps comptent déjà),
     // puis le joueur choisit les objets qui reçoivent un marqueur, puis ceux qui en perdent un (chaque objet au plus une fois).
@@ -8511,22 +8528,31 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   const face = base.faces?.[faceIndex];
   let typeLine = face?.typeLine ?? base.typeLine;
   if (except.nonLegendary) typeLine = typeLine.replace(/\bLegendary\s+/, "");
+  if (except.legendary && !/\bLegendary\b/.test(typeLine)) typeLine = `Legendary ${typeLine}`;
   let [types, subs] = typeLine.split(/\s+—\s+/) as [string, string | undefined];
+  // 707.9b : « it's a legendary Alien » : les sous-types sont remplacés.
+  if (except.setSubtypes) subs = except.setSubtypes.join(" ");
   for (const t of except.types ?? []) {
     if (!new RegExp(`\\b${t}\\b`).test(types)) types = /\bCreature\b/.test(types) ? types.replace(/\bCreature\b/, `${t} Creature`) : `${types} ${t}`;
   }
   const subList = (subs ?? "").split(/\s+/).filter(Boolean);
   for (const sub of except.subtypes ?? []) if (!subList.includes(sub)) subList.push(sub);
   typeLine = subList.length > 0 ? `${types} — ${subList.join(" ")}` : types;
+  const oldName = face?.name ?? base.name;
+  let text = stripPTDefinition(face?.oracleText ?? base.oracleText, oldName, except.power !== undefined);
+  // 201.5 : la copie renommée parle d'elle-même sous son nouveau nom.
+  if (except.name) text = text.split(oldName).join(except.name);
+  // Flesh Duplicate : la disparition, seulement si l'original ne l'a pas.
+  const vanishing = except.vanishingIfNone && !/^Vanishing\b/m.test(text) ? [`Vanishing ${except.vanishingIfNone}`] : [];
   g.cardData[id] = {
     ...base,
     id,
-    name: face?.name ?? base.name,
+    name: except.name ?? oldName,
     manaCost: except.noManaCost ? "" : (face?.manaCost ?? base.manaCost),
     ...(except.noManaCost ? { manaValue: 0 } : {}),
     typeLine,
     // 707.9d : une exception qui fixe la force et l'endurance retire la capacité caractéristique de l'original qui les définit.
-    oracleText: [stripPTDefinition(face?.oracleText ?? base.oracleText, face?.name ?? base.name, except.power !== undefined), ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), ...(except.abilities ?? [])].filter(Boolean).join("\n"),
+    oracleText: [text, ...vanishing, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), ...(except.abilities ?? [])].filter(Boolean).join("\n"),
     keywords: [...new Set([...base.keywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,

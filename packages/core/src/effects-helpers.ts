@@ -104,6 +104,14 @@ export function parseCopyExcept(text: string): CopyExcept | null {
     let m: RegExpExecArray | null;
     if (/^it(?:'s not| isn't) legendary$/i.test(part)) {
       out.nonLegendary = true;
+    } else if ((m = /^it's an? (legendary )?((?:[A-Z][a-z]+ )*[A-Z][a-z]+) named ([A-Z][\w' ,-]+)$/.exec(part))) {
+      if (m[1]) out.legendary = true;
+      out.setSubtypes = m[2]!.split(" ");
+      out.name = m[3]!;
+    } else if ((m = /^it has vanishing (\d+) if that creature doesn't have vanishing$/i.exec(part))) {
+      out.vanishingIfNone = parseInt(m[1]!, 10);
+    } else if (/^it has this ability$/i.test(part)) {
+      out.thisAbility = true;
     } else if ((m = /^it's (white|blue|black|red|green)$/i.exec(part))) {
       out.setColors = [COPY_COLORS[m[1]!.toLowerCase()]!];
     } else if (/^it has no mana cost$/i.test(part)) {

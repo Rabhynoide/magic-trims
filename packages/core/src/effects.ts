@@ -1008,6 +1008,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // The Day of the Doctor IV : « Choose up to three Doctors. You may exile all other creatures. If you do, this Saga deals 13 damage to you. »
+    if (
+      (m = /^choose up to (one|two|three|four|five) ([A-Z][a-z]+)s$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) &&
+      /^you may exile all other creatures\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+      /^if you do, (?:~|this saga) deals (\d+) damage to you\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+    ) {
+      const dmg = parseInt(/(\d+) damage/.exec(sentences[sentences.indexOf(sentence) + 2]!)![1]!, 10);
+      result.effects.push({ type: "chooseKeepExileOthers", subtype: m[2]!, max: NUMBER_WORDS[m[1]!]!, damage: dmg });
+      followUps.push(/^you may exile all other creatures$/i, /^if you do, (?:~|this saga) deals \d+ damage to you$/i);
+      continue;
+    }
     // Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times. »
     if (
       /^reveal the top card of your library and put that card into your hand$/i.test(s) &&
@@ -1067,6 +1078,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (/^you may play that card for as long as it remains exiled$/i.test(s) && result.effects.some((e) => e.type === "search" && e.to === "exile")) {
       result.effects.push({ type: "playExiledFree", lands: true, paid: true });
+      continue;
+    }
+    // The Eleventh Hour : « Search your library for a Doctor card, reveal it, put it into your hand » (un sous-type, avec sa majuscule).
+    if ((m = /^[Ss]earch your library for an? ([A-Z][a-z]+) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s)) && !/^(?:Basic|Legendary|Land|Creature|Artifact|Enchantment|Instant|Sorcery|Planeswalker|Nonland)$/.test(m[1]!)) {
+      result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2] });
       continue;
     }
     // Natural Order : « Search your library for a green creature card, put it onto the battlefield ».
@@ -1764,7 +1780,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       delete prev.restExile;
       continue;
     }
-    if (prev?.type === "revealUntil" && prev.to === "exile" && /^you may play that card for as long as ~ remains on the battlefield$/i.test(s)) {
+    if (prev?.type === "revealUntil" && prev.to === "exile" && /^you may play that card for as long as (?:~|this saga) remains on the battlefield$/i.test(s)) {
       prev.playWhileSource = true;
       continue;
     }
@@ -1772,14 +1788,21 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.to = /hand/i.test(m[1]!) ? "hand" : "battlefield";
       continue;
     }
+    if ((m = /^each other creature becomes a copy of that creature until end of turn(?:, except (.+))?$/i.exec(s)) && result.targets.length > 0 && result.targets.at(-1)!.permanent) {
+      const except = m[1] ? parseCopyExcept(m[1]) : undefined;
+      if (except !== null) {
+        result.effects.push({ type: "othersBecomeCopy", target: result.targets.length - 1, ...(except ? { except } : {}) });
+        continue;
+      }
+    }
     // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
     // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».
-    if ((m = /^(?:until end of turn, )?~ becomes a copy of target (.+?)( that crewed it this turn)?(?: until end of turn)?(?:, except (.+))?$/i.exec(s))) {
-      const filter = parsePermanentFilter(m[1]!);
-      const except = m[3] ? parseCopyExcept(m[3]) : undefined;
+    if ((m = /^(until end of turn, )?~ becomes a copy of target (.+?)( that crewed it this turn)?( until end of turn)?(?:, except (.+))?$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[2]!);
+      const except = m[5] ? parseCopyExcept(m[5]) : undefined;
       if (filter && except !== null) {
-        const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { crewedIt: true } : {}) });
-        result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}) });
+        const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { crewedIt: true } : {}) });
+        result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[4] ? { forever: true } : {}) });
         continue;
       }
     }
@@ -2660,10 +2683,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(filter), permanent: filter }) });
     } else if ((m = /^when the creature an opponent controls dies this turn,( if you control your commander,)? you become the monarch$/i.exec(s)) && result.effects.at(-1)?.type === "fight") {
       result.effects.push({ type: "monarchIfDies", target: (result.effects.at(-1) as Extract<Effect, { type: "fight" }>).b, ifCommander: !!m[1] });
-    } else if ((m = /^for each opponent, exile up to one target (.+?) that player controls( with mana value \d+ or (?:greater|less))?$/i.exec(s)) && parsePermanentFilter(m[1]! + (m[2] ?? ""))) {
-      const draw = /^for each permanent exiled this way, its controller draws a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
-      const filter: PermanentFilter = { ...parsePermanentFilter(m[1]! + (m[2] ?? ""))!, controller: "notYou" };
-      result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), draw });
+    } else if ((m = /^for each opponent, (exile|destroy) up to one target (.+?) that player controls( with mana value \d+ or (?:greater|less))?( until ~ leaves the battlefield)?$/i.exec(s)) && parsePermanentFilter(m[2]! + (m[3] ?? "")) && !(m[4] && /destroy/i.test(m[1]!))) {
+      // King Solomon's Frogs ; Grasp of Fate (« … until ~ leaves the battlefield ») ; The Parting of the Ways (« destroy up to one target artifact »).
+      const destroy = /destroy/i.test(m[1]!);
+      const draw = !destroy && /^for each permanent exiled this way, its controller draws a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+      const filter: PermanentFilter = { ...parsePermanentFilter(m[2]! + (m[3] ?? ""))!, controller: "notYou" };
+      result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), draw, ...(destroy ? { destroy: true } : {}), ...(m[4] ? { untilLeaves: true } : {}) });
       if (draw) followUps.push(/^for each permanent exiled this way, its controller draws a card$/i);
     } else if (/^exile ~$/i.test(s) && /^return it to the battlefield under its owner's control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
       // Kimoyo Beads : la source s'exile puis revient (un nouvel objet).
