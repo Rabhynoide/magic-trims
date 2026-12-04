@@ -276,7 +276,7 @@ export type StaticAbility =
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
-  | { kind: "entersWithCounters"; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }
+  | { kind: "entersWithCounters"; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; /** Plusieurs kickers (702.33b, Anavolver) : « If ~ was kicked with its {1}{U} kicker, … » (avec `condition: "kicked"`). */ kickedWith?: string; /** « … and with flying » : mots-clés qu'il a en arrivant, tant qu'il reste sur le champ de bataille. */ keywords?: string[]; /** « … and with "Pay 3 life: Regenerate this creature." » : capacités citées qu'il a en arrivant. */ abilities?: string[]; /** Vodalian Mindsinger : « two +1/+1 counters on it for each time it was kicked » : marqueurs par paiement (`count: "kicks"`). */ each?: number; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
   | { kind: "grantEscape"; count: number }
   /** « This land enters tapped. » */
@@ -1208,8 +1208,16 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return { kind: "entersWithCounters", counter: "+1/+1", count: 1, condition: m[1] ? "riot" : "chosen" };
   }
   // Multikicker (Batroc, Everflowing Chalice, Joraga Warcaller) : « ~ enters with a +1/+1 counter on it for each time it was kicked. »
-  if ((m = /^~ enters with (?:a|an|one) (\+1\/\+1|-1\/-1|charge|time|fade|level|shield|stun|oil|ice|quest) counter on (?:it|him|her|them) for each time (?:it|he|she|~) was kicked$/i.exec(l))) {
-    return { kind: "entersWithCounters", counter: m[1]!.toLowerCase(), count: "kicks" };
+  if ((m = /^~ enters with (a|an|one|two|three) (\+1\/\+1|-1\/-1|charge|time|fade|level|shield|stun|oil|ice|quest) counters? on (?:it|him|her|them) for each time (?:it|he|she|~) was kicked$/i.exec(l))) {
+    const each = ({ a: 1, an: 1, one: 1, two: 2, three: 3 } as Record<string, number>)[m[1]!.toLowerCase()]!;
+    return { kind: "entersWithCounters", counter: m[2]!.toLowerCase(), count: "kicks", ...(each > 1 ? { each } : {}) };
+  }
+  // Plusieurs kickers (702.33b, Anavolver, Cetavolver) : « If ~ was kicked with its {1}{U} kicker, it enters with two +1/+1 counters on it and with flying. »
+  if ((m = /^if ~ was kicked with its ((?:\{[^}]+\})+) kicker, it enters with (a|an|one|two|three|four|five|\d+) (\+1\/\+1) counters? on it(?: and with (.+))?$/i.exec(l))) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+    const w = m[2]!.toLowerCase();
+    const extra = m[4] ? enteringWith(m[4]) : {};
+    if (extra) return { kind: "entersWithCounters", counter: m[3]!, count: words[w] ?? parseInt(w, 10), condition: "kicked", kickedWith: m[1]!.toUpperCase(), ...extra };
   }
   // Untamed Kavu : « If ~ was kicked, it enters with three +1/+1 counters on it. »
   if ((m = /^if ~ was kicked, it enters with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1|-1\/-1) counters? on it$/i.exec(l))) {
@@ -2445,8 +2453,8 @@ export function maxHandSizeOf(g: GameState, playerId: PlayerId): number {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; per?: CountSpec; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }[] {
-  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.per ? { per: s.per } : {}), ...(s.condition ? { condition: s.condition } : {}) }] : []));
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; per?: CountSpec; kickedWith?: string; keywords?: string[]; abilities?: string[]; each?: number; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }[] {
+  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.per ? { per: s.per } : {}), ...(s.condition ? { condition: s.condition } : {}), ...(s.kickedWith ? { kickedWith: s.kickedWith } : {}), ...(s.keywords ? { keywords: s.keywords } : {}), ...(s.abilities ? { abilities: s.abilities } : {}), ...(s.each ? { each: s.each } : {}) }] : []));
 }
 
 /** Le coût pour retourner une créature face visible (702.37) : mana, points de vie, défausse ou révélation d'une carte de la main. */
@@ -2517,6 +2525,8 @@ export interface KickerInfo {
   buyback?: boolean;
   /** Réplique (702.56a) : payée autant de fois que voulu ; une copie du sort par paiement. */
   replicate?: boolean;
+  /** Plusieurs kickers distincts (702.33b, « Kicker {1}{U} and/or {B} ») : chaque coût se paie au plus une fois, l'un, l'autre ou les deux. */
+  options?: string[];
 }
 
 /** Victime (casualty N, 702.153a) : la force minimale de la créature à sacrifier, ou `null`. */
@@ -2526,10 +2536,31 @@ export function casualtyPower(data: CardData | undefined, faceIndex = 0): number
   return m ? (m[1] === "X" ? 0 : parseInt(m[1]!, 10)) : null;
 }
 
+/** « flying », « first strike », « trample », « "Pay 3 life: Regenerate this creature." » : ce qu'un permanent a en arrivant (Volvers), ou `null`. */
+function enteringWith(text: string): { keywords?: string[]; abilities?: string[] } | null {
+  const quoted = /^"(.+)"$/.exec(text.trim());
+  if (quoted) return { abilities: [quoted[1]!.replace(/~/g, "this creature")] };
+  const kw = text.trim().toLowerCase();
+  return /^(?:flying|first strike|trample|haste|vigilance|lifelink|deathtouch|reach|menace)$/.test(kw) ? { keywords: [kw] } : null;
+}
+
+/**
+ * La condition de kicker d'une capacité ou d'un effet est-elle remplie (702.33d) ? « if it was kicked », « … with its {W} kicker »
+ * (702.33b : ce coût-là a été payé), « … twice » (au moins deux paiements).
+ */
+export function kickConditionHolds(card: Pick<CardInstance, "kicked" | "kickCount" | "kickedWith"> | undefined, c: { ifKicked?: boolean; ifKickedWith?: string; ifKickedTimes?: number }): boolean {
+  if (!c.ifKicked && !c.ifKickedWith) return true;
+  if (!card?.kicked) return false;
+  if (c.ifKickedWith && !(card.kickedWith ?? []).some((k) => k.toUpperCase() === c.ifKickedWith!.toUpperCase())) return false;
+  if (c.ifKickedTimes && (card.kickCount ?? 1) < c.ifKickedTimes) return false;
+  return true;
+}
+
 export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInfo | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   let m: RegExpExecArray | null;
   if ((m = /^Multikicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true };
+  if ((m = /^Kicker ((?:\{[^}]+\})+) and\/or ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { options: [m[1]!, m[2]!] };
   if ((m = /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };

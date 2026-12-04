@@ -25,7 +25,7 @@ import type { CardData, CardInstance, CardInstanceId, CastRecord, GameState, Pla
 
 export type TriggerEvent =
   /** `cast` : le permanent arrive depuis la pile (il a été lancé). */
-  | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; cast?: boolean; land?: boolean }
+  | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; cast?: boolean; land?: boolean; /** 107.3m : le X choisi pour le sort devenu ce permanent. */ x?: number }
   /** `granted` : capacités données à la créature jusqu'à la fin du tour (Malakir Rebirth). */
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
   | { type: "dies"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number } }
@@ -647,6 +647,10 @@ export interface TriggeredAbility {
   ifHadCounters?: boolean;
   /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
   ifKicked?: boolean;
+  /** Plusieurs kickers (702.33b) : « if it was kicked with its {W} kicker ». */
+  ifKickedWith?: string;
+  /** « if it was kicked twice » : au moins autant de paiements du kicker. */
+  ifKickedTimes?: number;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
   ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl";
   onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
@@ -1842,10 +1846,14 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       // Kicker (702.33d) : « When ~ enters, if it was kicked, … ».
       let ifKicked = false;
-      const wasKicked = /^if (?:it|~|he|she) was kicked, (.+)$/i.exec(body);
-      if (wasKicked && condition?.on === "enters" && condition.self) {
+      let ifKickedWith: string | undefined;
+      let ifKickedTimes: number | undefined;
+      const wasKicked = /^if (?:it|~|he|she|this spell) was kicked(?: with its ((?:\{[^}]+\})+) kicker| (twice))?, (.+)$/i.exec(body);
+      if (wasKicked && (condition?.on === "enters" || condition?.on === "cast") && condition.self) {
         ifKicked = true;
-        body = wasKicked[1]!;
+        if (wasKicked[1]) ifKickedWith = wasKicked[1].toUpperCase();
+        if (wasKicked[2]) ifKickedTimes = 2;
+        body = wasKicked[3]!;
       }
       let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | undefined;
       const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
@@ -1906,6 +1914,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifNoCounters ? { ifNoCounters } : {}),
         ...(ifHadCounters ? { ifHadCounters } : {}),
         ...(ifKicked ? { ifKicked } : {}),
+        ...(ifKickedWith ? { ifKickedWith } : {}),
+        ...(ifKickedTimes ? { ifKickedTimes } : {}),
         ...(ifCastAlt ? { ifCastAlt } : {}),
       });
       continue;

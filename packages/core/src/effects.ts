@@ -370,6 +370,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingMainPhase: number | null = null;
   let pendingDesignation: { from: number; cond: NonNullable<Effect["ifDesignation"]> } | null = null;
   let pendingKicked: number | null = null;
+  let pendingKickedWith: { with?: string; times?: number } = {};
   // Cadeau (702.174) : « If the gift was promised, … » (`not` : « If the gift wasn't promised, … »).
   let pendingGift: { from: number; not: boolean } | null = null;
   let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" } | null = null;
@@ -412,8 +413,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingMainPhase = null;
     if (pendingDesignation) for (const e of result.effects.slice(pendingDesignation.from)) e.ifDesignation = pendingDesignation.cond;
     pendingDesignation = null;
-    if (pendingKicked !== null) for (const e of result.effects.slice(pendingKicked)) e.ifKicked = true;
+    if (pendingKicked !== null)
+      for (const e of result.effects.slice(pendingKicked)) {
+        e.ifKicked = true;
+        if (pendingKickedWith.with) e.ifKickedWith = pendingKickedWith.with;
+        if (pendingKickedWith.times) e.ifKickedTimes = pendingKickedWith.times;
+      }
     pendingKicked = null;
+    pendingKickedWith = {};
     if (pendingGift) for (const e of result.effects.slice(pendingGift.from)) e[pendingGift.not ? "ifNotGift" : "ifGift"] = true;
     pendingGift = null;
     if (pendingCastAlt) for (const e of result.effects.slice(pendingCastAlt.from)) e.ifCastAlt = pendingCastAlt.kind;
@@ -470,6 +477,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingIf = pendingGraveyard = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
     pendingPrevented = null;
     pendingMainPhase = pendingKicked = pendingDesignation = pendingGift = null;
+    pendingKickedWith = {};
   };
   let current: Snapshot | null = null;
   let group: (Snapshot & { end: number }) | null = null;
@@ -893,9 +901,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = s.charAt(0).toUpperCase() + s.slice(1);
     }
     // Vines of Vastwood : « If ~ was kicked, that creature gets +4/+4 until end of turn. »
-    if ((m = /^if (?:~|this spell|it) was kicked, (.+)$/i.exec(s))) {
+    // Plusieurs kickers (702.33b) : « If ~ was kicked with its {2}{R} kicker, … » (Illuminate) ; « … kicked twice, … ».
+    if ((m = /^if (?:~|this spell|it) was kicked(?: with its ((?:\{[^}]+\})+) kicker| (twice))?, (.+)$/i.exec(s))) {
       pendingKicked = result.effects.length;
-      s = m[1]!;
+      pendingKickedWith = { ...(m[1] ? { with: m[1].toUpperCase() } : {}), ...(m[2] ? { times: 2 } : {}) };
+      s = m[3]!;
       // « … instead » (702.33, 608.2e) : la phrase précédente n'a lieu que sans kicker (Primal Growth).
       const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
       if (instead) {

@@ -739,9 +739,11 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty", castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow", promise?: boolean) => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow", promise?: boolean) => async () => {
           let x: number | undefined;
-          if (hasX(f.manaCost)) {
+          // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
+          const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
+          if (hasX(f.manaCost) || kickX) {
             const value = await ui.ask("Valeur de X", "1", "number");
             if (value === null) return;
             x = Math.max(0, Math.floor(Number(value) || 0));
@@ -801,7 +803,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
             sacrifice = chosen;
           }
           // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
-          const kickInfo = kicked && kicked !== "casualty" ? kickerInfo(data, f.face ?? 0) : null;
+          const kickInfo = kicked && kicked !== "casualty" && !Array.isArray(kicked) ? kickerInfo(data, f.face ?? 0) : null;
           // Victime (casualty N) : la créature de force N ou plus à sacrifier (le sort est copié).
           let casualty: string | undefined;
           if (kicked === "casualty") {
@@ -1001,7 +1003,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
             ...(splice.length > 0 ? { splice } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),
-            ...(kicked && kicked !== "casualty" ? { kicked: true } : {}),
+            ...(kicked && kicked !== "casualty" && !Array.isArray(kicked) ? { kicked: true } : {}),
+            ...(Array.isArray(kicked) ? { kickers: kicked } : {}),
             ...(casualty ? { casualty } : {}),
             ...(kickCount ? { kickCount } : {}),
             ...(gift ? { gift } : {}),
@@ -1043,7 +1046,11 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
       if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
-      else if (kicker?.mana) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
+      // Plusieurs kickers (702.33b) : l'un, l'autre ou les deux.
+      else if (kicker?.options) {
+        kicker.options.forEach((cost, i) => items.push({ label: `Lancer ${f.name} avec kicker ${cost}`, onClick: cast(false, undefined, undefined, [i]) }));
+        items.push({ label: `Lancer ${f.name} avec les deux kickers (${kicker.options.join(" et ")})`, onClick: cast(false, undefined, undefined, kicker.options.map((_, i) => i)) });
+      } else if (kicker?.mana) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.sacrifice) items.push({ label: `Lancer ${f.name} avec kicker (sacrifier un(e) ${kicker.sacrifice})`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
       // Cadeau (702.174) : promis à un adversaire en lançant le sort.
