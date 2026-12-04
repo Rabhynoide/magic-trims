@@ -11,7 +11,7 @@ import type { GameAction } from "./actions.js";
 import { canAttack, canBlock as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackTrigger } from "./triggers.js";
-import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf } from "./modes.js";
+import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { applyAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
@@ -94,7 +94,12 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
     const wanted: GameAction = { type: "declareBlockers", blocks };
     return blocks.length === 0 || accepted(g, botId, wanted) ? wanted : { type: "declareBlockers", blocks: [] };
   }
-  if (!isActivePlayer(g, botId)) return null;
+  if (!isActivePlayer(g, botId)) {
+    // 800.4j : le joueur actif est parti pendant son tour et le bot le remplace pour faire avancer les étapes (il ne joue rien de plus).
+    if (!g.players[g.turn.activePlayerId]!.hasConceded || turnDriverId(g) !== botId) return null;
+    if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;
+    return g.turn.step === "cleanup" ? { type: "passTurn" } : { type: "nextStep" };
+  }
 
   // Répartition des blessures de combat : le bot garde la répartition proposée par le moteur.
   const pendingDamage = g.combat?.damagePending?.[0];

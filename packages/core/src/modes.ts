@@ -92,6 +92,21 @@ export function lifeSharers(g: GameState, playerId: PlayerId): PlayerState[] {
   return ids.map((id) => g.players[id]!);
 }
 
+/**
+ * Qui fait avancer le tour : le joueur actif, ou, s'il a quitté la partie pendant son tour (800.4j : le tour continue sans joueur
+ * actif), le joueur suivant dans l'ordre du tour encore en lice. Il reçoit aussi la priorité à la place du joueur actif.
+ */
+export function turnDriverId<P extends { hasConceded: boolean }>(g: { turn: { activePlayerId: PlayerId }; turnOrder: PlayerId[]; players: Record<PlayerId, P> }): PlayerId {
+  const active = g.turn.activePlayerId;
+  if (!g.players[active]?.hasConceded) return active;
+  const from = g.turnOrder.indexOf(active);
+  for (let i = 1; i <= g.turnOrder.length; i++) {
+    const id = g.turnOrder[(from + i) % g.turnOrder.length]!;
+    if (!g.players[id]?.hasConceded) return id;
+  }
+  return active;
+}
+
 /** Le joueur joue-t-il en ce moment (seul ou avec son équipe) ? */
 export function isActivePlayer(g: GameState, playerId: PlayerId): boolean {
   if (g.turn.activePlayerId === playerId) return true;

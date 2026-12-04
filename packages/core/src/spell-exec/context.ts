@@ -258,6 +258,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
       return;
     }
+    // 800.4b, 800.4d : aucun jeton n'est créé pour un joueur qui a quitté la partie.
+    if (owners[0]?.hasConceded && g.settings.enforceRules) {
+      if (n > 0) log(g, null, `Aucun jeton n'est créé pour ${owners[0].name} : ce joueur a quitté la partie (800.4b).`);
+      return;
+    }
     let token = original;
     if (owners[0]) n = tokenCount(g, owners[0].id, n);
     const replacement = owners[0] ? tokenReplacement(g, owners[0].id) : undefined;

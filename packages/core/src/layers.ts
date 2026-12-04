@@ -669,12 +669,15 @@ export function controlLayerEffects(g: GameState): LayerEffect<string>[] {
   for (const e of g.continuousEffects ?? []) {
     if (e.mod.kind !== "control") continue;
     const playerId = e.mod.playerId;
+    // 800.4b : un objet ne passe pas sous le contrôle d'un joueur qui a quitté la partie.
+    if (g.players[playerId]?.hasConceded) continue;
     out.push({ id: e.id, layer: 2, timestamp: e.timestamp, affects: () => e.affected, apply: () => playerId });
   }
   for (const aura of Object.values(g.cards)) {
     if (aura.zone !== "battlefield" || !aura.attachedTo || aura.faceDown) continue;
     if (!rawStaticsOf(g, aura).some((s) => s.kind === "controlAttached")) continue;
     const host = aura.attachedTo;
+    if (g.players[aura.controllerId]?.hasConceded) continue;
     out.push({ id: `statique:${aura.instanceId}`, layer: 2, timestamp: aura.timestamp ?? 0, affects: () => [host], apply: () => aura.controllerId });
   }
   return out;
