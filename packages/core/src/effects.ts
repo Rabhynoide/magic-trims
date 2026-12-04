@@ -9,7 +9,7 @@
  */
 import { counterLabel } from "./counters.js";
 import { parseFlashClasses, parseStaticLine } from "./statics.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde, stripAbilityWord } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { COPY_COLORS, parseAdditionalCost, counterKind, damageTarget, parseDamageGroup, overloadCost, overloadedText, parseCopyExcept, parseEscalate, parseToken, tokenGrant, NAMED_TOKEN_RE } from "./effects-helpers.js";
@@ -494,7 +494,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       sentenceStart = result.effects.length;
       current = snapshot(index, sentence);
     }
-    let s = sentence.replace(/\.$/, "");
+    // Mot de capacité (« Ferocious — », « Raid — ») : retiré comme pour les permanents (`stripAbilityWord`), la condition qui suit est lue normalement.
+    let s = stripAbilityWord(sentence.replace(/\.$/, ""));
     // Pile ou face (705) : « If you win the flip, … » / « If you lose the flip, … ».
     const flipIf = /^if you (win|lose) the flip, (.+)$/i.exec(s);
     if (flipIf && result.effects.some((e) => e.type === "flipCoin")) {
@@ -793,6 +794,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
 
+    // 615.12 : « The damage can't be prevented. » (Combust, Pinpoint Avalanche) porte sur les blessures de la phrase d'avant ;
+    // « Damage can't be prevented this turn. » (Flaring Pain, Unstable Footing) vaut pour toutes les blessures du tour.
+    if (/^(?:the|that) damage can't be prevented$/i.test(s) && result.effects.at(-1)?.type === "damage") {
+      (result.effects.at(-1) as Extract<Effect, { type: "damage" }>).unpreventable = true;
+      continue;
+    }
+    if (/^damage can't be prevented this turn$/i.test(s)) {
+      result.effects.push({ type: "damageUnpreventableTurn" });
+      continue;
+    }
     if (/^if you control a commander, you may cast ~ without paying its mana cost$/i.test(s)) {
       result.alternativeCost = "{0}";
       result.alternativeIf = "commander";

@@ -89,7 +89,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${sourceName} : ${next !== undefined ? `les ${next} prochaine${next > 1 ? "s" : ""} blessure${next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${next !== undefined && next > 1 ? "s" : ""} ${next !== undefined ? "seront prévenues" : "sont prévenues"} jusqu'à la fin du tour.`);
       break;
     }
-    case "damage":
+    case "damageUnpreventableTurn":
+      g.damageUnpreventableTurn = true;
+      log(g, null, `${sourceName} : les blessures ne peuvent pas être prévenues ce tour.`);
+      break;
+    case "damage": {
+      const damageFrom = effect.unpreventable ? { ...c.damageFrom, unpreventable: true } : c.damageFrom;
       if (effect.target === "event") {
         if (eventPlayer && !eventPlayer.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, amountOf(effect.amount), damageFrom);
       } else if (effect.target === "you") {
@@ -100,6 +105,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (victim?.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
       } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
       break;
+    }
     case "damageDivided": {
       // Chaque emplacement valide vaut 1 blessure, dans la limite du total ; les emplacements d'un même objet s'additionnent (une seule blessure par objet, 120.2).
       let left = amountOf(effect.amount);
