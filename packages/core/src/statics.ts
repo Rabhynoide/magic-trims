@@ -11,6 +11,7 @@ import { askReplacementChoice, resolveReplacements, type Replacement } from "./r
 import { areTeammates } from "./modes.js";
 import { applyDamageOp, damageOpLabel, parseDamageModify, type DamageModify } from "./damage-modify.js";
 import { parseDamageRedirect, type DamageRedirectSpec } from "./damage-redirect.js";
+import { parseDrawReplace, parseLifeGainReplace, type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
@@ -354,6 +355,10 @@ export type StaticAbility =
   | { kind: "drawEmptyWins" }
   /** Notion Thief : les pioches d'un adversaire (sauf la première de son étape de pioche) deviennent les vôtres. */
   | { kind: "stealDraws" }
+  /** 614.1a gain de vie remplacé (Rhox Faithmender, Angel of Vitality, Tainted Remedy, Sulfuric Vortex, Lich), appliqué par `changeLife`. */
+  | { kind: "lifeGainReplace"; rep: LifeGainReplace; when?: StaticCondition }
+  /** 614.11 pioche remplacée (Thought Reflection, Alhammarret's Archive, Obstinate Familiar, Blood Scrivener), appliquée par `drawReplacement`. */
+  | { kind: "drawReplace"; rep: DrawReplace; when?: StaticCondition }
   /**
    * Hardened Scales (« that many plus one »), Corpsejack Menace, Doubling Season (« twice that many ») : les marqueurs mis
    * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
@@ -1342,6 +1347,14 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
   if (/^if you would draw a card while your library has no cards in it, you win the game instead$/i.test(l)) return { kind: "drawEmptyWins" };
   if (/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card$/i.test(l)) return { kind: "stealDraws" };
+  {
+    const lg = parseLifeGainReplace(l);
+    const when = lg?.cond ? parseStaticCondition(lg.cond) : undefined;
+    if (lg && when !== null) return { kind: "lifeGainReplace", rep: lg.rep, ...(when ? { when } : {}) };
+    const dr = parseDrawReplace(l);
+    const dwhen = dr?.cond ? parseStaticCondition(dr.cond) : undefined;
+    if (dr && dwhen !== null) return { kind: "drawReplace", rep: dr.rep, ...(dwhen ? { when: dwhen } : {}) };
+  }
   if (/^if (?:an effect would create one or more tokens under your control, it creates|one or more tokens would be created under your control,) twice that many of those tokens(?: are created)? instead$/i.test(l)) return { kind: "tokenDouble" };
   if ((m = /^if one or more \+1\/\+1 counters would be put on (a creature|a permanent) you control, (that many plus one|twice that many) \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead$/i.exec(l)))
     return { kind: "counterModify", counter: "+1/+1", creature: m[1] === "a creature", plusOne: m[2] === "that many plus one" };

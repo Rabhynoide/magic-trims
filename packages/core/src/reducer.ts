@@ -12,6 +12,7 @@ import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerCon
 import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
+import type { ReplaceWho } from "./life-draw-replace.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { blockRestriction, cantAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, defenderBlocksAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
@@ -24,6 +25,7 @@ import {
   type CastRecord,
   type EffectDuration,
   type GameState,
+  type DrawShield,
   type PlayerId,
   type PendingAdvance,
   type PlayerState,
@@ -3801,6 +3803,22 @@ export function changeLife(g: GameState, playerId: PlayerId, delta: number): num
     log(g, null, `${g.players[playerId]!.name} ne peut pas gagner de points de vie.`);
     return 0;
   }
+  // 614.1a / 616 : gain de vie remplacé (Rhox Faithmender, Tainted Remedy, Sulfuric Vortex, Lich…).
+  if (delta > 0) {
+    const rep = lifeGainReplacement(g, playerId, delta);
+    if (rep.result !== "gain") {
+      const p = g.players[playerId]!;
+      if (rep.result === "lose") {
+        log(g, null, `${rep.via} : ${p.name} perd des PV au lieu d'en gagner.`);
+        changeLife(g, playerId, -rep.amount);
+      } else if (rep.result === "draw") {
+        log(g, null, `${rep.via} : ${p.name} pioche au lieu de gagner des PV.`);
+        drawCards(g, p, rep.amount);
+      } else log(g, null, `${rep.via} : ${p.name} ne gagne aucun PV.`);
+      return 0;
+    }
+    delta = rep.amount;
+  }
   // Bloodletter of Aclazotz : la perte est doublée (remplacement).
   if (delta < 0) delta *= lifeLossMultiplier(g, playerId);
   const sharers = lifeSharers(g, playerId);
@@ -3812,6 +3830,44 @@ export function changeLife(g: GameState, playerId: PlayerId, delta: number): num
   const verb = sharers.length > 1 ? (delta > 0 ? "gagnent" : "perdent") : delta > 0 ? "gagne" : "perd";
   log(g, null, `${names(sharers)} ${verb} ${Math.abs(delta)} PV (${sharers[0]!.life}).`);
   return delta;
+}
+
+/** Le joueur `playerId` est-il concerné par un remplacement « you / an opponent / a player » contrôlé par `controllerId` ? */
+function replaceWhoMatches(g: GameState, who: ReplaceWho, controllerId: PlayerId, playerId: PlayerId): boolean {
+  if (who === "you") return controllerId === playerId;
+  if (who === "opponent") return controllerId !== playerId && !areTeammates(g, controllerId, playerId);
+  return true;
+}
+
+type LifeGainEvent = { result: "gain" | "none" | "lose" | "draw"; amount: number; via?: string };
+
+/** 614.1a / 616.1 : ce que devient un gain de vie de `amount` PV ; le joueur concerné choisit l'ordre (plus 1 puis double, ou l'inverse). */
+function lifeGainReplacement(g: GameState, playerId: PlayerId, amount: number): LifeGainEvent {
+  const effects: Replacement<LifeGainEvent>[] = [];
+  for (const p of Object.values(g.players)) {
+    if (p.hasConceded) continue;
+    for (const id of p.zones.battlefield) {
+      const source = g.cards[id]!;
+      staticsOf(g, source).forEach((s, i) => {
+        if (s.kind !== "lifeGainReplace" || !replaceWhoMatches(g, s.rep.who, p.id, playerId) || (s.when && !staticConditionHolds(g, s.when, source))) return;
+        const op = s.rep.op;
+        const via = cardName(g, source);
+        const label =
+          op.kind === "plus" ? `${via} : ${op.n} PV de plus` : op.kind === "times" ? `${via} : ${op.n === 2 ? "le double" : "le triple"} de PV` : op.kind === "none" ? `${via} : aucun PV` : op.kind === "lose" ? `${via} : perte de PV à la place` : `${via} : pioche à la place`;
+        effects.push({
+          id: `lifeGainReplace:${id}:${i}`,
+          label,
+          applies: (e) => e.result === "gain",
+          apply: (e) =>
+            op.kind === "plus" ? { ...e, amount: e.amount + op.n } : op.kind === "times" ? { ...e, amount: e.amount * op.n } : { result: op.kind, amount: e.amount, via },
+        });
+      });
+    }
+  }
+  if (effects.length === 0) return { result: "gain", amount };
+  // Plus c'est petit, mieux c'est pour le joueur : gagner beaucoup, puis piocher, puis rien, puis perdre.
+  const score = (e: LifeGainEvent) => (e.result === "gain" ? -e.amount : e.result === "draw" ? -e.amount / 2 : e.result === "none" ? 0 : e.amount);
+  return resolveReplacements<LifeGainEvent>({ result: "gain", amount }, effects, { score, chooser: { playerId, what: `Gain de PV de ${g.players[playerId]!.name}` } }).event;
 }
 
 export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
@@ -8391,6 +8447,7 @@ function enterStep(g: GameState, step: TurnStep): void {
       delete g.damagePreventions;
       delete g.damageModifiers;
       delete g.graveyardReplaces;
+      delete g.drawShields;
       delete g.damageUnpreventableTurn;
       delete g.damageRedirects;
       // Fin des effets « jusqu'à la fin du tour » (514.2), contrôle compris (Dihada −11) : le contrôleur est recalculé.
@@ -8615,13 +8672,27 @@ export function setMonarch(g: GameState, playerId: PlayerId): void {
   }
 }
 
+/** Ce que devient une pioche : `replaced` = remplacée par `then` (614.11, exécuté avant de reprendre la suite des pioches, 614.11a). */
+type DrawEvent = {
+  result: "draw" | "win" | "skip" | "replaced";
+  thief?: PlayerId;
+  via?: string;
+  /** Sans l'identifiant ni le nom de la source : deux effets identiques (deux Thought Reflection) ne posent pas de question d'ordre inutile. */
+  then?: { draw?: number; loseLife?: number; counter?: { cardId: string; kind: string }; shield?: DrawShield };
+  /** L'effet qui a remplacé la pioche et le nom de sa source (rempli après la résolution). */
+  rid?: string;
+  sourceName?: string;
+};
+
 /**
- * Laboratory Maniac, Notion Thief : ce que devient une pioche (614, 616 ; chaque carte piochée est un événement, 121.2).
- * `stolen` : les Notion Thief déjà appliqués dans cette chaîne de pioches (une pioche volée n'est pas revolée par le même voleur).
+ * Laboratory Maniac, Notion Thief, Thought Reflection, Words of Worship : ce que devient une pioche (614, 616 ; chaque carte piochée est un événement, 121.2).
+ * `stolen` : les remplacements déjà appliqués dans cette chaîne de pioches (614.5 : une pioche née d'un remplacement n'est pas remplacée à nouveau par le même effet).
  */
-function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>): { result: "draw" | "win" | "skip"; thief?: PlayerId; via?: string } {
-  const effects: Replacement<{ result: "draw" | "win" | "skip"; thief?: PlayerId; via?: string }>[] = [];
+function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>): DrawEvent {
+  const effects: Replacement<DrawEvent>[] = [];
   const firstInDrawStep = g.turn.step === "draw" && g.turn.activePlayerId === player.id && !(player.drawStepDraws?.turn === g.turn.number && player.drawStepDraws.count > 0);
+  const usedThisTurn = player.drawReplacedOnce?.turn === g.turn.number ? player.drawReplacedOnce.ids : [];
+  const sourceNames = new Map<string, string>();
   for (const p of Object.values(g.players)) {
     if (p.hasConceded) continue;
     for (const id of p.zones.battlefield) {
@@ -8634,12 +8705,69 @@ function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>)
         if (s.kind === "stealDraws" && p.id !== player.id && !areTeammates(g, p.id, player.id) && !firstInDrawStep && !stolen.has(rid)) {
           effects.push({ id: rid, label: `${cardName(g, source)} : ${p.name} pioche à la place`, applies: (e) => e.result === "draw", apply: () => ({ result: "skip", thief: p.id, via: rid }) });
         }
+        if (s.kind === "drawReplace") {
+          const r = s.rep;
+          if (stolen.has(rid) || !replaceWhoMatches(g, r.who, p.id, player.id) || (r.exceptFirst && firstInDrawStep) || (r.firstEachTurn && usedThisTurn.includes(rid))) return;
+          if (r.libraryEmpty && player.zones.library.length > 0) return;
+          if (s.when && !staticConditionHolds(g, s.when, source)) return;
+          const name = cardName(g, source);
+          sourceNames.set(rid, name);
+          const label = r.draw ? `${name} : piocher ${r.draw} cartes à la place` : r.skip ? `${name} : ne pas piocher` : `${name} : marqueur ${r.counter} à la place`;
+          // Remplacement facultatif (« you may … instead ») : le joueur concerné décide de l'appliquer ou non.
+          if (r.may && askReplacementChoice(player.id, `${name} : ${label.slice(name.length + 3)} ?`, [{ id: "yes", label: "Oui" }, { id: "no", label: "Non" }], r.skip && player.zones.library.length === 0 ? "yes" : "no") !== "yes") return;
+          effects.push({
+            id: rid,
+            label,
+            applies: (e) => e.result === "draw",
+            apply: () =>
+              r.skip && !r.counter && !r.draw
+                ? { result: "skip", via: name }
+                : { result: "replaced", then: { ...(r.draw ? { draw: r.draw } : {}), ...(r.loseLife ? { loseLife: r.loseLife } : {}), ...(r.counter ? { counter: { cardId: id, kind: r.counter } } : {}) } },
+            ...(r.firstEachTurn ? { commit: () => void (player.drawReplacedOnce = { turn: g.turn.number, ids: [...usedThisTurn, rid] }) } : {}),
+          });
+        }
       });
     }
   }
+  // « The next time you would draw a card this turn, … instead » (Words of Worship, Words of Wilding) : consommé par la pioche qu'il remplace.
+  for (const shield of g.drawShields ?? []) {
+    if (shield.playerId !== player.id) continue;
+    const rid = `drawShield:${shield.id}`;
+    sourceNames.set(rid, shield.sourceName);
+    effects.push({
+      id: rid,
+      label: `${shield.sourceName} : ${shield.label}`,
+      applies: (e) => e.result === "draw",
+      apply: () => ({ result: "replaced", then: { shield } }),
+      commit: () => void g.drawShields?.splice(g.drawShields.indexOf(shield), 1),
+    });
+  }
   if (effects.length === 0) return { result: "draw" };
-  const rank = { win: -1, draw: 0, skip: 1 };
-  return resolveReplacements<{ result: "draw" | "win" | "skip"; thief?: PlayerId; via?: string }>({ result: "draw" }, effects, { score: (e) => rank[e.result], chooser: { playerId: player.id, what: `Pioche de ${player.name}` } }).event;
+  const rank = { win: -2, replaced: -1, draw: 0, skip: 1 };
+  const out = resolveReplacements<DrawEvent>({ result: "draw" }, effects, { score: (e) => rank[e.result], chooser: { playerId: player.id, what: `Pioche de ${player.name}` } });
+  const rid = out.applied.at(-1);
+  return out.event.result === "replaced" && rid ? { ...out.event, rid, sourceName: sourceNames.get(rid) ?? "" } : out.event;
+}
+
+/** 614.11a : le remplacement d'une pioche est exécuté entièrement avant de reprendre la suite des pioches. */
+function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, stolen: Set<string>): void {
+  const then = { ...rep.then!, rid: rep.rid!, sourceName: rep.sourceName! };
+  if (then.shield) {
+    log(g, null, `${then.sourceName} : ${player.name} ne pioche pas, ${then.shield.label} à la place.`);
+    const base = g.cards[then.shield.source.instanceId] ?? then.shield.source;
+    applySpellEffects(g, { ...base, controllerId: then.shield.controllerId }, then.shield.effects, [], []);
+    return;
+  }
+  if (then.draw) {
+    log(g, null, `${then.sourceName} : ${player.name} pioche ${plural(then.draw, "carte")} à la place.`);
+    drawCards(g, player, then.draw, new Set([...stolen, then.rid]));
+  }
+  if (then.loseLife) changeLife(g, player.id, -then.loseLife);
+  if (then.counter) {
+    const c = g.cards[then.counter.cardId];
+    log(g, null, `${then.sourceName} : ${player.name} ne pioche pas.`);
+    if (c && c.zone === "battlefield") addCounters(g, c, then.counter.kind, 1);
+  }
 }
 
 export function drawCards(g: GameState, player: PlayerState, count: number, stolen: Set<string> = new Set()): void {
@@ -8655,6 +8783,14 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
       log(g, null, `${player.name} gagne la partie grâce à ${rep.via} !`);
       leaveGame(g, losers);
       break;
+    }
+    if (rep.result === "replaced") {
+      runDrawReplacement(g, player, rep, stolen);
+      continue;
+    }
+    if (rep.result === "skip" && !rep.thief) {
+      log(g, null, `${rep.via} : ${player.name} passe une pioche.`);
+      continue;
     }
     if (rep.result === "skip" && rep.thief) {
       log(g, null, `${player.name} ne pioche pas : ${g.players[rep.thief]!.name} pioche à sa place.`);

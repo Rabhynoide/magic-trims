@@ -493,6 +493,8 @@ type EffectBase =
   | { type: "castGraveyardFree"; target: number; exileInstead?: boolean }
   /** 614.1a jusqu'à la fin du tour : « If a creature an opponent controls would die this turn, exile it instead » (Malicious Eclipse, Malicious Malfunction). */
   | { type: "graveyardReplaceTurn"; rep: GraveyardReplace }
+  /** 614.11 « The next time you would draw a card this turn, X instead » (Words of Worship) : `effects` à la place de la prochaine pioche du lanceur ce tour. */
+  | { type: "drawShield"; effects: Effect[]; label: string }
   /**
    * Kethis : « Until end of turn, each legendary card in your graveyard gains "You may play this card from your graveyard." »
    * Les cartes du filtre présentes au cimetière à la résolution peuvent être jouées (`lands`) ou lancées depuis le cimetière ce tour-ci.

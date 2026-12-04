@@ -88,6 +88,16 @@ function payPer(text: string, each: number): { amount: Amount; each: number } | 
   return amount === null ? null : { amount, each };
 }
 
+/** Effets qu'une pioche remplacée peut exécuter sur-le-champ : ni cible ni choix du joueur. */
+const DRAW_SHIELD_SAFE = new Set<string>(["life", "token"]);
+
+/** Texte du journal (en français) pour ce qui remplace la pioche. */
+function drawShieldLabel(effects: Effect[]): string {
+  return effects
+    .map((e) => (e.type === "life" && typeof e.amount === "number" ? (e.amount >= 0 ? `gagner ${e.amount} PV` : `perdre ${-e.amount} PV`) : e.type === "token" ? (e.count === 1 ? "créer un jeton" : "créer des jetons") : "un autre effet"))
+    .join(", puis ");
+}
+
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
   const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
@@ -1225,6 +1235,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const dm = /^if /i.test(s) ? parseDamageModify(s) : null;
       if (dm?.turn && !dm.mod.source.self && !dm.mod.source.attached && !dm.mod.to?.card?.self && !dm.mod.to?.card?.attached && dm.mod.to?.player !== "enchanted") {
         result.effects.push({ type: "damageModifyTurn", mod: dm.mod });
+        continue;
+      }
+    }
+    // 614.11 « The next time you would draw a card this turn, you gain 5 life / create a 2/2 green Bear creature token instead » (Words of
+    // Worship, Words of Wilding) : seulement des effets sans cible ni choix (exécutés pendant la pioche, 614.11a).
+    if ((m = /^the next time you would draw a card this turn, (?:instead (.+)|(.+) instead)$/i.exec(s))) {
+      const inner = parseSpellEffects(`${m[1] ?? m[2]}.`, cardName);
+      if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0 && inner.effects.every((e) => DRAW_SHIELD_SAFE.has(e.type))) {
+        result.effects.push({ type: "drawShield", effects: inner.effects, label: drawShieldLabel(inner.effects) });
         continue;
       }
     }

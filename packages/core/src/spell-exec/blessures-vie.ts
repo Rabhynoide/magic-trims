@@ -17,6 +17,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${sourceName} : jusqu'à la fin du tour, ${damageOpLabel(effect.mod.op)}.`);
       break;
     }
+    case "drawShield": {
+      // 614.11 : la prochaine pioche du lanceur ce tour est remplacée (appliqué par `drawReplacement`, effacé au nettoyage).
+      const shields = (g.drawShields ??= []);
+      const base = ability?.sourceId ? g.cards[ability.sourceId] : undefined;
+      shields.push({ id: (g.drawShieldSeq = (g.drawShieldSeq ?? 0) + 1), playerId: caster.id, controllerId: caster.id, sourceName, label: effect.label, source: structuredClone(base ?? source), effects: effect.effects });
+      log(g, null, `${sourceName} : la prochaine fois que ${caster.name} piocherait une carte ce tour, ${effect.label}.`);
+      break;
+    }
     case "preventDamage": {
       // 615 : une prévention jusqu'à la fin du tour, appliquée par `modifyDamage`.
       const selfId = ability?.sourceId ?? source.instanceId;

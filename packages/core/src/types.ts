@@ -607,6 +607,8 @@ export interface PlayerState {
   drawsThisTurn?: { turn: number; count: number };
   /** Cartes piochées pendant l'étape de pioche de ce tour (Orcish Bowmasters). */
   drawStepDraws?: { turn: number; count: number };
+  /** Reed Richards : remplacements « the first time you would draw a card each turn » déjà appliqués ce tour (identifiants). */
+  drawReplacedOnce?: { turn: number; ids: string[] };
   /** Les cartes piochées ce tour, dans l'ordre (Sylvan Library : « cards in your hand drawn this turn »). */
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
   /** Surveillances faites ce tour (Whispering Snitch : « for the first time each turn »). */
@@ -840,6 +842,9 @@ export interface GameState {
   damageModifiers?: { controllerId: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify }[];
   /** 614.1a remplacements de mise au cimetière jusqu'à la fin du tour (Malicious Eclipse), appliqués par `moveCardTo`, effacés au nettoyage. */
   graveyardReplaces?: { controllerId: PlayerId; sourceName: string; rep: GraveyardReplace }[];
+  /** 614.11 « The next time you would draw a card this turn, … instead » (Words of Worship), consommés par `drawReplacement`, effacés au nettoyage. */
+  drawShields?: DrawShield[];
+  drawShieldSeq?: number;
   /** Préventions de blessures actives jusqu'à la fin du tour (615). */
   damagePreventions?: DamagePrevention[];
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain), effacé au nettoyage. */
@@ -950,4 +955,16 @@ export interface GameState {
   /** État du générateur aléatoire (mélanges), pour des parties rejouables. */
   rngState: number;
   log: LogEntry[];
+}
+
+/** Un remplacement de la prochaine pioche de ce tour (Words of Worship) : `effects` exécutés à la place, par `source` (copie de l'objet qui l'a créé). */
+export interface DrawShield {
+  id: number;
+  playerId: PlayerId;
+  controllerId: PlayerId;
+  sourceName: string;
+  /** Texte du journal (« gagner 5 PV »). */
+  label: string;
+  source: CardInstance;
+  effects: Effect[];
 }
