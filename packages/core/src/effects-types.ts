@@ -403,6 +403,13 @@ export type Effect = EffectBase & {
 
 type EffectBase =
   | { type: "draw"; who: Who; count: Amount }
+  /** Arcane Denial : « may draw up to two cards » : chaque joueur choisit combien piocher, de 0 à `max`. */
+  | { type: "drawUpTo"; who: Who; max: number }
+  /**
+   * Arcane Denial : « Its controller may draw up to two cards at the beginning of the next turn's upkeep » : capacité retardée (603.7)
+   * qui se déclenche à l'entretien du tour suivant ; `body` est lu comme une capacité déclenchée, « that player » = le joueur `who`.
+   */
+  | { type: "delayedNextUpkeep"; who: Who; body: string }
   | { type: "destroy"; target: number }
   /** `countersOnSelf` : Bane of Progress, un marqueur +1/+1 sur la source par permanent détruit. */
   | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean }
@@ -744,7 +751,7 @@ type EffectBase =
    * `treasurePerRest` : un Trésor par carte mise au cimetière ainsi.
    */
   /** Flow State : « If there is an instant card and a sorcery card in your graveyard, instead put two of them into your hand » (`takeIf` : types présents au cimetière, nombre de cartes prises alors). */
-  | { type: "digTop"; count: number; take: number | "any"; legendary?: boolean; reveal: boolean; rest: "bottom" | "graveyard"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean; treasurePerRest?: boolean; takeIf?: { types: string[]; take: number } }
+  | { type: "digTop"; count: number; take: number | "any"; legendary?: boolean; reveal: boolean; /** `top` : Diabolic Vision, « the rest on top of your library in any order ». */ rest: "bottom" | "graveyard" | "top"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean; treasurePerRest?: boolean; takeIf?: { types: string[]; take: number } }
   /** Expressive Iteration : regarder les N cartes du dessus ; une en main, une dessous, le reste exilé (suivi de `playExiledThisTurn`). */
   | { type: "lookSplit"; count: number }
   /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
@@ -928,6 +935,11 @@ type EffectBase =
   /** New Blood : « change the text of that creature by replacing all instances of one creature type with Vampire » (612.2), le type est choisi à la résolution. */
   | { type: "replaceCreatureType"; target: number; to: string }
   /** « Exchange control of target land you control and target land an opponent controls. » */
+  /**
+   * Aminatou, the Fateshifter −6 : le contrôleur choisit gauche ou droite ; chaque joueur prend le contrôle des permanents `filter`
+   * du joueur suivant dans ce sens (`exceptSelf` : sauf la source). Gauche = sens du tour.
+   */
+  | { type: "rotateControl"; filter: PermanentFilter; exceptSelf?: boolean }
   | { type: "exchangeControl"; a: number; b: number; relation?: ExchangeRelation }
   /**
    * « Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. »
@@ -938,6 +950,10 @@ type EffectBase =
   | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */
   | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" }
+  /** Sensei's Divining Top : « put this artifact on top of its owner's library » (le permanent source de la capacité). */
+  | { type: "selfToLibrary"; position: "top" | "bottom" }
+  /** Terminus : « Put all creatures on the bottom of their owners' libraries » (chaque propriétaire range ses cartes, 401.4). */
+  | { type: "allToLibrary"; filter: PermanentFilter; position: "top" | "bottom" }
   /** Ashling : « create a token that's a copy of it » (la carte sacrifiée), avec la célérité et un sacrifice à la fin du tour. */
   /** Ratadrabik : `except` (« except it's not legendary and it's a 2/2 black Zombie… »). */
   | { type: "copyEventCard"; haste?: boolean; endStepUnless?: string; sacrificeAtEnd?: boolean; except?: CopyExcept }
@@ -963,7 +979,8 @@ type EffectBase =
   | { type: "drawIfNeither"; a: number; b: number; count: number }
   /** « If you have 40 or more life, you win the game. » */
   | { type: "winIf"; life?: number; handExactly?: number }
-  | { type: "loseGame" }
+  /** `who` : « that player loses the game » (Summon: Primal Odin : le joueur blessé) ; sinon le contrôleur. */
+  | { type: "loseGame"; who?: Who }
   /** « target opponent loses the game » (Mirrodin Besieged). */
   | { type: "targetLoses"; target: number }
   /** « You lose life equal to that permanent's mana value. » (valeur de mana de la cible n° `target`) */
@@ -1026,7 +1043,7 @@ type EffectBase =
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Human Torch : « until end of turn, whenever he deals combat damage to an opponent, … » : la capacité est donnée à la source jusqu'à la fin du tour. */
-  | { type: "grantTriggerSelf"; text: string }
+  | { type: "grantTriggerSelf"; text: string; /** Summon: Primal Odin : « This creature gains "Whenever …" » sans durée (pour toujours, 611.2a). */ forever?: boolean }
   /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */
   | { type: "manaBonus"; subtype: string; mana: string }
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */

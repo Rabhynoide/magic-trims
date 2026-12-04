@@ -202,6 +202,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     filter.owner = "you";
     filter.controller = "notYou";
   }
+  // Aminatou, the Fateshifter : « another target permanent you own » (qu'on le contrôle ou non).
+  if (/ you own$/.test(t)) {
+    t = t.replace(/ you own$/, "");
+    filter.owner = "you";
+  }
   if (/ defending player controls$/.test(t)) {
     t = t.replace(/ defending player controls$/, "");
     filter.controller = "notYou";
@@ -448,6 +453,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";
   if (f.controller === "notYou") label += f.defendingPlayer ? " du joueur attaqué" : " d'un adversaire";
+  if (f.owner === "you" && !f.controller) label += " que tu possèdes";
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
   if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;

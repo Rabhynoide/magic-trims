@@ -491,6 +491,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "winIf", handExactly: n }];
   }
   if (/^you lose the game$/i.test(s)) return [{ type: "loseGame" }];
+  if (/^that player loses the game$/i.test(s)) return [{ type: "loseGame", who: "event" }];
   const lose = /^(?:then )?if there are (\w+) or more (artifact|creature|land|instant|sorcery|enchantment) cards in your graveyard, target (opponent|player) loses the game$/i.exec(s);
   const loseN = lose ? (lose[1]!.toLowerCase() === "fifteen" ? 15 : NUMBER_WORDS[lose[1]!.toLowerCase()]) : undefined;
   if (lose && loseN) {

@@ -497,7 +497,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "loseGame": {
-      const losers = g.settings.sharedTeamLife ? lifeSharers(g, caster.id) : [caster];
+      const who = effect.who ? whoOf(effect.who)[0] : caster;
+      if (!who) break;
+      const losers = g.settings.sharedTeamLife ? lifeSharers(g, who.id) : [who];
       for (const p of losers) p.lostReason = sourceName;
       log(g, null, `${names(losers)} perd la partie (${sourceName}).`);
       leaveGame(g, losers);

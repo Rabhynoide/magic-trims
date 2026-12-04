@@ -2,7 +2,7 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
-import { addCounters, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { addCounters, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
@@ -283,6 +283,20 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         log(g, null, `${name} retourne dans la main de son propriétaire.`);
       }
       break;
+    case "allToLibrary": {
+      // 401.4 : chaque propriétaire range les cartes qui vont dans sa bibliothèque ; l'ordre choisi va de la plus haute à la plus basse.
+      const doomed = allMatching(effect.filter);
+      for (const pid of g.turnOrder) {
+        const mine = doomed.filter((c) => c.ownerId === pid).map((c) => c.instanceId);
+        if (mine.length === 0) continue;
+        const where = effect.position === "top" ? "au-dessus" : "au-dessous";
+        const ordered = askOrderByChoice(g, pid, mine, `Cartes mises ${where} de ta bibliothèque`);
+        const names = ordered.map((id) => cardName(g, g.cards[id]!));
+        for (const id of effect.position === "top" ? [...ordered].reverse() : ordered) moveCardTo(g, id, "library", effect.position);
+        log(g, null, `${names.join(", ")} ${mine.length > 1 ? "sont mis" : "est mis"} ${where} de la bibliothèque de ${g.players[pid]!.name}.`);
+      }
+      break;
+    }
     case "exileAll":
       for (const c of allMatching(effect.filter)) {
         const name = cardName(g, c);

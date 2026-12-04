@@ -256,6 +256,24 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       });
       break;
     }
+    case "delayedNextUpkeep": {
+      // 603.7 : capacité retardée, à l'entretien du tour suivant (celui du joueur qui jouera ensuite) ; « that player » = le joueur `who`.
+      const who = whoOf(effect.who)[0];
+      if (!who) break;
+      const live = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
+      const at = live.indexOf(g.turn.activePlayerId);
+      const next = live[(at + 1) % live.length] ?? g.turn.activePlayerId;
+      (g.delayedTriggers ??= []).push({
+        text: `At the beginning of your upkeep, ${effect.body}.`,
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: ability?.sourceId ?? source.instanceId,
+        step: "upkeep",
+        playerId: next,
+        eventPlayerId: who.id,
+      });
+      break;
+    }
     case "delayedCastExiled": {
       const t = targets[effect.target];
       const c = t?.kind === "card" && legal[effect.target] ? g.cards[t.id] : undefined;

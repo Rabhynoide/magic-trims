@@ -3059,6 +3059,8 @@ function flushTriggers(g: GameState): boolean {
     batch?: CardInstanceId[];
     /** Capacité retardée (603.7) : la carte dont elle parle. */
     delayedCardId?: CardInstanceId;
+    /** « that player » d'une capacité retardée (Arcane Denial). */
+    delayedPlayerId?: PlayerId;
     delayedZone?: Zone;
     /** Blessures simultanées regroupées (603.2c) : la clé du regroupement. */
     damageKey?: string;
@@ -3288,7 +3290,7 @@ function flushTriggers(g: GameState): boolean {
       if (!d.repeat || !src || src.zone !== "exile") fired.add(i);
       if (!src || !trigger) return;
       const event = events.find((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)!;
-      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event, trigger, grantedText: d.text, delayedCardId: d.cardId, ...(d.cardIds ? { batch: [...d.cardIds] } : {}), ...(d.zone ? { delayedZone: d.zone } : {}) });
+      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event, trigger, grantedText: d.text, delayedCardId: d.cardId, ...(d.cardIds ? { batch: [...d.cardIds] } : {}), ...(d.zone ? { delayedZone: d.zone } : {}), ...(d.eventPlayerId ? { delayedPlayerId: d.eventPlayerId } : {}) });
     });
     g.delayedTriggers = g.delayedTriggers.filter((_, i) => !fired.has(i));
     if (g.delayedTriggers.length === 0) delete g.delayedTriggers;
@@ -3381,6 +3383,7 @@ function flushTriggers(g: GameState): boolean {
     // « that creature's controller » (Burning Sands, Genesis Chamber) : le contrôleur de la créature disparue ou arrivée est « le joueur de l'événement ».
     if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\bthat (?:creature|permanent|artifact|land|planeswalker)'s controller\b|\bthat player\b/i.test(trigger.text)) instance.ability.eventPlayerId = ev.controllerId;
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
+    if (p.delayedPlayerId) instance.ability.eventPlayerId = p.delayedPlayerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.amount;
     // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).
     if (ev.type === "damageDealt") instance.ability.eventCardId = trigger.condition.on === "dealsDamage" && trigger.condition.to === "creature" && ev.targetId ? ev.targetId : ev.cardId;
@@ -4396,12 +4399,13 @@ export function inChosenOrder(source: CardInstance, key: number, ids: CardInstan
   return [...chosen, ...ids.filter((id) => !chosen.includes(id))];
 }
 
+const TOP_ORDER_LABEL = "Range les cartes qui retournent sur ta bibliothèque : de celle du dessus (à gauche) à la plus basse (à droite)";
 const BOTTOM_ORDER_LABEL = "Range les cartes qui vont au-dessous de ta bibliothèque : de la plus haute (à gauche) à celle tout en dessous (à droite)";
 
 /** 401.4 : les cartes du dessus regardées qui restent et vont au-dessous « in any order » (pas « in a random order »), une fois les prises connues. */
 function bottomRest(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): CardInstanceId[] | null {
   const chosen = card.choices?.[index] ?? [];
-  if ((effect.type === "digTop" || effect.type === "digPicks") && effect.rest === "bottom" && !effect.randomOrder) {
+  if ((effect.type === "digTop" || effect.type === "digPicks") && effect.rest !== "graveyard" && !effect.randomOrder) {
     return controller.zones.library.slice(0, effect.count).filter((id) => !chosen.includes(id));
   }
   if (effect.type === "lookTopKeepOne") {
@@ -4429,7 +4433,8 @@ export function graveyardBottomRun(g: GameState, effects: Effect[], start: numbe
 
 function askBottomOrder(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): boolean {
   const rest = bottomRest(g, card, effect, index, controller);
-  return !!rest && askOrder(card, orderKey(index), rest, BOTTOM_ORDER_LABEL);
+  const label = effect.type === "digTop" && effect.rest === "top" ? TOP_ORDER_LABEL : BOTTOM_ORDER_LABEL;
+  return !!rest && askOrder(card, orderKey(index), rest, label);
 }
 
 /** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
@@ -4477,8 +4482,13 @@ function digTake(g: GameState, player: PlayerState, effect: Extract<Effect, { ty
 const digSeenKey = (index: number) => -(3000 + index);
 
 /** Le texte de la fenêtre qui montre les cartes regardées quand aucune ne peut être prise. */
-function viewLabel(_what: string, rest: "bottom" | "graveyard"): string {
-  return `Aucune carte à prendre parmi celles-ci (le reste va ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
+function viewLabel(_what: string, rest: "bottom" | "graveyard" | "top"): string {
+  return `Aucune carte à prendre parmi celles-ci (le reste va ${restWhere(rest)})`;
+}
+
+/** Où va le reste des cartes regardées, pour les fenêtres de choix. */
+function restWhere(rest: "bottom" | "graveyard" | "top"): string {
+  return rest === "bottom" ? "au-dessous de ta bibliothèque" : rest === "top" ? "sur ta bibliothèque, dans l'ordre de ton choix" : "au cimetière";
 }
 
 const TYPE_FR: Record<string, string> = {
@@ -5432,7 +5442,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       const what = effect.legendary ? "carte(s) légendaire(s)" : plural(max, "carte");
-      const rest = effect.rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière";
+      const rest = restWhere(effect.rest);
       card.cardChoice = { index, options, min, max, shown: looked, label: take === "any" ? `Choisis les ${what} à mettre dans ta main (le reste va ${rest})` : `Choisis ${what} à mettre dans ta main (le reste va ${rest})` };
       return true;
     }
@@ -5762,8 +5772,8 @@ export function loseKeywordsUntil(g: GameState, card: CardInstance, keywords: st
 }
 
 /** Donne une capacité déclenchée (texte « At the beginning of … ») jusqu'à la fin du tour (couche 6, 613.1f). */
-export function grantAbilityText(g: GameState, card: CardInstance, text: string): void {
-  addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
+export function grantAbilityText(g: GameState, card: CardInstance, text: string, duration: EffectDuration = { type: "endOfTurn" }): void {
+  addContinuousEffect(g, { layer: 6, duration, affected: [card.instanceId], mod: { kind: "ability", text } });
 }
 
 /**
@@ -9202,7 +9212,7 @@ function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>)
  * 401.4 hors de la pile (pendant un remplacement) : le joueur range des cartes une place après l'autre, de la plus haute à la plus basse.
  * Des cartes toutes du même nom n'appellent pas de question.
  */
-function askOrderByChoice(g: GameState, playerId: PlayerId, ids: CardInstanceId[], what: string): CardInstanceId[] {
+export function askOrderByChoice(g: GameState, playerId: PlayerId, ids: CardInstanceId[], what: string): CardInstanceId[] {
   const left = [...ids];
   const out: CardInstanceId[] = [];
   while (left.length > 1 && new Set(left.map((id) => cardName(g, g.cards[id]!))).size > 1) {

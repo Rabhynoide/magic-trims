@@ -997,6 +997,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Aminatou, the Fateshifter −6 : « Choose left or right. Each player gains control of all nonland permanents other than ~ controlled by the next player in the chosen direction. »
+    if (/^choose left or right$/i.test(s)) {
+      const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, "");
+      const rot = /^each player gains control of all (.+?)( other than ~)? controlled by the next player in the chosen direction$/i.exec(next);
+      const filter = rot ? parsePermanentFilter(rot[1]!) : null;
+      if (rot && filter) {
+        result.effects.push({ type: "rotateControl", filter, ...(rot[2] ? { exceptSelf: true } : {}) });
+        followUps.push(new RegExp(`^${escapeRe(next)}$`, "i"));
+        continue;
+      }
+    }
     // Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times. »
     if (
       /^reveal the top card of your library and put that card into your hand$/i.test(s) &&
@@ -1105,6 +1116,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (/^if you search your library this way, shuffle$/i.test(s) && result.effects.at(-1)?.type === "search") {
       result.effects.push({ type: "shuffle", ifLibrarySearched: true });
+      continue;
+    }
+    // Sensei's Divining Top : « Draw a card, then put this artifact on top of its owner's library. » (le permanent source de la capacité).
+    if ((m = /^put ~ on (top|the bottom) of its owner's library$/i.exec(s))) {
+      result.effects.push({ type: "selfToLibrary", position: /top/i.test(m[1]!) ? "top" : "bottom" });
       continue;
     }
     // Green Sun's Zenith : « Shuffle ~ into its owner's library. »
@@ -1381,6 +1397,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Arcane Denial : « Its controller may draw up to two cards at the beginning of the next turn's upkeep. » / « You draw a card at the beginning of … ».
+    if ((m = /^(its controller|you) (.+) at the beginning of the next turn's upkeep$/i.exec(s)) && (/^you$/i.test(m[1]!) || result.targets.length > 0)) {
+      const you = /^you$/i.test(m[1]!);
+      // « may draw up to N » : « up to » laisse déjà le choix de 0 carte.
+      const body = `${you ? "you" : "that player"} ${m[2]!.replace(/^may draw up to /i, you ? "draw up to " : "draws up to ")}`;
+      const ability = parsePermanentAbilities(`At the beginning of your upkeep, ${body}.`, cardName);
+      if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
+        result.effects.push({ type: "delayedNextUpkeep", who: you ? "you" : { controllerOf: result.targets.length - 1 }, body });
+        continue;
+      }
+    }
     if (/^at the beginning of your next upkeep, you may cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "exileGraveyardCard") {
       result.effects.push({ type: "delayedCastExiled", target: (result.effects.at(-1) as Extract<Effect, { type: "exileGraveyardCard" }>).target });
       continue;
@@ -1432,6 +1459,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [], ...(m[1] ? { controller: "you" as const } : {}) } });
         result.effects.push({ type: "pumpTarget", target: t, power: mod[1] ? parseInt(mod[1], 10) : 0, toughness: mod[2] ? parseInt(mod[2], 10) : 0, keywords: kws });
         if (m[3]) result.effects.push({ type: "grantTrigger", target: t, text: `${m[3]}.` });
+        continue;
+      }
+    }
+    // Summon: Primal Odin : « This creature gains "Whenever this creature deals combat damage to a player, that player loses the game." » (sans durée).
+    if ((m = /^~ gains "((?:When(?:ever)?|At) .+?)\.?"\.?$/i.exec(sentence.trim()))) {
+      const granted = parsePermanentAbilities(`${m[1]!}.`, cardName);
+      if (granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
+        result.effects.push({ type: "grantTriggerSelf", text: `${m[1]!}.`, forever: true });
         continue;
       }
     }
@@ -2260,7 +2295,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "pumpTarget", target: t, power: m[3] ? parseInt(m[3], 10) : 0, toughness: m[4] ? parseInt(m[4], 10) : 0, keywords: [CANT_BE_BLOCKED], ...(pumpX ? { x: pumpX } : {}) });
     } else if ((m = new RegExp(`^you gain ${NUM} life and draw ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "life", who: "you", amount: amount(m[1]!) }, { type: "draw", who: "you", count: amount(m[2]!) });
-    } else if ((m = new RegExp(`^put ${NUM} cards from your hand on top of your library in any order$`, "i").exec(s))) {
+    } else if ((m = new RegExp(`^put ${NUM} cards? from your hand on top of your library(?: in any order)?$`, "i").exec(s))) {
       // « Draw three cards, then put two cards… » : la pioche se fait avant le choix.
       const prev = result.effects.at(-1);
       if (prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number") {
@@ -2447,7 +2482,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "takeMilled", types: cardTypeList(m[1]!) });
     } else if (
       (m = new RegExp(`^(look at|reveal) the top ${NUM} cards of your library$`, "i").exec(s)) &&
-      (dig = new RegExp(`^put (${NUM}|any number) of (them|those cards|legendary cards from among them) into your hand and (?:the rest|the other) (on the bottom of your library in (?:any|a random) order|into your graveyard)\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))
+      (dig = new RegExp(`^put (${NUM}|any number) of (them|those cards|legendary cards from among them) into your hand and (?:the rest|the other) (on the bottom of your library in (?:any|a random) order|on top of your library in any order|into your graveyard)\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))
     ) {
       // Stock Up, Dihada −3 : regarder les N cartes du dessus, en prendre quelques-unes, le reste dessous ou au cimetière.
       const count = amount(m[2]!);
@@ -2457,9 +2492,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       // (NUM a sa propre parenthèse : dig[2])
-      const rest = /graveyard/i.test(dig[4]!) ? "graveyard" : "bottom";
+      const rest = /graveyard/i.test(dig[4]!) ? "graveyard" : /^on top/i.test(dig[4]!) ? "top" : "bottom";
       result.effects.push({ type: "digTop", count, take, reveal: /^reveal/i.test(m[1]!), rest, ...(/legendary/i.test(dig[3]!) ? { legendary: true } : {}), ...(/random/i.test(dig[4]!) ? { randomOrder: true } : {}) });
-      followUps.push(/^put (?:.+) into your hand and (?:the rest|the other) (?:on the bottom of your library in (?:any|a random) order|into your graveyard)$/i);
+      followUps.push(/^put (?:.+) into your hand and (?:the rest|the other) (?:on the bottom of your library in (?:any|a random) order|on top of your library in any order|into your graveyard)$/i);
     } else if (
       (m = /^look at the top (three|\d+) cards of your library$/i.exec(s)) &&
       /^put one of them into your hand, put one of them on the bottom of your library, and exile one of them\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
@@ -2604,6 +2639,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: m[1]!.toLowerCase() === "destroy" ? "destroyAll" : "exileAll", filter });
+    } else if ((m = /^put (?:each|all) (.+?) on (?:the )?(top|bottom) of (?:its|their) owners?'s? librar(?:y|ies)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      // Terminus : « Put all creatures on the bottom of their owners' libraries. »
+      result.effects.push({ type: "allToLibrary", filter: parsePermanentFilter(m[1]!)!, position: m[2]!.toLowerCase() as "top" | "bottom" });
     } else if ((m = /^return (?:each|all) (.+?) to (?:its|their) owners?'s? hands?$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
       if (!filter) {

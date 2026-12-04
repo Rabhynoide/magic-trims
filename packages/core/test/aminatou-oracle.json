@@ -1,0 +1,225 @@
+[
+ {
+  "name": "Metamorphosis Fanatic",
+  "typeLine": "Creature — Human Cleric",
+  "oracleText": "Lifelink\nWhen this creature enters, return up to one target creature card from your graveyard to the battlefield with a lifelink counter on it.\nMiracle {1}{B} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)",
+  "manaCost": "{4}{B}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Summon: Primal Odin",
+  "typeLine": "Enchantment Creature — Saga Knight",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Gungnir — Destroy target creature an opponent controls.\nII — Zantetsuken — This creature gains \"Whenever this creature deals combat damage to a player, that player loses the game.\"\nIII — Hall of Sorrow — Draw two cards. Each player loses 2 life.",
+  "manaCost": "{4}{B}{B}",
+  "power": "5",
+  "toughness": "3"
+ },
+ {
+  "name": "One with the Multiverse",
+  "typeLine": "Enchantment",
+  "oracleText": "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library.\nOnce during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost.",
+  "manaCost": "{6}{U}{U}"
+ },
+ {
+  "name": "Sensei's Divining Top",
+  "typeLine": "Artifact",
+  "oracleText": "{1}: Look at the top three cards of your library, then put them back in any order.\n{T}: Draw a card, then put this artifact on top of its owner's library.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Imprisoned in the Moon",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature, land, or planeswalker\nEnchanted permanent is a colorless land with \"{T}: Add {C}\" and loses all other card types and abilities.",
+  "manaCost": "{2}{U}"
+ },
+ {
+  "name": "Hyena Umbra",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nEnchanted creature gets +1/+1 and has first strike.\nUmbra armor (If enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.)",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "The Master of Keys",
+  "typeLine": "Legendary Enchantment Creature — Horror",
+  "oracleText": "Flying\nWhen The Master of Keys enters, put X +1/+1 counters on it and mill twice X cards.\nEach enchantment card in your graveyard has escape. The escape cost is equal to the card's mana cost plus exile three other cards from your graveyard. (You may cast cards from your graveyard for their escape cost.)",
+  "manaCost": "{X}{W}{U}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Aminatou, the Fateshifter",
+  "typeLine": "Legendary Planeswalker — Aminatou",
+  "oracleText": "+1: Draw a card, then put a card from your hand on top of your library.\n−1: Exile another target permanent you own, then return it to the battlefield under your control.\n−6: Choose left or right. Each player gains control of all nonland permanents other than Aminatou controlled by the next player in the chosen direction.\nAminatou, the Fateshifter can be your commander.",
+  "manaCost": "{W}{U}{B}",
+  "loyalty": "3"
+ },
+ {
+  "name": "Extravagant Replication",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your upkeep, create a token that's a copy of another target nonland permanent you control.",
+  "manaCost": "{4}{U}{U}"
+ },
+ {
+  "name": "Terminus",
+  "typeLine": "Sorcery",
+  "oracleText": "Put all creatures on the bottom of their owners' libraries.\nMiracle {W} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)",
+  "manaCost": "{4}{W}{W}"
+ },
+ {
+  "name": "Inquisitive Glimmer",
+  "typeLine": "Enchantment Creature — Fox Glimmer",
+  "oracleText": "Enchantment spells you cast cost {1} less to cast.\nUnlock costs you pay cost {1} less.",
+  "manaCost": "{W}{U}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Demon of Fate's Design",
+  "typeLine": "Enchantment Creature — Demon",
+  "oracleText": "Flying, trample\nOnce during each of your turns, you may cast an enchantment spell by paying life equal to its mana value rather than paying its mana cost.\n{2}{B}, Sacrifice another enchantment: This creature gets +X/+0 until end of turn, where X is the sacrificed enchantment's mana value.",
+  "manaCost": "{4}{B}{B}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Soaring Lightbringer",
+  "typeLine": "Enchantment Creature — Bird Glimmer",
+  "oracleText": "Flying\nOther enchantment creatures you control have flying.\nWhenever you attack a player, create a 1/1 white Glimmer enchantment creature token that's tapped and attacking that player.",
+  "manaCost": "{4}{W}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Diabolic Vision",
+  "typeLine": "Sorcery",
+  "oracleText": "Look at the top five cards of your library. Put one of them into your hand and the rest on top of your library in any order.",
+  "manaCost": "{U}{B}"
+ },
+ {
+  "name": "Omniscience",
+  "typeLine": "Enchantment",
+  "oracleText": "You may cast spells from your hand without paying their mana costs.",
+  "manaCost": "{7}{U}{U}{U}"
+ },
+ {
+  "name": "Spirit-Sister's Call",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your end step, choose target permanent card in your graveyard. You may sacrifice a permanent that shares a card type with the chosen card. If you do, return the chosen card from your graveyard to the battlefield and it gains \"If this permanent would leave the battlefield, exile it instead of putting it anywhere else.\"",
+  "manaCost": "{3}{W}{B}"
+ },
+ {
+  "name": "Starfield of Nyx",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your upkeep, you may return target enchantment card from your graveyard to the battlefield.\nAs long as you control five or more enchantments, each other non-Aura enchantment you control is a creature in addition to its other types and has base power and base toughness each equal to its mana value.",
+  "manaCost": "{4}{W}"
+ },
+ {
+  "name": "Athreos, Shroud-Veiled",
+  "typeLine": "Legendary Enchantment Creature — God",
+  "oracleText": "Indestructible\nAs long as your devotion to white and black is less than seven, Athreos isn't a creature.\nAt the beginning of your end step, put a coin counter on another target creature.\nWhenever a creature with a coin counter on it dies or is put into exile, return that card to the battlefield under your control.",
+  "manaCost": "{4}{W}{B}",
+  "power": "4",
+  "toughness": "7"
+ },
+ {
+  "name": "Enduring Curiosity",
+  "typeLine": "Enchantment Creature — Cat Glimmer",
+  "oracleText": "Flash\nWhenever a creature you control deals combat damage to a player, draw a card.\nWhen Enduring Curiosity dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment. (It's not a creature.)",
+  "manaCost": "{2}{U}{U}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Fear of Sleep Paralysis",
+  "typeLine": "Enchantment Creature — Nightmare",
+  "oracleText": "Flying\nEerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it.\nStun counters can't be removed from permanents your opponents control. (They won't untap if they have stun counters.)",
+  "manaCost": "{5}{U}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Arcane Denial",
+  "typeLine": "Instant",
+  "oracleText": "Counter target spell. Its controller may draw up to two cards at the beginning of the next turn's upkeep.\nYou draw a card at the beginning of the next turn's upkeep.",
+  "manaCost": "{1}{U}"
+ },
+ {
+  "name": "Verge Rangers",
+  "typeLine": "Creature — Human Scout Ranger",
+  "oracleText": "First strike\nYou may look at the top card of your library any time.\nAs long as an opponent controls more lands than you, you may play lands from the top of your library. (You can play a land this way only if you have an available land play remaining.)",
+  "manaCost": "{2}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Ancient Cellarspawn",
+  "typeLine": "Enchantment Creature — Horror",
+  "oracleText": "Each spell you cast that's a Demon, Horror, or Nightmare costs {1} less to cast.\nWhenever you cast a spell, if the amount of mana spent to cast it was less than its mana value, target opponent loses life equal to the difference.",
+  "manaCost": "{1}{B}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Aminatou, Veil Piercer",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "At the beginning of your upkeep, surveil 2. (Look at the top two cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)\nEach enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. (You may cast a card for its miracle cost when you draw it if it's the first card you drew this turn.)",
+  "manaCost": "{1}{W}{U}{B}",
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Secret Arcade // Dusty Parlor",
+  "typeLine": "Enchantment — Room // Enchantment — Room",
+  "oracleText": "Nonland permanents you control and permanent spells you control are enchantments in addition to their other types.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\n//\nWhenever you cast an enchantment spell, put a number of +1/+1 counters equal to that spell's mana value on up to one target creature.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+  "manaCost": "{4}{W} // {2}{W}",
+  "faces": [
+   {
+    "name": "Secret Arcade",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "Nonland permanents you control and permanent spells you control are enchantments in addition to their other types.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"
+   },
+   {
+    "name": "Dusty Parlor",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "Whenever you cast an enchantment spell, put a number of +1/+1 counters equal to that spell's mana value on up to one target creature.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"
+   }
+  ]
+ },
+ {
+  "name": "Aminatou's Augury",
+  "typeLine": "Sorcery",
+  "oracleText": "Exile the top eight cards of your library. You may put a land card from among them onto the battlefield. Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost.",
+  "manaCost": "{6}{U}{U}"
+ },
+ {
+  "name": "Storm of Saruman",
+  "typeLine": "Enchantment",
+  "oracleText": "Ward {3}\nWhenever you cast your second spell each turn, copy it, except the copy isn't legendary. You may choose new targets for the copy. (A copy of a permanent spell becomes a token.)",
+  "manaCost": "{4}{U}{U}"
+ },
+ {
+  "name": "Zur, Eternal Schemer",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "Flying\nEnchantment creatures you control have deathtouch, lifelink, and hexproof.\n{1}{W}: Target non-Aura enchantment you control becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value.",
+  "manaCost": "{W}{U}{B}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Archetype of Finality",
+  "typeLine": "Enchantment Creature — Gorgon",
+  "oracleText": "Creatures you control have deathtouch.\nCreatures your opponents control lose deathtouch and can't have or gain deathtouch.",
+  "manaCost": "{4}{B}{B}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Summon: Bahamut",
+  "typeLine": "Enchantment Creature — Saga Dragon",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after IV.)\nI, II — Destroy up to one target nonland permanent.\nIII — Draw two cards.\nIV — Mega Flare — This creature deals damage equal to the total mana value of other permanents you control to each opponent.\nFlying",
+  "manaCost": "{9}",
+  "power": "9",
+  "toughness": "9"
+ }
+]

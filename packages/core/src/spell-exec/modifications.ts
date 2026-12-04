@@ -5,6 +5,7 @@ import { addContinuousEffect, addPtBoost, nextTimestamp } from "../layers.js";
 import { CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, tapCard, untap } from "../reducer.js";
 import { CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
+import { askReplacementChoice } from "../replacement.js";
 import type { EffectContext } from "./context.js";
 
 /** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */
@@ -64,8 +65,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "grantTriggerSelf": {
       const c = ability ? g.cards[ability.sourceId] : undefined;
       if (!c || c.zone !== "battlefield") break;
-      grantAbilityText(g, c, effect.text);
-      log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+      grantAbilityText(g, c, effect.text, effect.forever ? { type: "forever" } : undefined);
+      log(g, null, `${cardName(g, c)} gagne « ${effect.text} »${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
       break;
     }
     case "returnControlAll": {
@@ -411,6 +412,21 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const [ca, cb] = [a.controllerId, b.controllerId];
       giveControl(g, a, cb);
       giveControl(g, b, ca);
+      break;
+    }
+    case "rotateControl": {
+      // Aminatou −6 : le choix du sens se fait à la résolution (hors pile) ; gauche = sens du tour (joueur suivant), droite = joueur précédent.
+      const dir = askReplacementChoice(caster.id, `${sourceName} : choisis un sens`, [{ id: "left", label: "Gauche (sens du tour)" }, { id: "right", label: "Droite (sens inverse du tour)" }], "left");
+      const live = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
+      const step = dir === "left" ? 1 : live.length - 1;
+      const all = allMatching(effect.filter).filter((p) => !effect.exceptSelf || p.instanceId !== self?.instanceId);
+      // Les nouveaux contrôleurs sont fixés d'après la situation de départ, puis appliqués ensemble.
+      const moves = live.flatMap((pid, i) => {
+        const from = live[(i + step) % live.length]!;
+        return from === pid ? [] : all.filter((p) => p.controllerId === from).map((p) => ({ p, to: pid }));
+      });
+      for (const { p, to } of moves) giveControl(g, p, to);
+      log(g, null, `${caster.name} choisit ${dir === "left" ? "la gauche" : "la droite"} : chaque joueur prend le contrôle des permanents du joueur suivant dans ce sens (${moves.length} permanent(s)).`);
       break;
     }
     case "detain": {

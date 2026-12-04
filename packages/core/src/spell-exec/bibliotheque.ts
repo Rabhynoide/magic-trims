@@ -6,6 +6,7 @@ import { isLegalTarget } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
 import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
+import { askReplacementChoice } from "../replacement.js";
 import { hasCreatureType, searchHijacker } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -17,6 +18,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
   switch (effect.type) {
     case "draw":
       for (const { p, n } of whoOf(effect.who).map((p) => ({ p, n: amountOf(effect.count, p) }))) drawCards(g, p, n);
+      break;
+    case "drawUpTo":
+      // Arcane Denial : chaque joueur choisit combien de cartes piocher (de 0 à N), hors pile.
+      for (const p of whoOf(effect.who)) {
+        const options = Array.from({ length: effect.max + 1 }, (_, n) => ({ id: String(n), label: plural(n, "carte") }));
+        const n = Number(askReplacementChoice(p.id, `${sourceName} : combien de cartes piocher (jusqu'à ${effect.max}) ?`, options, String(effect.max)));
+        if (n > 0) drawCards(g, p, n);
+        else log(g, null, `${p.name} ne pioche pas (${sourceName}).`);
+      }
       break;
     case "graveyardToBottom":
       for (const p of whoOf(effect.who)) {
@@ -463,6 +473,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "selfToLibrary": {
+      const c = self;
+      if (!c || c.zone !== "battlefield") break;
+      const name = cardName(g, c);
+      const owner = g.players[c.ownerId]!;
+      moveCardTo(g, c.instanceId, "library", effect.position);
+      log(g, null, `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
+      break;
+    }
     case "permanentToLibrary": {
       const c = card(effect.target);
       if (!c) break;
@@ -529,10 +548,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       for (const id of chosen) moveCardTo(g, id, "hand", "top");
       if (effect.rest === "bottom") {
         for (const id of bottomOrder(g, source, effects.indexOf(effect), !!effect.randomOrder, rest)) moveCardTo(g, id, "library", "bottom");
+      } else if (effect.rest === "top") {
+        // Diabolic Vision : l'ordre choisi va du dessus vers le bas, donc on repose les cartes en partant de la plus basse.
+        for (const id of inChosenOrder(source, orderKey(effects.indexOf(effect)), rest).reverse()) moveCardTo(g, id, "library", "top");
       } else {
         for (const id of rest) moveCardTo(g, id, "graveyard", "top");
       }
-      const where = effect.rest === "bottom" ? "au-dessous de sa bibliothèque" : "au cimetière";
+      const where = effect.rest === "bottom" ? "au-dessous de sa bibliothèque" : effect.rest === "top" ? "sur sa bibliothèque" : "au cimetière";
       log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${chosen.length} et met le reste ${where}.`);
       if (effect.treasurePerRest) createNamedTokens(g, caster, "Treasure", rest.length, false);
       break;

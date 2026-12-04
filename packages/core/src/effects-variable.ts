@@ -2,7 +2,7 @@
 import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { counterKind, damageTarget, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
 import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
-import { parseCount } from "./statics.js";
+import { parseCount, parseXValue } from "./statics.js";
 import { PER_PLAYER, perPlayerCount } from "./effects-subject.js";
 
 /**
@@ -88,6 +88,11 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
   if ((m = /^the number of (.+)$/i.exec(t))) return countOf(m[1]!);
+  // Summon: Bahamut : « the total mana value of other permanents you control » (Metalwork Colossus pour les statiques).
+  if (/^the total mana value of /i.test(t)) {
+    const spec = parseXValue(t);
+    return spec ? { q: { count: spec } } : null;
+  }
   // Décomptes des statiques sans « the number of » : « your life total », « your devotion to black », « the amount of life you gained this turn ».
   if (/^(?:your life total|your devotion to |the amount of life you)/i.test(t)) {
     const spec = parseCount(t);
