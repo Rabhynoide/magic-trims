@@ -1947,7 +1947,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       });
       continue;
     }
-    const activated = parseActivatedLine(tilde, planeswalker);
+    // Un « : » entre guillemets (Imprisoned in the Moon : « … land with "{T}: Add {C}" … ») n'est pas le coût d'une capacité activée.
+    const activated = /^[^"]*:/.test(tilde) ? parseActivatedLine(tilde, planeswalker) : null;
     if (activated) {
       // Les capacités de mana « {T}: Add … » sans autre coût passent par « engager pour du mana ».
       // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
@@ -2005,6 +2006,8 @@ function grantedTextsRead(texts: string[], line: string, cardName: string): bool
   return texts.every((text) => {
     // Les capacités de mana « {T}: Add … » et les mots-clés gagnés ne passent pas par ici (autres lectures).
     if (/ward/i.test(text) && !/^(?:When|Whenever|At) /i.test(text) && !/:/.test(text)) return true;
+    // Imprisoned in the Moon : « "{T}: Add {C}" » (capacité de mana simple, lue par « engager pour du mana »).
+    if (/^\{T\}: Add [^.]+\.?$/.test(text) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
     const sub = parsePermanentAbilities(text, "~");
     if (sub.unknown.length > 0 || sub.statics.length > 0 || sub.triggers.length + sub.activated.length !== 1) return false;
     if (sub.triggers.some((t) => t.effects.unknown.length > 0)) return false;

@@ -582,6 +582,21 @@ describe("Coûts et attaques", () => {
     const bears = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.cardId === cid || g.cardData[g.cards[id]!.cardId]?.name === "Ours");
     expect(bears.length).toBe(2);
   });
+
+  it("Imprisoned in the Moon : le permanent enchanté est un terrain incolore qui ne fait que {C}", () => {
+    let g = toMain(newTestGame(2));
+    let b: string, aura: string;
+    [g, b] = put(g, "p2", fakeCard("Ours volant", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, oracleText: "Flying" }));
+    [g, aura] = put(g, "p1", real("Imprisoned in the Moon"));
+    g = act(g, "p1", { type: "attach", cardId: aura, targetId: b });
+    const ch = characteristics(g, g.cards[b]!);
+    expect(ch.types).toEqual(["Land"]);
+    expect(ch.colors).toEqual([]);
+    expect(hasKeyword(g, g.cards[b]!, "Flying")).toBe(false);
+    g.cards[b]!.summoningSick = false;
+    g = act(g, "p2", { type: "tapForMana", cardId: b });
+    expect(g.players.p2!.manaPool.C ?? 0).toBe(1);
+  });
 });
 
 describe("deck Aminatou : support", () => {
@@ -591,7 +606,7 @@ describe("deck Aminatou : support", () => {
     "Hyena Umbra", "The Master of Keys", "Metamorphosis Fanatic", "Omniscience", "One with the Multiverse", "Demon of Fate's Design", "Aminatou's Augury",
     "Verge Rangers", "Aminatou, Veil Piercer", "Summon: Bahamut",
     "Athreos, Shroud-Veiled", "Enduring Curiosity", "Zur, Eternal Schemer", "Starfield of Nyx", "Archetype of Finality",
-    "Ancient Cellarspawn", "Soaring Lightbringer", "Storm of Saruman", "Extravagant Replication",
+    "Ancient Cellarspawn", "Soaring Lightbringer", "Storm of Saruman", "Extravagant Replication", "Imprisoned in the Moon",
   ];
   it("les cartes traitées sont « full »", () => {
     for (const name of gerees) expect(cardSupport(real(name)), name).toMatchObject({ level: "full", unknown: [] });

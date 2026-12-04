@@ -7253,7 +7253,8 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
 
 /** Les capacités de mana que d'autres permanents donnent à celui-ci (« Lands you control have "…" », « Enchanted land has "…" »). */
 function grantedManaAbilities(g: GameState, card: CardInstance, typeLine: string): string[] {
-  const abilities: string[] = [];
+  // Capacités de mana gagnées par les couches (Imprisoned in the Moon : « {T}: Add {C} »).
+  const abilities: string[] = card.zone === "battlefield" && !card.faceDown ? characteristics(g, card).abilities.filter((t) => /^\{T\}: Add /.test(t)).map((t) => t.replace(/\.?$/, ".")) : [];
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]?.zones.battlefield ?? []) {
       const other = g.cards[id]!;

@@ -347,7 +347,11 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
           // « Loses all abilities » : les capacités imprimées et celles gagnées avant (horodatage plus ancien) disparaissent ; ce qui vient après reste (613.7).
           out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
           if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(sourceKeywords(s.keywords, src)) });
-          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => target, apply: (o) => ({ ...o, power: toNumber(s.power), toughness: toNumber(s.toughness) }) });
+          if (s.grantText) {
+            const texts = s.grantText;
+            out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
+          }
+          if (s.power !== "") out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => target, apply: (o) => ({ ...o, power: toNumber(s.power), toughness: toNumber(s.toughness) }) });
         }
         if (s.name) out.push({ id: `${id}:name`, group, layer: 3, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, name: s.name }) });
       } else if (s.kind === "monstrousKeywords") {
