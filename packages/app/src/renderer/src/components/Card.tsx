@@ -70,6 +70,7 @@ export function Card(props: {
         ui.cancelZoom();
       }}
       onMouseDown={() => ui.cancelZoom()}
+      data-testid="carte"
       data-card-name={name}
       data-instance-id={id ?? undefined}
     >
@@ -102,7 +103,7 @@ export function Card(props: {
             {counters.map(([kind, n]) => {
               const c = counterBadge(kind, n);
               return (
-                <span key={kind} className={`counter ${c.tone}`} title={`${n} marqueur${n > 1 ? "s" : ""} ${kind}`}>
+                <span key={kind} data-testid="marqueur" data-kind={kind} className={`counter ${c.tone}`} title={`${n} marqueur${n > 1 ? "s" : ""} ${kind}`}>
                   {c.label}
                 </span>
               );
@@ -112,7 +113,7 @@ export function Card(props: {
         {!card.hidden && card.effects && card.effects.length > 0 && (
           <div className="card-effects">
             {card.effects.map((e, i) => (
-              <span key={i} className={`card-effect ${e.temporary ? "temporary" : "granted"} ${e.kind}`} title={`${e.label} ${e.duration}${e.source ? ` (${e.source})` : ""}`}>
+              <span key={i} data-testid="badge-effet" className={`card-effect ${e.temporary ? "temporary" : "granted"} ${e.kind}`} title={`${e.label} ${e.duration}${e.source ? ` (${e.source})` : ""}`}>
                 {e.badge}
               </span>
             ))}

@@ -1,0 +1,123 @@
+/**
+ * Scénarios des tests d'interface : chaque fonction construit une partie dans
+ * un état précis (cartes en jeu, main, mana) avec les outils de test du moteur,
+ * et la range dans une sauvegarde que l'appli « reprend » (voir `lancer-appli.ts`).
+ * Les textes Oracle sont exacts : l'interface lit les cartes comme en vrai.
+ */
+import type { HostSnapshot } from "@magic-trims/host";
+import type { CardData, GameAction, GameState } from "@magic-trims/core";
+import { applyAction } from "@magic-trims/core";
+import { parseSpellEffects } from "../../core/src/effects.js";
+import { applySpellEffects } from "../../core/src/reducer.js";
+import { fakeCard, fakeDeck, newTestGame } from "../../core/test/helpers.js";
+
+export interface Scenario {
+  game: GameState;
+  /** Identifiants d'instance utiles aux tests. */
+  ids: Record<string, string>;
+}
+
+const oracle = (name: string, typeLine: string, manaCost: string, oracleText: string, extra: Partial<CardData> = {}): CardData =>
+  fakeCard(name, { typeLine, manaCost, oracleText, ...extra });
+
+export const CARTES = {
+  wearDown: oracle("Wear Down", "Sorcery", "{1}{G}", "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nDestroy target artifact or enchantment. If the gift was promised, instead destroy two target artifacts and/or enchantments.", { manaValue: 2, colors: ["G"] }),
+  planarOutburst: oracle("Planar Outburst", "Sorcery", "{3}{W}{W}", "Destroy all nonland creatures.\nAwaken 4—{5}{W}{W}{W} (If you cast this spell for {5}{W}{W}{W}, also put four +1/+1 counters on target land you control and it becomes a 0/0 Elemental creature with haste. It's still a land.)", { manaValue: 5, colors: ["W"] }),
+  deflectingSwat: oracle("Deflecting Swat", "Instant", "{2}{R}", "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability.", { manaValue: 3, colors: ["R"] }),
+  bolasCitadel: oracle("Bolas's Citadel", "Legendary Artifact", "{3}{B}{B}{B}", "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.", { manaValue: 6, colors: ["B"] }),
+  cantripNoir: oracle("Sondage", "Instant", "{1}{B}", "Draw a card.", { manaValue: 2, colors: ["B"] }),
+  criDeGuerre: oracle("Cri de guerre", "Sorcery", "{1}{R}", "Creatures you control get +2/+2 and gain flying until end of turn.", { manaValue: 2, colors: ["R"] }),
+  ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
+} as const;
+
+function act(g: GameState, actorId: string, action: GameAction): GameState {
+  const r = applyAction(g, { actorId, action });
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+}
+
+/** Remplace la carte de rang `n` de la main (elle y reste). */
+function enMain(g: GameState, joueur: string, carte: CardData, n = 0): string {
+  const id = g.players[joueur]!.zones.hand[n]!;
+  g.cardData[g.cards[id]!.cardId] = { ...carte, id: g.cards[id]!.cardId };
+  return id;
+}
+
+/** Met la carte de rang `n` de la main sur le champ de bataille (sans mal d'invocation). */
+function enJeu(g: GameState, joueur: string, carte: CardData, n = 0): { g: GameState; id: string } {
+  const id = enMain(g, joueur, carte, n);
+  g = act(g, joueur, { type: "moveCard", cardId: id, to: "battlefield", force: true });
+  delete g.cards[id]!.summoningSick;
+  return { g, id };
+}
+
+function mana(g: GameState, joueur: string, reserve: string): GameState {
+  for (const m of reserve.match(/[WUBRGC]/g) ?? []) g = act(g, joueur, { type: "adjustMana", mana: m as "B", delta: 1 });
+  return g;
+}
+
+/** Début de partie à `n` joueurs, tout le monde a gardé sa main, phase principale du joueur 1 (Alice, l'hôte). */
+function base(n: number): GameState {
+  return act(newTestGame(n), "p1", { type: "nextStep", to: "main1" });
+}
+
+/** Wear Down en main, deux artefacts/enchantements adverses : menu « en promettant un cadeau ». */
+export function cadeau(): Scenario {
+  let g = base(3);
+  const sort = enMain(g, "p1", CARTES.wearDown);
+  g = mana(g, "p1", "GG");
+  let a: string, b: string;
+  ({ g, id: a } = enJeu(g, "p2", fakeCard("Bouclier", { typeLine: "Artifact" })));
+  ({ g, id: b } = enJeu(g, "p3", fakeCard("Aura", { typeLine: "Enchantment" })));
+  return { game: g, ids: { sort: sort, a, b } };
+}
+
+/** Planar Outburst en main : menu « avec éveil ». */
+export function eveil(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", CARTES.planarOutburst);
+  g = mana(g, "p1", "WWWWW");
+  return { game: g, ids: { sort } };
+}
+
+/** Deflecting Swat en main et un commandant sur le champ de bataille : « sans payer son coût ». */
+export function sansPayer(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", CARTES.deflectingSwat);
+  const commandant = g.players.p1!.zones.command[0]!;
+  g = act(g, "p1", { type: "moveCard", cardId: commandant, to: "battlefield", force: true });
+  return { game: g, ids: { sort, commandant } };
+}
+
+/** Bolas's Citadel en jeu et un sort au-dessus de la bibliothèque : « en PV ». */
+export function citadelle(): Scenario {
+  let g = base(2);
+  ({ g } = enJeu(g, "p1", CARTES.bolasCitadel));
+  const dessus = g.players.p1!.zones.library[0]!;
+  g.cardData[g.cards[dessus]!.cardId] = { ...CARTES.cantripNoir, id: g.cards[dessus]!.cardId };
+  return { game: g, ids: { dessus } };
+}
+
+/** Un ours qui reçoit « +2/+2 et vol jusqu'à la fin du tour » : badges d'effets. */
+export function badges(): Scenario {
+  let g = base(2);
+  let ours: string;
+  ({ g, id: ours } = enJeu(g, "p1", CARTES.ours));
+  const sort = enMain(g, "p1", CARTES.criDeGuerre);
+  const lu = parseSpellEffects(CARTES.criDeGuerre.oracleText!, "Cri de guerre");
+  applySpellEffects(g, g.cards[sort]!, lu.effects, [], []);
+  return { game: g, ids: { ours, sort } };
+}
+
+/** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */
+export function snapshotOf(s: Scenario): HostSnapshot {
+  const joueurs = s.game.turnOrder.map((id, i) => ({
+    id,
+    name: s.game.players[id]!.name,
+    token: `jeton-${id}`,
+    isHost: i === 0,
+    deck: fakeDeck(s.game.players[id]!.name),
+    schemes: [],
+  }));
+  return { format: 1, gameId: "scenario", hostKey: "cle-scenario", players: joueurs, config: { mode: "freeForAll" }, planarDeck: [], game: s.game, savedAt: Date.now() };
+}

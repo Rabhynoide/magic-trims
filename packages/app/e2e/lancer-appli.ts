@@ -1,0 +1,48 @@
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { _electron as electron, expect, type ElectronApplication, type Page } from "@playwright/test";
+import { snapshotOf, type Scenario } from "./scenarios.js";
+
+export interface AppliLancee {
+  app: ElectronApplication;
+  page: Page;
+  ids: Scenario["ids"];
+  fermer: () => Promise<void>;
+}
+
+/**
+ * Lance l'appli construite (`npm run build -w @magic-trims/app`) avec un
+ * dossier de données vide contenant la sauvegarde du scénario, puis reprend
+ * la partie : la page retournée affiche la table.
+ */
+export async function lancer(scenario: Scenario): Promise<AppliLancee> {
+  const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-"));
+  await mkdir(dossier, { recursive: true });
+  await writeFile(join(dossier, "partie-en-cours.json"), JSON.stringify(snapshotOf(scenario)));
+  const app = await electron.launch({
+    args: [join(import.meta.dirname, "../out/main/index.js"), `--user-data-dir=${dossier}`, "--no-sandbox"],
+    env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1" },
+  });
+  const page = await app.firstWindow();
+  await page.getByTestId("nom-joueur").fill("Alice");
+  await page.getByTestId("reprendre-partie").click();
+  await expect(page.getByTestId("table")).toBeVisible({ timeout: 20_000 });
+  return {
+    app,
+    page,
+    ids: scenario.ids,
+    fermer: async () => {
+      await app.close();
+      await rm(dossier, { recursive: true, force: true });
+    },
+  };
+}
+
+/** Clic droit sur une carte (par son identifiant d'instance) et lecture des entrées du menu. */
+export async function menuDeCarte(page: Page, instanceId: string): Promise<string[]> {
+  await page.locator(`[data-instance-id="${instanceId}"]`).first().click({ button: "right" });
+  const menu = page.getByTestId("menu-contextuel");
+  await expect(menu).toBeVisible();
+  return menu.getByTestId("menu-entree").allTextContents();
+}

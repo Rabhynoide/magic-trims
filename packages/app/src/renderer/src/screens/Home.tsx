@@ -86,7 +86,7 @@ export function Home() {
           <h2>Jouer</h2>
           <label className="field">
             Ton nom
-            <input value={name} onChange={(e) => updateName(e.target.value)} maxLength={24} placeholder="Pseudo" />
+            <input data-testid="nom-joueur" value={name} onChange={(e) => updateName(e.target.value)} maxLength={24} placeholder="Pseudo" />
           </label>
           <CardLanguageSelect label="Langue des cartes" />
 
@@ -95,6 +95,7 @@ export function Home() {
             <p className="hint">Ton PC accueille la partie ; tes amis te rejoignent avec un code.</p>
             <div className="row">
               <button
+                data-testid="nouvelle-partie"
                 className="primary"
                 disabled={!cleanName || s.connecting || !inApp}
                 onClick={() => session.host(cleanName, false)}
@@ -102,7 +103,7 @@ export function Home() {
                 Nouvelle partie
               </button>
               {hasSave && (
-                <button disabled={!cleanName || s.connecting} onClick={() => session.host(cleanName, true)}>
+                <button data-testid="reprendre-partie" disabled={!cleanName || s.connecting} onClick={() => session.host(cleanName, true)}>
                   Reprendre la partie sauvegardée
                 </button>
               )}

@@ -1,0 +1,45 @@
+import { expect, test } from "@playwright/test";
+import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
+import { badges, cadeau, citadelle, eveil, sansPayer } from "./scenarios.js";
+
+let appli: AppliLancee | null = null;
+test.afterEach(async () => {
+  await appli?.fermer();
+  appli = null;
+});
+
+test("menu « en promettant un cadeau » (Wear Down)", async () => {
+  appli = await lancer(cadeau());
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.some((e) => /Lancer Wear Down/.test(e) && !/cadeau/.test(e))).toBe(true);
+  expect(entrees.some((e) => /en promettant un cadeau/.test(e))).toBe(true);
+  await appli.page.screenshot({ path: "e2e-captures/menu-cadeau.png" });
+});
+
+test("menu « avec éveil » (Planar Outburst)", async () => {
+  appli = await lancer(eveil());
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.some((e) => /avec éveil 4/.test(e))).toBe(true);
+  await appli.page.screenshot({ path: "e2e-captures/menu-eveil.png" });
+});
+
+test("menu « sans payer son coût » (Deflecting Swat avec un commandant)", async () => {
+  appli = await lancer(sansPayer());
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.some((e) => /sans payer son coût/.test(e))).toBe(true);
+});
+
+test("menu « en PV » depuis le dessus de la bibliothèque (Bolas's Citadel)", async () => {
+  appli = await lancer(citadelle());
+  // La carte du dessus (visible grâce à la Citadelle) se trouve dans « Cartes connues ».
+  await appli.page.getByTestId("cartes-connues").click();
+  const entrees = await menuDeCarte(appli.page, appli.ids.dessus!);
+  expect(entrees.some((e) => /dessus de la bibliothèque/.test(e))).toBe(true);
+});
+
+test("badges d'effets temporaires (+2/+2 et vol)", async () => {
+  appli = await lancer(badges());
+  const carte = appli.page.locator(`[data-instance-id="${appli.ids.ours}"]`).first();
+  const textes = await carte.getByTestId("badge-effet").allTextContents();
+  expect(textes).toEqual(expect.arrayContaining(["Vol", "+2/+2"]));
+});
