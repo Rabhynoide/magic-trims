@@ -474,8 +474,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "selfToLibrary": {
-      const c = self;
-      if (!c || c.zone !== "battlefield") break;
+      // Le sort lui-même (Ultimate Nullification, Seasons Past) ou le permanent source de la capacité (Sensei's Divining Top).
+      const c = source.zone === "stack" && !source.ability ? source : self;
+      if (!c || (c.zone !== "battlefield" && c !== source)) break;
       const name = cardName(g, c);
       const owner = g.players[c.ownerId]!;
       moveCardTo(g, c.instanceId, "library", effect.position);

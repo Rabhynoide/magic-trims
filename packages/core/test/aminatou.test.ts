@@ -428,3 +428,15 @@ describe("Lancer sans payer, depuis le dessus de la bibliothèque", () => {
     expect(g.cards[ids[3]!]!.zone).toBe("battlefield");
   });
 });
+
+describe("deck Aminatou : support", () => {
+  // Cartes déjà gérées : à compléter jusqu'à tout le fichier Oracle du deck.
+  const gerees = [
+    "Diabolic Vision", "Terminus", "Arcane Denial", "Sensei's Divining Top", "Aminatou, the Fateshifter", "Summon: Primal Odin",
+    "Hyena Umbra", "The Master of Keys", "Metamorphosis Fanatic", "Omniscience", "One with the Multiverse", "Demon of Fate's Design", "Aminatou's Augury",
+    "Verge Rangers", "Aminatou, Veil Piercer", "Summon: Bahamut",
+  ];
+  it("les cartes traitées sont « full »", () => {
+    for (const name of gerees) expect(cardSupport(real(name)), name).toMatchObject({ level: "full", unknown: [] });
+  });
+});
