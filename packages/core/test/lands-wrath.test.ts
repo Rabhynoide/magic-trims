@@ -408,7 +408,11 @@ describe("Cimetière et effets uniques", () => {
     g = act(g, "p2", { type: "passPriority" });
     expect(g.replacementChoice?.kind).toBe("choice");
     g = act(g, "p1", { type: "chooseReplacement", optionId: "land" });
+    // 401.4 « in any order » : les deux Ours révélés sont rangés par le joueur (ici l'Ours B au-dessus de l'Ours A).
+    expect(g.replacementChoice?.options.map((o) => o.id)).toEqual(top);
+    g = act(g, "p1", { type: "chooseReplacement", optionId: top[1]! });
+    expect(g.replacementChoice).toBeUndefined();
     expect(g.cards[forest]!.zone).toBe("hand");
-    expect(g.players.p1!.zones.library.slice(-2)).toEqual(top);
+    expect(g.players.p1!.zones.library.slice(-2)).toEqual([top[1], top[0]]);
   });
 });

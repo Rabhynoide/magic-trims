@@ -169,9 +169,13 @@ describe("Fynn v2 : tuteurs", () => {
     const before = [...g.players.p1!.zones.library];
     g = mana(g, "p1", "GGGGGGGGGGGG");
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: finale, x: 10 }));
+    // « library and/or graveyard » : le joueur dit d'abord où il cherche ; le cimetière seul ne mélange pas la bibliothèque.
+    const zone = g.cards[pending(g)!]!;
+    expect(zone.cardChoice?.options).toEqual(["choix:Bibliothèque", "choix:Cimetière", "choix:Les deux"]);
+    g = act(g, "p1", { type: "chooseCards", cardId: zone.instanceId, cardIds: ["choix:Cimetière"] });
     const top = g.cards[pending(g)!]!;
-    expect(new Set(top.cardChoice?.options)).toEqual(new Set([ids[0], dead]));
-    expect(top.cardChoice?.label).toMatch(/ta bibliothèque ou ton cimetière/);
+    expect(top.cardChoice?.options).toEqual([dead]);
+    expect(top.cardChoice?.label).toMatch(/de ton cimetière/);
     g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [dead] }));
     expect(g.cards[dead]!.zone).toBe("battlefield");
     expect(g.players.p1!.zones.library).toEqual(before);
@@ -189,10 +193,28 @@ describe("Fynn v2 : tuteurs", () => {
     [g, ids] = library(g, "p1", [creature("Deux", 2), creature("Trois", 3)]);
     g = mana(g, "p1", "GGGG");
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: finale, x: 2 }));
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g)!, cardIds: ["choix:Bibliothèque"] });
     const top = g.cards[pending(g)!]!;
     expect(top.cardChoice?.options).toEqual([ids[0]]);
     g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [ids[0]!] }));
     expect(creatureStats(g, g.cards[ids[0]!]!)).toMatchObject({ power: 2, toughness: 2 });
+    expect(g.log.some((l) => /mélange sa bibliothèque/.test(l.message))).toBe(true);
+  });
+
+  it("Finale of Devastation : les deux zones fouillées, rien de pris : la bibliothèque est mélangée quand même (701.19)", () => {
+    let g = toMain(newTestGame(2));
+    let finale: string, dead: string;
+    [g, dead] = put(g, "p1", creature("Mort", 1));
+    g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard", force: true });
+    [g, finale] = inHand(g, "p1", real("Finale of Devastation"));
+    g = mana(g, "p1", "GGG");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: finale, x: 1 }));
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g)!, cardIds: ["choix:Les deux"] });
+    const top = g.cards[pending(g)!]!;
+    expect(top.cardChoice?.options).toContain(dead);
+    expect(top.cardChoice?.label).toMatch(/ta bibliothèque ou ton cimetière/);
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [] }));
+    expect(g.cards[dead]!.zone).toBe("graveyard");
     expect(g.log.some((l) => /mélange sa bibliothèque/.test(l.message))).toBe(true);
   });
 

@@ -196,6 +196,10 @@ describe("Mister Fantastic : jouer des cartes exilées et regarder le dessus", (
       g = act(g, "p1", { type: "castSpell", cardId: spell });
       g = resolveAll(g);
       g = act(g, "p1", { type: "chooseCards", cardId: spell, cardIds: withBoth ? [top[0]!, top[1]!] : [top[0]!] });
+      // Deux cartes restantes : leur ordre au-dessous est demandé (401.4) ; une seule : rien à ranger.
+      const order = g.cards[spell]!.cardChoice;
+      expect(order?.kind).toBe(withBoth ? undefined : "order");
+      if (order) g = act(g, "p1", { type: "chooseCards", cardId: spell, cardIds: order.options });
       g = resolveAll(g);
       return g.players.p1!.zones.hand.length - (hand - 1);
     };

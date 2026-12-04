@@ -115,7 +115,12 @@ describe("Elven Empire : dessus de la bibliothèque", () => {
     [g, messenger] = inHand(g, "p1", real("Sylvan Messenger"));
     g = mana(g, "p1", "CCCCGG");
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: messenger }));
+    // Aucun choix d'Elfe ; seul l'ordre des deux autres cartes au-dessous est demandé (401.4).
+    const order = choosing(g)!;
+    expect(order.cardChoice).toMatchObject({ kind: "order", options: [top[1], top[3]] });
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: order.instanceId, cardIds: [top[3]!, top[1]!] }));
     expect(choosing(g)).toBeUndefined();
+    expect(g.players.p1!.zones.library.slice(-2)).toEqual([top[3], top[1]]);
     expect(g.cards[top[0]!]!.zone).toBe("hand");
     expect(g.cards[top[2]!]!.zone).toBe("hand");
     expect(g.cards[top[1]!]!.zone).toBe("library");

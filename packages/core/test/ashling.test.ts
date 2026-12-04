@@ -600,8 +600,13 @@ describe("Deck Ashling : créatures qui arrivent", () => {
     const keep = choice.options[2]!;
     const keepName = g.cardData[g.cards[keep]!.cardId]!.name;
     g = act(g, "p1", { type: "chooseCards", cardId: trigger.instanceId, cardIds: [keep] });
+    // 401.4 : les deux autres vont dessous dans l'ordre choisi.
+    const order = g.cards[trigger.instanceId]!.cardChoice!;
+    expect(order).toMatchObject({ kind: "order", options: [choice.options[0]!, choice.options[1]!] });
+    g = act(g, "p1", { type: "chooseCards", cardId: trigger.instanceId, cardIds: [choice.options[1]!, choice.options[0]!] });
     g = resolveAll(g);
     expect(g.players.p1!.zones.library).toHaveLength(library);
+    expect(g.players.p1!.zones.library.slice(-2)).toEqual([choice.options[1]!, choice.options[0]!]);
     expect(g.cardData[g.cards[g.players.p1!.zones.library[0]!]!.cardId]!.name).toBe(keepName);
   });
 

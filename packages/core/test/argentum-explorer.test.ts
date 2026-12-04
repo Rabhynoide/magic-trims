@@ -61,4 +61,23 @@ describe("Explorer (701.44)", () => {
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: bear }] }));
     expect(g.cards[ids[0]!]!.zone).toBe("hand");
   });
+
+  it("701.44a : la créature d'un autre joueur explore : son contrôleur choisit, avec sa propre bibliothèque", () => {
+    const watcher = fakeCard("Guetteur", { typeLine: "Enchantment", oracleText: "Whenever another creature enters, it explores." });
+    expect(cardSupport(watcher).level).toBe("full");
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", watcher);
+    let ids: string[];
+    [g, ids] = library(g, "p2", [creature("Ours", 2, 2)]);
+    let bear: string;
+    [g, bear] = put(g, "p2", creature("Loup", 3, 3));
+    g = resolveAll(g);
+    const top = g.cards[pending(g)!]!;
+    expect(top.controllerId).toBe("p1");
+    expect(top.cardChoice).toMatchObject({ options: [ids[0]], playerId: "p2", confirm: true });
+    expect(() => act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [ids[0]!] })).toThrow();
+    g = resolveAll(act(g, "p2", { type: "chooseCards", cardId: top.instanceId, cardIds: [ids[0]!] }));
+    expect(g.cards[ids[0]!]!.zone).toBe("graveyard");
+    expect(g.cards[bear]!.counters["+1/+1"]).toBe(1);
+  });
 });

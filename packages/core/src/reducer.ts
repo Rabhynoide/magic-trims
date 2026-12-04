@@ -3660,6 +3660,7 @@ function routeDamage(g: GameState, sourceName: string, from: DamageSource, t: Ta
   const victim = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
   const list = [...(g.damageRedirects ?? []).map((r, i) => ({ r, key: `turn:${i}` })), ...activeDamageRedirects(g).map((r) => ({ r, key: r.key! }))];
   const damageable = (c: CardInstance | undefined): boolean => !!c && c.zone === "battlefield" && (isCreature(g, c) || !!c.hasLoyalty || !!c.hasDefense);
+  const candidates: { r: (typeof list)[number]["r"]; key: string; dest: Target }[] = [];
   for (const { r, key } of list) {
     if (used.has(key) || !redirectApplies(g, r, from, victim)) continue;
     if (victim.card && !damageable(victim.card)) continue;
@@ -3675,6 +3676,16 @@ function routeDamage(g: GameState, sourceName: string, from: DamageSource, t: Ta
     }
     if (!dest || (dest.kind === t.kind && dest.id === t.id)) continue;
     if (dest.kind === "card" ? !damageable(g.cards[dest.id]) : !g.players[dest.id] || g.players[dest.id]!.hasConceded) continue;
+    candidates.push({ r, key, dest });
+  }
+  if (candidates.length > 0) {
+    // 616.1 : plusieurs redirections s'appliquent : le joueur touché (ou le contrôleur du permanent touché) choisit celle qui s'applique d'abord.
+    const affected = t.kind === "player" ? t.id : victim.card!.controllerId;
+    const pickId =
+      candidates.length === 1
+        ? candidates[0]!.key
+        : askReplacementChoice(affected, `Blessures de ${sourceName} à ${targetName(g, t)} : quelle redirection s'applique d'abord ?`, candidates.map((c) => ({ id: c.key, label: `${c.r.sourceName} : à ${targetName(g, c.dest)}` })), candidates[0]!.key);
+    const { r, key, dest } = candidates.find((c) => c.key === pickId) ?? candidates[0]!;
     const n = r.remaining !== undefined ? Math.min(r.remaining, amount) : amount;
     if (r.remaining !== undefined) r.remaining -= n;
     if (r.once) r.used = true;
@@ -4191,6 +4202,8 @@ function apnapRank(g: GameState, id: PlayerId): number {
 
 /** Explorer : marque l'exploration d'index `index` comme terminée (révélation faite, réponse appliquée). */
 const exploreKey = (index: number) => -(20000 + index);
+/** Explorer : le joueur qui contrôle la créature explorante (celui qui répond). */
+const exploreOwnerKey = (index: number) => -(51000 + index);
 /** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
 /** Hurkyl : les types de carte des sorts non-créature que le joueur a lancés ce tour (dans l'ordre où ils sont apparus). */
 export function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
@@ -4210,6 +4223,77 @@ export const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
 export const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
 /** Cataclysm : le choix du joueur du rang `seat` pour le groupe `gi` d'un « sacrificeKeep ». */
 export const keepSeatKey = (index: number, seat: number, gi: number) => -(30000 + index * 100 + seat * 10 + gi);
+/** « Search your library and/or graveyard » : la clé du choix des zones fouillées, et ce choix (absent tant qu'il n'est pas fait). */
+export const searchZoneKey = (index: number) => -(50000 + index);
+const SEARCH_ZONE_OPTIONS = ["Bibliothèque", "Cimetière", "Les deux"] as const;
+export function searchZones(card: CardInstance, index: number): "library" | "graveyard" | "both" | undefined {
+  const answer = card.choices?.[searchZoneKey(index)]?.[0];
+  if (!answer) return undefined;
+  const word = answer.slice(WORD_OPTION.length);
+  return word === "Cimetière" ? "graveyard" : word === "Les deux" ? "both" : "library";
+}
+
+/** 401.4 : la clé de l'ordre choisi pour des cartes mises ensemble au même endroit d'une bibliothèque (`sub` : un propriétaire, un tas). */
+export const orderKey = (index: number, sub = 0) => -(40000 + index * 10 + sub);
+
+/**
+ * 401.4 : plusieurs cartes vont en même temps au même endroit d'une bibliothèque « in any order » : leur propriétaire les range.
+ * Pose la question (vrai : la résolution attend) ; rien à demander pour une carte seule ou si l'ordre est déjà donné.
+ */
+function askOrder(card: CardInstance, key: number, ids: CardInstanceId[], label: string, playerId?: PlayerId, shown?: CardInstanceId[]): boolean {
+  if (card.choices?.[key]) return false;
+  if (ids.length <= 1) {
+    card.choices = { ...(card.choices ?? {}), [key]: ids };
+    return false;
+  }
+  card.cardChoice = { index: key, options: ids, min: ids.length, max: ids.length, label, kind: "order", ...(playerId ? { playerId } : {}), ...(shown ? { shown } : {}) };
+  return true;
+}
+
+/**
+ * Les cartes `ids` dans l'ordre choisi par leur propriétaire (401.4) : de la plus haute à la plus basse, donc à déplacer
+ * l'une après l'autre au-dessous de la bibliothèque. Les cartes absentes de la réponse gardent leur ordre, après les autres.
+ */
+export function inChosenOrder(source: CardInstance, key: number, ids: CardInstanceId[]): CardInstanceId[] {
+  const chosen = (source.choices?.[key] ?? []).filter((id) => ids.includes(id));
+  return [...chosen, ...ids.filter((id) => !chosen.includes(id))];
+}
+
+const BOTTOM_ORDER_LABEL = "Range les cartes qui vont au-dessous de ta bibliothèque : de la plus haute (à gauche) à celle tout en dessous (à droite)";
+
+/** 401.4 : les cartes du dessus regardées qui restent et vont au-dessous « in any order » (pas « in a random order »), une fois les prises connues. */
+function bottomRest(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): CardInstanceId[] | null {
+  const chosen = card.choices?.[index] ?? [];
+  if ((effect.type === "digTop" || effect.type === "digPicks") && effect.rest === "bottom" && !effect.randomOrder) {
+    return controller.zones.library.slice(0, effect.count).filter((id) => !chosen.includes(id));
+  }
+  if (effect.type === "lookTopKeepOne") {
+    const entered = card.ability?.eventCardId ? g.cards[card.ability.eventCardId] : undefined;
+    const x = entered && entered.zone === "battlefield" ? Math.max(0, creatureStats(g, entered).power) : chosen.length;
+    return controller.zones.library.slice(0, x).filter((id) => !chosen.includes(id));
+  }
+  return null;
+}
+
+const isGraveyardBottom = (e: Effect | undefined): boolean => e?.type === "fromGraveyard" && e.to === "libraryBottom" && !e.battlefieldIfEvent;
+
+/** Les cartes encore au cimetière visées par une suite d'effets « fromGraveyard » vers le dessous de la bibliothèque, à partir de `start`. */
+export function graveyardBottomRun(g: GameState, effects: Effect[], start: number, targets: Target[], legal: boolean[]): CardInstanceId[] {
+  const out: CardInstanceId[] = [];
+  for (let i = start; i < effects.length && isGraveyardBottom(effects[i]); i++) {
+    const ti = (effects[i] as Extract<Effect, { type: "fromGraveyard" }>).target;
+    const t = targets[ti];
+    if (!legal[ti] || t?.kind !== "card") continue;
+    const c = g.cards[t.id];
+    if (c?.zone === "graveyard" && !out.includes(c.instanceId)) out.push(c.instanceId);
+  }
+  return out;
+}
+
+function askBottomOrder(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): boolean {
+  const rest = bottomRest(g, card, effect, index, controller);
+  return !!rest && askOrder(card, orderKey(index), rest, BOTTOM_ORDER_LABEL);
+}
 
 /** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
 export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined, targets: Target[] = [], legal: boolean[] = []): { player: PlayerState; seat: number }[] {
@@ -4442,10 +4526,12 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (card.choices?.[done]) continue;
       const answer = card.choices?.[index];
       if (answer) {
-        const top = controller.zones.library[0];
+        // Le joueur qui a répondu : le contrôleur de la créature explorante (701.44a), pas forcément celui de la capacité.
+        const explorerController = g.players[card.choices?.[exploreOwnerKey(index)]?.[0] ?? ""] ?? controller;
+        const top = explorerController.zones.library[0];
         if (top && answer.includes(top)) {
           moveCardTo(g, top, "graveyard", "top");
-          log(g, null, `${controller.name} met ${cardName(g, g.cards[top]!)} dans son cimetière.`);
+          log(g, null, `${explorerController.name} met ${cardName(g, g.cards[top]!)} dans son cimetière.`);
         }
         card.choices = { ...card.choices, [done]: [] };
         continue;
@@ -4476,12 +4562,9 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (explorer && explorer.zone === "battlefield") addCounters(g, explorer, "+1/+1", 1);
       log(g, null, `${explorerName} explore : ${cardName(g, revealed)} est révélée${explorer && explorer.zone === "battlefield" ? `, ${explorerName} reçoit un marqueur +1/+1` : ""}.`);
       if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
-      if (owner.id !== controller.id) {
-        // La créature explorante appartient à un autre joueur : le choix revient à son contrôleur ; approximation : la carte reste sur le dessus.
-        finish();
-        continue;
-      }
-      card.cardChoice = { index, options: [top], min: 0, max: 1, label: `Mettre ${cardName(g, revealed)} dans ton cimetière ? (sinon elle reste sur le dessus de ta bibliothèque)`, confirm: true };
+      // 701.44a : le contrôleur de la créature explorante (parfois un autre joueur que celui de la capacité) choisit.
+      card.choices = { ...(card.choices ?? {}), [exploreOwnerKey(index)]: [owner.id] };
+      card.cardChoice = { index, options: [top], min: 0, max: 1, label: `Mettre ${cardName(g, revealed)} dans ton cimetière ? (sinon elle reste sur le dessus de ta bibliothèque)`, confirm: true, ...(owner.id !== controller.id ? { playerId: owner.id } : {}) };
       return true;
     }
     // Manifester la terreur (701.62) : le choix et son application ont lieu ici, une terreur après l'autre.
@@ -4576,9 +4659,10 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       const kept = card.choices[pilePickKey(index)]![0]!.startsWith(`${WORD_OPTION}Tas 1`) ? first : second;
       const other = kept === first ? second : first;
+      // 401.4 : « on the bottom of your library in any order » : le contrôleur range l'autre tas avant que les cartes bougent.
+      if (effect.rest !== "graveyard" && askOrder(card, orderKey(index), other, BOTTOM_ORDER_LABEL, controller.id)) return true;
       for (const id of kept) moveCardTo(g, id, "hand", "top");
-      // Approximation : « on the bottom of your library in any order » garde l'ordre révélé.
-      for (const id of other) moveCardTo(g, id, effect.rest === "graveyard" ? "graveyard" : "library", effect.rest === "graveyard" ? "top" : "bottom");
+      for (const id of effect.rest === "graveyard" ? other : inChosenOrder(card, orderKey(index), other)) moveCardTo(g, id, effect.rest === "graveyard" ? "graveyard" : "library", effect.rest === "graveyard" ? "top" : "bottom");
       log(g, null, `${controller.name} met ${kept.length > 0 ? cardNames(g, kept) : "aucune carte"} dans sa main${other.length > 0 ? ` et ${cardNames(g, other)} ${effect.rest === "graveyard" ? "au cimetière" : "au-dessous de sa bibliothèque"}` : ""}.`);
       finish();
       continue;
@@ -4722,7 +4806,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.choices = { ...card.choices, [index]: [] };
       continue;
     }
-    if (card.choices?.[index]) continue;
+    // Bow of Nylea : « Put up to four target cards from your graveyard on the bottom of your library in any order » : une fois les cibles connues, leur propriétaire les range (401.4).
+    if (isGraveyardBottom(effects[index]) && !isGraveyardBottom(effects[index - 1])) {
+      const ids = graveyardBottomRun(g, effects, index, targets, legal);
+      const owner = ids[0] ? g.cards[ids[0]]!.ownerId : controller.id;
+      if (askOrder(card, orderKey(index), ids, BOTTOM_ORDER_LABEL, owner)) return true;
+    }
+    // 401.4 : une fois les prises faites, les cartes laissées « on the bottom of your library in any order » sont rangées par leur propriétaire.
+    if (card.choices?.[index]) {
+      if (askBottomOrder(g, card, effect, index, controller)) return true;
+      continue;
+    }
     // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.
     if (effect.type === "counter" && (effect.unlessPay || effect.unlessPayPer)) {
       const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
@@ -5197,6 +5291,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       if (options.length === 0 || (min === options.length && max === options.length)) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
+        if (askBottomOrder(g, card, effect, index, controller)) return true;
         continue;
       }
       const what = effect.legendary ? "carte(s) légendaire(s)" : plural(max, "carte");
@@ -5279,6 +5374,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         return true;
       }
       card.choices = { ...(card.choices ?? {}), [index]: effect.picks.flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []) };
+      if (askBottomOrder(g, card, effect, index, controller)) return true;
       continue;
     }
     // Roots of Wisdom : une carte du cimetière (ou des cartes qui vont être meulées) d'un des types demandés.
@@ -5453,9 +5549,14 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const nameOk = (id: CardInstanceId) => !effect.names || (g.cardData[g.cards[id]!.cardId]?.name ?? "").split(" // ").some((n) => effect.names!.includes(n));
       // Circuitous Route : « basic land cards and/or Gate cards » : `orTypes` (sans la restriction « de base »).
       const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id))) || (!!effect.orTypes && typeOk(id, effect.orTypes))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && mvOk(id) && colorOk(id);
-      options = (libraryOwner ?? searcher).zones.library.filter(fits);
-      // Finale of Devastation : « Search your library and/or graveyard » (le cimetière du lanceur aussi).
-      if (effect.alsoGraveyard && !libraryOwner) options.push(...searcher.zones.graveyard.filter(fits));
+      // Finale of Devastation : « Search your library and/or graveyard » : le joueur dit d'abord où il cherche (701.19 : seule une bibliothèque fouillée est mélangée).
+      const zones = effect.alsoGraveyard && !libraryOwner ? searchZones(card, index) : "library";
+      if (!zones) {
+        card.cardChoice = { index: searchZoneKey(index), options: SEARCH_ZONE_OPTIONS.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: "Où chercher : dans ta bibliothèque, dans ton cimetière, ou dans les deux ?", ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
+        return true;
+      }
+      options = zones === "graveyard" ? [] : (libraryOwner ?? searcher).zones.library.filter(fits);
+      if (zones !== "library") options.push(...searcher.zones.graveyard.filter(fits));
       const what = [
         effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
         mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : "au plus"} ${bound}` : "",
@@ -5463,7 +5564,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         .filter(Boolean)
         .join(", ");
       const n = effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1);
-      label = `Choisis ${n > 1 ? `jusqu'à ${n} cartes` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : effect.alsoGraveyard ? "ta bibliothèque ou ton cimetière" : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
+      label = `Choisis ${n > 1 ? `jusqu'à ${n} cartes` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : zones === "both" ? "ta bibliothèque ou ton cimetière" : zones === "graveyard" ? "ton cimetière" : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
       for (const id of options) addRevealed(g.cards[id]!, [chooser.id]);
       if (hijacker) card.searchedBy = searcher.id;
     } else {
@@ -8823,6 +8924,22 @@ function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>)
   return out.event.result === "replaced" && rid ? { ...out.event, rid, sourceName: sourceNames.get(rid) ?? "" } : out.event;
 }
 
+/**
+ * 401.4 hors de la pile (pendant un remplacement) : le joueur range des cartes une place après l'autre, de la plus haute à la plus basse.
+ * Des cartes toutes du même nom n'appellent pas de question.
+ */
+function askOrderByChoice(g: GameState, playerId: PlayerId, ids: CardInstanceId[], what: string): CardInstanceId[] {
+  const left = [...ids];
+  const out: CardInstanceId[] = [];
+  while (left.length > 1 && new Set(left.map((id) => cardName(g, g.cards[id]!))).size > 1) {
+    const options = left.map((id) => ({ id, label: cardName(g, g.cards[id]!) }));
+    const pick = askReplacementChoice(playerId, `${what} : choisis la carte la plus haute parmi celles qui restent (place ${out.length + 1} sur ${ids.length})`, options, left[0]!);
+    out.push(pick);
+    left.splice(left.indexOf(pick), 1);
+  }
+  return [...out, ...left];
+}
+
 /** 614.11a : le remplacement d'une pioche est exécuté entièrement avant de reprendre la suite des pioches. */
 function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, stolen: Set<string>): void {
   const then = { ...rep.then!, rid: rep.rid!, sourceName: rep.sourceName! };
@@ -8839,7 +8956,7 @@ function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, s
   if (then.loseLife) changeLife(g, player.id, -then.loseLife);
   if (then.reveal) {
     // Abundance : on révèle jusqu'à une carte du genre choisi ; elle va en main (ce n'est pas une pioche), les autres au-dessous de la bibliothèque.
-    // Approximation (#231) : les cartes révélées vont au-dessous dans l'ordre de révélation, sans que le joueur choisisse l'ordre.
+    // « in any order » (401.4) : le joueur range les cartes révélées, une question par place (de la plus haute à la plus basse).
     const revealed: string[] = [];
     let found: string | undefined;
     for (const id of [...player.zones.library]) {
@@ -8854,7 +8971,7 @@ function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, s
     }
     const names = revealed.map((id) => cardName(g, g.cards[id]!));
     if (found) moveCardTo(g, found, "hand", "top");
-    for (const id of revealed) moveCardTo(g, id, "library", "bottom");
+    for (const id of askOrderByChoice(g, player.id, revealed, `${then.sourceName} : cartes révélées au-dessous de la bibliothèque`)) moveCardTo(g, id, "library", "bottom");
     log(g, null, `${then.sourceName} : au lieu de piocher, ${player.name} révèle ${[...names, ...(found ? [cardName(g, g.cards[found]!)] : [])].join(", ") || "aucune carte"}${found ? ` et met ${cardName(g, g.cards[found]!)} dans sa main` : ""} (${then.reveal === "land" ? "terrain" : "non-terrain"} choisi)${revealed.length > 0 ? ", les autres vont au-dessous de sa bibliothèque" : ""}.`);
   }
   if (then.counter) {
