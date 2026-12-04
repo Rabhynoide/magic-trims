@@ -952,6 +952,10 @@ type EffectBase =
   | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */
   | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" }
+  /** Aminatou's Augury : « You may put a land card from among them onto the battlefield » (parmi les cartes exilées juste avant). */
+  | { type: "putExiledLand"; types: string[] }
+  /** Aminatou's Augury : « Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost. » */
+  | { type: "castExiledPerType" }
   /** Sensei's Divining Top : « put this artifact on top of its owner's library » (le permanent source de la capacité). */
   | { type: "selfToLibrary"; position: "top" | "bottom" }
   /** Terminus : « Put all creatures on the bottom of their owners' libraries » (chaque propriétaire range ses cartes, 401.4). */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
+import { creatureStats } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "../src/reducer.js";
@@ -101,6 +102,7 @@ function nextMainP1(g: GameState): GameState {
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (_g: GameState, id: string) => ({ kind: "card" as const, id });
 const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2 });
+const creaturePower = (g: GameState, id: string) => creatureStats(g, g.cards[id]!).power;
 const pending = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
 
 describe("Regarder et ranger le dessus de la bibliothèque", () => {
@@ -336,5 +338,93 @@ describe("Mots-clés conférés ou nouveaux", () => {
 
   it("Metamorphosis Fanatic : le miracle d'une créature est géré", () => {
     expect(cardSupport(real("Metamorphosis Fanatic")).level).toBe("full");
+  });
+});
+
+describe("Lancer sans payer, depuis le dessus de la bibliothèque", () => {
+  it("Omniscience : un sort de la main sans payer son coût de mana", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g] = put(g, "p1", real("Omniscience"));
+    [g, spell] = inHand(g, "p1", bear());
+    expect(refuse(g, "p1", { type: "castSpell", cardId: spell, targets: [], grantedAlt: "life" })).toMatch(/points de vie/);
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [], grantedAlt: "free" });
+    g = settle(g);
+    expect(g.cards[spell]!.zone).toBe("battlefield");
+  });
+
+  it("One with the Multiverse : terrain du dessus joué, puis un seul sort gratuit par tour, pendant son tour", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("One with the Multiverse"));
+    const top = g.players.p1!.zones.library[0]!;
+    g.cardData[g.cards[top]!.cardId] = { ...fakeCard("Île", { typeLine: "Basic Land — Island", oracleText: "({T}: Add {U}.)" }), id: g.cards[top]!.cardId };
+    g = act(g, "p1", { type: "playLand", cardId: top });
+    expect(g.cards[top]!.zone).toBe("battlefield");
+    const next = g.players.p1!.zones.library[0]!;
+    g.cardData[g.cards[next]!.cardId] = { ...bear("Ours du dessus"), id: g.cards[next]!.cardId };
+    g = act(g, "p1", { type: "castSpell", cardId: next, targets: [], grantedAlt: "free" });
+    g = settle(g);
+    expect(g.cards[next]!.zone).toBe("battlefield");
+    let other: string;
+    [g, other] = inHand(g, "p1", bear("Ours de la main"));
+    expect(refuse(g, "p1", { type: "castSpell", cardId: other, targets: [], grantedAlt: "free" })).toMatch(/sans payer/);
+  });
+
+  it("Verge Rangers : terrains du dessus seulement si un adversaire contrôle plus de terrains", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Verge Rangers"));
+    const top = g.players.p1!.zones.library[0]!;
+    g.cardData[g.cards[top]!.cardId] = { ...fakeCard("Plaine", { typeLine: "Basic Land — Plains" }), id: g.cards[top]!.cardId };
+    expect(refuse(g, "p1", { type: "playLand", cardId: top })).toBeTruthy();
+    [g] = put(g, "p2", fakeCard("Forêt", { typeLine: "Basic Land — Forest" }));
+    g = act(g, "p1", { type: "playLand", cardId: top });
+    expect(g.cards[top]!.zone).toBe("battlefield");
+  });
+
+  it("Demon of Fate's Design : un enchantement payé en PV une fois par tour ; sacrifier un enchantement donne +X/+0", () => {
+    let g = toMain(newTestGame(2));
+    let demon: string, a: string, b: string, ench: string;
+    [g, demon] = put(g, "p1", real("Demon of Fate's Design"));
+    [g, a] = inHand(g, "p1", fakeCard("Glyphe A", { typeLine: "Enchantment", manaCost: "{2}{W}", manaValue: 3 }));
+    [g, b] = inHand(g, "p1", fakeCard("Glyphe B", { typeLine: "Enchantment", manaCost: "{1}{W}", manaValue: 2 }), 1);
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: a, targets: [], grantedAlt: "life" });
+    g = settle(g);
+    expect(g.players.p1!.life).toBe(life - 3);
+    expect(refuse(g, "p1", { type: "castSpell", cardId: b, targets: [], grantedAlt: "life" })).toMatch(/points de vie/);
+    // Sacrifier l'enchantement de valeur de mana 3 : +3/+0 jusqu'à la fin du tour.
+    ench = a;
+    g = mana(g, "p1", "BCC");
+    g = act(g, "p1", { type: "activateAbility", cardId: demon, index: abilityIndex(g, demon, "Sacrifice another enchantment"), sacrifice: ench });
+    g = settle(g);
+    expect(creaturePower(g, demon)).toBe(9);
+  });
+
+  it("Aminatou's Augury : un terrain sur le champ de bataille, puis un sort gratuit par type de carte", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g, spell] = inHand(g, "p1", real("Aminatou's Augury"));
+    const lib = g.players.p1!.zones.library;
+    const set = (i: number, c: CardData) => (g.cardData[g.cards[lib[i]!]!.cardId] = { ...c, id: g.cards[lib[i]!]!.cardId });
+    set(0, fakeCard("Forêt", { typeLine: "Basic Land — Forest" }));
+    set(1, bear("Ours A"));
+    set(2, bear("Ours B"));
+    set(3, fakeCard("Golem", { typeLine: "Artifact Creature — Golem", power: "3", toughness: "3", manaCost: "{3}", manaValue: 3 }));
+    const ids = lib.slice(0, 4);
+    g = mana(g, "p1", "UUCCCCCC");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [] });
+    g = settle(g);
+    g = act(g, "p1", { type: "chooseCards", cardId: spell, cardIds: [ids[0]!] });
+    g = settle(g);
+    expect(g.cards[ids[0]!]!.zone).toBe("battlefield");
+    g = act(g, "p1", { type: "castSpell", cardId: ids[1]!, targets: [] });
+    g = settle(g);
+    expect(g.cards[ids[1]!]!.zone).toBe("battlefield");
+    // Le type « créature » a servi : le second Ours ne peut plus être lancé ainsi.
+    expect(refuse(g, "p1", { type: "castSpell", cardId: ids[2]!, targets: [] })).toMatch(/déjà été lancé/);
+    // Le Golem utilise le type « artefact », sans question (le type créature est déjà pris).
+    g = act(g, "p1", { type: "castSpell", cardId: ids[3]!, targets: [] });
+    g = settle(g);
+    expect(g.cards[ids[3]!]!.zone).toBe("battlefield");
   });
 });

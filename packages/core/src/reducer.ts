@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -772,7 +772,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -794,6 +794,15 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     if ((permission?.free || permission?.foretell) && (evoke || alternative)) throw new ActionError("Ce sort se lance sans payer son coût : pas d'évocation ni de coût alternatif.");
     if (gyCast && (evoke || alternative)) throw new ActionError("Ce sort se lance pour son coût de cimetière : pas d'évocation ni de coût alternatif.");
+    // Aminatou's Augury : un sort par type de carte non-terrain ; un sort à plusieurs types en utilise un, au choix du joueur.
+    if (permission?.typeQuota) {
+      const used = g.typeQuotas?.[permission.typeQuota] ?? [];
+      const typeLine = currentTypeLine(g, card);
+      const free = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Planeswalker", "Sorcery"].filter((t) => new RegExp(`\\b${t}\\b`).test(typeLine) && !used.includes(t));
+      if (free.length === 0) throw new ActionError(`Un sort de chacun des types de ${cardName(g, card)} a déjà été lancé ainsi (${permission.reason}).`);
+      const pick = free.length === 1 ? free[0]! : askReplacementChoice(actor.id, `${permission.reason} : quel type de carte ce sort utilise-t-il ?`, free.map((t) => ({ id: t, label: TYPE_FR[t.toLowerCase()] ?? t })), free[0]!);
+      (g.typeQuotas ??= {})[permission.typeQuota] = [...used, pick];
+    }
     // Précipitation, blitz, spectacle, déferlement : un seul coût alternatif à la fois (118.9a).
     let altCost: string | undefined;
     if (castAlt) {
@@ -965,12 +974,21 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError(`Choisis une carte ${colorName} de ta main à exiler.`);
       }
     }
+    // Omniscience, One with the Multiverse, Demon of Fate's Design : un coût alternatif donné par un permanent (118.9a : un seul à la fois).
+    let grant: { source: CardInstance; cost: "free" | "lifeForMv" } | undefined;
+    if (grantedAlt) {
+      if (permission?.free || permission?.altCost || permission?.foretell || gyCast || evoke || alternative || castAlt || topPayLife) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
+      grant = grantedAltCosts(g, actor.id, card, faceData?.typeLine ?? data.typeLine).find((o) => o.cost === (grantedAlt === "free" ? "free" : "lifeForMv"));
+      if (!grant) throw new ActionError(grantedAlt === "free" ? "Aucun effet ne permet de lancer ce sort sans payer son coût de mana." : "Aucun effet ne permet de lancer ce sort en payant des points de vie.");
+      grant.source.altGrantTurn = g.turn.number;
+      if (grant.cost === "free") log(g, actor.id, `${actor.name} lance ${cardName(g, card)} sans payer son coût de mana (${cardName(g, grant.source)}).`);
+    }
     // Bolas's Citadel : PV égaux à la valeur de mana ; si Realmwalker permet aussi de la lancer, le joueur choisit (`topPayLife`).
-    const topByLife = !!topCast?.lifeForMv && (!topCast.mana || !!topPayLife);
+    const topByLife = (!!topCast?.lifeForMv && (!topCast.mana || !!topPayLife) && !grant) || grant?.cost === "lifeForMv";
     if (topPayLife && !topCast?.lifeForMv) throw new ActionError("Aucun effet ne permet de lancer ce sort en payant des points de vie.");
     const topLife = topByLife ? (data.manaValue ?? 0) : 0;
     if (topLife > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife} à payer).`);
-    const costText = permission?.free || topByLife ? "" : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
+    const costText = permission?.free || topByLife || grant?.cost === "free" ? "" : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
     const tax = fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0;
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
@@ -1036,7 +1054,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
     const selfReduction = g.settings.enforceRules && !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
-    const reduction = permission?.free || (alternative && effects?.alternativeIf) ? 0 : reductions.generic + selfReduction + emergeReduction;
+    const reduction = permission?.free || grant || (alternative && effects?.alternativeIf) ? 0 : reductions.generic + selfReduction + emergeReduction;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
     let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + (g.settings.enforceRules ? striveExtraCost(g, card, faceIndex, chosen.length) : "");
@@ -1179,7 +1197,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (delved.length > 0) log(g, actor.id, `${actor.name} exile ${delved.map((c) => cardName(g, c)).join(", ")} de son cimetière (fouille).`);
     if (topLife > 0) {
       payLife(g, actor, topLife);
-      log(g, actor.id, `${actor.name} paie ${topLife} PV (valeur de mana de ${name}) à la place du coût de mana.`);
+      log(g, actor.id, `${actor.name} paie ${topLife} PV (valeur de mana de ${name}) à la place du coût de mana${grant ? ` (${cardName(g, grant.source)})` : ""}.`);
     }
     if (alternative && effects?.alternativeLife) {
       payLife(g, actor, effects.alternativeLife);
@@ -5558,6 +5576,20 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       return true;
     }
     // T'Chaka : les cartes qui vont être meulées par l'effet précédent ; une du bon type peut revenir en main.
+    // Aminatou's Augury : un terrain parmi les cartes que l'effet précédent exile du dessus de la bibliothèque.
+    if (effect.type === "putExiledLand") {
+      const exile = effects[index - 1];
+      const n = exile?.type === "exileTop" && exile.who === "you" && typeof exile.count === "number" ? exile.count : 0;
+      const top = controller.zones.library.slice(0, n);
+      for (const id of top) addRevealed(g.cards[id]!, g.turnOrder);
+      const options = top.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, shown: top, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles qui seront exilées, à mettre sur le champ de bataille` };
+      return true;
+    }
     if (effect.type === "takeMilled") {
       const mill = effects[index - 1];
       const n = mill?.type === "mill" && mill.who === "you" && typeof mill.count === "number" ? mill.count : 0;
@@ -6925,7 +6957,8 @@ function activateAbility(
     ...(anyColor ? { color: color! } : {}),
     // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
-    ...(sacrificed && isCreature(g, sacrificed) ? { sacrificedStats: creatureStats(g, sacrificed) } : {}),
+    // Demon of Fate's Design : la valeur de mana de n'importe quel permanent sacrifié ; force et endurance d'une créature.
+    ...(sacrificed ? { sacrificedStats: { ...(isCreature(g, sacrificed) ? creatureStats(g, sacrificed) : { power: 0, toughness: 0 }), manaValue: sacrificed.faceDown || sacrificed.isToken ? 0 : (g.cardData[sacrificed.cardId]?.manaValue ?? 0) } } : {}),
     // La source sacrifiée pour le coût : sa dernière information connue (608.2h).
     ...(cost.sacrificeSelf ? { sourceCounters: { ...card.counters }, ...(isCreature(g, card) ? { sourceStats: creatureStats(g, card) } : {}) } : {}),
     ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),

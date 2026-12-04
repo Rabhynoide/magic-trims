@@ -1118,6 +1118,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "shuffle", ifLibrarySearched: true });
       continue;
     }
+    // Aminatou's Augury : après « Exile the top eight cards of your library ».
+    if ((m = new RegExp(`^you may put an? (${CARD_TYPE_LIST}) card from among them onto the battlefield$`, "i").exec(s)) && result.effects.at(-1)?.type === "exileTop") {
+      result.effects.push({ type: "putExiledLand", types: cardTypeList(m[1]!) });
+      continue;
+    }
+    if (/^until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost$/i.test(s) && result.effects.some((e) => e.type === "exileTop")) {
+      result.effects.push({ type: "castExiledPerType" });
+      continue;
+    }
     // Sensei's Divining Top : « Draw a card, then put this artifact on top of its owner's library. » (le permanent source de la capacité).
     if ((m = /^put ~ on (top|the bottom) of its owner's library$/i.exec(s))) {
       result.effects.push({ type: "selfToLibrary", position: /top/i.test(m[1]!) ? "top" : "bottom" });

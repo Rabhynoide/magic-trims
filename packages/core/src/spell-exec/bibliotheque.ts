@@ -612,6 +612,30 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "putExiledLand": {
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => state.exiledThisWay.includes(id) && g.cards[id]?.zone === "exile");
+      for (const id of chosen) {
+        const c = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+        log(g, null, `${caster.name} met ${cardName(g, c)} sur le champ de bataille (parmi les cartes exilées).`);
+      }
+      break;
+    }
+    case "castExiledPerType": {
+      // Un groupe par résolution : chaque type de carte non-terrain sert une seule fois (le joueur choisit lequel pour un sort à plusieurs types).
+      const group = `${source.instanceId}:${g.turn.number}:${Object.keys(g.typeQuotas ?? {}).length}`;
+      // Les groupes des tours passés ne servent plus (la permission ne vaut que ce tour).
+      g.typeQuotas = Object.fromEntries(Object.entries(g.typeQuotas ?? {}).filter(([k]) => k.split(":")[1] === String(g.turn.number)));
+      g.typeQuotas[group] = [];
+      let n = 0;
+      for (const id of state.exiledThisWay) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "exile" || /\bLand\b/.test(currentTypeLine(g, c))) continue;
+        c.castPermission = { free: true, turn: g.turn.number, reason: sourceName, typeQuota: group, caster: caster.id };
+        n++;
+      }
+      log(g, null, `${caster.name} peut lancer gratuitement ce tour, parmi ${plural(n, "carte exilée", "cartes exilées")}, un sort de chaque type de carte non-terrain (${sourceName}).`);
+      break;
+    }
     case "exileTop": {
       state.exiledThisWay = [];
       for (const p of whoOf(effect.who)) {
