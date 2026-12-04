@@ -38,6 +38,8 @@ Les procédures détaillées ne sont plus ici (économie de tokens) : invoquer l
 | `interface` | Travail sur l'appli Electron / React (`packages/app`) : textes, localisation, IPC, contraintes du user |
 | `preparer-pr` | Fin de lot : vérifications, CHANGELOG, `docs/connaissances/`, `docs/regles.md`, #231, Refs/Closes |
 | `steward` | Suivi d'une PR ouverte par le fil (CI, conflits, relectures, fusion) ; lue automatiquement à chaque événement de PR |
+| `ajout-deck` | Nouveau deck : seulement via l'appli (Prompt moteur collé ou issue du bouton 🐙) ; fichier Oracle par `scripts/deck-oracle.mts`, test de support, puis `prompt-moteur` |
+| `lot-chantier` | Début d'un fil « lot N » : choisir dans `etat-chantiers.md`, implémenter, mesurer, mettre à jour la reprise, PR brouillon |
 | `relire-pr` | Relire / valider / fusionner la PR du second Claude ou d'un contributeur externe |
 
 **Proposer une compétence** : en fin de fil, si une procédure de plusieurs étapes a été refaite à la main (déjà vue dans un fil précédent, ou appelée à revenir), ou si une compétence existante a égaré le fil (étape fausse, chemin absent, oubli), le dire au user **en une ligne** : nom proposé et ce qu'elle couvrirait, ou correction proposée. Ne la créer ou la modifier qu'avec son accord (comme une `proposal`), sauf correction d'une erreur factuelle évidente (chemin, nom de commande) faite dans la PR du lot. Une procédure répétée va dans une compétence, jamais dans un paragraphe de plus de `CLAUDE.md`.

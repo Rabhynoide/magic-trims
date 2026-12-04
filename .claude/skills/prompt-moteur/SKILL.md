@@ -5,6 +5,8 @@ description: Traiter un « Prompt moteur » de deck collé par le user (liste de
 
 # Traiter un Prompt moteur
 
+Entrée d'un nouveau deck et génération du fichier Oracle de test : compétence **ajout-deck**.
+
 Un prompt moteur collé par le user = **feu vert pour travailler ce deck**. Préférence du user : **traiter toutes les cartes du deck en une seule PR**, pas en lots successifs.
 
 ## Déroulé

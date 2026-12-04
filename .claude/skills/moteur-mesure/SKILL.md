@@ -39,3 +39,12 @@ Pour regarder une carte précise : `jq '."Nom de la carte"' <tmp>/photo-moteur/a
 - `CHANGELOG.md` (nombre de cartes gérées) et `docs/connaissances/etat-chantiers.md` (nouveau total, restes chiffrés) : voir **preparer-pr**.
 
 Méthode manuelle (si besoin) : `npx tsx scripts/photo-moteur/snap.mts avant.json` sur l'état avant (`ROOT=<autre copie>` pour photographier une autre copie), même chose après, puis `node scripts/photo-moteur/cmp.mjs avant.json apres.json`.
+
+## Rafraîchir le bulk Oracle (nouvelle extension, écart de total)
+
+Le total « Commander full » dépend de la date du bulk : même moteur, bulk du 01/12 → 16 830, bulk du 02/12 → 16 831. Ne jamais comparer deux totaux de bulks différents.
+
+1. Rafraîchir : `ORACLE_REFRESH=1 node scripts/photo-moteur/mesure.mjs` (télécharge le plus récent dans `/mnt/project-files/donnees/` ; Scryfall n'est joignable que dans l'environnement cloud « magic-trims » ; `NODE_USE_ENV_PROXY=1` si `fetch` échoue). Les anciens `oracle-cards-*.jsonl` peuvent être supprimés (200 Mo chacun) ; le plus récent sert.
+2. **Remesurer `origin/main` seul** (même commande sans modification) pour obtenir le nouveau total de référence, puis seulement mesurer le lot.
+3. Reporter dans `etat-chantiers.md` (en-tête) : nouveau total **et date du bulk**, avec l'écart dû au bulk si on le connaît.
+
