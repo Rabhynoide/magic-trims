@@ -2,6 +2,7 @@
 import type { CountSpec, SpellClass } from "./statics.js";
 import { amount } from "./effects-filters.js";
 import type { PlayerId } from "./types.js";
+import type { DamageModify } from "./damage-modify.js";
 
 /** Une cible choisie au lancement : une carte (champ de bataille ou pile) ou un joueur. */
 export type Target = { kind: "card"; id: string } | { kind: "player"; id: PlayerId };
@@ -974,6 +975,8 @@ type EffectBase =
   | { type: "exileGraveyardCard"; target: number }
   /** Lightning Helix-like : « If that creature would die this turn, exile it instead. » (remplacement 614, la cible de l'effet précédent). */
   | { type: "exileIfDies"; target: number }
+  /** 614.1a jusqu'à la fin du tour : « If a source you control would deal damage this turn, it deals double that damage instead » (Insult, Goblin Goliath, The Flame of Keld III). */
+  | { type: "damageModifyTurn"; mod: DamageModify }
   /** Power Pack : « At the beginning of your next upkeep, you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent) ; `exileInstead` : « If that spell would be put into your graveyard, exile it instead ». */
   | { type: "delayedCastExiled"; target: number; exileInstead?: boolean }
   /**

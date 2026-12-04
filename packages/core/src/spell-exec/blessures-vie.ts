@@ -4,12 +4,19 @@ import { lifeSharers } from "../modes.js";
 import { WORD_OPTION, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
+import { damageOpLabel } from "../damage-modify.js";
 import type { CardInstance, DamagePrevention } from "../types.js";
 
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, allMatching } = c;
   switch (effect.type) {
+    case "damageModifyTurn": {
+      // 614.1a : jusqu'à la fin du tour, appliqué par `modifyDamage` comme les statiques `damageModify`.
+      (g.damageModifiers ??= []).push({ controllerId: caster.id, sourceName, ...(ability?.sourceId ? { sourceCardId: ability.sourceId } : {}), mod: effect.mod });
+      log(g, null, `${sourceName} : jusqu'à la fin du tour, ${damageOpLabel(effect.mod.op)}.`);
+      break;
+    }
     case "preventDamage": {
       // 615 : une prévention jusqu'à la fin du tour, appliquée par `modifyDamage`.
       const selfId = ability?.sourceId ?? source.instanceId;
