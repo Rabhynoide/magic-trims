@@ -27,7 +27,7 @@ Gains estimés des chantiers Opus (inventaire `docs/etudes/inventaire-effets.md`
 - Le second Claude (decks) n'a plus de tokens (2026-12-02) : le user a demandé aux fils de gérer eux-mêmes la fusion (rebase sur `main`, mesure, CI verte avant fusion). Contributeurs externes : jamais de fusion de leur part (voir `CLAUDE.md`).
 - GitHub refuse de demander la relecture à l'auteur de la PR (le propriétaire du dépôt) : ne pas insister.
 - Un fil ne pousse que sur sa branche `claude/project-thread-*`. Pour plusieurs lots : commits locaux, un lot publié à la fois, puis à chaque fusion repartir de `origin/main`, cherry-pick du lot suivant, suite complète, push, PR.
-- Gros chantier moteur : photo `cardSupport` avant/après sur tout le bulk Oracle, **0 carte en baisse** (méthode dans `CLAUDE.md`, scripts `scripts/photo-moteur/`).
+- Gros chantier moteur : photo `cardSupport` avant/après sur tout le bulk Oracle, **0 carte en baisse** (compétence `moteur-mesure` : `node scripts/photo-moteur/mesure.mjs`).
 
 ## Outils et accès
 - Cartes Oracle en cache dans `/mnt/project-files/donnees/oracle-cards-*.jsonl` (hors dépôt, dossier partagé du projet) ; à rafraîchir après chaque extension (`ORACLE_REFRESH=1`).
@@ -35,3 +35,5 @@ Gains estimés des chantiers Opus (inventaire `docs/etudes/inventaire-effets.md`
 - Licence : Forge et XMage sont en GPL, **jamais de code copié** ; argentum-engine est en MIT (© Vincent Bons), à créditer si une implémentation s'en inspire.
 
 - **Prompt moteur → issue** (PR 332) : bouton 🐙 à côté de 📋 ; ouvre `issues/new?title=&body=` via `shell.openExternal` (IPC `issue:open`, adresse vérifiée par `isIssueUrl`), sans jeton GitHub. Au-delà de ~8 000 caractères d'adresse, le prompt est copié dans le presse-papiers et le corps ne contient qu'une invite à coller. Logique testée dans `core/test/issue-link.test.ts` ; l'appli n'a pas été vérifiée à l'écran. Reste possible : création directe par l'API (demanderait un jeton, déconseillé).
+
+- **Compétences Claude Code** (suite à un audit, 2026-12-04) : les procédures récurrentes sont dans `.claude/skills/` (`moteur-motif`, `moteur-mesure`, `prompt-moteur`, `preparer-pr`, `relire-pr`), chargées seulement quand la tâche les demande ; `CLAUDE.md` ne garde que les règles fermes et les repères (~20 % plus court). Une nouvelle procédure répétée = une compétence, pas un paragraphe de plus dans `CLAUDE.md`.
