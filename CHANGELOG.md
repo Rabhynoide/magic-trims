@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Nouveautés
+- **Deck Eshki Dragonclaw entièrement géré** : Forgotten Ancient (ses marqueurs se déplacent un par un sur les créatures choisies), Bohn et Dream Devourer (présage donné aux cartes de la main), Ojer Pakpatiq (rebond donné aux éphémères, retour transformé en Temple avec trois marqueurs temps), et une quinzaine de Sagas qui reviennent transformées. **16 932 cartes Commander gérées** (+17). (PR 350)
 - **Deck Eshki Dragonclaw** : le **cadeau** (gift) se promet en lançant le sort (nouvelle entrée du menu : l'adversaire choisi reçoit sa carte, son Poisson, sa Nourriture… avant les autres effets, et le sort fait sa version améliorée) ; terrains filtres (Fire-Lit Thicket, Flooded Grove…), Hydra's Growth, Eshki Dragonclaw, Halana and Alena, Terrasymbiosis, Rhythm of the Wild, Entish Restoration, Silverback Elder, Bonecrusher Giant, Combat Research. **16 915 cartes Commander gérées** (+61). (PR 349, menu non vérifié à l'écran)
 - **CI renforcée** : mesure « Commander full » automatique sur les PR du moteur (échec en cas de baisse), typecheck des scripts, annulation des passages obsolètes d'une PR et délais maximum ; aucun changement du moteur ni de la publication Windows. (PR 346, 347)
 - **Outils pour les Claude du projet** : compétences `ajout-deck` et `lot-chantier`, script `scripts/deck-oracle.mts` (fichier Oracle d'un deck depuis le bulk), procédure de rafraîchissement du bulk dans `moteur-mesure` ; aucun changement du moteur. (PR 345)

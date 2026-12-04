@@ -16,7 +16,7 @@ import {
   chooseOptionsOf,
   entersUntappedChoice,
   exilePermissionHolds,
-  foretellCost,
+  foretellCostFor,
   miracleCost,
   spliceCost,
   aftermathFace,
@@ -258,7 +258,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   }
 
   // Présage : {2} pendant son tour, la carte part en exil face cachée.
-  const foretell = zone === "hand" && card.ownerId === me && view.settings.enforceRules ? foretellCost(cardData(view, card)) : null;
+  const foretell = zone === "hand" && card.ownerId === me && view.settings.enforceRules ? foretellCostFor(stateFromView(view), me, cardData(view, card)) : null;
   if (foretell) {
     items.push({ label: `Présager pour {2} (à lancer plus tard pour ${foretell})`, onClick: () => void act({ type: "foretell", cardId: id }) }, { separator: true, label: "" });
   }

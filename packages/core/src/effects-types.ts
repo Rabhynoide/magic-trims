@@ -620,6 +620,8 @@ type EffectBase =
   | { type: "mana"; mana: string[]; persist?: boolean; restrict?: { subtype: string; abilities: boolean } }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
   /** `times` : multiplicateur (Orchard Elemental : « two +1/+1 counters … for each sprout vote »). */
+  /** Forgotten Ancient : « move any number of +1/+1 counters from ~ onto other creatures » : le contrôleur attribue chaque marqueur, un par un (`distributeKey`), ou s'arrête. */
+  | { type: "moveCountersFromSelf"; kind: string }
   /** Hydra's Growth : « put a +1/+1 counter on enchanted creature », « double the number of +1/+1 counters on enchanted creature » (le permanent auquel la source est attachée). */
   | { type: "counterAttached"; kind: string; count: number; double?: boolean }
   | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean }
@@ -965,7 +967,9 @@ type EffectBase =
   | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
   /** `counters` : « with a +1/+1 counter on it » (Résurrection : Vorapede ; persistance : Glen Elendra Archmage). */
-  | { type: "returnEventCard"; tapped: boolean; owner: boolean; counters?: { kind: string; count: number } }
+  | { type: "returnEventCard"; tapped: boolean; owner: boolean; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean }
+  /** Ojer Pakpatiq : « Whenever you cast an instant spell from your hand, it gains rebound » : le sort de l'événement a le rebond (702.88). */
+  | { type: "grantReboundEvent" }
   /**
    * Gift of Immortality : « Return this card to the battlefield attached to that creature at the beginning of the next end step. »
    * (`delayReturnSelfAttached` programme la capacité retardée, `returnSelfAttached` la résout : l'Aura revient depuis le cimetière, attachée à la créature revenue).

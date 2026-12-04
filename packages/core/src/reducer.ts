@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -635,7 +635,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   foretell(g, actor, { cardId }) {
     const card = getCard(g, cardId);
     if (card.zone !== "hand" || card.ownerId !== actor.id) throw new ActionError("Présage : la carte doit être dans ta main.");
-    const cost = foretellCost(g.cardData[card.cardId]);
+    const cost = foretellCostFor(g, actor.id, g.cardData[card.cardId]);
     if (!cost) throw new ActionError("Cette carte n'a pas le présage.");
     if (!isActivePlayer(g, actor.id)) throw new ActionError("Tu ne peux présager que pendant ton tour.");
     if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
@@ -2441,6 +2441,7 @@ export function moveCardTo(
     delete card.alternative;
     delete card.castFromHand;
     delete card.bargained;
+    delete card.gainsRebound;
     delete card.foretold;
     delete card.suspendCast;
     if (to !== "battlefield") {
@@ -4302,6 +4303,21 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       continue;
     }
+    // Forgotten Ancient : chaque marqueur déplacé est attribué à une autre créature, un par un ; aucune créature choisie : on s'arrête.
+    if (effect.type === "moveCountersFromSelf") {
+      const self = card.ability ? g.cards[card.ability.sourceId] : undefined;
+      const n = Math.min(99, self?.zone === "battlefield" ? (self.counters[effect.kind] ?? 0) : 0);
+      const options = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => id !== self?.instanceId && isCreature(g, g.cards[id]!));
+      for (let j = 0; j < n && options.length > 0; j++) {
+        const key = distributeKey(index, j);
+        const got = card.choices?.[key];
+        if (got && got.length === 0) break;
+        if (got) continue;
+        card.cardChoice = { index: key, options, min: 0, max: 1, label: `Déplacer un marqueur ${counterLabel(effect.kind)} (${j + 1} sur ${n} au plus) : choisis la créature qui le reçoit, ou aucune pour arrêter` };
+        return true;
+      }
+      continue;
+    }
     // 609.7a : « a [red] source of your choice » : la source est choisie à la résolution, parmi les permanents et les sorts sur la pile qui ont les propriétés demandées.
     const chosenBy = effect.type === "preventDamage" ? effect.by?.chosen : effect.type === "redirectDamage" ? effect.spec.by?.chosen : undefined;
     if (chosenBy && !card.choices?.[index]) {
@@ -5591,7 +5607,7 @@ function registerParadigm(g: GameState, card: CardInstance): void {
 /** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond. */
 function finishSpell(g: GameState, card: CardInstance): void {
   const data = g.cardData[card.cardId];
-  if (card.castFromHand && g.settings.enforceRules && /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "")) {
+  if (card.castFromHand && g.settings.enforceRules && (card.gainsRebound || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""))) {
     const owner = card.ownerId;
     const name = cardName(g, card);
     const exiled = moveCardTo(g, card.instanceId, "exile", "top");

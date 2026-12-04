@@ -13,6 +13,8 @@ Un deck n'entre **jamais** autrement que par l'appli :
 
 Ne pas scanner un deck à la main ni demander une liste sous une autre forme. Une issue de ce type : s'assigner / commenter « je prends » avant tout (voir **prompt-moteur**).
 
+**Un deck demandé se termine toujours à 100 %** (exigence du user, 2026-12-04) : toutes les cartes du prompt, effets « très uniques » compris ; ne jamais en laisser de côté pour économiser des tokens.
+
 Le prompt ne contient que les cartes **non gérées** (texte Oracle et phrases manquantes, par famille). Un deck « Tout est géré » : rien à faire, le dire.
 
 ## Déroulé

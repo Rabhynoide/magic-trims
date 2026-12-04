@@ -64,6 +64,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const w = m[1]?.toLowerCase();
     return [{ type: "discover", count: amount(m[2]!), ...(w === "that player" || w === "they" ? { who: "event" as const } : {}) }];
   }
+  // Forgotten Ancient : « move any number of +1/+1 counters from ~ onto other creatures » (122.5 : retirés de l'un, mis sur l'autre).
+  if ((m = /^move any number of (\+1\/\+1|-1\/-1) counters from ~ onto other creatures$/i.exec(s))) return [{ type: "moveCountersFromSelf", kind: m[1]! }];
   // Hydra's Growth : « put a +1/+1 counter on enchanted creature », « double the number of +1/+1 counters on equipped creature ».
   if ((m = new RegExp(`^put ${NUM} (\\+1\\/\\+1|-1\\/-1) counters? on (?:enchanted|equipped) creature$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
     return [{ type: "counterAttached", kind: m[2]!, count: amount(m[1]!) as number }];
@@ -383,9 +385,13 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put (?:the same number and kind of|its) counters on ~$/i.test(s)) return [{ type: "counterSelfEvent" }];
   if (/^return ~ to the battlefield attached to that creature at the beginning of the next end step$/i.test(s)) return [{ type: "delayReturnSelfAttached" }];
   if (/^return ~ to the battlefield attached to that creature$/i.test(s)) return [{ type: "returnSelfAttached" }];
-  if ((m = /^return (?:it|that card) to the battlefield( tapped)? under (your|its owner's) control(?: with an? (\+1\/\+1|-1\/-1) counter on it)?$/i.exec(s))) {
-    return [{ type: "returnEventCard", tapped: !!m[1], owner: /owner/i.test(m[2]!), ...(m[3] ? { counters: { kind: m[3], count: 1 } } : {}) }];
+  // Ojer Pakpatiq : « return it to the battlefield tapped and transformed under its owner's control with three time counters on it ».
+  if ((m = /^return (?:it|that card) to the battlefield( tapped)?( and transformed| transformed)? under (your|its owner's) control(?: with (an?|one|two|three|four|five) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it)?$/i.exec(s))) {
+    const count = m[4] ? (/^an?$/i.test(m[4]) ? 1 : NUMBER_WORDS[m[4].toLowerCase()]!) : 0;
+    return [{ type: "returnEventCard", tapped: !!m[1], owner: /owner/i.test(m[3]!), ...(m[2] ? { transformed: true } : {}), ...(m[5] ? { counters: { kind: m[5].toLowerCase(), count } } : {}) }];
   }
+  // Ojer Pakpatiq : « it gains rebound » (le sort lancé de l'événement, 702.88).
+  if (/^it gains rebound$/i.test(s)) return [{ type: "grantReboundEvent" }];
   if ((m = new RegExp(`^~ deals ${NUM} damage to that player$`, "i").exec(s))) {
     return [{ type: "damage", target: "event", amount: amount(m[1]!) }];
   }

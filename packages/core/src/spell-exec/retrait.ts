@@ -302,8 +302,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // La carte doit être restée là où l'événement l'a mise (sinon c'est un nouvel objet, règle 400.7).
       if (!back || back.zone !== (ability?.eventCardId ? ability.eventZone : state.lastExiled?.zone) || back.ability) break;
       const controllerId = effect.owner ? back.ownerId : caster.id;
+      // 712.14a : une carte à deux faces mise sur le champ de bataille « transformée » arrive face arrière visible.
+      const transformed = effect.transformed && g.cardData[back.cardId]?.faces?.length === 2;
+      if (transformed) back.faceIndex = 1;
       const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped });
-      log(g, null, `${cardName(g, back)} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
+      log(g, null, `${cardName(g, back)} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}${transformed ? " et transformé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
       // Résurrection, persistance : elle revient avec un marqueur (posé à l'arrivée, avant toute action d'état).
       if (effect.counters && returned.zone === "battlefield") {
         const n = addCounters(g, returned, effect.counters.kind, effect.counters.count);

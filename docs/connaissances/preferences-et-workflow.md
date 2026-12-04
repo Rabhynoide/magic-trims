@@ -3,6 +3,7 @@
 ## Préférences
 - **Langue : français** partout (interface, journal, PR, commits, commentaires).
 - **Une PR par lot cohérent**, plusieurs PR ouvertes d'un coup possibles ; pour un deck restant (prompt moteur), viser **une seule PR** plutôt que des lots successifs (Lathril : « traite toutes les cartes en une fois », fusionné quelques minutes après la CI verte).
+- **Deck demandé = deck terminé à 100 %** (2026-12-04) : toutes les cartes du Prompt moteur, effets uniques compris ; ne jamais en laisser de côté pour économiser des tokens.
 - **Économiser les tokens** : clore les fils finis, ouvrir un fil neuf par lot ou sujet plutôt que prolonger un long fil. Conseiller Sonnet ou Opus avant de lancer un fil et attendre le choix du user, sauf pour la file Sonnet ci-dessous.
 - **Pas d'amélioration du bot pour l'instant** (coût jugé trop élevé) : le bot sert à générer des logs en jouant les decks.
 - **Marqueurs** : clés internes en anglais (`loyalty`, `lore`, `age`…), affichage en français (PR 269).

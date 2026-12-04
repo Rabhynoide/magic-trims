@@ -32,7 +32,8 @@ function real(name: string): CardData {
     oracleText: c.oracleText ?? "",
     manaCost: c.manaCost ?? "",
     ...(c.power ? { power: c.power, toughness: c.toughness } : {}),
-    ...(c.faces ? { faces: c.faces as CardData["faces"] } : {}),
+    // Le fichier Oracle ne donne pas le coût de chaque face : celui de la carte pour la face avant, aucun pour la face arrière.
+    ...(c.faces ? { faces: (c.faces as NonNullable<CardData["faces"]>).map((f, i) => ({ ...f, manaCost: i === 0 ? (c.manaCost ?? "") : "" })) } : {}),
   });
 }
 function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
@@ -63,11 +64,8 @@ const tokens = (g: GameState, playerId: string, subtype: string) =>
   g.players[playerId]!.zones.battlefield.filter((id) => g.cards[id]!.isToken && (g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").includes(subtype));
 
 describe("Deck Eshki Dragonclaw : niveau de support", () => {
-  // Restes (effets uniques, laissés de côté) : Forgotten Ancient (déplacer des marqueurs), Ojer Pakpatiq (rebond conféré, retour transformé),
-  // Bohn (présage conféré aux cartes en main).
-  const left = ["Forgotten Ancient", "Ojer Pakpatiq, Deepest Epoch // Temple of Cyclical Time", "Bohn, Beguiling Balladeer"];
-  it("les autres cartes du deck sont entièrement gérées", () => {
-    for (const c of deck as OracleCard[]) if (!left.includes(c.name)) expect(cardSupport(real(c.name)), c.name).toMatchObject({ level: "full", unknown: [] });
+  it("toutes les cartes du deck sont entièrement gérées", () => {
+    for (const c of deck as OracleCard[]) expect(cardSupport(real(c.name)), c.name).toMatchObject({ level: "full", unknown: [] });
   });
 });
 
@@ -268,5 +266,73 @@ describe("Autres cartes du deck", () => {
     g.cards[a2]!.attachedTo = bear;
     expect(creatureStats(g, g.cards[hero]!).power).toBe(3);
     expect(creatureStats(g, g.cards[bear]!).power).toBe(2);
+  });
+});
+
+describe("Effets uniques du deck", () => {
+  it("Forgotten Ancient : à l'entretien, ses marqueurs sont déplacés un par un sur d'autres créatures", () => {
+    let g = toMain(newTestGame(2));
+    let ancient: string, bear: string;
+    [g, ancient] = put(g, "p1", real("Forgotten Ancient"));
+    [g, bear] = put(g, "p1", creature("Ours"));
+    g.cards[ancient]!.counters["+1/+1"] = 3;
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    for (let i = 0; i < 20 && g.stack.length > 0; i++) {
+      const top = g.cards[g.stack.at(-1)!]!;
+      if (top.ability?.awaitingDecision) g = act(g, "p1", { type: "decideOptional", cardId: top.instanceId, accept: true });
+      else if (top.cardChoice) {
+        const picks = (top.cardChoice.label.match(/^Déplacer un marqueur \+1\/\+1 \((\d)/)?.[1] ?? "9") <= "2" ? [bear] : [];
+        g = act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: picks });
+      } else g = act(g, g.priority!.playerId, { type: "passPriority" });
+    }
+    expect(g.cards[bear]!.counters["+1/+1"]).toBe(2);
+    expect(g.cards[ancient]!.counters["+1/+1"]).toBe(1);
+  });
+
+  it("Bohn : les cartes non-terrain de la main ont le présage, pour leur coût moins {2}", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string, land: string;
+    [g] = put(g, "p1", real("Bohn, Beguiling Balladeer"));
+    [g, spell] = inHand(g, "p1", fakeCard("Brasier", { typeLine: "Sorcery", oracleText: "Draw a card.", manaCost: "{3}{R}" }), 0);
+    [g, land] = inHand(g, "p1", fakeCard("Montagne", { typeLine: "Basic Land — Mountain", oracleText: "", manaCost: "" }), 1);
+    g = mana(g, "p1", "CC");
+    expect(refuse(g, "p1", { type: "foretell", cardId: land })).toMatch(/présage/);
+    g = act(g, "p1", { type: "foretell", cardId: spell });
+    expect(g.cards[spell]!.zone).toBe("exile");
+    expect(g.cards[spell]!.castPermission?.foretell).toBe("{1}{R}");
+  });
+
+  it("Ojer Pakpatiq : un éphémère lancé de la main gagne le rebond", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g] = put(g, "p1", real("Ojer Pakpatiq, Deepest Epoch"));
+    [g, spell] = inHand(g, "p1", fakeCard("Idée", { typeLine: "Instant", oracleText: "Draw a card.", manaCost: "" }));
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    g = resolveAll(g);
+    expect(g.cards[spell]!.zone).toBe("exile");
+    expect(g.cards[spell]!.rebound).toBe("p1");
+  });
+
+  it("Ojer Pakpatiq : en mourant, il revient engagé, transformé, avec trois marqueurs temps ; le Temple ne se retransforme qu'une fois vide", () => {
+    let g = toMain(newTestGame(2));
+    let ojer: string, kill: string;
+    [g, ojer] = put(g, "p1", real("Ojer Pakpatiq, Deepest Epoch"));
+    [g, kill] = inHand(g, "p1", fakeCard("Meurtre", { typeLine: "Instant", oracleText: "Destroy target creature.", manaCost: "" }), 1);
+    g = act(g, "p1", { type: "castSpell", cardId: kill, targets: [card(g, ojer)] });
+    g = resolveAll(g);
+    const temple = g.cards[ojer]!;
+    expect(temple.zone).toBe("battlefield");
+    expect(temple.faceIndex).toBe(1);
+    expect(temple.tapped).toBe(true);
+    expect(temple.counters.time).toBe(3);
+    g.cards[ojer]!.tapped = false;
+    g = mana(g, "p1", "UCC");
+    const index = abilityIndex(g, ojer, "Transform");
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: ojer, index })).toBeTruthy();
+    delete g.cards[ojer]!.counters.time;
+    g = act(g, "p1", { type: "activateAbility", cardId: ojer, index });
+    g = resolveAll(g);
+    expect(g.cards[ojer]!.faceIndex).toBe(0);
   });
 });

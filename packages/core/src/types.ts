@@ -431,6 +431,8 @@ export interface CardInstance {
   /** Effet qui se joue en plusieurs questions pendant la résolution (Ad Nauseam, Torment of Hailfire) : où il en est. */
   loopState?: { index: number; done: number; player: number };
   /** Rebond : exilée en se résolvant, lançable gratuitement à l'entretien suivant de ce joueur. */
+  /** Ojer Pakpatiq : ce sort sur la pile a gagné le rebond (« it gains rebound »). */
+  gainsRebound?: boolean;
   rebound?: PlayerId;
   /** Lancé pour son coût d'évocation : sacrifié en arrivant. */
   evoked?: boolean;
