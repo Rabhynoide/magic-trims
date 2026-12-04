@@ -11,11 +11,13 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "dist": "electron-vite build && electron-builder --win --publish never",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
     "@magic-trims/core": "0.1.0",
     "@magic-trims/host": "0.1.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.10.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

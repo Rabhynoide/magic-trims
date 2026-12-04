@@ -6,3 +6,5 @@ coverage/
 .DS_Store
 .env
 release/
+e2e-resultats/
+e2e-captures/
