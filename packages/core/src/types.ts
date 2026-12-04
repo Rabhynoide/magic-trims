@@ -329,6 +329,14 @@ export interface CardInstance {
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
   /** One with the Multiverse, Demon of Fate's Design : tour où son coût alternatif « once during each of your turns » a servi. */
   altGrantTurn?: number;
+  /** Psychic Paper : le dernier nom de carte de créature et le dernier type de créature choisis. */
+  chosenNameType?: { name: string; type: string };
+  /** Convocation (702.51) : les créatures qui ont convoqué ce sort, telles qu'elles étaient (Everything Comes to Dust : types de créature). */
+  convokedBy?: { typeLine: string; oracleText: string }[];
+  /** 502.3 (The Pandorica) : le contrôleur a choisi de ne pas dégager ce permanent à son étape de dégagement. */
+  stayTapped?: boolean;
+  /** Âme liée (702.95) : la créature avec laquelle celle-ci est appariée (tant que le même joueur contrôle les deux). */
+  pairedWith?: CardInstanceId;
   cardChoice?: { index: number; /** Présentation dédiée côté interface : séparation en deux tas, choix d'un tas (cartes de chaque tas dans `piles`), vote (votes déjà exprimés dans `votes`, publics, 701.38), donjon (701.49 : choix du donjon ou de la salle suivante), ordre (401.4 : toutes les options, rangées de la plus haute à la plus basse). */ kind?: "pilesSplit" | "pilesPick" | "vote" | "venture" | "order"; piles?: CardInstanceId[][]; votes?: { name: string; option: string }[]; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean; /** Répondre « oui » paie ce coût de mana (« unless its controller pays {3} ») ; un paiement impossible est refusé. */ payMana?: string; /** 609.7a : la source de blessures dont la prévention est choisie (le bot prend une source adverse). */ damageSource?: boolean; /** 800.4g : le joueur qui devait choisir a quitté la partie ; le contrôleur de l'objet choisit (options « joueur:<id> ») qui fait ce choix-là à sa place. */ reassign?: Omit<NonNullable<CardInstance["cardChoice"]>, "reassign"> };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
@@ -420,6 +428,11 @@ export interface CardInstance {
   exiledUntilLeaves?: CardInstanceId;
   /** Hors phase avec le permanent auquel elle est attachée (règle 702.26g) : revient avec lui, pas seule. */
   phasedOutIndirectly?: boolean;
+  /**
+   * Hors phase « until ~ leaves the battlefield » (Out of Time, The Moment) : ne revient pas à l'étape de dégagement tant que la source
+   * est sur le champ de bataille ; `whileTapped` (The Pandorica) : seulement tant que la source reste engagée. Revient dès que la durée finit.
+   */
+  phasedUntil?: { sourceId: CardInstanceId; whileTapped?: boolean };
   /** Provoquée par ces joueurs (jusqu'à leur prochain tour) : doit attaquer, et un autre joueur si possible. */
   goadedBy?: PlayerId[];
   /** « Doesn't untap during its controller's next untap step » (Ojutai's Breath) : cette étape de dégagement de `player` laisse le permanent engagé, `steps` fois. */
@@ -657,6 +670,11 @@ export interface PlayerState {
   hexproofFrom?: { turn: number; colors: string[] };
   /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */
   noMoreSpellsTurn?: number;
+  /** Everybody Lives! : jusqu'à la fin de ce tour (numéro du tour), le joueur a la défense talismanique, ne peut pas perdre de PV, ne peut pas perdre ni gagner la partie. */
+  hexproofTurn?: number;
+  cantLoseLifeTurn?: number;
+  cantLoseGameTurn?: number;
+  cantWinGameTurn?: number;
   /** Sorts lancés ce tour, dans l'ordre (« your first noncreature spell each turn », Esper Sentinel). */
   castHistory?: { turn: number; spells: CastRecord[] };
   /** « You may cast spells this turn as though they had flash », « The next creature spell you cast this turn can be cast as though it had flash » : dons valables ce tour (`classes` vide = tous les sorts). */
@@ -927,6 +945,8 @@ export interface GameState {
    * la partie n'avance pas. `ids` : dans l'ordre de résolution actuel (la première se résout en premier).
    */
   triggerOrder?: { playerId: PlayerId; ids: CardInstanceId[] }[];
+  /** Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type » : la partie attend ce choix (`chooseNameType`). */
+  nameTypeChoice?: { cardId: CardInstanceId; playerId: PlayerId };
   /**
    * Règle 704.5j : un joueur qui contrôle plusieurs permanents légendaires de même nom en garde un
    * (`keepLegend`) ; les autres vont au cimetière. Recalculé à chaque vérification des actions d'état.

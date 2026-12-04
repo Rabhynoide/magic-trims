@@ -19,6 +19,7 @@ import {
   foretellCostFor,
   miracleCostFor,
   unlockCost,
+  mayStayTapped,
   grantedAltCosts,
   spliceCost,
   aftermathFace,
@@ -155,6 +156,11 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       for (const door of [0, 1] as const) {
         const price = inst ? unlockCost(state, inst, door) : null;
         if (price) items.push({ label: `Déverrouiller la porte ${door === 0 ? "gauche" : "droite"} (${price.cost}${price.reduction > 0 ? `, {${price.reduction}} de moins` : ""})`, onClick: () => void act({ type: "unlockDoor", cardId: id, door }) });
+      }
+      // 502.3 (The Pandorica) : « You may choose not to untap ~ during your untap step » : choix gardé jusqu'à ce qu'on le change.
+      if (inst && view.settings.enforceRules && mayStayTapped(state, inst)) {
+        const keep = !!(card as VisibleCardView).stayTapped;
+        items.push({ label: keep ? "Dégager normalement à l'étape de dégagement" : "Ne pas dégager à l'étape de dégagement", onClick: () => void act({ type: "stayTapped", cardId: id, keep: !keep }) });
       }
     }
     if (!auto && creaturePT(view, card)) {
@@ -710,17 +716,22 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
   const data = cardData(view, card);
   if (!id || !data) return [];
   const faces = data.faces && data.faces.length > 1 ? data.faces : null;
-  const entries = (faces ?? [{ name: data.name, typeLine: data.typeLine, manaCost: data.manaCost }]).map((f, i) => ({
+  const entries: { face: number | undefined; name: string; typeLine: string; manaCost: string; fuse?: true }[] = (faces ?? [{ name: data.name, typeLine: data.typeLine, manaCost: data.manaCost }]).map((f, i) => ({
     face: faces ? i : undefined,
     name: f.name,
-    typeLine: f.typeLine,
+    typeLine: f.typeLine ?? data.typeLine,
     manaCost: f.manaCost || (faces ? "" : data.manaCost),
   }));
+  // Fusion (702.102) : depuis la main, une entrée de plus pour lancer les deux moitiés ensemble (coût total).
+  const inHand = view.players[view.viewerId]?.zones.hand.some((c) => c.instanceId === id) ?? false;
+  if (faces && faces.length === 2 && inHand && faces.every((f) => /^Fuse\b/m.test(f.oracleText ?? ""))) {
+    entries.push({ face: undefined, name: data.name, typeLine: faces[0]!.typeLine ?? data.typeLine, manaCost: faces.map((f) => f.manaCost ?? "").join(""), fuse: true });
+  }
   // Les dos des cartes à transformer ne se lancent pas : seulement les faces avec un coût, ou des terrains.
   return entries
     .filter((f, i) => i === 0 || f.manaCost || /\bLand\b/.test(f.typeLine))
     .flatMap((f): MenuItem[] => {
-      const face = f.face !== undefined ? { face: f.face } : {};
+      const face = f.fuse ? { fuse: true as const } : f.face !== undefined ? { face: f.face } : {};
       // « As ~ enters, choose a creature type » : demandé en jouant la carte.
       const askType = async (): Promise<string | null | undefined> => {
         const what = view.settings.enforceRules ? chooseTypeOf(data, f.face ?? 0) : null;
@@ -770,7 +781,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
           const faceData = faces ? faces[f.face ?? 0] : data;
           // Raccord (splice onto Arcane) : les cartes de la main dont le texte s'ajoute au sort.
           const splice: string[] = [];
-          let spellText = faceData?.oracleText ?? data.oracleText;
+          let spellText = f.fuse
+            ? faces!.map((h) => (h.oracleText ?? "").split("\n").filter((l) => !/^Fuse\b/i.test(l)).join("\n").replaceAll(h.name, data.name)).join("\n")
+            : (faceData?.oracleText ?? data.oracleText);
           if (view.settings.enforceRules && /\bArcane\b/.test(f.typeLine)) {
             const hand = view.players[view.viewerId]?.zones.hand ?? [];
             for (const c of hand) {
@@ -1041,6 +1054,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
           if (payWith === null) return;
           void act(payWith ? { ...castAction, payWith } : castAction);
       };
+      if (f.fuse) return [{ label: `Lancer ${f.name} fusionnée ${f.manaCost}`, onClick: cast(false) }];
       const items: MenuItem[] = [{ label: `Lancer ${f.name}${f.manaCost ? ` ${f.manaCost}` : ""}`, onClick: cast(false) }];
       // Coût alternatif (Baleful Mastery) : une seconde entrée.
       const faceText = (faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "";

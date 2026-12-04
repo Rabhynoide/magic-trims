@@ -27,6 +27,19 @@ export const CARTES = {
   bolasCitadel: oracle("Bolas's Citadel", "Legendary Artifact", "{3}{B}{B}{B}", "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.", { manaValue: 6, colors: ["B"] }),
   cantripNoir: oracle("Sondage", "Instant", "{1}{B}", "Draw a card.", { manaValue: 2, colors: ["B"] }),
   criDeGuerre: oracle("Cri de guerre", "Sorcery", "{1}{R}", "Creatures you control get +2/+2 and gain flying until end of turn.", { manaValue: 2, colors: ["R"] }),
+  gallifrey: fakeCard("Gallifrey Falls // No More", {
+    typeLine: "Instant // Instant",
+    manaCost: "{4}{R}{R} // {2}{W}",
+    manaValue: 9,
+    colors: ["R", "W"],
+    oracleText: "Gallifrey Falls deals 4 damage to each creature. If a creature dealt damage this way would die this turn, exile it instead.\nFuse (You may cast one or both halves of this card from your hand.)\n//\nAny number of target creatures you control phase out.\nFuse (You may cast one or both halves of this card from your hand.)",
+    faces: [
+      { name: "Gallifrey Falls", typeLine: "Instant", manaCost: "{4}{R}{R}", oracleText: "Gallifrey Falls deals 4 damage to each creature. If a creature dealt damage this way would die this turn, exile it instead.\nFuse (You may cast one or both halves of this card from your hand.)" },
+      { name: "No More", typeLine: "Instant", manaCost: "{2}{W}", oracleText: "Any number of target creatures you control phase out.\nFuse (You may cast one or both halves of this card from your hand.)" },
+    ],
+  }),
+  pandorica: oracle("The Pandorica", "Legendary Artifact", "{1}{W}", "You may choose not to untap The Pandorica during your untap step.\n{1}{W}, {T}: Untap another target nonland permanent, then it phases out. It can't phase in for as long as The Pandorica remains tapped. When The Pandorica becomes untapped or leaves the battlefield, that permanent phases in. Activate only as a sorcery.", { manaValue: 2, colors: ["W"] }),
+  psychicPaper: oracle("Psychic Paper", "Artifact — Equipment", "{2}", "As this Equipment becomes attached to a creature, choose a creature card name and a creature type.\nEquipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.\nEquip {2}", { manaValue: 2 }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
 } as const;
 
@@ -107,6 +120,32 @@ export function badges(): Scenario {
   const lu = parseSpellEffects(CARTES.criDeGuerre.oracleText!, "Cri de guerre");
   applySpellEffects(g, g.cards[sort]!, lu.effects, [], []);
   return { game: g, ids: { ours, sort } };
+}
+
+/** Gallifrey Falls // No More en main : menu « fusionnée » (les deux moitiés, coût total). */
+export function fusion(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", CARTES.gallifrey);
+  g = mana(g, "p1", "CCCCCCRRW");
+  return { game: g, ids: { sort } };
+}
+
+/** The Pandorica en jeu : menu « Ne pas dégager à l'étape de dégagement ». */
+export function resterEngage(): Scenario {
+  let g = base(2);
+  let pandorica: string;
+  ({ g, id: pandorica } = enJeu(g, "p1", CARTES.pandorica));
+  return { game: g, ids: { pandorica } };
+}
+
+/** Psychic Paper vient de s'attacher à un ours : bandeau du choix du nom et du type. */
+export function nomEtType(): Scenario {
+  let g = base(2);
+  let papier: string, ours: string;
+  ({ g, id: papier } = enJeu(g, "p1", CARTES.psychicPaper));
+  ({ g, id: ours } = enJeu(g, "p1", CARTES.ours));
+  g = act(g, "p1", { type: "attach", cardId: papier, targetId: ours });
+  return { game: g, ids: { papier, ours } };
 }
 
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */

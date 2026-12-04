@@ -651,7 +651,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^(target opponent|target player) creates a token that's a copy of (?:it|~)$/i.exec(s))) {
     return [{ type: "copyToken", player: target(playerTarget(m[1]!)) }];
   }
-  if (/^that player gets an additional upkeep step after this step$/i.test(s)) return [{ type: "extraUpkeep" }];
+  if (/^(?:that player gets|you get) an additional upkeep step after this step$/i.test(s)) return [{ type: "extraUpkeep" }];
   // Tours supplémentaires (500.7) : « Take an extra turn after this one », « Target player takes an extra turn after this one ».
   if ((m = /^(?:(you) take|(target player|target opponent|that player|each player) takes?|take) an extra turn after this one$/i.exec(s))) {
     const who = m[2] ? (/^target/i.test(m[2]) ? { target: target(playerTarget(m[2])) } : m[2].toLowerCase() === "each player" ? "all" : "event") : "you";

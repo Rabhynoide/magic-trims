@@ -2,7 +2,7 @@ import { creatureStats } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
-import { COMBAT_STEPS, addCounters, assignAbilityTargets, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import { COMBAT_STEPS, addCounters, assignAbilityTargets, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -92,10 +92,12 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const name = cardName(g, source);
       const castCount = (caster.castNames ?? []).filter((n) => n === name).length;
       if (source.castFromHand && castCount >= 2) {
-        const losers = opponentsOf(g, caster.id);
-        for (const p of losers) p.lostReason = `${caster.name} gagne avec ${name}`;
-        log(g, null, `${caster.name} gagne la partie grâce à ${name} !`);
-        leaveGame(g, losers);
+        const losers = gameLosers(g, opponentsOf(g, caster.id), caster);
+        if (losers.length > 0) {
+          for (const p of losers) p.lostReason = `${caster.name} gagne avec ${name}`;
+          log(g, null, `${caster.name} gagne la partie grâce à ${name} !`);
+          leaveGame(g, losers);
+        }
         break;
       }
       if (source.zone === "stack") {

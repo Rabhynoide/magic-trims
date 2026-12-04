@@ -2,7 +2,7 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
-import { addCounters, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { addCounters, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
@@ -19,7 +19,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "destroyAll": {
       let destroyed = 0;
-      for (const c of allMatching(effect.filter)) if (!(effect.exceptCreated && created.has(c.instanceId)) && destroy(c)) destroyed++;
+      const holder = ability ? g.cards[ability.sourceId] : self;
+      const filter = effect.maxMvCounters ? { ...effect.filter, maxManaValue: holder?.counters[effect.maxMvCounters] ?? 0 } : effect.filter;
+      for (const c of allMatching(filter)) if (!(effect.exceptCreated && created.has(c.instanceId)) && destroy(c)) destroyed++;
       if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
         log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       }
@@ -310,13 +312,21 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
-    case "exileAll":
-      for (const c of allMatching(effect.filter)) {
+    case "exileAll": {
+      // Everything Comes to Dust : les créatures qui partagent un type avec une créature qui a convoqué le sort restent ; tout part en même temps.
+      const convokers = source.convokedBy ?? [];
+      const keep = (c: CardInstance) => effect.exceptConvokedTypes && convokers.some((k) => sharesCreatureType({ typeLine: currentTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" }, k));
+      const hit = new Map<string, CardInstance>();
+      for (const c of allMatching(effect.filter)) if (!keep(c)) hit.set(c.instanceId, c);
+      for (const f of effect.also ?? []) for (const c of allMatching(f)) hit.set(c.instanceId, c);
+      for (const c of hit.values()) {
+        if (c.zone !== "battlefield") continue;
         const name = cardName(g, c);
         moveCardTo(g, c.instanceId, "exile", "top");
         log(g, null, `${name} est exilé(e).`);
       }
       break;
+    }
     case "phaseOut": {
       if (effect.fromIndex) {
         const list = targets.flatMap((tgt, i) => (i >= effect.target && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
@@ -324,7 +334,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       const c = card(effect.target);
-      if (c?.zone === "battlefield") phaseOut(g, [c]);
+      if (c?.zone !== "battlefield") break;
+      const holder = ability ? g.cards[ability.sourceId] : undefined;
+      phaseOut(g, [c]);
+      // Durée tenue par la source (The Moment, The Pandorica) ; si la source est déjà partie (ou dégagée), la durée est déjà finie.
+      if (effect.until && holder && (c.zone as string) === "phasedOut") {
+        c.phasedUntil = { sourceId: holder.instanceId, ...(effect.until === "tapped" ? { whileTapped: true } : {}) };
+        releasePhased(g, holder);
+      }
       break;
     }
     case "phaseOutProliferated": {
@@ -332,9 +349,36 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (list.length > 0) phaseOut(g, list);
       break;
     }
-    case "phaseOutAll":
-      phaseOut(g, allMatching(effect.filter));
+    case "exileChosenOwn": {
+      const holder = ability ? g.cards[ability.sourceId] : source;
+      for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "battlefield") continue;
+        const moved = moveCardTo(g, id, "exile", "top");
+        state.lastExiled = { id: moved.instanceId, zone: "exile" };
+        if (holder) moved.exiledWith = holder.instanceId;
+        log(g, null, `${caster.name} exile ${cardName(g, moved)}${effect.untilLeaves ? ` jusqu'à ce que ${holder ? cardName(g, holder) : sourceName} quitte le champ de bataille` : ""}.`);
+        // 610.3c : si la source est déjà partie, la carte revient aussitôt.
+        if (effect.untilLeaves && holder) {
+          if (holder.zone === "battlefield") moved.exiledUntilLeaves = holder.instanceId;
+          else moveCardTo(g, id, "battlefield", "top", { controllerId: moved.ownerId });
+        }
+      }
       break;
+    }
+    case "phaseOutAll": {
+      const list = allMatching(effect.filter);
+      const holder = ability ? g.cards[ability.sourceId] : undefined;
+      phaseOut(g, list);
+      const gone = list.filter((c) => c.zone === "phasedOut");
+      if (effect.until && holder) {
+        for (const c of gone) c.phasedUntil = { sourceId: holder.instanceId };
+      }
+      // Out of Time : un marqueur par créature mise hors phase ainsi.
+      if (effect.countersPerPhased && holder?.zone === "battlefield" && gone.length > 0) addCounters(g, holder, effect.countersPerPhased, gone.length);
+      if (effect.until && holder) releasePhased(g, holder);
+      break;
+    }
     case "returnEventCard": {
       const id = ability?.eventCardId ?? state.lastExiled?.id;
       const back = id ? g.cards[id] : undefined;

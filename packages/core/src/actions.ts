@@ -138,6 +138,8 @@ export type GameAction =
       graveyardCast?: "flashback" | "disturb" | "escape" | "discard" | "aftermath";
       /** Raccord (splice onto Arcane, 702.47) : les cartes de la main dont le texte s'ajoute au sort Arcane (elles restent en main). */
       splice?: CardInstanceId[];
+      /** Fusion (702.102) : lancer les deux moitiés d'une carte scindée avec « Fuse », depuis la main. */
+      fuse?: boolean;
       /** Aide (assist, 702.132) : le joueur qui a proposé son aide paie cette part du coût générique. */
       assist?: { playerId: PlayerId; amount: number };
       /** « You may cast this card from your graveyard by discarding a card in addition to paying its other costs » (Dragon Man) : la carte de la main défaussée. */
@@ -220,6 +222,10 @@ export type GameAction =
   | { type: "chooseReplacement"; optionId: string }
   /** Règles 903.9a-b : le propriétaire met (ou non) son commandant dans la zone de commandement. */
   | { type: "commanderZone"; cardId: CardInstanceId; accept: boolean }
+  /** Psychic Paper : le nom de carte de créature et le type de créature choisis quand l'Équipement s'attache. */
+  | { type: "chooseNameType"; cardId: CardInstanceId; name: string; creatureType: string }
+  /** 502.3 : « You may choose not to untap ~ during your untap step » : le contrôleur décide d'avance (`keep` : le garder engagé). */
+  | { type: "stayTapped"; cardId: CardInstanceId; keep: boolean }
   /** Règle 608.2g : renonce au lancer gratuit offert pendant une résolution (cascade, suspension). */
   | { type: "declineCast"; cardId: CardInstanceId }
   /** Choisit les cibles d'une capacité déclenchée qu'on contrôle, sur la pile. */

@@ -2,7 +2,7 @@ import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp } from "../layers.js";
-import { CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, tapCard, untap } from "../reducer.js";
+import { noteAttached, CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, tapCard, untap } from "../reducer.js";
 import { CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -312,6 +312,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       emitUnattached(g, equipment, before);
       equipment.timestamp = nextTimestamp(g);
       log(g, null, `${cardName(g, equipment)} est attaché(e) à ${cardName(g, c)}.`);
+      noteAttached(g, equipment);
       break;
     }
     case "attachEvent":
@@ -325,6 +326,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       emitUnattached(g, self, before);
       self.timestamp = nextTimestamp(g);
       log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
+      noteAttached(g, self);
       break;
     }
     case "unattachSelf": {
@@ -345,6 +347,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         e.attachedTo = c.instanceId;
         emitUnattached(g, e, before);
         e.timestamp = nextTimestamp(g);
+        noteAttached(g, e);
       }
       if (equipment.length > 0) log(g, null, `${equipment.map((e) => cardName(g, e)).join(", ")} ${equipment.length > 1 ? "sont attachés" : "est attaché"} à ${cardName(g, c)}.`);
       break;

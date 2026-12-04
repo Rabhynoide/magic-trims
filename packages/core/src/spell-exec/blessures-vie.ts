@@ -1,8 +1,9 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import type { Effect, Target } from "../effects.js";
 import { lifeSharers } from "../modes.js";
-import { WORD_OPTION, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { WORD_OPTION, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
+import { sharesCreatureType } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
 import type { CardInstance, DamagePrevention, DamageRedirect } from "../types.js";
@@ -199,6 +200,15 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const t = targets[effect.target];
       const victim = t?.kind === "card" ? g.cards[t.id]?.controllerId : t?.kind === "player" ? t.id : undefined;
       if (victim && !g.players[victim]?.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: victim }, amountOf(effect.amount), damageFrom);
+      break;
+    }
+    case "damageSharedType": {
+      const t = card(effect.target);
+      if (!t || t.zone !== "battlefield") break;
+      const n = amountOf(effect.amount);
+      const typed = (c: CardInstance) => ({ typeLine: currentTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" });
+      const hit = [t, ...allMatching({ types: ["creature"], notTypes: [] }).filter((c) => c.instanceId !== t.instanceId && sharesCreatureType(typed(t), typed(c)))];
+      for (const c of hit) state.dealt += dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
       break;
     }
     case "damageGroup": {
@@ -490,23 +500,37 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         (effect.life !== undefined && caster.life >= effect.life) ||
         (effect.handExactly !== undefined && caster.zones.hand.length === effect.handExactly);
       if (!ok) break;
-      const losers = opponentsOf(g, caster.id);
+      const losers = gameLosers(g, opponentsOf(g, caster.id), caster);
+      if (losers.length === 0) break;
       for (const p of losers) p.lostReason = `${caster.name} gagne avec ${sourceName}`;
       log(g, null, `${caster.name} gagne la partie grâce à ${sourceName} !`);
       leaveGame(g, losers);
       break;
     }
+    case "playersTurnShield": {
+      const players = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+      for (const p of players) {
+        if (effect.hexproof) p.hexproofTurn = g.turn.number;
+        if (effect.cantLoseLife) p.cantLoseLifeTurn = g.turn.number;
+        if (effect.cantLoseGame) p.cantLoseGameTurn = g.turn.number;
+        if (effect.cantWinGame) p.cantWinGameTurn = g.turn.number;
+      }
+      const what = [effect.hexproof ? "ont la défense talismanique" : "", effect.cantLoseLife ? "ne peuvent pas perdre de PV" : "", effect.cantLoseGame ? "ne peuvent pas perdre la partie" : "", effect.cantWinGame ? "ne peuvent pas la gagner" : ""].filter(Boolean).join(", ");
+      log(g, null, `Jusqu'à la fin du tour, les joueurs ${what} (${sourceName}).`);
+      break;
+    }
     case "loseGame": {
       const who = effect.who ? whoOf(effect.who)[0] : caster;
       if (!who) break;
-      const losers = g.settings.sharedTeamLife ? lifeSharers(g, who.id) : [who];
+      const losers = gameLosers(g, g.settings.sharedTeamLife ? lifeSharers(g, who.id) : [who]);
+      if (losers.length === 0) break;
       for (const p of losers) p.lostReason = sourceName;
       log(g, null, `${names(losers)} perd la partie (${sourceName}).`);
       leaveGame(g, losers);
       break;
     }
     case "targetLoses": {
-      const losers = whoOf({ target: effect.target });
+      const losers = gameLosers(g, whoOf({ target: effect.target }));
       for (const p of losers) p.lostReason = `${sourceName} (${caster.name})`;
       if (losers.length > 0) {
         log(g, null, `${names(losers)} perd la partie (${sourceName}).`);

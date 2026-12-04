@@ -248,7 +248,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string }; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
+  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string }; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -289,7 +289,7 @@ export type StaticAbility =
    * One with the Multiverse (« Once during each of your turns, … from your hand or the top of your library without paying its mana cost »),
    * Demon of Fate's Design (« Once during each of your turns, … an enchantment spell by paying life equal to its mana value »).
    */
-  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean }
+  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string }
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** « This land enters tapped. » */
@@ -417,6 +417,14 @@ export type StaticAbility =
   | { kind: "creaturesCantAttack" }
   /** « No more than one creature can attack (block) each combat. » */
   | { kind: "maxOne"; attack: boolean }
+  /** Judoon Enforcers : « No more than one creature can attack you each combat. » (le contrôleur, pas ses planeswalkers). */
+  | { kind: "maxOneAttacksYou" }
+  /** Idris : « ~ has all activated and triggered abilities of the exiled card and gets +X/+X, where X is the exiled card's mana value » (couches 6 et 7c). */
+  | { kind: "imprintAbilities"; ptMv?: boolean }
+  /** Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type. » */
+  | { kind: "chooseNameTypeOnAttach" }
+  /** 502.3 : « You may choose not to untap ~ during your untap step » (The Pandorica, Rubinia Soulsinger). */
+  | { kind: "mayStayTapped" }
   /**
    * « No more than one creature can attack ~ each combat. » : les attaques se déclarent contre des
    * joueurs dans ce moteur, la limite est donc toujours respectée.
@@ -1201,6 +1209,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost$/i.test(l)) {
     return { kind: "castAltGrant", cost: "free", zones: ["hand", "top"], oncePerTurn: true };
   }
+  // As Foretold : « Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X is the number of time counters on ~ ».
+  if ((m = /^once each turn, you may pay \{0\} rather than pay the mana cost for a spell you cast with mana value x or less, where x is the number of (\w+) counters on ~$/i.exec(l))) {
+    return { kind: "castAltGrant", cost: "free", zones: "any", oncePerTurn: true, anyTurn: true, maxMvCounters: m[1]!.toLowerCase() };
+  }
   if ((m = /^once during each of your turns, you may cast an? (artifact|creature|enchantment|instant|sorcery|planeswalker) spell by paying life equal to its mana value rather than paying its mana cost$/i.exec(l))) {
     return { kind: "castAltGrant", cost: "lifeForMv", zones: "any", spellTypes: [m[1]!.toLowerCase()], oncePerTurn: true };
   }
@@ -1558,6 +1570,13 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if (/^skip your draw step$/i.test(l)) return { kind: "skipDraw" };
   if (/^creatures you control can't attack$/i.test(l)) return { kind: "creaturesCantAttack" };
+  if (/^no more than one creature can attack you each combat$/i.test(l)) return { kind: "maxOneAttacksYou" };
+  if (/^you may choose not to untap ~ during your untap step$/i.test(l)) return { kind: "mayStayTapped" };
+  if (/^as (?:~|this equipment) becomes attached to a creature, choose a creature card name and a creature type$/i.test(l)) return { kind: "chooseNameTypeOnAttach" };
+  if ((m = /^equipped creature has ward (\{[^}]+\}), it can't be blocked, and its name and creature type are the last chosen name and creature type$/i.exec(l))) {
+    return { kind: "attached", keywords: ["can't be blocked"], power: 0, toughness: 0, grantText: [`Ward ${m[1]!}`], chosenNameType: true };
+  }
+  if ((m = /^~ has all activated and triggered abilities of the exiled card( and gets \+x\/\+x, where x is the exiled card's mana value)?$/i.exec(l))) return { kind: "imprintAbilities", ...(m[1] ? { ptMv: true } : {}) };
   if ((m = /^no more than one creature can (attack|block) each combat$/i.exec(l))) return { kind: "maxOne", attack: m[1]!.toLowerCase() === "attack" };
   // Deep-Sea Terror : « ~ can't attack unless there are seven or more cards in your graveyard ».
   if ((m = /^~ can't (attack|block)(?: or (attack|block))?(?: unless (?:you control (\w+) or more (.+)|there are (\w+) or more (.+? in your graveyard)))?$/i.exec(l))) {
@@ -3276,7 +3295,8 @@ export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInst
       if (st.kind !== "castAltGrant") continue;
       if (st.zones !== "any" && !(st.zones as string[]).includes(zone)) continue;
       if (st.spellTypes && !st.spellTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
-      if (st.oncePerTurn && (g.turn.activePlayerId !== playerId || source.altGrantTurn === g.turn.number)) continue;
+      if (st.oncePerTurn && ((!st.anyTurn && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number)) continue;
+      if (st.maxMvCounters !== undefined && (g.cardData[card.cardId]?.manaValue ?? 0) > (source.counters[st.maxMvCounters] ?? 0)) continue;
       out.push({ source, cost: st.cost });
     }
   }
@@ -3707,7 +3727,7 @@ export function playerHasShroud(g: GameState, playerId: PlayerId): boolean {
 
 /** Le joueur a-t-il la défense talismanique (Shalai, Leyline of Sanctity…) ? */
 export function playerHasHexproof(g: GameState, playerId: PlayerId): boolean {
-  return playerKeywords(g, playerId).includes("hexproof");
+  return g.players[playerId]?.hexproofTurn === g.turn.number || playerKeywords(g, playerId).includes("hexproof");
 }
 
 /** Le joueur passe-t-il son étape de pioche ? */
@@ -3723,6 +3743,16 @@ export function creaturesCantAttack(g: GameState, playerId: PlayerId): boolean {
 /** Au plus une créature attaque (bloque) à chaque combat (Silent Arbiter). */
 export function maxOneCreature(g: GameState, attack: boolean): boolean {
   return battlefield(g).some((c) => staticsOf(g, c).some((s) => s.kind === "maxOne" && s.attack === attack));
+}
+
+/** 502.3 : le contrôleur peut choisir de ne pas dégager ce permanent (The Pandorica). */
+export function mayStayTapped(g: GameState, card: CardInstance): boolean {
+  return staticsOf(g, card).some((s) => s.kind === "mayStayTapped");
+}
+
+/** Au plus une créature attaque ce joueur à chaque combat (Judoon Enforcers). */
+export function maxOneAttacksPlayer(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "maxOneAttacksYou");
 }
 
 /** Coût d'évocation : du mana, ou exiler une carte d'une couleur de sa main (Endurance, Fury). */
