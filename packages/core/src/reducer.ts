@@ -5972,9 +5972,10 @@ function finishSpell(g: GameState, card: CardInstance): void {
  * Une copie de sort de permanent devient un jeton en se résolvant ; une copie d'éphémère ou de rituel
  * cesse d'exister en quittant la pile. `newTargets` : son contrôleur peut lui choisir de nouvelles cibles.
  */
-export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId: PlayerId, newTargets?: boolean): CardInstance {
-  const copy = newInstance(g, spell.cardId, controllerId, "stack");
-  copy.faceIndex = spell.faceIndex;
+export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId: PlayerId, newTargets?: boolean, except?: CopyExcept): CardInstance {
+  // 707.9 : « except the copy isn't legendary » (Storm of Saruman) : une donnée de carte modifiée, à une seule face.
+  const copy = newInstance(g, except ? copyDataWith(g, spell.cardId, spell.faceIndex, except) : spell.cardId, controllerId, "stack");
+  copy.faceIndex = except ? 0 : spell.faceIndex;
   copy.isToken = true;
   copy.spellCopy = true;
   if (spell.targets) copy.targets = spell.targets.map((t) => ({ ...t }));

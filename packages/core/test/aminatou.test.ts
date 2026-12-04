@@ -67,7 +67,7 @@ function resolveAll(g: GameState, max = 100): GameState {
   return g;
 }
 /** Fait avancer la partie : ordre des déclencheurs, cibles « up to » laissées vides, regards gardés dessus, priorité. */
-function settle(g: GameState, max = 60): GameState {
+function settle(g: GameState, max = 60, pick?: (c: GameState["cards"][string]) => { kind: "card" | "player"; id: string }[] | undefined): GameState {
   for (let i = 0; i < max; i++) {
     if (g.replacementChoice || g.pendingCast || g.stack.some((id) => g.cards[id]?.cardChoice || g.cards[id]?.ability?.awaitingDecision)) return g;
     if (g.triggerOrder?.length) {
@@ -82,7 +82,7 @@ function settle(g: GameState, max = 60): GameState {
     }
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
     if (waiting) {
-      g = act(g, waiting.controllerId, { type: "chooseTargets", cardId: waiting.instanceId, targets: [] });
+      g = act(g, waiting.controllerId, { type: "chooseTargets", cardId: waiting.instanceId, targets: pick?.(waiting) ?? [] });
       continue;
     }
     if (!g.priority || g.stack.length === 0) return g;
@@ -91,14 +91,14 @@ function settle(g: GameState, max = 60): GameState {
   return g;
 }
 /** Jusqu'à la phase principale du prochain tour de p1 (chapitres de saga, entretien). */
-function nextMainP1(g: GameState): GameState {
+function nextMainP1(g: GameState, pick?: Parameters<typeof settle>[2]): GameState {
   g = endTurn(settle(g), "p1");
   for (let i = 0; i < 30 && !(g.turn.activePlayerId === "p1" && g.turn.step === "main1" && g.stack.length === 0); i++) {
-    g = settle(g);
+    g = settle(g, 60, pick);
     if (g.turn.activePlayerId !== "p1") g = endTurn(g, g.turn.activePlayerId);
     else if (g.stack.length === 0 && g.turn.step !== "main1") g = act(g, "p1", { type: "nextStep" });
   }
-  return settle(g);
+  return settle(g, 60, pick);
 }
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (_g: GameState, id: string) => ({ kind: "card" as const, id });
@@ -555,6 +555,33 @@ describe("Coûts et attaques", () => {
     expect(glimmers.map((id) => g.combat!.attackers[id]).sort()).toEqual(["p2", "p3"]);
     expect(glimmers.every((id) => g.cards[id]!.tapped)).toBe(true);
   });
+
+  it("Storm of Saruman : le deuxième sort du tour est copié, la copie n'est pas légendaire", () => {
+    let g = toMain(newTestGame(2));
+    let first: string, hero: string;
+    [g] = put(g, "p1", real("Storm of Saruman"));
+    [g, first] = inHand(g, "p1", bear(), 1);
+    [g, hero] = inHand(g, "p1", fakeCard("Héros", { typeLine: "Legendary Creature — Human", power: "2", toughness: "2", manaCost: "{1}{W}", manaValue: 2, oracleText: "" }), 2);
+    g = mana(g, "p1", "CGCW");
+    g = act(g, "p1", { type: "castSpell", cardId: first, targets: [] });
+    g = settle(g);
+    g = act(g, "p1", { type: "castSpell", cardId: hero, targets: [] });
+    g = settle(g);
+    const heroes = g.players.p1!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === "Héros");
+    expect(heroes.length).toBe(2);
+    expect(heroes.filter((id) => g.cards[id]!.isToken).map((id) => g.cardData[g.cards[id]!.cardId]!.typeLine)).toEqual(["Creature — Human"]);
+  });
+
+  it("Extravagant Replication : à l'entretien, un jeton copie d'un autre permanent non-terrain", () => {
+    let g = toMain(newTestGame(2));
+    let ours: string;
+    [g] = put(g, "p1", real("Extravagant Replication"));
+    [g, ours] = put(g, "p1", bear(), 0);
+    const cid = g.cards[ours]!.cardId;
+    g = nextMainP1(g, () => [{ kind: "card", id: ours }]);
+    const bears = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.cardId === cid || g.cardData[g.cards[id]!.cardId]?.name === "Ours");
+    expect(bears.length).toBe(2);
+  });
 });
 
 describe("deck Aminatou : support", () => {
@@ -564,7 +591,7 @@ describe("deck Aminatou : support", () => {
     "Hyena Umbra", "The Master of Keys", "Metamorphosis Fanatic", "Omniscience", "One with the Multiverse", "Demon of Fate's Design", "Aminatou's Augury",
     "Verge Rangers", "Aminatou, Veil Piercer", "Summon: Bahamut",
     "Athreos, Shroud-Veiled", "Enduring Curiosity", "Zur, Eternal Schemer", "Starfield of Nyx", "Archetype of Finality",
-    "Ancient Cellarspawn", "Soaring Lightbringer",
+    "Ancient Cellarspawn", "Soaring Lightbringer", "Storm of Saruman", "Extravagant Replication",
   ];
   it("les cartes traitées sont « full »", () => {
     for (const name of gerees) expect(cardSupport(real(name)), name).toMatchObject({ level: "full", unknown: [] });

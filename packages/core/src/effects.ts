@@ -1912,9 +1912,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.once = true;
       continue;
     }
-    if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game| for each spell cast before it this turn)?$/i.exec(s))) {
-      result.effects.push({ type: "copySpell", ...(m[1] ? (/commander/.test(m[1]) ? { perCommanderCast: true } : { perSpellCast: true }) : {}) });
-      continue;
+    if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game| for each spell cast before it this turn)?(?:, except (.+))?$/i.exec(s))) {
+      const except = m[2] ? parseCopyExcept(m[2].replace(/^the copy\b/i, "it")) : undefined;
+      if (except !== null) {
+        result.effects.push({ type: "copySpell", ...(m[1] ? (/commander/.test(m[1]) ? { perCommanderCast: true } : { perSpellCast: true }) : {}), ...(except ? { except } : {}) });
+        continue;
+      }
     }
     if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copySpell") {
       prev.newTargets = true;
@@ -2777,11 +2780,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = /^for each (creature .+?), create an? (Cursed|Monster|Royal|Sorcerer|Virtuous|Wicked|Young Hero) Role token attached to that creature$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
       // Asinine Antics : un jeton Rôle par créature adverse.
       result.effects.push({ type: "roleToken", role: m[2]!.replace(/\b\w/g, (ch) => ch.toUpperCase()), host: { each: parsePermanentFilter(m[1]!)! } });
-    } else if ((m = /^create a token that's a copy of target (.+?)(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[1]!) && (!m[2] || parseCopyExcept(m[2]) !== null)) {
-      // Quantum Misalignment : « …, except it isn't legendary ».
-      const filter = parsePermanentFilter(m[1]!)!;
-      const except = m[2] ? parseCopyExcept(m[2]) : undefined;
-      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter }), ...(except ? { except } : {}) });
+    } else if ((m = /^create a token that's a copy of (another )?target (.+?)(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[2]!) && (!m[3] || parseCopyExcept(m[3]) !== null)) {
+      // Quantum Misalignment : « …, except it isn't legendary » ; Extravagant Replication : « another target nonland permanent you control ».
+      const filter = parsePermanentFilter(m[2]!)!;
+      const except = m[3] ? parseCopyExcept(m[3]) : undefined;
+      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }), ...(except ? { except } : {}) });
     } else if (/^put a shield counter on a creature you control$/i.test(s)) {
       result.effects.push({ type: "shieldCounter" });
     } else if ((m = new RegExp(`^(?:you )?create (?:a|an|one) (tapped )?(${NAMED_TOKEN_RE}) tokens? and (?:a|an) (.+? tokens?(?: with .+)?)$`, "i").exec(s)) && parseToken(m[3]!)) {
