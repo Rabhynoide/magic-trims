@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
-import { evaluateOutcome } from "../src/modes.js";
+import { evaluateOutcome, turnDriverId } from "../src/modes.js";
 import { applyAction } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -26,7 +26,7 @@ const bear = (name = "Bear", extra: Partial<CardData> = {}) =>
   fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", ...extra });
 
 describe("Actions d'état", () => {
-  it("un joueur à 0 PV perd : ses cartes quittent la partie et le tour passe", () => {
+  it("un joueur à 0 PV perd : ses cartes quittent la partie et son tour continue sans lui (800.4j)", () => {
     let g = newTestGame(3);
     let mine: string;
     [g, mine] = put(g, "p1", bear());
@@ -40,6 +40,10 @@ describe("Actions d'état", () => {
     expect(g.cards[mine]!.zone).toBe("exile");
     expect(g.players.p1!.zones.hand).toHaveLength(0);
     expect(g.cards[stolen]).toMatchObject({ zone: "battlefield", controllerId: "p2" });
+    // 800.4j : le tour se termine sans joueur actif ; le joueur suivant le fait avancer, puis c'est son tour.
+    expect(g.turn.activePlayerId).toBe("p1");
+    expect(turnDriverId(g)).toBe("p2");
+    g = act(g, "p2", { type: "passTurn" });
     expect(g.turn.activePlayerId).toBe("p2");
     expect(evaluateOutcome(g).winners).toBeNull();
   });

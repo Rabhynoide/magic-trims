@@ -33,6 +33,7 @@ import {
   counterLabel,
   PLAYER_COUNTER_KINDS,
   starEnemies,
+  turnDriverId,
   type CardData,
   type CardView,
   type GameAction,
@@ -1738,6 +1739,8 @@ export function Table() {
   const myIndex = view.turnOrder.indexOf(me);
   const others = [...view.turnOrder.slice(myIndex + 1), ...view.turnOrder.slice(0, myIndex)];
   const isActive = sameSide(view, view.turn.activePlayerId, me);
+  // 800.4j : le joueur actif est parti pendant son tour ; le suivant dans l'ordre du tour fait avancer les étapes.
+  const drivesTurn = isActive || (view.players[view.turn.activePlayerId]?.hasConceded === true && turnDriverId(view) === me);
   const combatUi = useCombatUi(view, isActive);
   const winners = view.outcome.winners;
   usePrioritySound(view);
@@ -1787,8 +1790,8 @@ export function Table() {
         <Hand view={view} />
         <CombatPanel view={view} isActive={isActive} combat={combatUi} />
         <DamageSplitPanel view={view} />
-        <PhaseBar view={view} isActive={isActive} />
-        <Toolbar view={view} isActive={isActive} onTokens={() => setTokens(true)} />
+        <PhaseBar view={view} isActive={drivesTurn} />
+        <Toolbar view={view} isActive={drivesTurn} onTokens={() => setTokens(true)} />
       </div>
 
       <aside className="sidebar">

@@ -4,7 +4,7 @@ import { counterKey, counterLabel } from "./counters.js";
 import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_BE_REGENERATED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
-import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand } from "./modes.js";
+import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand, turnDriverId } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
@@ -164,10 +164,11 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     }
     if (!draft.pendingCast) offerRebound(draft);
     checkStateBasedActions(draft);
+    settleLeftChoices(draft);
     flushTriggers(draft);
     if (envelope.action.type !== "passPriority") updatePriority(state, draft, actor);
     // Des capacités déclenchées à la résolution : le joueur actif reçoit la priorité.
-    else if (draft.stack.length > 0 && !draft.priority) draft.priority = { playerId: draft.turn.activePlayerId, passed: [] };
+    else if (draft.stack.length > 0 && !draft.priority) draft.priority = { playerId: turnDriverId(draft), passed: [] };
     draft.version += 1;
     return { ok: true, state: draft };
   } catch (err) {
@@ -1522,7 +1523,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   },
 
   nextStep(g, actor, { to }) {
-    assertActive(g, actor);
+    assertTurnDriver(g, actor);
     assertStackEmpty(g);
     assertMulligansDone(g);
     assertNoResponseWindow(g);
@@ -1539,7 +1540,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   },
 
   passTurn(g, actor) {
-    assertActive(g, actor);
+    assertTurnDriver(g, actor);
     assertStackEmpty(g);
     assertMulligansDone(g);
     assertNoResponseWindow(g);
@@ -1699,6 +1700,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const chooser = pending.playerId ?? card.controllerId;
     if (chooser !== actor.id) throw new ActionError(`C'est à ${g.players[chooser]!.name} de choisir.`);
     const chosen = [...new Set(cardIds)];
+    // 800.4g : le contrôleur de l'objet a désigné le joueur qui fait le choix à la place du joueur parti.
+    if (pending.reassign) {
+      const pick = chosen.length === 1 && pending.options.includes(chosen[0]!) ? chosen[0]!.slice(PROLIFERATE_PLAYER.length) : undefined;
+      if (!pick) throw new ActionError("Choisis un joueur.");
+      card.cardChoice = { ...pending.reassign, playerId: pick };
+      log(g, actor.id, `${actor.name} désigne ${g.players[pick]!.name} pour faire ce choix (800.4g).`);
+      return;
+    }
     if (chosen.length < pending.min || chosen.length > pending.max || chosen.some((id) => !pending.options.includes(id))) {
       throw new ActionError(pending.min === pending.max ? `Choisis ${plural(pending.max, "carte")} parmi celles proposées.` : `Choisis au plus ${plural(pending.max, "carte")} parmi celles proposées.`);
     }
@@ -1908,12 +1917,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       }
       const pending = priority.pending;
       g.priority = null;
-      advanceTurn(g, g.players[g.turn.activePlayerId]!, pending, true);
+      advanceTurn(g, g.players[turnDriverId(g)]!, pending, true);
       return;
     }
     if (units.every((u) => u.some((id) => priority.passed.includes(id)))) {
       resolveTop(g);
-      g.priority = g.stack.length > 0 ? { playerId: g.turn.activePlayerId, passed: [] } : null;
+      g.priority = g.stack.length > 0 ? { playerId: turnDriverId(g), passed: [] } : null;
       return;
     }
     const next = units[(units.indexOf(unit) + 1) % units.length]!;
@@ -2196,6 +2205,12 @@ export function moveCardTo(
     const startData = options.copyDataId ?? card.cardId;
     const e = entryReplacement(g, card, options.controllerId ?? card.controllerId, startData, options.copyDataId ? 0 : card.faceIndex);
     if (e.controllerId !== (options.controllerId ?? card.controllerId) || e.dataId !== startData) options = { ...options, controllerId: e.controllerId, copyDataId: e.dataId === card.cardId ? undefined : e.dataId };
+  }
+  // 800.4b : un objet qui serait mis sur le champ de bataille ou sur la pile sous le contrôle d'un joueur qui a quitté la partie
+  // reste dans sa zone.
+  if ((to === "battlefield" || to === "stack") && from !== to && !card.ability && g.settings.enforceRules && g.players[options.controllerId ?? card.controllerId]?.hasConceded) {
+    log(g, null, `${cardName(g, card)} reste ${zoneTo(from)} : ${g.players[options.controllerId ?? card.controllerId]!.name} a quitté la partie (800.4b).`);
+    return card;
   }
   // Mox Diamond, Lake of the Dead (614.12) : « If this would enter, … instead » : le coût remplace l'arrivée, sinon la carte va au cimetière.
   if (to === "battlefield" && from !== "battlefield" && g.settings.enforceRules && !card.ability) {
@@ -2768,17 +2783,17 @@ function updatePriority(before: GameState, g: GameState, actor: PlayerState): vo
   // Un sort lancé : son lanceur reçoit la priorité ; seulement des capacités déclenchées : le joueur actif.
   const added = addedIds.some((id) => !g.cards[id]?.ability || g.cards[id]!.ability!.activated);
   if (!added && addedIds.length > 0) {
-    g.priority = { playerId: g.turn.activePlayerId, passed: [] };
+    g.priority = { playerId: turnDriverId(g), passed: [] };
     return;
   }
   const changed = g.stack.length !== before.stack.length || g.stack.some((id, i) => before.stack[i] !== id);
   if (added) g.priority = { playerId: actor.id, passed: [] };
-  else if (changed || !g.priority) g.priority = { playerId: g.turn.activePlayerId, passed: [] };
+  else if (changed || !g.priority) g.priority = { playerId: turnDriverId(g), passed: [] };
   // Un joueur qui abandonne en tenant la priorité la laisse au suivant.
   if (g.players[g.priority.playerId]!.hasConceded) {
     const from = g.turnOrder.indexOf(g.priority.playerId);
     const next = g.turnOrder.map((_, i) => g.turnOrder[(from + 1 + i) % g.turnOrder.length]!).find((id) => !g.players[id]!.hasConceded);
-    g.priority.playerId = next ?? g.turn.activePlayerId;
+    g.priority.playerId = next ?? turnDriverId(g);
   }
 }
 
@@ -2829,6 +2844,14 @@ function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "enter
 }
 
 export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number, fromMove = false): void {
+  // 800.4b, 800.4d : un jeton qui serait créé sous le contrôle (ou avec pour propriétaire) un joueur qui a quitté la partie n'est pas créé.
+  if (!fromMove && card.isToken && card.zone === "battlefield" && g.settings.enforceRules && (g.players[card.controllerId]?.hasConceded || g.players[card.ownerId]?.hasConceded)) {
+    removeFromZone(g, card);
+    if (g.combat) removeAttacker(g.combat, card.instanceId);
+    delete g.cards[card.instanceId];
+    log(g, null, `Aucun jeton ${cardName(g, card)} n'est créé : ${g.players[card.controllerId]!.name} a quitté la partie (800.4b).`);
+    return;
+  }
   // Un jeton créé directement sur le champ de bataille (111.1) : les remplacements d'arrivée s'appliquent aussi (614.1c, 616.1b-c).
   if (!fromMove && card.isToken && card.zone === "battlefield" && !card.faceDown) {
     const e = entryReplacement(g, card, card.controllerId, card.cardId, card.faceIndex);
@@ -6341,6 +6364,8 @@ function syncControl(g: GameState): void {
 
 /** Un effet de contrôle (couche 2) donne le permanent à ce joueur, puis le contrôleur est recalculé. */
 export function giveControl(g: GameState, card: CardInstance, playerId: PlayerId, duration: EffectDuration = { type: "forever" }): void {
+  // 800.4b : un objet ne passe pas sous le contrôle d'un joueur qui a quitté la partie.
+  if (g.players[playerId]?.hasConceded) return;
   card.baseControllerId ??= card.controllerId;
   addContinuousEffect(g, { layer: 2, duration, affected: [card.instanceId], mod: { kind: "control", playerId } });
   syncControl(g);
@@ -7269,6 +7294,13 @@ function assertActive(g: GameState, actor: PlayerState): void {
   if (!isActivePlayer(g, actor.id)) throw new ActionError("Ce n'est pas ton tour.");
 }
 
+/** Faire avancer le tour : le joueur actif, ou le suivant en lice si le joueur actif a quitté la partie pendant son tour (800.4j). */
+function assertTurnDriver(g: GameState, actor: PlayerState): void {
+  if (isActivePlayer(g, actor.id)) return;
+  if (g.players[g.turn.activePlayerId]!.hasConceded && turnDriverId(g) === actor.id) return;
+  throw new ActionError("Ce n'est pas ton tour.");
+}
+
 /** Étapes où les autres joueurs peuvent répondre avant que le joueur actif avance. */
 export const RESPONSE_STEPS: ReadonlySet<TurnStep> = new Set<TurnStep>([
   "upkeep",
@@ -7913,8 +7945,77 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
       const next = nextActivePlayer(g, active.id);
       // Partie finie : on donne la main sans dérouler de nouveau tour.
       if (next !== null && evaluateOutcomeOver(g)) g.turn.activePlayerId = next;
-      else if (next !== null) startTurn(g, next);
+      else if (next !== null && g.settings.enforceRules) {
+        // 800.4j : le tour continue jusqu'au bout sans joueur actif ; le suivant dans l'ordre du tour reçoit la priorité et fait avancer les étapes.
+        log(g, null, `Le tour de ${active.name} continue sans joueur actif : ${g.players[turnDriverId(g)]!.name} reçoit la priorité à sa place (800.4j).`);
+        if (g.priority && g.players[g.priority.playerId]!.hasConceded) g.priority.playerId = turnDriverId(g);
+      } else if (next !== null) startTurn(g, next);
     }
+  }
+}
+
+/**
+ * 800.4g : un objet demande un choix à un joueur qui a quitté la partie. Si ce choix ne porte que sur des objets de ce joueur
+ * (sa main, ses permanents, son vote), il n'a plus d'objet et l'effet reprend sans lui ; sinon, le contrôleur de l'objet choisit
+ * un autre joueur pour le faire (un autre adversaire si le joueur parti était son adversaire, si possible).
+ */
+function settleLeftChoices(g: GameState): void {
+  if (!g.settings.enforceRules) return;
+  const retried = new Set<string>();
+  for (let guard = 0; guard < 20; guard++) {
+    const card = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice && g.players[c.cardChoice.playerId ?? c.controllerId]?.hasConceded);
+    if (!card) return;
+    const pending = card.cardChoice!;
+    const gone = g.players[pending.playerId ?? card.controllerId]!;
+    const controller = g.players[card.controllerId]!;
+    if (controller.hasConceded) return;
+    // 800.4f : un coût que le joueur parti devait payer (ou choisir de payer) n'est pas payé.
+    if (pending.payMana) {
+      log(g, null, `${gone.name} a quitté la partie : le coût de ${cardName(g, card)} n'est pas payé (800.4f).`);
+      card.choices = { ...(card.choices ?? {}), [pending.index]: [] };
+      delete card.cardChoice;
+      if (card.ability) resolveAbility(g, card);
+      else resolveTop(g, card.instanceId);
+      continue;
+    }
+    const live = pending.options.filter((id) => {
+      if (id.startsWith(PROLIFERATE_PLAYER)) return !g.players[id.slice(PROLIFERATE_PLAYER.length)]?.hasConceded;
+      const c = g.cards[id];
+      if (!c) return id.includes(":");
+      return !g.players[c.ownerId]?.hasConceded;
+    });
+    if (pending.kind === "vote" || live.length === 0) {
+      // L'effet reprend sans lui (les joueurs encore en lice sont recomptés) ; si la même question lui revient, elle reste sans réponse.
+      const key = `${card.instanceId}:${pending.index}`;
+      if (!retried.has(key)) log(g, null, `${gone.name} a quitté la partie : son choix pour ${cardName(g, card)} n'a plus d'objet (800.4a).`);
+      if (retried.has(key)) card.choices = { ...(card.choices ?? {}), [pending.index]: [] };
+      retried.add(key);
+      delete card.cardChoice;
+      if (card.ability) resolveAbility(g, card);
+      else resolveTop(g, card.instanceId);
+      continue;
+    }
+    const inGame = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+    const wasOpponent = gone.id !== controller.id && !areTeammates(g, gone.id, controller.id);
+    const foes = opponentsOf(g, controller.id);
+    const candidates = wasOpponent && foes.length > 0 ? foes : inGame;
+    const original = { ...pending, options: live };
+    if (candidates.length === 1) {
+      card.cardChoice = { ...original, playerId: candidates[0]!.id };
+      log(g, null, `${gone.name} a quitté la partie : ${candidates[0]!.name} fait son choix pour ${cardName(g, card)} (800.4g).`);
+      return;
+    }
+    card.cardChoice = {
+      index: pending.index,
+      options: candidates.map((p) => `${PROLIFERATE_PLAYER}${p.id}`),
+      min: 1,
+      max: 1,
+      label: `${gone.name} a quitté la partie : choisis ${wasOpponent && foes.length > 0 ? "l'adversaire" : "le joueur"} qui fait son choix à sa place (« ${pending.label} »)`,
+      playerId: controller.id,
+      reassign: original,
+    };
+    log(g, null, `${gone.name} a quitté la partie : ${controller.name} choisit qui fait son choix pour ${cardName(g, card)} (800.4g).`);
+    return;
   }
 }
 
@@ -8643,7 +8744,9 @@ function enterStep(g: GameState, step: TurnStep): void {
   }
   // Actions retardées (603.7) : au début de la prochaine étape de fin (The Eternal Wanderer, Flickerwisp, Chandra…).
   if (step === "upkeep" || step === "draw" || step === "main1" || step === "beginCombat" || step === "end") {
-    for (const p of activePlayers(g)) emit(g, { type: "step", step, playerId: p.id });
+    // 800.4j : le tour d'un joueur parti continue ; ses étapes déclenchent encore les capacités « each … step » des autres.
+    const stepPlayers = activePlayers(g);
+    for (const p of stepPlayers.length > 0 ? stepPlayers : [g.players[g.turn.activePlayerId]!]) emit(g, { type: "step", step, playerId: p.id });
   }
   // Monarque : il pioche une carte au début de son étape de fin (règle 724.2).
   if (step === "end" && g.monarch && g.settings.enforceRules) {
@@ -8724,7 +8827,8 @@ function enterStep(g: GameState, step: TurnStep): void {
       const foes = g.turnOrder.some((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
       if (!able || !foes) {
         combat.attackersDeclared = true;
-        log(g, null, `${names(players)} n'${players.length > 1 ? "ont" : "a"} aucune créature pouvant attaquer.`);
+        if (players.length === 0) log(g, null, "Personne n'attaque : le joueur actif a quitté la partie (800.4j).");
+        else log(g, null, `${names(players)} n'${players.length > 1 ? "ont" : "a"} aucune créature pouvant attaquer.`);
       }
       break;
     }
