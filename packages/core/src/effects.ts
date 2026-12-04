@@ -10,6 +10,7 @@
 import { counterLabel } from "./counters.js";
 import { parseFlashClasses, parseGraveyardReplace, parseStaticLine } from "./statics.js";
 import { parseDamageModify } from "./damage-modify.js";
+import { chosenSourceOf, parseDamageRedirect, type RedirectBy, type RedirectDest, type RedirectVictims } from "./damage-redirect.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde, stripAbilityWord } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
@@ -189,17 +190,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     return filter && filter.types.length + (filter.subtype ? 1 : 0) + (filter.anySubtype?.length ?? 0) > 0 ? { to: { creatures: filter } } : null;
   };
   /** 609.7 : « a source of your choice », « a red source of your choice », « a black or red source… », « an artifact source… », « a creature of your choice ». */
-  const chosenSource = (text: string): ChosenSource | null => {
-    const mm = /^an? (?:((?:white|blue|black|red|green|artifact|land)(?: or (?:white|blue|black|red|green|artifact|land))?) )?(source|creature) of your choice$/i.exec(text);
-    if (!mm) return null;
-    const words = mm[1] ? mm[1].toLowerCase().split(" or ") : [];
-    const COLOR: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
-    const colors = words.filter((w) => COLOR[w]).map((w) => COLOR[w]!);
-    const types = [...words.filter((w) => !COLOR[w]).map((w) => w.charAt(0).toUpperCase() + w.slice(1)), ...(/^creature$/i.test(mm[2]!) ? ["Creature"] : [])];
-    // « a red or artifact source » (mélange couleur / type) : non lu.
-    if (colors.length > 0 && words.length !== colors.length) return null;
-    return { ...(colors.length ? { colors } : {}), ...(types.length ? { types } : {}) };
-  };
+  const chosenSource = chosenSourceOf;
   const preventSource = (text: string): { by: PreventBy; spec?: TargetSpec } | null => {
     const t = text.trim();
     let mm: RegExpExecArray | null;
@@ -1796,6 +1787,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const parsed = direct ? parsePreventionByTarget(m[2]!, m[1]) : parsePrevention(m[1]!, m[2], m[3], m[4]!);
       if (parsed) {
         result.effects.push(parsed);
+        continue;
+      }
+    }
+    // 614.9 : redirection jusqu'à la fin du tour (en-Kor, Kor Chant, Mirror Strike, Beacon of Destiny, Harm's Way, Saving Grace…).
+    if (/\bdamage\b.*\binstead$/i.test(s)) {
+      const rd = parseDamageRedirect(s, { filter: parsePermanentFilter, target: damageTarget });
+      if (rd?.turn) {
+        const ids = rd.targets.map((spec) => target(spec));
+        const remap = <T extends RedirectVictims | RedirectBy | RedirectDest | undefined>(o: T): T => (o && o.target !== undefined ? { ...o, target: ids[o.target]! } : o);
+        const { to, by, dest, ...rest } = rd.spec;
+        result.effects.push({ type: "redirectDamage", spec: { ...rest, ...(to ? { to: remap(to) } : {}), ...(by ? { by: remap(by) } : {}), dest: remap(dest) } });
         continue;
       }
     }

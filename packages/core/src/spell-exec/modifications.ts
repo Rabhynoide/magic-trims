@@ -48,7 +48,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "redirectDamageTo": {
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;
-      (g.damageRedirects ??= []).push({ controllerId: caster.id, toCardId: c.instanceId, sourceName });
+      (g.damageRedirects ??= []).push({ controllerId: caster.id, sourceName, toPlayers: [caster.id], creaturesOf: caster.id, dest: { card: c.instanceId } });
       log(g, null, `${sourceName} : jusqu'à la fin du tour, les blessures destinées à ${caster.name} et à ses créatures sont infligées à ${cardName(g, c)} à la place.`);
       break;
     }

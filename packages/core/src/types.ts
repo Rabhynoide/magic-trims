@@ -699,6 +699,35 @@ export interface DamagePrevention {
   followUp?: PreventionFollowUp;
 }
 
+/**
+ * 614.9 : une redirection de blessures en cours (jusqu'à la fin du tour, ou calculée depuis une statique au moment des blessures).
+ * Destinataires (une seule clause suffit) : ces joueurs, les adversaires de `toOpponentsOf`, ces cartes, les permanents ou créatures de `permanentsOf`.
+ * Source (toutes les clauses) : ces cartes, la source choisie (609.7), un permanent du filtre, un sort de ces types.
+ */
+export interface DamageRedirect {
+  /** Identité d'une redirection statique recalculée (614.5 : une seule application par événement). */
+  key?: string;
+  sourceName: string;
+  controllerId: PlayerId;
+  combat?: boolean;
+  toPlayers?: PlayerId[];
+  toOpponentsOf?: PlayerId;
+  toCardIds?: string[];
+  permanentsOf?: PlayerId;
+  creaturesOf?: PlayerId;
+  byCardIds?: string[];
+  byChosen?: { ids: string[]; colors?: string[]; types?: string[] };
+  byFilter?: PermanentFilter;
+  bySpellTypes?: string[];
+  /** 615.7 (même fonctionnement) : il reste ce nombre de blessures à rediriger. */
+  remaining?: number;
+  /** 615.8 (même fonctionnement) : la prochaine fois seulement ; `used` une fois appliquée. */
+  once?: boolean;
+  used?: boolean;
+  /** La destination : une carte, un joueur, le contrôleur de la source, celui du destinataire initial, ou la source elle-même. */
+  dest: { card?: CardInstanceId; player?: PlayerId; sourceController?: true; victimController?: true; source?: true };
+}
+
 export interface PreventionFollowUp {
   source: CardInstance;
   effects: Effect[];
@@ -818,7 +847,7 @@ export interface GameState {
   /** 615.5 : suites de préventions à exécuter juste après l'événement de blessures (`checkStateBasedActions`), avec les blessures prévenues et la source. */
   preventionFollowUps?: { followUp: PreventionFollowUp; amount: number; sourcePlayerId: PlayerId; sourceCardId?: CardInstanceId }[];
   /** Heroic Sacrifice : jusqu'à la fin du tour, les blessures destinées à `controllerId` et à ses créatures vont à la créature choisie (615 : remplacement, tant qu'elle est sur le champ de bataille). */
-  damageRedirects?: { controllerId: PlayerId; toCardId: CardInstanceId; sourceName: string }[];
+  damageRedirects?: DamageRedirect[];
   /**
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).

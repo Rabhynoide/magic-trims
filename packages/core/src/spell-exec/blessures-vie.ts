@@ -5,7 +5,7 @@ import { WORD_OPTION, cardName, currentTypeLine, moveCardTo, plural, changeLife,
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
-import type { CardInstance, DamagePrevention } from "../types.js";
+import type { CardInstance, DamagePrevention, DamageRedirect } from "../types.js";
 
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
@@ -94,6 +94,66 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         list.push(p);
       }
       log(g, null, `${sourceName} : ${next !== undefined ? `les ${next} prochaine${next > 1 ? "s" : ""} blessure${next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${next !== undefined && next > 1 ? "s" : ""} ${next !== undefined ? "seront prévenues" : "sont prévenues"} jusqu'à la fin du tour.`);
+      break;
+    }
+    case "redirectDamage": {
+      // 614.9 : jusqu'à la fin du tour, appliquée par `routeDamage` avant les remplacements et préventions de `modifyDamage`.
+      const sp = effect.spec;
+      const selfId = ability?.sourceId ?? source.instanceId;
+      const tgt = (k: number | undefined): Target | undefined => (k !== undefined && legal[k] ? targets[k] : undefined);
+      if ([sp.to?.target, sp.by?.target, sp.dest.target].some((k) => k !== undefined && !tgt(k))) {
+        log(g, null, `${sourceName} : une cible n'est plus légale, rien n'est redirigé.`);
+        break;
+      }
+      const attached = g.cards[selfId]?.attachedTo;
+      if ((sp.to?.attached || sp.dest.attached) && (!attached || g.cards[attached]?.zone !== "battlefield")) break;
+      const victimT = tgt(sp.to?.target);
+      const byT = tgt(sp.by?.target);
+      const destT = tgt(sp.dest.target);
+      const toCardIds = [...(sp.to?.self ? [selfId] : []), ...(sp.to?.attached ? [attached!] : []), ...(victimT?.kind === "card" ? [victimT.id] : [])];
+      const toPlayers = [...(sp.to?.you ? [caster.id] : []), ...(victimT?.kind === "player" ? [victimT.id] : [])];
+      const chosen = sp.by?.chosen ? (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]) : undefined;
+      if (chosen && chosen.length === 0) {
+        log(g, null, `${sourceName} : aucune source choisie, rien n'est redirigé.`);
+        break;
+      }
+      const next = sp.next === "X" ? amountOf("X") : sp.next;
+      const dest: DamageRedirect["dest"] = sp.dest.self
+        ? { card: selfId }
+        : sp.dest.attached
+          ? { card: attached! }
+          : sp.dest.you
+            ? { player: caster.id }
+            : destT
+              ? destT.kind === "card"
+                ? { card: destT.id }
+                : { player: destT.id }
+              : sp.dest.sourceController
+                ? { sourceController: true }
+                : sp.dest.victimController
+                  ? { victimController: true }
+                  : { source: true };
+      const r: DamageRedirect = {
+        sourceName,
+        controllerId: caster.id,
+        ...(sp.combat ? { combat: true } : {}),
+        ...(toPlayers.length ? { toPlayers } : {}),
+        ...(sp.to?.opponents ? { toOpponentsOf: caster.id } : {}),
+        ...(toCardIds.length ? { toCardIds } : {}),
+        ...(sp.to?.permanents ? { permanentsOf: caster.id } : {}),
+        ...(sp.to?.creatures ? { creaturesOf: caster.id } : {}),
+        ...(sp.by?.self || byT?.kind === "card" ? { byCardIds: [...(sp.by?.self ? [selfId] : []), ...(byT?.kind === "card" ? [byT.id] : [])] } : {}),
+        ...(chosen ? { byChosen: { ids: chosen, ...(sp.by!.chosen!.colors ? { colors: sp.by!.chosen!.colors } : {}), ...(sp.by!.chosen!.types ? { types: sp.by!.chosen!.types } : {}) } } : {}),
+        ...(sp.by?.filter ? { byFilter: sp.by.filter } : {}),
+        ...(sp.by?.spellTypes ? { bySpellTypes: sp.by.spellTypes } : {}),
+        ...(next !== undefined ? { remaining: next } : {}),
+        ...(sp.once ? { once: true } : {}),
+        dest,
+      };
+      if (next !== undefined && next <= 0) break;
+      (g.damageRedirects ??= []).push(r);
+      const destName = dest.card ? cardName(g, g.cards[dest.card]!) : dest.player ? (g.players[dest.player]?.name ?? "?") : dest.source ? "leur source" : "le contrôleur concerné";
+      log(g, null, `${sourceName} : ${next !== undefined ? next > 1 ? `les ${next} prochaines blessures` : "la prochaine blessure" : sp.once ? "la prochaine blessure" : "les blessures"} concernées ce tour seront infligées à ${destName} à la place.`);
       break;
     }
     case "damageUnpreventableTurn":
