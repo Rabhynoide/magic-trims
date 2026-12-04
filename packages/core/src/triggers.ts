@@ -1958,7 +1958,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       continue;
     }
     // Un « : » entre guillemets (Imprisoned in the Moon : « … land with "{T}: Add {C}" … ») n'est pas le coût d'une capacité activée.
-    const activated = /^[^"]*:/.test(tilde) ? parseActivatedLine(tilde, planeswalker) : null;
+    const quote = tilde.indexOf('"');
+    const activated = quote >= 0 && tilde.indexOf(":") > quote ? null : parseActivatedLine(tilde, planeswalker);
     if (activated) {
       // Les capacités de mana « {T}: Add … » sans autre coût passent par « engager pour du mana ».
       // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
