@@ -446,6 +446,11 @@ export type StaticAbility =
    */
   | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean }
   /**
+   * Essence of the Wild : « Creatures you control enter as a copy of this creature » ; Infinite Reflection : « Nontoken creatures you
+   * control enter as a copy of enchanted creature » (614.1c, appliqué en premier parmi les remplacements d'arrivée hors contrôle : 616.1c).
+   */
+  | { kind: "othersEnterAsCopy"; of: "self" | "enchanted"; nontoken: boolean }
+  /**
    * Effet continu des couches 4 à 7b sur un groupe de permanents (613.1d, 613.4b) :
    * « Lands you control are every basic land type in addition to their other types » (Dryad of the Ilysian Grove),
    * « Nonbasic lands are Mountains » (Blood Moon), « Non-Archon creatures have base power and toughness 3/3 »,
@@ -1469,6 +1474,9 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       ...(/opponent/i.test(m[1]!) ? { opponents: true } : {}),
       ...(m[3] ? { vehicleCrew: parseInt(m[3], 10) } : {}),
     };
+  }
+  if ((m = /^(nontoken )?creatures you control enter as a copy of (~|this creature|enchanted creature)$/i.exec(l))) {
+    return { kind: "othersEnterAsCopy", of: /enchanted/i.test(m[2]!) ? "enchanted" : "self", nontoken: !!m[1] };
   }
   // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
   if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)(?:, except (.+))?$/i.exec(l))) {

@@ -850,6 +850,8 @@ export interface GameState {
   damageModifiers?: { controllerId: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify }[];
   /** 614.1a remplacements de mise au cimetière jusqu'à la fin du tour (Malicious Eclipse), appliqués par `moveCardTo`, effacés au nettoyage. */
   graveyardReplaces?: { controllerId: PlayerId; sourceName: string; rep: GraveyardReplace }[];
+  /** Gather Specimens : jusqu'à la fin du tour, les créatures qui arriveraient sous le contrôle d'un adversaire de `controllerId` arrivent sous le sien (616.1b). */
+  enterControls?: { controllerId: PlayerId; sourceName: string }[];
   /** 614.11 « The next time you would draw a card this turn, … instead » (Words of Worship), consommés par `drawReplacement`, effacés au nettoyage. */
   drawShields?: DrawShield[];
   drawShieldSeq?: number;

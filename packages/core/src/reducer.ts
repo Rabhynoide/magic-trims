@@ -2190,9 +2190,16 @@ export function moveCardTo(
       shuffleAfter = !!out.shuffle;
     }
   }
+  // 616.1b, c : contrôleur et copie d'abord (Gather Specimens, Essence of the Wild) ; les autres remplacements d'arrivée sont lus
+  // ensuite sur l'objet tel qu'il arrive (614.12 : une créature qui arrive en copie d'Essence of the Wild n'arrive pas engagée).
+  if (to === "battlefield" && from !== "battlefield" && !card.ability && !options.faceDown) {
+    const startData = options.copyDataId ?? card.cardId;
+    const e = entryReplacement(g, card, options.controllerId ?? card.controllerId, startData, options.copyDataId ? 0 : card.faceIndex);
+    if (e.controllerId !== (options.controllerId ?? card.controllerId) || e.dataId !== startData) options = { ...options, controllerId: e.controllerId, copyDataId: e.dataId === card.cardId ? undefined : e.dataId };
+  }
   // Mox Diamond, Lake of the Dead (614.12) : « If this would enter, … instead » : le coût remplace l'arrivée, sinon la carte va au cimetière.
   if (to === "battlefield" && from !== "battlefield" && g.settings.enforceRules && !card.ability) {
-    const instead = entersInstead(g.cardData[card.cardId], card.faceIndex);
+    const instead = entersInstead(g.cardData[options.copyDataId ?? card.cardId], options.copyDataId ? 0 : card.faceIndex);
     if (instead && !paidEntersInstead(g, card, instead, options.controllerId ?? card.controllerId)) to = "graveyard";
   }
   // Règle 903.9b : un commandant qui irait en main ou en bibliothèque (de n'importe où) peut aller en zone de commandement à la place.
@@ -2275,6 +2282,7 @@ export function moveCardTo(
     if (options.copyDataId && g.cardData[options.copyDataId]) {
       card.copyBaseId = card.cardId;
       card.cardId = options.copyDataId;
+      card.faceIndex = 0;
     }
     card.summoningSick = true;
     card.enteredTurn = g.turn.number;
@@ -2573,7 +2581,7 @@ export function moveCardTo(
       log(g, null, `${cardName(g, entered)} : joueurs choisis : ${picked.map((pid) => g.players[pid]!.name).join(", ")}.`);
     }
     if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${entered.chosenType} ».`);
-    emitEnters(g, entered, from === "stack", spellX);
+    emitEnters(g, entered, from === "stack", spellX, true);
   }
   const result = g.cards[id]!;
   if (from !== to) delete result.commanderDeclined;
@@ -2820,7 +2828,22 @@ function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "enter
   p.turnSeen = seen;
 }
 
-export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number): void {
+export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number, fromMove = false): void {
+  // Un jeton créé directement sur le champ de bataille (111.1) : les remplacements d'arrivée s'appliquent aussi (614.1c, 616.1b-c).
+  if (!fromMove && card.isToken && card.zone === "battlefield" && !card.faceDown) {
+    const e = entryReplacement(g, card, card.controllerId, card.cardId, card.faceIndex);
+    if (e.dataId !== card.cardId) {
+      card.copyBaseId = card.cardId;
+      card.cardId = e.dataId;
+      card.faceIndex = 0;
+    }
+    if (e.controllerId !== card.controllerId) {
+      removeFromZone(g, card);
+      card.controllerId = e.controllerId;
+      card.baseControllerId = e.controllerId;
+      g.players[e.controllerId]!.zones.battlefield.push(card.instanceId);
+    }
+  }
   emit(g, {
     type: "enters",
     cardId: card.instanceId,
@@ -2830,6 +2853,70 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
     ...(x !== undefined ? { x } : {}),
     ...(!card.faceDown && /\bLand\b/.test(currentTypeLine(g, card)) ? { land: true } : {}),
   });
+}
+
+type EntryEvent = { controllerId: PlayerId; dataId: string; faceIndex: number };
+
+/**
+ * Remplacements de l'arrivée sur le champ de bataille qui changent le contrôleur (Gather Specimens, 616.1b) ou font arriver
+ * l'objet en copie (Essence of the Wild, Infinite Reflection, 616.1c). Ils passent avant les autres remplacements d'arrivée
+ * (arrive engagé, avec des marqueurs, Mox Diamond…), qui sont ensuite lus sur l'objet tel qu'il arrive (614.12). Quand l'ordre
+ * change le résultat (deux Essence, deux Gather Specimens), c'est le joueur sous le contrôle duquel l'objet arriverait qui choisit (616.1).
+ */
+export function entryReplacement(g: GameState, card: CardInstance, controllerId: PlayerId, dataId: string, faceIndex: number): EntryEvent {
+  const start: EntryEvent = { controllerId, dataId, faceIndex };
+  const effects = entryEffects(g, card);
+  if (effects.length === 0) return start;
+  const out = resolveReplacements<EntryEvent>(start, effects, {
+    score: (e) => (e.controllerId === controllerId ? 0 : 1),
+    chooser: { playerId: controllerId, what: `Arrivée de ${cardName(g, card)} sur le champ de bataille` },
+  }).event;
+  if (out.controllerId !== controllerId) log(g, null, `${cardName(g, card)} arrive sous le contrôle de ${g.players[out.controllerId]!.name} à la place.`);
+  if (out.dataId !== dataId) log(g, null, `${cardName(g, card)} arrive en copie de ${g.cardData[out.dataId]?.name ?? "?"}.`);
+  return out;
+}
+
+/** Les remplacements d'arrivée 616.1b-c qui pourraient s'appliquer à `card`. */
+function entryEffects(g: GameState, card: CardInstance): Replacement<EntryEvent>[] {
+  if (!g.settings.enforceRules || card.faceDown) return [];
+  const isCreatureData = (e: EntryEvent) => {
+    const d = g.cardData[e.dataId];
+    return /\bCreature\b/.test(d?.faces?.[e.faceIndex]?.typeLine ?? d?.typeLine ?? "");
+  };
+  const effects: Replacement<EntryEvent>[] = [];
+  (g.enterControls ?? []).forEach((r, i) => {
+    const taker = g.players[r.controllerId];
+    if (!taker || taker.hasConceded) return;
+    effects.push({
+      id: `enterControl:${i}`,
+      label: `${r.sourceName} : sous le contrôle de ${taker.name}`,
+      tier: "control",
+      applies: (e) => isCreatureData(e) && e.controllerId !== r.controllerId && !areTeammates(g, e.controllerId, r.controllerId),
+      apply: (e) => ({ ...e, controllerId: r.controllerId }),
+    });
+  });
+  for (const p of Object.values(g.players)) {
+    if (p.hasConceded) continue;
+    for (const id of p.zones.battlefield) {
+      const source = g.cards[id];
+      if (!source || id === card.instanceId) continue;
+      staticsOf(g, source).forEach((s, i) => {
+        if (s.kind !== "othersEnterAsCopy" || (s.nontoken && card.isToken)) return;
+        const model = s.of === "self" ? source : source.attachedTo ? g.cards[source.attachedTo] : undefined;
+        if (!model || model.zone !== "battlefield") return;
+        const values = copiable(g, model);
+        const copyId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, false);
+        effects.push({
+          id: `enterCopy:${id}:${i}`,
+          label: `${cardName(g, source)} : en copie de ${cardName(g, model)}`,
+          tier: "copy",
+          applies: (e) => e.controllerId === p.id && isCreatureData(e),
+          apply: (e) => ({ ...e, dataId: copyId, faceIndex: 0 }),
+        });
+      });
+    }
+  }
+  return effects;
 }
 
 /** Les capacités déclenchées « une fois par tour » sont notées dans `usedAbilities` à partir de cet index. */
@@ -6058,7 +6145,10 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     // « You may have ~ enter as a copy of … » (Clone, Sakashima) : son contrôleur choisit d'abord la créature copiée.
     const asCopy = !card.faceDown && g.settings.enforceRules ? enterAsCopyOf(g.cardData[card.cardId], card.faceIndex) : undefined;
     let copyDataId: string | undefined;
-    if (asCopy) {
+    // 616.1c : avec Essence of the Wild, la créature arrive de toute façon en copie d'Essence (appliquée en dernier, elle l'emporte) : pas de question.
+    const start = { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex };
+    const forcedCopy = !!asCopy && entryEffects(g, card).some((r) => r.tier === "copy" && r.applies(start));
+    if (asCopy && !forcedCopy) {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
         const options = Object.values(g.cards)
@@ -8694,6 +8784,7 @@ function enterStep(g: GameState, step: TurnStep): void {
       delete g.damagePreventions;
       delete g.damageModifiers;
       delete g.graveyardReplaces;
+      delete g.enterControls;
       delete g.drawShields;
       delete g.damageUnpreventableTurn;
       delete g.damageRedirects;

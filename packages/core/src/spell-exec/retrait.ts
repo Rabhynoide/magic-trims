@@ -483,6 +483,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${sourceName} : jusqu'à la fin du tour, ${effect.rep.dies ? "les créatures concernées qui mourraient" : "les objets concernés qui iraient au cimetière"} sont ${effect.rep.to === "exile" ? "exilés" : "mis dans la bibliothèque"} à la place.`);
       break;
     }
+    case "enterControlTurn": {
+      (g.enterControls ??= []).push({ controllerId: caster.id, sourceName });
+      log(g, null, `${sourceName} : jusqu'à la fin du tour, les créatures qui arriveraient sous le contrôle d'un adversaire de ${caster.name} arrivent sous son contrôle à la place.`);
+      break;
+    }
     case "exileIfDies": {
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "battlefield") break;

@@ -1347,6 +1347,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Gather Specimens : remplacement d'arrivée jusqu'à la fin du tour, appliqué par `entryReplacement` (616.1b).
+    if (/^if a creature would enter the battlefield under an opponent's control this turn, it enters under your control instead$/i.test(s)) {
+      result.effects.push({ type: "enterControlTurn" });
+      continue;
+    }
     // « If a creature an opponent controls would die this turn, exile it instead » (Malicious Eclipse) ; Nexus of Fate : « If ~ would be put
     // into a graveyard from anywhere, reveal ~ and shuffle it into its owner's library instead » (remplacement de soi-même lu par `moveCardTo`).
     {
