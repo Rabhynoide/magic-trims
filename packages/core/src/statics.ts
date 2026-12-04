@@ -278,7 +278,10 @@ export type StaticAbility =
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
   | { kind: "entersWithCounters"; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; /** Plusieurs kickers (702.33b, Anavolver) : « If ~ was kicked with its {1}{U} kicker, … » (avec `condition: "kicked"`). */ kickedWith?: string; /** « … and with flying » : mots-clés qu'il a en arrivant, tant qu'il reste sur le champ de bataille. */ keywords?: string[]; /** « … and with "Pay 3 life: Regenerate this creature." » : capacités citées qu'il a en arrivant. */ abilities?: string[]; /** Vodalian Mindsinger : « two +1/+1 counters on it for each time it was kicked » : marqueurs par paiement (`count: "kicks"`). */ each?: number; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
-  | { kind: "grantEscape"; count: number }
+  /** Underworld Breach (« nonland »), The Master of Keys (« enchantment ») : `type` = le type des cartes du cimetière concernées. */
+  | { kind: "grantEscape"; count: number; type: string }
+  /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
+  | { kind: "grantMiracle"; type: string; reduce: number }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";
@@ -1162,9 +1165,13 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if ((m = /^your maximum hand size is (\w+)$/i.exec(l)) && handWord(m[1]!) !== undefined) return { kind: "maxHandSize", who: "you", set: handWord(m[1]!)! };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
   if (/^ascend$/i.test(l)) return { kind: "ascend" };
+  // Aminatou, Veil Piercer : le coût de miracle est lu par `miracleCostFor` à la pioche.
+  if ((m = /^each (artifact|creature|enchantment|instant|sorcery|planeswalker|nonland) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) {
+    return { kind: "grantMiracle", type: m[1]!.toLowerCase(), reduce: parseInt(m[2]!, 10) };
+  }
   // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
-  if ((m = /^each nonland card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[1]!.toLowerCase()]) {
-    return { kind: "grantEscape", count: NUMBER_WORDS[m[1]!.toLowerCase()]! };
+  if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()]) {
+    return { kind: "grantEscape", count: NUMBER_WORDS[m[2]!.toLowerCase()]!, type: m[1]!.toLowerCase() };
   }
   if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
     return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
@@ -2598,13 +2605,18 @@ export function escapeCost(data: CardData | undefined, faceIndex = 0): { mana: s
   return m && n > 0 ? { mana: m[1]!, n } : null;
 }
 
-export function escapeGranted(g: GameState, playerId: PlayerId): number | null {
+export function escapeGranted(g: GameState, playerId: PlayerId, typeLine: string): number | null {
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     const c = g.cards[id]!;
-    if (c.faceDown) continue;
-    const text = g.cardData[c.cardId]?.faces?.[c.faceIndex]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "";
-    const m = /^Each nonland card in your graveyard has escape\. The escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard\./m.exec(text);
-    if (m) return NUMBER_WORDS[m[1]!.toLowerCase()] ?? null;
+    for (const st of staticsOf(g, c)) {
+      if (st.kind !== "grantEscape") continue;
+      const ok =
+        st.type === "nonland" ? !/\bLand\b/.test(typeLine)
+        : st.type === "permanent" ? /\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(typeLine)
+        : st.type === "instant and sorcery" ? /\b(?:Instant|Sorcery)\b/.test(typeLine)
+        : new RegExp(`\\b${st.type}\\b`, "i").test(typeLine);
+      if (ok) return st.count;
+    }
   }
   return null;
 }
@@ -3096,6 +3108,33 @@ export function spliceCost(data: CardData | undefined): string | null {
 export function miracleCost(data: CardData | undefined): string | null {
   const m = /^Miracle ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
   return m ? m[1]! : null;
+}
+
+/**
+ * Le coût de miracle d'une carte en main : le sien (702.94a), sinon celui que lui donne un permanent de son propriétaire
+ * (Aminatou, Veil Piercer : son coût de mana réduit de {4}, seul le générique baisse).
+ */
+export function miracleCostFor(g: GameState, card: CardInstance): string | null {
+  const data = g.cardData[card.cardId];
+  const own = miracleCost(data);
+  if (own) return own;
+  const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+  const cost = data?.faces?.[0]?.manaCost ?? data?.manaCost ?? "";
+  for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "grantMiracle") continue;
+      const ok = st.type === "nonland" ? !/\bLand\b/.test(typeLine) : new RegExp(`\\b${st.type}\\b`, "i").test(typeLine);
+      if (!ok) continue;
+      let left = st.reduce;
+      const reduced = cost.replace(/\{(\d+)\}/g, (_, n: string) => {
+        const keep = Math.max(0, parseInt(n, 10) - left);
+        left -= parseInt(n, 10) - keep;
+        return keep > 0 ? `{${keep}}` : "";
+      });
+      return reduced || "{0}";
+    }
+  }
+  return null;
 }
 
 /** Complot (702.170a) : « Plot {1}{R} ». */

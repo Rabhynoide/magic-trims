@@ -9,12 +9,12 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
-import { blockRestriction, cantAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, defenderBlocksAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
+import { hasUmbraArmor, blockRestriction, cantAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, defenderBlocksAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { MAX_HAND_SIZE, STEP_LABELS, STEP_PHRASES, TURN_STEPS, isTurnStep, stepIndex, type TurnStep } from "./turn.js";
 import {
   HIDDEN_ORDERED_ZONES,
@@ -3959,6 +3959,21 @@ export function replaceDestruction(g: GameState, card: CardInstance): boolean {
           delete g.combat.blockers[card.instanceId];
         }
         log(g, null, `${cardName(g, card)} se régénère.`);
+      },
+    });
+  }
+  // Armure d'ombre (702.89a) : « If enchanted permanent would be destroyed, instead remove all damage marked on it and destroy this Aura. »
+  for (const aura of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!)).filter((a) => a.attachedTo === card.instanceId && hasUmbraArmor(g, a))) {
+    effects.push({
+      id: `umbra:${aura.instanceId}`,
+      label: `Armure d'ombre (${cardName(g, aura)})`,
+      applies: (e) => e.destroyed,
+      apply: () => ({ destroyed: false }),
+      commit: () => {
+        delete card.damage;
+        delete card.deathtouched;
+        log(g, null, `${cardName(g, card)} n'est pas détruit(e) : ses blessures sont retirées et ${cardName(g, aura)} est détruite à la place (armure d'ombre).`);
+        if (aura.zone === "battlefield" && !hasKeyword(g, aura, "Indestructible") && !replaceDestruction(g, aura)) moveCardTo(g, aura.instanceId, "graveyard", "top");
       },
     });
   }
@@ -8378,8 +8393,8 @@ function graveyardCastOption(
   // Échappée imprimée (702.138a) : son propre coût ; sinon celle donnée par Underworld Breach (coût de mana de la carte).
   const printed = escapeCost(data, 0);
   if (printed) return { mana: printed.mana, reason: "échappée", exile: false, escapeN: printed.n };
-  const n = escapeGranted(g, actor.id);
   const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
+  const n = escapeGranted(g, actor.id, typeLine);
   if (!n || /\bLand\b/.test(typeLine)) throw new ActionError(`${name} n'a pas l'échappée (escape).`);
   return { mana: data.faces?.[0]?.manaCost ?? data.manaCost, reason: "échappée", exile: false, escapeN: n };
 }
@@ -9307,7 +9322,7 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
     if (inStep > 0) player.drawStepDraws = { turn: g.turn.number, count: inStep };
     emit(g, { type: "draw", playerId: player.id, nth: before + 1, ...(inStep > 0 ? { drawStepNth: inStep } : {}) });
     // Miracle (702.94a) : la première carte piochée du tour peut être révélée (choix caché du joueur, action « revealMiracle »).
-    if (before === 0 && g.settings.enforceRules && miracleCost(g.cardData[g.cards[drawnId]!.cardId])) player.miracleOffer = { cardId: drawnId, turn: g.turn.number };
+    if (before === 0 && g.settings.enforceRules && miracleCostFor(g, g.cards[drawnId]!)) player.miracleOffer = { cardId: drawnId, turn: g.turn.number };
   }
   // « pioche X cartes » avec X = 0 (Zedruu sans permanent donné) : « ne pioche aucune carte » plutôt que « pioche 0 carte ».
   if (drawn > 0 || empty || count === 0) log(g, player.id, drawn === 0 ? `${player.name} ne pioche aucune carte.` : `${player.name} pioche ${plural(drawn, "carte")}.`);

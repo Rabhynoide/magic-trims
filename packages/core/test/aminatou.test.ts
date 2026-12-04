@@ -23,6 +23,9 @@ function refuse(g: GameState, actorId: string, action: GameAction): string {
 
 type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string; loyalty?: string; faces?: unknown };
 
+/** Valeur de mana d'un coût (« {X} » vaut 0). */
+const mv = (cost: string) => [...cost.matchAll(/\{([^}]+)\}/g)].reduce((n, m) => n + (/^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : m[1] === "X" ? 0 : 1), 0);
+
 function real(name: string): CardData {
   const c = (deck as OracleCard[]).find((d) => d.name === name || d.name.split(" // ")[0] === name);
   if (!c) throw new Error(`Carte absente : ${name}`);
@@ -30,6 +33,7 @@ function real(name: string): CardData {
     typeLine: c.typeLine,
     oracleText: c.oracleText ?? "",
     manaCost: c.manaCost ?? "",
+    manaValue: mv((c.manaCost ?? "").split(" // ").join("")),
     ...(c.power ? { power: c.power, toughness: c.toughness } : {}),
     ...(c.loyalty ? { loyalty: c.loyalty } : {}),
     ...(c.faces ? { faces: (c.faces as NonNullable<CardData["faces"]>).map((f, i) => ({ ...f, manaCost: (c.manaCost ?? "").split(" // ")[i] ?? "" })) } : {}),
@@ -60,9 +64,43 @@ function resolveAll(g: GameState, max = 100): GameState {
   }
   return g;
 }
+/** Fait avancer la partie : ordre des déclencheurs, cibles « up to » laissées vides, regards gardés dessus, priorité. */
+function settle(g: GameState, max = 60): GameState {
+  for (let i = 0; i < max; i++) {
+    if (g.replacementChoice || g.pendingCast || g.stack.some((id) => g.cards[id]?.cardChoice || g.cards[id]?.ability?.awaitingDecision)) return g;
+    if (g.triggerOrder?.length) {
+      g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
+      continue;
+    }
+    const scry = g.stack.map((id) => g.cards[id]!).find((c) => c.scry && !c.scry.done);
+    if (scry) {
+      const shown = g.players[scry.controllerId]!.zones.library.slice(0, scry.scry!.count);
+      g = act(g, scry.controllerId, { type: "scry", cardId: scry.instanceId, top: shown, bottom: [] });
+      continue;
+    }
+    const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
+    if (waiting) {
+      g = act(g, waiting.controllerId, { type: "chooseTargets", cardId: waiting.instanceId, targets: [] });
+      continue;
+    }
+    if (!g.priority || g.stack.length === 0) return g;
+    g = act(g, g.priority.playerId, { type: "passPriority" });
+  }
+  return g;
+}
+/** Jusqu'à la phase principale du prochain tour de p1 (chapitres de saga, entretien). */
+function nextMainP1(g: GameState): GameState {
+  g = endTurn(settle(g), "p1");
+  for (let i = 0; i < 30 && !(g.turn.activePlayerId === "p1" && g.turn.step === "main1" && g.stack.length === 0); i++) {
+    g = settle(g);
+    if (g.turn.activePlayerId !== "p1") g = endTurn(g, g.turn.activePlayerId);
+    else if (g.stack.length === 0 && g.turn.step !== "main1") g = act(g, "p1", { type: "nextStep" });
+  }
+  return settle(g);
+}
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (_g: GameState, id: string) => ({ kind: "card" as const, id });
-const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}" });
+const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2 });
 const pending = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
 
 describe("Regarder et ranger le dessus de la bibliothèque", () => {
@@ -142,5 +180,161 @@ describe("Arcane Denial : pioches retardées à l'entretien du tour suivant", ()
     expect(g.players.p1!.zones.hand.length).toBe(h1 + 2);
     expect(g.players.p2!.zones.hand.length).toBeGreaterThanOrEqual(h2 + 1);
     expect(g.delayedTriggers ?? []).toHaveLength(0);
+  });
+});
+
+describe("Aminatou, the Fateshifter", () => {
+  it("+1 : piocher, puis remettre une carte de sa main sur la bibliothèque", () => {
+    let g = toMain(newTestGame(2));
+    let pw: string;
+    [g, pw] = put(g, "p1", real("Aminatou, the Fateshifter"));
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "activateAbility", cardId: pw, index: abilityIndex(g, pw, "+1") });
+    g = resolveAll(g);
+    const pick = g.players.p1!.zones.hand[0]!;
+    const pickId = g.cards[pick]!.cardId;
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g).instanceId, cardIds: [pick] });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.length).toBe(hand);
+    expect(g.cards[g.players.p1!.zones.library[0]!]!.cardId).toBe(pickId);
+  });
+
+  it("−1 : exiler un permanent qu'on possède et le faire revenir sous son contrôle", () => {
+    let g = toMain(newTestGame(2));
+    let pw: string, b: string;
+    [g, pw] = put(g, "p1", real("Aminatou, the Fateshifter"));
+    [g, b] = put(g, "p1", bear());
+    const id = g.cards[b]!.cardId;
+    g = act(g, "p1", { type: "activateAbility", cardId: pw, index: abilityIndex(g, pw, "−1"), targets: [card(g, b)] });
+    g = resolveAll(g);
+    const back = g.players.p1!.zones.battlefield.find((x) => g.cards[x]!.cardId === id);
+    expect(back).toBeDefined();
+    expect(g.log.some((l) => /exilé/.test(l.message))).toBe(true);
+    expect(g.log.some((l) => /revient sur le champ de bataille/.test(l.message))).toBe(true);
+  });
+
+  it("−6 : gauche, chaque joueur prend les permanents non-terrain du joueur suivant (sauf Aminatou)", () => {
+    let g = toMain(newTestGame(3));
+    let pw: string, a: string, b: string, c: string, land: string;
+    [g, pw] = put(g, "p1", real("Aminatou, the Fateshifter"));
+    g.cards[pw]!.counters.loyalty = 6;
+    [g, a] = put(g, "p1", bear("Ours 1"));
+    [g, b] = put(g, "p2", bear("Ours 2"));
+    [g, c] = put(g, "p3", bear("Ours 3"));
+    [g, land] = put(g, "p2", fakeCard("Plaine", { typeLine: "Basic Land — Plains" }));
+    g = act(g, "p1", { type: "activateAbility", cardId: pw, index: abilityIndex(g, pw, "−6") });
+    g = resolveAll(g);
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "left" });
+    g = resolveAll(g);
+    expect(g.cards[b]!.controllerId).toBe("p1");
+    expect(g.cards[c]!.controllerId).toBe("p2");
+    expect(g.cards[a]!.controllerId).toBe("p3");
+    expect(g.cards[pw]!.controllerId).toBe("p1");
+    expect(g.cards[land]!.controllerId).toBe("p2");
+  });
+});
+
+describe("Sagas à chapitres nommés", () => {
+  it("Summon: Primal Odin II : il gagne « … that player loses the game » ; ses blessures de combat font perdre la partie", () => {
+    let g = toMain(newTestGame(3));
+    let odin: string;
+    [g, odin] = put(g, "p1", real("Summon: Primal Odin"));
+    g = resolveAll(g);
+    g = nextMainP1(settle(g));
+    expect(g.cards[odin]!.counters.lore).toBe(2);
+    expect(g.log.some((l) => /loses the game/.test(l.message))).toBe(true);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: odin, defender: "p2" }] });
+    for (let i = 0; i < 30 && !g.players.p2!.hasConceded && g.turn.step !== "end"; i++) {
+      g = settle(g);
+      if (!g.players.p2!.hasConceded) g = act(g, "p1", { type: "nextStep" });
+    }
+    expect(g.players.p2!.hasConceded).toBe(true);
+  });
+
+  it("Summon: Bahamut IV : blessures égales à la valeur de mana totale de ses autres permanents, à chaque adversaire", () => {
+    let g = toMain(newTestGame(2));
+    let bahamut: string;
+    [g, bahamut] = put(g, "p1", real("Summon: Bahamut"));
+    g = settle(g);
+    [g] = put(g, "p1", bear());
+    [g] = put(g, "p1", fakeCard("Caillou", { typeLine: "Artifact", manaCost: "{3}", manaValue: 3 }));
+    g.cards[bahamut]!.counters.lore = 3;
+    const life = g.players.p2!.life;
+    g = nextMainP1(g);
+    expect(g.players.p2!.life).toBe(life - 5);
+  });
+});
+
+describe("Mots-clés conférés ou nouveaux", () => {
+  it("Hyena Umbra (armure d'ombre) : la créature survit, ses blessures sont retirées et l'Aura est détruite", () => {
+    let g = toMain(newTestGame(2));
+    let b: string, aura: string, kill: string;
+    [g, b] = put(g, "p1", bear());
+    [g, aura] = put(g, "p1", real("Hyena Umbra"));
+    g = act(g, "p1", { type: "attach", cardId: aura, targetId: b });
+    [g, kill] = inHand(g, "p1", fakeCard("Meurtre", { typeLine: "Instant", oracleText: "Destroy target creature.", manaCost: "{B}" }), 1);
+    g = mana(g, "p1", "B");
+    g.cards[b]!.damage = 1;
+    g = act(g, "p1", { type: "castSpell", cardId: kill, targets: [card(g, b)] });
+    g = resolveAll(g);
+    expect(g.cards[b]!.zone).toBe("battlefield");
+    expect(g.cards[b]!.damage ?? 0).toBe(0);
+    expect(g.players.p1!.zones.battlefield).not.toContain(aura);
+  });
+
+  it("The Master of Keys : X marqueurs et deux fois X cartes meulées ; un enchantement du cimetière a l'échappée", () => {
+    let g = toMain(newTestGame(2));
+    let keys: string, ench: string;
+    [g, keys] = inHand(g, "p1", real("The Master of Keys"));
+    g = mana(g, "p1", "WUBCC");
+    const lib = g.players.p1!.zones.library.length;
+    g = act(g, "p1", { type: "castSpell", cardId: keys, x: 2, targets: [] });
+    g = resolveAll(g);
+    expect(g.cards[keys]!.counters["+1/+1"]).toBe(2);
+    expect(g.players.p1!.zones.library.length).toBe(lib - 4);
+    // Un enchantement du cimetière se lance pour son coût de mana en exilant trois autres cartes.
+    [g, ench] = inHand(g, "p1", fakeCard("Glyphe", { typeLine: "Enchantment", manaCost: "{1}{W}", oracleText: "" }));
+    g = act(g, "p1", { type: "moveCard", cardId: ench, to: "graveyard", force: true });
+    ench = g.players.p1!.zones.graveyard.at(-1)!;
+    const others = g.players.p1!.zones.graveyard.filter((id) => id !== ench).slice(0, 3);
+    g = mana(g, "p1", "WC");
+    g = act(g, "p1", { type: "castSpell", cardId: ench, targets: [], graveyardCast: "escape", escapeExile: others });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.battlefield.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Glyphe")).toBe(true);
+  });
+
+  it("Aminatou, Veil Piercer : un enchantement pioché en premier a le miracle, pour son coût réduit de {4}", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Aminatou, Veil Piercer"));
+    // La carte du dessus de p2 devient un enchantement à {5}{U} ; p2 la pioche en premier à son tour... on pioche ici pour p1.
+    const top = g.players.p1!.zones.library[0]!;
+    g.cardData[g.cards[top]!.cardId] = { ...fakeCard("Grand Sort", { typeLine: "Enchantment", manaCost: "{5}{U}", oracleText: "" }), id: g.cards[top]!.cardId };
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    // Tour de p1 : la première carte piochée est l'enchantement.
+    for (let i = 0; i < 20 && !g.players.p1!.miracleOffer; i++) {
+      g = settle(g);
+      if (!g.players.p1!.miracleOffer) g = act(g, "p1", { type: "nextStep" });
+    }
+    const offer = g.players.p1!.miracleOffer!;
+    expect(offer).toBeDefined();
+    expect(g.cardData[g.cards[offer.cardId]!.cardId]?.name).toBe("Grand Sort");
+    g = act(g, "p1", { type: "revealMiracle", cardId: offer.cardId });
+    g = settle(g);
+    g = mana(g, "p1", "UC");
+    const decide = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision)!;
+    g = act(g, "p1", { type: "decideOptional", cardId: decide.instanceId, accept: true });
+    g = settle(g);
+    expect(g.pendingCast?.cardId).toBe(offer.cardId);
+    expect(g.cards[offer.cardId]!.castPermission?.altCost).toBe("{1}{U}");
+    g = act(g, "p1", { type: "castSpell", cardId: offer.cardId, targets: [] });
+    g = settle(g);
+    expect(g.players.p1!.zones.battlefield.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Grand Sort")).toBe(true);
+  });
+
+  it("Metamorphosis Fanatic : le miracle d'une créature est géré", () => {
+    expect(cardSupport(real("Metamorphosis Fanatic")).level).toBe("full");
   });
 });

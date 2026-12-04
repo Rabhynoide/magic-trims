@@ -18,7 +18,7 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {
@@ -105,6 +105,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^(?:This spell|~) can't be countered\.?$/i.test(line)) return { title: "Ne peut pas être contrecarré", status: "auto" };
   if (/^Suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Suspension", status: "auto" };
   if (/^Madness (?:\{[^}]+\})+$/i.test(line)) return { title: "Folie", status: "auto" };
+  if (/^Miracle (?:\{[^}]+\})+$/i.test(line)) return { title: "Miracle", status: "auto" };
   if (/^Casualty (?:\d+|X)$/i.test(line)) return { title: "Victime", status: "auto" };
   if (/^Replicate (?:\{[^}]+\})+$/i.test(line)) return { title: "Réplique", status: "auto" };
   const m0 = /^(Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow) (?:\{[^}]+\})+$/i.exec(line);

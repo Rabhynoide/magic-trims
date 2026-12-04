@@ -111,6 +111,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if (/^discards? (?:their|your) hand$/i.test(rest)) return [{ type: "discardHand", who: who() }];
   // Meuler (701.17) : « mills three cards », « mills cards equal to … », « mills X cards, where X is … ».
   if ((m = new RegExp(`^mills? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "mill", who: who(), count: amount(m[1]!) }];
+  // The Master of Keys : « mill twice X cards ».
+  if (/^mills? twice X cards$/i.test(rest)) return [{ type: "mill", who: who(), count: { q: { xPaid: true }, times: 2 } }];
   if ((m = /^mills? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
   if ((m = /^mills? X cards?, where X is (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
   // Mélanger (701.20) : « shuffles ».

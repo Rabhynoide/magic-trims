@@ -297,6 +297,8 @@ export type Quantity =
   | { commonType: true }
   /** Groupe (700.8) : « the number of creatures in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien, chaque créature n'en remplissant qu'un). */
   | { party: true }
+  /** The Master of Keys : « mill twice X cards » (le X payé, multiplié par `times`). */
+  | { xPaid: true }
   /** Nykthos : « your devotion to that color » (la couleur choisie en activant la capacité). */
   | { devotionToChosen: true }
   /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
@@ -920,7 +922,7 @@ type EffectBase =
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
   | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[] }
   /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
-  | { type: "counterEvent"; kind: string; count: number; /** She-Hulk : « for each creature blocking it » (multiplie par le nombre de bloqueurs). */ perBlocker?: boolean }
+  | { type: "counterEvent"; kind: string; count: number; /** The Master of Keys : « put X +1/+1 counters on it » (multiplie `count`). */ times?: Amount; /** She-Hulk : « for each creature blocking it » (multiplie par le nombre de bloqueurs). */ perBlocker?: boolean }
   /** Odric, Lunarch Marshal : chaque mot-clé qu'a une de vos créatures est donné à toutes jusqu'à la fin du tour. */
   | { type: "shareKeywords"; keywords: string[] }
   /** « Target opponent gains control of target permanent you control » ; `permanent` : une cible, ou la source. */

@@ -412,7 +412,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!c || c.zone !== "battlefield") break;
       const blockers = effect.perBlocker ? Object.values(g.combat?.blockers ?? {}).filter((attackerId) => attackerId === c.instanceId).length : 1;
-      const put = addCounters(g, c, effect.kind, effect.count * blockers);
+      const n = effect.count * blockers * (effect.times !== undefined ? amountOf(effect.times) : 1);
+      if (n <= 0) break;
+      const put = addCounters(g, c, effect.kind, n);
       if (put === 0) break;
       log(g, null, `${cardName(g, c)} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;

@@ -112,6 +112,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? source.sacrificedStats)?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
         if ("party" in q) return partySize(g, caster.id);
+        if ("xPaid" in q) return x;
         if ("opponentsFewerCreatures" in q) {
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;

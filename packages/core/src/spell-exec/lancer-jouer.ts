@@ -1,7 +1,7 @@
 import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
 import { addRevealed, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
-import { madnessCost, miracleCost } from "../statics.js";
+import { madnessCost, miracleCostFor } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -350,7 +350,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "miracleCast": {
       if (!self || self.zone !== "hand") break;
-      const cost = miracleCost(g.cardData[self.cardId]);
+      const cost = miracleCostFor(g, self);
       if (!cost) break;
       // 702.94a : lancée pendant la résolution, en ignorant le moment ; sinon elle reste en main.
       self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, altCost: cost, reason: "miracle" };

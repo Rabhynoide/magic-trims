@@ -302,6 +302,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature)$`, "i").exec(s)) && lastTarget() < 0) {
     const n = amount(m[1]!);
     if (typeof n === "number") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: n }];
+    if (n === "X") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: 1, times: "X" }];
   }
   if (/^(?:you )?draw an additional card$/i.test(s)) return [{ type: "draw", who: "you", count: 1 }];
   if (/^discard your hand$/i.test(s)) return [{ type: "discardHand", who: "you" }];
@@ -393,6 +394,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // « Mill three cards. » : c'est vous qui meulez.
   if ((m = new RegExp(`^mill ${NUM} cards?$`, "i").exec(s))) return [{ type: "mill", who: "you", count: amount(m[1]!) }];
+  if (/^mill twice X cards$/i.test(s)) return [{ type: "mill", who: "you", count: { q: { xPaid: true }, times: 2 } }];
   if ((m = new RegExp(`^untap up to ${NUM} lands$`, "i").exec(s))) {
     const n = amount(m[1]!);
     if (typeof n === "number") return [{ type: "untapLands", count: n }];

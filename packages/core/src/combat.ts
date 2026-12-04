@@ -192,6 +192,15 @@ export function hasKeyword(g: GameState, card: CardInstance, keyword: CombatKeyw
   return textHasKeyword(faceOf(g, card).oracleText, keyword);
 }
 
+/** Armure d'ombre (702.89, « umbra armor », anciennement « totem armor ») : l'Aura a-t-elle ce mot-clé ? */
+export function hasUmbraArmor(g: GameState, card: CardInstance): boolean {
+  if (card.faceDown) return false;
+  const granted = grantedTo(g, card).keywords;
+  if (granted.includes("umbra armor") || granted.includes("totem armor")) return true;
+  const text = faceOf(g, card).oracleText;
+  return textHasKeyword(text, "Umbra armor") || textHasKeyword(text, "Totem armor");
+}
+
 /** Le texte a-t-il une ligne de mots-clés qui cite ce mot-clé ? */
 function textHasKeyword(text: string, keyword: string): boolean {
   return text.split("\n").some((line) => {
