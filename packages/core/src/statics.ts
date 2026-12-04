@@ -9,6 +9,7 @@ import { counterKey } from "./counters.js";
 import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
+import { applyDamageOp, damageOpLabel, parseDamageModify, type DamageModify } from "./damage-modify.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
@@ -303,6 +304,11 @@ export type StaticAbility =
   | { kind: "noncombatDamageBonus"; amount: number }
   /** Thor : « If another source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead » (combat compris). */
   | { kind: "otherSourceDamageBonus"; amount: number }
+  /**
+   * 614.1a modification de blessures (Furnace of Rath, Torbran, Fiery Emancipation, Lashknife Barrier, Divine Presence…) : source, destinataire,
+   * opération (`damage-modify.ts`). `when` : Anthem of Rakdos (« As long as you have no cards in hand »), Far Fortune (« as long as your speed is 4 »).
+   */
+  | { kind: "damageModify"; mod: DamageModify; when?: StaticCondition }
   /** « When there are nine or more incarnation counters on ~, exile it. » */
   | { kind: "exileAtCounters"; counter: string; count: number }
   | { kind: "playerShroud" }
@@ -1286,6 +1292,14 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if ((m = /^if a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i.exec(l))) {
     return { kind: "noncombatDamageBonus", amount: parseInt(m[1]!, 10) };
+  }
+  // 614.1a forme générale (après les formes particulières ci-dessus, pour ne pas changer leurs lectures) ; sans « this turn » (effet résolu).
+  {
+    const cond = /^as long as ([^,]+), (if .+)$/i.exec(l) ?? /^(if .+ instead) as long as (.+)$/i.exec(l);
+    const [body, condText] = cond ? (/^as long as/i.test(l) ? [cond[2]!, cond[1]!] : [cond[1]!, cond[2]!]) : [l, undefined];
+    const dm = parseDamageModify(body);
+    const when = condText ? parseStaticCondition(condText) : undefined;
+    if (dm && !dm.turn && when !== null) return { kind: "damageModify", mod: dm.mod, ...(when ? { when } : {}) };
   }
   if ((m = /^when there are (\w+) or more (\w+) counters on ~, exile it$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
@@ -3054,6 +3068,55 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     if ((source.creature && protects(source.creature.controllerId)) || (target.card && protects(target.card.controllerId) && /\bCreature\b/.test(typeLineOf(g, target.card)))) {
       prevent("preventCombatCreatures", "Prévention des blessures de combat entre créatures", () => 0);
     }
+  }
+  // 614.1a modifications générales : statiques `damageModify` (Furnace of Rath, Torbran…) et effets « this turn » résolus (Insult, Goblin Goliath).
+  {
+    const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
+    const isOpp = (a: PlayerId, b: PlayerId) => a !== b && !areTeammates(g, a, b);
+    const typed = (c: CardInstance, types: string[]) => types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, c)));
+    const applies = (mod: DamageModify, ctrl: PlayerId, holder?: CardInstance): boolean => {
+      if ((mod.combat && !source.combat) || (mod.noncombat && source.combat)) return false;
+      const s = mod.source;
+      if (s.controller === "you" && source.controllerId !== ctrl) return false;
+      if (s.self && (!holder || source.spell || srcPerm?.instanceId !== holder.instanceId)) return false;
+      if (s.attached && (!holder?.attachedTo || source.spell || srcPerm?.instanceId !== holder.attachedTo)) return false;
+      if (s.other && holder && srcPerm?.instanceId === holder.instanceId) return false;
+      if (s.withCounter && (!srcPerm || source.spell || (srcPerm.counters[s.withCounter] ?? 0) <= 0)) return false;
+      if (s.alts && !s.alts.some((a) => {
+        if (a.kind === "spell" && !source.spell) return false;
+        if ((a.kind === "creature" || a.kind === "planeswalker") && (!srcPerm || source.spell || !typed(srcPerm, [a.kind === "creature" ? "Creature" : "Planeswalker"]))) return false;
+        if (a.colors && !(srcPerm ? colorsOf(g, srcPerm) : (source.colors ?? [])).some((c) => a.colors!.includes(c))) return false;
+        if (a.types && (!srcPerm || !typed(srcPerm, a.types))) return false;
+        if (a.notTypes && srcPerm && typed(srcPerm, a.notTypes)) return false;
+        return true;
+      })) return false;
+      const to = mod.to;
+      if (!to) return true;
+      if (target.player !== undefined) {
+        const p = target.player;
+        return to.player === "any" || (to.player === "you" && p === ctrl) || (to.player === "opponents" && isOpp(ctrl, p)) || (to.player === "enchanted" && holder?.attachedPlayer === p);
+      }
+      const tc = target.card;
+      if (!tc || !to.card) return false;
+      const k = to.card;
+      if (k.types && !typed(tc, k.types)) return false;
+      if (k.controller === "you" && tc.controllerId !== ctrl) return false;
+      if (k.controller === "opponents" && !isOpp(ctrl, tc.controllerId)) return false;
+      if (k.self && tc.instanceId !== holder?.instanceId) return false;
+      if (k.attached && (!holder || holder.attachedTo !== tc.instanceId)) return false;
+      return true;
+    };
+    const op = (mod: DamageModify) => (n: number) => (mod.min !== undefined && n < mod.min ? n : applyDamageOp(mod.op, n));
+    for (const c of battlefield(g)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "damageModify" && (!s.when || staticConditionHolds(g, s.when, c)) && applies(s.mod, c.controllerId, c)) add(`damageModify:${c.instanceId}:${i}`, `${nm(g, c)} : ${damageOpLabel(s.mod.op)}`, op(s.mod));
+      });
+    }
+    (g.damageModifiers ?? []).forEach((d, i) => {
+      const holder = d.sourceCardId ? g.cards[d.sourceCardId] : undefined;
+      if (applies(d.mod, d.controllerId, holder?.zone === "battlefield" ? holder : undefined)) add(`damageModifyTurn:${i}`, `${d.sourceName} : ${damageOpLabel(d.mod.op)}`, op(d.mod));
+    });
   }
   // Préventions jusqu'à la fin du tour (615) : sorts et capacités résolus (Darkness, Take the Bait…).
   // 615.5 : la suite d'une prévention, mise en file avec les blessures prévenues (exécutée juste après l'événement).

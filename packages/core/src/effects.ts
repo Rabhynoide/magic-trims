@@ -9,6 +9,7 @@
  */
 import { counterLabel } from "./counters.js";
 import { parseFlashClasses, parseStaticLine } from "./statics.js";
+import { parseDamageModify } from "./damage-modify.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde, stripAbilityWord } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 import { CARD_TYPES, CARD_TYPE_LIST, COLORS, COUNTER_KIND_WORDS, HARMLESS, NUM, amount, cardTypeList, escapeRe, parseDigPicks, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
@@ -1220,6 +1221,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const last = result.effects.at(-1);
       if (last && "target" in last && typeof last.target === "number") {
         result.effects.push({ type: "exileIfDies", target: last.target });
+        continue;
+      }
+    }
+    // 614.1a jusqu'à la fin du tour : « If a source you control would deal damage this turn, it deals double that damage instead » (Insult, Goblin Goliath, The Flame of Keld III).
+    {
+      const dm = /^if /i.test(s) ? parseDamageModify(s) : null;
+      if (dm?.turn && !dm.mod.source.self && !dm.mod.source.attached && !dm.mod.to?.card?.self && !dm.mod.to?.card?.attached && dm.mod.to?.player !== "enchanted") {
+        result.effects.push({ type: "damageModifyTurn", mod: dm.mod });
         continue;
       }
     }

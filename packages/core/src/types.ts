@@ -10,6 +10,7 @@ import type { CombatState } from "./combat.js";
 import type { Effect, PermanentFilter, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
 import type { SpellClass } from "./statics.js";
+import type { DamageModify } from "./damage-modify.js";
 import type { ManaPool, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
 
@@ -806,6 +807,8 @@ export interface GameState {
    * Actions retardées sur des objets précis (603.7) : « Exile it at the beginning of the next end step », « Return that card to the battlefield
    * at the beginning of the next end step ». Une seule structure pour toutes ces capacités (Flickerwisp, Chandra, The Eternal Wanderer…).
    */
+  /** 614.1a modifications de blessures jusqu'à la fin du tour (Insult, Goblin Goliath, The Flame of Keld III), appliquées par `modifyDamage`, effacées au nettoyage. */
+  damageModifiers?: { controllerId: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify }[];
   /** Préventions de blessures actives jusqu'à la fin du tour (615). */
   damagePreventions?: DamagePrevention[];
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain), effacé au nettoyage. */
