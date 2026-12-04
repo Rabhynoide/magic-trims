@@ -6210,7 +6210,15 @@ function syncControl(g: GameState): void {
     const card = g.cards[id];
     if (!card || card.controllerId === playerId) continue;
     const p = g.players[playerId];
-    if (!p || p.hasConceded) continue;
+    if (!p) continue;
+    if (p.hasConceded) {
+      // 800.4c : l'effet de contrôle a pris fin et le contrôleur par défaut a quitté la partie : le permanent est exilé.
+      if (g.settings.enforceRules && !g.players[card.controllerId]?.hasConceded) {
+        log(g, null, `${cardName(g, card)} est exilé : son contrôleur par défaut, ${p.name}, a quitté la partie (800.4c).`);
+        moveCardTo(g, card.instanceId, "exile", "top");
+      }
+      continue;
+    }
     setController(g, card, playerId);
   }
 }
@@ -7693,9 +7701,10 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
 
 /**
  * Des joueurs quittent la partie (abandon ou défaite). Avec les règles, leurs
- * cartes la quittent aussi (règle 800.4a) : on les range dans leur exil, et
- * les permanents qu'ils contrôlaient sans les posséder reviennent à leur
- * propriétaire. Si c'était leur tour, le tour passe au suivant.
+ * cartes la quittent aussi (règle 800.4a) : on les range dans leur exil ; les
+ * effets qui leur donnaient le contrôle d'objets prennent fin ; leurs capacités
+ * et copies sur la pile cessent d'exister ; ce qu'ils contrôlent encore est
+ * exilé. Si c'était leur tour, le tour passe au suivant.
  */
 /**
  * Rebond (702.88a) : une carte exilée par rebond est proposée à son propriétaire au début de son entretien,
@@ -7748,6 +7757,8 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     for (const card of Object.values(g.cards)) {
       if (card.zone === "exile" || card.zone === "planarDeck" || card.zone === "plane") continue;
       if (ids.has(card.ownerId)) {
+        // Ses capacités et copies sur la pile cessent d'exister plus bas (dites dans le journal).
+        if (card.zone === "stack" && (card.ability || card.spellCopy) && ids.has(card.controllerId)) continue;
         if (card.zone !== "library" && card.zone !== "schemes") moveCardTo(g, card.instanceId, "exile", "top");
       }
     }
@@ -7756,13 +7767,19 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     // 800.4a : les capacités déclenchées retardées que contrôlait un joueur qui part cessent d'exister.
     if (g.delayedTriggers) g.delayedTriggers = g.delayedTriggers.filter((d) => !ids.has(d.controllerId));
     if (g.delayedTriggers?.length === 0) delete g.delayedTriggers;
+    // Les permanents qu'un effet de contrôle avait donnés à un joueur qui part reviennent au contrôleur suivant (couche 2).
+    syncControl(g);
+    // 800.4a : les objets de la pile qui ne sont pas des cartes (capacités, copies) et que contrôlait un joueur qui part cessent d'exister ;
+    // les autres objets qu'il contrôle encore (sorts d'un autre propriétaire, permanents mis sous son contrôle sans effet de contrôle) sont exilés.
+    const gone: string[] = [];
+    const exiled: string[] = [];
     for (const card of Object.values(g.cards)) {
-      if (card.zone !== "battlefield" || !ids.has(card.controllerId)) continue;
-      removeFromZone(g, card);
-      card.controllerId = ids.has(card.baseControllerId ?? "") || card.baseControllerId === undefined ? card.ownerId : card.baseControllerId;
-      card.baseControllerId = card.controllerId;
-      g.players[card.controllerId]!.zones.battlefield.push(card.instanceId);
+      if ((card.zone !== "stack" && card.zone !== "battlefield") || !ids.has(card.controllerId)) continue;
+      (card.ability || card.spellCopy ? gone : exiled).push(cardName(g, card));
+      moveCardTo(g, card.instanceId, "exile", "top");
     }
+    if (gone.length > 0) log(g, null, `${names(leaving)} ${leaving.length > 1 ? "quittent" : "quitte"} la partie : ${gone.join(", ")} ${gone.length > 1 ? "cessent" : "cesse"} d'exister (800.4a).`);
+    if (exiled.length > 0) log(g, null, `${names(leaving)} ${leaving.length > 1 ? "quittent" : "quitte"} la partie : ${exiled.join(", ")} ${exiled.length > 1 ? "sont exilés" : "est exilé"} (800.4a).`);
     if (g.combat) {
       for (const [id, defender] of Object.entries(g.combat.attackers)) {
         if (ids.has(defender)) removeAttacker(g.combat, id);
@@ -8401,6 +8418,19 @@ function startTurn(g: GameState, playerId: PlayerId, extra = false): void {
   const counts = Object.values(g.players).map((p) => ({ id: p.id, n: p.castHistory?.turn === g.turn.number ? p.castHistory.spells.length : 0 }));
   const previousActive = g.turn.activePlayerId;
   g.lastTurnSpells = { turn: g.turn.number, total: counts.reduce((s, c) => s + c.n, 0), max: Math.max(0, ...counts.map((c) => c.n)), byActive: counts.find((c) => c.id === previousActive)?.n ?? 0 };
+  // 800.4m : les effets « jusqu'au prochain tour » d'un joueur parti durent jusqu'au moment où son tour aurait commencé.
+  if (!extra) {
+    const order = g.turnOrder;
+    const from = order.indexOf(g.turn.baseActiveId ?? previousActive);
+    for (let i = 1; from >= 0 && i < order.length; i++) {
+      const id = order[(from + i) % order.length]!;
+      if (id === playerId) break;
+      if (!g.players[id]!.hasConceded) continue;
+      const before = g.continuousEffects?.length ?? 0;
+      endEffectsUntilTurnOf(g, id);
+      if ((g.continuousEffects?.length ?? 0) < before) log(g, null, `Les effets « jusqu'au prochain tour de ${g.players[id]!.name} » prennent fin : son tour aurait commencé (800.4m).`);
+    }
+  }
   g.turn.number += 1;
   g.turn.activePlayerId = playerId;
   // Un tour supplémentaire n'avance pas l'ordre du tour (500.7).
