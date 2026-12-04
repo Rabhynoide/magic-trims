@@ -421,6 +421,8 @@ export type StaticAbility =
   | { kind: "abilitiesAsHaste" }
   /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */
   | { kind: "lookTop" }
+  /** Bohn, Beguiling Balladeer : « Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. » */
+  | { kind: "grantForetell"; reduction: number }
   /**
    * Bolas's Citadel : « You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life
    * equal to its mana value rather than pay its mana cost. » ; Realmwalker : « You may cast creature spells of the chosen type
@@ -1421,6 +1423,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if (/^you may activate abilities of creatures you control as though those creatures had haste$/i.test(l)) return { kind: "abilitiesAsHaste" };
   if (/^you may look at the top card of your library any time$/i.test(l)) return { kind: "lookTop" };
+  if ((m = /^each nonland card in your hand without foretell has foretell\. its foretell cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) return { kind: "grantForetell", reduction: parseInt(m[1]!, 10) };
   if (/^you may play lands and cast spells from the top of your library\. if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i.test(l)) {
     return { kind: "playFromTop", lands: true, lifeForMv: true };
   }
@@ -2133,6 +2136,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     if (n === undefined) return null;
     return /fewer$/.test(q) ? { kind: "selfCounters", counter: m[2]!.toLowerCase(), max: n } : { kind: "selfCounters", counter: m[2]!.toLowerCase(), min: n };
   }
+  // Temple of Cyclical Time : « it has no time counters on it ».
+  if ((m = /^it has no ([^ ]+) counters on it$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase(), max: 0 };
   // « you've cast two or more spells this turn », « you've drawn two or more cards this turn ».
   if ((m = /^you(?:'ve| have) (cast|drawn) (\w+) or more (?:spells|cards) this turn$/i.exec(t)) && numberOf(m[2]!) !== undefined) {
     return { kind: "player", whose: "you", stat: m[1]!.toLowerCase() === "cast" ? "castThisTurn" : "drawnThisTurn", min: numberOf(m[2]!)! };
@@ -3023,6 +3028,27 @@ export function plotCost(data: CardData | undefined): string | null {
 export function foretellCost(data: CardData | undefined): string | null {
   const m = /^Foretell ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
   return m ? m[1]! : null;
+}
+
+/**
+ * Le coût de présage d'une carte de la main de `playerId` : le sien, sinon celui que donne un permanent qu'il contrôle
+ * (Bohn : une carte non-terrain sans présage, son coût de mana moins le générique indiqué, 601.2f).
+ */
+export function foretellCostFor(g: GameState, playerId: PlayerId, data: CardData | undefined): string | null {
+  const printed = foretellCost(data);
+  if (printed || !data || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) return printed;
+  for (const c of g.players[playerId]?.zones.battlefield.map((id) => g.cards[id]!) ?? []) {
+    const s = staticsOf(g, c).find((x) => x.kind === "grantForetell");
+    if (!s || s.kind !== "grantForetell") continue;
+    let left = s.reduction;
+    const cost = (data.faces?.[0]?.manaCost ?? data.manaCost).replace(/\{(\d+)\}/g, (_, n: string) => {
+      const keep = Math.max(0, parseInt(n, 10) - left);
+      left -= parseInt(n, 10) - keep;
+      return keep > 0 ? `{${keep}}` : "";
+    });
+    return cost || "{0}";
+  }
+  return null;
 }
 
 /** Ce que la carte fait choisir en arrivant (« As ~ enters, choose a creature type »). */

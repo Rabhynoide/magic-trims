@@ -149,6 +149,30 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       break;
     }
+    case "moveCountersFromSelf": {
+      // 122.5 : chaque marqueur est retiré de la source et mis sur la créature choisie (qui doit encore être là).
+      if (!self || self.zone !== "battlefield") break;
+      const index = effects.indexOf(effect);
+      const moved = new Map<CardInstanceId, number>();
+      for (let j = 0; j < 99; j++) {
+        const id = source.choices?.[distributeKey(index, j)]?.[0];
+        if (!id) break;
+        const to = g.cards[id];
+        if (!to || to.zone !== "battlefield" || (self.counters[effect.kind] ?? 0) <= 0) continue;
+        self.counters[effect.kind] = (self.counters[effect.kind] ?? 0) - 1;
+        if (self.counters[effect.kind] === 0) delete self.counters[effect.kind];
+        if (addCounters(g, to, effect.kind, 1) > 0) moved.set(id, (moved.get(id) ?? 0) + 1);
+      }
+      if (moved.size > 0) log(g, null, `${cardName(g, self)} déplace ses marqueurs ${counterLabel(effect.kind)} : ${[...moved].map(([id, k]) => `${cardName(g, g.cards[id]!)} (${k})`).join(", ")}.`);
+      break;
+    }
+    case "grantReboundEvent": {
+      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!spell || spell.zone !== "stack") break;
+      spell.gainsRebound = true;
+      log(g, null, `${cardName(g, spell)} gagne le rebond.`);
+      break;
+    }
     case "counterAttached": {
       // Le permanent auquel l'Aura ou l'Équipement source est attaché (rien s'il n'est plus attaché).
       const host = actingPermanent(g, source, "enchanted", targets, legal);
