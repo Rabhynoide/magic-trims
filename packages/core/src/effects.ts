@@ -220,7 +220,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     const tail = tailRaw.replace(/\bthis turn\b/gi, "").replace(/\s+/g, " ").trim();
     if (!/\bthis turn\b/i.test(tailRaw)) return null;
     const next = /^the next/i.test(what) ? amount(nextWord ?? "") : undefined;
-    if (/^the next/i.test(what) && typeof next !== "number") return null;
+    if (/^the next/i.test(what) && typeof next !== "number" && next !== "X") return null;
     let to: ReturnType<typeof preventRecipient> | undefined;
     let by: ReturnType<typeof preventSource> | undefined;
     let both = false;
@@ -242,7 +242,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       type: "preventDamage",
       ...(/^combat/i.test(kind ?? "") ? { combat: true } : {}),
       ...(/^noncombat/i.test(kind ?? "") ? { noncombat: true } : {}),
-      ...(typeof next === "number" ? { next } : {}),
+      ...(typeof next === "number" || next === "X" ? { next } : {}),
       ...(both ? { both: true } : {}),
       ...(to ? { to: to.to } : {}),
       ...(by ? { by: by.by } : {}),
@@ -348,6 +348,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingKicked: number | null = null;
   let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" } | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
+  // 615.5 : la suite d'une prévention (« If damage is prevented this way, ~ deals that much damage to any target ») : les effets lus à partir de `from` passent dans `prevention.then`.
+  let pendingPrevented: { from: number; prevention: Extract<Effect, { type: "preventDamage" }>; from_?: ChosenSource } | null = null;
   let pendingClash: { from: number; result: "win" | "lose" } | null = null;
   let pendingVote: { from: number; option: string; tie: boolean } | null = null;
   // Dilemme du conseil : « … for each sprout vote » : les quantités lues sont multipliées par le nombre de votes.
@@ -360,6 +362,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // « If a land card was milled this way, … » : les cartes déplacées par un effet précédent.
   let pendingThisWay: { from: number; way: ThisWay } | null = null;
   const flushIf = () => {
+    if (pendingPrevented) {
+      const moved = result.effects.splice(pendingPrevented.from);
+      if (moved.length > 0) {
+        pendingPrevented.prevention.then = [...(pendingPrevented.prevention.then ?? []), ...moved];
+        if (pendingPrevented.from_) pendingPrevented.prevention.thenFrom = pendingPrevented.from_;
+      }
+    }
+    pendingPrevented = null;
     if (pendingThisWay) for (const e of result.effects.slice(pendingThisWay.from)) e.ifThisWay = pendingThisWay.way;
     pendingThisWay = null;
     if (pendingTargetIs) for (const e of result.effects.slice(pendingTargetIs.from)) e.ifTargetIs = pendingTargetIs.cond;
@@ -427,6 +437,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     followUps.splice(0, followUps.length, ...snap.followUps);
     result.unknown.length = snap.unknown;
     pendingIf = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
+    pendingPrevented = null;
     pendingMainPhase = pendingKicked = pendingDesignation = null;
   };
   let current: Snapshot | null = null;
@@ -495,6 +506,33 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (clashIf && result.effects.some((e) => e.type === "clash")) {
       pendingClash = { from: result.effects.length, result: clashIf[1] ? "lose" : "win" };
       s = clashIf[2]!.charAt(0).toUpperCase() + clashIf[2]!.slice(1);
+    }
+    // 615.5 : suite d'une prévention lue à la phrase d'avant (« You gain life equal to the damage prevented this way », « For each 1 damage
+    // prevented this way, put a +1/+1 counter on that creature », « If damage [from a red source] is prevented this way, ~ deals that much damage to … »).
+    {
+      const prevention = result.effects.at(-1)?.type === "preventDamage" && sentenceStart === result.effects.length ? (result.effects.at(-1) as Extract<Effect, { type: "preventDamage" }>) : null;
+      let mm: RegExpExecArray | null;
+      if (prevention && !group) {
+        if (/^you gain life equal to the damage prevented this way$/i.test(s)) {
+          pendingPrevented = { from: result.effects.length, prevention };
+          s = "You gain that much life";
+        } else if ((mm = /^for each 1 damage prevented this way, put an? (\S+) counter on that (?:creature|permanent)$/i.exec(s)) && prevention.to?.target !== undefined) {
+          prevention.then = [...(prevention.then ?? []), { type: "counterTarget", target: prevention.to.target, kind: mm[1]!, count: 1, x: "event" }];
+          continue;
+        } else if ((mm = /^if damage(?: from an? (.+?) source)? is prevented this way, (.+)$/i.exec(s))) {
+          const from_ = mm[1] ? chosenSource(`a ${mm[1]} source of your choice`) : undefined;
+          if (from_ !== null) {
+            const body = mm[2]!;
+            if (/^(?:~|this creature) deals that much damage to (?:that|the) source's controller$/i.test(body)) {
+              prevention.then = [...(prevention.then ?? []), { type: "damage", target: "event", amount: "event" }];
+              if (from_) prevention.thenFrom = from_;
+              continue;
+            }
+            pendingPrevented = { from: result.effects.length, prevention, ...(from_ ? { from_ } : {}) };
+            s = body.charAt(0).toUpperCase() + body.slice(1);
+          }
+        }
+      }
     }
     // Vote : « If grace gets more votes, … », « If condemnation gets more votes or the vote is tied, … », « For each sprout vote, … ».
     if (result.effects.some((e) => e.type === "vote")) {

@@ -3045,19 +3045,29 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     }
   }
   // Préventions jusqu'à la fin du tour (615) : sorts et capacités résolus (Darkness, Take the Bait…).
+  // 615.5 : la suite d'une prévention, mise en file avec les blessures prévenues (exécutée juste après l'événement).
+  const followUp = (p: DamagePrevention, prevented: number) => {
+    if (!p.followUp || prevented <= 0 || unpreventable) return;
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const obj = c?.ability ? g.cards[c.ability.sourceId] : c;
+    if (p.followUp.from && (!obj || !chosenSourceMatches(g, obj, p.followUp.from))) return;
+    (g.preventionFollowUps ??= []).push({ followUp: p.followUp, amount: prevented, sourcePlayerId: source.controllerId, ...(obj ? { sourceCardId: obj.instanceId } : {}) });
+  };
   (g.damagePreventions ?? []).forEach((p, i) => {
     if (!preventionApplies(g, p, source, target)) return;
     // « Prevent the next N damage » : prévient au plus ce qu'il en reste ; l'effet s'épuise (615.12 : rien n'est consommé si les blessures ne peuvent pas être prévenues).
     if (p.remaining !== undefined) {
       prevent(`prevention:${i}`, `${p.sourceName} : prévient jusqu'à ${p.remaining} blessures`, (n) => Math.max(0, n - p.remaining!), (before) => {
+        followUp(p, Math.min(before, p.remaining!));
         if (!unpreventable) p.remaining = Math.max(0, p.remaining! - before);
       });
     } else if (p.once) {
       // 615.8 : la prochaine fois seulement ; consommée seulement si des blessures sont prévenues (609.7b, 615.12).
-      prevent(`prevention:${i}`, `${p.sourceName} : prévient ces blessures (une fois)`, () => 0, () => {
+      prevent(`prevention:${i}`, `${p.sourceName} : prévient ces blessures (une fois)`, () => 0, (before) => {
+        followUp(p, before);
         if (!unpreventable) p.used = true;
       });
-    } else prevent(`prevention:${i}`, `${p.sourceName} : prévient les blessures`, () => 0);
+    } else prevent(`prevention:${i}`, `${p.sourceName} : prévient les blessures`, () => 0, p.followUp ? (before) => followUp(p, before) : undefined);
   });
   // Préventions imprimées sur la source ou sur le destinataire (Guard Gomazoa, Fog Bank, Sevinne).
   const sourcePermanent = (() => {
