@@ -37,7 +37,7 @@ function ContextMenu(props: { x: number; y: number; items: MenuItem[] }) {
     };
   }, [props.x, props.y]);
   return (
-    <div className="context-menu" ref={ref} style={pos} onMouseDown={(e) => e.stopPropagation()} role="menu">
+    <div className="context-menu" data-testid="menu-contextuel" ref={ref} style={pos} onMouseDown={(e) => e.stopPropagation()} role="menu">
       {props.items.map((item, i) =>
         item.separator ? (
           <div key={i} className="menu-separator" />
@@ -45,6 +45,7 @@ function ContextMenu(props: { x: number; y: number; items: MenuItem[] }) {
           <button
             key={i}
             role="menuitem"
+            data-testid="menu-entree"
             disabled={item.disabled}
             onClick={() => {
               ui.closeMenu();

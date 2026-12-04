@@ -7,6 +7,7 @@ Mémoire partagée entre les Claude qui travaillent sur Magic Trims, consignée 
 | [`etat-chantiers.md`](etat-chantiers.md) | État chiffré du moteur et des chantiers par famille d'effets : fait, restes chiffrés, où reprendre |
 | [`preferences-et-workflow.md`](preferences-et-workflow.md) | Préférences du user, file de travail, façon de fusionner, économie de tokens |
 | [`suivi-ajout-deck.md`](suivi-ajout-deck.md) | Une ligne par deck ajouté : modèle, taille du fil, durée, cartes gagnées |
+| [`tests-interface.md`](tests-interface.md) | Tests d'interface Playwright + Electron : lancer, scénarios, `data-testid`, CI |
 | [`etudes.md`](etudes.md) | Index des études (Forge, XMage, argentum…) : où elles sont, ce qu'il faut en retenir |
 | [`../etudes/`](../etudes/) | Les rapports complets (`moteurs-ouverts.md`, `inventaire-effets.md`, `argentum-ecarts.md`, `argentum-affichage-effets.md`) |
 

@@ -1,0 +1,41 @@
+name: Tests d'interface
+
+# Lance l'appli Electron sous Linux (écran virtuel) et vérifie les menus et
+# badges par assertions DOM. Séparé de `build.yml` : ne bloque ni la release
+# Windows ni les tests du moteur. Les captures sont gardées en artefact.
+on:
+  pull_request:
+    paths:
+      - "packages/app/**"
+      - "packages/core/**"
+      - "packages/host/**"
+      - ".github/workflows/tests-interface.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: interface-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y xvfb
+      - run: npm run build -w @magic-trims/app
+      - run: xvfb-run -a npm run e2e -w @magic-trims/app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-interface
+          path: |
+            packages/app/e2e-captures/
+            packages/app/e2e-resultats/
+          if-no-files-found: ignore

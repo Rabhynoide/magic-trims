@@ -1750,7 +1750,7 @@ export function Table() {
   return (
     <StackTargetsProvider view={view}>
     <div className={`table ${targeting ? "targeting" : ""}`}>
-      <div className="table-main">
+      <div className="table-main" data-testid="table">
         <TargetingBanner />
         {!targeting && <DecisionBanner view={view} />}
         {!targeting && <CopyTargetsBanner view={view} />}
@@ -2051,7 +2051,7 @@ function PlayerArea(props: {
             <span className="pile-label">Bibliothèque {p.zones.library.length}</span>
           </div>
           {isMe && p.zones.library.some((c) => !c.hidden) && (
-            <button className="link small" onClick={() => props.onOpenZone({ zone: "library", playerId })}>
+            <button data-testid="cartes-connues" className="link small" onClick={() => props.onOpenZone({ zone: "library", playerId })}>
               Cartes connues
             </button>
           )}
