@@ -2618,6 +2618,8 @@ export function moveCardTo(
     noteDeath(g, dies.controllerId, diedSubtypes);
     emit(g, dies);
   }
+  // The War Doctor : « one or more other cards are put into exile from anywhere ».
+  if (to === "exile" && from !== "exile") emit(g, { type: "putIntoExile", cardId: id });
   if (to === "battlefield" && from !== "battlefield") {
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
@@ -3187,6 +3189,11 @@ function flushTriggers(g: GameState): boolean {
         if (isSuspended(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_TICK], suspendOnly: true });
       }
     }
+    // Dinosaurs on a Spaceship : « Whenever a time counter is removed from this card while it's exiled » (capacité qui fonctionne en exil).
+    if (event.type === "countersRemoved" && event.zone === "exile") {
+      const ex = g.cards[event.cardId];
+      if (ex?.zone === "exile") sources.push({ card: ex, dataId: ex.cardId, faceIndex: ex.faceIndex });
+    }
     if (event.type === "lastTimeCounter") {
       const sus = g.cards[event.cardId];
       if (sus?.zone === "exile" && hasSuspend(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });
@@ -3290,7 +3297,7 @@ function flushTriggers(g: GameState): boolean {
             return;
           }
         }
-        const once = trigger.oncePerTurn || ((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves") && trigger.condition.batched);
+        const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves") && trigger.condition.batched) || trigger.condition.on === "massZone"));
         if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
         if (trigger.oncePerTurn) {
           const live = g.cards[card.instanceId];
@@ -3298,7 +3305,9 @@ function flushTriggers(g: GameState): boolean {
           if (used.includes(TRIGGER_KEY + index)) return;
           if (live) live.usedAbilities = { turn: g.turn.number, indices: [...used, TRIGGER_KEY + index] };
         }
-        const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
+        // « Whenever a time counter is removed » : une fois par marqueur retiré.
+        const perCounter = trigger.condition.on === "countersRemoved" && trigger.condition.perCounter && event.type === "countersRemoved" ? event.amount : 1;
+        const copies = perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event));
         for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}) });
       });
     }
@@ -6778,6 +6787,7 @@ export function phaseOut(g: GameState, cards: CardInstance[]): void {
   };
   for (const c of cards) out(c, false);
   if (done.length === 0) return;
+  for (const c of done) emit(g, { type: "phasedOut", cardId: c.instanceId });
   const names = done.filter((c) => !c.phasedOutIndirectly).map((c) => cardName(g, c));
   const extra = done.length - names.length;
   log(g, null, `${names.join(", ")}${extra > 0 ? ` (et ${plural(extra, "carte attachée", "cartes attachées")})` : ""} ${done.length > 1 ? "passent" : "passe"} hors phase.`);

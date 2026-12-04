@@ -111,6 +111,10 @@ export type TriggerEvent =
   | { type: "lastTimeCounter"; cardId: CardInstanceId }
   /** Des marqueurs sont retirés d'un permanent ou d'une carte en exil (Regenerations Restored, Dinosaurs on a Spaceship). */
   | { type: "countersRemoved"; cardId: CardInstanceId; kind: string; amount: number; zone: "battlefield" | "exile" }
+  /** Un permanent passe hors phase (directement ou indirectement, 702.26). */
+  | { type: "phasedOut"; cardId: CardInstanceId }
+  /** Une carte ou un jeton est mis en exil depuis une autre zone. */
+  | { type: "putIntoExile"; cardId: CardInstanceId }
   /** Une carte avec la folie est défaussée en exil (702.35a). */
   | { type: "madnessExiled"; cardId: CardInstanceId }
   /** Miracle (702.94a) : la première carte piochée du tour est révélée. */
@@ -368,6 +372,10 @@ type TriggerConditionBase =
   | { on: "fullyUnlocked"; whose: Whose }
   /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
   | { on: "attackPlayer"; whose: Whose }
+  /** Regenerations Restored : « one or more time counters are removed from ~ » ; Dinosaurs on a Spaceship : « a time counter is removed from this card while it's exiled » (`perCounter`, `exiled`). */
+  | { on: "countersRemoved"; kind: string; perCounter?: boolean; exiled?: boolean }
+  /** The War Doctor : « one or more other permanents phase out », « one or more other cards are put into exile from anywhere » (une fois par action). */
+  | { on: "massZone"; what: "phasedOut" | "exiled"; others: boolean }
   | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string; /** Sally Sparrow : « one or more other creatures you control leave the battlefield » (une fois par action). */ batched?: boolean };
 
 /**
@@ -944,6 +952,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const what = m[2]!.toLowerCase();
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }), ...(m[3] ? { orSubtype: m[3] } : {}) };
   }
+  if ((m = /^one or more ([a-z]+) counters are removed from ~$/i.exec(t))) return { on: "countersRemoved", kind: m[1]!.toLowerCase() };
+  if ((m = /^an? ([a-z]+) counter is removed from ~( while it's exiled)?$/i.exec(t))) return { on: "countersRemoved", kind: m[1]!.toLowerCase(), perCounter: true, ...(m[2] ? { exiled: true } : {}) };
+  if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
+  if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
   // Wall of Essence : « ~ is dealt combat damage » ; Frozen Solid, Fiendlash : « enchanted / equipped creature is dealt damage ».
   if ((m = /^(~|enchanted creature|equipped creature) is dealt (combat )?damage$/i.exec(t))) {
@@ -2005,6 +2017,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       optional: false,
     });
   }
+  // Dinosaurs on a Spaceship : la capacité ne fonctionne qu'en exil.
+  for (const t of result.triggers) if (t.condition.on === "countersRemoved" && t.condition.exiled) t.exiledOnly = true;
   cache.set(key, result);
   return result;
 }
@@ -2312,6 +2326,11 @@ export function conditionMatches(
       return c.on === "untapped" && event.cardId === source.instanceId;
     case "lastTimeCounter":
       return c.on === "timeCounter" && event.cardId === source.instanceId;
+    case "countersRemoved":
+      return c.on === "countersRemoved" && event.cardId === source.instanceId && event.kind === c.kind && (event.zone === "exile") === !!c.exiled;
+    case "phasedOut":
+    case "putIntoExile":
+      return c.on === "massZone" && c.what === (event.type === "phasedOut" ? "phasedOut" : "exiled") && !(c.others && event.cardId === source.instanceId);
     case "miracleRevealed":
       return c.on === "miracle" && event.cardId === source.instanceId;
     case "madnessExiled":

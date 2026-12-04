@@ -730,7 +730,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
     if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
       const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
-      result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] } });
+      // Regenerations Restored : « Then if ~ has no time counters on it, exile it. When you do, … » : la capacité réflexe suit la même condition.
+      const before = result.effects.at(-1);
+      result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ...(before?.type === "exileSelfPermanent" ? { afterCost: true } : {}) });
       result.unknown.push(...body.unknown);
       continue;
     }
@@ -768,10 +770,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
-    if ((m = /^if there are no (\w+) counters on ~, (.+)$/i.exec(s))) {
-      pendingNoCounters = { from: result.effects.length, kind: counterKind(m[1]!) };
-      // Hickory Woodlot : « If there are no depletion counters on this land, sacrifice it. » : « it » est la source.
-      s = /^sacrifice it$/i.test(m[2]!) ? "Sacrifice ~" : m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    if ((m = /^(?:then )?if (?:there are no (\w+) counters on ~|~ has no (\w+) counters on it), (.+)$/i.exec(s))) {
+      pendingNoCounters = { from: result.effects.length, kind: counterKind((m[1] ?? m[2])!) };
+      // Hickory Woodlot : « If there are no depletion counters on this land, sacrifice it. » : « it » est la source (Regenerations Restored : « exile it »).
+      s = /^sacrifice it$/i.test(m[3]!) ? "Sacrifice ~" : /^exile it$/i.test(m[3]!) ? "Exile ~" : m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
     }
     // Fabled Passage : « Then if you control four or more lands, untap that land. » (la terre qui vient d'arriver).
     if ((m = /^(?:then )?if you control (\w+) or more lands,? untap that land$/i.exec(s))) {
@@ -2706,6 +2708,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       followUps.push(/^return it to the battlefield under its owner's control$/i);
     } else if (/^exile ~$/i.test(s)) {
       result.exileSelf = true;
+      // Sur une capacité de permanent (corps lu avec le nom « ~ »), la source quitte le champ de bataille ; un sort est exilé par `exileSelf` en se résolvant.
+      if (cardName === "~") result.effects.push({ type: "exileSelfPermanent" });
     } else if ((m = new RegExp(`^exile ~ with ${NUM} (${COUNTER_KIND_WORDS}) counters? on it$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
       result.exileSelf = true;
       result.exileSelfCounters = { kind: counterKind(m[2]!), n: amount(m[1]!) as number };

@@ -474,6 +474,17 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
+    case "exileSelfPermanent": {
+      // Le même objet seulement (400.7) : un sort sur la pile n'est pas concerné (voir `exileSelf`).
+      const holder = ability ? g.cards[ability.sourceId] : undefined;
+      if (!holder || holder.zone !== "battlefield") break;
+      const name = cardName(g, holder);
+      moveCardTo(g, holder.instanceId, "exile", "top");
+      log(g, null, `${name} est exilé(e).`);
+      // « When you do » (603.12) : seulement si l'exil a eu lieu.
+      state.paid = true;
+      break;
+    }
     case "chooseKeepExileOthers": {
       const index = effects.indexOf(effect);
       const keep = new Set(source.choices?.[index] ?? []);
