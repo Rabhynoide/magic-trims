@@ -3,7 +3,7 @@ import type { GameAction } from "../src/actions.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { addContinuousEffect, characteristics } from "../src/layers.js";
 import { cardSupport } from "../src/effects.js";
-import { abilitiesOf } from "../src/triggers.js";
+import { abilitiesOf, abilitiesOfCard } from "../src/triggers.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -442,13 +442,164 @@ describe("Timey-Wimey, second lot", () => {
   });
 });
 
+describe("Timey-Wimey, dernières cartes", () => {
+  it("Wilfred Mott : un marqueur de temps, puis un permanent non-terrain de valeur de mana 3 ou moins parmi les X du dessus", () => {
+    let g = toMain(newTestGame(2));
+    let w: string, top: string;
+    [g, w] = put(g, "p1", real("Wilfred Mott"));
+    g.cards[w]!.counters.time = 1;
+    [g, top] = onTop(g, "p1", bear("Ours du dessus"));
+    g = endTurn(settle(g), "p1");
+    g = endTurn(settle(g), "p2");
+    for (let i = 0; i < 10 && !pending(g); i++) g = resolveAll(g);
+    expect(g.cards[w]!.counters.time).toBe(2);
+    expect(pending(g).cardChoice!.options).toContain(top);
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g).instanceId, cardIds: [top] });
+    g = settle(g);
+    expect(g.cards[top]!.zone).toBe("battlefield");
+  });
+
+  it("Out of Time : les créatures sont hors phase tant qu'il reste, un marqueur de temps par créature ; elles reviennent quand il part", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, oot: string;
+    [g, a] = put(g, "p1", bear("Ours A"));
+    [g, b] = put(g, "p2", bear("Ours B"));
+    g.cards[a]!.tapped = true;
+    [g, oot] = castFree(g, "p1", real("Out of Time"));
+    g = settle(g);
+    expect(g.cards[a]!.zone).toBe("phasedOut");
+    expect(g.cards[b]!.zone).toBe("phasedOut");
+    expect(g.cards[a]!.tapped).toBe(false);
+    expect(g.cards[oot]!.counters.time).toBe(2);
+    // L'étape de dégagement ne les ramène pas.
+    g = nextMainP1(g);
+    expect(g.cards[a]!.zone).toBe("phasedOut");
+    g = act(g, "p1", { type: "moveCard", cardId: oot, to: "graveyard", force: true });
+    expect(g.cards[a]!.zone).toBe("battlefield");
+    expect(g.cards[b]!.zone).toBe("battlefield");
+  });
+
+  it("The Moment : détruit chaque permanent non-terrain de valeur de mana au plus égale à ses marqueurs, puis se sacrifie", () => {
+    let g = toMain(newTestGame(2));
+    let m: string, small: string, big: string;
+    [g, m] = put(g, "p1", real("The Moment"));
+    g.cards[m]!.counters.time = 2;
+    [g, small] = put(g, "p2", bear("Petit ours"));
+    [g, big] = put(g, "p2", fakeCard("Gros", { typeLine: "Creature — Giant", power: "5", toughness: "5", manaCost: "{4}{G}", manaValue: 5 }), 1);
+    g = mana(g, "p1", "CCC");
+    g = act(g, "p1", { type: "activateAbility", cardId: m, index: abilityIndex(g, m, "Destroy each") });
+    g = settle(g);
+    expect(g.cards[small]!.zone).toBe("graveyard");
+    expect(g.cards[big]!.zone).toBe("battlefield");
+    expect(g.cards[m]!.zone).toBe("graveyard");
+  });
+
+  it("The Pandorica : le permanent hors phase ne revient pas tant qu'elle reste engagée, et elle peut rester engagée", () => {
+    let g = toMain(newTestGame(2));
+    let pan: string, victim: string;
+    [g, pan] = put(g, "p1", real("The Pandorica"));
+    [g, victim] = put(g, "p2", bear("Ours"));
+    g = mana(g, "p1", "CW");
+    g = act(g, "p1", { type: "activateAbility", cardId: pan, index: abilityIndex(g, pan, "phases out"), targets: [card(g, victim)] });
+    g = settle(g);
+    expect(g.cards[victim]!.zone).toBe("phasedOut");
+    g = act(g, "p1", { type: "stayTapped", cardId: pan, keep: true });
+    g = nextMainP1(g);
+    expect(g.cards[pan]!.tapped).toBe(true);
+    expect(g.cards[victim]!.zone).toBe("phasedOut");
+    g = act(g, "p1", { type: "stayTapped", cardId: pan, keep: false });
+    g = nextMainP1(g);
+    expect(g.cards[pan]!.tapped).toBe(false);
+    expect(g.cards[victim]!.zone).toBe("battlefield");
+  });
+
+  it("TARDIS : en attaquant avec un Time Lord, le prochain sort a la cascade", () => {
+    let g = toMain(newTestGame(2));
+    let t: string, lord: string, spell: string, low: string;
+    [g, t] = put(g, "p1", real("TARDIS"));
+    [g, lord] = put(g, "p1", real("The Tenth Doctor"), 1);
+    g = act(g, "p1", { type: "activateAbility", cardId: t, index: abilityIndex(g, t, "Crew"), crew: [lord] } as GameAction);
+    g = settle(g);
+    g = attack(g, [t]);
+    g = settle(g);
+    [g, low] = onTop(g, "p1", fakeCard("Petit sort", { typeLine: "Sorcery", manaCost: "{1}", manaValue: 1, oracleText: "You gain 3 life." }));
+    [g, spell] = inHand(g, "p1", fakeCard("Éclair", { typeLine: "Instant", manaCost: "{2}{R}", manaValue: 3, oracleText: "You gain 1 life." }), 2);
+    g = mana(g, "p1", "CCR");
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    g = resolveAll(g);
+    expect(g.pendingCast?.cardId).toBe(low);
+  });
+
+  it("Idris : exile un autre artefact jusqu'à son départ, en gagne les capacités et +X/+X", () => {
+    let g = toMain(newTestGame(2));
+    let art: string, idris: string;
+    [g, art] = put(g, "p1", fakeCard("Pierre", { typeLine: "Artifact", manaCost: "{3}", manaValue: 3, oracleText: "{T}: You gain 2 life." }));
+    [g, idris] = castFree(g, "p1", real("Idris, Soul of the TARDIS"));
+    g = settle(g);
+    expect(g.cards[art]!.zone).toBe("exile");
+    const base = parseInt(real("Idris, Soul of the TARDIS").power ?? "0", 10);
+    expect(creaturePower(g, idris)).toBe(base + 3);
+    delete g.cards[idris]!.summoningSick;
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "activateAbility", cardId: idris, index: abilitiesOfCard(g, g.cards[idris]!).activated.findIndex((a) => a.text.includes("gain 2 life")) });
+    g = settle(g);
+    expect(g.players.p1!.life).toBe(life + 2);
+    g = act(g, "p1", { type: "moveCard", cardId: idris, to: "graveyard", force: true });
+    expect(g.cards[art]!.zone).toBe("battlefield");
+  });
+
+  it("Adipose Offspring : lancé avec émergence, autant de jetons que l'endurance de la créature sacrifiée", () => {
+    let g = toMain(newTestGame(2));
+    let big: string, ad: string;
+    [g, big] = put(g, "p1", fakeCard("Mur", { typeLine: "Creature — Wall", power: "0", toughness: "4", manaCost: "{2}", manaValue: 2 }));
+    [g, ad] = inHand(g, "p1", real("Adipose Offspring"), 1);
+    g = mana(g, "p1", "CCCCCCCW");
+    g = act(g, "p1", { type: "castSpell", cardId: ad, castAlt: "emerge", sacrifice: big });
+    g = settle(g);
+    const aliens = g.players.p1!.zones.battlefield.filter((id) => /Alien/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "") && g.cards[id]!.isToken);
+    expect(aliens.length).toBe(4);
+  });
+
+  it("Everything Comes to Dust : épargne les créatures qui partagent un type avec une créature qui l'a convoqué", () => {
+    let g = toMain(newTestGame(2));
+    let c1: string, keep: string, gone: string, art: string, spell: string;
+    [g, c1] = put(g, "p1", bear("Ours convoqué"));
+    [g, keep] = put(g, "p2", bear("Ours adverse"));
+    [g, gone] = put(g, "p2", fakeCard("Elfe", { typeLine: "Creature — Elf", power: "1", toughness: "1" }), 1);
+    [g, art] = put(g, "p2", fakeCard("Bibelot", { typeLine: "Artifact" }), 2);
+    [g, spell] = inHand(g, "p1", real("Everything Comes to Dust"), 1);
+    const cost = real("Everything Comes to Dust").manaCost;
+    g = mana(g, "p1", cost.replace(/\{(\d+)\}/g, (_, n) => "C".repeat(parseInt(n, 10) - 1)).replace(/[{}]/g, ""));
+    g = act(g, "p1", { type: "castSpell", cardId: spell, convoke: [c1] });
+    g = settle(g);
+    expect(g.cards[keep]!.zone).toBe("battlefield");
+    expect(g.cards[c1]!.zone).toBe("battlefield");
+    expect(g.cards[gone]!.zone).toBe("exile");
+    expect(g.cards[art]!.zone).toBe("exile");
+  });
+
+  it("Psychic Paper : en s'attachant, un nom et un type choisis ; la créature équipée les prend, avec l'épreuve et imblocable", () => {
+    let g = toMain(newTestGame(2));
+    let paper: string, host: string;
+    [g, paper] = put(g, "p1", real("Psychic Paper"));
+    [g, host] = put(g, "p1", bear("Ours"), 1);
+    g = mana(g, "p1", real("Psychic Paper").oracleText!.match(/Equip (\{[^}]+\})+/)![0].replace(/Equip |[{}]/g, "").replace(/\d+/g, (n) => "C".repeat(parseInt(n, 10))));
+    g = act(g, "p1", { type: "activateAbility", cardId: paper, index: abilityIndex(g, paper, "Equip"), targets: [card(g, host)] });
+    g = resolveAll(g);
+    expect(g.nameTypeChoice?.cardId).toBe(paper);
+    expect(refuse(g, "p1", { type: "nextStep" })).toMatch(/nom et type/);
+    g = act(g, "p1", { type: "chooseNameType", cardId: paper, name: "Grizzly Bears", creatureType: "Elf" });
+    const st = characteristics(g, g.cards[host]!);
+    expect(st.name).toBe("Grizzly Bears");
+    expect(st.subtypes).toContain("Elf");
+    expect(st.subtypes).not.toContain("Bear");
+    expect(st.keywords).toContain("can't be blocked");
+    expect(st.abilities).toContain("Ward {1}");
+  });
+});
+
 describe("deck Timey-Wimey : support", () => {
-  // Cartes encore à traiter (seconde PR du deck) : la liste ne fait que diminuer.
-  const restantes = new Set(["Psychic Paper", "Adipose Offspring", "Everything Comes to Dust", "Wilfred Mott", "Out of Time", "The Moment", "TARDIS", "The Pandorica", "Idris, Soul of the TARDIS"]);
-  it("toutes les cartes du deck sont « full » (hors cartes restantes)", () => {
-    for (const c of deck as OracleCard[]) {
-      if (restantes.has(c.name)) expect(cardSupport(real(c.name)).level, c.name).not.toBe("full");
-      else expect(cardSupport(real(c.name)), c.name).toMatchObject({ level: "full", unknown: [] });
-    }
+  it("toutes les cartes du deck sont « full »", () => {
+    for (const c of deck as OracleCard[]) expect(cardSupport(real(c.name)), c.name).toMatchObject({ level: "full", unknown: [] });
   });
 });

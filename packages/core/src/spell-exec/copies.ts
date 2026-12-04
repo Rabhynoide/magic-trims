@@ -145,6 +145,19 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${caster.name} copiera le prochain sort ${effect.types.join(" ou ")} qu'il lance ce tour (${sourceName}).`);
       break;
     }
+    case "nextSpellCascade": {
+      (g.delayedTriggers ??= []).push({
+        text: "Whenever you cast a spell, exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast that card without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: ability?.sourceId ?? source.instanceId,
+        step: "cast",
+        playerId: caster.id,
+        turn: g.turn.number,
+      });
+      log(g, null, `Le prochain sort que ${caster.name} lance ce tour a la cascade (${sourceName}).`);
+      break;
+    }
     case "castTriggerThisTurn": {
       (g.delayedTriggers ??= []).push({
         text: effect.text,

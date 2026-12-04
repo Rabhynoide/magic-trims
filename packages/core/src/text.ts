@@ -188,6 +188,8 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^vanishing (\d+)$/i.exec(l))) {
     return [`This permanent enters with ${counters(n(m[1]!), "time")} on it.`, "At the beginning of your upkeep, remove a time counter from this permanent.", "When the last time counter is removed from this permanent, sacrifice this permanent."];
   }
+  // 702.63b : « Vanishing » sans nombre (Out of Time) : seulement les deux capacités déclenchées.
+  if (/^vanishing$/i.test(l)) return ["At the beginning of your upkeep, remove a time counter from this permanent.", "When the last time counter is removed from this permanent, sacrifice this permanent."];
   if ((m = /^fading (\d+)$/i.exec(l))) {
     return [`This permanent enters with ${counters(n(m[1]!), "fade")} on it.`, "At the beginning of your upkeep, remove a fade counter from this permanent. If you can't, sacrifice it."];
   }

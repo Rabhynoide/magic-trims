@@ -89,6 +89,8 @@ export interface GameView {
   triggerOrder?: GameState["triggerOrder"];
   commanderChoices?: GameState["commanderChoices"];
   pendingCast?: GameState["pendingCast"];
+  /** Psychic Paper : un joueur doit choisir un nom et un type de créature. */
+  nameTypeChoice?: GameState["nameTypeChoice"];
   /** Règle 704.5j : légendes de même nom, le joueur choisit laquelle garder. */
   legendChoices?: GameState["legendChoices"];
   pendingMana?: GameState["pendingMana"];
@@ -207,6 +209,7 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
   if (g.dayNight) view.dayNight = g.dayNight;
   if (g.triggerOrder?.length) view.triggerOrder = structuredClone(g.triggerOrder);
   if (g.pendingCast) view.pendingCast = { ...g.pendingCast };
+  if (g.nameTypeChoice) view.nameTypeChoice = { ...g.nameTypeChoice };
   if (g.commanderChoices?.length) view.commanderChoices = structuredClone(g.commanderChoices);
   if (g.legendChoices?.length) view.legendChoices = structuredClone(g.legendChoices);
   if (g.pendingMana) view.pendingMana = structuredClone(g.pendingMana);

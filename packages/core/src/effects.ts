@@ -373,7 +373,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingKickedWith: { with?: string; times?: number } = {};
   // Cadeau (702.174) : « If the gift was promised, … » (`not` : « If the gift wasn't promised, … »).
   let pendingGift: { from: number; not: boolean } | null = null;
-  let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" } | null = null;
+  let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" } | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
   // 615.5 : la suite d'une prévention (« If damage is prevented this way, ~ deals that much damage to any target ») : les effets lus à partir de `from` passent dans `prevention.then`.
   let pendingPrevented: { from: number; prevention: Extract<Effect, { type: "preventDamage" }>; from_?: ChosenSource } | null = null;
@@ -887,7 +887,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Déferlement, spectacle : « If ~'s surge cost was paid, … » ; « … instead … » : la phrase précédente n'a lieu que sans ce coût.
-    if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(s))) {
+    if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash|prowl|emerge) cost was paid, (.+)$/i.exec(s))) {
       const kind = m[1]!.toLowerCase() as "surge";
       pendingCastAlt = { from: result.effects.length, kind };
       s = m[2]!;
@@ -1045,6 +1045,70 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^~ deals (\w+) damage to target creature and each other creature that shares a creature type with it$/i.exec(s)) && typeof amount(m[1]!) === "number") {
       result.effects.push({ type: "damageSharedType", target: target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }), amount: amount(m[1]!) });
       continue;
+    }
+    {
+      const last = result.effects.at(-1);
+      // The Moment : « Untap target creature you control. It phases out until ~ leaves the battlefield. »
+      // The Pandorica : « Untap another target nonland permanent, then it phases out. It can't phase in for as long as ~ remains tapped.
+      // When ~ becomes untapped or leaves the battlefield, that permanent phases in. »
+      if ((m = /^(?:then )?it phases out( until ~ leaves the battlefield)?$/i.exec(s)) && last?.type === "untapTarget") {
+        const held = !m[1] && /^it can't phase in for as long as ~ remains tapped\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") && /^when ~ becomes untapped or leaves the battlefield, that permanent phases in\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "");
+        if (m[1] || held) {
+          result.effects.push({ type: "phaseOut", target: last.target, until: m[1] ? "leaves" : "tapped" });
+          if (held) followUps.push(/^it can't phase in for as long as ~ remains tapped$/i, /^when ~ becomes untapped or leaves the battlefield, that permanent phases in$/i);
+          continue;
+        }
+      }
+      // Out of Time : « untap all creatures, then those creatures phase out until this enchantment leaves the battlefield. Put a time counter on
+      // this enchantment for each creature that phased out this way. »
+      if (/^(?:then )?those creatures phase out until ~ leaves the battlefield$/i.test(s) && last?.type === "untapAll") {
+        result.effects.push({ type: "phaseOutAll", filter: last.filter, until: "leaves" });
+        continue;
+      }
+      if ((m = /^put an? (\w+) counter on ~ for each creature that phased out this way$/i.exec(s)) && last?.type === "phaseOutAll") {
+        last.countersPerPhased = m[1]!.toLowerCase();
+        continue;
+      }
+    }
+    // The Moment : « Destroy each nonland permanent with mana value less than or equal to the number of time counters on ~. »
+    if ((m = /^destroy (?:each|all) (.+?) with mana value less than or equal to the number of (\w+) counters on ~$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!.replace(/s$/i, ""));
+      if (filter) {
+        result.effects.push({ type: "destroyAll", filter, maxMvCounters: m[2]!.toLowerCase() });
+        continue;
+      }
+    }
+    // TARDIS : « the next spell you cast this turn has cascade and you may planeswalk » ; sans partie de Planechase, on ne change pas de
+    // plan (701.31a) : cette partie ne fait rien.
+    if (/^the next spell you cast this turn has cascade(?: and you may planeswalk)?$/i.test(s)) {
+      result.effects.push({ type: "nextSpellCascade" });
+      continue;
+    }
+    // Idris (Empreinte) : « Exile another artifact you control until ~ leaves the battlefield » : le permanent est choisi à la résolution.
+    if ((m = /^exile (an?|another) (.+? you control)( until ~ leaves the battlefield)?$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[2]!);
+      if (filter && filter.controller === "you") {
+        result.effects.push({ type: "exileChosenOwn", filter, ...(/another/i.test(m[1]!) ? { another: true } : {}), ...(m[3] ? { untilLeaves: true } : {}) });
+        continue;
+      }
+    }
+    // Adipose Offspring : « … instead create X of those tokens, where X is the sacrificed creature's toughness » (le jeton de la phrase d'avant).
+    if ((m = /^create (\w+) of those tokens(?:, where x is (.+))?$/i.exec(s))) {
+      const last = [...result.effects].reverse().find((e) => e.type === "token") as Extract<Effect, { type: "token" }> | undefined;
+      const count = m[2] ? (parseSpellEffects(`Create X 1/1 white Spirit creature tokens, where X is ${m[2]}.`, cardName).effects[0] as Extract<Effect, { type: "token" }> | undefined)?.count : amount(m[1]!);
+      if (last && count !== undefined && (typeof count !== "number" || !Number.isNaN(count)) && (m[2] ? /^x$/i.test(m[1]!) : true)) {
+        result.effects.push({ ...last, count, ifNotCastAlt: undefined } as Effect);
+        delete (result.effects.at(-1) as { ifNotCastAlt?: string }).ifNotCastAlt;
+        continue;
+      }
+    }
+    // Everything Comes to Dust : « Exile all creatures except those that share a creature type with a creature that convoked ~, all artifacts, and all enchantments. »
+    if ((m = /^exile all creatures except those that share a creature type with a creature that convoked ~((?:, all [a-z]+)*,? and all [a-z]+)?$/i.exec(s))) {
+      const also = m[1] ? [...m[1].matchAll(/all ([a-z]+)/gi)].map((x) => parsePermanentFilter(x[1]!.replace(/s$/i, ""))) : [];
+      if (also.every((f) => !!f)) {
+        result.effects.push({ type: "exileAll", filter: { types: ["creature"], notTypes: [] }, exceptConvokedTypes: true, ...(also.length > 0 ? { also: also as PermanentFilter[] } : {}) });
+        continue;
+      }
     }
     // Everybody Lives! : protections de tous les joueurs jusqu'à la fin du tour.
     if (/^(?:players|each player) /i.test(s)) {
@@ -2683,12 +2747,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = /^its controller creates (.+)$/i.exec(s)) && parseToken(m[1]!.replace(/^an? /i, "")) && result.targets.length > 0) {
       result.effects.push({ type: "tokenForController", target: result.targets.length - 1, token: parseToken(m[1]!.replace(/^an? /i, ""))! });
     } else if (
-      (m = new RegExp(`^(look at|reveal) the top ${NUM} cards of your library$`, "i").exec(s)) &&
-      typeof amount(m[2]!) === "number" &&
+      (m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~)?$`, "i").exec(s)) &&
+      (typeof amount(m[2]!) === "number" || (amount(m[2]!) === "X" && !!m[3])) &&
       (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))
     ) {
       // Ingenious Smith, Wakanda Forever! : des prises facultatives d'un type donné, le reste dessous ou au cimetière.
-      result.effects.push({ type: "digPicks", count: amount(m[2]!) as number, reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
+      // Wilfred Mott : « look at the top X cards of your library, where X is the number of time counters on ~ ».
+      result.effects.push({ type: "digPicks", count: m[3] ? 0 : (amount(m[2]!) as number), ...(m[3] ? { countersOnSelf: m[3].toLowerCase() } : {}), reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
       for (const used of sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 1 + picked.used)) {
         followUps.push(new RegExp(`^${escapeRe(used.replace(/\.$/, ""))}$`, "i"));
       }

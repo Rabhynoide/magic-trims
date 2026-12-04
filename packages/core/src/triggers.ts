@@ -671,7 +671,7 @@ export interface TriggeredAbility {
   /** « if it was kicked twice » : au moins autant de paiements du kicker. */
   ifKickedTimes?: number;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
-  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl";
+  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
   onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact";
 }
 
@@ -1371,7 +1371,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
   if (may) return { effects: parseSpellEffects(/^(?:gain|lose) /i.test(may[1]!) ? `You ${may[1]!}` : cap(may[1]!), "~"), optional: true };
   // Ingenious Smith, T'Chaka : le « may » est porté par l'effet lui-même (prise facultative parmi les cartes du dessus).
-  if (/^(?:look at|reveal|mill) /i.test(text)) {
+  // Wilfred Mott : « Put a time counter on ~. Then look at the top X cards … You may put … from among them … » (un seul « may », celui de la prise).
+  if (/^(?:look at|reveal|mill) /i.test(text) || (/\. Then (?:look at|reveal) the top /i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1 && /\bmay put an? [^.]+ from among them\b/i.test(text))) {
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "castExiledWithFree")) return { effects: parsed, optional: false };
   }
@@ -1400,7 +1401,7 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "sacrificeSharedReturn")) return { effects: parsed, optional: false };
   }
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
-  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\byou may play that card for as long as (?:~|this saga) remains on the battlefield\.?/i, "").replace(/\. You may exile all other creatures\. If you do, (?:~|this saga) deals \d+ damage to you\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "")
+  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\byou may play that card for as long as (?:~|this saga) remains on the battlefield\.?/i, "").replace(/\bhas cascade and you may planeswalk\.?$/i, "").replace(/\. You may exile all other creatures\. If you do, (?:~|this saga) deals \d+ damage to you\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "")
     // The Mending of Dominaria : « Mill two cards, then you may return a creature card from your graveyard to your hand » (`returnChoose.optional`).
     .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to your hand\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
@@ -1940,7 +1941,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         if (wasKicked[2]) ifKickedTimes = 2;
         body = wasKicked[3]!;
       }
-      let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | undefined;
+      let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | undefined;
       const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
       if (altPaid && condition?.on === "enters" && condition.self) {
         ifCastAlt = altPaid[1]!.toLowerCase() as "surge";

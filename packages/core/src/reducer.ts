@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -51,7 +51,7 @@ export type ActionResult =
 export class ActionError extends Error {}
 
 /** Actions qui restent celles de leur auteur pendant un tour contrôlé : abandonner (le contrôleur ne peut pas faire abandonner le joueur contrôlé) et ses propres arrêts. */
-const PERSONAL_ACTIONS = new Set<GameAction["type"]>(["concede", "setPriorityStops"]);
+const PERSONAL_ACTIONS = new Set<GameAction["type"]>(["concede", "setPriorityStops", "stayTapped"]);
 
 /**
  * Applique une action à la partie. Ne modifie jamais `state` : retourne un
@@ -113,6 +113,9 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     if (draft.commanderChoices?.length && !COMMANDER_CHOICE_ACTIONS.has(envelope.action.type)) {
       const waiting = [...new Set(draft.commanderChoices.map((c) => draft.players[draft.cards[c.cardId]!.ownerId]!.name))].join(", ");
       throw new ActionError(`En attente du choix de ${waiting} pour son commandant (zone de commandement).`);
+    }
+    if (draft.nameTypeChoice && !NAME_TYPE_ACTIONS.has(envelope.action.type)) {
+      throw new ActionError(`En attente du choix de ${draft.players[draft.nameTypeChoice.playerId]!.name} (nom et type de créature pour ${cardName(draft, draft.cards[draft.nameTypeChoice.cardId]!)}).`);
     }
     if (draft.replacementChoice && !REPLACEMENT_CHOICE_ACTIONS.has(envelope.action.type)) {
       throw new ActionError(`En attente du choix de ${draft.players[draft.replacementChoice.playerId]!.name} pour l'ordre des effets de remplacement.`);
@@ -192,6 +195,7 @@ const OPENING_HAND_ACTIONS = new Set<GameAction["type"]>([
 const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "commanderZone", "concede", "setPriorityStops", "rollDie"]);
 const PENDING_CAST_ACTIONS = new Set<GameAction["type"]>(["castSpell", "declineCast", "concede", "setPriorityStops", "rollDie"]);
 const REPLACEMENT_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseReplacement", "concede", "setPriorityStops", "rollDie"]);
+const NAME_TYPE_ACTIONS = new Set<GameAction["type"]>(["chooseNameType", "concede", "setPriorityStops", "rollDie"]);
 const MANA_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseMana", "concede", "setPriorityStops", "rollDie"]);
 const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 const COMMANDER_CHOICE_ACTIONS = new Set<GameAction["type"]>(["commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
@@ -1130,6 +1134,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Convoke : chaque créature engagée paie {1} ou un mana de sa couleur.
     const convoked = convokeCards(g, actor, card, faceData?.oracleText ?? data.oracleText, convoke ?? [], paidCost, xValue);
     paidCost = convoked.cost;
+    if (convoked.cards.length > 0) card.convokedBy = convoked.cards.map((c) => ({ typeLine: currentTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" }));
+    else delete card.convokedBy;
     for (const c of convoked.cards) tapCard(g, c);
     if (convoked.cards.length > 0) log(g, actor.id, `${actor.name} engage ${convoked.cards.map((c) => cardName(g, c)).join(", ")} (convocation).`);
     // Dragon Man : on défausse une carte de sa main en plus du coût de mana (601.2b, 601.2h).
@@ -1482,6 +1488,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     card.timestamp = nextTimestamp(g);
     log(g, actor.id, `${actor.name} attache ${cardName(g, card)} à ${cardName(g, target)}.`);
     emitUnattached(g, card, previousHost);
+    noteAttached(g, card);
   },
 
   changeControl(g, actor, { cardId, controllerId }) {
@@ -1602,6 +1609,29 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     assertHandSizeRespected(g);
     if (nextActivePlayer(g, g.turn.activePlayerId) === null) throw new ActionError("Plus aucun joueur en lice.");
     advanceTurn(g, actor, { type: "passTurn" });
+  },
+
+  chooseNameType(g, actor, { cardId, name, creatureType }) {
+    const pending = g.nameTypeChoice;
+    if (!pending || pending.cardId !== cardId) throw new ActionError("Aucun choix de nom n'est en attente pour cette carte.");
+    if (pending.playerId !== actor.id) throw new ActionError("Seul le contrôleur de l'Équipement choisit.");
+    const n = (name ?? "").trim();
+    const t = (creatureType ?? "").trim();
+    if (!n) throw new ActionError("Choisis un nom de carte de créature.");
+    if (!/^[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)?$/.test(t) || !isCreatureSubtype(t)) throw new ActionError("Choisis un type de créature (un mot, en anglais : Human, Elf…).");
+    const card = getCard(g, cardId);
+    card.chosenNameType = { name: n, type: t };
+    delete g.nameTypeChoice;
+    log(g, actor.id, `${actor.name} choisit le nom « ${n} » et le type de créature ${t} pour ${cardName(g, card)}.`);
+  },
+
+  stayTapped(g, actor, { cardId, keep }) {
+    const card = getCard(g, cardId);
+    if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur du permanent choisit de le dégager ou non.");
+    if (g.settings.enforceRules && !mayStayTapped(g, card)) throw new ActionError(`${cardName(g, card)} n'a pas « You may choose not to untap ».`);
+    if (keep) card.stayTapped = true;
+    else delete card.stayTapped;
+    log(g, actor.id, keep ? `${actor.name} ne dégagera pas ${cardName(g, card)} à son étape de dégagement.` : `${actor.name} dégagera ${cardName(g, card)} à son étape de dégagement.`);
   },
 
   setPriorityStops(g, actor, { stops }) {
@@ -2579,6 +2609,10 @@ export function moveCardTo(
     delete card.counters["time"];
   }
   card.controllerId = to === "battlefield" || to === "stack" ? (options.controllerId ?? card.controllerId) : card.ownerId;
+  if (from === "battlefield" && to !== "battlefield") {
+    delete card.stayTapped;
+    delete card.sacrificedStats;
+  }
   // Âme liée (702.95b) : l'appariement cesse quand l'une des deux quitte le champ de bataille.
   if (from === "battlefield" && to !== "battlefield" && card.pairedWith) {
     const other = g.cards[card.pairedWith];
@@ -2592,6 +2626,8 @@ export function moveCardTo(
     forgetEffectsOn(g, card.instanceId);
   }
   card.zone = to;
+  // Out of Time, The Moment : les permanents hors phase « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
+  if (from === "battlefield" && to !== "battlefield") releasePhased(g, card);
   if (to === "graveyard" && from !== "graveyard") card.graveyardTurn = g.turn.number;
   if (to === "battlefield" && from !== "battlefield") {
     card.timestamp = nextTimestamp(g);
@@ -3358,7 +3394,7 @@ function flushTriggers(g: GameState): boolean {
         return;
       }
       if (d.step === "cast") {
-        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (d.castTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine)));
+        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (!d.castTypes || d.castTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine))));
         const src = g.cards[d.sourceId];
         const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
         if (casts.length === 0) return;
@@ -4421,6 +4457,13 @@ export function timeTravelObjects(g: GameState, playerId: PlayerId): CardInstanc
   ];
 }
 
+/** Le nombre de cartes regardées par « digPicks » : fixe, ou les marqueurs de la source à la résolution (Wilfred Mott ; dernière information connue sinon). */
+export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<Effect, { type: "digPicks" }>): number {
+  if (!effect.countersOnSelf) return effect.count;
+  const src = card.ability ? g.cards[card.ability.sourceId] : card;
+  return Math.max(0, src?.counters[effect.countersOnSelf] ?? 0);
+}
+
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 export const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
@@ -4532,7 +4575,7 @@ const BOTTOM_ORDER_LABEL = "Range les cartes qui vont au-dessous de ta biblioth�
 function bottomRest(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): CardInstanceId[] | null {
   const chosen = card.choices?.[index] ?? [];
   if ((effect.type === "digTop" || effect.type === "digPicks") && effect.rest !== "graveyard" && !effect.randomOrder) {
-    return controller.zones.library.slice(0, effect.count).filter((id) => !chosen.includes(id));
+    return controller.zones.library.slice(0, effect.type === "digPicks" ? digPicksCount(g, card, effect) : effect.count).filter((id) => !chosen.includes(id));
   }
   if (effect.type === "lookTopKeepOne") {
     const entered = card.ability?.eventCardId ? g.cards[card.ability.eventCardId] : undefined;
@@ -5126,6 +5169,18 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options: counterTweakOptions(kinds), min: 1, max: 1, label: `Choisis un marqueur sur ${cardName(g, t)} : le retirer, ou en mettre un autre`, playerId: controller.id };
+      return true;
+    }
+    // Idris : le permanent à exiler, parmi ceux du contrôleur (obligatoire s'il y en a un).
+    if (effect.type === "exileChosenOwn") {
+      if (card.choices?.[index]) continue;
+      const src = card.ability ? g.cards[card.ability.sourceId] : undefined;
+      const options = controller.zones.battlefield.filter((id) => (!effect.another || id !== src?.instanceId) && matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: "Choisis le permanent à exiler", playerId: controller.id };
       return true;
     }
     // Âme liée (702.95a) : la créature à apparier (facultatif), parmi les créatures non appariées du contrôleur.
@@ -5730,7 +5785,12 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     }
     // Ingenious Smith, Wakanda Forever! : chaque prise est un choix facultatif d'une carte parmi celles du dessus.
     if (effect.type === "digPicks") {
-      const looked = controller.zones.library.slice(0, effect.count);
+      // Wilfred Mott : « put a time counter on ~. Then look at the top X cards … » : le marqueur est posé avant de regarder.
+      if (effect.countersOnSelf && (card.appliedBefore ?? 0) < index) {
+        applySpellEffects(g, card, effects.slice(0, index), targets, legal);
+        card.appliedBefore = index;
+      }
+      const looked = controller.zones.library.slice(0, digPicksCount(g, card, effect));
       for (const id of looked) addRevealed(g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
       let asked = false;
       const seenKey = digSeenKey(index);
@@ -5738,7 +5798,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         const key = digPickKey(index, k);
         if (card.choices?.[key]) continue;
         const taken = effect.picks.slice(0, k).flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []);
-        const options = looked.filter((id) => !taken.includes(id) && typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types));
+        const options = looked.filter((id) => !taken.includes(id) && typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv));
         if (options.length === 0 || pick.all) {
           card.choices = { ...(card.choices ?? {}), [key]: pick.all ? options : [] };
           continue;
@@ -5909,7 +5969,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
               "of" in q && q.of === "self" && self?.zone === "battlefield"
                 ? Math.max(0, creatureStats(g, self)[q.stat])
                 : "sacrificed" in q
-                  ? Math.max(0, (card.ability?.sacrificedStats ?? card.sacrificedStats)?.[q.sacrificed] ?? 0)
+                  ? Math.max(0, (card.ability?.sacrificedStats ?? card.sacrificedStats ?? (card.ability ? g.cards[card.ability.sourceId]?.sacrificedStats : undefined))?.[q.sacrificed] ?? 0)
                   : 0,
           })
         : 0;
@@ -6841,6 +6901,8 @@ export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?:
     return;
   }
   card.tapped = false;
+  // The Pandorica : le permanent hors phase revient quand elle se dégage.
+  releasePhased(g, card);
   emit(g, { type: "untapped", cardId: card.instanceId, ...(g.turn.step === "untap" && card.controllerId === g.turn.activePlayerId ? { untapStep: true } : {}) });
 }
 
@@ -6890,7 +6952,7 @@ export function phaseOut(g: GameState, cards: CardInstance[]): void {
 }
 
 /** Les permanents hors phase de ces joueurs reviennent, avec ce qui leur était attaché (règle 502.1). */
-function phaseIn(g: GameState, players: PlayerState[]): void {
+function phaseIn(g: GameState, players: PlayerState[], only?: CardInstance[]): void {
   const back: CardInstance[] = [];
   const bring = (c: CardInstance) => {
     if (c.zone !== "phasedOut") return;
@@ -6908,10 +6970,34 @@ function phaseIn(g: GameState, players: PlayerState[]): void {
   for (const p of players) {
     for (const id of [...p.zones.phasedOut]) {
       const c = g.cards[id]!;
-      if (!c.phasedOutIndirectly) bring(c);
+      if (c.phasedOutIndirectly || (only ? !only.includes(c) : phaseHeld(g, c))) continue;
+      delete c.phasedUntil;
+      bring(c);
     }
   }
   if (back.length > 0) log(g, null, `${back.map((c) => cardName(g, c)).join(", ")} ${back.length > 1 ? "reviennent" : "revient"} (fin de la mise hors phase).`);
+}
+
+/** Hors phase tenu par sa source (Out of Time, The Moment, The Pandorica) : la durée n'est pas finie. */
+function phaseHeld(g: GameState, c: CardInstance): boolean {
+  const src = c.phasedUntil ? g.cards[c.phasedUntil.sourceId] : undefined;
+  return !!src && src.zone === "battlefield" && (!c.phasedUntil!.whileTapped || !!src.tapped);
+}
+
+/** Psychic Paper (614.12-like « as … becomes attached ») : l'Équipement vient de s'attacher à une créature : son contrôleur choisit un nom et un type. */
+export function noteAttached(g: GameState, equipment: CardInstance): void {
+  if (!equipment.attachedTo || equipment.zone !== "battlefield") return;
+  if (!staticsOf(g, equipment).some((s) => s.kind === "chooseNameTypeOnAttach")) return;
+  const host = g.cards[equipment.attachedTo];
+  if (!host || !isCreature(g, host)) return;
+  g.nameTypeChoice = { cardId: equipment.instanceId, playerId: equipment.controllerId };
+}
+
+/** La durée d'une mise hors phase tenue par `source` est finie (elle quitte le champ de bataille, ou se dégage) : ces permanents reviennent. */
+export function releasePhased(g: GameState, source: CardInstance): void {
+  const held = Object.values(g.cards).filter((c) => c.zone === "phasedOut" && c.phasedUntil?.sourceId === source.instanceId && !phaseHeld(g, c));
+  if (held.length === 0) return;
+  phaseIn(g, [...new Set(held.map((c) => c.controllerId))].map((id) => g.players[id]!), held);
 }
 
 /** Le type choisi en arrivant : un type de créature (un mot), ou un type de carte (Cloud Key). */
@@ -9291,6 +9377,11 @@ function enterStep(g: GameState, step: TurnStep): void {
           // « doesn't untap during your untap step » (Traxos, Claustrophobia), « …next untap step » (Ojutai's Breath).
           if (c.tapped && g.settings.enforceRules && (doesntUntap(g, c) || skippedNow.has(id) || untapHeld(g, c))) {
             log(g, null, `${cardName(g, c)} ne se dégage pas.`);
+            continue;
+          }
+          // 502.3 : le contrôleur a choisi de le laisser engagé (The Pandorica).
+          if (c.tapped && c.stayTapped && mayStayTapped(g, c)) {
+            log(g, null, `${p.name} choisit de ne pas dégager ${cardName(g, c)}.`);
             continue;
           }
           untap(g, c);

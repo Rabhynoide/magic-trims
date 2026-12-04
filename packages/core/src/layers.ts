@@ -169,7 +169,7 @@ const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "de
 
 /** Ces statiques jouent dans les couches 3 à 7 (une source qui en porte entre dans le monde). */
 function isLayerStatic(s: StaticAbility): boolean {
-  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump" || s.kind === "conditionalSelf";
+  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump" || s.kind === "conditionalSelf" || s.kind === "imprintAbilities";
 }
 
 const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
@@ -248,6 +248,12 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
           const texts = s.grantText;
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
         }
+        // Psychic Paper : nom (couche 3, comme « becomes ») et type de créature (couche 4) choisis en dernier.
+        if (s.chosenNameType && src.chosenNameType) {
+          const { name, type } = src.chosenNameType;
+          out.push({ id: `${id}:name`, group, layer: 3, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, name }) });
+          out.push({ id: `${id}:ctype`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, changeling: false, subtypes: [...o.subtypes.filter((t) => !isCreatureSubtype(t)), type] }) });
+        }
         if (s.basePT) {
           const { power, toughness } = s.basePT;
           out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, power, toughness }) });
@@ -265,6 +271,23 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
               return addPt(s.power * times, s.toughness * times)(o);
             },
           });
+        }
+      } else if (s.kind === "imprintAbilities") {
+        // Idris : les capacités activées et déclenchées des cartes exilées avec elle, et +X/+X (valeur de mana).
+        const exiled = Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === src.instanceId);
+        if (exiled.length === 0) return;
+        const own = g.cardData[src.cardId]?.name ?? "~";
+        const lines = exiled.flatMap((c) => {
+          const data = g.cardData[c.cardId];
+          return oracleLines(data?.oracleText ?? "")
+            .map((l) => l.replace(/\s*\([^)]*\)/g, "").trim())
+            .filter((l) => /^(?:[A-Z][A-Za-z' -]+ — )?(?:When|Whenever|At)\b/.test(l) || /^(?:Equip|Crew|Reconfigure)\b/.test(l) || /^[^."]*?(?:\{[^}]+\}|\bSacrifice\b|\bTap\b|\bPay\b|\bRemove\b|\bExile\b|\bDiscard\b)[^."]*?: /.test(l))
+            .map((l) => (data?.name ? l.replaceAll(data.name, own) : l));
+        });
+        if (lines.length > 0) out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: () => [src.instanceId], apply: (o) => ({ ...o, abilities: [...o.abilities, ...lines.filter((t) => !o.abilities.includes(t))] }) });
+        if (s.ptMv) {
+          const x = exiled.reduce((n, c) => n + (g.cardData[c.cardId]?.manaValue ?? 0), 0);
+          if (x > 0) out.push({ id: `${id}:pt`, group, layer: "7c", timestamp, exists, affects: () => [src.instanceId], apply: addPt(x, x) });
         }
       } else if (s.kind === "anthem") {
         const applies = (w: ReadonlyMap<string, CardState>) => {

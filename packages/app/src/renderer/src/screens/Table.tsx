@@ -30,6 +30,7 @@ import {
   spellMatches,
   type TargetSpec,
   TURN_PHASES,
+  CREATURE_TYPES,
   counterLabel,
   PLAYER_COUNTER_KINDS,
   starEnemies,
@@ -1732,6 +1733,37 @@ function PendingCastBanner(props: { view: GameView }) {
   );
 }
 
+/** Psychic Paper : en s'attachant, l'Équipement fait choisir un nom de carte de créature et un type de créature à son contrôleur. */
+function NameTypeBanner(props: { view: GameView }) {
+  const { view } = props;
+  const pending = view.nameTypeChoice;
+  if (!pending) return null;
+  const card = Object.values(view.players).flatMap((p) => p.zones.battlefield).find((c): c is VisibleCardView => !c.hidden && c.instanceId === pending.cardId);
+  const name = card ? cardName(view, card) : "l'Équipement";
+  if (pending.playerId !== view.viewerId) {
+    return (
+      <div className="targeting-banner" role="status">
+        <span>{view.players[pending.playerId]?.name} choisit un nom et un type de créature ({name}).</span>
+      </div>
+    );
+  }
+  const choose = async () => {
+    const chosen = await ui.ask("Nom d'une carte de créature (en anglais, tel qu'imprimé)", "");
+    if (!chosen?.trim()) return;
+    const type = await ui.askChoice("Type de créature choisi", CREATURE_TYPES.map((t) => ({ value: t })), "Human");
+    if (!type) return;
+    void act({ type: "chooseNameType", cardId: pending.cardId, name: chosen.trim(), creatureType: type });
+  };
+  return (
+    <div className="targeting-banner" role="status" data-testid="name-type-banner">
+      <span>
+        <strong>{name}</strong> s'attache : choisis un nom de carte de créature et un type de créature.
+      </span>
+      <button className="primary" onClick={() => void choose()}>Choisir le nom et le type</button>
+    </div>
+  );
+}
+
 export function Table() {
   const s = useSession();
   const view = s.view!;
@@ -1761,6 +1793,7 @@ export function Table() {
         {!targeting && <MiracleBanner view={view} />}
         {!targeting && <CastPermissionBanner view={view} />}
         {!targeting && <PendingCastBanner view={view} />}
+        {!targeting && <NameTypeBanner view={view} />}
         <ScryPanel view={view} />
         <CardChoicePanel view={view} />
         <GraveyardTargetPicker view={view} />

@@ -19,6 +19,7 @@ import {
   foretellCostFor,
   miracleCostFor,
   unlockCost,
+  mayStayTapped,
   grantedAltCosts,
   spliceCost,
   aftermathFace,
@@ -155,6 +156,11 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       for (const door of [0, 1] as const) {
         const price = inst ? unlockCost(state, inst, door) : null;
         if (price) items.push({ label: `Déverrouiller la porte ${door === 0 ? "gauche" : "droite"} (${price.cost}${price.reduction > 0 ? `, {${price.reduction}} de moins` : ""})`, onClick: () => void act({ type: "unlockDoor", cardId: id, door }) });
+      }
+      // 502.3 (The Pandorica) : « You may choose not to untap ~ during your untap step » : choix gardé jusqu'à ce qu'on le change.
+      if (inst && view.settings.enforceRules && mayStayTapped(state, inst)) {
+        const keep = !!(card as VisibleCardView).stayTapped;
+        items.push({ label: keep ? "Dégager normalement à l'étape de dégagement" : "Ne pas dégager à l'étape de dégagement", onClick: () => void act({ type: "stayTapped", cardId: id, keep: !keep }) });
       }
     }
     if (!auto && creaturePT(view, card)) {

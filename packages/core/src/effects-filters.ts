@@ -84,14 +84,14 @@ export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom
     const found: DigPick[] = [];
     for (const [c, clause] of clauses.entries()) {
       const m = new RegExp(
-        `^${c === 0 ? "you may (?:reveal|put) " : ""}(?:an?|up to one) ${LIST} card from among them (?:and put (?:it|that card) )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
+        `^${c === 0 ? "you may (?:reveal|put) " : ""}(?:an?|up to one) ${LIST} card(?: with mana value (\\d+) or less)? from among them (?:and put (?:it|that card) )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
         "i",
       ).exec(clause);
       if (!m) {
         found.length = 0;
         break;
       }
-      found.push({ types: cardTypeList(m[1]!), to: /hand/i.test(m[2]!) ? "hand" : "battlefield", ...(m[3] ? { tapped: true } : {}), ...(m[4] ? { counter: m[4].toLowerCase() } : {}) });
+      found.push({ types: cardTypeList(m[1]!), to: /hand/i.test(m[3]!) ? "hand" : "battlefield", ...(m[4] ? { tapped: true } : {}), ...(m[5] ? { counter: m[5].toLowerCase() } : {}), ...(m[2] ? { maxMv: parseInt(m[2], 10) } : {}) });
     }
     if (found.length === 0) break;
     picks.push(...found);

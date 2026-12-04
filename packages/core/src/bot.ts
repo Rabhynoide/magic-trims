@@ -44,6 +44,9 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   if (mine) return { type: "commanderZone", cardId: mine.cardId, accept: true };
   if (g.commanderChoices?.length) return null;
 
+  // Psychic Paper : le nom et le type de la créature équipée, sans changement.
+  if (g.nameTypeChoice?.playerId === botId) return defaultNameType(g);
+  if (g.nameTypeChoice) return null;
   // Lancer gratuit (cascade, suspension) : le bot ne sait pas lancer une carte de l'exil, il y renonce.
   if (g.pendingCast?.playerId === botId) return { type: "declineCast", cardId: g.pendingCast.cardId };
   if (g.pendingCast) return null;
@@ -448,4 +451,14 @@ function manaCost(g: GameState, card: CardInstance): string {
 function manaValue(g: GameState, card: CardInstanceId | CardInstance): number {
   const c = typeof card === "string" ? g.cards[card]! : card;
   return g.cardData[c.cardId]?.manaValue ?? 0;
+}
+
+/** Psychic Paper : le choix par défaut (bot, chrono) : le nom et le premier type de créature de la créature équipée. */
+export function defaultNameType(g: GameState): GameAction | null {
+  const pending = g.nameTypeChoice;
+  if (!pending) return null;
+  const host = g.cards[g.cards[pending.cardId]?.attachedTo ?? ""];
+  const data = host ? g.cardData[host.cardId] : undefined;
+  const type = ((data?.typeLine ?? "").split("—")[1] ?? "").trim().split(/\s+/).find(Boolean) ?? "Human";
+  return { type: "chooseNameType", cardId: pending.cardId, name: data?.name ?? "Psychic Paper", creatureType: type };
 }

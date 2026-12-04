@@ -8,7 +8,7 @@
  * main…), jamais une action qui révélerait ou ferait gagner quoi que ce soit.
  */
 import type { GameAction } from "./actions.js";
-import { mustDeclareBlockers, stackDecision, waitingForBlockers } from "./bot.js";
+import { defaultNameType, mustDeclareBlockers, stackDecision, waitingForBlockers } from "./bot.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand } from "./modes.js";
 import { handSizeDiscards } from "./reducer.js";
 import type { GameState, PlayerId } from "./types.js";
@@ -81,6 +81,8 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   if (choice) return { type: "commanderZone", cardId: choice.cardId, accept: true };
   if (g.commanderChoices?.length) return null;
 
+  if (g.nameTypeChoice?.playerId === playerId) return defaultNameType(g);
+  if (g.nameTypeChoice) return null;
   // Lancer gratuit (cascade, suspension) : à défaut de réponse, le joueur y renonce.
   if (g.pendingCast?.playerId === playerId) return { type: "declineCast", cardId: g.pendingCast.cardId };
   if (g.pendingCast) return null;
