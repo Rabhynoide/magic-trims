@@ -55,4 +55,24 @@ describe("Deux tas (lot 3 argentum)", () => {
     expect(g.cards[top[0]!]!.zone).toBe("hand");
     for (const id of top.slice(1)) expect(g.cards[id]!.zone).toBe("graveyard");
   });
+
+  it("401.4 : « the other on the bottom of your library in any order » : le lanceur range l'autre tas", () => {
+    const card = { ...real("Fact or Fiction"), name: "Tas dessous", oracleText: "Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other on the bottom of your library in any order." };
+    expect(cardSupport(card).level).toBe("full");
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g, spell] = inHand(g, "p1", card);
+    g = mana(g, "p1", "UUUU");
+    const top = g.players.p1!.zones.library.slice(0, 5);
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell }));
+    g = answer(g, top.slice(0, 2));
+    const pick = g.cards[pending(g)!]!.cardChoice!;
+    g = answer(g, [pick.options[0]!]);
+    // Les trois cartes du second tas : le lanceur choisit leur ordre (la dernière tout en dessous).
+    const order = g.cards[pending(g)!]!.cardChoice!;
+    expect(order).toMatchObject({ kind: "order", playerId: "p1", options: top.slice(2) });
+    g = resolveAll(answer(g, [top[4]!, top[2]!, top[3]!]));
+    for (const id of top.slice(0, 2)) expect(g.cards[id]!.zone).toBe("hand");
+    expect(g.players.p1!.zones.library.slice(-3)).toEqual([top[4], top[2], top[3]]);
+  });
 });

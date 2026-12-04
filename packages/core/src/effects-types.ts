@@ -738,7 +738,7 @@ type EffectBase =
    * `treasurePerRest` : un Trésor par carte mise au cimetière ainsi.
    */
   /** Flow State : « If there is an instant card and a sorcery card in your graveyard, instead put two of them into your hand » (`takeIf` : types présents au cimetière, nombre de cartes prises alors). */
-  | { type: "digTop"; count: number; take: number | "any"; legendary?: boolean; reveal: boolean; rest: "bottom" | "graveyard"; treasurePerRest?: boolean; takeIf?: { types: string[]; take: number } }
+  | { type: "digTop"; count: number; take: number | "any"; legendary?: boolean; reveal: boolean; rest: "bottom" | "graveyard"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean; treasurePerRest?: boolean; takeIf?: { types: string[]; take: number } }
   /** Expressive Iteration : regarder les N cartes du dessus ; une en main, une dessous, le reste exilé (suivi de `playExiledThisTurn`). */
   | { type: "lookSplit"; count: number }
   /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
@@ -772,7 +772,7 @@ type EffectBase =
    * prise (facultative, une carte au plus) en mettre une du type demandé en main ou sur le champ de
    * bataille (avec un marqueur éventuel), le reste dessous ou au cimetière.
    */
-  | { type: "digPicks"; count: number; reveal: boolean; picks: DigPick[]; rest: "bottom" | "graveyard" }
+  | { type: "digPicks"; count: number; reveal: boolean; picks: DigPick[]; rest: "bottom" | "graveyard"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean }
   /**
    * Roots of Wisdom : rendre en main une carte de son cimetière (cartes meulées juste avant comprises) d'un des
    * types ou sous-types donnés ; `orDraw` : « If you can't, draw a card. »

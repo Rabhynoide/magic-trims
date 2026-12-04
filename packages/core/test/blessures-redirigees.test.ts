@@ -95,6 +95,32 @@ describe("Blessures redirigées (614.9)", () => {
     expect(life(g)).toBe(before - 2);
   });
 
+  it("616.1 : deux redirections s'appliquent : le joueur touché choisit celle qui s'applique", () => {
+    let g = newTestGame(2);
+    let bearA: string, bearB: string, auraA: string, auraB: string;
+    [g, bearA] = put(g, "p2", creature("Ours A", "2", "5"));
+    [g, bearB] = put(g, "p2", creature("Ours B", "2", "5"), 1);
+    [g, auraA] = put(g, "p2", PARIAH, 2);
+    [g, auraB] = put(g, "p2", { ...PARIAH, name: "Pariah B" }, 3);
+    g.cards[auraA]!.attachedTo = bearA;
+    g.cards[auraB]!.attachedTo = bearB;
+    const before = life(g);
+    let id: string;
+    [g, id] = inHand(g, "p1", SHOCK);
+    g = mana(g, "p1", "R");
+    g = act(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "player", id: "p2" }] });
+    g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "passPriority" });
+    expect(g.replacementChoice?.playerId).toBe("p2");
+    expect(g.replacementChoice?.options).toHaveLength(2);
+    const second = g.replacementChoice!.options.find((o) => /Pariah B/.test(o.label))!;
+    g = act(g, "p2", { type: "chooseReplacement", optionId: second.id });
+    expect(g.replacementChoice).toBeUndefined();
+    expect(life(g)).toBe(before);
+    expect(g.cards[bearA]!.damage ?? 0).toBe(0);
+    expect(g.cards[bearB]!.damage).toBe(2);
+  });
+
   it("Warrior en-Kor : chaque activation redirige 1 blessure ; le reste est infligé normalement", () => {
     let g = newTestGame(2);
     let kor: string, bear: string;

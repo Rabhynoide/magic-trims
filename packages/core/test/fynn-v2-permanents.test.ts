@@ -193,8 +193,13 @@ describe("Fynn v2 : animer, Aura, Équipement, terrains", () => {
     const w = waitingTargets(g);
     if (w) g = act(g, "p1", { type: "chooseTargets", cardId: w.instanceId, targets: dead.map((id) => ({ kind: "card" as const, id })) });
     g = resolveAll(g);
+    // 401.4 « in any order » : le propriétaire range les cartes ; ici, la seconde visée au-dessus de la première.
+    const order = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
+    expect(order.cardChoice).toMatchObject({ kind: "order", playerId: "p1" });
+    expect([...order.cardChoice!.options].sort()).toEqual([...dead].sort());
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: order.instanceId, cardIds: [dead[1]!, dead[0]!] }));
     const lib = g.players.p1!.zones.library.map((id) => g.cards[id]!.cardId);
-    expect(lib.slice(-2)).toEqual(deadData);
+    expect(lib.slice(-2)).toEqual([deadData[1], deadData[0]]);
     expect(g.players.p1!.zones.graveyard).toEqual([]);
     g = toAttackers(g);
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: bear, defender: "p2" }] });

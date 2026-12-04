@@ -69,12 +69,12 @@ export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * Les phrases qui suivent « look at the top N cards of your library » : des prises facultatives
  * (« You may reveal an artifact card from among them and put it into your hand »), puis « Put the rest … ».
  */
-export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number } | null {
+export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number; randomOrder?: boolean } | null {
   const WORD = "(?:legendary |nonland |basic |noncreature )?[a-z-]+";
   const LIST = `(${WORD}(?:(?:,| or|, or) ${WORD})*)`;
   // Sylvan Messenger : « Put all Elf cards revealed this way into your hand and the rest on the bottom of your library in any order. »
   const all = new RegExp(`^put all ${LIST} cards revealed this way into your hand and the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\\.?$`, "i").exec(next[0] ?? "");
-  if (all) return { picks: [{ types: cardTypeList(all[1]!), to: "hand", all: true }], rest: /graveyard/i.test(all[2]!) ? "graveyard" : "bottom", used: 1 };
+  if (all) return { picks: [{ types: cardTypeList(all[1]!), to: "hand", all: true }], rest: /graveyard/i.test(all[2]!) ? "graveyard" : "bottom", used: 1, ...(/random/i.test(all[2]!) ? { randomOrder: true } : {}) };
   const picks: DigPick[] = [];
   let i = 0;
   for (; i < next.length; i++) {
@@ -98,7 +98,7 @@ export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom
   }
   const rest = /^put the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\.?$/i.exec(next[i] ?? "");
   if (picks.length === 0 || !rest) return null;
-  return { picks, rest: /graveyard/i.test(rest[1]!) ? "graveyard" : "bottom", used: i + 1 };
+  return { picks, rest: /graveyard/i.test(rest[1]!) ? "graveyard" : "bottom", used: i + 1, ...(/random/i.test(rest[1]!) ? { randomOrder: true } : {}) };
 }
 
 export function amount(word: string): Amount {

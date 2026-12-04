@@ -4,10 +4,10 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { isLegalTarget } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, grantKeywords, keepKey, log, moveCardTo, noncreatureSpellTypes, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasCreatureType, searchHijacker } from "../statics.js";
-import type { CardInstanceId } from "../types.js";
+import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
@@ -314,7 +314,12 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "shuffle": {
-      if (effect.ifLibrarySearched && state.foundInGraveyard) break;
+      // Finale of Devastation : « If you search your library this way, shuffle » : seulement si le joueur a choisi de fouiller sa bibliothèque.
+      if (effect.ifLibrarySearched) {
+        const i = effects.indexOf(effect);
+        const search = effects.slice(0, i).map((e, j) => ({ e, j })).reverse().find(({ e }) => e.type === "search");
+        if (search && searchZones(source, search.j) === "graveyard") break;
+      }
       // Sans joueur désigné, ou si la cible joueur est devenue illégale : le lanceur mélange (comportement d'origine) ; « each player » mélange chacun.
       const players = effect.who ? whoOf(effect.who) : [];
       const fallback = !effect.who || (typeof effect.who === "object" && "target" in effect.who);
@@ -393,8 +398,17 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         moveCardTo(g, c.instanceId, "library", "top");
         log(g, null, `${name} est mise sur le dessus de la bibliothèque de ${g.players[c.ownerId]!.name}.`);
       } else if (to === "libraryBottom") {
-        moveCardTo(g, c.instanceId, "library", "bottom");
-        log(g, null, `${name} est mise au-dessous de la bibliothèque de ${g.players[c.ownerId]!.name}.`);
+        // 401.4 : les cartes visées ensemble (Bow of Nylea) partent dans l'ordre choisi par leur propriétaire, toutes au premier effet de la suite.
+        const i = effects.indexOf(effect);
+        let first = i;
+        while (first > 0 && effects[first - 1]?.type === "fromGraveyard" && (effects[first - 1] as typeof effect).to === "libraryBottom") first--;
+        const run = graveyardBottomRun(g, effects, first, targets, legal);
+        for (const id of run.length > 1 ? inChosenOrder(source, orderKey(first), run) : [c.instanceId]) {
+          const moved = g.cards[id]!;
+          const movedName = cardName(g, moved);
+          moveCardTo(g, id, "library", "bottom");
+          log(g, null, `${movedName} est mise au-dessous de la bibliothèque de ${g.players[moved.ownerId]!.name}.`);
+        }
       } else if (to === "hand") {
         moveCardTo(g, c.instanceId, "hand", "top");
         log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
@@ -514,7 +528,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const rest = looked.filter((id) => !chosen.includes(id));
       for (const id of chosen) moveCardTo(g, id, "hand", "top");
       if (effect.rest === "bottom") {
-        for (const id of rest) moveCardTo(g, id, "library", "bottom");
+        for (const id of bottomOrder(g, source, effects.indexOf(effect), !!effect.randomOrder, rest)) moveCardTo(g, id, "library", "bottom");
       } else {
         for (const id of rest) moveCardTo(g, id, "graveyard", "top");
       }
@@ -560,8 +574,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       const rest = looked.filter((id) => !taken.includes(id));
       if (effect.rest === "bottom") {
-        g.rngState = shuffleInPlace(rest, g.rngState);
-        for (const id of rest) moveCardTo(g, id, "library", "bottom");
+        for (const id of bottomOrder(g, source, effects.indexOf(effect), !!effect.randomOrder, rest)) moveCardTo(g, id, "library", "bottom");
       } else {
         for (const id of rest) moveCardTo(g, id, "graveyard", "top");
       }
@@ -647,7 +660,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const x = entered && entered.zone === "battlefield" ? Math.max(0, creatureStats(g, entered).power) : chosen.length;
       const looked = caster.zones.library.slice(0, x);
       const rest = looked.filter((id) => !chosen.includes(id));
-      for (const id of rest) moveCardTo(g, id, "library", "bottom");
+      for (const id of inChosenOrder(source, orderKey(effects.indexOf(effect)), rest)) moveCardTo(g, id, "library", "bottom");
       log(g, null, `${caster.name} regarde ${plural(looked.length, "carte")} du dessus de sa bibliothèque et en met ${rest.length} dessous.`);
       break;
     }
@@ -667,4 +680,12 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       return false;
   }
   return true;
+}
+
+/** Les cartes qui vont au-dessous de la bibliothèque : « in a random order » mélangées, sinon dans l'ordre choisi par leur propriétaire (401.4). */
+function bottomOrder(g: GameState, source: CardInstance, index: number, random: boolean, ids: CardInstanceId[]): CardInstanceId[] {
+  if (!random) return inChosenOrder(source, orderKey(index), ids);
+  const out = [...ids];
+  g.rngState = shuffleInPlace(out, g.rngState);
+  return out;
 }

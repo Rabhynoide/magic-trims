@@ -2420,7 +2420,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))
     ) {
       // Ingenious Smith, Wakanda Forever! : des prises facultatives d'un type donné, le reste dessous ou au cimetière.
-      result.effects.push({ type: "digPicks", count: amount(m[2]!) as number, reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest });
+      result.effects.push({ type: "digPicks", count: amount(m[2]!) as number, reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
       for (const used of sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 1 + picked.used)) {
         followUps.push(new RegExp(`^${escapeRe(used.replace(/\.$/, ""))}$`, "i"));
       }
@@ -2443,7 +2443,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
       // (NUM a sa propre parenthèse : dig[2])
       const rest = /graveyard/i.test(dig[4]!) ? "graveyard" : "bottom";
-      result.effects.push({ type: "digTop", count, take, reveal: /^reveal/i.test(m[1]!), rest, ...(/legendary/i.test(dig[3]!) ? { legendary: true } : {}) });
+      result.effects.push({ type: "digTop", count, take, reveal: /^reveal/i.test(m[1]!), rest, ...(/legendary/i.test(dig[3]!) ? { legendary: true } : {}), ...(/random/i.test(dig[4]!) ? { randomOrder: true } : {}) });
       followUps.push(/^put (?:.+) into your hand and (?:the rest|the other) (?:on the bottom of your library in (?:any|a random) order|into your graveyard)$/i);
     } else if (
       (m = /^look at the top (three|\d+) cards of your library$/i.exec(s)) &&

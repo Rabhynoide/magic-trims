@@ -86,7 +86,7 @@ describe("Dessus de la bibliothèque (Wakanda) : lecture", () => {
   it("la forme habituelle « You may reveal a creature or land card from among them » est lue", () => {
     const e = parseSpellEffects("Look at the top five cards of your library. You may reveal a creature or land card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.", "~");
     expect(e.unknown).toEqual([]);
-    expect(e.effects).toEqual([{ type: "digPicks", count: 5, reveal: false, picks: [{ types: ["creature", "land"], to: "hand" }], rest: "bottom" }]);
+    expect(e.effects).toEqual([{ type: "digPicks", count: 5, reveal: false, picks: [{ types: ["creature", "land"], to: "hand" }], rest: "bottom", randomOrder: true }]);
   });
 });
 

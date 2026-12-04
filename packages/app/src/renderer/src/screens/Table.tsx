@@ -600,16 +600,17 @@ function CardChoicePanel(props: { view: GameView }) {
       </div>
     );
   }
-  // Oui / non (Ad Nauseam : répéter ?) : l'unique option est le sort ; la choisir répond « oui ».
+  // Oui / non : choisir l'unique option répond « oui » (Ad Nauseam : l'option est le sort lui-même, « répéter ? » ; explorer, affrontement : la carte révélée).
   if (choice.confirm) {
+    const repeat = choice.options[0] === waiting.instanceId;
     return (
       <Modal title={name} onClose={() => {}} peek>
         <p className="hint">{choice.label}</p>
         <div className="row">
-          <button className="primary" onClick={() => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: [waiting.instanceId!] })}>
-            Répéter
+          <button className="primary" onClick={() => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: choice.options.slice(0, 1) })}>
+            {repeat ? "Répéter" : "Oui"}
           </button>
-          <button onClick={() => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: [] })}>Arrêter</button>
+          <button onClick={() => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: [] })}>{repeat ? "Arrêter" : "Non"}</button>
         </div>
       </Modal>
     );
@@ -621,6 +622,7 @@ function CardChoicePanel(props: { view: GameView }) {
   if (choice.kind === "pilesSplit") return <PilesSplitChoice view={view} title={name} hint={choice.label} cards={options} source={waiting} onConfirm={respond} />;
   if (choice.kind === "pilesPick") return <PilesPickChoice view={view} title={name} hint={choice.label} choice={choice} cards={cards} source={waiting} onPick={(i) => respond([choice.options[i]!])} />;
   if (choice.kind === "venture") return <VentureChoice view={view} title={name} hint={choice.label} choice={choice} source={waiting} playerId={chooser} onPick={(id) => respond([id])} />;
+  if (choice.kind === "order") return <OrderChoice key={`${waiting.instanceId}:${choice.index}`} view={view} title={name} hint={choice.label} cards={options} source={waiting} onConfirm={respond} />;
   if (choice.kind === "vote") return <VoteChoice title={name} hint={choice.label} choice={choice} source={waiting} view={view} onVote={(id) => respond([id])} />;
   // Des permanents du champ de bataille : on les choisit en cliquant dessus, la table reste visible.
   if (options.length === choice.options.length && options.length > 0 && shown.length === 0 && options.every((c) => c.zone === "battlefield")) {
@@ -683,6 +685,52 @@ function BoardChoice(props: { view: GameView; title: string; hint: string; optio
       </button>
       <button onClick={() => setAsList(true)}>Voir la liste</button>
     </div>
+  );
+}
+
+/** 401.4 : des cartes vont ensemble au même endroit de la bibliothèque : je les range, de la plus haute (à gauche) à la plus basse. */
+function OrderChoice(props: { view: GameView; title: string; hint: string; cards: VisibleCardView[]; source: VisibleCardView; onConfirm: (ids: string[]) => void }) {
+  const { view, cards } = props;
+  const [order, setOrder] = useState<string[]>(() => cards.map((c) => c.instanceId!));
+  const byId = new Map(cards.map((c) => [c.instanceId!, c]));
+  const shift = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= order.length) return;
+    const next = [...order];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    setOrder(next);
+  };
+  return (
+    <Modal title={props.title} onClose={() => {}} wide peek>
+      <div className="choice-source">
+        <Card view={view} card={props.source} size="small" />
+        <p className="hint">{props.hint}.</p>
+      </div>
+      <div className="zone-grid">
+        {order.map((id, i) => {
+          const card = byId.get(id);
+          if (!card) return null;
+          return (
+            <div key={id} className="scry-card">
+              <Card view={view} card={card} size="medium" />
+              <div className="scry-buttons">
+                <button onClick={() => shift(i, -1)} disabled={i === 0} aria-label="Plus haut">
+                  ◀
+                </button>
+                <button onClick={() => shift(i, 1)} disabled={i === order.length - 1} aria-label="Plus bas">
+                  ▶
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="row">
+        <button className="primary" onClick={() => props.onConfirm(order)}>
+          Valider l'ordre
+        </button>
+      </div>
+    </Modal>
   );
 }
 

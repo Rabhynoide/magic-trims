@@ -106,12 +106,18 @@ describe("Dessus de la bibliothèque et sorts gratuits depuis l'exil : en partie
     expect(g.cards[top[0]!]!.revealedTo).toEqual(["p1"]);
     expect(refuse(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [top[1]!] })).toBeTruthy();
     g = act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [top[1]!, top[3]!] });
+    // 401.4 : « on the bottom of your library in any order » : le lanceur range les trois autres (la dernière tout en dessous).
+    const order = choosing(g)!;
+    expect(order.cardChoice).toMatchObject({ kind: "order", min: 3, max: 3 });
+    expect([...order.cardChoice!.options].sort()).toEqual([top[0]!, top[2]!, top[4]!].sort());
+    expect(refuse(g, "p1", { type: "chooseCards", cardId: order.instanceId, cardIds: [top[4]!, top[0]!] })).toBeTruthy();
+    g = act(g, "p1", { type: "chooseCards", cardId: order.instanceId, cardIds: [top[4]!, top[0]!, top[2]!] });
     g = resolveAll(g);
     expect(g.cards[top[1]!]!.zone).toBe("hand");
     expect(g.cards[top[3]!]!.zone).toBe("hand");
     const lib = g.players.p1!.zones.library;
     expect(lib).toHaveLength(libSize - 2);
-    expect(lib.slice(-3).sort()).toEqual([top[0]!, top[2]!, top[4]!].sort());
+    expect(lib.slice(-3)).toEqual([top[4]!, top[0]!, top[2]!]);
     expect(g.cards[stock]!.zone).toBe("graveyard");
   });
 
