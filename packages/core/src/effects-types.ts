@@ -516,8 +516,10 @@ type EffectBase =
    * (Barrenton Medic), « Prevent all damage that would be dealt to creatures you control this turn », « … by nongreen creatures », « … to and dealt by target creature ».
    * `to` : les destinataires (une seule clause suffit) ; `by` : la source. `next` : les N prochaines blessures seulement. `both` : « to and dealt by » (deux préventions).
    * `once` (615.8) : « The next time a source of your choice would deal damage to you this turn, prevent that damage » (Circle of Protection: Red) : seulement la prochaine fois.
+   * `then` (615.5) : la suite, juste après chaque prévention, « that much » valant les blessures prévenues et « that source's controller » le contrôleur de leur source
+   * (Acolyte's Reward, Deflecting Palm, Test of Faith) ; `thenFrom` : seulement si la source a ces propriétés (« If damage from a red source is prevented this way », Honorable Passage).
    */
-  | { type: "preventDamage"; combat?: boolean; noncombat?: boolean; next?: number; both?: boolean; once?: boolean; to?: PreventTo; by?: PreventBy }
+  | { type: "preventDamage"; combat?: boolean; noncombat?: boolean; /** « the next X damage » : X payé (Temper, Vengeful Archon). */ next?: number | "X"; both?: boolean; once?: boolean; to?: PreventTo; by?: PreventBy; then?: Effect[]; thenFrom?: ChosenSource }
   /**
    * Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
    * « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).

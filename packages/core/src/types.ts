@@ -7,7 +7,7 @@
 
 import type { GameAction } from "./actions.js";
 import type { CombatState } from "./combat.js";
-import type { PermanentFilter, SpellEffects, Target } from "./effects.js";
+import type { Effect, PermanentFilter, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
 import type { SpellClass } from "./statics.js";
 import type { ManaPool, ManaType } from "./mana.js";
@@ -694,6 +694,17 @@ export interface DamagePrevention {
   /** 615.8 : seulement la prochaine fois ; `used` une fois des blessures prévenues (609.7b : une prévention qui ne prévient rien n'est pas consommée). */
   once?: boolean;
   used?: boolean;
+  /** 615.5 : la suite de la prévention (« If damage is prevented this way, ~ deals that much damage to any target »), avec l'objet qui l'a créée, ses cibles et leur légalité à la résolution. */
+  followUp?: PreventionFollowUp;
+}
+
+export interface PreventionFollowUp {
+  source: CardInstance;
+  effects: Effect[];
+  targets: Target[];
+  legal: boolean[];
+  /** Seulement si la source des blessures prévenues a ces propriétés (« If damage from a red source is prevented this way »). */
+  from?: { colors?: string[]; types?: string[] };
 }
 
 export interface LogEntry {
@@ -797,6 +808,8 @@ export interface GameState {
    */
   /** Préventions de blessures actives jusqu'à la fin du tour (615). */
   damagePreventions?: DamagePrevention[];
+  /** 615.5 : suites de préventions à exécuter juste après l'événement de blessures (`checkStateBasedActions`), avec les blessures prévenues et la source. */
+  preventionFollowUps?: { followUp: PreventionFollowUp; amount: number; sourcePlayerId: PlayerId; sourceCardId?: CardInstanceId }[];
   /** Heroic Sacrifice : jusqu'à la fin du tour, les blessures destinées à `controllerId` et à ses créatures vont à la créature choisie (615 : remplacement, tant qu'elle est sur le champ de bataille). */
   damageRedirects?: { controllerId: PlayerId; toCardId: CardInstanceId; sourceName: string }[];
   /**

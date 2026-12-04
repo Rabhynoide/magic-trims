@@ -16,12 +16,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const dest = (t: number | undefined): Target | undefined => (t !== undefined && legal[t] ? targets[t] : undefined);
       // Une cible demandée mais devenue illégale : rien n'est prévenu pour elle.
       if ((effect.to?.target !== undefined && !dest(effect.to.target)) || (effect.by?.target !== undefined && !dest(effect.by.target))) break;
+      const next = effect.next === "X" ? amountOf("X") : effect.next;
       const base = (): DamagePrevention => ({
         sourceName,
         controllerId: caster.id,
         ...(effect.combat ? { combat: true } : {}),
         ...(effect.noncombat ? { noncombat: true } : {}),
-        ...(effect.next !== undefined ? { remaining: effect.next } : {}),
+        ...(next !== undefined ? { remaining: next } : {}),
+        ...(effect.then?.length ? { followUp: { source: structuredClone(source), effects: effect.then, targets: [...targets], legal: [...legal], ...(effect.thenFrom ? { from: effect.thenFrom } : {}) } } : {}),
       });
       const withTo = (p: DamagePrevention) => {
         const to = effect.to;
@@ -84,7 +86,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         withBy(p);
         list.push(p);
       }
-      log(g, null, `${sourceName} : ${effect.next !== undefined ? `les ${effect.next} prochaine${effect.next > 1 ? "s" : ""} blessure${effect.next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${effect.next !== undefined && effect.next > 1 ? "s" : ""} ${effect.next !== undefined ? "seront prévenues" : "sont prévenues"} jusqu'à la fin du tour.`);
+      log(g, null, `${sourceName} : ${next !== undefined ? `les ${next} prochaine${next > 1 ? "s" : ""} blessure${next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${next !== undefined && next > 1 ? "s" : ""} ${next !== undefined ? "seront prévenues" : "sont prévenues"} jusqu'à la fin du tour.`);
       break;
     }
     case "damage":

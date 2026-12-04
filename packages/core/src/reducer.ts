@@ -7513,6 +7513,24 @@ function startEngines(g: GameState): void {
   }
 }
 
+/**
+ * 615.5 : la suite d'une prévention a lieu juste après l'événement de blessures (pas de pile) : « that much » vaut les blessures prévenues,
+ * « that source's controller » le contrôleur de leur source. Les cibles choisies à la résolution doivent être encore là.
+ */
+function runPreventionFollowUps(g: GameState): void {
+  const queue = g.preventionFollowUps;
+  if (!queue?.length) return;
+  delete g.preventionFollowUps;
+  for (const { followUp, amount, sourcePlayerId, sourceCardId } of queue) {
+    const base = followUp.source;
+    const ability = base.ability ?? { sourceId: base.instanceId, sourceName: cardName(g, base), text: "", index: -1, faceIndex: 0 };
+    const src: CardInstance = { ...base, ability: { ...ability, eventAmount: amount, eventPlayerId: sourcePlayerId, ...(sourceCardId ? { eventCardId: sourceCardId } : {}) } };
+    const legal = followUp.targets.map((t, i) => followUp.legal[i] === true && (t.kind === "player" ? !!g.players[t.id] && !g.players[t.id]!.hasConceded : g.cards[t.id]?.zone === "battlefield" || g.cards[t.id]?.zone === "stack"));
+    log(g, null, `${ability.sourceName} : ${amount} blessure${amount > 1 ? "s" : ""} prévenue${amount > 1 ? "s" : ""}.`);
+    applySpellEffects(g, src, followUp.effects, followUp.targets, legal);
+  }
+}
+
 function checkStateBasedActions(g: GameState): void {
   if (g.settings.enforceRules) startEngines(g);
   // 704.5t : un donjon dont le marqueur est sur la dernière salle est terminé, une fois la capacité de cette salle partie de la pile.
@@ -7532,6 +7550,7 @@ function checkStateBasedActions(g: GameState): void {
       delete card.betrayedTo;
       if (card.zone === "battlefield" && g.players[to] && !g.players[to]!.hasConceded) giveControl(g, card, to);
     }
+    runPreventionFollowUps(g);
     destroyLethal(g);
     if (g.settings.enforceRules) {
       // Défaites : points de vie, poison, blessures de commandant, pioche dans une bibliothèque vide.

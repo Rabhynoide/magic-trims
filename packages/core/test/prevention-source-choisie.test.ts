@@ -126,7 +126,7 @@ describe("Prévention : une source de ton choix (609.7) et la prochaine fois (61
     expect(g.players.p2!.life).toBe(41);
   });
 
-  it("Awe Strike : la prochaine blessure de la créature ciblée est prévenue (lecture de la prévention, la suite reste à faire)", () => {
+  it("Awe Strike : la prochaine blessure de la créature ciblée est prévenue", () => {
     let g = newTestGame(2);
     let bear: string, strike: string;
     [g, bear] = put(g, "p1", creature("Ours", ["G"], "3"));
@@ -136,7 +136,8 @@ describe("Prévention : une source de ton choix (609.7) et la prochaine fois (61
     g = act(g, "p2", { type: "castSpell", cardId: strike, targets: [{ kind: "card", id: bear }] });
     g = resolveAll(g);
     g = toDamage(g);
-    expect(g.players.p2!.life).toBe(40);
+    // Aucune blessure subie, et 3 PV gagnés (la suite, 615.5).
+    expect(g.players.p2!.life).toBe(43);
     expect(g.damagePreventions?.[0]).toMatchObject({ once: true, used: true });
   });
 
@@ -149,5 +150,107 @@ describe("Prévention : une source de ton choix (609.7) et la prochaine fois (61
     g = resolveAll(g);
     expect(g.log.map((l) => l.message).join("\n")).toMatch(/aucune source choisie/);
     expect(g.damagePreventions ?? []).toHaveLength(0);
+  });
+});
+
+const CANDLES = oracle("Candles' Glow", "Instant — Arcane", "{1}{W}", "Prevent the next 3 damage that would be dealt to any target this turn. You gain life equal to the damage prevented this way.\nSplice onto Arcane {1}{W} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)");
+const TEST_OF_FAITH = oracle("Test of Faith", "Instant", "{1}{W}", "Prevent the next 3 damage that would be dealt to target creature this turn. For each 1 damage prevented this way, put a +1/+1 counter on that creature.");
+const TEMPER = oracle("Temper", "Instant", "{X}{1}{W}", "Prevent the next X damage that would be dealt to target creature this turn. For each 1 damage prevented this way, put a +1/+1 counter on that creature.");
+const DEFLECTING_PALM = fakeCard("Deflecting Palm", { typeLine: "Instant", manaCost: "{R}{W}", manaValue: 2, colors: ["R", "W"], oracleText: "The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller." });
+const HONORABLE_PASSAGE = oracle("Honorable Passage", "Instant", "{1}{W}", "The next time a source of your choice would deal damage to any target this turn, prevent that damage. If damage from a red source is prevented this way, Honorable Passage deals that much damage to the source's controller.");
+
+/** Lance un sort de p2 pendant l'attaque, choisit la source s'il le faut, puis passe aux blessures. */
+function castAndChoose(g: GameState, spell: string, extra: Partial<Extract<GameAction, { type: "castSpell" }>>, choice?: string): GameState {
+  g = act(g, "p2", { type: "castSpell", cardId: spell, ...extra });
+  let pending: string | undefined;
+  [g, pending] = resolveUntilChoice(g);
+  if (pending) g = act(g, "p2", { type: "chooseCards", cardId: pending, cardIds: choice ? [choice] : [] });
+  return toDamage(resolveAll(g));
+}
+
+describe("Prévention : la suite « prevented this way » (615.5)", () => {
+  it("les cartes sont entièrement gérées", () => {
+    for (const c of [CANDLES, TEST_OF_FAITH, TEMPER, DEFLECTING_PALM, HONORABLE_PASSAGE, AWE_STRIKE]) expect(cardSupport(c), c.name).toMatchObject({ level: "full", unknown: [] });
+  });
+
+  it("Candles' Glow : le gain de PV vaut les blessures réellement prévenues (2), pas le bouclier (3)", () => {
+    let g = newTestGame(2);
+    let bear: string, glow: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "2"));
+    [g, glow] = inHand(g, "p2", CANDLES);
+    g = attack(g, [bear]);
+    g = mana(g, "p2", "WC");
+    g = castAndChoose(g, glow, { targets: [{ kind: "player", id: "p2" }] });
+    expect(g.players.p2!.life).toBe(42);
+    expect(g.log.map((l) => l.message).join("\n")).toMatch(/Candles' Glow : 2 blessures prévenues/);
+  });
+
+  it("Awe Strike : son lanceur gagne autant de PV que les blessures prévenues", () => {
+    let g = newTestGame(2);
+    let bear: string, strike: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "3"));
+    [g, strike] = inHand(g, "p2", AWE_STRIKE);
+    g = attack(g, [bear]);
+    g = mana(g, "p2", "W");
+    g = castAndChoose(g, strike, { targets: [{ kind: "card", id: bear }] });
+    expect(g.players.p2!.life).toBe(43);
+  });
+
+  it("Test of Faith : un marqueur +1/+1 par blessure prévenue sur le bloqueur ciblé", () => {
+    let g = newTestGame(2);
+    let bear: string, wall: string, faith: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "2"));
+    [g, wall] = put(g, "p2", fakeCard("Mur", { typeLine: "Creature — Wall", power: "0", toughness: "4" }));
+    [g, faith] = inHand(g, "p2", TEST_OF_FAITH, 1);
+    g = attack(g, [bear]);
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: wall, attackerId: bear }] });
+    g = resolveAll(g);
+    g = mana(g, "p2", "WC");
+    g = castAndChoose(g, faith, { targets: [{ kind: "card", id: wall }] });
+    expect(g.cards[wall]!.counters["+1/+1"]).toBe(2);
+    expect(g.cards[wall]!.damage ?? 0).toBe(0);
+  });
+
+  it("Temper : X = 1 ne prévient qu'une blessure, donc un seul marqueur", () => {
+    let g = newTestGame(2);
+    let bear: string, wall: string, temper: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "3"));
+    [g, wall] = put(g, "p2", fakeCard("Mur", { typeLine: "Creature — Wall", power: "0", toughness: "4" }));
+    [g, temper] = inHand(g, "p2", TEMPER, 1);
+    g = attack(g, [bear]);
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: wall, attackerId: bear }] });
+    g = resolveAll(g);
+    g = mana(g, "p2", "WCC");
+    g = castAndChoose(g, temper, { x: 1, targets: [{ kind: "card", id: wall }] });
+    expect(g.cards[wall]!.counters["+1/+1"]).toBe(1);
+    expect(g.cards[wall]!.damage).toBe(2);
+  });
+
+  it("Deflecting Palm : les blessures prévenues sont renvoyées au contrôleur de la source", () => {
+    let g = newTestGame(2);
+    let bear: string, palm: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "3"));
+    [g, palm] = inHand(g, "p2", DEFLECTING_PALM);
+    g = attack(g, [bear]);
+    g = mana(g, "p2", "RW");
+    g = castAndChoose(g, palm, {}, bear);
+    expect(g.players.p2!.life).toBe(40);
+    expect(g.players.p1!.life).toBe(37);
+  });
+
+  it("Honorable Passage : la suite n'a lieu que si la source est rouge", () => {
+    for (const [colors, p1Life] of [[["R"], 37], [["G"], 40]] as const) {
+      let g = newTestGame(2);
+      let bear: string, passage: string;
+      [g, bear] = put(g, "p1", creature("Ours", [...colors], "3"));
+      [g, passage] = inHand(g, "p2", HONORABLE_PASSAGE);
+      g = attack(g, [bear]);
+      g = mana(g, "p2", "WC");
+      g = castAndChoose(g, passage, { targets: [{ kind: "player", id: "p2" }] }, bear);
+      expect(g.players.p2!.life, colors.join()).toBe(40);
+      expect(g.players.p1!.life, colors.join()).toBe(p1Life);
+    }
   });
 });
