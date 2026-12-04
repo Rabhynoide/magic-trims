@@ -1,134 +1,142 @@
 [
- {
-  "name": "Wear Down",
-  "typeLine": "Sorcery",
-  "oracleText": "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nDestroy target artifact or enchantment. If the gift was promised, instead destroy two target artifacts and/or enchantments.",
-  "manaCost": "{1}{G}"
- },
- {
-  "name": "Forgotten Ancient",
-  "typeLine": "Creature — Elemental",
-  "oracleText": "Whenever a player casts a spell, you may put a +1/+1 counter on this creature.\nAt the beginning of your upkeep, you may move any number of +1/+1 counters from this creature onto other creatures.",
-  "manaCost": "{3}{G}",
-  "power": "0",
-  "toughness": "3"
- },
- {
-  "name": "Ojer Pakpatiq, Deepest Epoch // Temple of Cyclical Time",
-  "typeLine": "Legendary Creature — God // Land",
-  "oracleText": "Flying\nWhenever you cast an instant spell from your hand, it gains rebound. (Exile it as it resolves. At the beginning of your next upkeep, you may cast it from exile without paying its mana cost.)\nWhen Ojer Pakpatiq dies, return it to the battlefield tapped and transformed under its owner's control with three time counters on it.\n//\n(Transforms from Ojer Pakpatiq, Deepest Epoch.)\n{T}: Add {U}. Remove a time counter from this land.\n{2}{U}, {T}: Transform this land. Activate only if it has no time counters on it and only as a sorcery.",
-  "manaCost": "{2}{U}{U}",
-  "power": "4",
-  "toughness": "3",
-  "faces": [
-   {
-    "name": "Ojer Pakpatiq, Deepest Epoch",
-    "typeLine": "Legendary Creature — God",
-    "oracleText": "Flying\nWhenever you cast an instant spell from your hand, it gains rebound. (Exile it as it resolves. At the beginning of your next upkeep, you may cast it from exile without paying its mana cost.)\nWhen Ojer Pakpatiq dies, return it to the battlefield tapped and transformed under its owner's control with three time counters on it."
-   },
-   {
-    "name": "Temple of Cyclical Time",
+  {
+    "name": "Wear Down",
+    "typeLine": "Sorcery",
+    "oracleText": "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nDestroy target artifact or enchantment. If the gift was promised, instead destroy two target artifacts and/or enchantments.",
+    "manaCost": "{1}{G}"
+  },
+  {
+    "name": "Forgotten Ancient",
+    "typeLine": "Creature — Elemental",
+    "oracleText": "Whenever a player casts a spell, you may put a +1/+1 counter on this creature.\nAt the beginning of your upkeep, you may move any number of +1/+1 counters from this creature onto other creatures.",
+    "manaCost": "{3}{G}",
+    "power": "0",
+    "toughness": "3"
+  },
+  {
+    "name": "Ojer Pakpatiq, Deepest Epoch // Temple of Cyclical Time",
+    "typeLine": "Legendary Creature — God // Land",
+    "oracleText": "Flying\nWhenever you cast an instant spell from your hand, it gains rebound. (Exile it as it resolves. At the beginning of your next upkeep, you may cast it from exile without paying its mana cost.)\nWhen Ojer Pakpatiq dies, return it to the battlefield tapped and transformed under its owner's control with three time counters on it.\n//\n(Transforms from Ojer Pakpatiq, Deepest Epoch.)\n{T}: Add {U}. Remove a time counter from this land.\n{2}{U}, {T}: Transform this land. Activate only if it has no time counters on it and only as a sorcery.",
+    "manaCost": "{2}{U}{U}",
+    "power": "4",
+    "toughness": "3",
+    "faces": [
+      {
+        "name": "Ojer Pakpatiq, Deepest Epoch",
+        "typeLine": "Legendary Creature — God",
+        "oracleText": "Flying\nWhenever you cast an instant spell from your hand, it gains rebound. (Exile it as it resolves. At the beginning of your next upkeep, you may cast it from exile without paying its mana cost.)\nWhen Ojer Pakpatiq dies, return it to the battlefield tapped and transformed under its owner's control with three time counters on it."
+      },
+      {
+        "name": "Temple of Cyclical Time",
+        "typeLine": "Land",
+        "oracleText": "(Transforms from Ojer Pakpatiq, Deepest Epoch.)\n{T}: Add {U}. Remove a time counter from this land.\n{2}{U}, {T}: Transform this land. Activate only if it has no time counters on it and only as a sorcery."
+      }
+    ]
+  },
+  {
+    "name": "Terrasymbiosis",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever you put one or more +1/+1 counters on a creature you control, you may draw that many cards. Do this only once each turn.",
+    "manaCost": "{2}{G}"
+  },
+  {
+    "name": "Hydra's Growth",
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, put a +1/+1 counter on enchanted creature.\nAt the beginning of your upkeep, double the number of +1/+1 counters on enchanted creature.",
+    "manaCost": "{2}{G}"
+  },
+  {
+    "name": "Entish Restoration",
+    "typeLine": "Instant",
+    "oracleText": "Sacrifice a land. Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle. If you control a creature with power 4 or greater, instead search your library for up to three basic land cards, put them onto the battlefield tapped, then shuffle.",
+    "manaCost": "{2}{G}"
+  },
+  {
+    "name": "Eshki Dragonclaw",
+    "typeLine": "Legendary Creature — Human Warrior",
+    "oracleText": "Vigilance, trample, ward {1}\nAt the beginning of combat on your turn, if you've cast both a creature spell and a noncreature spell this turn, draw a card and put two +1/+1 counters on Eshki Dragonclaw.",
+    "manaCost": "{1}{G}{U}{R}",
+    "power": "4",
+    "toughness": "4"
+  },
+  {
+    "name": "Into the Flood Maw",
+    "typeLine": "Instant",
+    "oracleText": "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)\nReturn target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand.",
+    "manaCost": "{U}"
+  },
+  {
+    "name": "Bohn, Beguiling Balladeer",
+    "typeLine": "Legendary Creature — Human Bard",
+    "oracleText": "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. (During your turn, you may pay {2} and exile it from your hand face down. Cast it on a later turn for its foretell cost.)\nWhenever you cast your second spell each turn, goad target creature an opponent controls.",
+    "manaCost": "{1}{U}{R}",
+    "power": "3",
+    "toughness": "3"
+  },
+  {
+    "name": "Rhythm of the Wild",
+    "typeLine": "Enchantment",
+    "oracleText": "Creature spells you control can't be countered.\nNontoken creatures you control have riot. (They enter with your choice of a +1/+1 counter or haste.)",
+    "manaCost": "{1}{R}{G}"
+  },
+  {
+    "name": "Silverback Elder",
+    "typeLine": "Creature — Ape Shaman",
+    "oracleText": "Whenever you cast a creature spell, choose one —\n• Destroy target artifact or enchantment.\n• Look at the top five cards of your library. You may put a land card from among them onto the battlefield tapped. Put the rest on the bottom of your library in a random order.\n• You gain 4 life.",
+    "manaCost": "{2}{G}{G}{G}",
+    "power": "5",
+    "toughness": "7"
+  },
+  {
+    "name": "Halana and Alena, Partners",
+    "typeLine": "Legendary Creature — Human Ranger",
+    "oracleText": "Reach (This creature can block creatures with flying.)\nFirst strike (This creature deals combat damage before creatures without first strike.)\nAt the beginning of combat on your turn, put X +1/+1 counters on another target creature you control, where X is Halana and Alena's power. That creature gains haste until end of turn.",
+    "manaCost": "{2}{R}{G}",
+    "power": "2",
+    "toughness": "3"
+  },
+  {
+    "name": "Bonecrusher Giant // Stomp",
+    "typeLine": "Creature — Giant // Instant — Adventure",
+    "oracleText": "Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell's controller.\n//\nDamage can't be prevented this turn. Stomp deals 2 damage to any target.",
+    "manaCost": "{2}{R} // {1}{R}",
+    "power": "4",
+    "toughness": "3",
+    "faces": [
+      {
+        "name": "Bonecrusher Giant",
+        "typeLine": "Creature — Giant",
+        "oracleText": "Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell's controller."
+      },
+      {
+        "name": "Stomp",
+        "typeLine": "Instant — Adventure",
+        "oracleText": "Damage can't be prevented this turn. Stomp deals 2 damage to any target."
+      }
+    ]
+  },
+  {
+    "name": "Fire-Lit Thicket",
     "typeLine": "Land",
-    "oracleText": "(Transforms from Ojer Pakpatiq, Deepest Epoch.)\n{T}: Add {U}. Remove a time counter from this land.\n{2}{U}, {T}: Transform this land. Activate only if it has no time counters on it and only as a sorcery."
-   }
-  ]
- },
- {
-  "name": "Terrasymbiosis",
-  "typeLine": "Enchantment",
-  "oracleText": "Whenever you put one or more +1/+1 counters on a creature you control, you may draw that many cards. Do this only once each turn.",
-  "manaCost": "{2}{G}"
- },
- {
-  "name": "Hydra's Growth",
-  "typeLine": "Enchantment — Aura",
-  "oracleText": "Enchant creature\nWhen this Aura enters, put a +1/+1 counter on enchanted creature.\nAt the beginning of your upkeep, double the number of +1/+1 counters on enchanted creature.",
-  "manaCost": "{2}{G}"
- },
- {
-  "name": "Entish Restoration",
-  "typeLine": "Instant",
-  "oracleText": "Sacrifice a land. Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle. If you control a creature with power 4 or greater, instead search your library for up to three basic land cards, put them onto the battlefield tapped, then shuffle.",
-  "manaCost": "{2}{G}"
- },
- {
-  "name": "Eshki Dragonclaw",
-  "typeLine": "Legendary Creature — Human Warrior",
-  "oracleText": "Vigilance, trample, ward {1}\nAt the beginning of combat on your turn, if you've cast both a creature spell and a noncreature spell this turn, draw a card and put two +1/+1 counters on Eshki Dragonclaw.",
-  "manaCost": "{1}{G}{U}{R}",
-  "power": "4",
-  "toughness": "4"
- },
- {
-  "name": "Into the Flood Maw",
-  "typeLine": "Instant",
-  "oracleText": "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)\nReturn target creature an opponent controls to its owner's hand. If the gift was promised, instead return target nonland permanent an opponent controls to its owner's hand.",
-  "manaCost": "{U}"
- },
- {
-  "name": "Bohn, Beguiling Balladeer",
-  "typeLine": "Legendary Creature — Human Bard",
-  "oracleText": "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. (During your turn, you may pay {2} and exile it from your hand face down. Cast it on a later turn for its foretell cost.)\nWhenever you cast your second spell each turn, goad target creature an opponent controls.",
-  "manaCost": "{1}{U}{R}",
-  "power": "3",
-  "toughness": "3"
- },
- {
-  "name": "Rhythm of the Wild",
-  "typeLine": "Enchantment",
-  "oracleText": "Creature spells you control can't be countered.\nNontoken creatures you control have riot. (They enter with your choice of a +1/+1 counter or haste.)",
-  "manaCost": "{1}{R}{G}"
- },
- {
-  "name": "Silverback Elder",
-  "typeLine": "Creature — Ape Shaman",
-  "oracleText": "Whenever you cast a creature spell, choose one —\n• Destroy target artifact or enchantment.\n• Look at the top five cards of your library. You may put a land card from among them onto the battlefield tapped. Put the rest on the bottom of your library in a random order.\n• You gain 4 life.",
-  "manaCost": "{2}{G}{G}{G}",
-  "power": "5",
-  "toughness": "7"
- },
- {
-  "name": "Halana and Alena, Partners",
-  "typeLine": "Legendary Creature — Human Ranger",
-  "oracleText": "Reach (This creature can block creatures with flying.)\nFirst strike (This creature deals combat damage before creatures without first strike.)\nAt the beginning of combat on your turn, put X +1/+1 counters on another target creature you control, where X is Halana and Alena's power. That creature gains haste until end of turn.",
-  "manaCost": "{2}{R}{G}",
-  "power": "2",
-  "toughness": "3"
- },
- {
-  "name": "Bonecrusher Giant // Stomp",
-  "typeLine": "Creature — Giant // Instant — Adventure",
-  "oracleText": "Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell's controller.\n//\nDamage can't be prevented this turn. Stomp deals 2 damage to any target.",
-  "manaCost": "{2}{R} // {1}{R}",
-  "power": "4",
-  "toughness": "3",
-  "faces": [
-   {
-    "name": "Bonecrusher Giant",
-    "typeLine": "Creature — Giant",
-    "oracleText": "Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell's controller."
-   },
-   {
-    "name": "Stomp",
-    "typeLine": "Instant — Adventure",
-    "oracleText": "Damage can't be prevented this turn. Stomp deals 2 damage to any target."
-   }
-  ]
- },
- {
-  "name": "Fire-Lit Thicket",
-  "typeLine": "Land",
-  "oracleText": "{T}: Add {C}.\n{R/G}, {T}: Add {R}{R}, {R}{G}, or {G}{G}."
- },
- {
-  "name": "Flooded Grove",
-  "typeLine": "Land",
-  "oracleText": "{T}: Add {C}.\n{G/U}, {T}: Add {G}{G}, {G}{U}, or {U}{U}."
- },
- {
-  "name": "Combat Research",
-  "typeLine": "Enchantment — Aura",
-  "oracleText": "Enchant creature\nEnchanted creature has \"Whenever this creature deals combat damage to a player, draw a card.\"\nAs long as enchanted creature is legendary, it gets +1/+1 and has ward {1}. (Whenever enchanted creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {1}.)",
-  "manaCost": "{U}"
- }
+    "oracleText": "{T}: Add {C}.\n{R/G}, {T}: Add {R}{R}, {R}{G}, or {G}{G}."
+  },
+  {
+    "name": "Flooded Grove",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {C}.\n{G/U}, {T}: Add {G}{G}, {G}{U}, or {U}{U}."
+  },
+  {
+    "name": "Combat Research",
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature has \"Whenever this creature deals combat damage to a player, draw a card.\"\nAs long as enchanted creature is legendary, it gets +1/+1 and has ward {1}. (Whenever enchanted creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {1}.)",
+    "manaCost": "{U}"
+  },
+  {
+    "name": "Ragavan, Nimble Pilferer",
+    "typeLine": "Legendary Creature — Monkey Pirate",
+    "oracleText": "Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.\nDash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+    "manaCost": "{R}",
+    "power": "2",
+    "toughness": "1"
+  }
 ]

@@ -1347,6 +1347,11 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   if (/^you may cast a copy of that card without paying its mana cost\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
   // Power Pack (capacité retardée) : « you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead. »
   if (/^you may cast that card without paying its mana cost(?:\. If that spell would be put into your graveyard, exile it instead)?\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
+  // Ragavan : « … exile the top card of that player's library. Until end of turn, you may cast that card. » : le « may » est porté par l'effet (`playExiledThisTurn`, lancer à ses propres timings).
+  if (/\bexile the top (?:card|\w+ cards) of (?:that player's|target (?:opponent|player)'s) library\. Until end of turn, you may (?:cast|play) (?:that card|them)\.?$/i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "playExiledThisTurn")) return { effects: parsed, optional: false };
+  }
   // Silverback Elder : un mode « Look at the top five cards … You may put a land card from among them … » : le « may » est porté par l'effet (prise facultative).
   if (/^choose (?:one|two|one or more|one or both)\b/i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");

@@ -336,3 +336,39 @@ describe("Effets uniques du deck", () => {
     expect(g.cards[ojer]!.faceIndex).toBe(0);
   });
 });
+
+describe("Ragavan, Nimble Pilferer : exiler le dessus de la bibliothèque du joueur blessé", () => {
+  const attackWithRagavan = (spellOnTop: boolean) => {
+    let g = toMain(newTestGame(2));
+    let ragavan: string;
+    [g, ragavan] = put(g, "p1", real("Ragavan, Nimble Pilferer"));
+    const top = spellOnTop
+      ? fakeCard("Éclair", { typeLine: "Instant", oracleText: "Deal 3 damage to any target.", manaCost: "{R}" })
+      : fakeCard("Plaine", { typeLine: "Basic Land — Plains", oracleText: "", manaCost: "" });
+    let id: string;
+    [g, id] = inHand(g, "p2", top);
+    g = act(g, "p2", { type: "moveCard", cardId: id, to: "library", position: "top" } as GameAction);
+    id = g.players.p2!.zones.library[0]!;
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: ragavan, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    g = resolveAll(g);
+    return { g, id };
+  };
+
+  it("crée un Trésor, exile la carte du dessus de la bibliothèque du joueur blessé et permet de la lancer ce tour", () => {
+    const { g, id } = attackWithRagavan(true);
+    expect(tokens(g, "p1", "Treasure")).toHaveLength(1);
+    expect(g.cards[id]!.zone).toBe("exile");
+    expect(g.cards[id]!.castPermission?.caster).toBe("p1");
+    expect(g.cards[id]!.castPermission?.turn).toBe(g.turn.number);
+    expect(g.cards[id]!.castPermission?.lands).toBeUndefined();
+  });
+
+  it("un terrain exilé ne peut pas être joué : « cast » ne vaut pas « play »", () => {
+    const { g, id } = attackWithRagavan(false);
+    expect(g.cards[id]!.zone).toBe("exile");
+    expect(g.cards[id]!.castPermission?.lands).toBeUndefined();
+    expect(refuse(g, "p1", { type: "playLand", cardId: id })).toBeTruthy();
+  });
+});

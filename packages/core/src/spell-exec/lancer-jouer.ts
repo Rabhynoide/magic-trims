@@ -173,10 +173,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       for (const id of state.exiledThisWay) {
         const c = g.cards[id];
         if (!c || c.zone !== "exile") continue;
-        c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, lands: true };
+        c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }) };
         names.push(cardName(g, c));
       }
-      if (names.length > 0) log(g, null, `${caster.name} peut jouer ce tour : ${names.join(", ")} (${sourceName}).`);
+      if (names.length > 0) log(g, null, `${caster.name} peut ${effect.castOnly ? "lancer" : "jouer"} ce tour : ${names.join(", ")} (${sourceName}).`);
       break;
     }
     case "playExiledFree": {
