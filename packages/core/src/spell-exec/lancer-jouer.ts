@@ -1,7 +1,7 @@
 import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
 import { addRevealed, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
-import { madnessCost, miracleCost } from "../statics.js";
+import { madnessCost, miracleCostFor } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -256,6 +256,24 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       });
       break;
     }
+    case "delayedNextUpkeep": {
+      // 603.7 : capacité retardée, à l'entretien du tour suivant (celui du joueur qui jouera ensuite) ; « that player » = le joueur `who`.
+      const who = whoOf(effect.who)[0];
+      if (!who) break;
+      const live = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
+      const at = live.indexOf(g.turn.activePlayerId);
+      const next = live[(at + 1) % live.length] ?? g.turn.activePlayerId;
+      (g.delayedTriggers ??= []).push({
+        text: `At the beginning of your upkeep, ${effect.body}.`,
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: ability?.sourceId ?? source.instanceId,
+        step: "upkeep",
+        playerId: next,
+        eventPlayerId: who.id,
+      });
+      break;
+    }
     case "delayedCastExiled": {
       const t = targets[effect.target];
       const c = t?.kind === "card" && legal[effect.target] ? g.cards[t.id] : undefined;
@@ -332,7 +350,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "miracleCast": {
       if (!self || self.zone !== "hand") break;
-      const cost = miracleCost(g.cardData[self.cardId]);
+      const cost = miracleCostFor(g, self);
       if (!cost) break;
       // 702.94a : lancée pendant la résolution, en ignorant le moment ; sinon elle reste en main.
       self.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, altCost: cost, reason: "miracle" };

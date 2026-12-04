@@ -278,7 +278,16 @@ export type StaticAbility =
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
   | { kind: "entersWithCounters"; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; /** Plusieurs kickers (702.33b, Anavolver) : « If ~ was kicked with its {1}{U} kicker, … » (avec `condition: "kicked"`). */ kickedWith?: string; /** « … and with flying » : mots-clés qu'il a en arrivant, tant qu'il reste sur le champ de bataille. */ keywords?: string[]; /** « … and with "Pay 3 life: Regenerate this creature." » : capacités citées qu'il a en arrivant. */ abilities?: string[]; /** Vodalian Mindsinger : « two +1/+1 counters on it for each time it was kicked » : marqueurs par paiement (`count: "kicks"`). */ each?: number; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }
   /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
-  | { kind: "grantEscape"; count: number }
+  /** Underworld Breach (« nonland »), The Master of Keys (« enchantment ») : `type` = le type des cartes du cimetière concernées. */
+  | { kind: "grantEscape"; count: number; type: string }
+  /**
+   * Coût alternatif donné par un permanent (118.9) : Omniscience (« cast spells from your hand without paying their mana costs »),
+   * One with the Multiverse (« Once during each of your turns, … from your hand or the top of your library without paying its mana cost »),
+   * Demon of Fate's Design (« Once during each of your turns, … an enchantment spell by paying life equal to its mana value »).
+   */
+  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean }
+  /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
+  | { kind: "grantMiracle"; type: string; reduce: number }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";
@@ -429,7 +438,8 @@ export type StaticAbility =
    * equal to its mana value rather than pay its mana cost. » ; Realmwalker : « You may cast creature spells of the chosen type
    * from the top of your library. » (`chosenType`, sans terrains).
    */
-  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; lifeForMv?: boolean }
+  /** One with the Multiverse : « You may play lands and cast spells … » ; Verge Rangers : terrains seulement (`noSpells`), sous condition (`when`) ; « cast creature spells » : `spellTypes`. */
+  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition }
   /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
   | { kind: "exileInsteadOfGraveyard" }
   /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
@@ -591,7 +601,9 @@ export type StaticCondition =
   /** « you've cast another spell this turn », « another green spell » (Illusory Angel, Talara's Battalion) : un autre sort lancé ce tour par ce joueur (de cette couleur). */
   | { kind: "castOther"; color?: string }
   /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
-  | { kind: "targets"; filter: PermanentFilter };
+  | { kind: "targets"; filter: PermanentFilter }
+  /** Verge Rangers : « an opponent controls more lands than you » (un adversaire suffit). */
+  | { kind: "opponentControlsMore"; filter: PermFilter };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -1162,9 +1174,21 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if ((m = /^your maximum hand size is (\w+)$/i.exec(l)) && handWord(m[1]!) !== undefined) return { kind: "maxHandSize", who: "you", set: handWord(m[1]!)! };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
   if (/^ascend$/i.test(l)) return { kind: "ascend" };
+  // Omniscience, One with the Multiverse, Demon of Fate's Design : coûts alternatifs donnés (`grantedAltCosts`).
+  if (/^you may cast spells from your hand without paying their mana costs$/i.test(l)) return { kind: "castAltGrant", cost: "free", zones: ["hand"] };
+  if (/^once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost$/i.test(l)) {
+    return { kind: "castAltGrant", cost: "free", zones: ["hand", "top"], oncePerTurn: true };
+  }
+  if ((m = /^once during each of your turns, you may cast an? (artifact|creature|enchantment|instant|sorcery|planeswalker) spell by paying life equal to its mana value rather than paying its mana cost$/i.exec(l))) {
+    return { kind: "castAltGrant", cost: "lifeForMv", zones: "any", spellTypes: [m[1]!.toLowerCase()], oncePerTurn: true };
+  }
+  // Aminatou, Veil Piercer : le coût de miracle est lu par `miracleCostFor` à la pioche.
+  if ((m = /^each (artifact|creature|enchantment|instant|sorcery|planeswalker|nonland) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) {
+    return { kind: "grantMiracle", type: m[1]!.toLowerCase(), reduce: parseInt(m[2]!, 10) };
+  }
   // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
-  if ((m = /^each nonland card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[1]!.toLowerCase()]) {
-    return { kind: "grantEscape", count: NUMBER_WORDS[m[1]!.toLowerCase()]! };
+  if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()]) {
+    return { kind: "grantEscape", count: NUMBER_WORDS[m[2]!.toLowerCase()]!, type: m[1]!.toLowerCase() };
   }
   if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
     return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
@@ -1461,6 +1485,20 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return { kind: "playFromTop", lands: true, lifeForMv: true };
   }
   if (/^you may cast creature spells of the chosen type from the top of your library$/i.test(l)) return { kind: "playFromTop", lands: false, chosenType: true };
+  // One with the Multiverse, Future Sight : « You may play lands and cast spells from the top of your library » ; Verge Rangers : « As long as …, you may play lands … ».
+  {
+    const cond = /^as long as ([^,]+), (you may .+)$/i.exec(l);
+    const when = cond ? parseStaticCondition(cond[1]!) : undefined;
+    const body = cond ? cond[2]! : l;
+    if (!cond || when) {
+      const w = when ? { when } : {};
+      if (/^you may play lands and cast spells from the top of your library$/i.test(body)) return { kind: "playFromTop", lands: true, ...w };
+      if (/^you may play lands from the top of your library$/i.test(body)) return { kind: "playFromTop", lands: true, noSpells: true, ...w };
+      if (/^you may cast spells from the top of your library$/i.test(body)) return { kind: "playFromTop", lands: false, ...w };
+      const typed = /^you may cast ((?:artifact|creature|enchantment|instant|sorcery|planeswalker|noncreature)(?: and (?:artifact|creature|enchantment|instant|sorcery|planeswalker))?) spells from the top of your library$/i.exec(body);
+      if (typed) return { kind: "playFromTop", lands: false, spellTypes: typed[1]!.toLowerCase().split(" and "), ...w };
+    }
+  }
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
   if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures) you control$/i.exec(l))) {
     const what = m[1]!.toLowerCase();
@@ -2233,6 +2271,17 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
     return n === undefined ? null : { kind: "count", count, min: n };
   }
+  // Verge Rangers : « an opponent controls more lands than you ».
+  if ((m = /^an opponent controls more (.+) than you$/i.exec(t))) {
+    const filter = parsePermanentSubject(`${m[1]!} you control`);
+    if (filter) return { kind: "opponentControlsMore", filter };
+  }
+  // Athreos, Shroud-Veiled : « your devotion to white and black is less than seven » (un décompte comparé à un nombre).
+  if ((m = /^(your devotion to .+|your life total) is (less than|greater than) (\w+)$/i.exec(t)) && numberOf(m[3]!) !== undefined) {
+    const count = parseCount(m[1]!);
+    const n = numberOf(m[3]!)!;
+    if (count) return /^less/i.test(m[2]!) ? { kind: "count", count, max: n - 1 } : { kind: "count", count, min: n + 1 };
+  }
   // Points de vie et cartes : « you have 30 or more life », « an opponent has 10 or less life », « you have no cards in hand ».
   if ((m = /^(you|an opponent) (?:have|has) (\w+)(?: or (more|less|fewer))? (life|cards? in (?:(?:your|their) )?hand|cards? in (?:your|their) graveyard)$/i.exec(t))) {
     const n = m[2]!.toLowerCase() === "no" ? 0 : numberOf(m[2]!);
@@ -2252,7 +2301,7 @@ export function isRingBearer(g: GameState, card: CardInstance): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "count":
       return within(countValue(g, cond.count, source));
@@ -2279,6 +2328,11 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       return !!castTargets?.some((t) => t.kind === "card" && !!g.cards[t.id] && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId));
     case "selfCounters":
       return within(source.counters[cond.counter] ?? 0);
+    case "opponentControlsMore": {
+      const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
+      const mine = count(source.controllerId);
+      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) > mine);
+    }
     case "designation":
       if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;
       if (cond.which === "initiative") return g.initiative === source.controllerId;
@@ -2598,13 +2652,18 @@ export function escapeCost(data: CardData | undefined, faceIndex = 0): { mana: s
   return m && n > 0 ? { mana: m[1]!, n } : null;
 }
 
-export function escapeGranted(g: GameState, playerId: PlayerId): number | null {
+export function escapeGranted(g: GameState, playerId: PlayerId, typeLine: string): number | null {
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     const c = g.cards[id]!;
-    if (c.faceDown) continue;
-    const text = g.cardData[c.cardId]?.faces?.[c.faceIndex]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "";
-    const m = /^Each nonland card in your graveyard has escape\. The escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard\./m.exec(text);
-    if (m) return NUMBER_WORDS[m[1]!.toLowerCase()] ?? null;
+    for (const st of staticsOf(g, c)) {
+      if (st.kind !== "grantEscape") continue;
+      const ok =
+        st.type === "nonland" ? !/\bLand\b/.test(typeLine)
+        : st.type === "permanent" ? /\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(typeLine)
+        : st.type === "instant and sorcery" ? /\b(?:Instant|Sorcery)\b/.test(typeLine)
+        : new RegExp(`\\b${st.type}\\b`, "i").test(typeLine);
+      if (ok) return st.count;
+    }
   }
   return null;
 }
@@ -3016,6 +3075,9 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
     for (const s of staticsOf(g, source)) {
       if (s.kind !== "playFromTop") continue;
       if (land && !s.lands) continue;
+      if (!land && s.noSpells) continue;
+      if (!land && s.spellTypes && !s.spellTypes.some((t) => (t === "noncreature" ? !/\bCreature\b/.test(typeLine) : new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
+      if (s.when && !staticConditionHolds(g, s.when, source)) continue;
       if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
       // Un terrain se joue sans coût : seul compte le fait qu'un effet le permette.
       if (s.lifeForMv && !land) lifeForMv = true;
@@ -3096,6 +3158,54 @@ export function spliceCost(data: CardData | undefined): string | null {
 export function miracleCost(data: CardData | undefined): string | null {
   const m = /^Miracle ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
   return m ? m[1]! : null;
+}
+
+/**
+ * Le coût de miracle d'une carte en main : le sien (702.94a), sinon celui que lui donne un permanent de son propriétaire
+ * (Aminatou, Veil Piercer : son coût de mana réduit de {4}, seul le générique baisse).
+ */
+export function miracleCostFor(g: GameState, card: CardInstance): string | null {
+  const data = g.cardData[card.cardId];
+  const own = miracleCost(data);
+  if (own) return own;
+  const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+  const cost = data?.faces?.[0]?.manaCost ?? data?.manaCost ?? "";
+  for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "grantMiracle") continue;
+      const ok = st.type === "nonland" ? !/\bLand\b/.test(typeLine) : new RegExp(`\\b${st.type}\\b`, "i").test(typeLine);
+      if (!ok) continue;
+      let left = st.reduce;
+      const reduced = cost.replace(/\{(\d+)\}/g, (_, n: string) => {
+        const keep = Math.max(0, parseInt(n, 10) - left);
+        left -= parseInt(n, 10) - keep;
+        return keep > 0 ? `{${keep}}` : "";
+      });
+      return reduced || "{0}";
+    }
+  }
+  return null;
+}
+
+/**
+ * Les coûts alternatifs que les permanents d'un joueur donnent à un sort qu'il lance (118.9) : sans payer son coût de mana
+ * (Omniscience), ou en payant des PV égaux à sa valeur de mana (Demon of Fate's Design). « Once during each of your turns » :
+ * seulement pendant son tour, une fois par tour et par permanent (`altGrantTurn`).
+ */
+export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInstance, typeLine: string): { source: CardInstance; cost: "free" | "lifeForMv" }[] {
+  const zone = card.zone === "hand" ? "hand" : card.zone === "library" && g.players[playerId]?.zones.library[0] === card.instanceId ? "top" : card.zone;
+  const out: { source: CardInstance; cost: "free" | "lifeForMv" }[] = [];
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    const source = g.cards[id]!;
+    for (const st of staticsOf(g, source)) {
+      if (st.kind !== "castAltGrant") continue;
+      if (st.zones !== "any" && !(st.zones as string[]).includes(zone)) continue;
+      if (st.spellTypes && !st.spellTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
+      if (st.oncePerTurn && (g.turn.activePlayerId !== playerId || source.altGrantTurn === g.turn.number)) continue;
+      out.push({ source, cost: st.cost });
+    }
+  }
+  return out;
 }
 
 /** Complot (702.170a) : « Plot {1}{R} ». */

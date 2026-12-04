@@ -80,6 +80,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   const each = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : countOf(text));
   // Piocher (121) : « draws four cards », « draws cards equal to … », « draws X cards, where X is … », « draws a card for each … ».
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!) }];
+  // Arcane Denial : « may draw up to two cards » (le joueur choisit combien, de 0 à N).
+  if ((m = new RegExp(`^(?:may )?draws? up to ${NUM} cards?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") return [{ type: "drawUpTo", who: who(), max: amount(m[1]!) as number }];
   if ((m = /^draws? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "draw", who: who(), count: q(m[1]!)! }];
   if ((m = /^draws? X cards?, where X is (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "draw", who: who(), count: q(m[1]!)! }];
   if ((m = /^draws? a card for each (.+)$/i.exec(rest)) && each(m[1]!)) return [{ type: "draw", who: who(), count: each(m[1]!)! }];
@@ -109,6 +111,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if (/^discards? (?:their|your) hand$/i.test(rest)) return [{ type: "discardHand", who: who() }];
   // Meuler (701.17) : « mills three cards », « mills cards equal to … », « mills X cards, where X is … ».
   if ((m = new RegExp(`^mills? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "mill", who: who(), count: amount(m[1]!) }];
+  // The Master of Keys : « mill twice X cards ».
+  if (/^mills? twice X cards$/i.test(rest)) return [{ type: "mill", who: who(), count: { q: { xPaid: true }, times: 2 } }];
   if ((m = /^mills? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
   if ((m = /^mills? X cards?, where X is (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
   // Mélanger (701.20) : « shuffles ».

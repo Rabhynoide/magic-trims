@@ -18,6 +18,8 @@ const found = new Map<string, any>();
 for (const l of readFileSync(await oracleCards(), "utf8").split("\n")) {
   if (!l) continue;
   const r = JSON.parse(l);
+  // Cartes d'illustration (« Omniscience // Omniscience », type « Card // Card »), jetons, emblèmes : jamais une carte du deck.
+  if (r.layout === "art_series" || r.layout === "token" || r.layout === "double_faced_token" || r.layout === "emblem") continue;
   const key = String(r.name).toLowerCase();
   const front = key.split(" // ")[0]!;
   const hit = wanted.has(key) ? key : wanted.has(front) ? front : undefined;

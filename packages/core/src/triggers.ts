@@ -1637,7 +1637,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     if (chapter && /\bSaga\b/.test(typeLine)) {
       const ROMAN: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6 };
       const chapters = chapter[1]!.split(/,\s*/).map((r) => ROMAN[r]!);
-      const parsed = parseTriggerBody(chapter[2]!);
+      // Nom de chapitre sans effet de jeu (« IV — Mega Flare — … », Summon: Bahamut), comme un mot de capacité (207.2c).
+      const body = chapter[2]!.replace(/^(?!Choose\b)[A-Z][\w'-]*(?: [A-Za-z][\w'-]*){0,3} — /, "");
+      const parsed = parseTriggerBody(body);
       if (!parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
         result.unknown.push(line);
         continue;

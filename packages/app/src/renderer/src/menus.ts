@@ -17,7 +17,8 @@ import {
   entersUntappedChoice,
   exilePermissionHolds,
   foretellCostFor,
-  miracleCost,
+  miracleCostFor,
+  grantedAltCosts,
   spliceCost,
   aftermathFace,
   plotCost,
@@ -270,7 +271,9 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   // Miracle : révéler la première carte piochée ce tour pour la lancer à son coût de miracle.
   const miracle = view.players[me]?.miracleOffer;
   if (zone === "hand" && miracle && miracle.cardId === id && miracle.turn === view.turn.number) {
-    items.push({ label: `Révéler ${cardName(view, card)} (miracle ${miracleCost(cardData(view, card)) ?? ""})`, onClick: () => void act({ type: "revealMiracle", cardId: id }) }, { separator: true, label: "" });
+    const st = stateFromView(view);
+    const inst = st.cards[id];
+    items.push({ label: `Révéler ${cardName(view, card)} (miracle ${(inst ? miracleCostFor(st, inst) : null) ?? ""})`, onClick: () => void act({ type: "revealMiracle", cardId: id }) }, { separator: true, label: "" });
   }
 
   // Complot : action spéciale en rythme de rituel, la carte part en exil face visible.
@@ -680,7 +683,7 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
     items.push({ label: `Lancer ${name} avec retracer (défausser une carte de terrain)`, onClick: cast("discard", 0) });
   }
   const printedEscape = escapeCost(data, 0);
-  const escape = printedEscape ? null : escapeGranted(state, view.viewerId);
+  const escape = printedEscape ? null : escapeGranted(state, view.viewerId, data.faces?.[0]?.typeLine ?? data.typeLine);
   if (printedEscape) items.push({ label: `Lancer ${name} avec échappée (${printedEscape.mana} et ${printedEscape.n} autres cartes exilées)`, onClick: cast("escape", 0, printedEscape.n) });
   if (escape && !/\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) {
     items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${escape} autres cartes exilées)`, onClick: cast("escape", 0, escape) });
@@ -739,7 +742,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow", promise?: boolean) => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow", promise?: boolean, grantedAlt?: "free" | "life") => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
@@ -1011,6 +1014,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
             ...(evokeExile ? { evokeExile } : {}),
             ...(lifeOpponent ? { lifeOpponent } : {}),
             ...(topPayLife ? { topPayLife } : {}),
+            ...(grantedAlt ? { grantedAlt } : {}),
             ...(chosenType ? { chosenType } : {}),
             ...(protector ? { protector } : {}),
             ...(modes ? { modes } : {}),
@@ -1039,6 +1043,16 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
       // Force of Vigor : exiler une carte de la couleur demandée de sa main à la place du coût de mana.
       else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
+      // Omniscience, One with the Multiverse, Demon of Fate's Design : coût alternatif donné par un permanent.
+      if (view.settings.enforceRules && !topPayLife) {
+        const state = stateFromView(view);
+        const instance = state.cards[id];
+        for (const grant of instance ? grantedAltCosts(state, view.viewerId, instance, f.typeLine) : []) {
+          const by = cardName(view, grant.source as unknown as CardView);
+          if (grant.cost === "free") items.push({ label: `Lancer ${f.name} sans payer son coût de mana (${by})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, "free") });
+          else items.push({ label: `Lancer ${f.name} en payant des PV égaux à sa valeur de mana (${by})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, "life") });
+        }
+      }
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       const kicker = view.settings.enforceRules ? kickerInfo(data, f.face ?? 0) : null;
       const casualtyN = view.settings.enforceRules ? casualtyPower(data, f.face ?? 0) : null;
