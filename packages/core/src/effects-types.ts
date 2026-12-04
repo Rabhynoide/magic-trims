@@ -369,6 +369,10 @@ export type Effect = EffectBase & {
   ifMainPhase?: boolean;
   /** Vines of Vastwood : « If ~ was kicked, … » (le sort a été lancé avec son kicker). */
   ifKicked?: boolean;
+  /** Plusieurs kickers (702.33b) : « If ~ was kicked with its {2}{R} kicker, … » : ce coût-là a été payé. */
+  ifKickedWith?: string;
+  /** « if it was kicked twice » (Archangel of Wrath) : le kicker a été payé au moins autant de fois. */
+  ifKickedTimes?: number;
   /** « If you win the flip, … » / « If you lose the flip, … » (705) : selon le dernier tirage à pile ou face du sort. */
   ifFlip?: "win" | "lose";
   /** Table de dé (706.2) : « 1—9 | … » : seulement si le dernier jet est dans l'intervalle. */

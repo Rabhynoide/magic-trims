@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -771,7 +771,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, gift, bargain, casualty, payWith, splice, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -973,11 +973,19 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const tax = fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0;
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
-    const kicks = kickCount ?? (kicked ? 1 : 0);
-    const kickInfo = kicks > 0 ? kickerInfo(data, faceIndex) : null;
+    // Plusieurs kickers distincts (702.33b) : chacun se paie au plus une fois (`kickers` : leurs rangs dans l'ordre imprimé).
+    const printedKicker = kickerInfo(data, faceIndex);
+    const kickOptions = printedKicker?.options;
+    if (kickers?.length && !kickOptions) throw new ActionError("Cette carte n'a pas plusieurs kickers.");
+    if (kickOptions && (kicked || kickCount) && !kickers?.length) throw new ActionError("Choisis le ou les kickers à payer.");
+    const kickedWith = kickOptions && kickers?.length ? [...new Set(kickers)].sort((a, b) => a - b) : [];
+    if (kickedWith.some((i) => !Number.isInteger(i) || i < 0 || i >= kickOptions!.length)) throw new ActionError("Kicker inconnu.");
+    if (kickers && kickedWith.length !== kickers.length) throw new ActionError("Chaque kicker ne se paie qu'une seule fois (702.33b).");
+    const kicks = kickOptions ? kickedWith.length : (kickCount ?? (kicked ? 1 : 0));
+    const kickInfo = kicks > 0 ? printedKicker : null;
     if (kicks > 0 && !kickInfo) throw new ActionError("Cette carte n'a pas de kicker.");
     if (!Number.isInteger(kicks) || kicks < 0 || kicks > 100) throw new ActionError("Nombre de kicker invalide.");
-    if (kicks > 1 && !kickInfo?.multi) throw new ActionError("Ce kicker ne se paie qu'une seule fois (seul le multikicker se paie plusieurs fois).");
+    if (kicks > 1 && !kickInfo?.multi && !kickOptions) throw new ActionError("Ce kicker ne se paie qu'une seule fois (seul le multikicker se paie plusieurs fois).");
     const kickSacrifice = kickInfo?.sacrifice ? parsePermanentFilter(kickInfo.sacrifice) : null;
     const kickTap = kickInfo?.tap ? parsePermanentFilter(kickInfo.tap) : null;
     if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
@@ -1052,6 +1060,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     // Kicker : coût supplémentaire facultatif, payé en même temps que le coût du sort (601.2b, 601.2f).
     if (kickInfo?.mana) paidCost += kickInfo.mana.repeat(kicks);
+    for (const i of kickedWith) paidCost += kickOptions![i]!;
     for (const c of reductions.colored) paidCost = paidCost.replace(`{${c}}`, "");
     // Toxic Deluge : X PV payés en coût supplémentaire (on ne peut pas payer plus de PV qu'on n'en a).
     const lifeX = effects?.payLifeX ? xValue : 0;
@@ -1285,6 +1294,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (kicks > 0) {
       cast.kicked = true;
       cast.kickCount = kicks;
+      if (kickedWith.length) cast.kickedWith = kickedWith.map((i) => kickOptions![i]!);
     }
     if (gift !== undefined) {
       cast.giftTo = gift;
@@ -1332,7 +1342,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       x !== undefined ? `X = ${xValue}` : "",
       alternative ? (effects?.overload ? "surcharge" : effects?.awaken ? "éveil" : "coût alternatif") : "",
       evokeCost ? "évocation" : "",
-      kicks > 0 ? (kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
+      kicks > 0 ? (kickedWith.length ? `kicker ${kickedWith.map((i) => kickOptions![i]!).join(" et ")}` : kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
       fromCommand ? "depuis la zone de commandement" : "",
       permission ? `${permission.reason}${permission.free ? ", sans payer son coût" : permission.foretell ? ` pour ${permission.foretell}` : ""}` : "",
       tax > 0 ? `taxe de commandant {${tax}}` : "",
@@ -2103,6 +2113,8 @@ export function moveCardTo(
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
+  // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
+  const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
   if (moveJournal && from !== to) moveJournal.push({ cardId, from, to, typeLine: card.faceDown ? "" : currentTypeLine(g, card) });
   // Prototype (702.160c), raccord : hors de la pile et du champ de bataille, la carte retrouve ses caractéristiques normales.
@@ -2306,8 +2318,8 @@ export function moveCardTo(
     if (!card.faceDown && g.settings.enforceRules && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown && g.settings.enforceRules) {
-      for (const { counter, count, per, condition } of entersWithCounters(data, card.faceIndex)) {
-        if (condition === "kicked" && !(from === "stack" && card.kicked)) continue;
+      for (const { counter, count, per, condition, kickedWith, keywords, abilities, each } of entersWithCounters(data, card.faceIndex)) {
+        if (condition === "kicked" && !(from === "stack" && kickConditionHolds(card, { ifKicked: true, ...(kickedWith ? { ifKickedWith: kickedWith } : {}) }))) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
         if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
         if (condition === "castFromHand" && !(from === "stack" && card.castFromHand)) continue;
@@ -2324,7 +2336,10 @@ export function moveCardTo(
             continue;
           }
         }
-        let n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) : 0) : count;
+        let n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count;
+        // Volvers : « … and with flying / "Pay 3 life: Regenerate this creature." » : il arrive avec ces capacités (614.1c), tant qu'il reste là.
+        if (keywords?.length) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "keywords", keywords } });
+        for (const text of abilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text } });
         // 614.1c : le décompte est lu avant que le permanent n'arrive, il ne se compte donc pas lui-même.
         if (per) n *= countValue(g, per.kind === "permanents" ? { ...per, filter: { ...per.filter, others: true } } : per, card);
         if (n > 0) addCounters(g, card, counter, n);
@@ -2457,6 +2472,7 @@ export function moveCardTo(
       delete card.escaped;
       delete card.kicked;
       delete card.kickCount;
+      delete card.kickedWith;
       delete card.giftTo;
     }
   }
@@ -2471,6 +2487,7 @@ export function moveCardTo(
     delete card.escaped;
     delete card.kicked;
     delete card.kickCount;
+    delete card.kickedWith;
     delete card.giftTo;
     delete card.attackedTurn;
   }
@@ -2556,7 +2573,7 @@ export function moveCardTo(
       log(g, null, `${cardName(g, entered)} : joueurs choisis : ${picked.map((pid) => g.players[pid]!.name).join(", ")}.`);
     }
     if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${entered.chosenType} ».`);
-    emitEnters(g, entered, from === "stack");
+    emitEnters(g, entered, from === "stack", spellX);
   }
   const result = g.cards[id]!;
   if (from !== to) delete result.commanderDeclined;
@@ -2803,13 +2820,14 @@ function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "enter
   p.turnSeen = seen;
 }
 
-export function emitEnters(g: GameState, card: CardInstance, cast = false): void {
+export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number): void {
   emit(g, {
     type: "enters",
     cardId: card.instanceId,
     controllerId: card.controllerId,
     creature: !card.faceDown && isCreature(g, card),
     ...(cast ? { cast } : {}),
+    ...(x !== undefined ? { x } : {}),
     ...(!card.faceDown && /\bLand\b/.test(currentTypeLine(g, card)) ? { land: true } : {}),
   });
 }
@@ -3085,7 +3103,7 @@ function flushTriggers(g: GameState): boolean {
         if (trigger.ifHadCounters && (event.type !== "dies" || !Object.values(event.counters ?? {}).some((n) => n > 0))) return;
         if (trigger.ifNoCounters && (event.type !== "dies" || (event.counters?.[trigger.ifNoCounters] ?? 0) > 0)) return;
         if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
-        if (trigger.ifKicked && !g.cards[card.instanceId]?.kicked) return;
+        if (!kickConditionHolds(g.cards[card.instanceId], trigger)) return;
         if (trigger.ifCastAlt && g.cards[card.instanceId]?.castAlt !== trigger.ifCastAlt) return;
         if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
         // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
@@ -3212,6 +3230,8 @@ function flushTriggers(g: GameState): boolean {
       // « that player » d'une attaque : le joueur attaqué (The Spear of Bashenga).
       const attacked = ev.type === "attacks" ? g.combat?.attackers[ev.cardId] : undefined;
       if (attacked) instance.ability.eventPlayerId = attacked;
+      // 107.3m : la capacité d'arrivée du permanent lui-même reprend le X du sort (Verdeloth : « Kicker {X} … create X tokens »).
+      if (ev.type === "enters" && ev.x !== undefined && ev.cardId === p.source.instanceId && instance.xValue === undefined) instance.xValue = ev.x;
     } else if (ev.type === "attackDeclared") {
       // Exalted : « that creature » est l'unique attaquant.
       const only = Object.keys(ev.attackers);
@@ -4044,7 +4064,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       const cast = opponentsOf(g, caster.id).some((o) => (o.castHistory?.turn === g.turn.number ? o.castHistory.spells : []).some((r) => r.colors.some((c) => wanted.includes(c))));
       if (!cast) continue;
     }
-    if (effect.ifKicked && !source.kicked) continue;
+    if (!kickConditionHolds(source, effect)) continue;
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
     if (effect.ifVote) {
       const votes = c.state.votes ?? {};
@@ -5794,6 +5814,12 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
   if (spell.castWithCommander) copy.castWithCommander = true;
   // 707.10 : la copie reprend le cadeau promis (coût supplémentaire payé).
   if (spell.giftTo) copy.giftTo = spell.giftTo;
+  // 707.10 : la copie reprend aussi le kicker payé (702.33d), et lequel (702.33f).
+  if (spell.kicked) {
+    copy.kicked = true;
+    if (spell.kickCount !== undefined) copy.kickCount = spell.kickCount;
+    if (spell.kickedWith) copy.kickedWith = [...spell.kickedWith];
+  }
   if (spell.chapter !== undefined) copy.chapter = spell.chapter;
   g.stack.push(copy.instanceId);
   const specs = spell.targets && spell.targets.length > 0 ? spellEffectsOf(g, copy)?.targets : undefined;

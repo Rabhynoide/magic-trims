@@ -120,6 +120,8 @@ export type GameAction =
       kicked?: boolean;
       /** Multikicker (702.33c) : combien de fois payer le kicker (au moins 1) ; sinon `kicked` vaut une fois. */
       kickCount?: number;
+      /** Plusieurs kickers distincts (702.33b) : les rangs (0, 1…) des kickers payés, dans l'ordre imprimé. */
+      kickers?: number[];
       /** Cadeau (702.174a) : l'adversaire à qui le cadeau est promis (« Gift a card »). */
       gift?: PlayerId;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
