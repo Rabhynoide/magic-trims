@@ -1370,6 +1370,11 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const optionalPick = (e: { type: string }) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "putFromHand";
     if (parsed.unknown.length === 0 && parsed.modes?.list.every((m) => !/\bmay\b/i.test(m.label) || m.effects.some(optionalPick))) return { effects: parsed, optional: false };
   }
+  // Spirit-Sister's Call : le « may » porte sur le sacrifice (choix facultatif de `sacrificeSharedReturn`).
+  if (/^choose target .+? card in your graveyard\. You may sacrifice a permanent that shares a card type with the chosen card\. If you do, /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "sacrificeSharedReturn")) return { effects: parsed, optional: false };
+  }
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
   if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "")
     // The Mending of Dominaria : « Mill two cards, then you may return a creature card from your graveyard to your hand » (`returnChoose.optional`).

@@ -464,6 +464,8 @@ type EffectBase =
   | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean; learn?: boolean }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
+  /** Spirit-Sister's Call : « Choose target permanent card in your graveyard. You may sacrifice a permanent that shares a card type with the chosen card. If you do, return the chosen card … to the battlefield » (`exileIfLeaves` : « it gains "If this permanent would leave the battlefield, exile it instead…" »). */
+  | { type: "sacrificeSharedReturn"; target: number; exileIfLeaves: boolean }
   | { type: "handToTop"; count: number; drawFirst?: number }
   /** Sylvan Library : choisir des cartes de la main piochées ce tour (après avoir pioché `drawFirst` cartes). */
   | { type: "chooseDrawn"; count: number; drawFirst?: number }

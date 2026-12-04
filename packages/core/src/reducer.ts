@@ -5134,6 +5134,18 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       log(g, null, `${controller.name} choisit quoi sacrifier pour ${cardName(g, card)}.`);
       return true;
     }
+    // Spirit-Sister's Call : un permanent qui partage un type de carte avec la carte visée (facultatif).
+    if (effect.type === "sacrificeSharedReturn") {
+      const chosen = g.cards[card.targets?.[effect.target]?.id ?? ""];
+      const types = chosen?.zone === "graveyard" ? parseTypeLine(g.cardData[chosen.cardId]?.typeLine.split(" // ")[0] ?? "").types : [];
+      const options = types.length > 0 ? controller.zones.battlefield.filter((id) => characteristics(g, g.cards[id]!).types.some((t) => types.includes(t))) : [];
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux sacrifier un permanent qui partage un type de carte avec ${cardName(g, chosen!)} (il reviendra sur le champ de bataille)` };
+      return true;
+    }
     // Heart-Shaped Herb : la créature à sacrifier (facultatif).
     if (effect.type === "sacrificeReturn") {
       const options = controller.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!));

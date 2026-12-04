@@ -2055,6 +2055,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Spirit-Sister's Call : la carte visée revient si l'on sacrifie un permanent qui partage un type de carte avec elle.
+    if (
+      (m = /^choose target (.+? card) in your graveyard$/i.exec(s)) &&
+      parseGraveyardTarget(`target ${m[1]!} from your graveyard`) &&
+      /^you may sacrifice a permanent that shares a card type with the chosen card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      const then = /^if you do, return the chosen card from your graveyard to the battlefield( and it gains "if (?:this permanent|~|it) would leave the battlefield, exile it instead of putting it anywhere else\.?")?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 2] ?? "");
+      if (then) {
+        const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`)!;
+        result.effects.push({ type: "sacrificeSharedReturn", target: target({ label: graveyardLabel(filter), graveyard: filter }), exileIfLeaves: !!then[1] });
+        followUps.push(/^you may sacrifice a permanent that shares a card type with the chosen card$/i, /^if you do, return the chosen card from your graveyard to the battlefield.*$/i);
+        continue;
+      }
+    }
     // Unearth (702.84a), réanimation temporaire : « It gains haste. », « If it would leave the battlefield, exile it instead of putting it anywhere else. »
     const reanimated = prev && (prev.type === "returnSelfToBattlefield" || (prev.type === "fromGraveyard" && prev.to === "battlefield")) ? prev : null;
     if (reanimated && /^it gains haste$/i.test(s)) {

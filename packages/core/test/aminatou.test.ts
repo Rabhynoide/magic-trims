@@ -597,6 +597,27 @@ describe("Coûts et attaques", () => {
     g = act(g, "p2", { type: "tapForMana", cardId: b });
     expect(g.players.p2!.manaPool.C ?? 0).toBe(1);
   });
+
+  it("Spirit-Sister's Call : sacrifier un permanent du même type ramène la carte du cimetière, exilée si elle repart", () => {
+    let g = toMain(newTestGame(2));
+    let dead: string, fodder: string;
+    [g] = put(g, "p1", real("Spirit-Sister's Call"));
+    [g, fodder] = put(g, "p1", bear("Soldat"), 0);
+    [g, dead] = inHand(g, "p1", bear("Revenant"), 0);
+    g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard", force: true });
+    dead = g.players.p1!.zones.graveyard.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Revenant")!;
+    const deadCard = g.cards[dead]!.cardId;
+    g = act(g, "p1", { type: "nextStep", to: "end" });
+    g = settle(g, 60, () => [{ kind: "card", id: dead }]);
+    const choice = pending(g);
+    expect(choice.cardChoice!.options).toContain(fodder);
+    g = act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [fodder] });
+    g = settle(g);
+    const back = g.players.p1!.zones.battlefield.find((id) => g.cards[id]!.cardId === deadCard)!;
+    expect(back).toBeDefined();
+    expect(g.cards[back]!.exileIfLeavesBattlefield).toBe(true);
+    expect(g.players.p1!.zones.battlefield).not.toContain(fodder);
+  });
 });
 
 describe("deck Aminatou : support", () => {
@@ -606,7 +627,7 @@ describe("deck Aminatou : support", () => {
     "Hyena Umbra", "The Master of Keys", "Metamorphosis Fanatic", "Omniscience", "One with the Multiverse", "Demon of Fate's Design", "Aminatou's Augury",
     "Verge Rangers", "Aminatou, Veil Piercer", "Summon: Bahamut",
     "Athreos, Shroud-Veiled", "Enduring Curiosity", "Zur, Eternal Schemer", "Starfield of Nyx", "Archetype of Finality",
-    "Ancient Cellarspawn", "Soaring Lightbringer", "Storm of Saruman", "Extravagant Replication", "Imprisoned in the Moon",
+    "Ancient Cellarspawn", "Soaring Lightbringer", "Storm of Saruman", "Extravagant Replication", "Imprisoned in the Moon", "Spirit-Sister's Call",
   ];
   it("les cartes traitées sont « full »", () => {
     for (const name of gerees) expect(cardSupport(real(name)), name).toMatchObject({ level: "full", unknown: [] });
