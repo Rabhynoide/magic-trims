@@ -13,7 +13,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 - **Créer une issue depuis le prompt d'un deck** : un bouton 🐙 à côté du bouton 📋 (decks et préconstruits) ouvre dans ton navigateur la page « nouvelle issue » du dépôt, titre et prompt moteur déjà remplis ; tu n'as qu'à valider avec ton compte GitHub (aucun jeton dans l'appli). Si le prompt est trop long pour l'adresse, il est copié et tu le colles. (PR 332)
 
 ### Documentation
-- **Compétences Claude Code** : les procédures de travail (ajouter un motif au moteur, mesurer sur toutes les cartes, traiter un prompt moteur, préparer ou relire une PR) deviennent des compétences dans `.claude/skills/`, chargées seulement quand il le faut ; `CLAUDE.md` raccourcit d'environ 20 %. Nouvelle commande `node scripts/photo-moteur/mesure.mjs` : mesure avant / après en une fois, sans `git stash`. Aucun changement de jeu.
+- **Compétences Claude Code** : les procédures de travail (ajouter un motif au moteur, mesurer sur toutes les cartes, traiter un prompt moteur, préparer ou relire une PR) deviennent des compétences dans `.claude/skills/`, chargées seulement quand il le faut ; `CLAUDE.md` raccourcit d'environ 20 %. Nouvelle commande `node scripts/photo-moteur/mesure.mjs` : mesure avant / après en une fois, sans `git stash`. Aucun changement de jeu. (PR 340)
 - **Choix du modèle** : gains estimés des chantiers Opus et règle « proposer Sonnet ou Opus, effort moyen, avant chaque fil » consignés dans `docs/connaissances/`. (PR 331)
 - **Reprise** : état au 2 décembre, file de travail suivante et conseils déjà donnés consignés dans `docs/connaissances/` pour qu'un autre Claude puisse continuer sans contexte. Aucun changement de moteur. (PR 330)
 
