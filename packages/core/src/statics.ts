@@ -10,12 +10,13 @@ import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf,
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { applyDamageOp, damageOpLabel, parseDamageModify, type DamageModify } from "./damage-modify.js";
+import { parseDamageRedirect, type DamageRedirectSpec } from "./damage-redirect.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
-import type { CardData, CardInstance, DamagePrevention, GameState, PlayerId } from "./types.js";
+import type { CardData, CardInstance, DamagePrevention, DamageRedirect, GameState, PlayerId } from "./types.js";
 
 /**
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
@@ -384,6 +385,11 @@ export type StaticAbility =
    * opération (`damage-modify.ts`). `when` : Anthem of Rakdos (« As long as you have no cards in hand »), Far Fortune (« as long as your speed is 4 »).
    */
   | { kind: "damageModify"; mod: DamageModify; when?: StaticCondition }
+  /**
+   * 614.9 redirection (Pariah, Empyrial Archangel, Palisade Giant, Treacherous Link, Weathered Bodyguards…) : `damage-redirect.ts`,
+   * appliquée par `routeDamage` (`reducer.ts`) via `activeDamageRedirects`. `when` : « As long as this creature is untapped ».
+   */
+  | { kind: "damageRedirect"; spec: DamageRedirectSpec; when?: StaticCondition }
   /** « When there are nine or more incarnation counters on ~, exile it. » */
   | { kind: "exileAtCounters"; counter: string; count: number }
   | { kind: "playerShroud" }
@@ -1377,6 +1383,13 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const dm = parseDamageModify(body);
     const when = condText ? parseStaticCondition(condText) : undefined;
     if (dm && !dm.turn && when !== null) return { kind: "damageModify", mod: dm.mod, ...(when ? { when } : {}) };
+  }
+  {
+    const cond = /^as long as ([^,]+), (all .+ instead)$/i.exec(l);
+    const body = cond ? cond[2]! : l;
+    const rd = /^all .+ instead$/i.test(body) ? parseDamageRedirect(body, { filter: parsePermanentFilter, target: null }) : null;
+    const when = cond ? parseStaticCondition(cond[1]!.replace(/^(?:~|this creature) is /i, "it is ")) : undefined;
+    if (rd && !rd.turn && when !== null) return { kind: "damageRedirect", spec: rd.spec, ...(when ? { when } : {}) };
   }
   if ((m = /^when there are (\w+) or more (\w+) counters on ~, exile it$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
@@ -3079,6 +3092,69 @@ function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSour
       if (p.byCreatures.filter && !matchesPermanent(g, perm, p.byCreatures.filter, p.controllerId)) return false;
     }
   }
+  return true;
+}
+
+/**
+ * 614.9 : les redirections des capacités statiques du champ de bataille, recalculées à chaque blessure (`key` : identité stable pour 614.5).
+ * Une redirection vers ou depuis le permanent attaché disparaît si la source n'est attachée à rien.
+ */
+export function activeDamageRedirects(g: GameState): DamageRedirect[] {
+  const out: DamageRedirect[] = [];
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]?.zones.battlefield ?? []) {
+      const c = g.cards[id];
+      if (!c || c.faceDown) continue;
+      staticsOf(g, c).forEach((st, i) => {
+        if (st.kind !== "damageRedirect" || (st.when && !staticConditionHolds(g, st.when, c))) return;
+        const { to, by, dest, combat } = st.spec;
+        const attached = c.attachedTo && g.cards[c.attachedTo]?.zone === "battlefield" ? c.attachedTo : undefined;
+        if ((to?.attached || dest.attached) && !attached) return;
+        const toCardIds = [...(to?.self ? [c.instanceId] : []), ...(to?.attached ? [attached!] : [])];
+        out.push({
+          key: `static:${c.instanceId}:${i}`,
+          sourceName: g.cardData[c.cardId]?.name ?? c.cardId,
+          controllerId: c.controllerId,
+          ...(combat ? { combat: true } : {}),
+          ...(to?.you ? { toPlayers: [c.controllerId] } : {}),
+          ...(to?.opponents ? { toOpponentsOf: c.controllerId } : {}),
+          ...(toCardIds.length ? { toCardIds } : {}),
+          ...(to?.permanents ? { permanentsOf: c.controllerId } : {}),
+          ...(to?.creatures ? { creaturesOf: c.controllerId } : {}),
+          ...(by?.self ? { byCardIds: [c.instanceId] } : {}),
+          ...(by?.filter ? { byFilter: by.filter } : {}),
+          ...(by?.spellTypes ? { bySpellTypes: by.spellTypes } : {}),
+          dest: dest.self ? { card: c.instanceId } : dest.attached ? { card: attached! } : dest.you ? { player: c.controllerId } : dest.sourceController ? { sourceController: true } : dest.victimController ? { victimController: true } : { source: true },
+        });
+      });
+    }
+  }
+  return out;
+}
+
+/** 614.9 : la redirection s'applique-t-elle à ces blessures (destinataire, source, combat, bouclier pas épuisé) ? */
+export function redirectApplies(g: GameState, r: DamageRedirect, source: DamageSource, victim: { player?: PlayerId; card?: CardInstance }): boolean {
+  if (r.remaining !== undefined && r.remaining <= 0) return false;
+  if (r.once && r.used) return false;
+  if (r.combat && !source.combat) return false;
+  if (r.toPlayers || r.toOpponentsOf !== undefined || r.toCardIds || r.permanentsOf !== undefined || r.creaturesOf !== undefined) {
+    let ok = false;
+    const p = victim.player;
+    if (p !== undefined) ok = !!r.toPlayers?.includes(p) || (r.toOpponentsOf !== undefined && p !== r.toOpponentsOf && !areTeammates(g, p, r.toOpponentsOf));
+    const vc = victim.card;
+    if (vc) {
+      ok =
+        vc.zone === "battlefield" &&
+        (!!r.toCardIds?.includes(vc.instanceId) || (r.permanentsOf !== undefined && vc.controllerId === r.permanentsOf) || (r.creaturesOf !== undefined && vc.controllerId === r.creaturesOf && isCreature(g, vc)));
+    }
+    if (!ok) return false;
+  }
+  const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+  const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+  if (r.byChosen && (!perm || !r.byChosen.ids.includes(perm.instanceId) || !chosenSourceMatches(g, perm, r.byChosen))) return false;
+  if (r.byCardIds && (!perm || !r.byCardIds.includes(perm.instanceId))) return false;
+  if (r.byFilter && (!perm || source.spell || perm.zone !== "battlefield" || !matchesPermanent(g, perm, r.byFilter, r.controllerId))) return false;
+  if (r.bySpellTypes && (!source.spell || !c || c.ability || !r.bySpellTypes.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, c))))) return false;
   return true;
 }
 

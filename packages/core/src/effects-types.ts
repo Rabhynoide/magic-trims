@@ -1,3 +1,4 @@
+import type { DamageRedirectSpec } from "./damage-redirect.js";
 /** Types des effets : cibles, filtres, quantités, `Effect` et `SpellEffects`. */
 import type { CountSpec, GraveyardReplace, SpellClass } from "./statics.js";
 import { amount } from "./effects-filters.js";
@@ -968,6 +969,8 @@ type EffectBase =
   | { type: "grantTrigger"; target: number; text: string }
   /** Heroic Sacrifice : « Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead » (`target` : la créature choisie). */
   | { type: "redirectDamageTo"; target: number }
+  /** 614.9 : redirection jusqu'à la fin du tour (en-Kor, Kor Chant, Beacon of Destiny, Harm's Way…) : `damage-redirect.ts`, appliquée par `routeDamage`. */
+  | { type: "redirectDamage"; spec: DamageRedirectSpec }
   /** Heroic Sacrifice : « put its counters on up to one target creature you control » (les marqueurs que portait la créature morte, dernière information connue). */
   | { type: "counterEventTo"; target: number }
   /** Improvisation Capstone : « Exile cards from the top of your library until you exile cards with total mana value 4 or greater. » */

@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, plotCost, miracleCost, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
@@ -3625,27 +3625,48 @@ export function requiredBlocks(g: GameState, playerId: PlayerId): { blocks: { ca
 export const PROLIFERATE_PLAYER = "joueur:";
 
 /**
- * Heroic Sacrifice (614.1) : les blessures destinées au joueur ou à une de ses créatures vont à la créature choisie, tant qu'elle est sur le champ de bataille
- * (la créature choisie elle-même n'est pas concernée). Renvoie la nouvelle cible, ou `undefined` si rien ne change.
+ * 614.9 : les redirections (Heroic Sacrifice, en-Kor, Pariah, Kor Chant…) envoient tout ou partie des blessures vers un autre destinataire.
+ * Chaque redirection s'applique au plus une fois par événement (614.5) ; la nouvelle destination peut à son tour être redirigée.
+ * Une redirection vers ou depuis un permanent qui n'est plus sur le champ de bataille, ou plus une créature, un planeswalker ou une bataille,
+ * ou vers un joueur qui a quitté la partie, ne fait rien. Renvoie les morceaux (destinataire, quantité).
  */
-function redirectedCard(g: GameState, victim: { player?: PlayerId; card?: CardInstanceId }): CardInstanceId | undefined {
-  for (const r of g.damageRedirects ?? []) {
-    const to = g.cards[r.toCardId];
-    if (!to || to.zone !== "battlefield" || victim.card === r.toCardId) continue;
-    const c = victim.card ? g.cards[victim.card] : undefined;
-    const yours = victim.player === r.controllerId || (!!c && c.zone === "battlefield" && c.controllerId === r.controllerId && isCreature(g, c));
-    if (yours) return r.toCardId;
+function routeDamage(g: GameState, sourceName: string, from: DamageSource, t: Target, amount: number, used: ReadonlySet<string> = new Set()): { t: Target; amount: number }[] {
+  if (amount <= 0) return [];
+  const victim = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
+  const list = [...(g.damageRedirects ?? []).map((r, i) => ({ r, key: `turn:${i}` })), ...activeDamageRedirects(g).map((r) => ({ r, key: r.key! }))];
+  const damageable = (c: CardInstance | undefined): boolean => !!c && c.zone === "battlefield" && (isCreature(g, c) || !!c.hasLoyalty || !!c.hasDefense);
+  for (const { r, key } of list) {
+    if (used.has(key) || !redirectApplies(g, r, from, victim)) continue;
+    if (victim.card && !damageable(victim.card)) continue;
+    let dest: Target | undefined;
+    if (r.dest.card) dest = { kind: "card", id: r.dest.card };
+    else if (r.dest.player) dest = { kind: "player", id: r.dest.player };
+    else if (r.dest.sourceController) dest = { kind: "player", id: from.controllerId };
+    else if (r.dest.victimController && victim.card) dest = { kind: "player", id: victim.card.controllerId };
+    else if (r.dest.source) {
+      const c = from.creature ?? (from.sourceId ? g.cards[from.sourceId] : undefined);
+      const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+      if (perm) dest = { kind: "card", id: perm.instanceId };
+    }
+    if (!dest || (dest.kind === t.kind && dest.id === t.id)) continue;
+    if (dest.kind === "card" ? !damageable(g.cards[dest.id]) : !g.players[dest.id] || g.players[dest.id]!.hasConceded) continue;
+    const n = r.remaining !== undefined ? Math.min(r.remaining, amount) : amount;
+    if (r.remaining !== undefined) r.remaining -= n;
+    if (r.once) r.used = true;
+    log(g, null, `${r.sourceName} : ${n < amount ? `${plural(n, "blessure")} de ${sourceName}` : `les blessures de ${sourceName}`} ${n > 1 || n === amount ? "sont infligées" : "est infligée"} à ${targetName(g, dest)} à la place.`);
+    const next = new Set(used).add(key);
+    return [...routeDamage(g, sourceName, from, dest, n, next), ...routeDamage(g, sourceName, from, t, amount - n, next)];
   }
-  return undefined;
+  return [{ t, amount }];
 }
 
 export function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
   if (raw <= 0) return 0;
-  const redirect = redirectedCard(g, t.kind === "player" ? { player: t.id } : { card: t.id });
-  if (redirect) {
-    log(g, null, `Les blessures de ${sourceName} sont infligées à ${cardName(g, g.cards[redirect]!)} à la place.`);
-    t = { kind: "card", id: redirect };
-  }
+  return routeDamage(g, sourceName, from, t, raw).reduce((n, piece) => n + dealRoutedDamage(g, sourceName, piece.t, piece.amount, from), 0);
+}
+
+function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
+  if (raw <= 0) return 0;
   const target = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
   const amount = modifyDamage(g, from, target, raw);
   if (amount <= 0) {
@@ -4200,8 +4221,9 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       continue;
     }
     // 609.7a : « a [red] source of your choice » : la source est choisie à la résolution, parmi les permanents et les sorts sur la pile qui ont les propriétés demandées.
-    if (effect.type === "preventDamage" && effect.by?.chosen && !card.choices?.[index]) {
-      const spec = effect.by.chosen;
+    const chosenBy = effect.type === "preventDamage" ? effect.by?.chosen : effect.type === "redirectDamage" ? effect.spec.by?.chosen : undefined;
+    if (chosenBy && !card.choices?.[index]) {
+      const spec = chosenBy;
       const options = [...g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield), ...g.stack.filter((id) => g.cards[id] && !g.cards[id]!.ability)].filter((id) => chosenSourceMatches(g, g.cards[id]!, spec));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
@@ -4210,7 +4232,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const COLOR_FR: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
       const TYPE_FR: Record<string, string> = { Artifact: "d'artefact", Land: "de terrain", Creature: "créature" };
       const props = [...(spec.colors ?? []).map((c) => COLOR_FR[c] ?? c), ...(spec.types ?? []).map((t) => TYPE_FR[t] ?? t)].join(" ou ");
-      card.cardChoice = { index, options, min: 1, max: 1, damageSource: true, label: `Choisis une source${props ? ` ${props}` : ""} : ses blessures seront prévenues (${effect.once ? "la prochaine fois" : "ce tour"})` };
+      card.cardChoice = { index, options, min: 1, max: 1, damageSource: true, label: `Choisis une source${props ? ` ${props}` : ""} : ses blessures seront ${effect.type === "redirectDamage" ? "redirigées" : "prévenues"} (${(effect.type === "redirectDamage" ? effect.spec.once : (effect as { once?: boolean }).once) ? "la prochaine fois" : "ce tour"})` };
       return true;
     }
     // Chrome Mox : la carte de la main à exiler (empreinte), choisie à la résolution.
@@ -7315,22 +7337,26 @@ function runDamagePass(g: GameState, pass: "first" | "regular", total: number): 
   }
 }
 
-function applyCombatHit(
-  g: GameState,
-  hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number },
-): void {
+function combatDamageSource(g: GameState, source: CardInstance): DamageSource {
+  return { controllerId: source.controllerId, spell: false, creature: source, combat: true, colors: colorsOf(g, source) };
+}
+
+function applyCombatHit(g: GameState, hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }): void {
+  const source = g.cards[hit.source]!;
+  const to: Target = hit.card ? { kind: "card", id: hit.card } : { kind: "player", id: hit.player! };
+  for (const piece of routeDamage(g, cardName(g, source), combatDamageSource(g, source), to, hit.amount)) {
+    applyRoutedCombatHit(g, { source: hit.source, ...(piece.t.kind === "card" ? { card: piece.t.id } : { player: piece.t.id }), amount: piece.amount });
+  }
+}
+
+function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }): void {
   const source = g.cards[hit.source]!;
   const sourceName = cardName(g, source);
   const infect = hasKeyword(g, source, "Infect");
-  const redirect = redirectedCard(g, hit);
-  if (redirect) {
-    log(g, null, `Les blessures de ${sourceName} sont infligées à ${cardName(g, g.cards[redirect]!)} à la place.`);
-    hit = { source: hit.source, card: redirect, amount: hit.amount };
-  }
   // Prévention et blessures doublées (Statecraft, Glacial Chasm, Goldnight Castigator…).
   const modified = modifyDamage(
     g,
-    { controllerId: source.controllerId, spell: false, creature: source, combat: true, colors: colorsOf(g, source) },
+    combatDamageSource(g, source),
     hit.card ? { card: g.cards[hit.card] } : { player: hit.player },
     hit.amount,
   );
