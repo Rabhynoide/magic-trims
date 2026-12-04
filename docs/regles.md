@@ -105,7 +105,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 704.5s saga au dernier chapitre | R | | |
 | 704.5d jeton hors du champ de bataille | R | supprimé à la sortie (`moveCardTo`) | |
 | 704.5v / 704.5w batailles (défense 0, protecteur illégal), 310 | R | `checkStateBasedActions` (l. « Bataille sans marqueur de défense »), `castSpell` (choix du protecteur) | | |
-| 800.4 joueur qui quitte la partie | P | `leaveGame` : cartes exilées, permanents rendus ; les capacités retardées (`delayedTriggers`) de ce joueur sont retirées ; objets de pile et autres effets du joueur non retirés | |
+| 800.4 joueur qui quitte la partie | P | `leaveGame` (800.4a : cartes possédées exilées ; effets de contrôle donnés au joueur retirés puis `syncControl` ; capacités et copies qu'il contrôle sur la pile retirées ; sorts d'autres propriétaires et permanents encore sous son contrôle exilés ; capacités retardées retirées), `syncControl` (800.4c : contrôleur par défaut parti à la fin d'un effet de contrôle, exil), `startTurn` (800.4m : effets « jusqu'au prochain tour » d'un joueur parti finis quand son tour aurait commencé, `endEffectsUntilTurnOf`), `applyAction` (choix en attente du joueur parti abandonnés), `flushTriggers` (800.4d) | 800.4g : un choix demandé au joueur parti par l'objet d'un autre (`cardChoice.playerId`) n'est pas confié à un autre joueur ; 800.4b (jeton créé ou objet mis sur le champ de bataille sous le contrôle d'un joueur parti) non vérifié ; 800.4i « last turn » d'un joueur parti non lu ; PR 357 | #231 |
 | 104.3 défaites simultanées = match nul | R | `checkStateBasedActions` | |
 
 ## Combat (506 à 511)
