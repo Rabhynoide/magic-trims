@@ -55,7 +55,9 @@ const SUPERTYPES = new Set(["Basic", "Legendary", "Snow", "World", "Ongoing", "E
 export function parseTypeLine(typeLine: string): { supertypes: string[]; types: string[]; subtypes: string[] } {
   const [left = "", right = ""] = typeLine.split("—");
   const words = left.split(/\s+/).filter(Boolean);
-  return { supertypes: words.filter((w) => SUPERTYPES.has(w)), types: words.filter((w) => !SUPERTYPES.has(w)), subtypes: right.split(/\s+/).filter(Boolean) };
+  // « Time Lord » est un seul type de créature, en deux mots (205.3m).
+  const subtypes = right.split(/\s+/).filter(Boolean).reduce<string[]>((acc, w) => (w === "Lord" && acc.at(-1) === "Time" ? [...acc.slice(0, -1), "Time Lord"] : [...acc, w]), []);
+  return { supertypes: words.filter((w) => SUPERTYPES.has(w)), types: words.filter((w) => !SUPERTYPES.has(w)), subtypes };
 }
 
 /** La ligne de type d'un état (205.1). */

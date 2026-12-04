@@ -44,6 +44,8 @@ export interface TargetSpec {
   another?: boolean;
   /** Power Pack : « target instant or sorcery card from your graveyard chosen at random » : la cible est tirée au hasard, sans choix du joueur. */
   random?: boolean;
+  /** Clockspinning : « target permanent or suspended card » : une carte suspendue en exil peut aussi être ciblée (702.62b). */
+  suspended?: boolean;
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
   perOpponent?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
@@ -904,12 +906,29 @@ type EffectBase =
    * Artificer Class : « reveal cards from the top of your library until you reveal an artifact card. Put that card into your hand
    * and the rest on the bottom of your library in a random order. » (`not` : « a nonland card »).
    */
-  | { type: "revealUntil"; types: string[]; not?: boolean; to: "hand" | "battlefield" }
+  | {
+      type: "revealUntil";
+      types: string[];
+      not?: boolean;
+      to: "hand" | "battlefield" | "exile";
+      /** « a nonland card with mana value 3 or greater » (Sibylline Soothsayer). */
+      minMv?: number;
+      /** « Exile cards from the top of your library until … » : les autres cartes exilées y restent (The Tenth Doctor). */
+      restExile?: boolean;
+      /** « Put three time counters on it » / « Exile that card with three time counters on it ». */
+      timeCounters?: number;
+      /** « If it doesn't have suspend, it gains suspend. » */
+      gainSuspend?: boolean;
+      /** The Day of the Doctor : « You may play that card for as long as this Saga remains on the battlefield. » */
+      playWhileSource?: boolean;
+    }
   /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
   | { type: "attachAllEquipment"; target: number }
   /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
   | { type: "classLevel"; level: number }
-  | { type: "becomeCopy"; target: number; except?: CopyExcept }
+  /** Nanogene Conversion : « Each other creature becomes a copy of that creature until end of turn, except it isn't legendary. » */
+  | { type: "othersBecomeCopy"; target: number; except?: CopyExcept }
+  | { type: "becomeCopy"; target: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean }
   /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
   | { type: "switchPT"; target: number }
   /**
@@ -1135,12 +1154,41 @@ type EffectBase =
    * puis chacun reçoit un marqueur de plus de chaque type déjà présent (Bloom Hulk, Contagion Clasp).
    */
   | { type: "proliferate" }
+  /**
+   * Voyage dans le temps (701.56a) : pour chaque permanent que l'on contrôle avec un marqueur de temps et chaque carte suspendue que l'on possède,
+   * en mettre ou en retirer un, au choix (Time Beetle, All of History, All at Once). Une action par effet (« three times » : trois effets).
+   */
+  | { type: "timeTravel" }
+  /** Rory Williams : « exile it with three time counters on it. It gains suspend. » (le sort lancé, encore sur la pile). */
+  | { type: "exileEventSpell"; timeCounters: number; gainSuspend?: boolean }
+  /** Clockspinning : « Choose a counter on target permanent or suspended card. Remove that counter … or put another of those counters on it. » */
+  | { type: "counterTweak"; target: number }
+  /** Amy Pond : « choose a suspended card you own and remove that many time counters from it ». */
+  | { type: "removeTimeSuspended"; amount: Amount }
+  /** « Exile ~ » dans la capacité d'un permanent : la source est exilée si elle est encore sur le champ de bataille. */
+  | { type: "exileSelfPermanent" }
+  /**
+   * The Day of the Doctor IV : « Choose up to three Doctors. You may exile all other creatures. If you do, this Saga deals 13 damage to you. »
+   * Choix des créatures gardées (`subtype`, `max`), puis oui / non ; `damage` : blessures infligées au contrôleur si l'exil a lieu.
+   */
+  | { type: "chooseKeepExileOthers"; subtype: string; max: number; damage: number }
+  /**
+   * Cartes exilées par l'effet précédent (`exiledThisWay`) : des marqueurs de temps (`count` ou leur valeur de mana), et la suspension
+   * (Ecstatic Beauty : « Put four time counters on each of those cards that has suspend » ; The Parting of the Ways : « For each nonland card
+   * exiled this way, put a number of time counters on that card equal to its mana value. If it doesn't have suspend, it gains suspend. »).
+   */
+  | { type: "timeCountersExiled"; count: number | "mv"; onlySuspend?: boolean; nonland?: boolean; gainSuspend?: boolean }
+  /**
+   * The Wedding of River Song, The Eleventh Doctor : « you may exile a [nonland] card from your hand with a number of time counters on it
+   * equal to its mana value » ; `who` : « Then target opponent does the same » ; `gainSuspend` : « Cards exiled this way that don't have suspend gain suspend ».
+   */
+  | { type: "exileFromHandTime"; nonland?: boolean; who: "you" | { target: number }; gainSuspend?: boolean }
   /** Pistus Strike, Fynn : « Its controller gets a poison counter », « that player gets two poison counters ». */
   | { type: "poison"; who: Who; count: number }
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
   | { type: "monarchIfDies"; target: number; ifCommander: boolean }
   /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
-  | { type: "exileTargets"; first: number; draw: boolean }
+  | { type: "exileTargets"; first: number; draw: boolean; /** The Parting of the Ways : « destroy up to one target … » par adversaire. */ destroy?: boolean; /** Grasp of Fate : « … until ~ leaves the battlefield » (610.3). */ untilLeaves?: boolean }
   /** Kimoyo Beads : « Exile ~, then return it to the battlefield under its owner's control. » */
   | { type: "blinkSelf" }
   /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */
@@ -1335,4 +1383,12 @@ export interface CopyExcept {
   noManaCost?: boolean;
   /** Mercurial Pretender : « except it has "{2}{U}{U}: Return this creature to its owner's hand." » : capacités en plus, lignes du texte Oracle. */
   abilities?: string[];
+  /** The Eleventh Hour : « except it's a legendary Alien named Prisoner Zero » : légendaire, sous-types remplacés, nouveau nom. */
+  legendary?: boolean;
+  setSubtypes?: string[];
+  name?: string;
+  /** Flesh Duplicate : « except it has vanishing 3 if that creature doesn't have vanishing ». */
+  vanishingIfNone?: number;
+  /** Thespian's Stage : « except it has this ability » (le texte est ajouté à `abilities` par la lecture de la capacité). */
+  thisAbility?: boolean;
 }

@@ -3,8 +3,8 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
-import { cantBeCountered, countersForbiddenOn, playersCantGetCounters } from "../statics.js";
+import { PROLIFERATE_PLAYER, addCounters, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -97,6 +97,76 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "poison": {
       for (const p of whoOf(effect.who)) givePoison(g, p.id, effect.count);
+      break;
+    }
+    case "counterTweak": {
+      const t = card(effect.target);
+      const picked = (source.choices?.[effects.indexOf(effect)] ?? [])[0];
+      if (!t || !picked || (t.zone !== "battlefield" && t.zone !== "exile")) break;
+      const kinds = Object.keys(t.counters).filter((k) => (t.counters[k] ?? 0) > 0);
+      const at = counterTweakOptions(kinds).indexOf(picked);
+      if (at < 0) break;
+      const kind = kinds[Math.floor(at / 2)]!;
+      if (at % 2 === 0) {
+        removeCounters(g, t, kind, 1);
+        log(g, null, `${cardName(g, t)} perd un marqueur ${counterLabel(kind)}.`);
+      } else if (addCounters(g, t, kind, 1) > 0) log(g, null, `${cardName(g, t)} reçoit un marqueur ${counterLabel(kind)} de plus.`);
+      break;
+    }
+    case "removeTimeSuspended": {
+      const picked = (source.choices?.[effects.indexOf(effect)] ?? [])[0];
+      const t = picked ? g.cards[picked] : undefined;
+      if (!t || !isSuspended(g, t)) break;
+      const n = removeCounters(g, t, "time", amountOf(effect.amount));
+      log(g, null, `${cardName(g, t)} perd ${plural(n, "marqueur de temps", "marqueurs de temps")}.`);
+      break;
+    }
+    case "timeCountersExiled": {
+      // Ecstatic Beauty, The Parting of the Ways : les cartes exilées par l'effet précédent.
+      const names: string[] = [];
+      for (const id of state.exiledThisWay) {
+        const ex = g.cards[id];
+        if (!ex || ex.zone !== "exile") continue;
+        const data = g.cardData[ex.cardId];
+        if (effect.nonland && /\bLand\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) continue;
+        if (effect.onlySuspend && !hasSuspend(g, ex)) continue;
+        const n = effect.count === "mv" ? (data?.manaValue ?? 0) : effect.count;
+        addCounters(g, ex, "time", n);
+        if (effect.gainSuspend && !hasSuspend(g, ex)) ex.gainsSuspend = true;
+        names.push(`${cardName(g, ex)} (${n})`);
+      }
+      if (names.length > 0) log(g, null, `Marqueurs de temps : ${names.join(", ")}${effect.gainSuspend ? " ; les cartes sans suspension la gagnent" : ""}.`);
+      break;
+    }
+    case "exileFromHandTime": {
+      // La carte choisie part en exil avec autant de marqueurs de temps que sa valeur de mana (et gagne la suspension si demandé).
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? [])[0];
+      const c0 = chosen ? g.cards[chosen] : undefined;
+      if (!c0 || c0.zone !== "hand") break;
+      const n = g.cardData[c0.cardId]?.manaValue ?? 0;
+      const ex = moveCardTo(g, c0.instanceId, "exile", "top");
+      addCounters(g, ex, "time", n);
+      if (effect.gainSuspend && !hasSuspend(g, ex)) ex.gainsSuspend = true;
+      log(g, null, `${g.players[ex.ownerId]!.name} exile ${cardName(g, ex)} de sa main avec ${plural(n, "marqueur de temps", "marqueurs de temps")}${ex.gainsSuspend ? " (elle gagne la suspension)" : ""}.`);
+      break;
+    }
+    case "timeTravel": {
+      // 701.56a : un marqueur de temps de plus ou de moins sur chaque objet choisi (qui doit encore en avoir un).
+      const index = effects.indexOf(effect);
+      const eligible = new Set(timeTravelObjects(g, caster.id));
+      const added: string[] = [];
+      const removed: string[] = [];
+      for (const id of source.choices?.[index] ?? []) {
+        const c = g.cards[id];
+        if (!c || !eligible.has(id)) continue;
+        if (addCounters(g, c, "time", 1) > 0) added.push(cardName(g, c));
+      }
+      for (const id of source.choices?.[timeTravelRemoveKey(index)] ?? []) {
+        const c = g.cards[id];
+        if (!c || !eligible.has(id) || (source.choices?.[index] ?? []).includes(id)) continue;
+        if (removeCounters(g, c, "time", 1) > 0) removed.push(cardName(g, c));
+      }
+      log(g, null, `${caster.name} voyage dans le temps${added.length ? ` : un marqueur de temps de plus sur ${added.join(", ")}` : ""}${removed.length ? `${added.length ? ", " : " : "}un de moins sur ${removed.join(", ")}` : ""}${added.length + removed.length === 0 ? " (rien ne change)" : ""}.`);
       break;
     }
     case "proliferate": {

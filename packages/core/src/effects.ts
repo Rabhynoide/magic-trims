@@ -730,7 +730,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
     if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
       const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
-      result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] } });
+      // Regenerations Restored : « Then if ~ has no time counters on it, exile it. When you do, … » : la capacité réflexe suit la même condition.
+      const before = result.effects.at(-1);
+      result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ...(before?.type === "exileSelfPermanent" ? { afterCost: true } : {}) });
       result.unknown.push(...body.unknown);
       continue;
     }
@@ -768,10 +770,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
-    if ((m = /^if there are no (\w+) counters on ~, (.+)$/i.exec(s))) {
-      pendingNoCounters = { from: result.effects.length, kind: counterKind(m[1]!) };
-      // Hickory Woodlot : « If there are no depletion counters on this land, sacrifice it. » : « it » est la source.
-      s = /^sacrifice it$/i.test(m[2]!) ? "Sacrifice ~" : m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    if ((m = /^(?:then )?if (?:there are no (\w+) counters on ~|~ has no (\w+) counters on it), (.+)$/i.exec(s))) {
+      pendingNoCounters = { from: result.effects.length, kind: counterKind((m[1] ?? m[2])!) };
+      // Hickory Woodlot : « If there are no depletion counters on this land, sacrifice it. » : « it » est la source (Regenerations Restored : « exile it »).
+      s = /^sacrifice it$/i.test(m[3]!) ? "Sacrifice ~" : /^exile it$/i.test(m[3]!) ? "Exile ~" : m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
     }
     // Fabled Passage : « Then if you control four or more lands, untap that land. » (la terre qui vient d'arriver).
     if ((m = /^(?:then )?if you control (\w+) or more lands,? untap that land$/i.exec(s))) {
@@ -1008,6 +1010,31 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // The Day of the Doctor IV : « Choose up to three Doctors. You may exile all other creatures. If you do, this Saga deals 13 damage to you. »
+    if (
+      (m = /^choose up to (one|two|three|four|five) ([A-Z][a-z]+)s$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) &&
+      /^you may exile all other creatures\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+      /^if you do, (?:~|this saga) deals (\d+) damage to you\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+    ) {
+      const dmg = parseInt(/(\d+) damage/.exec(sentences[sentences.indexOf(sentence) + 2]!)![1]!, 10);
+      result.effects.push({ type: "chooseKeepExileOthers", subtype: m[2]!, max: NUMBER_WORDS[m[1]!]!, damage: dmg });
+      followUps.push(/^you may exile all other creatures$/i, /^if you do, (?:~|this saga) deals \d+ damage to you$/i);
+      continue;
+    }
+    // Clockspinning : un marqueur choisi sur un permanent ou une carte suspendue, retiré ou doublé d'un autre.
+    if (/^choose a counter on target permanent or suspended card$/i.test(s) && /^remove that counter from that permanent or card or put another of those counters on it\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "counterTweak", target: target({ label: "permanent ou carte suspendue", permanent: { types: [], notTypes: [] }, suspended: true }) });
+      followUps.push(/^remove that counter from that permanent or card or put another of those counters on it$/i);
+      continue;
+    }
+    // Amy Pond : « choose a suspended card you own and remove that many time counters from it ».
+    if ((m = /^choose a suspended card you own and remove (that many|\w+) time counters? from it$/i.exec(s))) {
+      const a: Amount = /that many/i.test(m[1]!) ? "event" : amount(m[1]!);
+      if (a === "event" || typeof a === "number") {
+        result.effects.push({ type: "removeTimeSuspended", amount: a });
+        continue;
+      }
+    }
     // Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times. »
     if (
       /^reveal the top card of your library and put that card into your hand$/i.test(s) &&
@@ -1067,6 +1094,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (/^you may play that card for as long as it remains exiled$/i.test(s) && result.effects.some((e) => e.type === "search" && e.to === "exile")) {
       result.effects.push({ type: "playExiledFree", lands: true, paid: true });
+      continue;
+    }
+    // The Eleventh Hour : « Search your library for a Doctor card, reveal it, put it into your hand » (un sous-type, avec sa majuscule).
+    if ((m = /^[Ss]earch your library for an? ([A-Z][a-z]+) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s)) && !/^(?:Basic|Legendary|Land|Creature|Artifact|Enchantment|Instant|Sorcery|Planeswalker|Nonland)$/.test(m[1]!)) {
+      result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2] });
       continue;
     }
     // Natural Order : « Search your library for a green creature card, put it onto the battlefield ».
@@ -1412,6 +1444,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // 603.7c, forme générale : « Whenever a creature you control deals combat damage to a player this turn, time travel » (The Girl in the Fireplace).
+    if ((m = /^(When|Whenever) ((?:an?|one or more) [^,]+?) this turn, (.+)$/i.exec(s)) && !/\b(?:that|those|it|its)\b/i.test(m[2]!)) {
+      const text = `${m[1]!} ${m[2]!}, ${m[3]!}.`;
+      const ability = parsePermanentAbilities(text, cardName);
+      if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+        result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when" });
+        continue;
+      }
+    }
     // Arcane Denial : « Its controller may draw up to two cards at the beginning of the next turn's upkeep. » / « You draw a card at the beginning of … ».
     if ((m = /^(its controller|you) (.+) at the beginning of the next turn's upkeep$/i.exec(s)) && (/^you$/i.test(m[1]!) || result.targets.length > 0)) {
       const you = /^you$/i.test(m[1]!);
@@ -1590,8 +1631,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
-    if ((m = /^(each player|you) shuffles? (?:their|your) hand and graveyard into (?:their|your) library$/i.exec(s))) {
-      result.effects.push({ type: "shuffleHandGraveyard", who: /^each/i.test(m[1]!) ? "all" : "you" });
+    if ((m = /^(?:(each player|you) )?shuffles? (?:their|your) (?:hand and graveyard|graveyard and hand) into (?:their|your) library$/i.exec(s))) {
+      result.effects.push({ type: "shuffleHandGraveyard", who: /^each/i.test(m[1] ?? "") ? "all" : "you" });
       continue;
     }
     if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(s)) && result.effects.at(-1)?.type === "shuffleHandGraveyard") {
@@ -1703,22 +1744,101 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Artificer Class : « Reveal cards from the top of your library until you reveal an artifact card. »
-    if ((m = /^reveal cards from the top of your library until you reveal an? (non)?(artifact|creature|land|enchantment|planeswalker|instant|sorcery) card$/i.exec(s))) {
-      result.effects.push({ type: "revealUntil", types: [m[2]!.toLowerCase()], ...(m[1] ? { not: true } : {}), to: "hand" });
+    // Ecstatic Beauty, The Parting of the Ways : des marqueurs de temps sur les cartes exilées par l'effet précédent.
+    if ((m = /^put (\w+) time counters on each of those cards that has suspend$/i.exec(s)) && (prev?.type === "exileTop" || (prev?.type === "playExiledThisTurn" && result.effects.at(-2)?.type === "exileTop"))) {
+      const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
+      if (Number.isFinite(n)) {
+        result.effects.push({ type: "timeCountersExiled", count: n, onlySuspend: true });
+        continue;
+      }
+    }
+    if (/^for each nonland card exiled this way, put a number of time counters on that card equal to its mana value$/i.test(s) && prev?.type === "exileTop") {
+      result.effects.push({ type: "timeCountersExiled", count: "mv", nonland: true });
+      continue;
+    }
+    if (/^if it doesn't have suspend, it gains suspend$/i.test(s) && (prev?.type === "timeCountersExiled" || prev?.type === "exileFromHandTime")) {
+      prev.gainSuspend = true;
+      continue;
+    }
+    // RMS Titanic : « sacrifice it and create that many Treasure tokens » (« it » : la source, aucune cible ni effet avant).
+    if ((m = /^sacrifice it and (.+)$/i.exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
+      const rest = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), cardName);
+      if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+        result.effects.push({ type: "sacrificeSelf" }, ...rest.effects);
+        continue;
+      }
+    }
+    // Rory Williams (capacité de lancement) : « exile it with three time counters on it. It gains suspend. »
+    if ((m = /^exile it with (\w+) time counters on it$/i.exec(s)) && result.targets.length === 0 && result.effects.length === 0 && cardName === "~") {
+      const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
+      if (Number.isFinite(n)) {
+        result.effects.push({ type: "exileEventSpell", timeCounters: n });
+        continue;
+      }
+    }
+    if (/^it gains suspend$/i.test(s) && prev?.type === "exileEventSpell") {
+      prev.gainSuspend = true;
+      continue;
+    }
+    // The Wedding of River Song, The Eleventh Doctor : exiler une carte de sa main avec autant de marqueurs de temps que sa valeur de mana.
+    if ((m = /^(?:then )?(?:you may )?exile an? (nonland )?card from your hand with a number of time counters on it equal to its mana value$/i.exec(s))) {
+      result.effects.push({ type: "exileFromHandTime", who: "you", ...(m[1] ? { nonland: true } : {}) });
+      continue;
+    }
+    if (/^then target opponent does the same$/i.test(s) && prev?.type === "exileFromHandTime" && prev.who === "you") {
+      result.effects.push({ ...prev, who: { target: target(playerTarget("opponent")) } });
+      continue;
+    }
+    if (/^cards exiled this way that don't have suspend gain suspend$/i.test(s) && prev?.type === "exileFromHandTime") {
+      for (const e of result.effects) if (e.type === "exileFromHandTime") e.gainSuspend = true;
+      continue;
+    }
+    // The Tenth Doctor : « Exile cards from the top of your library until you exile a nonland card » (les autres restent exilées) ;
+    // Sibylline Soothsayer : « … until you reveal a nonland card with mana value 3 or greater » ; The Day of the Doctor : « … a legendary card ».
+    if ((m = /^(reveal|exile) cards from the top of your library until you (?:reveal|exile) an? (non)?(artifact|creature|land|enchantment|planeswalker|instant|sorcery|legendary) card(?: with mana value (\d+) or greater)?$/i.exec(s))) {
+      const exile = m[1]!.toLowerCase() === "exile";
+      result.effects.push({ type: "revealUntil", types: [m[3]!.toLowerCase()], ...(m[2] ? { not: true } : {}), to: exile ? "exile" : "hand", ...(exile ? { restExile: true } : {}), ...(m[4] ? { minMv: parseInt(m[4], 10) } : {}) });
+      continue;
+    }
+    if (prev?.type === "revealUntil" && (m = /^(?:put (\w+) time counters on it|exile that card with (\w+) time counters on it)$/i.exec(s))) {
+      const n = NUMBER_WORDS[(m[1] ?? m[2])!.toLowerCase()] ?? parseInt((m[1] ?? m[2])!, 10);
+      if (Number.isFinite(n) && (m[2] || prev.to === "exile")) {
+        prev.to = "exile";
+        prev.timeCounters = n;
+        continue;
+      }
+    }
+    if (prev?.type === "revealUntil" && prev.to === "exile" && /^if it doesn't have suspend, it gains suspend$/i.test(s)) {
+      prev.gainSuspend = true;
+      continue;
+    }
+    if (prev?.type === "revealUntil" && /^put the rest of (?:the revealed cards|those exiled cards) on the bottom of your library in a random order$/i.test(s)) {
+      delete prev.restExile;
+      continue;
+    }
+    if (prev?.type === "revealUntil" && prev.to === "exile" && /^you may play that card for as long as (?:~|this saga) remains on the battlefield$/i.test(s)) {
+      prev.playWhileSource = true;
       continue;
     }
     if ((m = /^put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in a random order$/i.exec(s)) && prev?.type === "revealUntil") {
       prev.to = /hand/i.test(m[1]!) ? "hand" : "battlefield";
       continue;
     }
+    if ((m = /^each other creature becomes a copy of that creature until end of turn(?:, except (.+))?$/i.exec(s)) && result.targets.length > 0 && result.targets.at(-1)!.permanent) {
+      const except = m[1] ? parseCopyExcept(m[1]) : undefined;
+      if (except !== null) {
+        result.effects.push({ type: "othersBecomeCopy", target: result.targets.length - 1, ...(except ? { except } : {}) });
+        continue;
+      }
+    }
     // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
     // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».
-    if ((m = /^(?:until end of turn, )?~ becomes a copy of target (.+?)( that crewed it this turn)?(?: until end of turn)?(?:, except (.+))?$/i.exec(s))) {
-      const filter = parsePermanentFilter(m[1]!);
-      const except = m[3] ? parseCopyExcept(m[3]) : undefined;
+    if ((m = /^(until end of turn, )?~ becomes a copy of target (.+?)( that crewed it this turn)?( until end of turn)?(?:, except (.+))?$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[2]!);
+      const except = m[5] ? parseCopyExcept(m[5]) : undefined;
       if (filter && except !== null) {
-        const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { crewedIt: true } : {}) });
-        result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}) });
+        const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { crewedIt: true } : {}) });
+        result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[4] ? { forever: true } : {}) });
         continue;
       }
     }
@@ -1984,7 +2104,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // Chaos Warp.
-    if ((m = /^the owner of target (.+?) shuffles it into their library$/i.exec(s))) {
+    // Ominous Cemetery : « Target creature's owner shuffles it into their library. » ; « Shuffle target creature into its owner's library. »
+    if ((m = /^(?:the owner of target (.+?) shuffles it into their library|target (.+?)'s owner shuffles it into their library|shuffle target (.+?) into its owner's library)$/i.exec(s))) {
+      m[1] = m[1] ?? m[2] ?? m[3]!;
       const filter = parsePermanentFilter(m[1]!);
       if (filter) {
         result.effects.push({ type: "shuffleIntoLibrary", target: target({ label: permanentLabel(filter), permanent: filter }) });
@@ -2599,10 +2721,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(filter), permanent: filter }) });
     } else if ((m = /^when the creature an opponent controls dies this turn,( if you control your commander,)? you become the monarch$/i.exec(s)) && result.effects.at(-1)?.type === "fight") {
       result.effects.push({ type: "monarchIfDies", target: (result.effects.at(-1) as Extract<Effect, { type: "fight" }>).b, ifCommander: !!m[1] });
-    } else if ((m = /^for each opponent, exile up to one target (.+?) that player controls( with mana value \d+ or (?:greater|less))?$/i.exec(s)) && parsePermanentFilter(m[1]! + (m[2] ?? ""))) {
-      const draw = /^for each permanent exiled this way, its controller draws a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
-      const filter: PermanentFilter = { ...parsePermanentFilter(m[1]! + (m[2] ?? ""))!, controller: "notYou" };
-      result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), draw });
+    } else if ((m = /^for each opponent, (exile|destroy) up to one target (.+?) that player controls( with mana value \d+ or (?:greater|less))?( until ~ leaves the battlefield)?$/i.exec(s)) && parsePermanentFilter(m[2]! + (m[3] ?? "")) && !(m[4] && /destroy/i.test(m[1]!))) {
+      // King Solomon's Frogs ; Grasp of Fate (« … until ~ leaves the battlefield ») ; The Parting of the Ways (« destroy up to one target artifact »).
+      const destroy = /destroy/i.test(m[1]!);
+      const draw = !destroy && /^for each permanent exiled this way, its controller draws a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+      const filter: PermanentFilter = { ...parsePermanentFilter(m[2]! + (m[3] ?? ""))!, controller: "notYou" };
+      result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), draw, ...(destroy ? { destroy: true } : {}), ...(m[4] ? { untilLeaves: true } : {}) });
       if (draw) followUps.push(/^for each permanent exiled this way, its controller draws a card$/i);
     } else if (/^exile ~$/i.test(s) && /^return it to the battlefield under its owner's control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
       // Kimoyo Beads : la source s'exile puis revient (un nouvel objet).
@@ -2610,6 +2734,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       followUps.push(/^return it to the battlefield under its owner's control$/i);
     } else if (/^exile ~$/i.test(s)) {
       result.exileSelf = true;
+      // Sur une capacité de permanent (corps lu avec le nom « ~ »), la source quitte le champ de bataille ; un sort est exilé par `exileSelf` en se résolvant.
+      if (cardName === "~") result.effects.push({ type: "exileSelfPermanent" });
     } else if ((m = new RegExp(`^exile ~ with ${NUM} (${COUNTER_KIND_WORDS}) counters? on it$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
       result.exileSelf = true;
       result.exileSelfCounters = { kind: counterKind(m[2]!), n: amount(m[1]!) as number };

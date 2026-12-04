@@ -2,9 +2,9 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
-import { addCounters, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { addCounters, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
-import { sharesCreatureType } from "../statics.js";
+import { hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -474,11 +474,71 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
+    case "exileEventSpell": {
+      // Le sort lancé (encore sur la pile) part en exil avec des marqueurs de temps ; il ne se résoudra pas.
+      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!spell || spell.zone !== "stack" || spell.spellCopy) break;
+      const name = cardName(g, spell);
+      const ex = moveCardTo(g, spell.instanceId, "exile", "top");
+      addCounters(g, ex, "time", effect.timeCounters);
+      if (effect.gainSuspend && !hasSuspend(g, ex)) ex.gainsSuspend = true;
+      log(g, null, `${name} est exilé(e) avec ${plural(effect.timeCounters, "marqueur de temps", "marqueurs de temps")}${ex.gainsSuspend ? " et gagne la suspension" : ""}.`);
+      break;
+    }
+    case "exileSelfPermanent": {
+      // Le même objet seulement (400.7) : un sort sur la pile n'est pas concerné (voir `exileSelf`).
+      const holder = ability ? g.cards[ability.sourceId] : undefined;
+      if (!holder || holder.zone !== "battlefield") break;
+      const name = cardName(g, holder);
+      moveCardTo(g, holder.instanceId, "exile", "top");
+      log(g, null, `${name} est exilé(e).`);
+      // « When you do » (603.12) : seulement si l'exil a eu lieu.
+      state.paid = true;
+      break;
+    }
+    case "chooseKeepExileOthers": {
+      const index = effects.indexOf(effect);
+      const keep = new Set(source.choices?.[index] ?? []);
+      if ((source.choices?.[confirmKey(index)] ?? []).length === 0) {
+        log(g, null, `${caster.name} n'exile pas les autres créatures.`);
+        break;
+      }
+      let n = 0;
+      for (const id of g.turnOrder.flatMap((pid) => [...g.players[pid]!.zones.battlefield])) {
+        const c = g.cards[id];
+        if (!c || keep.has(id) || !isCreature(g, c)) continue;
+        moveCardTo(g, id, "exile", "top");
+        n++;
+      }
+      log(g, null, `${caster.name} exile ${plural(n, "créature")}.`);
+      state.dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, effect.damage, damageFrom);
+      break;
+    }
     case "exileTargets": {
+      // 610.3c : « until ~ leaves the battlefield » : si la source a déjà quitté le champ de bataille, rien n'est exilé.
+      const holder = effect.untilLeaves ? (ability ? g.cards[ability.sourceId] : self) : undefined;
+      if (effect.untilLeaves && holder?.zone !== "battlefield") {
+        log(g, null, `${sourceName} a quitté le champ de bataille : rien n'est exilé.`);
+        break;
+      }
       for (let i = effect.first; i < targets.length; i++) {
         const c = legal[i] ? card(i) : undefined;
         if (!c || c.zone !== "battlefield") continue;
+        if (effect.destroy) {
+          destroy(c);
+          continue;
+        }
         const name = cardName(g, c);
+        if (effect.untilLeaves) {
+          const moved = moveCardTo(g, c.instanceId, "exile", "top");
+          if (moved.zone === "exile") {
+            if (ability) moved.exiledWith = ability.sourceId;
+            if (!moved.isToken) moved.exiledUntilLeaves = holder!.instanceId;
+            noteObject(moved.instanceId);
+          }
+          log(g, null, `${name} est exilé(e) jusqu'à ce que ${cardName(g, holder!)} quitte le champ de bataille.`);
+          continue;
+        }
         const controllerId = c.controllerId;
         moveCardTo(g, c.instanceId, "exile", "top");
         log(g, null, `${name} est exilé(e).`);

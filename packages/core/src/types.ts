@@ -397,6 +397,8 @@ export interface CardInstance {
     alone?: boolean;
     /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
     lasting?: boolean;
+    /** The Day of the Doctor : jouable tant que ce permanent reste sur le champ de bataille. */
+    whileOnBattlefield?: CardInstanceId;
     /** Rishkar's Expertise : une carte de la main, lancée gratuitement pendant la résolution (608.2g). */
     fromHand?: boolean;
     /** Se lance par cette face (Siège vaincu : on le lance transformé, face 1). */
@@ -450,6 +452,8 @@ export interface CardInstance {
   evoked?: boolean;
   /** Suspension : exilée avec des marqueurs de temps, elle attend son entretien. */
   suspended?: boolean;
+  /** « It gains suspend » (The Tenth Doctor, Sibylline Soothsayer) : la carte exilée a la suspension tant qu'elle reste en exil. */
+  gainsSuspend?: boolean;
   /** Lancé grâce à la suspension : la créature arrive avec la célérité (702.62a). */
   suspendCast?: boolean;
   /** Lancé avec son coût de kicker (« If this creature was kicked »). */

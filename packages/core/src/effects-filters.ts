@@ -152,7 +152,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     return { types: ["creature"], notTypes: [], ...(list[2] ? { controller: "you" as const } : {}), anySubtype: list[1]!.split(/,\s*(?:and )?|\s+and\s+/).map(singularSubtypeName) };
   }
   // Un type de créature (« Elemental you control », « Plant creatures you control », « Elves you control », « attacking Elf you control », « nontoken Elf »).
-  const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)([A-Z][a-z]+)( creatures?)?( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
+  const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)(Time Lords?|[A-Z][a-z]+)( creatures?)?( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)s?$/.test(sub[2]!)) {
     const name = singularSubtypeName(sub[2]!);
     const kind = sub[3] ? undefined : NONCREATURE_SUBTYPES[name];

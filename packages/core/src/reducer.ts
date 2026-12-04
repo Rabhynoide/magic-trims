@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -808,7 +808,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast)) {
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
-      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.plotted && !expired.lasting) {
+      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.plotted && !expired.lasting && !expired.whileOnBattlefield) {
         const when = expired.step && expired.turn === g.turn.number && g.turn.step !== expired.step ? ` : elle ne valait que pendant l'étape « ${expired.step} »` : expired.turn !== g.turn.number ? " : elle ne valait que pour le tour où elle a été donnée" : "";
         throw new ActionError(`L'autorisation de lancer ${cardName(g, card)} (${expired.reason}) n'est plus valable${when}.`);
       }
@@ -2562,6 +2562,7 @@ export function moveCardTo(
     delete card.exiledWith;
     delete card.rebound;
     delete card.suspended;
+    delete card.gainsSuspend;
     delete card.counters["time"];
   }
   card.controllerId = to === "battlefield" || to === "stack" ? (options.controllerId ?? card.controllerId) : card.ownerId;
@@ -2617,11 +2618,13 @@ export function moveCardTo(
     noteDeath(g, dies.controllerId, diedSubtypes);
     emit(g, dies);
   }
+  // The War Doctor : « one or more other cards are put into exile from anywhere ».
+  if (to === "exile" && from !== "exile") emit(g, { type: "putIntoExile", cardId: id });
   if (to === "battlefield" && from !== "battlefield") {
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
     const what = !entered.faceDown && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
-    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? "G" : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
+    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
     // Flycatcher Giraffid : « enters with your choice of a reach counter or a vigilance counter » : l'option choisie est le marqueur posé.
     if (what === "option" && entered.chosenType && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "chooseType" && st.counterOption)) {
       addCounters(g, entered, counterKey(entered.chosenType), 1);
@@ -3143,6 +3146,14 @@ function flushTriggers(g: GameState): boolean {
         faceIndex: event.faceIndex,
         ...(event.granted ? { granted: event.granted } : {}),
       });
+      // 603.10a : les capacités de départ regardent en arrière ; un permanent parti en même temps que celui-ci
+      // voit aussi ce départ (Sally Sparrow détruite avec les autres créatures : « one or more other creatures … leave »).
+      for (const other of events) {
+        if (other.type !== "leaves" || other.cardId === event.cardId || sources.some((s) => s.card.instanceId === other.cardId)) continue;
+        const gone = g.cards[other.cardId] ?? ({ instanceId: other.cardId, controllerId: other.controllerId } as CardInstance);
+        if (gone.zone === "battlefield") continue;
+        sources.push({ card: { ...gone, controllerId: other.controllerId }, dataId: other.dataId, faceIndex: other.faceIndex, ...(other.granted ? { granted: other.granted } : {}) });
+      }
     }
     // Blessures simultanées (603.2) : la capacité se déclenche quand l'événement a lieu, même si le permanent meurt ensuite de ces blessures
     // (Mourning Thrull bloqué par plus gros, Wall of Essence) : la source (ou le permanent blessé) parti regarde en arrière.
@@ -3183,12 +3194,17 @@ function flushTriggers(g: GameState): boolean {
     if (event.type === "step" && event.step === "upkeep") {
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile)) {
         const sus = g.cards[id]!;
-        if (sus.suspended && suspendInfo(g.cardData[sus.cardId])) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_TICK], suspendOnly: true });
+        if (isSuspended(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_TICK], suspendOnly: true });
       }
+    }
+    // Dinosaurs on a Spaceship : « Whenever a time counter is removed from this card while it's exiled » (capacité qui fonctionne en exil).
+    if (event.type === "countersRemoved" && event.zone === "exile") {
+      const ex = g.cards[event.cardId];
+      if (ex?.zone === "exile") sources.push({ card: ex, dataId: ex.cardId, faceIndex: ex.faceIndex });
     }
     if (event.type === "lastTimeCounter") {
       const sus = g.cards[event.cardId];
-      if (sus?.zone === "exile") sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });
+      if (sus?.zone === "exile" && hasSuspend(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });
     }
     // Salle de donjon (309.4c) : sa capacité se déclenche quand le marqueur y entre.
     if (event.type === "roomEntered") {
@@ -3289,7 +3305,7 @@ function flushTriggers(g: GameState): boolean {
             return;
           }
         }
-        const once = trigger.oncePerTurn || ((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard") && trigger.condition.batched);
+        const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves") && trigger.condition.batched) || trigger.condition.on === "massZone"));
         if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
         if (trigger.oncePerTurn) {
           const live = g.cards[card.instanceId];
@@ -3297,7 +3313,9 @@ function flushTriggers(g: GameState): boolean {
           if (used.includes(TRIGGER_KEY + index)) return;
           if (live) live.usedAbilities = { turn: g.turn.number, indices: [...used, TRIGGER_KEY + index] };
         }
-        const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
+        // « Whenever a time counter is removed » : une fois par marqueur retiré.
+        const perCounter = trigger.condition.on === "countersRemoved" && trigger.condition.perCounter && event.type === "countersRemoved" ? event.amount : 1;
+        const copies = perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event));
         for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}) });
       });
     }
@@ -4358,6 +4376,27 @@ function noteSurveil(g: GameState, player: PlayerState): void {
   emit(g, { type: "surveilled", playerId: player.id, nth: before + 1 });
 }
 
+/** Oui / non attaché à l'effet d'index `index` (The Day of the Doctor IV). */
+export const confirmKey = (index: number) => -(61000 + index);
+
+/** Clockspinning : « Retirer un marqueur X » / « Ajouter un marqueur X » pour chaque genre de marqueur présent. */
+export function counterTweakOptions(kinds: string[]): string[] {
+  return kinds.flatMap((k) => [`${WORD_OPTION}Retirer un marqueur ${counterLabel(k)}`, `${WORD_OPTION}Ajouter un marqueur ${counterLabel(k)}`]);
+}
+
+/** Voyage dans le temps : la clé du second choix (les objets qui perdent un marqueur de temps). */
+export const timeTravelRemoveKey = (index: number) => -(60000 + index);
+
+/** 701.56a : les permanents que ce joueur contrôle avec un marqueur de temps et les cartes suspendues qu'il possède (avec un marqueur de temps). */
+export function timeTravelObjects(g: GameState, playerId: PlayerId): CardInstanceId[] {
+  const p = g.players[playerId];
+  if (!p) return [];
+  return [
+    ...p.zones.battlefield.filter((id) => (g.cards[id]!.counters["time"] ?? 0) > 0),
+    ...p.zones.exile.filter((id) => isSuspended(g, g.cards[id]!)),
+  ];
+}
+
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 export const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
@@ -5021,6 +5060,85 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const ids = graveyardBottomRun(g, effects, index, targets, legal);
       const owner = ids[0] ? g.cards[ids[0]]!.ownerId : controller.id;
       if (askOrder(card, orderKey(index), ids, BOTTOM_ORDER_LABEL, owner)) return true;
+    }
+    // The Wedding of River Song : la carte de la main à exiler avec des marqueurs de temps (après la pioche qui précède) ; « target opponent does the same » : l'adversaire ciblé choisit.
+    if (effect.type === "exileFromHandTime") {
+      if (card.choices?.[index]) continue;
+      if ((card.appliedBefore ?? 0) < index) {
+        applySpellEffects(g, card, effects.slice(0, index), targets, legal);
+        card.appliedBefore = index;
+      }
+      const t = effect.who === "you" ? undefined : targets[effect.who.target];
+      const chooser = effect.who === "you" ? controller : t?.kind === "player" && legal[effect.who.target] ? g.players[t.id] : undefined;
+      const options = (chooser?.zones.hand ?? []).filter((id) => !effect.nonland || !/\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
+      if (!chooser || options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux exiler une carte${effect.nonland ? " non-terrain" : ""} de ta main avec autant de marqueurs de temps que sa valeur de mana`, playerId: chooser.id };
+      return true;
+    }
+    // The Day of the Doctor IV : d'abord les créatures gardées (jusqu'à `max` du sous-type), puis oui / non pour l'exil des autres.
+    if (effect.type === "chooseKeepExileOthers") {
+      if (!card.choices?.[index]) {
+        const options = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => hasCreatureType(g, g.cards[id]!, effect.subtype));
+        card.cardChoice = { index, options, min: 0, max: Math.min(effect.max, options.length), label: `Choisis jusqu'à ${effect.max} ${effect.subtype} (ils ne seront pas exilés)`, playerId: controller.id };
+        if (options.length === 0) card.choices = { ...(card.choices ?? {}), [index]: [] };
+        else return true;
+      }
+      if (!card.choices?.[confirmKey(index)]) {
+        card.cardChoice = { index: confirmKey(index), options: [card.instanceId], min: 0, max: 1, label: `Exiler toutes les autres créatures ? (${cardName(g, card)} t'inflige alors ${effect.damage} blessures)`, confirm: true, playerId: controller.id };
+        return true;
+      }
+      continue;
+    }
+    // Clockspinning : le marqueur choisi sur la cible, et retirer ou ajouter (une seule question : « Retirer / Ajouter un marqueur X »).
+    if (effect.type === "counterTweak") {
+      if (card.choices?.[index]) continue;
+      const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
+      const kinds = t ? Object.keys(t.counters).filter((k) => (t.counters[k] ?? 0) > 0) : [];
+      if (!t || kinds.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options: counterTweakOptions(kinds), min: 1, max: 1, label: `Choisis un marqueur sur ${cardName(g, t)} : le retirer, ou en mettre un autre`, playerId: controller.id };
+      return true;
+    }
+    // Amy Pond : la carte suspendue qui perd les marqueurs de temps.
+    if (effect.type === "removeTimeSuspended") {
+      if (card.choices?.[index]) continue;
+      const options = controller.zones.exile.filter((id) => isSuspended(g, g.cards[id]!));
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: "Choisis une carte suspendue qui perd des marqueurs de temps", playerId: controller.id };
+      return true;
+    }
+    // Voyage dans le temps (701.56a) : les effets qui précèdent ont lieu d'abord (les cartes exilées avec des marqueurs de temps comptent déjà),
+    // puis le joueur choisit les objets qui reçoivent un marqueur, puis ceux qui en perdent un (chaque objet au plus une fois).
+    if (effect.type === "timeTravel") {
+      if (card.choices?.[index] && card.choices?.[timeTravelRemoveKey(index)]) continue;
+      if ((card.appliedBefore ?? 0) < index) {
+        applySpellEffects(g, card, effects.slice(0, index), targets, legal);
+        card.appliedBefore = index;
+      }
+      const options = timeTravelObjects(g, controller.id);
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [], [timeTravelRemoveKey(index)]: [] };
+        continue;
+      }
+      if (!card.choices?.[index]) {
+        card.cardChoice = { index, options, min: 0, max: options.length, label: "Voyage dans le temps : choisis les permanents et les cartes suspendues qui reçoivent un marqueur de temps (les autres pourront en perdre un)", playerId: controller.id };
+        return true;
+      }
+      const rest = options.filter((id) => !card.choices![index]!.includes(id));
+      if (rest.length === 0) {
+        card.choices = { ...card.choices, [timeTravelRemoveKey(index)]: [] };
+        continue;
+      }
+      card.cardChoice = { index: timeTravelRemoveKey(index), options: rest, min: 0, max: rest.length, label: "Voyage dans le temps : choisis ceux qui perdent un marqueur de temps", playerId: controller.id };
+      return true;
     }
     // 401.4 : une fois les prises faites, les cartes laissées « on the bottom of your library in any order » sont rangées par leur propriétaire.
     if (card.choices?.[index]) {
@@ -5916,6 +6034,7 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   if (p.foretell) return g.turn.number > p.turn;
   if (p.plotted) return card.zone === "exile" && g.turn.number > p.turn;
   if (p.lasting) return card.zone === "exile";
+  if (p.whileOnBattlefield) return card.zone === "exile" && g.cards[p.whileOnBattlefield]?.zone === "battlefield";
   if (p.turn !== g.turn.number) return false;
   if (p.step && g.turn.step !== p.step) return false;
   return true;
@@ -6704,6 +6823,7 @@ export function phaseOut(g: GameState, cards: CardInstance[]): void {
   };
   for (const c of cards) out(c, false);
   if (done.length === 0) return;
+  for (const c of done) emit(g, { type: "phasedOut", cardId: c.instanceId });
   const names = done.filter((c) => !c.phasedOutIndirectly).map((c) => cardName(g, c));
   const extra = done.length - names.length;
   log(g, null, `${names.join(", ")}${extra > 0 ? ` (et ${plural(extra, "carte attachée", "cartes attachées")})` : ""} ${done.length > 1 ? "passent" : "passe"} hors phase.`);
@@ -6746,6 +6866,7 @@ function checkChosenType(what: "creature" | "card" | "color" | "option", value: 
   if (what === "color") {
     const c = COLOR_LETTERS[v.toLowerCase()] ?? v.toUpperCase();
     if (!["W", "U", "B", "R", "G"].includes(c)) throw new ActionError("Choisis une couleur : W, U, B, R ou G.");
+    if (options && !options.includes(c)) throw new ActionError(`Choisis une couleur parmi : ${options.join(", ")}.`);
     return c;
   }
   if (what === "card") {
@@ -7029,7 +7150,7 @@ function activateAbility(
   if (cost.energy) actor.counters.energy = (actor.counters.energy ?? 0) - cost.energy;
   if (lifeCost > 0) payLife(g, actor, lifeCost);
   if (cost.loyalty !== undefined) setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + cost.loyalty);
-  if (cost.removeCounter) setCounter(card, cost.removeCounter.kind, (card.counters[cost.removeCounter.kind] ?? 0) - (cost.removeCounter.any ? xPaid : cost.removeCounter.count));
+  if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
   if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
   const costParts = [
@@ -8370,6 +8491,20 @@ export function addCounters(g: GameState, card: CardInstance, kind: string, n: n
 }
 
 /**
+ * Retire des marqueurs d'un permanent ou d'une carte en exil ; rend le nombre retiré. Émet `countersRemoved` et, pour le dernier marqueur
+ * de temps, `lastTimeCounter` (702.62a, 702.63a).
+ */
+export function removeCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
+  const had = card.counters[kind] ?? 0;
+  const k = Math.min(had, Math.max(0, n));
+  if (k === 0) return 0;
+  setCounter(card, kind, had - k);
+  if (card.zone === "battlefield" || card.zone === "exile") emit(g, { type: "countersRemoved", cardId: card.instanceId, kind, amount: k, zone: card.zone });
+  if (kind === "time" && had - k === 0) emit(g, { type: "lastTimeCounter", cardId: card.instanceId });
+  return k;
+}
+
+/**
  * Hardened Scales, Corpsejack Menace, Doubling Season : le nombre de marqueurs réellement mis (614, 616). Quand l'ordre change
  * le résultat (Hardened Scales et un doublement), le contrôleur du permanent choisit (616.1).
  */
@@ -8439,22 +8574,31 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   const face = base.faces?.[faceIndex];
   let typeLine = face?.typeLine ?? base.typeLine;
   if (except.nonLegendary) typeLine = typeLine.replace(/\bLegendary\s+/, "");
+  if (except.legendary && !/\bLegendary\b/.test(typeLine)) typeLine = `Legendary ${typeLine}`;
   let [types, subs] = typeLine.split(/\s+—\s+/) as [string, string | undefined];
+  // 707.9b : « it's a legendary Alien » : les sous-types sont remplacés.
+  if (except.setSubtypes) subs = except.setSubtypes.join(" ");
   for (const t of except.types ?? []) {
     if (!new RegExp(`\\b${t}\\b`).test(types)) types = /\bCreature\b/.test(types) ? types.replace(/\bCreature\b/, `${t} Creature`) : `${types} ${t}`;
   }
   const subList = (subs ?? "").split(/\s+/).filter(Boolean);
   for (const sub of except.subtypes ?? []) if (!subList.includes(sub)) subList.push(sub);
   typeLine = subList.length > 0 ? `${types} — ${subList.join(" ")}` : types;
+  const oldName = face?.name ?? base.name;
+  let text = stripPTDefinition(face?.oracleText ?? base.oracleText, oldName, except.power !== undefined);
+  // 201.5 : la copie renommée parle d'elle-même sous son nouveau nom.
+  if (except.name) text = text.split(oldName).join(except.name);
+  // Flesh Duplicate : la disparition, seulement si l'original ne l'a pas.
+  const vanishing = except.vanishingIfNone && !/^Vanishing\b/m.test(text) ? [`Vanishing ${except.vanishingIfNone}`] : [];
   g.cardData[id] = {
     ...base,
     id,
-    name: face?.name ?? base.name,
+    name: except.name ?? oldName,
     manaCost: except.noManaCost ? "" : (face?.manaCost ?? base.manaCost),
     ...(except.noManaCost ? { manaValue: 0 } : {}),
     typeLine,
     // 707.9d : une exception qui fixe la force et l'endurance retire la capacité caractéristique de l'original qui les définit.
-    oracleText: [stripPTDefinition(face?.oracleText ?? base.oracleText, face?.name ?? base.name, except.power !== undefined), ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), ...(except.abilities ?? [])].filter(Boolean).join("\n"),
+    oracleText: [text, ...vanishing, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), ...(except.abilities ?? [])].filter(Boolean).join("\n"),
     keywords: [...new Set([...base.keywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,

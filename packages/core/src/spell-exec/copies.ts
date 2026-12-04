@@ -1,3 +1,4 @@
+import { isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { cardName, copiable, copyDataWith, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
@@ -226,18 +227,44 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "othersBecomeCopy": {
+      // Nanogene Conversion : chaque autre créature devient une copie de la créature ciblée jusqu'à la fin du tour (couche 1).
+      const src = card(effect.target);
+      if (!src || src.zone !== "battlefield") break;
+      const values = copiable(g, src);
+      const copyId = copyDataWith(g, values.dataId, values.faceIndex, effect.except ?? {});
+      let n = 0;
+      for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) {
+        const other = g.cards[id]!;
+        if (id === src.instanceId || !isCreature(g, other)) continue;
+        other.tempCopyRevert ??= other.cardId;
+        other.copyBaseId ??= other.cardId;
+        other.cardId = copyId;
+        other.faceIndex = 0;
+        n++;
+      }
+      log(g, null, `${plural(n, "créature devient", "créatures deviennent")} une copie de ${cardName(g, src)} jusqu'à la fin du tour.`);
+      break;
+    }
     case "becomeCopy": {
       // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
       const src = card(effect.target);
       if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield") break;
       const values = copiable(g, src);
-      const copyId = copyDataWith(g, values.dataId, values.faceIndex, effect.except ?? {});
+      let except = effect.except ?? {};
+      // Thespian's Stage : « except it has this ability » : la ligne de la capacité activée qui fait la copie (prise dans le texte d'origine).
+      if (except.thisAbility) {
+        const own = g.cardData[self.copyBaseId ?? self.cardId];
+        const line = (own?.oracleText ?? "").split("\n").find((l) => /becomes a copy of/i.test(l));
+        except = { ...except, thisAbility: undefined, abilities: [...(except.abilities ?? []), ...(line ? [line] : [])] };
+      }
+      const copyId = copyDataWith(g, values.dataId, values.faceIndex, except);
       const before = cardName(g, self);
-      self.tempCopyRevert ??= self.cardId;
+      if (!effect.forever) self.tempCopyRevert ??= self.cardId;
       self.copyBaseId ??= self.cardId;
       self.cardId = copyId;
       self.faceIndex = 0;
-      log(g, null, `${before} devient une copie de ${cardName(g, src)} jusqu'à la fin du tour.`);
+      log(g, null, `${before} devient une copie de ${cardName(g, src)}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
       break;
     }
     default:

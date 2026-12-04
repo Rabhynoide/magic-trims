@@ -585,7 +585,11 @@ export type CountSpec =
   /** Adversaires qui ont perdu des PV ce tour, ou à qui des blessures ont été infligées ce tour. */
   | { kind: "opponentsHurt"; how: "lostLife" | "dealtDamage" }
   /** « creature that died this turn », « … under your control this turn », « Zubera that died this turn ». */
-  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string };
+  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string }
+  /** Rose Tyler : « suspended card you own » (702.62b). */
+  | { kind: "suspended" }
+  /** Kate Stewart : « time counters among permanents you control ». */
+  | { kind: "countersAmong"; counter: string; filter: PermFilter };
 
 /**
  * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
@@ -761,6 +765,11 @@ export function parseCount(text: string): CountSpec | null {
   const t = text.trim().replace(/\.$/, "");
   if (/^cards? in your hand$/i.test(t)) return { kind: "hand" };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
+  if (/^suspended cards? you own$/i.test(t)) return { kind: "suspended" };
+  if ((m = /^(?:the number of )?([a-z]+) counters among (.+)$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
+    const f = parsePermanentSubject(m[2]!);
+    if (f) return { kind: "countersAmong", counter: m[1]!.toLowerCase(), filter: f };
+  }
   if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
   if ((m = /^([a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
@@ -1153,6 +1162,8 @@ function parseCastWhen(rest: string): StaticAbility | null {
 export function parseStaticPair(line: string): StaticAbility[] | null {
   const l = line.replace(/\.$/, "").trim();
   let m: RegExpExecArray | null;
+  // Terrains « Thriving » : « This land enters tapped. As it enters, choose a color other than red. »
+  if ((m = /^~ enters tapped\. as it enters, choose a color other than (white|blue|black|red|green)$/i.exec(l))) return [{ kind: "entersTapped" }, { kind: "chooseType", what: "color", options: colorsOtherThan(m[1]!) }];
   if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
   if ((m = /^~ can't block or be blocked by creatures with power (\d+) or (greater|less)$/i.exec(l))) {
     const greater = m[2]!.toLowerCase() === "greater";
@@ -1160,6 +1171,13 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     return [{ kind: "cantBlockMatch", power: { cmp: greater ? "ge" : "le", n } }, { kind: "cantBeBlocked", by: { stat: "power", cmp: greater ? "ge" : "le", n } }];
   }
   return null;
+}
+
+const COLOR_WORD_LETTER: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+/** Les quatre autres couleurs, en lettres (« a color other than red »). */
+function colorsOtherThan(word: string): string[] {
+  const not = COLOR_WORD_LETTER[word.toLowerCase()];
+  return ["W", "U", "B", "R", "G"].filter((c) => c !== not);
 }
 
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
@@ -1696,6 +1714,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if ((m = /^As ~ enters, choose ([A-Z][a-z]+) or ([A-Z][a-z]+)\.?(?: •.*)?$/.exec(l))) return { kind: "chooseType", what: "option", options: [m[1]!, m[2]!] };
   if (/^as ~ enters, choose artifact, creature, enchantment, instant, or sorcery$/i.test(l)) return { kind: "chooseType", what: "card" };
   if (/^as ~ enters, choose a color$/i.test(l)) return { kind: "chooseType", what: "color" };
+  if ((m = /^as (?:~|it) enters, choose a color other than (white|blue|black|red|green)$/i.exec(l))) return { kind: "chooseType", what: "color", options: colorsOtherThan(m[1]!) };
   if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional one mana of (the chosen color|any color)$/i.exec(l))) {
     return { kind: "auraManaBonus", color: /chosen/i.test(m[1]!) ? "chosen" : "any" };
   }
@@ -1937,7 +1956,10 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   if (cached) return cached;
   const result: StaticAbility[] = [];
   for (const line of oracleLines(selfToTilde(expandKeywordReminders(oracleText), cardName))) {
-    const s = parseStaticLine(stripAbilityWord(line));
+    const stripped = stripAbilityWord(line);
+    const pair = parseStaticPair(stripped);
+    if (pair) { result.push(...pair); continue; }
+    const s = parseStaticLine(stripped);
     if (s) result.push(s);
   }
   cache.set(key, result);
@@ -2119,6 +2141,10 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
     case "selfCounters":
       return source.counters[spec.counter] ?? 0;
+    case "suspended":
+      return (g.players[source.controllerId]?.zones.exile ?? []).filter((id) => isSuspended(g, g.cards[id]!)).length;
+    case "countersAmong":
+      return permanentsMatching(g, spec.filter, source).reduce((n, c) => n + (c.counters[spec.counter] ?? 0), 0);
     case "sum":
       return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
     case "permanents":
@@ -2602,6 +2628,16 @@ export function suspendInfo(data: CardData | undefined, faceIndex = 0): { count:
   return m ? { count: parseInt(m[1]!, 10), cost: m[2]! } : null;
 }
 
+/** La carte a la suspension : imprimée, ou gagnée par un effet (« If it doesn't have suspend, it gains suspend », The Tenth Doctor). */
+export function hasSuspend(g: GameState, card: CardInstance): boolean {
+  return !!card.gainsSuspend || !!suspendInfo(g.cardData[card.cardId], card.faceIndex);
+}
+
+/** 702.62b : une carte « suspendue » est en exil, a la suspension et au moins un marqueur de temps. */
+export function isSuspended(g: GameState, card: CardInstance): boolean {
+  return card.zone === "exile" && hasSuspend(g, card) && (card.counters["time"] ?? 0) > 0;
+}
+
 /** Le coût de kicker en mana (« Kicker {3} »), ou `null`. Voir `kickerInfo` pour le multikicker et les coûts autres que du mana. */
 export function kickerCost(data: CardData | undefined, faceIndex = 0): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
@@ -3059,13 +3095,14 @@ export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardIn
 
 /** La ligne de type a-t-elle ce type de créature ? Changelin : tous les types de créature. */
 export function typeLineHasCreatureType(typeLine: string, oracleText: string, subtype: string): boolean {
-  if (new RegExp(`\\b${subtype}\\b`, "i").test(typeLine)) return true;
+  // « Time Lord » (un seul type, 205.3m) : ni « Time » ni « Lord ».
+  if (new RegExp(/^time lord$/i.test(subtype) ? "\\bTime Lord\\b" : `(?<!Time )\\b${subtype}\\b(?! Lord)`, "i").test(typeLine)) return true;
   return isCreatureSubtype(subtype) && /\b(Creature|Kindred|Tribal)\b/.test(typeLine) && /^Changeling\b/m.test(oracleText);
 }
 
 /** Deux cartes partagent-elles un type de créature (Changelin compris) ? */
 export function sharesCreatureType(a: { typeLine: string; oracleText: string }, b: { typeLine: string; oracleText: string }): boolean {
-  const types = (t: string) => (/\b(Creature|Kindred|Tribal)\b/.test(t) ? (t.split("—")[1] ?? "").split("//")[0]!.trim().split(/\s+/).filter(Boolean) : []);
+  const types = (t: string) => (/\b(Creature|Kindred|Tribal)\b/.test(t) ? (t.split("—")[1] ?? "").split("//")[0]!.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).filter(Boolean) : []);
   const changeling = (c: { typeLine: string; oracleText: string }) => /\b(Creature|Kindred|Tribal)\b/.test(c.typeLine) && /^Changeling\b/m.test(c.oracleText);
   const ta = types(a.typeLine);
   const tb = types(b.typeLine);
@@ -3294,8 +3331,9 @@ export function choosePlayersOf(data: CardData | undefined, faceIndex = 0): numb
 }
 
 /** Les choix nommés proposés en arrivant (« choose Mirran or Phyrexian »), ou `null`. */
+/** Thriving Bluff : « choose a color other than red » : les couleurs permises (lettres WUBRG). */
 export function chooseOptionsOf(data: CardData | undefined, faceIndex = 0): string[] | null {
-  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType" && x.what === "option");
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType" && (x.what === "option" || (x.what === "color" && x.options)));
   return s && s.kind === "chooseType" ? (s.options ?? null) : null;
 }
 

@@ -5,7 +5,7 @@ import { parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
-import { cardTypeLine, grantedTo, installFilterHooks, isCreatureSubtype, isModified, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 
@@ -303,6 +303,8 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     }
     return spellMatches(faceData(g, card).typeLine, spec.spell);
   }
+  // Clockspinning : une carte suspendue en exil (702.62b).
+  if (card.zone === "exile") return !!spec.suspended && isSuspended(g, card);
   if (card.zone === "graveyard") {
     const f = spec.graveyard;
     if (!f) return false;

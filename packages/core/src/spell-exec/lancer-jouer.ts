@@ -1,7 +1,7 @@
 import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
-import { addRevealed, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
+import { addRevealed, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
-import { madnessCost, miracleCostFor } from "../statics.js";
+import { isSuspended, madnessCost, miracleCostFor } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -323,19 +323,15 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       if (self?.zone === "battlefield") {
         const had = self.counters["time"] ?? 0;
         if (had <= 0) break;
-        if (had > 1) self.counters["time"] = had - 1;
-        else delete self.counters["time"];
+        removeCounters(g, self, "time", 1);
         log(g, null, `${cardName(g, self)} perd un marqueur de temps (${had - 1} restant${had - 1 > 1 ? "s" : ""}).`);
-        if (had === 1) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
         break;
       }
       // Condition « si elle est suspendue » vérifiée à la résolution (603.4).
-      if (!self || self.zone !== "exile" || !self.suspended || (self.counters["time"] ?? 0) <= 0) break;
+      if (!self || !isSuspended(g, self)) break;
       const left = (self.counters["time"] ?? 0) - 1;
-      if (left > 0) self.counters["time"] = left;
-      else delete self.counters["time"];
+      removeCounters(g, self, "time", 1);
       log(g, null, `${cardName(g, self)} perd un marqueur de temps (${left} restant${left > 1 ? "s" : ""}).`);
-      if (left === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
       break;
     }
     case "suspendCast": {
