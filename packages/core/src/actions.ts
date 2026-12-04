@@ -69,6 +69,8 @@ export type GameAction =
    * `manaOptions` quand la carte peut produire plusieurs sortes de mana.
    */
   | { type: "tapForMana"; cardId: CardInstanceId; choice?: number }
+  /** Salles (709.5e) : payer le coût de mana d'une porte verrouillée pour la déverrouiller (action spéciale, en vitesse de rituel). `door` : 0 gauche, 1 droite. */
+  | { type: "unlockDoor"; cardId: CardInstanceId; door: 0 | 1 }
   /**
    * Joue un terrain depuis la main (un par tour, pendant sa phase principale,
    * pile vide). `face` : 1 pour jouer le verso d'une carte modale.

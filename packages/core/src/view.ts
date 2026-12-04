@@ -132,6 +132,9 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
     if (canSee(g, card, viewerId)) {
       const data = g.cardData[card.cardId];
       if (data) cardData[data.id] = data;
+      // Salles, prototype, grâce : la carte d'origine (déverrouiller une porte lit ses deux moitiés).
+      const original = card.originalCardId ? g.cardData[card.originalCardId] : undefined;
+      if (original) cardData[original.id] = original;
       const view: VisibleCardView = { ...structuredClone(card), hidden: false };
       if (card.zone === "battlefield" && !card.faceDown) {
         const st = characteristics(g, card);

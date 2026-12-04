@@ -257,7 +257,11 @@ export type StaticAbility =
    */
   | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; /** Matt Murdock (ward), Danny Pink (capacité déclenchée donnée) : capacités données, en texte (couche 6). */ grantText?: string[]; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition }
   /** Krosan Beast, Mire Kavu : « ~ gets +7/+7 as long as there are seven or more cards in your graveyard », « ~ has first strike as long as it's attacking ». */
-  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[] }
+  /** Inquisitive Glimmer : « Unlock costs you pay cost {1} less. » (709.5e, réduction du générique). */
+  | { kind: "unlockReduction"; amount: number }
+  /** Fear of Sleep Paralysis : « Stun counters can't be removed from permanents your opponents control. » */
+  | { kind: "countersLocked"; counter: string; whose: "opponents" | "you" | "all" }
+  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
   | { kind: "abilityCostReduction"; type: string; amount: number }
@@ -468,10 +472,10 @@ export type StaticAbility =
    * `addSubtypes` : sous-types ajoutés (« chosen » : le type choisi par la source ; « basicLandTypes » : les cinq) ;
    * `setSubtypes` : sous-types fixés (un terrain qui devient un type de terrain de base perd ses capacités, 305.7).
    */
-  | { kind: "layered"; filters: PermFilter[]; addTypes?: string[]; addSubtypes?: string[] | "chosen" | "basicLandTypes"; setSubtypes?: string[]; basePT?: { power: number; toughness: number }; loseAbilities?: boolean }
+  | { kind: "layered"; filters: PermFilter[]; addTypes?: string[]; addSubtypes?: string[] | "chosen" | "basicLandTypes"; setSubtypes?: string[]; basePT?: { power: number; toughness: number } | "manaValue"; loseAbilities?: boolean; /** Starfield of Nyx : « As long as you control five or more enchantments, … ». */ when?: StaticCondition; /** Archetypes : « Creatures your opponents control lose deathtouch and can't have or gain deathtouch » (couche 6 ; `forbid` : aucun effet ne le redonne). */ loseKeywords?: string[]; forbid?: boolean; /** Secret Arcade : « … and permanent spells you control are enchantments … » (les sorts de permanent sur la pile aussi). */ spellsToo?: boolean }
   /** Control Magic : « You control enchanted creature. » (couche 2, 613.1b). */
   | { kind: "controlAttached" }
-  | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string; /** Lignify : seuls les types de créature changent, les autres types restent. */ keepTypes?: boolean; /** Swift Reconfiguration : un Véhicule (ses capacités et ses caractéristiques restent) avec cet équipage. */ vehicleCrew?: number };
+  | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string; /** Lignify : seuls les types de créature changent, les autres types restent. */ keepTypes?: boolean; /** Swift Reconfiguration : un Véhicule (ses capacités et ses caractéristiques restent) avec cet équipage. */ vehicleCrew?: number; /** Imprisoned in the Moon : capacités données (couche 6, après la perte des autres). */ grantText?: string[] };
 
 /** Quelles créatures un bloqueur doit être : le filtre (couleur, type…) ET, s'il y en a, l'un des mots-clés (« creatures with flying or reach »). */
 export interface BlockerMatch {
@@ -1636,6 +1640,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       return { kind: "conditionalSelf", condition: { kind: "self", state: /^your/i.test(m[1]!) ? "yourTurn" : "opponentTurn" }, power: gr.power, toughness: gr.toughness, keywords: gr.keywords };
     }
   }
+  // Dieux de Theros : « As long as your devotion to white and black is less than seven, ~ isn't a creature. »
+  if ((m = /^as long as ([^,]+), ~ isn't a creature$/i.exec(l)) || (m = /^~ isn't a creature as long as (.+)$/i.exec(l))) {
+    const condition = parseStaticCondition(m[1]!);
+    return condition ? { kind: "conditionalSelf", condition, power: 0, toughness: 0, keywords: [], notCreature: true } : null;
+  }
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
   if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+?)?|has .+?|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as ([^,]+), ~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+)?|has .+|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
@@ -1714,6 +1723,14 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return { kind: "costReduction", amount: parseInt(m[2]!, 10), colors: [], types: m[1] ? ["creature"] : [], notTypes: [], perCounter: m[3]! };
   }
   if (/^this effect reduces only the amount of colored mana you pay$/i.test(l)) return { kind: "restriction" };
+  if ((m = /^([a-z]+) counters can't be removed from (permanents your opponents control|permanents you control|permanents)$/i.exec(l))) {
+    return { kind: "countersLocked", counter: m[1]!.toLowerCase(), whose: /opponents/i.test(m[2]!) ? "opponents" : /you control/i.test(m[2]!) ? "you" : "all" };
+  }
+  if ((m = /^unlock costs you pay cost \{(\d+)\} less$/i.exec(l))) return { kind: "unlockReduction", amount: parseInt(m[1]!, 10) };
+  // Ancient Cellarspawn : « Each spell you cast that's a Demon, Horror, or Nightmare costs {1} less to cast. » (= « Demon, Horror, and Nightmare spells you cast … »).
+  if ((m = /^each spell you cast that's an? ([A-Z][a-z]+(?:, [A-Z][a-z]+)*,? or [A-Z][a-z]+) costs (\{\d+\}) (less|more) to cast$/.exec(l.replace(/^E/, "e")))) {
+    return parseStaticLine(`${m[1]!.replace(/,? or /, ", and ")} spells you cast cost ${m[2]!} ${m[3]!} to cast`, opts);
+  }
   // Goblin Anarchomancer : « Each spell you cast that's red or green costs {1} less to cast. »
   if ((m = /^each spell you cast that's (white|blue|black|red|green) or (white|blue|black|red|green) costs \{(\d+)\} less to cast$/i.exec(l))) {
     return { kind: "costReduction", amount: parseInt(m[3]!, 10), colors: [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[2]!.toLowerCase()]!], types: [], notTypes: [] };
@@ -1759,6 +1776,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const who = m[2]?.trim().toLowerCase();
     const amount = parseInt(m[3]!, 10) * (m[4]!.toLowerCase() === "more" ? -1 : 1);
     return { kind: "costReduction", amount, ...filter, ...(who === undefined ? { everyone: true } : who === "your opponents cast" ? { everyone: true, opponents: true } : {}) };
+  }
+  // Imprisoned in the Moon : « Enchanted permanent is a colorless land with "{T}: Add {C}" and loses all other card types and abilities. »
+  if ((m = /^enchanted (?:permanent|creature) is a colorless land with "([^"]+)" and loses all other card types and abilities$/i.exec(l))) {
+    return { kind: "becomes", typeLine: "Land", power: "", toughness: "", keywords: [], colors: [], grantText: [m[1]!] };
   }
   // Swift Reconfiguration : « Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types. »
   if ((m = /^enchanted (?:permanent|creature) is a vehicle artifact with crew (\d+) and it loses all other card types$/i.exec(l))) {
@@ -1863,6 +1884,23 @@ function parseLayered(l: string): StaticAbility | null {
   if ((m = /^(.+?) lose all abilities and have base power and toughness (\d+)\/(\d+)$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
     return filter ? { kind: "layered", filters: [filter], loseAbilities: true, basePT: { power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) } } : null;
+  }
+  // Secret Arcade : « Nonland permanents you control and permanent spells you control are enchantments in addition to their other types. »
+  if ((m = /^(.+?) and permanent spells you control are (artifacts|enchantments) in addition to their other types$/i.exec(l))) {
+    const filter = parsePermanentSubject(m[1]!);
+    return filter ? { kind: "layered", filters: [filter], addTypes: [/^artifacts$/i.test(m[2]!) ? "Artifact" : "Enchantment"], spellsToo: true } : null;
+  }
+  // Archetype of Finality, Archetype of Courage… : « Creatures your opponents control lose deathtouch and can't have or gain deathtouch. »
+  if ((m = /^(.+?) lose ([a-z ]+?) and can't have or gain ([a-z ]+)$/i.exec(l)) && m[2]!.toLowerCase() === m[3]!.toLowerCase() && /^(?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|flash)$/i.test(m[2]!)) {
+    const filter = parsePermanentSubject(m[1]!);
+    return filter ? { kind: "layered", filters: [filter], loseKeywords: [m[2]!.toLowerCase()], forbid: true } : null;
+  }
+  // Opalescence, Starfield of Nyx : « [As long as …, ] each other non-Aura enchantment is a creature in addition to its other types and has base power and base toughness each equal to its mana value ».
+  if ((m = /^(?:as long as ([^,]+), )?(.+?) (?:are|is) ((?:an? )?(?:artifact )?creatures?) in addition to (?:their|its) other types and (?:has|have) base power and base toughness each equal to (?:its|their) mana value$/i.exec(l))) {
+    const when = m[1] ? parseStaticCondition(m[1]) : undefined;
+    const filter = parsePermanentSubject(m[2]!);
+    if (!filter || when === null) return null;
+    return { kind: "layered", filters: [filter], addTypes: /artifact/i.test(m[3]!) ? ["Artifact", "Creature"] : ["Creature"], basePT: "manaValue", ...(when ? { when } : {}) };
   }
   // « … are Forest lands in addition to their other types », « Each land is a Swamp in addition to its other land types ».
   if ((m = /^(.+?) (?:are|is) (.+?) in addition to (?:their|its) other (?:(?:land|creature) )?types$/i.exec(l))) {
@@ -3734,4 +3772,41 @@ export function goadersOf(g: GameState, card: CardInstance): PlayerId[] {
       if (who) out.push(who);
     }
   return [...new Set(out)];
+}
+
+/** Inquisitive Glimmer : ce que les coûts de déverrouillage de ce joueur coûtent en moins (générique). */
+export function unlockReduction(g: GameState, playerId: PlayerId): number {
+  let n = 0;
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "unlockReduction") n += s.amount;
+  }
+  return n;
+}
+
+/** Fear of Sleep Paralysis : ce marqueur ne peut pas être retiré de ce permanent. */
+export function counterRemovalLocked(g: GameState, card: CardInstance, counter: string): boolean {
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]?.zones.battlefield ?? []) {
+      for (const s of staticsOf(g, g.cards[id]!)) {
+        if (s.kind !== "countersLocked" || s.counter !== counter) continue;
+        if (s.whose === "all" || (s.whose === "you" ? card.controllerId === pid : card.controllerId !== pid && !areTeammates(g, pid, card.controllerId))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Secret Arcade : la ligne de type d'un sort de permanent de ce joueur, avec les types que lui donnent ses permanents (sur la pile). */
+export function spellTypeLineFor(g: GameState, playerId: PlayerId, typeLine: string): string {
+  if (/\b(?:Instant|Sorcery)\b/.test(typeLine)) return typeLine;
+  const added: string[] = [];
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "layered" && s.spellsToo) for (const t of s.addTypes ?? []) if (!added.includes(t)) added.push(t);
+  }
+  const [types, subs] = typeLine.split(/\s+—\s+/) as [string, string | undefined];
+  const missing = added.filter((t) => !new RegExp(`\\b${t}\\b`).test(types));
+  if (missing.length === 0) return typeLine;
+  // Les supertypes restent devant (« Legendary Enchantment Creature »).
+  const sup = /^((?:Legendary|Basic|Snow|World)\s+)*/.exec(types)![0];
+  return `${sup}${missing.join(" ")} ${types.slice(sup.length)}${subs ? ` — ${subs}` : ""}`;
 }

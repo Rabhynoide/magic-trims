@@ -166,10 +166,10 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     }
     return out;
   }
-  // « non-Elf creature », « non-Elf creatures you control » : un sous-type exclu.
-  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?)( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
+  // « non-Elf creature », « non-Elf creatures you control », « non-Aura enchantment » (Zur), « non-Equipment artifact » : un sous-type exclu.
+  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?|enchantments?|artifacts?)( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
-    const base = parsePermanentFilter(`creature${nonSub[3] ?? ""}`);
+    const base = parsePermanentFilter(`${nonSub[2]!.replace(/s$/, "")}${nonSub[3] ?? ""}`);
     return base ? { ...base, notSubtype: nonSub[1]! } : null;
   }
   let t = text.trim().toLowerCase();

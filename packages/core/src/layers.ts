@@ -31,6 +31,8 @@ export interface CardState {
   keywords: string[];
   /** Mots-clés perdus (minuscules), y compris imprimés : « loses flying » (couche 6). Absent = aucun. */
   lost?: string[];
+  /** Mots-clés qu'il ne peut pas avoir ni gagner (Archetype of Finality : « can't have or gain deathtouch »). */
+  forbid?: string[];
   /** Capacités déclenchées gagnées (texte). */
   abilities: string[];
   /** Les capacités imprimées sont perdues (couche 6, « loses all abilities »). */
@@ -188,7 +190,8 @@ type Eff = LayerEffect<CardState>;
 /** « is goaded » : le mot-clé devient « goaded by <contrôleur de la source> » (701.15). */
 const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === GOADED ? `${GOADED_BY}${src.controllerId}` : k));
 const addKeywords = (keywords: string[]) => (o: CardState): CardState => {
-  const add = lower(keywords);
+  // « can't have or gain » (Archetypes) : un mot-clé interdit ne revient pas, quel que soit l'horodatage.
+  const add = lower(keywords).filter((k) => !o.forbid?.includes(k));
   // Un effet plus récent qui redonne un mot-clé perdu l'emporte (613.7).
   return { ...o, keywords: [...o.keywords, ...add], ...(o.lost ? { lost: o.lost.filter((k) => !add.includes(k)) } : {}) };
 };
@@ -287,7 +290,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
           });
         }
       } else if (s.kind === "layered") {
-        const applies = (w: ReadonlyMap<string, CardState>) => matching(w, s.filters, src);
+        const applies = (w: ReadonlyMap<string, CardState>) => (s.when && !staticConditionHolds(g, s.when, src) ? [] : matching(w, s.filters, src));
         const chosen = src.chosenType;
         const addSubtypes = s.addSubtypes === "basicLandTypes" ? BASIC_LAND_TYPES : s.addSubtypes === "chosen" ? (chosen ? [chosen] : []) : (s.addSubtypes ?? []);
         if (s.addTypes || addSubtypes.length > 0 || s.setSubtypes) {
@@ -312,8 +315,20 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
             },
           });
         }
+        if (s.loseKeywords) {
+          const gone = s.loseKeywords;
+          const forbid = s.forbid;
+          out.push({ id: `${id}:perd`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => loseKeywords(gone)({ ...o, ...(forbid ? { forbid: [...(o.forbid ?? []), ...lower(gone)] } : {}) }) });
+        }
         if (s.loseAbilities) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
-        if (s.basePT) {
+        if (s.basePT === "manaValue") {
+          // La valeur de mana de chaque objet touché (202.3), lue en continu.
+          const mv = (cid: string) => {
+            const c = g.cards[cid];
+            return !c || c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0);
+          };
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, apply: (o, _w, cid) => ({ ...o, power: mv(cid), toughness: mv(cid) }) });
+        } else if (s.basePT) {
           const { power, toughness } = s.basePT;
           out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, apply: (o) => ({ ...o, power, toughness }) });
         }
@@ -332,7 +347,11 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
           // « Loses all abilities » : les capacités imprimées et celles gagnées avant (horodatage plus ancien) disparaissent ; ce qui vient après reste (613.7).
           out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
           if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(sourceKeywords(s.keywords, src)) });
-          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => target, apply: (o) => ({ ...o, power: toNumber(s.power), toughness: toNumber(s.toughness) }) });
+          if (s.grantText) {
+            const texts = s.grantText;
+            out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
+          }
+          if (s.power !== "") out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => target, apply: (o) => ({ ...o, power: toNumber(s.power), toughness: toNumber(s.toughness) }) });
         }
         if (s.name) out.push({ id: `${id}:name`, group, layer: 3, timestamp, exists, affects: () => target, apply: (o) => ({ ...o, name: s.name }) });
       } else if (s.kind === "monstrousKeywords") {
@@ -342,6 +361,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
       } else if (s.kind === "conditionalSelf") {
         if (src.instanceId === self) {
           const applies = () => (staticConditionHolds(g, s.condition, src) ? target : []);
+          if (s.notCreature) out.push({ id: `${id}:type`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: o.types.filter((t) => t !== "Creature"), subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
           if (s.keywords.length > 0) out.push({ id: `${id}:kw`, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(sourceKeywords(s.keywords, src)) });
           if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: addPt(s.power, s.toughness) });
         }
@@ -443,6 +463,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
     else if (e.mod.kind === "addSubtypes") {
       const add = e.mod.subtypes;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+    } else if (e.mod.kind === "setCardTypes") {
+      const types = e.mod.types;
+      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: [...types], subtypes: types.includes("Creature") ? o.subtypes : o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
     } else if (e.mod.kind === "ability") {
       const text = e.mod.text;
       out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, text] }) });

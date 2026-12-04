@@ -66,6 +66,8 @@ export interface CastRecord {
   changeling?: boolean;
   /** Lancé depuis le cimetière ou l'exil (« Whenever you cast a spell from your graveyard »). */
   zone?: "graveyard" | "exile";
+  /** Mana dépensé pour le lancer (601.2h, aide comprise) : Ancient Cellarspawn, « if the amount of mana spent to cast it was less than its mana value ». */
+  manaSpent?: number;
 }
 
 export interface CardFace {
@@ -191,6 +193,8 @@ export type EffectMod =
   | { kind: "loseKeywords"; keywords: string[] }
   /** Couche 4 : gagne ces sous-types en plus des siens (amass : « it becomes an Orc in addition to its other types », 701.47). */
   | { kind: "addSubtypes"; subtypes: string[] }
+  /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
+  | { kind: "setCardTypes"; types: string[] }
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */
   | { kind: "ability"; text: string }
   /** Couche 3 : échange les zones de texte de ces deux objets (Exchange of Words, 612.5). */
@@ -347,6 +351,8 @@ export interface CardInstance {
   /** Lancé pour son coût de précipitation, de blitz, de spectacle ou de déferlement. */
   /** Prototype (702.160) : les données d'origine, la carte portant les données du prototype tant qu'elle est sur la pile ou le champ de bataille. */
   originalCardId?: string;
+  /** Salles (709.5c) : les portes déverrouillées (gauche, droite) ; les données de carte (`cardId`) ne gardent que ces moitiés. */
+  unlocked?: [boolean, boolean];
   /** Grâce (702.103) : lancée ou sur le champ de bataille comme une Aura (données `bestow:` tant que `originalCardId` est là). */
   bestowed?: boolean;
   /** Déchaîner, émeute : le choix fait à la résolution (arriver avec un marqueur +1/+1). */

@@ -132,6 +132,19 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.monarch && (back || isToken)) setMonarch(g, caster.id);
       break;
     }
+    case "sacrificeSharedReturn": {
+      const victim = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
+      const back = legal[effect.target] ? card(effect.target) : undefined;
+      if (!victim || victim.zone !== "battlefield" || victim.controllerId !== caster.id) break;
+      const name = cardName(g, victim);
+      sacrificePermanent(g, victim);
+      log(g, null, `${caster.name} sacrifie ${name}.`);
+      if (!back || back.zone !== "graveyard") break;
+      const entered = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId: caster.id });
+      if (effect.exileIfLeaves && entered.zone === "battlefield") entered.exileIfLeavesBattlefield = true;
+      log(g, null, `${cardName(g, entered)} revient du cimetière sur le champ de bataille${effect.exileIfLeaves ? " (exilé s'il le quitte)" : ""}.`);
+      break;
+    }
     case "sacrificeOneReveal": {
       const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
       const victim = id ? g.cards[id] : undefined;
@@ -333,6 +346,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (transformed) back.faceIndex = 1;
       const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped });
       log(g, null, `${cardName(g, back)} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}${transformed ? " et transformé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
+      if (effect.setTypes && returned.zone === "battlefield") {
+        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [returned.instanceId], mod: { kind: "setCardTypes", types: effect.setTypes } });
+      }
       // Résurrection, persistance : elle revient avec un marqueur (posé à l'arrivée, avant toute action d'état).
       if (effect.counters && returned.zone === "battlefield") {
         const n = addCounters(g, returned, effect.counters.kind, effect.counters.count);

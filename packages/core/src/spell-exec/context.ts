@@ -133,7 +133,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("manaValueOf" in q) return manaValueAtStart[q.manaValueOf] ?? 0;
         if ("eventSpell" in q) {
           const record = ability?.eventCardId ? caster.castHistory?.spells.find((r) => r.cardId === ability.eventCardId) : undefined;
-          return record ? (q.eventSpell === "colors" ? record.colors.length : record.manaValue) : 0;
+          if (!record) return 0;
+          // Ancient Cellarspawn : « the difference » entre la valeur de mana et le mana dépensé.
+          if (q.eventSpell === "underpaid") return Math.max(0, record.manaValue - (record.manaSpent ?? record.manaValue));
+          return q.eventSpell === "colors" ? record.colors.length : record.manaValue;
         }
         if ("colorsAmong" in q) {
           const found = new Set<string>(colorsAmongPermanents(g, caster.id));
@@ -253,7 +256,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     state.lastObjects.push(id);
   };
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -301,7 +304,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         instance.summoningSick = true;
         owner.zones.battlefield.push(instance.instanceId);
         // « Enters tapped and attacking » : attaque sans avoir été déclaré attaquant (pas de déclencheur « attacks »).
-        const defender = combat.attacking ? attackDefender(g, self?.instanceId, owner.id) : undefined;
+        const defender = combat.attacking ? (combat.defender ?? attackDefender(g, self?.instanceId, owner.id)) : undefined;
         if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
         if (combat.hasteEOT) grantKeywords(g, instance, ["haste"]);

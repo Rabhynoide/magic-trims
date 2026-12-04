@@ -38,7 +38,7 @@ export interface LayerEffect<S> {
   /** Les objets touchés, vus dans le monde tel qu'il est quand vient le tour de l'effet. */
   affects(world: World<S>): string[];
   /** Nouvel état de l'objet touché (sans modifier l'ancien). */
-  apply(obj: S, world: World<S>): S;
+  apply(obj: S, world: World<S>, id: string): S;
   /** L'effet existe-t-il encore (sa source a-t-elle toujours la capacité) ? Absent : oui. */
   exists?(world: World<S>): boolean;
   /**
@@ -63,7 +63,7 @@ function applyOne<S>(world: World<S>, e: LayerEffect<S>, locked: Map<string, str
   if (e.group && !lockedSet) locked.set(e.group, ids);
   for (const id of ids) {
     const obj = next.get(id);
-    if (obj !== undefined) next.set(id, e.apply(obj, next));
+    if (obj !== undefined) next.set(id, e.apply(obj, next, id));
   }
   return next;
 }

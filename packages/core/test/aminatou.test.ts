@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
-import { creatureStats } from "../src/combat.js";
+import { creatureStats, hasKeyword } from "../src/combat.js";
+import { addContinuousEffect, characteristics } from "../src/layers.js";
 import { cardSupport } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "../src/reducer.js";
@@ -66,7 +67,7 @@ function resolveAll(g: GameState, max = 100): GameState {
   return g;
 }
 /** Fait avancer la partie : ordre des déclencheurs, cibles « up to » laissées vides, regards gardés dessus, priorité. */
-function settle(g: GameState, max = 60): GameState {
+function settle(g: GameState, max = 60, pick?: (c: GameState["cards"][string]) => { kind: "card" | "player"; id: string }[] | undefined): GameState {
   for (let i = 0; i < max; i++) {
     if (g.replacementChoice || g.pendingCast || g.stack.some((id) => g.cards[id]?.cardChoice || g.cards[id]?.ability?.awaitingDecision)) return g;
     if (g.triggerOrder?.length) {
@@ -81,7 +82,7 @@ function settle(g: GameState, max = 60): GameState {
     }
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
     if (waiting) {
-      g = act(g, waiting.controllerId, { type: "chooseTargets", cardId: waiting.instanceId, targets: [] });
+      g = act(g, waiting.controllerId, { type: "chooseTargets", cardId: waiting.instanceId, targets: pick?.(waiting) ?? [] });
       continue;
     }
     if (!g.priority || g.stack.length === 0) return g;
@@ -90,14 +91,14 @@ function settle(g: GameState, max = 60): GameState {
   return g;
 }
 /** Jusqu'à la phase principale du prochain tour de p1 (chapitres de saga, entretien). */
-function nextMainP1(g: GameState): GameState {
+function nextMainP1(g: GameState, pick?: Parameters<typeof settle>[2]): GameState {
   g = endTurn(settle(g), "p1");
   for (let i = 0; i < 30 && !(g.turn.activePlayerId === "p1" && g.turn.step === "main1" && g.stack.length === 0); i++) {
-    g = settle(g);
+    g = settle(g, 60, pick);
     if (g.turn.activePlayerId !== "p1") g = endTurn(g, g.turn.activePlayerId);
     else if (g.stack.length === 0 && g.turn.step !== "main1") g = act(g, "p1", { type: "nextStep" });
   }
-  return settle(g);
+  return settle(g, 60, pick);
 }
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 const card = (_g: GameState, id: string) => ({ kind: "card" as const, id });
@@ -429,14 +430,267 @@ describe("Lancer sans payer, depuis le dessus de la bibliothèque", () => {
   });
 });
 
+describe("Animer, types et déclencheurs de départ", () => {
+  const kill = (g: GameState, target: string, n = 1): GameState => {
+    let k: string;
+    [g, k] = inHand(g, "p1", fakeCard("Meurtre", { typeLine: "Instant", oracleText: "Destroy target creature.", manaCost: "{B}" }), n);
+    g = mana(g, "p1", "B");
+    g = act(g, "p1", { type: "castSpell", cardId: k, targets: [card(g, target)] });
+    return settle(g);
+  };
+  const isCreatureNow = (g: GameState, id: string) => characteristics(g, g.cards[id]!).types.includes("Creature");
+
+  it("Athreos : pas une créature sous sept de dévotion ; une créature avec un marqueur pièce qui meurt revient sous votre contrôle", () => {
+    let g = toMain(newTestGame(2));
+    let ath: string, b: string;
+    [g, ath] = put(g, "p1", real("Athreos, Shroud-Veiled"));
+    expect(isCreatureNow(g, ath)).toBe(false);
+    [g, b] = put(g, "p2", bear());
+    g.cards[b]!.counters = { coin: 1 };
+    const cid = g.cards[b]!.cardId;
+    g = kill(g, b);
+    const back = g.players.p1!.zones.battlefield.find((id) => g.cards[id]!.cardId === cid);
+    expect(back).toBeDefined();
+    expect(g.cards[back!]!.controllerId).toBe("p1");
+  });
+
+  it("Enduring Curiosity : revient en enchantement qui n'est plus une créature", () => {
+    let g = toMain(newTestGame(2));
+    let cur: string;
+    [g, cur] = put(g, "p1", real("Enduring Curiosity"));
+    const cid = g.cards[cur]!.cardId;
+    g = kill(g, cur);
+    const back = g.players.p1!.zones.battlefield.find((id) => g.cards[id]!.cardId === cid)!;
+    expect(back).toBeDefined();
+    const ch = characteristics(g, g.cards[back]!);
+    expect(ch.types).toEqual(["Enchantment"]);
+    expect(ch.subtypes).toEqual([]);
+  });
+
+  it("Zur : un enchantement non-Aura devient une créature de force et endurance égales à sa valeur de mana", () => {
+    let g = toMain(newTestGame(2));
+    let zur: string, ench: string;
+    [g, zur] = put(g, "p1", real("Zur, Eternal Schemer"));
+    [g, ench] = put(g, "p1", fakeCard("Glyphe", { typeLine: "Enchantment", manaCost: "{2}{W}", manaValue: 3, oracleText: "" }), 1);
+    g = mana(g, "p1", "WC");
+    g = act(g, "p1", { type: "activateAbility", cardId: zur, index: abilityIndex(g, zur, "{1}{W}"), targets: [card(g, ench)] });
+    g = settle(g);
+    expect(isCreatureNow(g, ench)).toBe(true);
+    expect(creatureStats(g, g.cards[ench]!)).toMatchObject({ power: 3, toughness: 3 });
+  });
+
+  it("Starfield of Nyx : à cinq enchantements, les autres enchantements non-Aura sont des créatures (valeur de mana)", () => {
+    let g = toMain(newTestGame(2));
+    let star: string;
+    const ench: string[] = [];
+    [g, star] = put(g, "p1", real("Starfield of Nyx"));
+    for (let i = 1; i <= 3; i++) {
+      let e: string;
+      [g, e] = put(g, "p1", fakeCard(`Glyphe ${i}`, { typeLine: "Enchantment", manaCost: "{1}{W}", manaValue: 2, oracleText: "" }), 0);
+      ench.push(e);
+    }
+    expect(isCreatureNow(g, ench[0]!)).toBe(false);
+    let e4: string;
+    [g, e4] = put(g, "p1", fakeCard("Glyphe 4", { typeLine: "Enchantment", manaCost: "{1}{W}", manaValue: 2, oracleText: "" }), 0);
+    expect(isCreatureNow(g, e4)).toBe(true);
+    expect(creatureStats(g, g.cards[e4]!)).toMatchObject({ power: 2, toughness: 2 });
+    expect(isCreatureNow(g, star)).toBe(false);
+  });
+
+  it("Archetype of Finality : les créatures adverses perdent le contact mortel et ne peuvent pas le regagner", () => {
+    let g = toMain(newTestGame(2));
+    let b: string, mine: string;
+    [g, b] = put(g, "p2", fakeCard("Vipère", { typeLine: "Creature — Snake", power: "1", toughness: "1", manaCost: "{G}", oracleText: "Deathtouch" }));
+    [g, mine] = put(g, "p1", fakeCard("Vipère alliée", { typeLine: "Creature — Snake", power: "1", toughness: "1", manaCost: "{G}", oracleText: "Deathtouch" }), 0);
+    expect(hasKeyword(g, g.cards[b]!, "Deathtouch")).toBe(true);
+    [g] = put(g, "p1", real("Archetype of Finality"), 0);
+    expect(hasKeyword(g, g.cards[b]!, "Deathtouch")).toBe(false);
+    expect(hasKeyword(g, g.cards[mine]!, "Deathtouch")).toBe(true);
+    // Un effet plus récent qui le donne ne le rend pas.
+    g = structuredClone(g);
+    addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [b], mod: { kind: "keywords", keywords: ["deathtouch"] } });
+    expect(hasKeyword(g, g.cards[b]!, "Deathtouch")).toBe(false);
+  });
+});
+
+describe("Coûts et attaques", () => {
+  it("Ancient Cellarspawn : un Démon coûte {1} de moins, et l'adversaire ciblé perd la différence", () => {
+    let g = toMain(newTestGame(2));
+    let demon: string;
+    [g] = put(g, "p1", real("Ancient Cellarspawn"));
+    [g, demon] = inHand(g, "p1", fakeCard("Démon", { typeLine: "Creature — Demon", power: "3", toughness: "3", manaCost: "{2}{B}", manaValue: 3, oracleText: "" }), 1);
+    g = mana(g, "p1", "CB");
+    const life = g.players.p2!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: demon, targets: [] });
+    const trig = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
+    if (trig) g = act(g, "p1", { type: "chooseTargets", cardId: trig.instanceId, targets: [{ kind: "player", id: "p2" }] });
+    g = settle(g);
+    expect(g.players.p2!.life).toBe(life - 1);
+  });
+
+  it("Ancient Cellarspawn : rien si le sort a été payé en entier", () => {
+    let g = toMain(newTestGame(2));
+    let ours: string;
+    [g] = put(g, "p1", real("Ancient Cellarspawn"));
+    [g, ours] = inHand(g, "p1", bear(), 1);
+    g = mana(g, "p1", "CG");
+    const life = g.players.p2!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: ours, targets: [] });
+    expect(g.stack.some((id) => g.cards[id]!.ability?.needsTargets)).toBe(false);
+    g = settle(g);
+    expect(g.players.p2!.life).toBe(life);
+  });
+
+  it("Soaring Lightbringer : un Glimmer 1/1 engagé et attaquant pour chaque joueur attaqué", () => {
+    let g = toMain(newTestGame(3));
+    let a: string, b: string;
+    [g] = put(g, "p1", real("Soaring Lightbringer"));
+    [g, a] = put(g, "p1", bear("Ours A"), 0);
+    [g, b] = put(g, "p1", bear("Ours B"), 0);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }, { cardId: b, defender: "p3" }] });
+    g = settle(g);
+    const glimmers = Object.keys(g.combat!.attackers).filter((id) => g.cardData[g.cards[id]!.cardId]?.name.includes("Glimmer"));
+    expect(glimmers.length).toBe(2);
+    expect(glimmers.map((id) => g.combat!.attackers[id]).sort()).toEqual(["p2", "p3"]);
+    expect(glimmers.every((id) => g.cards[id]!.tapped)).toBe(true);
+  });
+
+  it("Storm of Saruman : le deuxième sort du tour est copié, la copie n'est pas légendaire", () => {
+    let g = toMain(newTestGame(2));
+    let first: string, hero: string;
+    [g] = put(g, "p1", real("Storm of Saruman"));
+    [g, first] = inHand(g, "p1", bear(), 1);
+    [g, hero] = inHand(g, "p1", fakeCard("Héros", { typeLine: "Legendary Creature — Human", power: "2", toughness: "2", manaCost: "{1}{W}", manaValue: 2, oracleText: "" }), 2);
+    g = mana(g, "p1", "CGCW");
+    g = act(g, "p1", { type: "castSpell", cardId: first, targets: [] });
+    g = settle(g);
+    g = act(g, "p1", { type: "castSpell", cardId: hero, targets: [] });
+    g = settle(g);
+    const heroes = g.players.p1!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === "Héros");
+    expect(heroes.length).toBe(2);
+    expect(heroes.filter((id) => g.cards[id]!.isToken).map((id) => g.cardData[g.cards[id]!.cardId]!.typeLine)).toEqual(["Creature — Human"]);
+  });
+
+  it("Extravagant Replication : à l'entretien, un jeton copie d'un autre permanent non-terrain", () => {
+    let g = toMain(newTestGame(2));
+    let ours: string;
+    [g] = put(g, "p1", real("Extravagant Replication"));
+    [g, ours] = put(g, "p1", bear(), 0);
+    const cid = g.cards[ours]!.cardId;
+    g = nextMainP1(g, () => [{ kind: "card", id: ours }]);
+    const bears = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.cardId === cid || g.cardData[g.cards[id]!.cardId]?.name === "Ours");
+    expect(bears.length).toBe(2);
+  });
+
+  it("Imprisoned in the Moon : le permanent enchanté est un terrain incolore qui ne fait que {C}", () => {
+    let g = toMain(newTestGame(2));
+    let b: string, aura: string;
+    [g, b] = put(g, "p2", fakeCard("Ours volant", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, oracleText: "Flying" }));
+    [g, aura] = put(g, "p1", real("Imprisoned in the Moon"));
+    g = act(g, "p1", { type: "attach", cardId: aura, targetId: b });
+    const ch = characteristics(g, g.cards[b]!);
+    expect(ch.types).toEqual(["Land"]);
+    expect(ch.colors).toEqual([]);
+    expect(hasKeyword(g, g.cards[b]!, "Flying")).toBe(false);
+    g.cards[b]!.summoningSick = false;
+    g = act(g, "p2", { type: "tapForMana", cardId: b });
+    expect(g.players.p2!.manaPool.C ?? 0).toBe(1);
+  });
+
+  it("Spirit-Sister's Call : sacrifier un permanent du même type ramène la carte du cimetière, exilée si elle repart", () => {
+    let g = toMain(newTestGame(2));
+    let dead: string, fodder: string;
+    [g] = put(g, "p1", real("Spirit-Sister's Call"));
+    [g, fodder] = put(g, "p1", bear("Soldat"), 0);
+    [g, dead] = inHand(g, "p1", bear("Revenant"), 0);
+    g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard", force: true });
+    dead = g.players.p1!.zones.graveyard.find((id) => g.cardData[g.cards[id]!.cardId]?.name === "Revenant")!;
+    const deadCard = g.cards[dead]!.cardId;
+    g = act(g, "p1", { type: "nextStep", to: "end" });
+    g = settle(g, 60, () => [{ kind: "card", id: dead }]);
+    const choice = pending(g);
+    expect(choice.cardChoice!.options).toContain(fodder);
+    g = act(g, "p1", { type: "chooseCards", cardId: choice.instanceId, cardIds: [fodder] });
+    g = settle(g);
+    const back = g.players.p1!.zones.battlefield.find((id) => g.cards[id]!.cardId === deadCard)!;
+    expect(back).toBeDefined();
+    expect(g.cards[back]!.exileIfLeavesBattlefield).toBe(true);
+    expect(g.players.p1!.zones.battlefield).not.toContain(fodder);
+  });
+});
+
+describe("Salles (Rooms, 709.5)", () => {
+  it("Secret Arcade : la porte lancée est déverrouillée ; vos permanents et sorts de permanent sont des enchantements", () => {
+    let g = toMain(newTestGame(2));
+    let room: string, b: string, spell: string;
+    [g, room] = inHand(g, "p1", real("Secret Arcade // Dusty Parlor"));
+    [g, b] = put(g, "p1", bear(), 1);
+    g = mana(g, "p1", "CCCCW");
+    g = act(g, "p1", { type: "castSpell", cardId: room, face: 0, targets: [] });
+    g = settle(g);
+    const r = g.cards[room]!;
+    expect(r.zone).toBe("battlefield");
+    expect(r.unlocked).toEqual([true, false]);
+    expect(g.cardData[r.cardId]!.name).toBe("Secret Arcade");
+    expect(g.cardData[r.cardId]!.manaValue).toBe(5);
+    expect(characteristics(g, g.cards[b]!).types).toContain("Enchantment");
+    // Un sort de créature est un sort d'enchantement : Inquisitive Glimmer le réduit.
+    [g] = put(g, "p1", real("Inquisitive Glimmer"), 0);
+    [g, spell] = inHand(g, "p1", bear("Ourson"), 0);
+    g = mana(g, "p1", "G");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [] });
+    expect(g.cards[spell]!.zone).toBe("stack");
+  });
+
+  it("Déverrouiller l'autre porte (réduite par Inquisitive Glimmer) : la Salle est entièrement déverrouillée, Fear of Sleep Paralysis étourdit", () => {
+    let g = toMain(newTestGame(2));
+    let room: string, foe: string, ours: string;
+    [g, room] = inHand(g, "p1", real("Secret Arcade // Dusty Parlor"));
+    g = mana(g, "p1", "CCCCW");
+    g = act(g, "p1", { type: "castSpell", cardId: room, face: 0, targets: [] });
+    g = settle(g);
+    [g] = put(g, "p1", real("Inquisitive Glimmer"), 0);
+    [g] = put(g, "p1", real("Fear of Sleep Paralysis"), 0);
+    g = settle(g, 60, () => []);
+    [g, foe] = put(g, "p2", bear("Ennemi"));
+    // Le déverrouillage coûte {2}{W} − {1}.
+    g = mana(g, "p1", "W");
+    expect(() => act(g, "p1", { type: "unlockDoor", cardId: room, door: 1 })).toThrow();
+    g = mana(g, "p1", "C");
+    g = act(g, "p1", { type: "unlockDoor", cardId: room, door: 1 });
+    expect(g.cards[room]!.unlocked).toEqual([true, true]);
+    expect(g.cardData[g.cards[room]!.cardId]!.name).toBe("Secret Arcade // Dusty Parlor");
+    g = settle(g, 60, () => [{ kind: "card", id: foe }]);
+    expect(g.cards[foe]!.tapped).toBe(true);
+    expect(g.cards[foe]!.counters.stun).toBe(1);
+    // Dusty Parlor : un sort d'enchantement (une créature, grâce à Secret Arcade) donne autant de marqueurs que sa valeur de mana.
+    [g, ours] = put(g, "p1", bear("Cible"), 0);
+    let spell: string;
+    [g, spell] = inHand(g, "p1", fakeCard("Géant", { typeLine: "Creature — Giant", power: "3", toughness: "3", manaCost: "{2}{G}", manaValue: 3, oracleText: "" }), 0);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [] });
+    g = settle(g, 60, () => [{ kind: "card", id: ours }]);
+    expect(g.cards[ours]!.counters["+1/+1"]).toBe(3);
+  });
+
+  it("Fear of Sleep Paralysis : les marqueurs d'étourdissement ne quittent pas les permanents adverses", () => {
+    let g = toMain(newTestGame(2));
+    let foe: string;
+    [g] = put(g, "p1", real("Fear of Sleep Paralysis"));
+    g = settle(g, 60, () => []);
+    [g, foe] = put(g, "p2", bear("Ennemi"));
+    g.cards[foe]!.tapped = true;
+    g.cards[foe]!.counters = { stun: 1 };
+    g = endTurn(settle(g), "p1");
+    expect(g.turn.activePlayerId).toBe("p2");
+    expect(g.cards[foe]!.tapped).toBe(true);
+    expect(g.cards[foe]!.counters.stun).toBe(1);
+  });
+});
+
 describe("deck Aminatou : support", () => {
-  // Cartes déjà gérées : à compléter jusqu'à tout le fichier Oracle du deck.
-  const gerees = [
-    "Diabolic Vision", "Terminus", "Arcane Denial", "Sensei's Divining Top", "Aminatou, the Fateshifter", "Summon: Primal Odin",
-    "Hyena Umbra", "The Master of Keys", "Metamorphosis Fanatic", "Omniscience", "One with the Multiverse", "Demon of Fate's Design", "Aminatou's Augury",
-    "Verge Rangers", "Aminatou, Veil Piercer", "Summon: Bahamut",
-  ];
-  it("les cartes traitées sont « full »", () => {
-    for (const name of gerees) expect(cardSupport(real(name)), name).toMatchObject({ level: "full", unknown: [] });
+  it("toutes les cartes du deck sont « full »", () => {
+    for (const c of deck as OracleCard[]) expect(cardSupport(real(c.name)), c.name).toMatchObject({ level: "full", unknown: [] });
   });
 });

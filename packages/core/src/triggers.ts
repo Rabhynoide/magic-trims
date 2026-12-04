@@ -85,6 +85,10 @@ export type TriggerEvent =
   | { type: "attacks"; cardId: CardInstanceId }
   /** Les attaquants sont déclarés (« whenever you attack », « an opponent attacks you with two or more creatures ») : `attackers` → joueur attaqué. */
   | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId> }
+  /** 508.3e « Whenever you attack a player » : une fois par joueur attaqué (pas un planeswalker ni une bataille) ; `playerId` = le joueur attaqué. */
+  | { type: "playerAttacked"; playerId: PlayerId; attackerId: PlayerId }
+  /** Salles (709.5h-i) : une porte déverrouillée ; `full` : la Salle a maintenant ses deux portes déverrouillées. */
+  | { type: "doorUnlocked"; playerId: PlayerId; cardId: CardInstanceId; door: 0 | 1; full: boolean }
   /** Les bloqueurs de `defender` sont déclarés et des créatures de `playerId` qui l'attaquent ne sont pas bloquées. */
   | { type: "unblocked"; playerId: PlayerId; defender: PlayerId; cardIds: CardInstanceId[] }
   | { type: "blocks"; cardId: CardInstanceId }
@@ -357,7 +361,12 @@ type TriggerConditionBase =
   | { on: "stateHolds"; condition: StaticCondition }
   /** « When ~ leaves the battlefield » ; `enchanted` : « When enchanted permanent dies or is put into exile » (`to` : zones visées). */
   /** `others` : Captain Marvel, « a creature other than ~ is exiled from the battlefield » (une autre créature, dernière information connue). */
-  | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean };
+  /** `counter` : Athreos, Shroud-Veiled, « a creature with a coin counter on it dies or is put into exile » (n'importe quelle créature, elle-même comprise). */
+  /** Fear of Sleep Paralysis : « whenever you fully unlock a Room » (709.5i). */
+  | { on: "fullyUnlocked"; whose: Whose }
+  /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
+  | { on: "attackPlayer"; whose: Whose }
+  | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string };
 
 /**
  * Ce que doit être un sort lancé : « a legendary spell », « a white spell »,
@@ -637,7 +646,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
+  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Ancient Cellarspawn : le sort de l'événement a coûté moins de mana que sa valeur de mana. */ castUnderpaid?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -915,6 +924,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if (/^equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true };
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
+  if (/^you attack a player$/i.test(t)) return { on: "attackPlayer", whose: "you" };
+  if (/^you fully unlock a room$/i.test(t)) return { on: "fullyUnlocked", whose: "you" };
   if (/^one or more vehicles you control attack$/i.test(t)) return { on: "attack", whose: "you", vehicles: true };
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
   if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
@@ -1004,6 +1015,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you expend (\d+)$/i.exec(t))) return { on: "expend", n: parseInt(m[1]!, 10) };
   if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
   if (/^a creature other than ~ is exiled from the battlefield$/i.test(t)) return { on: "leaves", to: ["exile"], others: true };
+  if ((m = /^a creature with an? ([a-z+\/0-9-]+) counter on it (dies|is put into exile|dies or is put into exile)$/i.exec(t))) {
+    const what = m[2]!.toLowerCase();
+    const to: Zone[] = [...(what.includes("dies") ? (["graveyard"] as Zone[]) : []), ...(what.includes("exile") ? (["exile"] as Zone[]) : [])];
+    return { on: "leaves", to, others: true, counter: m[1]!.toLowerCase() };
+  }
   if (/^~ becomes unattached from a permanent$/i.test(t)) return { on: "unattached" };
   // Rancor : « When this Aura is put into a graveyard from the battlefield ».
   if (/^~ is put into a graveyard from the battlefield$/i.test(t)) return { on: "leaves", to: ["graveyard"] };
@@ -1358,6 +1374,11 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     // Scaretiller : « You may put a land card from your hand onto the battlefield tapped » (`putFromHand` : choix facultatif).
     const optionalPick = (e: { type: string }) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "putFromHand";
     if (parsed.unknown.length === 0 && parsed.modes?.list.every((m) => !/\bmay\b/i.test(m.label) || m.effects.some(optionalPick))) return { effects: parsed, optional: false };
+  }
+  // Spirit-Sister's Call : le « may » porte sur le sacrifice (choix facultatif de `sacrificeSharedReturn`).
+  if (/^choose target .+? card in your graveyard\. You may sacrifice a permanent that shares a card type with the chosen card\. If you do, /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "sacrificeSharedReturn")) return { effects: parsed, optional: false };
   }
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
   if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "")
@@ -1784,6 +1805,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true };
         body = castNon[1]!;
       }
+      // Ancient Cellarspawn : « Whenever you cast a spell, if the amount of mana spent to cast it was less than its mana value, … equal to the difference. »
+      const underpaid = /^if the amount of mana spent to cast it was less than its mana value, (.+)$/i.exec(body);
+      if (underpaid && condition?.on === "cast") {
+        ifState = { ...ifState, castUnderpaid: true };
+        body = underpaid[1]!.replace(/\bequal to the difference\b/i, "equal to that spell's mana value minus the mana spent to cast it");
+      }
       const castBoth = /^if you've cast both a creature spell and a noncreature spell this turn, (.+)$/i.exec(body);
       if (castBoth) {
         ifState = { ...ifState, castNoncreature: true, castBoth: true };
@@ -1838,6 +1865,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
         body = selfCounters[3]!;
       }
+      // Cartes « Enduring » : « When ~ dies, if it was a creature, … » : seule une créature meurt dans le moteur (700.4, événement `dies`), la condition est donc remplie.
+      const wasCreature = /^if it was a creature, (.+)$/i.exec(body);
+      if (wasCreature && condition?.on === "dies" && condition.self) body = wasCreature[1]!;
       // Résurrection, persistance : « When ~ dies, if it had no +1/+1 counters on it, … » (dernière information connue de la créature).
       let ifNoCounters: string | undefined;
       const hadNo = /^if it had no (\+1\/\+1|-1\/-1) counters on it, (.+)$/i.exec(body);
@@ -1927,7 +1957,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       });
       continue;
     }
-    const activated = parseActivatedLine(tilde, planeswalker);
+    // Un « : » entre guillemets (Imprisoned in the Moon : « … land with "{T}: Add {C}" … ») n'est pas le coût d'une capacité activée.
+    const quote = tilde.indexOf('"');
+    const activated = quote >= 0 && tilde.indexOf(":") > quote ? null : parseActivatedLine(tilde, planeswalker);
     if (activated) {
       // Les capacités de mana « {T}: Add … » sans autre coût passent par « engager pour du mana ».
       // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
@@ -1985,6 +2017,8 @@ function grantedTextsRead(texts: string[], line: string, cardName: string): bool
   return texts.every((text) => {
     // Les capacités de mana « {T}: Add … » et les mots-clés gagnés ne passent pas par ici (autres lectures).
     if (/ward/i.test(text) && !/^(?:When|Whenever|At) /i.test(text) && !/:/.test(text)) return true;
+    // Imprisoned in the Moon : « "{T}: Add {C}" » (capacité de mana simple, lue par « engager pour du mana »).
+    if (/^\{T\}: Add [^.]+\.?$/.test(text) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
     const sub = parsePermanentAbilities(text, "~");
     if (sub.unknown.length > 0 || sub.statics.length > 0 || sub.triggers.length + sub.activated.length !== 1) return false;
     if (sub.triggers.some((t) => t.effects.unknown.length > 0)) return false;
@@ -2256,6 +2290,10 @@ export function conditionMatches(
       const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
+    case "doorUnlocked":
+      return c.on === "fullyUnlocked" && event.full && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "playerAttacked":
+      return c.on === "attackPlayer" && whoseMatches(g, c.whose, source.controllerId, event.attackerId);
     case "unblocked":
       return c.on === "unblocked" && event.defender === source.controllerId && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "sacrificed":
@@ -2384,6 +2422,7 @@ export function conditionMatches(
       if (c.on !== "leaves") return false;
       if (c.to && !c.to.includes(event.to)) return false;
       if (c.enchanted) return Boolean(event.auras?.some((a) => a.cardId === source.instanceId));
+      if (c.counter) return !!event.creature && (event.counters?.[c.counter] ?? 0) > 0;
       if (c.others) return event.cardId !== source.instanceId && !!event.creature;
       return event.cardId === source.instanceId;
     case "playerDamaged":
@@ -2501,6 +2540,10 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     if (!src || !staticConditionHolds(g, ifState.condition, src)) return false;
   }
   if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
+  if (ifState.castUnderpaid) {
+    const record = eventCardId ? g.players[controllerId]?.castHistory?.spells.find((r) => r.cardId === eventCardId) : undefined;
+    if (!record || (record.manaSpent ?? record.manaValue) >= record.manaValue) return false;
+  }
   if (ifState.evolve) {
     const src = g.cards[sourceId];
     const other = eventCardId ? g.cards[eventCardId] : undefined;

@@ -1127,6 +1127,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "castExiledPerType" });
       continue;
     }
+    // Cartes « Enduring » : « … return it to the battlefield under its owner's control. It's an enchantment. » (elle n'est plus une créature).
+    if ((m = /^it's an (enchantment|artifact|land)$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard") {
+      const prev = result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>;
+      prev.setTypes = [m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase()];
+      continue;
+    }
     // Sensei's Divining Top : « Draw a card, then put this artifact on top of its owner's library. » (le permanent source de la capacité).
     if ((m = /^put ~ on (top|the bottom) of its owner's library$/i.exec(s))) {
       result.effects.push({ type: "selfToLibrary", position: /top/i.test(m[1]!) ? "top" : "bottom" });
@@ -1731,6 +1737,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.unlessVehicle = true;
       continue;
     }
+    // Zur, Eternal Schemer : « Target non-Aura enchantment you control becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value. »
+    if ((m = /^target (.+?) becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!);
+      if (filter) {
+        result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), keywords: [], forever: true, ptMv: true });
+        continue;
+      }
+    }
     // « Target Vehicle becomes an artifact creature until end of turn » (Mech Hangar, Peacewalker Colossus, Mobilizer Mech),
     // « Until end of turn, target noncreature artifact you control becomes an artifact creature and gains flying » (Katsumasa).
     if (
@@ -1898,9 +1912,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.once = true;
       continue;
     }
-    if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game| for each spell cast before it this turn)?$/i.exec(s))) {
-      result.effects.push({ type: "copySpell", ...(m[1] ? (/commander/.test(m[1]) ? { perCommanderCast: true } : { perSpellCast: true }) : {}) });
-      continue;
+    if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game| for each spell cast before it this turn)?(?:, except (.+))?$/i.exec(s))) {
+      const except = m[2] ? parseCopyExcept(m[2].replace(/^the copy\b/i, "it")) : undefined;
+      if (except !== null) {
+        result.effects.push({ type: "copySpell", ...(m[1] ? (/commander/.test(m[1]) ? { perCommanderCast: true } : { perSpellCast: true }) : {}), ...(except ? { except } : {}) });
+        continue;
+      }
     }
     if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copySpell") {
       prev.newTargets = true;
@@ -2035,6 +2052,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
           if (eff.to?.target === -1) eff.to = { ...eff.to, target: idx };
         }
         result.effects.push(eff);
+        continue;
+      }
+    }
+    // Spirit-Sister's Call : la carte visée revient si l'on sacrifie un permanent qui partage un type de carte avec elle.
+    if (
+      (m = /^choose target (.+? card) in your graveyard$/i.exec(s)) &&
+      parseGraveyardTarget(`target ${m[1]!} from your graveyard`) &&
+      /^you may sacrifice a permanent that shares a card type with the chosen card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      const then = /^if you do, return the chosen card from your graveyard to the battlefield( and it gains "if (?:this permanent|~|it) would leave the battlefield, exile it instead of putting it anywhere else\.?")?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 2] ?? "");
+      if (then) {
+        const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`)!;
+        result.effects.push({ type: "sacrificeSharedReturn", target: target({ label: graveyardLabel(filter), graveyard: filter }), exileIfLeaves: !!then[1] });
+        followUps.push(/^you may sacrifice a permanent that shares a card type with the chosen card$/i, /^if you do, return the chosen card from your graveyard to the battlefield.*$/i);
         continue;
       }
     }
@@ -2763,11 +2794,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = /^for each (creature .+?), create an? (Cursed|Monster|Royal|Sorcerer|Virtuous|Wicked|Young Hero) Role token attached to that creature$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
       // Asinine Antics : un jeton Rôle par créature adverse.
       result.effects.push({ type: "roleToken", role: m[2]!.replace(/\b\w/g, (ch) => ch.toUpperCase()), host: { each: parsePermanentFilter(m[1]!)! } });
-    } else if ((m = /^create a token that's a copy of target (.+?)(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[1]!) && (!m[2] || parseCopyExcept(m[2]) !== null)) {
-      // Quantum Misalignment : « …, except it isn't legendary ».
-      const filter = parsePermanentFilter(m[1]!)!;
-      const except = m[2] ? parseCopyExcept(m[2]) : undefined;
-      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter }), ...(except ? { except } : {}) });
+    } else if ((m = /^create a token that's a copy of (another )?target (.+?)(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[2]!) && (!m[3] || parseCopyExcept(m[3]) !== null)) {
+      // Quantum Misalignment : « …, except it isn't legendary » ; Extravagant Replication : « another target nonland permanent you control ».
+      const filter = parsePermanentFilter(m[2]!)!;
+      const except = m[3] ? parseCopyExcept(m[3]) : undefined;
+      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }), ...(except ? { except } : {}) });
     } else if (/^put a shield counter on a creature you control$/i.test(s)) {
       result.effects.push({ type: "shieldCounter" });
     } else if ((m = new RegExp(`^(?:you )?create (?:a|an|one) (tapped )?(${NAMED_TOKEN_RE}) tokens? and (?:a|an) (.+? tokens?(?: with .+)?)$`, "i").exec(s)) && parseToken(m[3]!)) {
@@ -2866,13 +2897,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (grant.abilities.length > 0) token.abilities = [...(token.abilities ?? []), ...grant.abilities];
     } else if (/^exile (?:that token|those tokens|it|them) at end of combat$/i.test(s) && result.effects.at(-1)?.type === "token") {
       (result.effects.at(-1) as Extract<Effect, { type: "token" }>).exileEndOfCombat = true;
-    } else if ((m = new RegExp(`^create ${NUM} (tapped )?(.+?)( that(?:'s| are) tapped and attacking)?$`, "i").exec(s))) {
+    } else if ((m = new RegExp(`^create ${NUM} (tapped )?(.+?)( that(?:'s| are) tapped and attacking( that player)?)?$`, "i").exec(s))) {
       const token = parseToken(m[3]!);
       if (!token) {
         result.unknown.push(sentence);
         continue;
       }
-      result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}) });
+      result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}), ...(m[5] ? { attackingEvent: true } : {}) });
     } else if ((m = /^(change the target of|you may choose new targets for|change a target of) target (?:(.+?) )?spell( or ability)?( with a single target)?( to ~)?$/i.exec(s)) && (!m[5] || /^change a target/i.test(m[1]!))) {
       // Redirect, Misdirection, Deflecting Swat (115.7) : les nouvelles cibles sont choisies par le lanceur ;
       // Spellskite : « change a target of target spell or ability to this creature » (la source devient une des cibles).

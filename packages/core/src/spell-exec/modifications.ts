@@ -81,7 +81,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       for (const c of cards) {
         if (!c || c.zone !== "battlefield" || c.faceDown) continue;
         const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
-        const fixed = effect.ptX ? (effect.ptFrom !== undefined ? amountOf(effect.ptFrom) : x) : undefined;
+        const fixed = effect.ptMv ? (c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : effect.ptX ? (effect.ptFrom !== undefined ? amountOf(effect.ptFrom) : x) : undefined;
         const base = fixed !== undefined ? { power: fixed, toughness: fixed } : effect.power !== undefined && !(effect.unlessVehicle && vehicle) ? { power: effect.power, toughness: effect.toughness } : {};
         // Inkmoth Nexus, Scale Up : types, sous-types et couleurs de ce qu'il devient (couches 4 et 5).
         const becomes = {
@@ -96,7 +96,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
         const what = effect.subtypes || effect.colors
           ? `une créature${effect.types?.includes("Artifact") ? "-artefact" : ""} ${[...(effect.subtypes ?? []), ...(effect.colors ?? []).map((k) => colorNames[k] ?? k)].join(" ")}`
-          : "une créature-artefact";
+          : effect.ptMv ? "une créature" : "une créature-artefact";
         log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
       }
       break;
