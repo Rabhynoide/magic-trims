@@ -1,0 +1,70 @@
+name: Mesure du moteur
+
+# Mesure « Commander full » avant (main) → après (PR) sur tout le bulk Oracle
+# de Scryfall, comme `node scripts/photo-moteur/mesure.mjs` en local.
+# Échec en cas de baisse ou de carte en erreur (voir la compétence moteur-mesure).
+on:
+  pull_request:
+    paths:
+      - "packages/core/src/**"
+      - "scripts/photo-moteur/**"
+      - ".github/workflows/mesure-moteur.yml"
+  workflow_dispatch:
+
+jobs:
+  mesure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: mesure-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      ORACLE_DIR: ${{ github.workspace }}/.oracle-cache
+      MESURE_DIR: ${{ runner.temp }}/photo-moteur
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      # Le total dépend de la date du bulk : la clé du cache est cette date
+      # (même format que oracle-cache.mts). Nouvelle extension = nouveau bulk.
+      - name: Date du bulk Oracle
+        id: bulk
+        run: |
+          STAMP=$(curl -fsS -H "User-Agent: magic-trims-ci/1.0" -H "Accept: application/json" \
+            https://api.scryfall.com/bulk-data/oracle-cards \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).updated_at.replace(/\D/g,"").slice(0,14)))')
+          echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
+          echo "Bulk Oracle : $STAMP"
+      - uses: actions/cache@v4
+        with:
+          path: .oracle-cache
+          key: oracle-bulk-${{ steps.bulk.outputs.stamp }}
+      - name: Mesure Commander full
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/photo-moteur/mesure.mjs origin/main 2>&1 | tee "$RUNNER_TEMP/mesure.txt"
+        # Le code de sortie de mesure.mjs (1 = baisse ou erreur) fait échouer le job.
+      - name: Résumé
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Mesure du moteur (bulk Oracle ${{ steps.bulk.outputs.stamp }})"
+            if [ -f "$RUNNER_TEMP/mesure.txt" ]; then
+              grep -m1 "^commander full" "$RUNNER_TEMP/mesure.txt" \
+                | awk '{ printf "**Commander full %s → %s (%+d)**\n\n", $3, $5, $5 - $3 }' || true
+              echo '```'
+              tail -n 40 "$RUNNER_TEMP/mesure.txt"
+              echo '```'
+            else
+              echo "Pas de sortie de mesure."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

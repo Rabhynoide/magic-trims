@@ -9,6 +9,13 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Une nouvelle poussée sur une PR annule le passage précédent. Sur main
+    # (et à la demande), chaque passage a son propre groupe : jamais annulé,
+    # sinon une fusion rapprochée pourrait perdre sa release.
+    concurrency:
+      group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +30,7 @@ jobs:
 
   installateur-windows:
     runs-on: windows-latest
+    timeout-minutes: 30
     needs: tests
     # Seulement sur main et à la demande : pas sur les PR.
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
