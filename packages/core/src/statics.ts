@@ -1956,7 +1956,10 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   if (cached) return cached;
   const result: StaticAbility[] = [];
   for (const line of oracleLines(selfToTilde(expandKeywordReminders(oracleText), cardName))) {
-    const s = parseStaticLine(stripAbilityWord(line));
+    const stripped = stripAbilityWord(line);
+    const pair = parseStaticPair(stripped);
+    if (pair) { result.push(...pair); continue; }
+    const s = parseStaticLine(stripped);
     if (s) result.push(s);
   }
   cache.set(key, result);

@@ -3,6 +3,7 @@ import type { GameAction } from "../src/actions.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { addContinuousEffect, characteristics } from "../src/layers.js";
 import { cardSupport } from "../src/effects.js";
+import { abilitiesOf } from "../src/triggers.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -66,12 +67,16 @@ function resolveAll(g: GameState, max = 100): GameState {
   }
   return g;
 }
+let firstTrigger: RegExp | undefined;
 /** Fait avancer la partie : ordre des déclencheurs, cibles « up to » laissées vides, regards gardés dessus, priorité. */
 function settle(g: GameState, max = 60, pick?: (c: GameState["cards"][string]) => { kind: "card" | "player"; id: string }[] | undefined): GameState {
   for (let i = 0; i < max; i++) {
     if (g.replacementChoice || g.pendingCast || g.stack.some((id) => g.cards[id]?.cardChoice || g.cards[id]?.ability?.awaitingDecision)) return g;
     if (g.triggerOrder?.length) {
-      g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
+      const ids = [...g.triggerOrder[0]!.ids];
+      // Ordre choisi (603.3b) : les capacités dont le texte correspond à `firstTrigger` se résolvent d'abord.
+      if (firstTrigger) ids.sort((a, b) => Number(firstTrigger!.test(g.cards[b]!.ability?.text ?? "")) - Number(firstTrigger!.test(g.cards[a]!.ability?.text ?? "")));
+      g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids });
       continue;
     }
     const scry = g.stack.map((id) => g.cards[id]!).find((c) => c.scry && !c.scry.done);
@@ -141,5 +146,182 @@ describe("Voyage dans le temps (701.56)", () => {
     g = resolveAll(g);
     expect(g.cards[perm]!.counters.time).toBe(3);
     expect(g.cards[sus]!.counters.time).toBe(2);
+  });
+});
+
+/** Met une carte donnée au-dessus de la bibliothèque du joueur. */
+function onTop(g: GameState, playerId: string, data: CardData): [GameState, string] {
+  g = structuredClone(g);
+  const id = g.players[playerId]!.zones.library[0]!;
+  g.cardData[g.cards[id]!.cardId] = { ...data, id: g.cards[id]!.cardId };
+  return [g, id];
+}
+const land = (name = "Forêt") => fakeCard(name, { typeLine: "Basic Land — Forest" });
+const attack = (g: GameState, ids: string[]) => {
+  g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+  return act(g, "p1", { type: "declareAttackers", attackers: ids.map((cardId) => ({ cardId, defender: "p2" })) });
+};
+
+describe("Suspension gagnée et marqueurs de temps", () => {
+  it("The Tenth Doctor : l'attaque exile jusqu'à une carte non-terrain, qui reçoit trois marqueurs de temps et la suspension", () => {
+    let g = toMain(newTestGame(2));
+    let doc: string, spell: string;
+    [g, doc] = put(g, "p1", real("The Tenth Doctor"));
+    [g, spell] = onTop(g, "p1", bear("Sans suspension"));
+    g = structuredClone(g);
+    const second = g.players.p1!.zones.library[1]!;
+    g.cardData[g.cards[second]!.cardId] = { ...land(), id: g.cards[second]!.cardId };
+    // La carte non-terrain est la deuxième : la première (un terrain) reste aussi en exil.
+    g.players.p1!.zones.library.splice(0, 2, second, spell);
+    g = settle(attack(g, [doc]));
+    expect(g.cards[spell]!.zone).toBe("exile");
+    expect(g.cards[spell]!.counters.time).toBe(3);
+    expect(g.cards[spell]!.gainsSuspend).toBe(true);
+    expect(g.cards[second]!.zone).toBe("exile");
+    // Elle est suspendue : elle perd un marqueur à l'entretien de son propriétaire.
+    g = nextMainP1(g);
+    expect(g.cards[spell]!.counters.time).toBe(2);
+  });
+
+  it("Rose Tyler : un marqueur de temps par carte suspendue et par autre permanent avec un marqueur de temps", () => {
+    let g = toMain(newTestGame(2));
+    let rose: string, clock: string;
+    [g, rose] = put(g, "p1", real("Rose Tyler"));
+    [g, clock] = put(g, "p1", fakeCard("Horloge", { typeLine: "Artifact" }));
+    g.cards[clock]!.counters.time = 1;
+    [g] = suspended(g, "p1", real("Dinosaurs on a Spaceship"), 4);
+    g = settle(attack(g, [rose]));
+    expect(g.cards[rose]!.counters.time).toBe(2);
+    expect(creaturePower(g, rose)).toBe(2 + 2);
+  });
+
+  it("Kate Stewart : un jeton Soldat quand on met des marqueurs de temps sur un permanent qu'on contrôle", () => {
+    let g = toMain(newTestGame(2));
+    let kate: string, clock: string;
+    [g, kate] = put(g, "p1", real("Kate Stewart"));
+    void kate;
+    [g, clock] = put(g, "p1", fakeCard("Horloge", { typeLine: "Artifact" }));
+    g.cards[clock]!.counters.time = 1;
+    const before = g.players.p1!.zones.battlefield.length;
+    [g] = castFree(g, "p1", real("All of History, All at Once"));
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g).instanceId, cardIds: [clock] });
+    g = settle(g);
+    expect(g.cards[clock]!.counters.time).toBe(2);
+    expect(g.players.p1!.zones.battlefield.length).toBe(before + 1);
+  });
+
+  it("Dinosaurs on a Spaceship : un jeton Dinosaure par marqueur de temps retiré en exil", () => {
+    let g = toMain(newTestGame(2));
+    let dino: string;
+    [g, dino] = suspended(g, "p1", real("Dinosaurs on a Spaceship"), 4);
+    const before = g.players.p1!.zones.battlefield.length;
+    g = nextMainP1(g);
+    expect(g.cards[dino]!.counters.time).toBe(3);
+    expect(g.players.p1!.zones.battlefield.length).toBe(before + 1);
+  });
+
+  it("Regenerations Restored : regard 1 et 1 PV quand un marqueur de temps est retiré ; exilé au dernier, avec un tour supplémentaire", () => {
+    let g = toMain(newTestGame(2));
+    let regen: string;
+    [g, regen] = put(g, "p1", real("Regenerations Restored"));
+    g.cards[regen]!.counters.time = 1;
+    const life = g.players.p1!.life;
+    // Disparition (« sacrifie-le ») et Regenerations se déclenchent ensemble : on résout d'abord celle qui exile.
+    firstTrigger = /scry 1/i;
+    g = nextMainP1(g);
+    firstTrigger = undefined;
+    expect(g.players.p1!.life).toBe(life + 1);
+    expect(g.cards[regen]!.zone).toBe("exile");
+    expect(g.log.some((l) => /tour supplémentaire/i.test(l.message))).toBe(true);
+  });
+
+  it("The Wedding of River Song : chaque joueur peut exiler une carte de sa main avec des marqueurs de temps (et la suspension)", () => {
+    let g = toMain(newTestGame(2));
+    let w: string;
+    [g, w] = inHand(g, "p1", real("The Wedding of River Song"), 0);
+    g = structuredClone(g);
+    const mine = g.players.p1!.zones.hand[1]!;
+    g.cardData[g.cards[mine]!.cardId] = { ...bear("Ourse"), id: g.cards[mine]!.cardId };
+    const theirs = g.players.p2!.zones.hand[0]!;
+    g.cardData[g.cards[theirs]!.cardId] = { ...bear("Ours adverse"), id: g.cards[theirs]!.cardId };
+    g = mana(g, "p1", "CCW");
+    g = act(g, "p1", { type: "castSpell", cardId: w, targets: [{ kind: "player", id: "p2" }] });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g).instanceId, cardIds: [mine] });
+    expect(pending(g).cardChoice!.playerId).toBe("p2");
+    g = act(g, "p2", { type: "chooseCards", cardId: pending(g).instanceId, cardIds: [theirs] });
+    // Voyage dans le temps : les deux cartes exilées comptent, mais seule la mienne est à moi.
+    expect(pending(g).cardChoice!.options).toEqual([mine]);
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g).instanceId, cardIds: [] });
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g).instanceId, cardIds: [mine] });
+    g = settle(g);
+    expect(g.cards[mine]!.zone).toBe("exile");
+    expect(g.cards[mine]!.counters.time).toBe(1);
+    expect(g.cards[theirs]!.counters.time).toBe(2);
+    expect(g.cards[theirs]!.gainsSuspend).toBe(true);
+  });
+
+  it("Clockspinning : retirer un marqueur de temps d'une carte suspendue ciblée", () => {
+    let g = toMain(newTestGame(2));
+    let sus: string;
+    [g, sus] = suspended(g, "p1", real("Dinosaurs on a Spaceship"), 4);
+    [g] = castFree(g, "p1", real("Clockspinning"), { targets: [card(g, sus)] });
+    g = resolveAll(g);
+    const ch = pending(g);
+    expect(ch.cardChoice!.options).toEqual(["choix:Retirer un marqueur temps", "choix:Ajouter un marqueur temps"]);
+    g = act(g, "p1", { type: "chooseCards", cardId: ch.instanceId, cardIds: ["choix:Retirer un marqueur temps"] });
+    g = settle(g);
+    expect(g.cards[sus]!.counters.time).toBe(3);
+  });
+
+  it("Rory Williams : lancé depuis la main, il part en exil avec trois marqueurs de temps et la suspension, puis on enquête", () => {
+    let g = toMain(newTestGame(2));
+    let rory: string;
+    [g, rory] = castFree(g, "p1", real("Rory Williams"));
+    g = settle(g);
+    expect(g.cards[rory]!.zone).toBe("exile");
+    expect(g.cards[rory]!.counters.time).toBe(3);
+    expect(g.cards[rory]!.gainsSuspend).toBe(true);
+    expect(g.players.p1!.zones.battlefield.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Clue")).toBe(true);
+  });
+});
+
+describe("Autres cartes du deck", () => {
+  it("Thriving Bluff : la couleur rouge ne peut pas être choisie", () => {
+    let g = toMain(newTestGame(2));
+    let b: string;
+    [g, b] = inHand(g, "p1", real("Thriving Bluff"));
+    expect(refuse(g, "p1", { type: "playLand", cardId: b, chosenType: "R" })).toMatch(/couleur/);
+    g = act(g, "p1", { type: "playLand", cardId: b, chosenType: "U" });
+    expect(g.cards[b]!.chosenType).toBe("U");
+    expect(g.cards[b]!.tapped).toBe(true);
+  });
+
+  it("Sally Sparrow : une seule enquête quand plusieurs créatures partent ensemble", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Sally Sparrow"));
+    [g] = put(g, "p1", bear("Ours 1"));
+    [g] = put(g, "p1", bear("Ours 2"));
+    [g] = castFree(g, "p1", fakeCard("Colère", { typeLine: "Sorcery", oracleText: "Destroy all creatures.", manaCost: "" }));
+    g = settle(g);
+    const clues = g.players.p1!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === "Clue").length;
+    expect(clues).toBe(1);
+  });
+
+  it("Partner with : à l'arrivée, le joueur ciblé peut chercher le partenaire", () => {
+    const amy = abilitiesOf(real("Amy Pond")).triggers;
+    expect(amy.some((t) => t.condition.on === "enters" && t.effects.effects.some((e) => e.type === "search" && e.names?.[0] === "Rory Williams"))).toBe(true);
+  });
+});
+
+describe("deck Timey-Wimey : support", () => {
+  // Cartes encore à traiter (seconde PR du deck) : la liste ne fait que diminuer.
+  const restantes = new Set(["Donna Noble", "Psychic Paper", "Adipose Offspring", "Coward // Killer", "Everybody Lives!", "Everything Comes to Dust", "Wilfred Mott", "Out of Time", "The Moment", "TARDIS", "The Pandorica", "Idris, Soul of the TARDIS", "The Face of Boe", "Run for Your Life", "The Ninth Doctor", "Judoon Enforcers", "Gallifrey Falls // No More", "As Foretold"]);
+  it("toutes les cartes du deck sont « full » (hors cartes restantes)", () => {
+    for (const c of deck as OracleCard[]) {
+      if (restantes.has(c.name)) expect(cardSupport(real(c.name)).level, c.name).not.toBe("full");
+      else expect(cardSupport(real(c.name)), c.name).toMatchObject({ level: "full", unknown: [] });
+    }
   });
 });

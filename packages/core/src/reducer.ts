@@ -3146,6 +3146,14 @@ function flushTriggers(g: GameState): boolean {
         faceIndex: event.faceIndex,
         ...(event.granted ? { granted: event.granted } : {}),
       });
+      // 603.10a : les capacités de départ regardent en arrière ; un permanent parti en même temps que celui-ci
+      // voit aussi ce départ (Sally Sparrow détruite avec les autres créatures : « one or more other creatures … leave »).
+      for (const other of events) {
+        if (other.type !== "leaves" || other.cardId === event.cardId || sources.some((s) => s.card.instanceId === other.cardId)) continue;
+        const gone = g.cards[other.cardId] ?? ({ instanceId: other.cardId, controllerId: other.controllerId } as CardInstance);
+        if (gone.zone === "battlefield") continue;
+        sources.push({ card: { ...gone, controllerId: other.controllerId }, dataId: other.dataId, faceIndex: other.faceIndex, ...(other.granted ? { granted: other.granted } : {}) });
+      }
     }
     // Blessures simultanées (603.2) : la capacité se déclenche quand l'événement a lieu, même si le permanent meurt ensuite de ces blessures
     // (Mourning Thrull bloqué par plus gros, Wall of Essence) : la source (ou le permanent blessé) parti regarde en arrière.

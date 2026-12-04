@@ -53,9 +53,9 @@ describe("capacités de construction de deck", () => {
     expect(cardSupport(card).unknown).toEqual([]);
   });
 
-  it("« Partner with » reste partielle (recherche du partenaire à l'arrivée)", () => {
+  it("« Partner with » est gérée (recherche du partenaire à l'arrivée, 702.124j)", () => {
     const card = fakeCard("Pir", { ...creature, oracleText: "Partner with Toothy, Imaginary Friend (When this creature enters, target player may put Toothy into their hand from their library, then shuffle.)" });
-    expect(cardSupport(card).level).toBe("partial");
+    expect(cardSupport(card).level).toBe("full");
   });
 });
 
