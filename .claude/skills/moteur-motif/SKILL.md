@@ -5,7 +5,7 @@ description: Ajouter ou corriger la lecture d'une phrase Oracle dans le moteur (
 
 # Ajouter un motif ou un effet au moteur
 
-Ne pas relire tout le moteur : `grep -n` sur le nom de l'effet ou un mot de la phrase, puis lire la plage utile (`Read` avec offset/limit). Jamais `reducer.ts` ni `effects.ts` en entier.
+Carte des fichiers du moteur et des aides de test : [`reference.md`](reference.md) (à ouvrir seulement si on ne sait pas où chercher). Ne pas relire tout le moteur : `grep -n` sur le nom de l'effet ou un mot de la phrase, puis lire la plage utile (`Read` avec offset/limit). Jamais `reducer.ts` ni `effects.ts` en entier.
 
 ## 0. Avant de coder
 
@@ -28,7 +28,7 @@ Ne pas relire tout le moteur : `grep -n` sur le nom de l'effet ou un mot de la p
 2. **Lecture** : la regex, **avant** les motifs plus généraux qui pourraient la voler (l'ordre compte).
 3. **Exécution** : `case "monEffet"` dans la famille de `spell-exec/` qui convient (`retrait`, `bibliotheque`, `lancer-jouer`, `copies`, `jetons-marqueurs`, `mana`, `blessures-vie`, `modifications`, `tour-combat`). Contexte `c` : `caster`, `amountOf`, `whoOf`, `card`, `state`… Journal en français : `log(g, null, "...")`. Choix du joueur (« peut », cible à la résolution) : copier un `case` voisin (`discardChoose`, `chooseDrawn`…), **jamais un automatisme qui remplace un choix**.
 4. **Support** : rien à faire, `cardSupport` s'appuie sur `unknown`. Vérifier que le niveau passe à `full`.
-5. **Test** : un fichier `packages/core/test/<sujet>.test.ts`, en-tête copié de `wakanda-vibranium.test.ts` (`act`, `refuse`, `real`, `put`), texte Oracle **exact** (`jq '.[] | select(.name=="X")' packages/core/test/*-oracle.json`, ou le bulk Oracle). Tester la lecture **et** l'exécution dans une partie (`newTestGame`, `endTurn(g, id)` pour passer un tour, jamais l'action brute).
+5. **Test** : un fichier `packages/core/test/<sujet>.test.ts`, en-tête copié de `wakanda-vibranium.test.ts` (`act`, `refuse`, `real`, `put`), texte Oracle **exact**, par ordre de préférence : decks de test (`jq '.[] | select(.name=="X")' packages/core/test/*-oracle.json`), préconstruits (`jq '.cards["X"]' packages/app/src/renderer/src/data/precon-oracle.json`, champs `o` = Oracle, `t` = type, voir `real()` dans `journal-partie.test.ts`), sinon le bulk en cache (`grep '"name":"X"' <cache>/oracle-cards-*.jsonl`, cache : voir **moteur-mesure**). Jamais de mémoire. Tester la lecture **et** l'exécution dans une partie (`newTestGame`, `endTurn(g, id)` pour passer un tour, jamais l'action brute).
 
 Piège : un `case` sans motif (ou l'inverse) reste invisible. Toujours les deux + le test.
 
