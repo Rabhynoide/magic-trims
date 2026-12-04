@@ -1321,7 +1321,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const appliedReduction = Math.min(reduction, Math.max(0, genericLeft));
     const details = [
       x !== undefined ? `X = ${xValue}` : "",
-      alternative ? (effects?.overload ? "surcharge" : "coût alternatif") : "",
+      alternative ? (effects?.overload ? "surcharge" : effects?.awaken ? "éveil" : "coût alternatif") : "",
       evokeCost ? "évocation" : "",
       kicks > 0 ? (kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
       fromCommand ? "depuis la zone de commandement" : "",
@@ -4008,7 +4008,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifGraveyard) {
       const need = effect.ifGraveyard;
       const n = caster.zones.graveyard.filter((id) => need.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
-      if (n < need.atLeast) continue;
+      if (n < need.atLeast !== !!need.not) continue;
     }
     if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
     if (effect.ifTargetType) {
@@ -4317,6 +4317,19 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         return true;
       }
       continue;
+    }
+    // Emeria Shepherd : « If that land is a Plains, you may return that nonland permanent card to the battlefield instead » : choix à la résolution.
+    if (effect.type === "fromGraveyard" && effect.battlefieldIfEvent && !card.choices?.[index]) {
+      const t = targets[effect.target];
+      const back = legal[effect.target] && t?.kind === "card" ? g.cards[t.id] : undefined;
+      const event = card.ability?.eventCardId ? g.cards[card.ability.eventCardId] : undefined;
+      const eventType = event ? (event.zone === "battlefield" ? currentTypeLine(g, event) : (g.cardData[event.cardId]?.typeLine ?? "")) : "";
+      if (!back || back.zone !== "graveyard" || !new RegExp(`\\b${effect.battlefieldIfEvent}\\b`).test(eventType)) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options: [back.instanceId], min: 0, max: 1, label: `Mettre ${cardName(g, back)} sur le champ de bataille ? (sinon elle va dans ta main)`, confirm: true };
+      return true;
     }
     // 609.7a : « a [red] source of your choice » : la source est choisie à la résolution, parmi les permanents et les sorts sur la pile qui ont les propriétés demandées.
     const chosenBy = effect.type === "preventDamage" ? effect.by?.chosen : effect.type === "redirectDamage" ? effect.spec.by?.chosen : undefined;
@@ -5394,6 +5407,15 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         }
         chooser = g.players[id]!;
       }
+      // Fertilid : « Target player searches their library » : le joueur ciblé cherche dans sa bibliothèque et fait le choix.
+      if (who && typeof who === "object" && "target" in who) {
+        const t = targets[who.target];
+        if (!legal[who.target] || t?.kind !== "player" || !g.players[t.id]) {
+          card.choices = { ...(card.choices ?? {}), [index]: [] };
+          continue;
+        }
+        chooser = g.players[t.id]!;
+      }
       const isBasic = (id: CardInstanceId) => /\bBasic\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
       // Tuteurs filtrés (Sisay) : légendaire, valeur de mana bornée (calculée maintenant, à la résolution).
       const isLegendary = (id: CardInstanceId) => /\bLegendary\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
@@ -5429,12 +5451,13 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (hijacker) chooser = g.players[hijacker]!;
       const colorOk = (id: CardInstanceId) => !effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c));
       const nameOk = (id: CardInstanceId) => !effect.names || (g.cardData[g.cards[id]!.cardId]?.name ?? "").split(" // ").some((n) => effect.names!.includes(n));
-      const fits = (id: CardInstanceId) => typeOk(id, effect.types) && nameOk(id) && (!effect.basic || isBasic(id)) && (!effect.legendary || isLegendary(id)) && mvOk(id) && colorOk(id);
+      // Circuitous Route : « basic land cards and/or Gate cards » : `orTypes` (sans la restriction « de base »).
+      const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id))) || (!!effect.orTypes && typeOk(id, effect.orTypes))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && mvOk(id) && colorOk(id);
       options = (libraryOwner ?? searcher).zones.library.filter(fits);
       // Finale of Devastation : « Search your library and/or graveyard » (le cimetière du lanceur aussi).
       if (effect.alsoGraveyard && !libraryOwner) options.push(...searcher.zones.graveyard.filter(fits));
       const what = [
-        effect.basic ? "terrain de base" : [effect.legendary ? "légendaire" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
+        effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
         mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : "au plus"} ${bound}` : "",
       ]
         .filter(Boolean)
@@ -6665,7 +6688,7 @@ function activateAbility(
     discardCard(g, card.instanceId);
     costParts.push("en le défaussant");
     // Recyclage (702.29a) : défausser la carte est le coût ; « when you cycle this card » se déclenche (702.29d).
-    if (/^Cycling\b/i.test(ability.text)) emit(g, { type: "cycled", playerId: actor.id, cardId: card.instanceId, x: hasX ? xPaid : 0 });
+    if (/^(?:Basic land|[A-Za-z]+)?cycling\b/i.test(ability.text)) emit(g, { type: "cycled", playerId: actor.id, cardId: card.instanceId, x: hasX ? xPaid : 0 });
   }
   if (toDiscard.length > 0) {
     const names = toDiscard.map((c) => cardName(g, c));
@@ -8722,7 +8745,7 @@ type DrawEvent = {
   thief?: PlayerId;
   via?: string;
   /** Sans l'identifiant ni le nom de la source : deux effets identiques (deux Thought Reflection) ne posent pas de question d'ordre inutile. */
-  then?: { draw?: number; loseLife?: number; counter?: { cardId: string; kind: string }; shield?: DrawShield };
+  then?: { draw?: number; loseLife?: number; counter?: { cardId: string; kind: string }; shield?: DrawShield; /** Abundance : révéler jusqu'à une carte de ce genre. */ reveal?: "land" | "nonland" };
   /** L'effet qui a remplacé la pioche et le nom de sa source (rempli après la résolution). */
   rid?: string;
   sourceName?: string;
@@ -8756,9 +8779,16 @@ function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>)
           if (s.when && !staticConditionHolds(g, s.when, source)) return;
           const name = cardName(g, source);
           sourceNames.set(rid, name);
-          const label = r.draw ? `${name} : piocher ${r.draw} cartes à la place` : r.skip ? `${name} : ne pas piocher` : `${name} : marqueur ${r.counter} à la place`;
+          const label = r.draw ? `${name} : piocher ${r.draw} cartes à la place` : r.skip ? `${name} : ne pas piocher` : r.revealKind ? `${name} : révéler jusqu'à un terrain ou un non-terrain à la place` : `${name} : marqueur ${r.counter} à la place`;
+          // Abundance : le joueur choisit d'appliquer ou non le remplacement, et le genre de carte (terrain ou non-terrain).
+          let kind: "land" | "nonland" | undefined;
+          if (r.revealKind) {
+            const answer = askReplacementChoice(player.id, `${name} : au lieu de piocher, révéler jusqu'à quel genre de carte ?`, [{ id: "no", label: "Piocher normalement" }, { id: "land", label: "Un terrain" }, { id: "nonland", label: "Un non-terrain" }], "no");
+            if (answer === "no") return;
+            kind = answer as "land" | "nonland";
+          }
           // Remplacement facultatif (« you may … instead ») : le joueur concerné décide de l'appliquer ou non.
-          if (r.may && askReplacementChoice(player.id, `${name} : ${label.slice(name.length + 3)} ?`, [{ id: "yes", label: "Oui" }, { id: "no", label: "Non" }], r.skip && player.zones.library.length === 0 ? "yes" : "no") !== "yes") return;
+          if (r.may && !r.revealKind && askReplacementChoice(player.id, `${name} : ${label.slice(name.length + 3)} ?`, [{ id: "yes", label: "Oui" }, { id: "no", label: "Non" }], r.skip && player.zones.library.length === 0 ? "yes" : "no") !== "yes") return;
           effects.push({
             id: rid,
             label,
@@ -8766,7 +8796,7 @@ function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>)
             apply: () =>
               r.skip && !r.counter && !r.draw
                 ? { result: "skip", via: name }
-                : { result: "replaced", then: { ...(r.draw ? { draw: r.draw } : {}), ...(r.loseLife ? { loseLife: r.loseLife } : {}), ...(r.counter ? { counter: { cardId: id, kind: r.counter } } : {}) } },
+                : { result: "replaced", then: { ...(r.draw ? { draw: r.draw } : {}), ...(r.loseLife ? { loseLife: r.loseLife } : {}), ...(r.counter ? { counter: { cardId: id, kind: r.counter } } : {}), ...(kind ? { reveal: kind } : {}) } },
             ...(r.firstEachTurn ? { commit: () => void (player.drawReplacedOnce = { turn: g.turn.number, ids: [...usedThisTurn, rid] }) } : {}),
           });
         }
@@ -8807,6 +8837,26 @@ function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, s
     drawCards(g, player, then.draw, new Set([...stolen, then.rid]));
   }
   if (then.loseLife) changeLife(g, player.id, -then.loseLife);
+  if (then.reveal) {
+    // Abundance : on révèle jusqu'à une carte du genre choisi ; elle va en main (ce n'est pas une pioche), les autres au-dessous de la bibliothèque.
+    // Approximation (#231) : les cartes révélées vont au-dessous dans l'ordre de révélation, sans que le joueur choisisse l'ordre.
+    const revealed: string[] = [];
+    let found: string | undefined;
+    for (const id of [...player.zones.library]) {
+      const c = g.cards[id]!;
+      addRevealed(c, g.turnOrder);
+      const typeLine = g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
+      if (/\bLand\b/.test(typeLine) === (then.reveal === "land")) {
+        found = id;
+        break;
+      }
+      revealed.push(id);
+    }
+    const names = revealed.map((id) => cardName(g, g.cards[id]!));
+    if (found) moveCardTo(g, found, "hand", "top");
+    for (const id of revealed) moveCardTo(g, id, "library", "bottom");
+    log(g, null, `${then.sourceName} : au lieu de piocher, ${player.name} révèle ${[...names, ...(found ? [cardName(g, g.cards[found]!)] : [])].join(", ") || "aucune carte"}${found ? ` et met ${cardName(g, g.cards[found]!)} dans sa main` : ""} (${then.reveal === "land" ? "terrain" : "non-terrain"} choisi)${revealed.length > 0 ? ", les autres vont au-dessous de sa bibliothèque" : ""}.`);
+  }
   if (then.counter) {
     const c = g.cards[then.counter.cardId];
     log(g, null, `${then.sourceName} : ${player.name} ne pioche pas.`);

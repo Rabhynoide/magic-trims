@@ -229,7 +229,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         }
       } else {
         const players = effect.who === "otherOpponents" ? opponentsOf(g, caster.id).filter((p) => p.id !== ability?.eventPlayerId) : effect.who === "opponents" ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
-        for (const p of players) state.dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
+        // « equal to the number of lands that player controls » (`perPlayer`) : évalué pour chaque joueur.
+        for (const p of players) state.dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, typeof effect.amount === "object" && "perPlayer" in effect.amount ? amountOf(effect.amount, p) : n, damageFrom);
       }
       break;
     }

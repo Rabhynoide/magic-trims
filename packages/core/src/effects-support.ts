@@ -3,7 +3,7 @@ import { COMBAT_KEYWORDS } from "./combat.js";
 import { parsePermanentFilter, permanentLabel } from "./effects-filters.js";
 import { overloadCost, overloadedText, parseAdditionalCost } from "./effects-helpers.js";
 import type { AdditionalCost, TargetSpec } from "./effects-types.js";
-import { parseSpellEffects } from "./effects.js";
+import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, kickerInfo, morphInfo, printedEvoke } from "./statics.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes } from "./text.js";
@@ -142,7 +142,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   if (/\b(Instant|Sorcery)\b/.test(typeLine)) {
     const parsed = parseSpellEffects(oracleText, name, { alternative: true });
     // Surcharge : le sort doit être géré avec et sans.
-    const normal = parsed.overload ? parseSpellEffects(oracleText, name) : null;
+    const normal = parsed.overload || parsed.awaken ? parseSpellEffects(oracleText, name) : null;
     return {
       known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.additionalCosts?.length ?? 0) + (parsed.discardCost ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
       unknown: normal ? [...new Set([...normal.unknown, ...parsed.unknown])] : parsed.unknown,
@@ -316,6 +316,13 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
       continue;
     }
     if (spell) {
+      const awaken = AWAKEN_RE.exec(line);
+      if (awaken) {
+        const parsed = parseSpellEffects(oracleText, name, { alternative: true });
+        const status = parsed.unknown.length === 0 ? "auto" : "partial";
+        items.push({ title: "Éveil", text: `${line} : peut se lancer pour ce coût ; met alors ${awaken[1]} marqueurs +1/+1 sur un terrain ciblé que tu contrôles, qui devient une créature Élémental 0/0 avec la célérité. C'est toujours un terrain.`, status, ...(status === "partial" ? { manual: parsed.unknown } : {}) });
+        continue;
+      }
       if (overload && /^overload \{/i.test(line)) {
         items.push({ title: "Surcharge", text: `${line} : peut se lancer pour ce coût ; « cible » devient alors « chaque ».`, status: "auto" });
         continue;

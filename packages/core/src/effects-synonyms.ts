@@ -46,6 +46,13 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "cette-carte", example: "When enchanted creature dies, return that card to its owner's hand.", from: /\bthat card\b/gi, to: "it" },
   { id: "ces-cartes", example: "Exile the top two cards of your library. You may play those cards this turn.", from: /\bthose cards\b/gi, to: "them" },
   { id: "cette-creature", example: "Put a +1/+1 counter on target creature you control. Then that creature fights target creature you don't control.", from: /\bthat creature\b/gi, to: "it" },
+  {
+    id: "jusqu-a-une-cible-autre-que-soi",
+    example: "Exile up to one target nonland permanent other than this creature.",
+    from: /\bup to one target ([a-z -]+?) other than ~/gi,
+    to: "up to one other target $1",
+  },
+  { id: "cible-autre-que-soi", example: "Whenever a land you control enters, you may exile target nonland permanent other than this creature.", from: /\btarget ([a-z -]+?) other than ~/gi, to: "another target $1" },
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
 ];
 

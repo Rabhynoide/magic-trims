@@ -1,0 +1,178 @@
+[
+ {
+  "name": "Naya Charm",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Naya Charm deals 3 damage to target creature.\n• Return target card from a graveyard to its owner's hand.\n• Tap all creatures target player controls.",
+  "manaCost": "{R}{G}{W}"
+ },
+ {
+  "name": "Fertilid",
+  "typeLine": "Creature — Elemental",
+  "oracleText": "This creature enters with two +1/+1 counters on it.\n{1}{G}, Remove a +1/+1 counter from this creature: Target player searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles.",
+  "manaCost": "{2}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Obuun, Mul Daya Ancestor",
+  "typeLine": "Legendary Creature — Elf Spirit",
+  "oracleText": "At the beginning of combat on your turn, up to one target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is Obuun's power. It's still a land.\nLandfall — Whenever a land you control enters, put a +1/+1 counter on target creature.",
+  "manaCost": "{1}{R}{G}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Far Wanderings",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.\nThreshold — If there are seven or more cards in your graveyard, instead search your library for up to three basic land cards, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Circuitous Route",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for up to two basic land cards and/or Gate cards, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{3}{G}"
+ },
+ {
+  "name": "Condemn",
+  "typeLine": "Instant",
+  "oracleText": "Put target attacking creature on the bottom of its owner's library. Its controller gains life equal to its toughness.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Emeria Shepherd",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nLandfall — Whenever a land you control enters, you may return target nonland permanent card from your graveyard to your hand. If that land is a Plains, you may return that nonland permanent card to the battlefield instead.",
+  "manaCost": "{5}{W}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Multani, Yavimaya's Avatar",
+  "typeLine": "Legendary Creature — Elemental Avatar",
+  "oracleText": "Reach, trample\nMultani gets +1/+1 for each land you control and each land card in your graveyard.\n{1}{G}, Return two lands you control to their owner's hand: Return this card from your graveyard to your hand.",
+  "manaCost": "{4}{G}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Rites of Flourishing",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of each player's draw step, that player draws an additional card.\nEach player may play an additional land on each of their turns.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Admonition Angel",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nLandfall — Whenever a land you control enters, you may exile target nonland permanent other than this creature.\nWhen this creature leaves the battlefield, return all cards exiled with it to the battlefield under their owners' control.",
+  "manaCost": "{3}{W}{W}{W}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Sandstone Oracle",
+  "typeLine": "Artifact Creature — Sphinx",
+  "oracleText": "Flying\nWhen this creature enters, choose an opponent. If that player has more cards in hand than you, draw cards equal to the difference.",
+  "manaCost": "{7}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Trove Warden",
+  "typeLine": "Creature — Cat Beast",
+  "oracleText": "Vigilance\nLandfall — Whenever a land you control enters, exile target permanent card with mana value 3 or less from your graveyard.\nWhen this creature dies, put each permanent card exiled with it onto the battlefield under the control of that card's owner.",
+  "manaCost": "{2}{W}{W}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Hour of Revelation",
+  "typeLine": "Sorcery",
+  "oracleText": "This spell costs {3} less to cast if there are ten or more nonland permanents on the battlefield.\nDestroy all nonland permanents.",
+  "manaCost": "{3}{W}{W}{W}"
+ },
+ {
+  "name": "The Mending of Dominaria",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II — Mill two cards, then you may return a creature card from your graveyard to your hand.\nIII — Return all land cards from your graveyard to the battlefield, then shuffle your graveyard into your library.",
+  "manaCost": "{3}{G}{G}"
+ },
+ {
+  "name": "Inspiring Call",
+  "typeLine": "Instant",
+  "oracleText": "Draw a card for each creature you control with a +1/+1 counter on it. Those creatures gain indestructible until end of turn. (Damage and effects that say \"destroy\" don't destroy them.)",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Sylvan Reclamation",
+  "typeLine": "Instant",
+  "oracleText": "Exile up to two target artifacts and/or enchantments.\nBasic landcycling {2} ({2}, Discard this card: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.)",
+  "manaCost": "{3}{G}{W}"
+ },
+ {
+  "name": "Khalni Heart Expedition",
+  "typeLine": "Enchantment",
+  "oracleText": "Landfall — Whenever a land you control enters, you may put a quest counter on this enchantment.\nRemove three quest counters from this enchantment and sacrifice it: Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Sylvan Advocate",
+  "typeLine": "Creature — Elf Druid Ally",
+  "oracleText": "Vigilance\nAs long as you control six or more lands, this creature and land creatures you control get +2/+2.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Krosan Verge",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Search your library for a Forest card and a Plains card, put them onto the battlefield tapped, then shuffle."
+ },
+ {
+  "name": "Scaretiller",
+  "typeLine": "Artifact Creature — Scarecrow",
+  "oracleText": "Whenever this creature becomes tapped, choose one —\n• You may put a land card from your hand onto the battlefield tapped.\n• Return target land card from your graveyard to the battlefield tapped.",
+  "manaCost": "{4}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Needle Spires",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {R} or {W}.\n{2}{R}{W}: Until end of turn, this land becomes a 2/1 red and white Elemental creature with double strike. It's still a land."
+ },
+ {
+  "name": "Waker of the Wilds",
+  "typeLine": "Creature — Merfolk Shaman",
+  "oracleText": "{X}{G}{G}: Put X +1/+1 counters on target land you control. That land becomes a 0/0 Elemental creature with haste. It's still a land.",
+  "manaCost": "{2}{G}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Abundance",
+  "typeLine": "Enchantment",
+  "oracleText": "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind. Put that card into your hand and put all other cards revealed this way on the bottom of your library in any order.",
+  "manaCost": "{2}{G}{G}"
+ },
+ {
+  "name": "Treacherous Terrain",
+  "typeLine": "Sorcery",
+  "oracleText": "Treacherous Terrain deals damage to each opponent equal to the number of lands that player controls.\nBasic landcycling {2} ({2}, Discard this card: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.)",
+  "manaCost": "{6}{R}{G}"
+ },
+ {
+  "name": "Embodiment of Insight",
+  "typeLine": "Creature — Elemental",
+  "oracleText": "Vigilance\nLand creatures you control have vigilance.\nLandfall — Whenever a land you control enters, you may have target land you control become a 3/3 Elemental creature with haste until end of turn. It's still a land.",
+  "manaCost": "{4}{G}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Planar Outburst",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all nonland creatures.\nAwaken 4—{5}{W}{W}{W} (If you cast this spell for {5}{W}{W}{W}, also put four +1/+1 counters on target land you control and it becomes a 0/0 Elemental creature with haste. It's still a land.)",
+  "manaCost": "{3}{W}{W}"
+ }
+]

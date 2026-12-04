@@ -179,11 +179,13 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Force of Vigor : « Destroy up to two target artifacts and/or enchantments. » (une cible par exemplaire, distinctes, 115.3) ;
   // Wear Down : « destroy two target artifacts and/or enchantments » (exactement deux).
-  if ((m = /^destroy (up to )?(one|two|three) target (.+?)s(?: and\/or (.+?)s)?$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[4] ? `${m[3]!} or ${m[4]}` : m[3]!);
-    const n = { one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
-    const upTo = !!m[1];
-    if (filter) return Array.from({ length: n }, () => ({ type: "destroy" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(upTo ? { upTo: true } : {}), distinct: true }) }));
+  // Sylvan Reclamation : « Exile up to two target artifacts and/or enchantments. »
+  if ((m = /^(destroy|exile) (up to )?(one|two|three) target (.+?)s(?: and\/or (.+?)s)?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[5] ? `${m[4]!} or ${m[5]}` : m[4]!);
+    const n = { one: 1, two: 2, three: 3 }[m[3]!.toLowerCase()]!;
+    const upTo = !!m[2];
+    const type = m[1]!.toLowerCase() as "destroy" | "exile";
+    if (filter) return Array.from({ length: n }, () => ({ type, target: target({ label: permanentLabel(filter), permanent: filter, ...(upTo ? { upTo: true } : {}), distinct: true }) }));
   }
   // Bow of Nylea : « Put up to four target cards from your graveyard on the bottom of your library in any order. »
   if ((m = /^put up to (one|two|three|four|five) target (.+?) from your graveyard on the bottom of your library(?: in any order)?$/i.exec(s))) {
@@ -203,7 +205,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (returned) return returned;
   }
   // Scavenging Ooze, Relic of Progenitus : « Exile target card from a graveyard. », « Exile up to one target card from an opponent's graveyard. »
-  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card) from (a|an opponent's|your) graveyard$/i.exec(s))) {
+  // Trove Warden : « exile target permanent card with mana value 3 or less from your graveyard ».
+  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card(?: with mana value \d+ or (?:less|greater))?) from (a|an opponent's|your) graveyard$/i.exec(s))) {
     const filter = parseGraveyardTarget(`${m[2]!} from ${m[3]!} graveyard`);
     if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
   }
@@ -258,6 +261,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "noUntap", on: { filter } }];
   }
   // « Untap all lands you control. », « Tap all creatures your opponents control. », « Tap each creature an opponent controls. »
+  // Naya Charm : « Tap all creatures target player controls. » (`player` : la cible joueur).
+  if ((m = /^(tap|untap) all (.+?) target player controls$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter && !filter.controller) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter, player: target(playerTarget("target player")) }];
+  }
   if ((m = /^(tap|untap) (?:all|each) (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);
     if (filter) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter }];

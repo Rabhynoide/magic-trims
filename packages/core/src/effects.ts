@@ -108,6 +108,9 @@ function drawShieldLabel(effects: Effect[]): string {
     .join(", puis ");
 }
 
+/** Éveil : « Awaken 4—{5}{W}{W}{W} » (N, coût). */
+export const AWAKEN_RE = /^awaken (\d+)\s*[—–-]\s*((?:\{[^}]+\})+)/im;
+
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
   const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
@@ -123,6 +126,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   if (overload) {
     const parsed = parseSpellEffects(options.alternative ? overloadedText(oracleText) : oracleText.split("\n").filter((l) => !/^overload \{/i.test(l)).join("\n"), cardName);
     return { ...parsed, alternativeCost: overload, overload: true };
+  }
+  // Éveil (702.113a) : « Awaken N—{coût} » : lancé pour ce coût, le sort met aussi N marqueurs +1/+1 sur un terrain ciblé que l'on contrôle,
+  // qui devient une créature Élémental 0/0 avec la célérité (pour toujours). Sans éveil, la ligne n'a pas d'effet ni de cible.
+  const awaken = AWAKEN_RE.exec(oracleText);
+  if (awaken) {
+    const rest = oracleText.split("\n").filter((l) => !/^awaken \d/i.test(l.trim())).join("\n");
+    const text = options.alternative ? `${rest}\nPut ${awaken[1]} +1/+1 counters on target land you control. That land becomes a 0/0 Elemental creature with haste.` : rest;
+    return { ...parseSpellEffects(text, cardName), alternativeCost: awaken[2]!, awaken: parseInt(awaken[1]!, 10) };
   }
   // Spree (Trash the Town) : « Spree » puis une ligne par mode, « + {2} — effet ». Au moins un mode, chacun ajoute son coût.
   const lines = oracleText.replace(/\([^)]*\)/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
@@ -355,6 +366,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Les phrases qui complètent un effet déjà lu (Living Death, Cavalier of Thorns, Tyrant of Discord).
   const followUps: RegExp[] = [];
   let pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null = null;
+  let pendingGraveyard: { from: number; cond: NonNullable<Effect["ifGraveyard"]> } | null = null;
   let pendingMainPhase: number | null = null;
   let pendingDesignation: { from: number; cond: NonNullable<Effect["ifDesignation"]> } | null = null;
   let pendingKicked: number | null = null;
@@ -389,6 +401,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (pendingTargetIs) for (const e of result.effects.slice(pendingTargetIs.from)) e.ifTargetIs = pendingTargetIs.cond;
     pendingTargetIs = null;
     if (pendingIf) for (const e of result.effects.slice(pendingIf.from)) e.ifControls = pendingIf.cond;
+    if (pendingGraveyard) for (const e of result.effects.slice(pendingGraveyard.from)) e.ifGraveyard = pendingGraveyard.cond;
+    pendingGraveyard = null;
     if (pendingMainPhase !== null) for (const e of result.effects.slice(pendingMainPhase)) e.ifMainPhase = true;
     if (pendingNoCounters) for (const e of result.effects.slice(pendingNoCounters.from)) e.ifSelfNoCounters = pendingNoCounters.kind;
     pendingNoCounters = null;
@@ -453,7 +467,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     result.targets.splice(0, result.targets.length, ...structuredClone(snap.targets));
     followUps.splice(0, followUps.length, ...snap.followUps);
     result.unknown.length = snap.unknown;
-    pendingIf = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
+    pendingIf = pendingGraveyard = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
     pendingPrevented = null;
     pendingMainPhase = pendingKicked = pendingDesignation = pendingGift = null;
   };
@@ -811,6 +825,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         }
       }
     }
+    // Seuil (Far Wanderings) : « If there are seven or more cards in your graveyard, instead search … » : la phrase précédente n'a lieu que sans le seuil.
+    if ((m = /^if there are (\w+) or more (?:([a-z]+) )?cards in your graveyard, (.+)$/i.exec(s)) && typeof amount(m[1]!) === "number") {
+      const cond = { types: m[2] ? [m[2].toLowerCase()] : [], atLeast: amount(m[1]!) as number };
+      pendingGraveyard = { from: result.effects.length, cond };
+      s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+      const instead = /^instead,? (.+)$/i.exec(s);
+      if (instead) {
+        s = instead[1]!.charAt(0).toUpperCase() + instead[1]!.slice(1);
+        const from = result.effects.slice(previousStart, sentenceStart).every((e) => e.type === "shuffle") ? beforePreviousStart : previousStart;
+        for (const e of result.effects.slice(from, sentenceStart)) if (!e.ifGraveyard) e.ifGraveyard = { ...cond, not: true };
+      }
+    }
     // « If you control eight or more lands, draw a card. »
     if ((m = /^if you control (\w+) or more (.+?), (.+)$/i.exec(s))) {
       const filter = parsePermanentFilter(`${m[2]!} you control`);
@@ -1120,6 +1146,27 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       });
       continue;
     }
+    // Circuitous Route : « Search your library for up to two basic land cards and/or Gate cards, put them onto the battlefield tapped ».
+    if ((m = /^search your library for up to (two|three) basic land cards and\/or ([A-Z][a-z]+) cards, put them onto the battlefield( tapped)?$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+      result.effects.push({ type: "search", types: ["land"], basic: true, orTypes: [m[2]!.toLowerCase()], to: "battlefield", reveal: false, count: amount(m[1]!) as number, ...(m[3] ? { tapped: true } : {}) });
+      continue;
+    }
+    // Krosan Verge : « Search your library for a Forest card and a Plains card, put them onto the battlefield tapped » (une recherche par carte).
+    if ((m = /^search your library for an? (plains|island|swamp|mountain|forest) card and an? (plains|island|swamp|mountain|forest) card, put them onto the battlefield( tapped)?$/i.exec(s))) {
+      for (const t of [m[1]!, m[2]!]) result.effects.push({ type: "search", types: [t.toLowerCase()], to: "battlefield", reveal: false, ...(m[3] ? { tapped: true } : {}) });
+      continue;
+    }
+    // Fertilid : « Target player searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles. »
+    if ((m = /^target player searches their library for (a|up to two|up to three) basic land cards?, puts? (?:it|them) onto the battlefield( tapped)?$/i.exec(s))) {
+      const t = target({ label: "joueur", player: true });
+      const n = /two/i.test(m[1]!) ? 2 : /three/i.test(m[1]!) ? 3 : 1;
+      result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", reveal: false, who: { target: t }, ...(n > 1 ? { count: n } : {}), ...(m[2] ? { tapped: true } : {}) });
+      if (/^(?:then )?shuffles\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+        result.effects.push({ type: "shuffle", who: { target: t } });
+        followUps.push(/^(?:then )?shuffles$/i);
+      }
+      continue;
+    }
     // Harvest Season : « Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped ».
     if ((m = /^search your library for up to X basic land cards, where X is (.+?),? put those cards onto the battlefield( tapped)?$/i.exec(s))) {
       const q = quantityOf(m[1]!, -1);
@@ -1380,6 +1427,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Sandstone Oracle : « choose an opponent. If that player has more cards in hand than you, draw cards equal to the difference. »
+    if (/^choose an opponent$/i.test(s) && /^if that player has more cards in hand than you, draw cards equal to the difference\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      const t = target({ label: "adversaire", player: true, opponent: true, choice: true });
+      result.effects.push({ type: "draw", who: "you", count: { q: { handDifference: t } } });
+      followUps.push(/^if that player has more cards in hand than you, draw cards equal to the difference$/i);
+      continue;
+    }
     if ((m = new RegExp(`^an opponent draws ${NUM} cards?$`, "i").exec(s))) {
       const who = { target: target({ label: "adversaire qui pioche", player: true, opponent: true, choice: true }) };
       result.effects.push({ type: "draw", who, count: amount(m[1]!) });
@@ -1631,25 +1685,60 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
-    // Inkmoth Nexus, terrains-créatures : « ~ becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn. It's still a land. »
-    if (
-      (m = /^~ becomes an? (\d+)\/(\d+) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))? until end of turn$/.exec(s)) &&
-      keywordList(m[6] ?? "").every((k) => KEYWORD_HELP[k])
-    ) {
-      const colors = (m[3] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);
-      const subtypes = (m[4] ?? "").trim().split(" ").filter(Boolean);
-      result.effects.push({
-        type: "animate",
-        self: true,
-        power: parseInt(m[1]!, 10),
-        toughness: parseInt(m[2]!, 10),
-        keywords: keywordList(m[6] ?? ""),
-        ...(m[5] ? { types: ["Artifact"] } : {}),
-        ...(subtypes.length > 0 ? { subtypes } : {}),
-        ...(colors.length > 0 ? { colors } : {}),
-      });
-      if (/^it's still a land\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) followUps.push(/^it's still a land$/i);
+    // Inspiring Call : « Draw a card for each creature you control with a +1/+1 counter on it. Those creatures gain indestructible until end of turn. »
+    if ((m = /^those creatures (gains? .+|gets? .+)$/i.exec(s)) && prev && "count" in prev && typeof prev.count === "object" && "perPermanent" in prev.count && !prev.count.all) {
+      const filter = prev.count.perPermanent;
+      const inner = parseSpellEffects(`Creatures you control ${m[1]!}.`, cardName).effects;
+      if (inner.length === 1 && inner[0]!.type === "grantAll" && filter.controller === "you") {
+        result.effects.push({ ...inner[0]!, filter });
+        continue;
+      }
+    }
+    // Emeria Shepherd : « If that land is a Plains, you may return that nonland permanent card to the battlefield instead. »
+    if ((m = /^[Ii]f that land is an? (Plains|Island|Swamp|Mountain|Forest), you may return (?:that [a-z -]+? card|it) to the battlefield instead$/.exec(s)) && prev?.type === "fromGraveyard" && prev.to === "hand" && !prev.battlefieldIfEvent) {
+      prev.battlefieldIfEvent = m[1]!;
       continue;
+    }
+    // « It's still a land. » après une animation lue par un autre chemin (Obuun : « where X is … », lu par `parseFactoredQuantity`).
+    if (/^it's still a land$/i.test(s) && prev?.type === "animate") continue;
+    // Inkmoth Nexus, terrains-créatures : « ~ becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn. It's still a land. »
+    // Needle Spires : « Until end of turn, ~ becomes a 2/1 red and white Elemental creature with double strike. » ; Obuun : « up to one target land you
+    // control becomes an X/X Elemental creature with trample and haste until end of turn, where X is Obuun's power » (X lu par `parseFactoredQuantity`) ;
+    // Embodiment of Insight : « you may have target land you control become a 3/3 Elemental creature with haste until end of turn » ;
+    // Waker of the Wilds, éveil : « That land becomes a 0/0 Elemental creature with haste » (sans durée : pour toujours, 611.2a).
+    if (
+      (m = /^(?:[Uu]ntil end of turn, )?(?:[Hh]ave )?(~|[Tt]hat land|(?:[Uu]p to one |[Aa]nother )?target (.+?)) becom(?:es|e) an? (\d+|X)\/(\d+|X) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))?( until end of turn)?$/.exec(s)) &&
+      keywordList(m[8] ?? "").every((k) => KEYWORD_HELP[k]) &&
+      (m[3] === m[4] || (m[3] !== "X" && m[4] !== "X"))
+    ) {
+      const timed = /^until end of turn, /i.test(s) || !!m[9];
+      const who = m[1]!;
+      const filter = m[2] ? parsePermanentFilter(m[2]) : null;
+      const lastTarget = result.targets.length - 1;
+      const ok = who === "~" ? timed && !/^have /i.test(s.replace(/^until end of turn, /i, "")) : /^that land$/i.test(who) ? lastTarget >= 0 && !timed : !!filter;
+      if (ok) {
+        const colors = (m[5] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);
+        const subtypes = (m[6] ?? "").trim().split(" ").filter(Boolean);
+        const pt = m[3] === "X" ? { power: 0, toughness: 0, ptX: true as const } : { power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10) };
+        const on =
+          who === "~"
+            ? { self: true }
+            : /^that land$/i.test(who)
+              ? { target: lastTarget }
+              : { target: target({ label: permanentLabel(filter!), permanent: filter!, ...(/^up to one/i.test(who) ? { upTo: true } : {}), ...(/^another/i.test(who) ? { another: true } : {}) }) };
+        result.effects.push({
+          type: "animate",
+          ...on,
+          ...pt,
+          keywords: keywordList(m[8] ?? ""),
+          ...(m[7] ? { types: ["Artifact"] } : {}),
+          ...(subtypes.length > 0 ? { subtypes } : {}),
+          ...(colors.length > 0 ? { colors } : {}),
+          ...(timed ? {} : { forever: true }),
+        });
+        if (/^it's still a land\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) followUps.push(/^it's still a land$/i);
+        continue;
+      }
     }
     // Scale Up : « Until end of turn, target creature you control becomes a green Wurm with base power and toughness 6/4. » (surcharge : « each creature you control »).
     if ((m = /^[Uu]ntil end of turn, (?:target (.+?)|each (.+?)) becomes an? ((?:white|blue|black|red|green) )?([A-Z][a-z]+) with base power and toughness (\d+)\/(\d+)$/.exec(s))) {
@@ -1809,6 +1898,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "copyEventCard" && !prev.endStepUnless) {
       prev.sacrificeAtEnd = true;
       continue;
+    }
+    // Condemn : « Put target attacking creature on the bottom of its owner's library. » ; Griptide : « Put target creature on top of its owner's library. »
+    if ((m = /^put (up to one )?target (.+?) on (?:the )?(top|bottom) of its owner's library$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[2]!);
+      if (filter) {
+        result.effects.push({ type: "permanentToLibrary", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }), position: m[3]!.toLowerCase() as "top" | "bottom" });
+        continue;
+      }
     }
     // Chaos Warp.
     if ((m = /^the owner of target (.+?) shuffles it into their library$/i.exec(s))) {
@@ -2090,6 +2187,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
       const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}), ...(m[3] ? { another: true } : {}), ...(eventPlayer ? { eventPlayer: true } : {}) });
       result.effects.push(m[1]!.toLowerCase() === "destroy" ? { type: "destroy", target: t } : { type: "exile", target: t, ...(untilMonarch ? { untilMonarch: true } : {}), ...(untilLeaves ? { untilLeaves: true } : {}) });
+    } else if ((m = /^(?:return all cards|put each (permanent )?card) exiled with (?:~|it) (?:to|onto) the battlefield under (?:their owners' control|the control of that card's owner|its owner's control)$/i.exec(s))) {
+      // Admonition Angel, Trove Warden.
+      result.effects.push({ type: "returnAllExiledWith", ...(m[1] ? { permanentsOnly: true } : {}) });
     } else if (/^if a creature is put into exile this way, return each other card exiled with ~ to the battlefield under its owner's control$/i.test(s)) {
       // Mysterious Limousine : les autres cartes exilées par cette source reviennent si une créature vient d'être exilée.
       result.effects.push({ type: "returnExiledWith" });

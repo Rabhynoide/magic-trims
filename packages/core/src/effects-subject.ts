@@ -24,13 +24,13 @@ function plainToken(text: string): boolean {
 const SUBJECT = "(you|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|its controller|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
-const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
+export const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
 
 /**
  * Quantité propre à chaque joueur touché : « creature they control », « cards in their hand », « creature card in their graveyard »
  * (après « the number of » ou « for each »). Évaluée séparément pour chaque joueur à la résolution (`Amount.perPlayer`).
  */
-function perPlayerCount(text: string): Amount | null {
+export function perPlayerCount(text: string): Amount | null {
   const t = text.trim().replace(/^the number of /i, "");
   let m: RegExpExecArray | null;
   if ((m = /^(.+?) (?:they|that player) controls?$/i.exec(t)) && !/\b(?:you|opponents?|attacking|blocking)\b|\bthat\b/i.test(m[1]!)) {

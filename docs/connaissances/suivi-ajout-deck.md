@@ -5,3 +5,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | Date | Deck | Modèle | Messages du fil (≈) | Durée (≈) | Cartes gagnées | `ajout-deck` utilisée |
 |---|---|---|---|---|---|---|
 | 2026-12-04 | Eshki Dragonclaw (issue 348, PR 349 et 350) | Opus | 6 | 1 h 30 | 16 / 16 du deck (+78 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-04 | Land's Wrath / Obuun (issue 351, PR 352) | Opus | 2 | 1 h | 26 / 26 du deck (+227 Commander full) | oui (avec `prompt-moteur`) |

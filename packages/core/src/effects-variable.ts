@@ -3,6 +3,7 @@ import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, pla
 import { counterKind, damageTarget, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
 import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
 import { parseCount } from "./statics.js";
+import { PER_PLAYER, perPlayerCount } from "./effects-subject.js";
 
 /**
  * « the number of creatures you control », « creature on the battlefield »… :
@@ -241,9 +242,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const [qText, who] = /^~ deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
     // « This creature deals damage equal to its power » : « its » est la source.
     const selfStat = /^~ deals damage equal to/i.test(s) ? /^its (power|toughness)$/i.exec(qText) : null;
-    const q = selfStat ? ({ q: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", of: "self" } } as Amount) : quantityOf(qText, lastTarget());
+    // Treacherous Terrain : « to each opponent equal to the number of lands that player controls » : décompte propre à chaque adversaire.
+    const perPlayer = /^each (?:opponent|player)$/i.test(who) && PER_PLAYER.test(qText) ? perPlayerCount(qText) : null;
+    const q = perPlayer ?? (selfStat ? ({ q: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", of: "self" } } as Amount) : quantityOf(qText, lastTarget()));
     if (!q) return null;
     if (/^each opponent$/i.test(who)) return [{ type: "damageEach", who: "opponents", amount: q }];
+    if (/^each player$/i.test(who) && perPlayer) return [{ type: "damageEach", who: "players", amount: q }];
     if (/^that creature$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "eventCard", amount: q }];
     const spec = damageTarget(who);
     return spec ? [{ type: "damage", target: target(spec), amount: q }] : null;
