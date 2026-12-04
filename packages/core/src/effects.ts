@@ -1412,6 +1412,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // 603.7c, forme générale : « Whenever a creature you control deals combat damage to a player this turn, time travel » (The Girl in the Fireplace).
+    if ((m = /^(When|Whenever) ((?:an?|one or more) [^,]+?) this turn, (.+)$/i.exec(s)) && !/\b(?:that|those|it|its)\b/i.test(m[2]!)) {
+      const text = `${m[1]!} ${m[2]!}, ${m[3]!}.`;
+      const ability = parsePermanentAbilities(text, cardName);
+      if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+        result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when" });
+        continue;
+      }
+    }
     // Arcane Denial : « Its controller may draw up to two cards at the beginning of the next turn's upkeep. » / « You draw a card at the beginning of … ».
     if ((m = /^(its controller|you) (.+) at the beginning of the next turn's upkeep$/i.exec(s)) && (/^you$/i.test(m[1]!) || result.targets.length > 0)) {
       const you = /^you$/i.test(m[1]!);
@@ -1703,8 +1712,60 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Artificer Class : « Reveal cards from the top of your library until you reveal an artifact card. »
-    if ((m = /^reveal cards from the top of your library until you reveal an? (non)?(artifact|creature|land|enchantment|planeswalker|instant|sorcery) card$/i.exec(s))) {
-      result.effects.push({ type: "revealUntil", types: [m[2]!.toLowerCase()], ...(m[1] ? { not: true } : {}), to: "hand" });
+    // Ecstatic Beauty, The Parting of the Ways : des marqueurs de temps sur les cartes exilées par l'effet précédent.
+    if ((m = /^put (\w+) time counters on each of those cards that has suspend$/i.exec(s)) && prev?.type === "exileTop") {
+      const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
+      if (Number.isFinite(n)) {
+        result.effects.push({ type: "timeCountersExiled", count: n, onlySuspend: true });
+        continue;
+      }
+    }
+    if (/^for each nonland card exiled this way, put a number of time counters on that card equal to its mana value$/i.test(s) && prev?.type === "exileTop") {
+      result.effects.push({ type: "timeCountersExiled", count: "mv", nonland: true });
+      continue;
+    }
+    if (/^if it doesn't have suspend, it gains suspend$/i.test(s) && (prev?.type === "timeCountersExiled" || prev?.type === "exileFromHandTime")) {
+      prev.gainSuspend = true;
+      continue;
+    }
+    // The Wedding of River Song, The Eleventh Doctor : exiler une carte de sa main avec autant de marqueurs de temps que sa valeur de mana.
+    if ((m = /^(?:then )?(?:you may )?exile an? (nonland )?card from your hand with a number of time counters on it equal to its mana value$/i.exec(s))) {
+      result.effects.push({ type: "exileFromHandTime", who: "you", ...(m[1] ? { nonland: true } : {}) });
+      continue;
+    }
+    if (/^then target opponent does the same$/i.test(s) && prev?.type === "exileFromHandTime" && prev.who === "you") {
+      result.effects.push({ ...prev, who: { target: target(playerTarget("opponent")) } });
+      continue;
+    }
+    if (/^cards exiled this way that don't have suspend gain suspend$/i.test(s) && prev?.type === "exileFromHandTime") {
+      for (const e of result.effects) if (e.type === "exileFromHandTime") e.gainSuspend = true;
+      continue;
+    }
+    // The Tenth Doctor : « Exile cards from the top of your library until you exile a nonland card » (les autres restent exilées) ;
+    // Sibylline Soothsayer : « … until you reveal a nonland card with mana value 3 or greater » ; The Day of the Doctor : « … a legendary card ».
+    if ((m = /^(reveal|exile) cards from the top of your library until you (?:reveal|exile) an? (non)?(artifact|creature|land|enchantment|planeswalker|instant|sorcery|legendary) card(?: with mana value (\d+) or greater)?$/i.exec(s))) {
+      const exile = m[1]!.toLowerCase() === "exile";
+      result.effects.push({ type: "revealUntil", types: [m[3]!.toLowerCase()], ...(m[2] ? { not: true } : {}), to: exile ? "exile" : "hand", ...(exile ? { restExile: true } : {}), ...(m[4] ? { minMv: parseInt(m[4], 10) } : {}) });
+      continue;
+    }
+    if (prev?.type === "revealUntil" && (m = /^(?:put (\w+) time counters on it|exile that card with (\w+) time counters on it)$/i.exec(s))) {
+      const n = NUMBER_WORDS[(m[1] ?? m[2])!.toLowerCase()] ?? parseInt((m[1] ?? m[2])!, 10);
+      if (Number.isFinite(n) && (m[2] || prev.to === "exile")) {
+        prev.to = "exile";
+        prev.timeCounters = n;
+        continue;
+      }
+    }
+    if (prev?.type === "revealUntil" && prev.to === "exile" && /^if it doesn't have suspend, it gains suspend$/i.test(s)) {
+      prev.gainSuspend = true;
+      continue;
+    }
+    if (prev?.type === "revealUntil" && /^put the rest of (?:the revealed cards|those exiled cards) on the bottom of your library in a random order$/i.test(s)) {
+      delete prev.restExile;
+      continue;
+    }
+    if (prev?.type === "revealUntil" && prev.to === "exile" && /^you may play that card for as long as ~ remains on the battlefield$/i.test(s)) {
+      prev.playWhileSource = true;
       continue;
     }
     if ((m = /^put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in a random order$/i.exec(s)) && prev?.type === "revealUntil") {

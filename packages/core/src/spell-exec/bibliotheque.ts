@@ -7,7 +7,7 @@ import { type TargetSpec, graveyardLabel } from "../effects-types.js";
 import { FINALITY, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
-import { hasCreatureType, searchHijacker } from "../statics.js";
+import { hasCreatureType, hasSuspend, searchHijacker } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -175,23 +175,47 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "revealUntil": {
       const revealed: CardInstanceId[] = [];
       let hit: CardInstanceId | undefined;
+      // « Exile cards from the top … until » : les autres cartes restent en exil (`restExile`), sauf « Put the rest … on the bottom ».
       for (const libId of [...caster.zones.library]) {
         revealed.push(libId);
         addRevealed(g.cards[libId]!, g.turnOrder);
         const d = g.cardData[g.cards[libId]!.cardId];
         const f = d?.faces?.[0] ?? d;
         const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : false;
-        if (effect.not ? !has : has) {
+        const mvOk = effect.minMv === undefined || (d?.manaValue ?? 0) >= effect.minMv;
+        if ((effect.not ? !has : has) && mvOk) {
           hit = libId;
           break;
         }
       }
       const kind = effect.types[0]!;
+      const what = effect.not ? `une carte non-${kind}` : `une carte ${kind === "legendary" ? "légendaire" : `de type ${kind}`}`;
       if (hit) {
         const taken = moveCardTo(g, hit, effect.to, "top", { controllerId: caster.id });
-        log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${effect.not ? `une carte non-${kind}` : `une carte de type ${kind}`} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : "arrive sur le champ de bataille"}.`);
+        log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${what}${effect.minMv !== undefined ? ` de valeur de mana ${effect.minMv} ou plus` : ""} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : effect.to === "exile" ? "est exilée" : "arrive sur le champ de bataille"}.`);
+        if (effect.to === "exile" && taken.zone === "exile") {
+          if (ability?.sourceId) taken.exiledWith = ability.sourceId;
+          if (effect.timeCounters) {
+            addCounters(g, taken, "time", effect.timeCounters);
+            log(g, null, `${cardName(g, taken)} reçoit ${plural(effect.timeCounters, "marqueur de temps", "marqueurs de temps")}.`);
+          }
+          if (effect.gainSuspend && !hasSuspend(g, taken)) {
+            taken.gainsSuspend = true;
+            log(g, null, `${cardName(g, taken)} gagne la suspension.`);
+          }
+          if (effect.playWhileSource) {
+            const holder = ability?.sourceId ?? source.instanceId;
+            taken.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, lands: true, whileOnBattlefield: holder };
+            log(g, null, `${caster.name} peut jouer ${cardName(g, taken)} tant que ${sourceName} reste sur le champ de bataille.`);
+          }
+          state.exiledThisWay = [taken.instanceId];
+        }
       } else log(g, null, `${caster.name} révèle toute sa bibliothèque sans trouver de carte voulue.`);
       const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
+      if (effect.restExile) {
+        for (const x of rest) moveCardTo(g, x, "exile", "top");
+        break;
+      }
       g.rngState = shuffleInPlace(rest, g.rngState);
       for (const x of rest) moveCardTo(g, x, "library", "bottom");
       break;

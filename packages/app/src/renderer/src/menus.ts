@@ -729,7 +729,12 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
           const options = chooseOptionsOf(data, f.face ?? 0) ?? [];
           return ui.askChoice("Choix à l'arrivée", options.map((o) => ({ value: o })), options[0]);
         }
-        if (what === "color") return ui.askChoice("Couleur choisie", [{ value: "W", label: "Blanc" }, { value: "U", label: "Bleu" }, { value: "B", label: "Noir" }, { value: "R", label: "Rouge" }, { value: "G", label: "Vert" }], "G");
+        if (what === "color") {
+          // Terrains « Thriving » : « choose a color other than red » (seules les couleurs permises sont proposées).
+          const allowed = chooseOptionsOf(data, f.face ?? 0);
+          const colors = [{ value: "W", label: "Blanc" }, { value: "U", label: "Bleu" }, { value: "B", label: "Noir" }, { value: "R", label: "Rouge" }, { value: "G", label: "Vert" }].filter((c) => !allowed || allowed.includes(c.value));
+          return ui.askChoice("Couleur choisie", colors, colors.some((c) => c.value === "G") ? "G" : colors[0]!.value);
+        }
         if (what === "card") return ui.askChoice("Type de carte choisi", CHOOSABLE_CARD_TYPES.map((t) => ({ value: t, label: CARD_TYPE_FR[t] ?? t })), "creature");
         return ui.askChoice("Type de créature choisi", CREATURE_TYPES.map((t) => ({ value: t })), mostCommonCreatureType(stateFromView(view), view.viewerId));
       };

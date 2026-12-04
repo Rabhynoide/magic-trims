@@ -18,6 +18,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   let m: RegExpExecArray | null;
   // Prolifération (701.27).
   if (/^proliferate$/i.test(s)) return [{ type: "proliferate" }];
+  // Voyage dans le temps (701.56) : « time travel », « time travel three times », « time travel, then time travel ».
+  if ((m = /^(?:then )?time travel(?: (twice|two times|three times))?(, then time travel)?$/i.exec(s))) {
+    const n = (m[1] ? (/three/i.test(m[1]) ? 3 : 2) : 1) + (m[2] ? 1 : 0);
+    return Array.from({ length: n }, () => ({ type: "timeTravel" as const }));
+  }
   // Enquêter (701.16) : « Investigate. », « investigate twice », « its controller investigates », « investigate that many times » (Piper Wright).
   if ((m = /^(?:then )?(?:(you|its controller|that player|they) )?investigates?(?: (once|twice|three times|(\w+) times|that many times))?$/i.exec(s))) {
     const times = (m[2] ?? "once").toLowerCase();
@@ -332,7 +337,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^if that card is an? ([a-z]+) card, ~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [], ifExiledSubtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() }];
   }
-  if (/^you may play (?:them|the exiled cards?|that card) this turn$/i.test(s)) return [{ type: "playExiledThisTurn" }];
+  if (/^you may play (?:them|the exiled cards?|that card|those cards) (?:this turn|until end of turn)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   // Ragavan, Nimble Pilferer : « Until end of turn, you may cast that card » (sorts seulement : pas de terrain).
   if (/^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card)(?: this turn)?$/i.test(s)) return [{ type: "playExiledThisTurn", castOnly: true }];
   if (/^until end of turn, you may play (?:them|the exiled cards?|that card)$/i.test(s)) return [{ type: "playExiledThisTurn" }];

@@ -109,6 +109,8 @@ export type TriggerEvent =
   | { type: "turnedFaceUp"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Le dernier marqueur de temps d'une carte suspendue est retiré (702.62a). */
   | { type: "lastTimeCounter"; cardId: CardInstanceId }
+  /** Des marqueurs sont retirés d'un permanent ou d'une carte en exil (Regenerations Restored, Dinosaurs on a Spaceship). */
+  | { type: "countersRemoved"; cardId: CardInstanceId; kind: string; amount: number; zone: "battlefield" | "exile" }
   /** Une carte avec la folie est défaussée en exil (702.35a). */
   | { type: "madnessExiled"; cardId: CardInstanceId }
   /** Miracle (702.94a) : la première carte piochée du tour est révélée. */

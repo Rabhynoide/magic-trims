@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -808,7 +808,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast)) {
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
-      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.plotted && !expired.lasting) {
+      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.plotted && !expired.lasting && !expired.whileOnBattlefield) {
         const when = expired.step && expired.turn === g.turn.number && g.turn.step !== expired.step ? ` : elle ne valait que pendant l'étape « ${expired.step} »` : expired.turn !== g.turn.number ? " : elle ne valait que pour le tour où elle a été donnée" : "";
         throw new ActionError(`L'autorisation de lancer ${cardName(g, card)} (${expired.reason}) n'est plus valable${when}.`);
       }
@@ -2562,6 +2562,7 @@ export function moveCardTo(
     delete card.exiledWith;
     delete card.rebound;
     delete card.suspended;
+    delete card.gainsSuspend;
     delete card.counters["time"];
   }
   card.controllerId = to === "battlefield" || to === "stack" ? (options.controllerId ?? card.controllerId) : card.ownerId;
@@ -2621,7 +2622,7 @@ export function moveCardTo(
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
     const what = !entered.faceDown && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
-    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? "G" : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
+    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
     // Flycatcher Giraffid : « enters with your choice of a reach counter or a vigilance counter » : l'option choisie est le marqueur posé.
     if (what === "option" && entered.chosenType && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "chooseType" && st.counterOption)) {
       addCounters(g, entered, counterKey(entered.chosenType), 1);
@@ -3183,12 +3184,12 @@ function flushTriggers(g: GameState): boolean {
     if (event.type === "step" && event.step === "upkeep") {
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile)) {
         const sus = g.cards[id]!;
-        if (sus.suspended && suspendInfo(g.cardData[sus.cardId])) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_TICK], suspendOnly: true });
+        if (isSuspended(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_TICK], suspendOnly: true });
       }
     }
     if (event.type === "lastTimeCounter") {
       const sus = g.cards[event.cardId];
-      if (sus?.zone === "exile") sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });
+      if (sus?.zone === "exile" && hasSuspend(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });
     }
     // Salle de donjon (309.4c) : sa capacité se déclenche quand le marqueur y entre.
     if (event.type === "roomEntered") {
@@ -4358,6 +4359,19 @@ function noteSurveil(g: GameState, player: PlayerState): void {
   emit(g, { type: "surveilled", playerId: player.id, nth: before + 1 });
 }
 
+/** Voyage dans le temps : la clé du second choix (les objets qui perdent un marqueur de temps). */
+export const timeTravelRemoveKey = (index: number) => -(60000 + index);
+
+/** 701.56a : les permanents que ce joueur contrôle avec un marqueur de temps et les cartes suspendues qu'il possède (avec un marqueur de temps). */
+export function timeTravelObjects(g: GameState, playerId: PlayerId): CardInstanceId[] {
+  const p = g.players[playerId];
+  if (!p) return [];
+  return [
+    ...p.zones.battlefield.filter((id) => (g.cards[id]!.counters["time"] ?? 0) > 0),
+    ...p.zones.exile.filter((id) => isSuspended(g, g.cards[id]!)),
+  ];
+}
+
 /** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 export const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
@@ -5021,6 +5035,48 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const ids = graveyardBottomRun(g, effects, index, targets, legal);
       const owner = ids[0] ? g.cards[ids[0]]!.ownerId : controller.id;
       if (askOrder(card, orderKey(index), ids, BOTTOM_ORDER_LABEL, owner)) return true;
+    }
+    // The Wedding of River Song : la carte de la main à exiler avec des marqueurs de temps (après la pioche qui précède) ; « target opponent does the same » : l'adversaire ciblé choisit.
+    if (effect.type === "exileFromHandTime") {
+      if (card.choices?.[index]) continue;
+      if ((card.appliedBefore ?? 0) < index) {
+        applySpellEffects(g, card, effects.slice(0, index), targets, legal);
+        card.appliedBefore = index;
+      }
+      const t = effect.who === "you" ? undefined : targets[effect.who.target];
+      const chooser = effect.who === "you" ? controller : t?.kind === "player" && legal[effect.who.target] ? g.players[t.id] : undefined;
+      const options = (chooser?.zones.hand ?? []).filter((id) => !effect.nonland || !/\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
+      if (!chooser || options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux exiler une carte${effect.nonland ? " non-terrain" : ""} de ta main avec autant de marqueurs de temps que sa valeur de mana`, playerId: chooser.id };
+      return true;
+    }
+    // Voyage dans le temps (701.56a) : les effets qui précèdent ont lieu d'abord (les cartes exilées avec des marqueurs de temps comptent déjà),
+    // puis le joueur choisit les objets qui reçoivent un marqueur, puis ceux qui en perdent un (chaque objet au plus une fois).
+    if (effect.type === "timeTravel") {
+      if (card.choices?.[index] && card.choices?.[timeTravelRemoveKey(index)]) continue;
+      if ((card.appliedBefore ?? 0) < index) {
+        applySpellEffects(g, card, effects.slice(0, index), targets, legal);
+        card.appliedBefore = index;
+      }
+      const options = timeTravelObjects(g, controller.id);
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [], [timeTravelRemoveKey(index)]: [] };
+        continue;
+      }
+      if (!card.choices?.[index]) {
+        card.cardChoice = { index, options, min: 0, max: options.length, label: "Voyage dans le temps : choisis les permanents et les cartes suspendues qui reçoivent un marqueur de temps (les autres pourront en perdre un)", playerId: controller.id };
+        return true;
+      }
+      const rest = options.filter((id) => !card.choices![index]!.includes(id));
+      if (rest.length === 0) {
+        card.choices = { ...card.choices, [timeTravelRemoveKey(index)]: [] };
+        continue;
+      }
+      card.cardChoice = { index: timeTravelRemoveKey(index), options: rest, min: 0, max: rest.length, label: "Voyage dans le temps : choisis ceux qui perdent un marqueur de temps", playerId: controller.id };
+      return true;
     }
     // 401.4 : une fois les prises faites, les cartes laissées « on the bottom of your library in any order » sont rangées par leur propriétaire.
     if (card.choices?.[index]) {
@@ -5916,6 +5972,7 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   if (p.foretell) return g.turn.number > p.turn;
   if (p.plotted) return card.zone === "exile" && g.turn.number > p.turn;
   if (p.lasting) return card.zone === "exile";
+  if (p.whileOnBattlefield) return card.zone === "exile" && g.cards[p.whileOnBattlefield]?.zone === "battlefield";
   if (p.turn !== g.turn.number) return false;
   if (p.step && g.turn.step !== p.step) return false;
   return true;
@@ -6746,6 +6803,7 @@ function checkChosenType(what: "creature" | "card" | "color" | "option", value: 
   if (what === "color") {
     const c = COLOR_LETTERS[v.toLowerCase()] ?? v.toUpperCase();
     if (!["W", "U", "B", "R", "G"].includes(c)) throw new ActionError("Choisis une couleur : W, U, B, R ou G.");
+    if (options && !options.includes(c)) throw new ActionError(`Choisis une couleur parmi : ${options.join(", ")}.`);
     return c;
   }
   if (what === "card") {
@@ -8367,6 +8425,20 @@ export function addCounters(g: GameState, card: CardInstance, kind: string, n: n
     emit(g, { type: "countersPut", cardId: card.instanceId, kind, amount: n, before, ...(first ? { first } : {}), ...(countersActor ? { by: countersActor } : {}) });
   }
   return n;
+}
+
+/**
+ * Retire des marqueurs d'un permanent ou d'une carte en exil ; rend le nombre retiré. Émet `countersRemoved` et, pour le dernier marqueur
+ * de temps, `lastTimeCounter` (702.62a, 702.63a).
+ */
+export function removeCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
+  const had = card.counters[kind] ?? 0;
+  const k = Math.min(had, Math.max(0, n));
+  if (k === 0) return 0;
+  setCounter(card, kind, had - k);
+  if (card.zone === "battlefield" || card.zone === "exile") emit(g, { type: "countersRemoved", cardId: card.instanceId, kind, amount: k, zone: card.zone });
+  if (kind === "time" && had - k === 0) emit(g, { type: "lastTimeCounter", cardId: card.instanceId });
+  return k;
 }
 
 /**

@@ -904,7 +904,22 @@ type EffectBase =
    * Artificer Class : « reveal cards from the top of your library until you reveal an artifact card. Put that card into your hand
    * and the rest on the bottom of your library in a random order. » (`not` : « a nonland card »).
    */
-  | { type: "revealUntil"; types: string[]; not?: boolean; to: "hand" | "battlefield" }
+  | {
+      type: "revealUntil";
+      types: string[];
+      not?: boolean;
+      to: "hand" | "battlefield" | "exile";
+      /** « a nonland card with mana value 3 or greater » (Sibylline Soothsayer). */
+      minMv?: number;
+      /** « Exile cards from the top of your library until … » : les autres cartes exilées y restent (The Tenth Doctor). */
+      restExile?: boolean;
+      /** « Put three time counters on it » / « Exile that card with three time counters on it ». */
+      timeCounters?: number;
+      /** « If it doesn't have suspend, it gains suspend. » */
+      gainSuspend?: boolean;
+      /** The Day of the Doctor : « You may play that card for as long as this Saga remains on the battlefield. » */
+      playWhileSource?: boolean;
+    }
   /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
   | { type: "attachAllEquipment"; target: number }
   /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
@@ -1135,6 +1150,22 @@ type EffectBase =
    * puis chacun reçoit un marqueur de plus de chaque type déjà présent (Bloom Hulk, Contagion Clasp).
    */
   | { type: "proliferate" }
+  /**
+   * Voyage dans le temps (701.56a) : pour chaque permanent que l'on contrôle avec un marqueur de temps et chaque carte suspendue que l'on possède,
+   * en mettre ou en retirer un, au choix (Time Beetle, All of History, All at Once). Une action par effet (« three times » : trois effets).
+   */
+  | { type: "timeTravel" }
+  /**
+   * Cartes exilées par l'effet précédent (`exiledThisWay`) : des marqueurs de temps (`count` ou leur valeur de mana), et la suspension
+   * (Ecstatic Beauty : « Put four time counters on each of those cards that has suspend » ; The Parting of the Ways : « For each nonland card
+   * exiled this way, put a number of time counters on that card equal to its mana value. If it doesn't have suspend, it gains suspend. »).
+   */
+  | { type: "timeCountersExiled"; count: number | "mv"; onlySuspend?: boolean; nonland?: boolean; gainSuspend?: boolean }
+  /**
+   * The Wedding of River Song, The Eleventh Doctor : « you may exile a [nonland] card from your hand with a number of time counters on it
+   * equal to its mana value » ; `who` : « Then target opponent does the same » ; `gainSuspend` : « Cards exiled this way that don't have suspend gain suspend ».
+   */
+  | { type: "exileFromHandTime"; nonland?: boolean; who: "you" | { target: number }; gainSuspend?: boolean }
   /** Pistus Strike, Fynn : « Its controller gets a poison counter », « that player gets two poison counters ». */
   | { type: "poison"; who: Who; count: number }
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
