@@ -322,7 +322,7 @@ export interface CardInstance {
   echoDue?: boolean;
   /** Choix de cartes en attente à la résolution (recherche, main révélée) : effet n° `index`. */
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
-  cardChoice?: { index: number; /** Présentation dédiée côté interface : séparation en deux tas, choix d'un tas (cartes de chaque tas dans `piles`), vote (votes déjà exprimés dans `votes`, publics, 701.38), donjon (701.49 : choix du donjon ou de la salle suivante). */ kind?: "pilesSplit" | "pilesPick" | "vote" | "venture"; piles?: CardInstanceId[][]; votes?: { name: string; option: string }[]; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean; /** Répondre « oui » paie ce coût de mana (« unless its controller pays {3} ») ; un paiement impossible est refusé. */ payMana?: string };
+  cardChoice?: { index: number; /** Présentation dédiée côté interface : séparation en deux tas, choix d'un tas (cartes de chaque tas dans `piles`), vote (votes déjà exprimés dans `votes`, publics, 701.38), donjon (701.49 : choix du donjon ou de la salle suivante). */ kind?: "pilesSplit" | "pilesPick" | "vote" | "venture"; piles?: CardInstanceId[][]; votes?: { name: string; option: string }[]; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean; /** Répondre « oui » paie ce coût de mana (« unless its controller pays {3} ») ; un paiement impossible est refusé. */ payMana?: string; /** 609.7a : la source de blessures dont la prévention est choisie (le bot prend une source adverse). */ damageSource?: boolean };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */
@@ -689,6 +689,11 @@ export interface DamagePrevention {
   byCreatures?: { notType?: string; opponentsOf?: PlayerId; filter?: PermanentFilter };
   /** Les blessures infligées par ces permanents précis (« target attacking creature would deal »). */
   byCardIds?: string[];
+  /** 609.7 : la source choisie à la résolution (permanent ou sort), dont les propriétés sont revérifiées au moment des blessures (615.9). */
+  byChosen?: { ids: string[]; colors?: string[]; types?: string[] };
+  /** 615.8 : seulement la prochaine fois ; `used` une fois des blessures prévenues (609.7b : une prévention qui ne prévient rien n'est pas consommée). */
+  once?: boolean;
+  used?: boolean;
 }
 
 export interface LogEntry {

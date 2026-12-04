@@ -191,6 +191,12 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       const mine = choice.options.filter((id) => g.cards[id]?.controllerId === botId && !Object.keys(g.cards[id]!.counters).some((k) => k === "-1/-1" || k === "poison"));
       return { type: "chooseCards", cardId: picking.instanceId, cardIds: mine };
     }
+    // 609.7a : la source dont les blessures seront prévenues : une source adverse (un sort sur la pile d'abord, puis un permanent).
+    if (choice.damageSource) {
+      const foes = choice.options.filter((id) => g.cards[id]!.controllerId !== botId);
+      const pick = foes.find((id) => g.cards[id]!.zone === "stack") ?? foes[0] ?? choice.options[0]!;
+      return { type: "chooseCards", cardId: picking.instanceId, cardIds: [pick] };
+    }
     // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
     const ids = choice.perPlayer
       ? choice.options.filter((id, i) => choice.options.findIndex((o) => g.cards[o]!.controllerId === g.cards[id]!.controllerId) === i)

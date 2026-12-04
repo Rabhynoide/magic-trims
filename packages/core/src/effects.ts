@@ -22,7 +22,7 @@ import { rewriteSentence } from "./effects-synonyms.js";
 import { parseFactoredQuantity, parseFactoredSentence } from "./effects-quantities.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
-import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type ThisWay, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type ChosenSource, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type ThisWay, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { countOf, negate, parseVariableSentence, quantityOf, thisWayOf } from "./effects-variable.js";
 
 export { selfToTilde };
@@ -178,7 +178,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^(?:~|it)$/i.test(t)) return { to: { self: true } };
     // Maze of Ith : « that creature » : la dernière cible lue.
     if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { to: { target: result.targets.length - 1 } };
-    if ((mm = /^you and (.+? you control)$/i.exec(t)) && parsePermanentFilter(mm[1]!)) return { to: { you: true, creatures: parsePermanentFilter(mm[1]!)! } };
+    if ((mm = /^you and(?:\/or)? (.+? you control)$/i.exec(t)) && parsePermanentFilter(mm[1]!)) return { to: { you: true, creatures: parsePermanentFilter(mm[1]!)! } };
     if (/^(?:any target|target .+)$/i.test(t)) {
       const spec = damageTarget(t);
       return spec ? { to: { target: -1 }, spec } : null;
@@ -186,6 +186,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // « creatures », « creatures you control », « Spirits you control », « attacking creatures you control ».
     const filter = /^other /i.test(t) ? null : parsePermanentFilter(t);
     return filter && filter.types.length + (filter.subtype ? 1 : 0) + (filter.anySubtype?.length ?? 0) > 0 ? { to: { creatures: filter } } : null;
+  };
+  /** 609.7 : « a source of your choice », « a red source of your choice », « a black or red source… », « an artifact source… », « a creature of your choice ». */
+  const chosenSource = (text: string): ChosenSource | null => {
+    const mm = /^an? (?:((?:white|blue|black|red|green|artifact|land)(?: or (?:white|blue|black|red|green|artifact|land))?) )?(source|creature) of your choice$/i.exec(text);
+    if (!mm) return null;
+    const words = mm[1] ? mm[1].toLowerCase().split(" or ") : [];
+    const COLOR: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+    const colors = words.filter((w) => COLOR[w]).map((w) => COLOR[w]!);
+    const types = [...words.filter((w) => !COLOR[w]).map((w) => w.charAt(0).toUpperCase() + w.slice(1)), ...(/^creature$/i.test(mm[2]!) ? ["Creature"] : [])];
+    // « a red or artifact source » (mélange couleur / type) : non lu.
+    if (colors.length > 0 && words.length !== colors.length) return null;
+    return { ...(colors.length ? { colors } : {}), ...(types.length ? { types } : {}) };
   };
   const preventSource = (text: string): { by: PreventBy; spec?: TargetSpec } | null => {
     const t = text.trim();
@@ -197,6 +209,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       return spec ? { by: { target: -1 }, spec } : null;
     }
     if (/^creatures$/i.test(t)) return { by: { creatures: {} } };
+    const chosen = chosenSource(t);
+    if (chosen) return { by: { chosen } };
     if ((mm = /^non-([A-Za-z]+) creatures$/i.exec(t))) return { by: { creatures: { notType: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() } } };
     if (/^creatures your opponents control$/i.test(t)) return { by: { creatures: { opponents: true } } };
     const filter = parsePermanentFilter(t);
@@ -1701,6 +1715,25 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const parsed = direct ? parsePreventionByTarget(m[2]!, m[1]) : parsePrevention(m[1]!, m[2], m[3], m[4]!);
       if (parsed) {
         result.effects.push(parsed);
+        continue;
+      }
+    }
+    // 615.8 : « The next time a source of your choice would deal damage to you this turn, prevent that damage. » (Circle of Protection: Red),
+    // « The next time target creature would deal damage this turn, prevent that damage. » (Awe Strike) ; 609.7 : « Prevent all damage a source of your choice would deal [to you] this turn. »
+    if ((m = /^the next time (.+?) would deal (combat )?damage(?: to (.+?))? this turn, prevent that damage$/i.exec(s)) || (m = /^prevent all (combat )?damage (an? .+? of your choice) would deal(?: to (.+?))? this turn$/i.exec(s))) {
+      const once = /^the next time/i.test(s);
+      const [srcText, kind, toText] = once ? [m[1]!, m[2], m[3]] : [m[2]!, m[1], m[3]];
+      const src = preventSource(srcText.replace(/^this creature$/i, "~"));
+      const to = toText ? preventRecipient(toText) : undefined;
+      if (src && (!toText || to) && !(src.spec && to?.spec)) {
+        const eff: Extract<Effect, { type: "preventDamage" }> = { type: "preventDamage", ...(kind ? { combat: true } : {}), ...(once ? { once: true } : {}), by: src.by, ...(to ? { to: to.to } : {}) };
+        const spec = src.spec ?? to?.spec;
+        if (spec) {
+          const idx = target(spec);
+          if (eff.by?.target === -1) eff.by = { ...eff.by, target: idx };
+          if (eff.to?.target === -1) eff.to = { ...eff.to, target: idx };
+        }
+        result.effects.push(eff);
         continue;
       }
     }

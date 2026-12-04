@@ -1,14 +1,14 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import type { Effect, Target } from "../effects.js";
 import { lifeSharers } from "../modes.js";
-import { WORD_OPTION, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, setDayNight, transformPermanent } from "../reducer.js";
+import { WORD_OPTION, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 import type { CardInstance, DamagePrevention } from "../types.js";
 
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, allMatching } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, allMatching } = c;
   switch (effect.type) {
     case "preventDamage": {
       // 615 : une prévention jusqu'à la fin du tour, appliquée par `modifyDamage`.
@@ -43,7 +43,34 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const t = dest(by.target);
         if (t?.kind === "card") p.byCardIds = [...(p.byCardIds ?? []), t.id];
       };
+      // 609.7a : la source choisie à la résolution (`startCardChoice`) ; aucune source possible : rien n'est prévenu.
+      let chosenName: string | undefined;
+      if (effect.by?.chosen) {
+        const ids = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]);
+        if (ids.length === 0) {
+          log(g, null, `${sourceName} : aucune source choisie, rien n'est prévenu.`);
+          break;
+        }
+        chosenName = cardName(g, g.cards[ids[0]!]!);
+      }
+      const withChosen = (p: DamagePrevention) => {
+        if (effect.once) p.once = true;
+        const ch = effect.by?.chosen;
+        if (ch) p.byChosen = { ids: (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]), ...(ch.colors ? { colors: ch.colors } : {}), ...(ch.types ? { types: ch.types } : {}) };
+      };
       const list = g.damagePreventions ?? (g.damagePreventions = []);
+      if (effect.once || effect.by?.chosen) {
+        const p = base();
+        withTo(p);
+        withBy(p);
+        withChosen(p);
+        list.push(p);
+        const from = chosenName ?? (effect.by?.self ? cardName(g, g.cards[selfId]!) : effect.by?.target !== undefined ? targetName(g, targets[effect.by.target]!) : "la source");
+        const dests = [...(p.toPlayers ?? []).map((id) => g.players[id]?.name ?? "?"), ...(p.toCardIds ?? []).map((id) => cardName(g, g.cards[id]!))];
+        const to = dests.length ? ` à ${dests.join(" ou ")}` : p.toCreatures ? " aux créatures concernées" : "";
+        log(g, null, `${sourceName} : ${effect.once ? "la prochaine fois que" : "chaque fois que"} ${from} infligerait des blessures${effect.combat ? " de combat" : ""}${to} ce tour, elles ${effect.once ? "seront prévenues" : "sont prévenues"}.`);
+        break;
+      }
       if (effect.both) {
         // « to and dealt by » : deux préventions, l'une sur les blessures reçues, l'autre sur les blessures infligées.
         const a = base();

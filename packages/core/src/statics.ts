@@ -12,7 +12,7 @@ import { areTeammates } from "./modes.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
-import { creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
+import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
 import type { CardData, CardInstance, DamagePrevention, GameState, PlayerId } from "./types.js";
 
@@ -2936,9 +2936,17 @@ function isCreatureSource(g: GameState, source: DamageSource): boolean {
   return !!perm && !source.spell && /\bCreature\b/.test(typeLineOf(g, perm));
 }
 
+/** 609.7b / 615.9 : l'objet a-t-il les propriétés demandées pour une source choisie (une des couleurs, un des types) ? */
+export function chosenSourceMatches(g: GameState, card: CardInstance, spec: { colors?: string[]; types?: string[] }): boolean {
+  if (spec.colors?.length && !colorsOf(g, card).some((c) => spec.colors!.includes(c))) return false;
+  if (spec.types?.length && !spec.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, card)))) return false;
+  return true;
+}
+
 /** Une prévention jusqu'à la fin du tour s'applique-t-elle à ces blessures (615) ? Toutes ses conditions doivent tenir. */
 function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }): boolean {
   if (p.remaining !== undefined && p.remaining <= 0) return false;
+  if (p.once && p.used) return false;
   if (p.combat && !source.combat) return false;
   if (p.noncombat && source.combat) return false;
   // Les destinataires : une seule clause suffit ; sans clause, toutes les blessures.
@@ -2953,6 +2961,12 @@ function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSour
         (!!p.toCreatures && matchesPermanent(g, tc, p.toCreatures, p.controllerId));
     }
     if (!ok) return false;
+  }
+  if (p.byChosen) {
+    // 609.7a : la source choisie (permanent, ou sort) ; les capacités d'un permanent comptent comme ses blessures.
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const obj = c?.ability ? g.cards[c.ability.sourceId] : c;
+    if (!obj || !p.byChosen.ids.includes(obj.instanceId) || !chosenSourceMatches(g, obj, p.byChosen)) return false;
   }
   if (p.byCreatures || p.byCardIds) {
     const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
@@ -3037,6 +3051,11 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     if (p.remaining !== undefined) {
       prevent(`prevention:${i}`, `${p.sourceName} : prévient jusqu'à ${p.remaining} blessures`, (n) => Math.max(0, n - p.remaining!), (before) => {
         if (!unpreventable) p.remaining = Math.max(0, p.remaining! - before);
+      });
+    } else if (p.once) {
+      // 615.8 : la prochaine fois seulement ; consommée seulement si des blessures sont prévenues (609.7b, 615.12).
+      prevent(`prevention:${i}`, `${p.sourceName} : prévient ces blessures (une fois)`, () => 0, () => {
+        if (!unpreventable) p.used = true;
       });
     } else prevent(`prevention:${i}`, `${p.sourceName} : prévient les blessures`, () => 0);
   });
