@@ -20,7 +20,6 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     env:
       ORACLE_DIR: ${{ github.workspace }}/.oracle-cache
-      MESURE_DIR: ${{ runner.temp }}/photo-moteur
     steps:
       - uses: actions/checkout@v4
         with:
