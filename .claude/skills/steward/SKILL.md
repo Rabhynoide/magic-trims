@@ -38,6 +38,6 @@ Ces conventions précisent celles de la plateforme sans les élargir : pas de fo
 
 ## Fusion
 
-`CLAUDE.md` autorise les fils du projet à fusionner leur propre PR une fois la CI verte, mais la plateforme exige **une demande explicite du user dans le fil** (par exemple « fusionne quand la CI est verte »). Sans elle : dire en une ligne que la PR est prête (CI verte, pas de conflit) et attendre. Avec elle : vérifier `mergeable_state` = `clean` sur le dernier commit, puis fusionner.
+**Fusion automatique** (décision du user, 2026-12-04) : un fil fusionne sa propre PR dès que la CI est verte, mesure du moteur sans baisse comprise (job `mesure-moteur` ou `moteur-mesure` en local). Vérifier `mergeable_state` = `clean` sur le dernier commit, puis fusionner. Seulement pour les PR du fil ; celles du second Claude ou d'externes passent par `relire-pr`. Si la plateforme refuse la fusion faute de demande dans le fil, dire en une ligne que la PR est prête et attendre.
 
 Après la fusion : `docs/connaissances/` déjà à jour dans la PR ; si le fil continue, repartir de `origin/main` pour le lot suivant.

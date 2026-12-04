@@ -7,6 +7,7 @@ description: Préparer, pousser et ouvrir une PR Magic Trims (en français) - v�
 
 ## 1. Avant de pousser
 
+- [ ] Fusion : automatique une fois la CI verte et la mesure sans baisse (voir `steward`).
 - [ ] La PR précédente de la branche n'est pas déjà fusionnée (le user fusionne vite) : `gh api repos/Rabhynoide/magic-trims/pulls?head=Rabhynoide:<branche>&state=all`. Si elle l'est : repartir de `origin/main`, nouvelle PR.
 - [ ] Branche à jour : `git fetch origin main && git merge --no-edit origin/main` (pas de force-push sur une branche d'autrui).
 - [ ] Tests ciblés verts, puis une seule fois `npm run typecheck` et `npm test` (suite complète seulement ici).
