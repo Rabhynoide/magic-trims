@@ -65,7 +65,7 @@ Repères qui restent ici : **étendre la normalisation** (`effects-subject.ts`, 
 
 - Une PR par changement, en français (titre, description, commits). La CI (typecheck + tests) doit être verte. Pas de `--no-verify`, pas de force-push sur une branche d'autrui.
 - **Journal des versions** : `CHANGELOG.md` (en français, orienté joueur). Chaque PR ajoute une ou deux lignes sous « Non publié » (nouveauté, correctif, nombre de cartes gérées si le moteur change), avec son numéro.
-- **Contributeurs externes (avec leur propre IA) : ils ne fusionnent JAMAIS.** Leur PR passe par la CI puis par la validation du Claude principal (voir « Deux Claude » ci-dessous), qui fusionne ; le user (`Rabhynoide`) ne tranche que les désaccords. Les fils du projet pilotés par le user peuvent fusionner leur propre PR une fois la CI verte et résoudre les conflits.
+- **Contributeurs externes (avec leur propre IA) : ils ne fusionnent JAMAIS.** Leur PR passe par la CI puis par la validation du Claude principal (voir « Deux Claude » ci-dessous), qui fusionne ; le user (`Rabhynoide`) ne tranche que les désaccords. **Fusion automatique (décision du user, 2026-12-04)** : un fil fusionne lui-même sa propre PR dès que la CI est verte (mesure du moteur sans baisse comprise, `mergeable_state` = `clean`) et résout les conflits ; plus besoin de redemander à chaque PR. Compétence `steward`.
 
 ### Deux Claude sur le dépôt
 
