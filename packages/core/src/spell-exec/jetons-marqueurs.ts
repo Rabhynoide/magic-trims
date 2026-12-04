@@ -149,6 +149,14 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       break;
     }
+    case "counterAttached": {
+      // Le permanent auquel l'Aura ou l'Équipement source est attaché (rien s'il n'est plus attaché).
+      const host = actingPermanent(g, source, "enchanted", targets, legal);
+      if (!host || host.zone !== "battlefield") break;
+      const count = addCounters(g, host, effect.kind, effect.double ? (host.counters[effect.kind] ?? 0) : effect.count);
+      if (count > 0) log(g, null, `${cardName(g, host)} reçoit ${plural(count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      break;
+    }
     case "counterSelf": {
       if (!self || self.zone !== "battlefield") break;
       let count = effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);

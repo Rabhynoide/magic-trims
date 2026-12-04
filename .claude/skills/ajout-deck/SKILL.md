@@ -37,4 +37,7 @@ Jamais déléguées : lecture des règles (`docs/cr/`), conception d'un motif, c
 
 ## À mettre à jour
 
+En fin de deck, ajouter **une ligne** au tableau de `docs/connaissances/suivi-ajout-deck.md` (date, deck, modèle, messages du fil ≈, durée ≈, cartes gagnées, compétence utilisée), rien de plus.
+
+
 Si le flux d'import change (nouveau bouton, nouveau format de prompt) : cette compétence, `prompt-moteur` et `docs/connaissances/preferences-et-workflow.md`.

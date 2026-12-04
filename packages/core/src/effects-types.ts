@@ -346,12 +346,13 @@ export interface ThisWay {
 
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
-export type Who = "you" | "opponents" | "all" | "event" | "defending" | { target: number } | { controllerOf: number };
+/** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
+export type Who = "you" | "opponents" | "all" | "event" | "defending" | "gift" | { target: number } | { controllerOf: number };
 
 /** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
 export type Effect = EffectBase & {
   /** `another` : « if you control another Elf » (Dwynen's Elite), sans compter la source. */
-  ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean };
+  ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean; /** La phrase remplacée par « If you control …, instead … » : seulement sans ce permanent. */ not?: boolean };
   /** « if there are fifteen or more artifact cards in your graveyard » (Mirrodin Besieged). */
   ifGraveyard?: { types: string[]; atLeast: number };
   /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
@@ -376,6 +377,10 @@ export type Effect = EffectBase & {
   ifVote?: { option: string; tie?: boolean };
   /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
   ifNotKicked?: boolean;
+  /** Cadeau (702.174k) : « If the gift was promised, … » (Wear Down) ; le don lui-même (« Gift a card ») le porte aussi. */
+  ifGift?: boolean;
+  /** « If the gift wasn't promised, … », ou la phrase remplacée par « If the gift was promised, instead … » (Into the Flood Maw). */
+  ifNotGift?: boolean;
   /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût. */
   ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl";
   /** « … instead » après une phrase précédente : celle-ci n'a lieu que sans ce coût (Rix Maadi Reveler). */
@@ -615,6 +620,8 @@ type EffectBase =
   | { type: "mana"; mana: string[]; persist?: boolean; restrict?: { subtype: string; abilities: boolean } }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
   /** `times` : multiplicateur (Orchard Elemental : « two +1/+1 counters … for each sprout vote »). */
+  /** Hydra's Growth : « put a +1/+1 counter on enchanted creature », « double the number of +1/+1 counters on enchanted creature » (le permanent auquel la source est attachée). */
+  | { type: "counterAttached"; kind: string; count: number; double?: boolean }
   | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean }
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
   | { type: "castExiledFree"; maxMv: number }
@@ -1201,6 +1208,8 @@ export type AdditionalCost = (
 ) & { orMana?: string };
 
 export interface SpellEffects {
+  /** Cadeau (702.174) : « Gift a … » ; le lanceur peut promettre un cadeau à un adversaire (coût supplémentaire facultatif). */
+  gift?: boolean;
   /** Coûts supplémentaires autres que le sacrifice, l'engagement ou la défausse d'une seule carte (voir `AdditionalCost`). */
   additionalCosts?: AdditionalCost[];
   targets: TargetSpec[];

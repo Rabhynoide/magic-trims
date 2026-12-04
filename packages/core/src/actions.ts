@@ -118,6 +118,8 @@ export type GameAction =
       kicked?: boolean;
       /** Multikicker (702.33c) : combien de fois payer le kicker (au moins 1) ; sinon `kicked` vaut une fois. */
       kickCount?: number;
+      /** Cadeau (702.174a) : l'adversaire à qui le cadeau est promis (« Gift a card »). */
+      gift?: PlayerId;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
       /** Fouille (delve, 702.66) : les cartes de son cimetière exilées pour payer {1} chacune du coût générique. */

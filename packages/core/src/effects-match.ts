@@ -368,15 +368,45 @@ export function modesCost(effects: SpellEffects | null | undefined, chosen: numb
 
 const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf"];
 
-/** Décale les numéros de cible d'un effet (les cibles d'un mode passent après celles du sort). */
-function offsetTargets<T>(value: T, offset: number): T {
-  if (offset === 0 || !value || typeof value !== "object") return value;
+/** Change les numéros de cible d'un effet par `f`. */
+function mapTargets<T>(value: T, f: (i: number) => number): T {
+  if (!value || typeof value !== "object") return value;
   const copy: Record<string, unknown> = { ...(value as Record<string, unknown>) };
   for (const [k, v] of Object.entries(copy)) {
-    if (TARGET_KEYS.includes(k) && typeof v === "number") copy[k] = v + offset;
-    else if (v && typeof v === "object" && !Array.isArray(v) && k !== "filter" && k !== "token") copy[k] = offsetTargets(v, offset);
+    if (TARGET_KEYS.includes(k) && typeof v === "number") copy[k] = f(v);
+    else if (v && typeof v === "object" && !Array.isArray(v) && k !== "filter" && k !== "token") copy[k] = mapTargets(v, f);
   }
   return copy as T;
+}
+
+/** Décale les numéros de cible d'un effet (les cibles d'un mode passent après celles du sort). */
+function offsetTargets<T>(value: T, offset: number): T {
+  return offset === 0 ? value : mapTargets(value, (i) => i + offset);
+}
+
+/** Les numéros de cible qu'emploie un effet. */
+function targetsUsed(value: unknown, into = new Set<number>()): Set<number> {
+  mapTargets(value, (i) => (into.add(i), i));
+  return into;
+}
+
+/**
+ * Cadeau (702.174k, m) : les effets du sort selon que le cadeau a été promis ou non. Les effets qui n'auront pas lieu sont retirés,
+ * ainsi que les cibles qu'eux seuls emploient : on ne choisit les cibles de « If the gift was promised, … » que si le cadeau est promis,
+ * et celles de la phrase remplacée par « … instead » que s'il ne l'est pas (Into the Flood Maw).
+ */
+export function giftEffects(effects: SpellEffects, promised: boolean): SpellEffects {
+  if (!effects.gift) return effects;
+  const keep = effects.effects.filter((e) => !(promised ? e.ifNotGift : e.ifGift));
+  if (keep.length === effects.effects.length) return effects;
+  const used = new Set<number>();
+  for (const e of keep) targetsUsed(e, used);
+  const dropped = new Set<number>();
+  for (const e of effects.effects) if (!keep.includes(e)) for (const i of targetsUsed(e)) if (!used.has(i)) dropped.add(i);
+  if (dropped.size === 0) return { ...effects, effects: keep };
+  const index = (i: number) => i - [...dropped].filter((d) => d < i).length;
+  const targets = effects.targets.flatMap((t, i) => (dropped.has(i) ? [] : [t.ofPlayer !== undefined ? { ...t, ofPlayer: index(t.ofPlayer) } : t]));
+  return { ...effects, targets, effects: keep.map((e) => mapTargets(e, index)) };
 }
 
 /** Les effets et les cibles du sort avec ceux des modes choisis, dans l'ordre imprimé. */
@@ -395,13 +425,13 @@ export function flattenModes(effects: SpellEffects, chosen: number[] | undefined
 }
 
 /** Effets d'une carte sur sa face visible, s'il s'agit d'un éphémère ou d'un rituel. */
-export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false): SpellEffects | null {
+export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false, gift = !!card.giftTo): SpellEffects | null {
   const data = g.cardData[card.cardId];
   if (!data) return null;
   const face = data.faces?.[faceIndex];
   const typeLine = face?.typeLine ?? data.typeLine;
   if (!/\b(Instant|Sorcery)\b/.test(typeLine)) return null;
-  return flattenModes(parseSpellEffects(face?.oracleText ?? data.oracleText, face?.name ?? data.name, { alternative }), card.modes?.chosen);
+  return giftEffects(flattenModes(parseSpellEffects(face?.oracleText ?? data.oracleText, face?.name ?? data.name, { alternative }), card.modes?.chosen), gift);
 }
 
 /** Valeur d'un nombre d'effet, avec la valeur de X choisie au lancement. */

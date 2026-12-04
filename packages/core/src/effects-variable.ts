@@ -106,11 +106,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   // Crystal : « ~ deals X damage to each opponent, where X is the number of colors that spell is » = « ~ deals damage to each opponent equal to … ».
   if ((m = /^~ deals X damage to (.+?), where X is (.+)$/i.exec(s))) return parseVariableSentence(`~ deals damage to ${m[1]!} equal to ${m[2]!}`, target, lastTarget);
   // Flame On! : « Put X +1/+1 counters on target creature, where X is the number of … cards in your graveyard ».
-  if ((m = /^put X (\+1\/\+1|-1\/-1) counters on target (.+?), where X is (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[2]!);
-    const q = quantityOf(m[3]!, lastTarget());
+  // Halana and Alena : « … on another target creature you control, where X is ~'s power ».
+  if ((m = /^put X (\+1\/\+1|-1\/-1) counters on (another )?target (.+?), where X is (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[3]!);
+    const q = quantityOf(m[4]!, lastTarget());
     if (!filter || !q) return null;
-    return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[1]!, count: 0, x: q }];
+    return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { another: true } : {}) }), kind: m[1]!, count: 0, x: q }];
   }
   // Modular (702.43a) : « put its +1/+1 counters on target artifact creature » (les marqueurs de la créature morte).
   if ((m = /^put its (\+1\/\+1) counters on target (.+)$/i.exec(s))) {
@@ -151,6 +152,10 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   // Immortus : « Add {U} for each card you've drawn this turn. »
   if ((m = /^add \{([WUBRGC])\} for each card you've drawn this turn$/i.exec(s))) {
     return [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: { q: { drawnThisTurn: true } } }];
+  }
+  // Terrains filtres (Fire-Lit Thicket) : « Add {R}{R}, {R}{G}, or {G}{G}. » : deux manas, chacun de l'une des deux couleurs.
+  if ((m = /^add \{([WUBRG])\}\{\1\}, \{\1\}\{([WUBRG])\},? or \{\2\}\{\2\}$/i.exec(s))) {
+    return [{ type: "manaCombo", count: 2, allowed: [m[1]!.toUpperCase(), m[2]!.toUpperCase()] }];
   }
   // Baxter Building, Cosmic Crucible : « Add four mana in any combination of colors. »
   if ((m = new RegExp(`^add ${NUM} mana in any combination of colors$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {

@@ -767,7 +767,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, bargain, casualty, payWith, splice, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, gift, bargain, casualty, payWith, splice, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -875,8 +875,15 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       card.cardId = splicedData(g, card.cardId, faceIndex, spliced.map((c) => c.cardId));
       log(g, actor.id, `${actor.name} révèle et raccorde ${spliced.map((c) => cardName(g, c)).join(", ")} à ${cardName(g, card)}.`);
     }
-    // Cibles des effets que le moteur sait appliquer.
-    const parsedEffects = g.settings.enforceRules ? spellEffectsOf(g, card, faceIndex, alternative ?? false) : null;
+    // Cadeau (702.174a) : promis à un adversaire, comme un coût supplémentaire facultatif.
+    if (gift !== undefined) {
+      const text = g.cardData[card.cardId]?.faces?.[faceIndex]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? "";
+      if (!/^Gift an? /m.test(text)) throw new ActionError(`${cardName(g, card)} n'a pas de cadeau à promettre.`);
+      const foe = g.players[gift];
+      if (!foe || foe.id === actor.id || foe.hasConceded) throw new ActionError("Le cadeau se promet à un adversaire encore en jeu.");
+    }
+    // Cibles des effets que le moteur sait appliquer (celles d'un cadeau seulement s'il est promis, 702.174m).
+    const parsedEffects = g.settings.enforceRules ? spellEffectsOf(g, card, faceIndex, alternative ?? false, gift !== undefined) : null;
     // Modes avec des cibles (Ashling's Command), un coût (Spree) ou un commandant (Akroma's Will) : choisis en lançant le sort,
     // leurs cibles s'ajoutent à celles du sort. Sans choix envoyé, un sort comme Akroma's Will les choisit à la résolution.
     const withCommander = controlsCommander(g, actor.id);
@@ -1269,6 +1276,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (kicks > 0) {
       cast.kicked = true;
       cast.kickCount = kicks;
+    }
+    if (gift !== undefined) {
+      cast.giftTo = gift;
+      log(g, actor.id, `${actor.name} promet un cadeau à ${g.players[gift]!.name}.`);
     }
     if (sacrificedStats) cast.sacrificedStats = sacrificedStats;
     if (bargained) cast.bargained = true;
@@ -2438,6 +2449,7 @@ export function moveCardTo(
       delete card.escaped;
       delete card.kicked;
       delete card.kickCount;
+      delete card.giftTo;
     }
   }
   if (from === "battlefield" && to !== "battlefield") {
@@ -2451,6 +2463,7 @@ export function moveCardTo(
     delete card.escaped;
     delete card.kicked;
     delete card.kickCount;
+    delete card.giftTo;
     delete card.attackedTurn;
   }
   if ((from === "exile" || from === "graveyard") && to !== from) {
@@ -3362,6 +3375,14 @@ function resolveAbility(g: GameState, card: CardInstance): void {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
+  // « Do this only once each turn » (Terrasymbiosis) : déjà fait ce tour, la capacité ne fait rien.
+  const onceSource = trigger?.onceIfDone ? g.cards[ability.sourceId] : undefined;
+  const onceUsed = onceSource?.usedAbilities?.turn === g.turn.number ? onceSource.usedAbilities.indices : [];
+  if (trigger?.onceIfDone && onceUsed.includes(TRIGGER_KEY + ability.index)) {
+    log(g, null, `La capacité de ${ability.sourceName} ne fait rien : son effet a déjà eu lieu ce tour.`);
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
   // « You may » : le contrôleur répond d'abord (la capacité reste sur la pile en attendant).
   if (trigger?.optional && ability.accepted === undefined) {
     ability.awaitingDecision = true;
@@ -3372,6 +3393,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
+  if (onceSource) onceSource.usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
   const legal = targets.map((t, i) => isLegalTarget(g, specAt(effects.targets, i)!, t, card.controllerId, card.instanceId));
   if (targets.length > 0 && legal.every((ok) => !ok)) {
     log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);
@@ -3981,7 +4003,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       const back = card(effect.ifTargetIs.target);
       if (!back || !hasCreatureType(g, back, effect.ifTargetIs.subtype)) continue;
     }
-    if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast) continue;
+    if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) continue;
     if (effect.ifGraveyard) {
       const need = effect.ifGraveyard;
       const n = caster.zones.graveyard.filter((id) => need.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
@@ -4017,6 +4039,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) continue;
     if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
     if (effect.ifNotKicked && source.kicked) continue;
+    // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
+    const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;
+    if (effect.ifGift && !giftTo) continue;
+    if (effect.ifNotGift && giftTo) continue;
     // Le sort lui-même, ou le permanent source d'une capacité (« if this creature's spectacle cost was paid »).
     const castAltOf = source.ability ? g.cards[source.ability.sourceId]?.castAlt : source.castAlt;
     if (effect.ifCastAlt && castAltOf !== effect.ifCastAlt) continue;
@@ -5621,6 +5647,8 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
   if (spell.xValue !== undefined) copy.xValue = spell.xValue;
   if (spell.modes) copy.modes = structuredClone(spell.modes);
   if (spell.castWithCommander) copy.castWithCommander = true;
+  // 707.10 : la copie reprend le cadeau promis (coût supplémentaire payé).
+  if (spell.giftTo) copy.giftTo = spell.giftTo;
   if (spell.chapter !== undefined) copy.chapter = spell.chapter;
   g.stack.push(copy.instanceId);
   const specs = spell.targets && spell.targets.length > 0 ? spellEffectsOf(g, copy)?.targets : undefined;

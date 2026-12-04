@@ -64,6 +64,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const w = m[1]?.toLowerCase();
     return [{ type: "discover", count: amount(m[2]!), ...(w === "that player" || w === "they" ? { who: "event" as const } : {}) }];
   }
+  // Hydra's Growth : « put a +1/+1 counter on enchanted creature », « double the number of +1/+1 counters on equipped creature ».
+  if ((m = new RegExp(`^put ${NUM} (\\+1\\/\\+1|-1\\/-1) counters? on (?:enchanted|equipped) creature$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    return [{ type: "counterAttached", kind: m[2]!, count: amount(m[1]!) as number }];
+  }
+  if ((m = /^double the number of (\+1\/\+1|-1\/-1) counters on (?:enchanted|equipped) creature$/i.exec(s))) return [{ type: "counterAttached", kind: m[1]!, count: 0, double: true }];
   // Suspecter (701.60) : « suspect it », « suspect target creature an opponent controls », « suspect enchanted creature ».
   if ((m = /^(?:then )?suspect (it|~|enchanted creature|(up to one )?target (.+))$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
@@ -170,11 +175,13 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       { type: "gainControl", permanent: "self", player: "event" },
     ];
   }
-  // Force of Vigor : « Destroy up to two target artifacts and/or enchantments. » (une cible par exemplaire, distinctes, 115.3).
-  if ((m = /^destroy up to (one|two|three) target (.+?)s(?: and\/or (.+?)s)?$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[3] ? `${m[2]!} or ${m[3]}` : m[2]!);
-    const n = { one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
-    if (filter) return Array.from({ length: n }, () => ({ type: "destroy" as const, target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, distinct: true }) }));
+  // Force of Vigor : « Destroy up to two target artifacts and/or enchantments. » (une cible par exemplaire, distinctes, 115.3) ;
+  // Wear Down : « destroy two target artifacts and/or enchantments » (exactement deux).
+  if ((m = /^destroy (up to )?(one|two|three) target (.+?)s(?: and\/or (.+?)s)?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[4] ? `${m[3]!} or ${m[4]}` : m[3]!);
+    const n = { one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
+    const upTo = !!m[1];
+    if (filter) return Array.from({ length: n }, () => ({ type: "destroy" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(upTo ? { upTo: true } : {}), distinct: true }) }));
   }
   // Bow of Nylea : « Put up to four target cards from your graveyard on the bottom of your library in any order. »
   if ((m = /^put up to (one|two|three|four|five) target (.+?) from your graveyard on the bottom of your library(?: in any order)?$/i.exec(s))) {
