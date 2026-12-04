@@ -2422,19 +2422,25 @@ export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
  * approximation, la règle prend le plus récent), puis les augmentations et réductions. Jamais négative.
  */
 export function maxHandSizeOf(g: GameState, playerId: PlayerId): number {
-  const sets: number[] = [];
-  let delta = 0;
+  // 613.11 : effets qui modifient une règle du jeu, appliqués dans l'ordre des horodatages (613.7) : une taille fixée
+  // remplace ce qui précède, une augmentation ou une diminution s'ajoute à la valeur du moment.
+  const effects: { timestamp: number; set?: number; delta?: number }[] = [];
   for (const controllerId of g.turnOrder) {
     if (g.players[controllerId]!.hasConceded) continue;
     for (const id of g.players[controllerId]!.zones.battlefield) {
-      for (const s of staticsOf(g, g.cards[id]!)) {
+      const card = g.cards[id]!;
+      for (const s of staticsOf(g, card)) {
         if (s.kind !== "maxHandSize" || (s.who === "you" ? controllerId !== playerId : controllerId === playerId)) continue;
-        if (s.set !== undefined) sets.push(s.set);
-        if (s.delta !== undefined) delta += s.delta;
+        effects.push({ timestamp: card.timestamp ?? 0, ...(s.set !== undefined ? { set: s.set } : {}), ...(s.delta !== undefined ? { delta: s.delta } : {}) });
       }
     }
   }
-  return Math.max(0, (sets.length > 0 ? Math.min(...sets) : MAX_HAND_SIZE) + delta);
+  let size = MAX_HAND_SIZE;
+  for (const e of effects.sort((a, b) => a.timestamp - b.timestamp)) {
+    if (e.set !== undefined) size = e.set;
+    if (e.delta !== undefined) size += e.delta;
+  }
+  return Math.max(0, size);
 }
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
@@ -2956,25 +2962,28 @@ export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
  * se paie en PV égaux à sa valeur de mana. Quand deux effets conviennent, celui qui se paie en mana est préféré (approximation : le
  * joueur ne peut pas choisir de payer en PV avec Realmwalker en jeu).
  */
-export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean } | null {
+export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean } | null {
+  // `lifeForMv` : un effet permet de la lancer en payant des PV (Bolas's Citadel) ; `mana` : un effet permet de la lancer
+  // en payant son coût (Realmwalker). Quand les deux s'appliquent, le joueur choisit lequel suivre (601.3).
   if (card.zone !== "library" || card.ownerId !== playerId || g.players[playerId]?.zones.library[0] !== card.instanceId) return null;
   const data = g.cardData[card.cardId];
   const typeLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
   const oracle = data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "";
   const land = /\bLand\b/.test(typeLine);
-  let found: { lifeForMv: boolean } | null = null;
+  let lifeForMv = false;
+  let mana = false;
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;
     for (const s of staticsOf(g, source)) {
       if (s.kind !== "playFromTop") continue;
       if (land && !s.lands) continue;
       if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
-      const option = { lifeForMv: !!s.lifeForMv };
-      if (!option.lifeForMv) return option;
-      found = option;
+      // Un terrain se joue sans coût : seul compte le fait qu'un effet le permette.
+      if (s.lifeForMv && !land) lifeForMv = true;
+      else mana = true;
     }
   }
-  return found;
+  return lifeForMv || mana ? { lifeForMv, mana } : null;
 }
 
 /** Thousand-Year Elixir, Tyvar : les capacités activées de ses créatures ignorent le mal d'invocation (pas pour attaquer). */

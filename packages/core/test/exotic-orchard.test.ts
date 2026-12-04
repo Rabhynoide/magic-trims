@@ -71,4 +71,47 @@ describe("Exotic Orchard et Command Tower (#214)", () => {
     [g] = put(g, "p2", fakeCard("Shimmering Grotto", { typeLine: "Land", oracleText: "{T}: Add {C}.\n{1}, {T}: Add one mana of any color." }));
     expect(cardManaOptions(g, g.cards[orchard]!)).toEqual([["W"], ["U"], ["B"], ["R"], ["G"]]);
   });
+  it("Mox Amber, Plaza of Heroes : couleurs des permanents légendaires du joueur, pas les cinq couleurs", () => {
+    const MOX = fakeCard("Mox Amber", { typeLine: "Legendary Artifact", oracleText: "{T}: Add one mana of any color among legendary creatures and planeswalkers you control." });
+    const PLAZA = fakeCard("Plaza of Heroes", { typeLine: "Land", oracleText: "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.\n{T}: Add one mana of any color among legendary permanents you control.\n{3}, {T}, Exile this land: Target legendary creature gains hexproof and indestructible until end of turn." });
+    expect(cardSupport(MOX).level).toBe("full");
+    let g = toMain(newTestGame(2));
+    let mox: string, plaza: string;
+    [g, mox] = put(g, "p1", MOX);
+    // Mox Amber est légendaire mais n'est ni une créature ni un planeswalker : aucun mana.
+    expect(cardManaOptions(g, g.cards[mox]!)).toEqual([]);
+    [g] = put(g, "p1", fakeCard("Héros", { typeLine: "Legendary Creature — Human", colors: ["R"], power: "2", toughness: "2" }));
+    [g] = put(g, "p1", fakeCard("Relique", { typeLine: "Legendary Enchantment", colors: ["U"] }));
+    [g] = put(g, "p2", fakeCard("Rival", { typeLine: "Legendary Creature — Elf", colors: ["G"], power: "2", toughness: "2" }));
+    expect(cardManaOptions(g, g.cards[mox]!)).toEqual([["R"]]);
+    [g, plaza] = put(g, "p1", PLAZA);
+    // Plaza : {C}, une couleur au choix réservée aux sorts légendaires, et les couleurs des permanents légendaires (rouge, bleu).
+    const options = cardManaOptions(g, g.cards[plaza]!).map((o) => o.join(""));
+    expect(options.filter((o) => o === "R" || o === "U").length).toBeGreaterThan(0);
+    expect(options).toContain("C");
+  });
+
+  it("The Grey Havens : couleurs des cartes de créature légendaires du cimetière", () => {
+    const HAVENS = fakeCard("The Grey Havens", { typeLine: "Legendary Land", oracleText: "When The Grey Havens enters, scry 1.\n{T}: Add {C}.\n{T}: Add one mana of any color among legendary creature cards in your graveyard." });
+    let g = toMain(newTestGame(2));
+    let havens: string;
+    [g, havens] = put(g, "p1", HAVENS);
+    expect(cardManaOptions(g, g.cards[havens]!)).toEqual([["C"]]);
+    g = structuredClone(g);
+    const dead = g.players.p1!.zones.hand[0]!;
+    g.cardData[g.cards[dead]!.cardId] = { ...fakeCard("Ancien héros", { typeLine: "Legendary Creature — Elf", colors: ["W", "B"], power: "1", toughness: "1" }), id: g.cards[dead]!.cardId };
+    g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard", force: true });
+    expect(cardManaOptions(g, g.cards[havens]!)).toEqual([["C"], ["W"], ["B"]]);
+  });
+
+  it("Gond Gate : seulement ce que les Portes du joueur pourraient produire (106.7)", () => {
+    const GOND = fakeCard("Gond Gate", { typeLine: "Land — Gate", oracleText: "Gates you control enter untapped.\n{T}: Add {C}.\n{T}: Add one mana of any color that a Gate you control could produce." });
+    let g = toMain(newTestGame(2));
+    let gond: string;
+    [g, gond] = put(g, "p1", GOND);
+    [g] = put(g, "p1", FOREST);
+    expect(cardManaOptions(g, g.cards[gond]!)).toEqual([["C"]]);
+    [g] = put(g, "p1", fakeCard("Azorius Guildgate", { typeLine: "Land — Gate", oracleText: "This land enters tapped.\n{T}: Add {W} or {U}." }));
+    expect(cardManaOptions(g, g.cards[gond]!)).toEqual([["C"], ["W"], ["U"]]);
+  });
 });

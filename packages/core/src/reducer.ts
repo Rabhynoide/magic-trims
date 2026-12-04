@@ -771,7 +771,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, gift, bargain, casualty, payWith, splice, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, gift, bargain, casualty, payWith, splice, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -954,6 +954,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       const foes = opponentsOf(g, actor.id);
       lifeFoe = lifeOpponent ? foes.find((p) => p.id === lifeOpponent) : foes.length === 1 ? foes[0] : undefined;
       if (!lifeFoe) throw new ActionError(`Choisis l'adversaire qui gagne ${effects.alternativeOpponentLife} PV.`);
+      // 119.7 : un coût qui fait gagner des PV à un joueur qui ne peut pas en gagner ne peut pas être payé.
+      if (cantGainLife(g, lifeFoe.id) || lifeLocked(g, lifeFoe.id)) throw new ActionError(`${lifeFoe.name} ne peut pas gagner de points de vie : ce coût alternatif ne peut pas être payé.`);
     }
     if (exileColor) {
       exiled = evokeExile ? g.cards[evokeExile] : undefined;
@@ -962,9 +964,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         throw new ActionError(`Choisis une carte ${colorName} de ta main à exiler.`);
       }
     }
-    const topLife = topCast?.lifeForMv ? (data.manaValue ?? 0) : 0;
+    // Bolas's Citadel : PV égaux à la valeur de mana ; si Realmwalker permet aussi de la lancer, le joueur choisit (`topPayLife`).
+    const topByLife = !!topCast?.lifeForMv && (!topCast.mana || !!topPayLife);
+    if (topPayLife && !topCast?.lifeForMv) throw new ActionError("Aucun effet ne permet de lancer ce sort en payant des points de vie.");
+    const topLife = topByLife ? (data.manaValue ?? 0) : 0;
     if (topLife > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife} à payer).`);
-    const costText = permission?.free || topCast?.lifeForMv ? "" : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
+    const costText = permission?.free || topByLife ? "" : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
     const tax = fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0;
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
@@ -6576,8 +6581,9 @@ function activateAbility(
     const ids = [...new Set([sacrificeId, ...moreSacrificeIds])];
     if (ids.length !== count || moreSacrificeIds.length !== count - 1) throw new ActionError(`Choisis ${count} permanents différents (${label}) à sacrifier.`);
     const chosen = ids.map((id) => getCard(g, id));
+    // 118 / 602.2 : sauf « another » ou « other », la source peut être l'un des permanents sacrifiés (Bolas's Citadel, Phyrexian Ghoul).
     for (const c of chosen) {
-      if (c.zone !== "battlefield" || c.controllerId !== actor.id || (c.instanceId === card.instanceId && !cost.sacrificeReturn) || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || (c.instanceId === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf)) || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
         throw new ActionError(`Il faut sacrifier ${count > 1 ? `${count} permanents (${label})` : `un(e) ${label}`} que tu contrôles.`);
       }
     }
@@ -6971,11 +6977,35 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
     for (const c of colors) options.push({ mana: [c] });
   }
   // Reflecting Pool : « one mana of any type that a land you control could produce » (106.7 : ce que ces terrains pourraient produire maintenant).
-  const could = /^\{T\}: Add one mana of any (type|color) that a land (you control|an opponent controls) could produce\.?$/im.exec(oracleText);
+  // Gond Gate : « that a Gate you control could produce », les seules Portes du joueur.
+  const could = /^\{T\}: Add one mana of any (type|color) that a (land|Gate) (you control|an opponent controls) could produce\.?$/im.exec(oracleText);
   if (could) {
-    for (const m of landsCouldProduce(g, card.controllerId, /opponent/i.test(could[2]!))) {
+    for (const m of landsCouldProduce(g, card.controllerId, /opponent/i.test(could[3]!), /gate/i.test(could[2]!) ? "Gate" : undefined)) {
       if (could[1]!.toLowerCase() === "type" || m !== "C") options.push({ mana: [m] });
     }
+  }
+  // Plaza of Heroes, Mox Amber : les couleurs des permanents légendaires (ou créatures et planeswalkers légendaires) du joueur ;
+  // The Grey Havens : celles des cartes de créature légendaires de son cimetière. Aucun mana s'il n'y en a pas.
+  const among = /^\{T\}: Add one mana of any color among legendary (permanents|creatures and planeswalkers) you control\.?$/im.exec(oracleText);
+  const amongGraveyard = /^\{T\}: Add one mana of any color among legendary creature cards in your graveyard\.?$/im.test(oracleText);
+  if (among || amongGraveyard) {
+    const found = new Set<string>();
+    const player = g.players[card.controllerId]!;
+    if (among) {
+      for (const id of player.zones.battlefield) {
+        const c = g.cards[id]!;
+        const type = cardTypeLine(g, c);
+        if (!/\bLegendary\b/.test(type) || (among[1]!.toLowerCase() !== "permanents" && !/\b(?:Creature|Planeswalker)\b/.test(type))) continue;
+        for (const color of colorsOf(g, c)) found.add(color);
+      }
+    }
+    if (amongGraveyard) {
+      for (const id of player.zones.graveyard) {
+        const data = g.cardData[g.cards[id]!.cardId];
+        if (/\bLegendary\b/.test(data?.typeLine ?? "") && /\bCreature\b/.test(data?.typeLine ?? "")) for (const color of data?.colors ?? []) found.add(color);
+      }
+    }
+    for (const m of ["W", "U", "B", "R", "G"] as const) if (found.has(m)) options.push({ mana: [m] });
   }
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/m.test(oracleText)) {
     const colors = colorsAmongPermanents(g, card.controllerId);
@@ -7076,13 +7106,14 @@ function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleTe
  * Toutes leurs capacités de mana comptent, coûts compris ; celles qui dépendent elles-mêmes de ce que d'autres terrains
  * pourraient produire sont ignorées (106.7), ce qui évite aussi de tourner en rond entre deux Reflecting Pool.
  */
-function landsCouldProduce(g: GameState, playerId: PlayerId, opponents: boolean): ManaType[] {
+function landsCouldProduce(g: GameState, playerId: PlayerId, opponents: boolean, subtype?: string): ManaType[] {
   const found = new Set<ManaType>();
   const players = opponents ? opponentsOf(g, playerId) : [g.players[playerId]!];
   for (const p of players) {
     for (const id of p.zones.battlefield) {
       const land = g.cards[id]!;
-      if (!/\bLand\b/.test(cardTypeLine(g, land))) continue;
+      const type = cardTypeLine(g, land);
+      if (!/\bLand\b/.test(type) || (subtype && !new RegExp(`\\b${subtype}\\b`).test(type.split("—")[1] ?? ""))) continue;
       const data = g.cardData[land.cardId];
       const text = lostPrintedAbilities(g, land) ? "" : (data?.faces?.[land.faceIndex]?.oracleText ?? data?.oracleText ?? "");
       const filtered = text.split("\n").filter((l) => !/could produce/i.test(l)).join("\n");
@@ -7093,7 +7124,7 @@ function landsCouldProduce(g: GameState, playerId: PlayerId, opponents: boolean)
         if (!add) continue;
         // Command Tower adverse : l'identité des commandants de son contrôleur (903.4), pas les cinq couleurs.
         if (/any color in your commanders?'(?:s)? color identity/i.test(add[1]!)) for (const m of commanderColors(g, land.controllerId)) found.add(m);
-        else if (/any color/i.test(add[1]!)) for (const m of ["W", "U", "B", "R", "G"] as const) found.add(m);
+        else if (/any color(?! among)/i.test(add[1]!)) for (const m of ["W", "U", "B", "R", "G"] as const) found.add(m);
         for (const sym of add[1]!.matchAll(/\{([WUBRGC])\}/g)) found.add(sym[1] as ManaType);
       }
     }

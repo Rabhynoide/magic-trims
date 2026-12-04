@@ -92,7 +92,8 @@ describe("Défausse et main, lot 1", () => {
     expect(maxHandSizeOf(g, "p1")).toBe(3);
     expect(maxHandSizeOf(g, "p2")).toBe(7);
     [g] = put(g, "p1", NULL_PROFUSION);
-    expect(maxHandSizeOf(g, "p1")).toBe(0);
+    // 613.11 : Null Profusion, la plus récente, fixe la taille à deux après les réductions.
+    expect(maxHandSizeOf(g, "p1")).toBe(2);
     let counsel: string;
     [g, counsel] = inHand(g, "p1", { ...PRAETORS_COUNSEL, manaCost: "{G}", manaValue: 1, oracleText: "You have no maximum hand size for the rest of the game." }, 0);
     g = mana(g, "p1", "G");
@@ -100,6 +101,18 @@ describe("Défausse et main, lot 1", () => {
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: counsel }));
     expect(hasNoMaxHandSize(g, "p1")).toBe(true);
     expect(hasNoMaxHandSize(g, "p2")).toBe(false);
+  });
+
+  it("taille maximale de main : les effets s'appliquent dans l'ordre des horodatages (613.11)", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", NULL_PROFUSION);
+    expect(maxHandSizeOf(g, "p1")).toBe(2);
+    // Thought Nibbler arrive après : la réduction s'applique à la taille fixée par Null Profusion.
+    [g] = put(g, "p1", THOUGHT_NIBBLER);
+    expect(maxHandSizeOf(g, "p1")).toBe(0);
+    const later = fakeCard("Grande main", { typeLine: "Enchantment", oracleText: "Your maximum hand size is eleven." });
+    [g] = put(g, "p1", later);
+    expect(maxHandSizeOf(g, "p1")).toBe(11);
   });
 
   it("Minotaur Explorer : « sacrifice it unless you discard a card at random » (sans choix) ; Fallow Wurm : un terrain exigé", () => {
