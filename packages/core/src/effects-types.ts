@@ -315,7 +315,7 @@ export type Quantity =
   /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
   | { chosenTypeOf: number }
   /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
-  | { eventSpell: "colors" | "manaValue" }
+  | { eventSpell: "colors" | "manaValue" | "underpaid" }
   /** Immortus : « for each card you've drawn this turn ». */
   | { drawnThisTurn: true }
   /** Modular (702.43a) : « its +1/+1 counters » : les marqueurs qu'avait la créature morte (dernière information connue). */
@@ -625,7 +625,7 @@ type EffectBase =
   | { type: "emblem"; text: string }
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
   /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
-  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean }
+  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; /** Soaring Lightbringer : « tapped and attacking that player » (le joueur de l'événement). */ attackingEvent?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean }
   /** `unlessPay` : « unless its controller pays {3} » (Malevolent Hermit) : son contrôleur peut payer pour éviter la contre. */
   /** `instead` : « If that spell is countered this way, exile it instead of putting it into its owner's graveyard » (614), ou sur le dessus de la bibliothèque. */
   /** `unlessPayPer` : montant variable (Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … ») : `each` mana génériques par unité de `amount`, en plus de `unlessPay`. */

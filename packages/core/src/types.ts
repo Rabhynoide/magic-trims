@@ -66,6 +66,8 @@ export interface CastRecord {
   changeling?: boolean;
   /** Lancé depuis le cimetière ou l'exil (« Whenever you cast a spell from your graveyard »). */
   zone?: "graveyard" | "exile";
+  /** Mana dépensé pour le lancer (601.2h, aide comprise) : Ancient Cellarspawn, « if the amount of mana spent to cast it was less than its mana value ». */
+  manaSpent?: number;
 }
 
 export interface CardFace {

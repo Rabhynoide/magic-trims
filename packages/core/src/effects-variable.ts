@@ -58,6 +58,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if (/^cards? you've drawn this turn$/i.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
   if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
+  if (/^that spell's mana value minus the mana spent to cast it$/i.test(t)) return { q: { eventSpell: "underpaid" } };
   if (/^the number of colors among permanents you control and spells you've cast this turn$/i.test(t)) return { q: { colorsAmong: "permanentsAndSpells" } };
   // Flame On! : « the number of noncreature, nonland cards in your graveyard ».
   if ((m = /^the number of ((?:non)?[a-z]+(?:, (?:non)?[a-z]+)*)? ?cards? in your graveyard$/i.exec(t))) {

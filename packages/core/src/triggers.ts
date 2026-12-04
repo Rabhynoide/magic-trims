@@ -85,6 +85,8 @@ export type TriggerEvent =
   | { type: "attacks"; cardId: CardInstanceId }
   /** Les attaquants sont déclarés (« whenever you attack », « an opponent attacks you with two or more creatures ») : `attackers` → joueur attaqué. */
   | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId> }
+  /** 508.3e « Whenever you attack a player » : une fois par joueur attaqué (pas un planeswalker ni une bataille) ; `playerId` = le joueur attaqué. */
+  | { type: "playerAttacked"; playerId: PlayerId; attackerId: PlayerId }
   /** Les bloqueurs de `defender` sont déclarés et des créatures de `playerId` qui l'attaquent ne sont pas bloquées. */
   | { type: "unblocked"; playerId: PlayerId; defender: PlayerId; cardIds: CardInstanceId[] }
   | { type: "blocks"; cardId: CardInstanceId }
@@ -358,6 +360,8 @@ type TriggerConditionBase =
   /** « When ~ leaves the battlefield » ; `enchanted` : « When enchanted permanent dies or is put into exile » (`to` : zones visées). */
   /** `others` : Captain Marvel, « a creature other than ~ is exiled from the battlefield » (une autre créature, dernière information connue). */
   /** `counter` : Athreos, Shroud-Veiled, « a creature with a coin counter on it dies or is put into exile » (n'importe quelle créature, elle-même comprise). */
+  /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
+  | { on: "attackPlayer"; whose: Whose }
   | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string };
 
 /**
@@ -638,7 +642,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
+  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Ancient Cellarspawn : le sort de l'événement a coûté moins de mana que sa valeur de mana. */ castUnderpaid?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -916,6 +920,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if (/^equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true };
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
+  if (/^you attack a player$/i.test(t)) return { on: "attackPlayer", whose: "you" };
   if (/^one or more vehicles you control attack$/i.test(t)) return { on: "attack", whose: "you", vehicles: true };
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
   if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
@@ -1790,6 +1795,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true };
         body = castNon[1]!;
       }
+      // Ancient Cellarspawn : « Whenever you cast a spell, if the amount of mana spent to cast it was less than its mana value, … equal to the difference. »
+      const underpaid = /^if the amount of mana spent to cast it was less than its mana value, (.+)$/i.exec(body);
+      if (underpaid && condition?.on === "cast") {
+        ifState = { ...ifState, castUnderpaid: true };
+        body = underpaid[1]!.replace(/\bequal to the difference\b/i, "equal to that spell's mana value minus the mana spent to cast it");
+      }
       const castBoth = /^if you've cast both a creature spell and a noncreature spell this turn, (.+)$/i.exec(body);
       if (castBoth) {
         ifState = { ...ifState, castNoncreature: true, castBoth: true };
@@ -2265,6 +2276,8 @@ export function conditionMatches(
       const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
+    case "playerAttacked":
+      return c.on === "attackPlayer" && whoseMatches(g, c.whose, source.controllerId, event.attackerId);
     case "unblocked":
       return c.on === "unblocked" && event.defender === source.controllerId && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "sacrificed":
@@ -2511,6 +2524,10 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     if (!src || !staticConditionHolds(g, ifState.condition, src)) return false;
   }
   if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
+  if (ifState.castUnderpaid) {
+    const record = eventCardId ? g.players[controllerId]?.castHistory?.spells.find((r) => r.cardId === eventCardId) : undefined;
+    if (!record || (record.manaSpent ?? record.manaValue) >= record.manaValue) return false;
+  }
   if (ifState.evolve) {
     const src = g.cards[sourceId];
     const other = eventCardId ? g.cards[eventCardId] : undefined;

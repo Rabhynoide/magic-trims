@@ -2880,13 +2880,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (grant.abilities.length > 0) token.abilities = [...(token.abilities ?? []), ...grant.abilities];
     } else if (/^exile (?:that token|those tokens|it|them) at end of combat$/i.test(s) && result.effects.at(-1)?.type === "token") {
       (result.effects.at(-1) as Extract<Effect, { type: "token" }>).exileEndOfCombat = true;
-    } else if ((m = new RegExp(`^create ${NUM} (tapped )?(.+?)( that(?:'s| are) tapped and attacking)?$`, "i").exec(s))) {
+    } else if ((m = new RegExp(`^create ${NUM} (tapped )?(.+?)( that(?:'s| are) tapped and attacking( that player)?)?$`, "i").exec(s))) {
       const token = parseToken(m[3]!);
       if (!token) {
         result.unknown.push(sentence);
         continue;
       }
-      result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}) });
+      result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}), ...(m[5] ? { attackingEvent: true } : {}) });
     } else if ((m = /^(change the target of|you may choose new targets for|change a target of) target (?:(.+?) )?spell( or ability)?( with a single target)?( to ~)?$/i.exec(s)) && (!m[5] || /^change a target/i.test(m[1]!))) {
       // Redirect, Misdirection, Deflecting Swat (115.7) : les nouvelles cibles sont choisies par le lanceur ;
       // Spellskite : « change a target of target spell or ability to this creature » (la source devient une des cibles).

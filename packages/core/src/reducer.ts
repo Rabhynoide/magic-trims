@@ -475,6 +475,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       return;
     }
     emit(g, { type: "attackDeclared", playerId: actor.id, attackers: Object.fromEntries(attackers.map((a) => [a.cardId, a.defender])) });
+    for (const defender of new Set(attackers.filter((a) => !a.permanent).map((a) => a.defender))) emit(g, { type: "playerAttacked", playerId: defender, attackerId: actor.id });
     const byDefender = new Map<string, string[]>();
     for (const { cardId, defender, permanent } of attackers) {
       const who = permanent ? `${cardName(g, g.cards[permanent]!)} (${g.players[defender]!.name})` : g.players[defender]!.name;
@@ -1295,6 +1296,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       hasX: /\{X\}/.test(castCost),
       ...(/^Changeling\b/m.test(faceData?.oracleText ?? data.oracleText) ? { changeling: true } : {}),
       ...(fromZone ? { zone: fromZone } : {}),
+      manaSpent: payment.spent.length + assisted,
     };
     const history = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };

@@ -502,14 +502,58 @@ describe("Animer, types et déclencheurs de départ", () => {
     let b: string, mine: string;
     [g, b] = put(g, "p2", fakeCard("Vipère", { typeLine: "Creature — Snake", power: "1", toughness: "1", manaCost: "{G}", oracleText: "Deathtouch" }));
     [g, mine] = put(g, "p1", fakeCard("Vipère alliée", { typeLine: "Creature — Snake", power: "1", toughness: "1", manaCost: "{G}", oracleText: "Deathtouch" }), 0);
-    expect(hasKeyword(g, g.cards[b]!, "deathtouch")).toBe(true);
+    expect(hasKeyword(g, g.cards[b]!, "Deathtouch")).toBe(true);
     [g] = put(g, "p1", real("Archetype of Finality"), 0);
-    expect(hasKeyword(g, g.cards[b]!, "deathtouch")).toBe(false);
-    expect(hasKeyword(g, g.cards[mine]!, "deathtouch")).toBe(true);
+    expect(hasKeyword(g, g.cards[b]!, "Deathtouch")).toBe(false);
+    expect(hasKeyword(g, g.cards[mine]!, "Deathtouch")).toBe(true);
     // Un effet plus récent qui le donne ne le rend pas.
     g = structuredClone(g);
     addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [b], mod: { kind: "keywords", keywords: ["deathtouch"] } });
-    expect(hasKeyword(g, g.cards[b]!, "deathtouch")).toBe(false);
+    expect(hasKeyword(g, g.cards[b]!, "Deathtouch")).toBe(false);
+  });
+});
+
+describe("Coûts et attaques", () => {
+  it("Ancient Cellarspawn : un Démon coûte {1} de moins, et l'adversaire ciblé perd la différence", () => {
+    let g = toMain(newTestGame(2));
+    let demon: string;
+    [g] = put(g, "p1", real("Ancient Cellarspawn"));
+    [g, demon] = inHand(g, "p1", fakeCard("Démon", { typeLine: "Creature — Demon", power: "3", toughness: "3", manaCost: "{2}{B}", manaValue: 3, oracleText: "" }), 1);
+    g = mana(g, "p1", "CB");
+    const life = g.players.p2!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: demon, targets: [] });
+    const trig = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
+    if (trig) g = act(g, "p1", { type: "chooseTargets", cardId: trig.instanceId, targets: [{ kind: "player", id: "p2" }] });
+    g = settle(g);
+    expect(g.players.p2!.life).toBe(life - 1);
+  });
+
+  it("Ancient Cellarspawn : rien si le sort a été payé en entier", () => {
+    let g = toMain(newTestGame(2));
+    let ours: string;
+    [g] = put(g, "p1", real("Ancient Cellarspawn"));
+    [g, ours] = inHand(g, "p1", bear(), 1);
+    g = mana(g, "p1", "CG");
+    const life = g.players.p2!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: ours, targets: [] });
+    expect(g.stack.some((id) => g.cards[id]!.ability?.needsTargets)).toBe(false);
+    g = settle(g);
+    expect(g.players.p2!.life).toBe(life);
+  });
+
+  it("Soaring Lightbringer : un Glimmer 1/1 engagé et attaquant pour chaque joueur attaqué", () => {
+    let g = toMain(newTestGame(3));
+    let a: string, b: string;
+    [g] = put(g, "p1", real("Soaring Lightbringer"));
+    [g, a] = put(g, "p1", bear("Ours A"), 0);
+    [g, b] = put(g, "p1", bear("Ours B"), 0);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }, { cardId: b, defender: "p3" }] });
+    g = settle(g);
+    const glimmers = Object.keys(g.combat!.attackers).filter((id) => g.cardData[g.cards[id]!.cardId]?.name.includes("Glimmer"));
+    expect(glimmers.length).toBe(2);
+    expect(glimmers.map((id) => g.combat!.attackers[id]).sort()).toEqual(["p2", "p3"]);
+    expect(glimmers.every((id) => g.cards[id]!.tapped)).toBe(true);
   });
 });
 
@@ -520,6 +564,7 @@ describe("deck Aminatou : support", () => {
     "Hyena Umbra", "The Master of Keys", "Metamorphosis Fanatic", "Omniscience", "One with the Multiverse", "Demon of Fate's Design", "Aminatou's Augury",
     "Verge Rangers", "Aminatou, Veil Piercer", "Summon: Bahamut",
     "Athreos, Shroud-Veiled", "Enduring Curiosity", "Zur, Eternal Schemer", "Starfield of Nyx", "Archetype of Finality",
+    "Ancient Cellarspawn", "Soaring Lightbringer",
   ];
   it("les cartes traitées sont « full »", () => {
     for (const name of gerees) expect(cardSupport(real(name)), name).toMatchObject({ level: "full", unknown: [] });

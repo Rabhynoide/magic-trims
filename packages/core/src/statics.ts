@@ -1719,6 +1719,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return { kind: "costReduction", amount: parseInt(m[2]!, 10), colors: [], types: m[1] ? ["creature"] : [], notTypes: [], perCounter: m[3]! };
   }
   if (/^this effect reduces only the amount of colored mana you pay$/i.test(l)) return { kind: "restriction" };
+  // Ancient Cellarspawn : « Each spell you cast that's a Demon, Horror, or Nightmare costs {1} less to cast. » (= « Demon, Horror, and Nightmare spells you cast … »).
+  if ((m = /^each spell you cast that's an? ([A-Z][a-z]+(?:, [A-Z][a-z]+)*,? or [A-Z][a-z]+) costs (\{\d+\}) (less|more) to cast$/.exec(l.replace(/^E/, "e")))) {
+    return parseStaticLine(`${m[1]!.replace(/,? or /, ", and ")} spells you cast cost ${m[2]!} ${m[3]!} to cast`, opts);
+  }
   // Goblin Anarchomancer : « Each spell you cast that's red or green costs {1} less to cast. »
   if ((m = /^each spell you cast that's (white|blue|black|red|green) or (white|blue|black|red|green) costs \{(\d+)\} less to cast$/i.exec(l))) {
     return { kind: "costReduction", amount: parseInt(m[3]!, 10), colors: [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[2]!.toLowerCase()]!], types: [], notTypes: [] };
