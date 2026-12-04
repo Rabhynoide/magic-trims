@@ -4,7 +4,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, matchesPermanent } from "../effects.js";
 import { addCounters, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
-import { sharesCreatureType } from "../statics.js";
+import { hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -472,6 +472,17 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const nCounters = effect.type === "counterTarget" && effect.x ? amountOf(effect.x) : amountOf(effect.count);
       const got = list.filter((c) => addCounters(g, c, effect.kind, nCounters) > 0);
       if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      break;
+    }
+    case "exileEventSpell": {
+      // Le sort lancé (encore sur la pile) part en exil avec des marqueurs de temps ; il ne se résoudra pas.
+      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!spell || spell.zone !== "stack" || spell.spellCopy) break;
+      const name = cardName(g, spell);
+      const ex = moveCardTo(g, spell.instanceId, "exile", "top");
+      addCounters(g, ex, "time", effect.timeCounters);
+      if (effect.gainSuspend && !hasSuspend(g, ex)) ex.gainsSuspend = true;
+      log(g, null, `${name} est exilé(e) avec ${plural(effect.timeCounters, "marqueur de temps", "marqueurs de temps")}${ex.gainsSuspend ? " et gagne la suspension" : ""}.`);
       break;
     }
     case "exileSelfPermanent": {

@@ -44,6 +44,8 @@ export interface TargetSpec {
   another?: boolean;
   /** Power Pack : « target instant or sorcery card from your graveyard chosen at random » : la cible est tirée au hasard, sans choix du joueur. */
   random?: boolean;
+  /** Clockspinning : « target permanent or suspended card » : une carte suspendue en exil peut aussi être ciblée (702.62b). */
+  suspended?: boolean;
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
   perOpponent?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
@@ -1157,6 +1159,12 @@ type EffectBase =
    * en mettre ou en retirer un, au choix (Time Beetle, All of History, All at Once). Une action par effet (« three times » : trois effets).
    */
   | { type: "timeTravel" }
+  /** Rory Williams : « exile it with three time counters on it. It gains suspend. » (le sort lancé, encore sur la pile). */
+  | { type: "exileEventSpell"; timeCounters: number; gainSuspend?: boolean }
+  /** Clockspinning : « Choose a counter on target permanent or suspended card. Remove that counter … or put another of those counters on it. » */
+  | { type: "counterTweak"; target: number }
+  /** Amy Pond : « choose a suspended card you own and remove that many time counters from it ». */
+  | { type: "removeTimeSuspended"; amount: Amount }
   /** « Exile ~ » dans la capacité d'un permanent : la source est exilée si elle est encore sur le champ de bataille. */
   | { type: "exileSelfPermanent" }
   /**

@@ -1021,6 +1021,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       followUps.push(/^you may exile all other creatures$/i, /^if you do, (?:~|this saga) deals \d+ damage to you$/i);
       continue;
     }
+    // Clockspinning : un marqueur choisi sur un permanent ou une carte suspendue, retiré ou doublé d'un autre.
+    if (/^choose a counter on target permanent or suspended card$/i.test(s) && /^remove that counter from that permanent or card or put another of those counters on it\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "counterTweak", target: target({ label: "permanent ou carte suspendue", permanent: { types: [], notTypes: [] }, suspended: true }) });
+      followUps.push(/^remove that counter from that permanent or card or put another of those counters on it$/i);
+      continue;
+    }
+    // Amy Pond : « choose a suspended card you own and remove that many time counters from it ».
+    if ((m = /^choose a suspended card you own and remove (that many|\w+) time counters? from it$/i.exec(s))) {
+      const a: Amount = /that many/i.test(m[1]!) ? "event" : amount(m[1]!);
+      if (a === "event" || typeof a === "number") {
+        result.effects.push({ type: "removeTimeSuspended", amount: a });
+        continue;
+      }
+    }
     // Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times. »
     if (
       /^reveal the top card of your library and put that card into your hand$/i.test(s) &&
@@ -1753,6 +1767,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "sacrificeSelf" }, ...rest.effects);
         continue;
       }
+    }
+    // Rory Williams (capacité de lancement) : « exile it with three time counters on it. It gains suspend. »
+    if ((m = /^exile it with (\w+) time counters on it$/i.exec(s)) && result.targets.length === 0 && result.effects.length === 0 && cardName === "~") {
+      const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
+      if (Number.isFinite(n)) {
+        result.effects.push({ type: "exileEventSpell", timeCounters: n });
+        continue;
+      }
+    }
+    if (/^it gains suspend$/i.test(s) && prev?.type === "exileEventSpell") {
+      prev.gainSuspend = true;
+      continue;
     }
     // The Wedding of River Song, The Eleventh Doctor : exiler une carte de sa main avec autant de marqueurs de temps que sa valeur de mana.
     if ((m = /^(?:then )?(?:you may )?exile an? (nonland )?card from your hand with a number of time counters on it equal to its mana value$/i.exec(s))) {

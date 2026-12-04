@@ -249,7 +249,7 @@ type TriggerConditionBase =
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
-  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" } & CastFilter)
+  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" } & CastFilter)
   /**
    * « Whenever ~ attacks », « … blocks », « … attacks or blocks ». `defender` : le joueur attaqué
    * (« attacks you », « attacks one of your opponents », « attacks the monarch ») ; `attached` : « equipped creature attacks » ;
@@ -855,6 +855,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if ((m = /^(you|an opponent|a player) plays? a land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)! };
   if (/^you cast ~$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true };
+  if (/^you cast ~ from anywhere other than exile$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, notFromExile: true };
   // Ancestral Communion : « When you cast this spell while you control your commander ».
   if (/^you cast ~ while you control your commander$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, whileCommander: true };
   // Magecraft (Archmage Emeritus…) : « you cast or copy an instant or sorcery spell ».
@@ -1552,6 +1553,26 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       result.triggers.push(EXPLOIT);
       continue;
     }
+    // Partenaire avec (702.124j) : « When this creature enters, target player may put [le partenaire] into their hand from their library, then shuffle. »
+    const partnerWith = /^Partner with ([^.(]+?)\.?(?: \(.*\))?$/.exec(line.trim());
+    if (partnerWith) {
+      const partner = partnerWith[1]!.trim();
+      result.triggers.push({
+        text: line,
+        condition: { on: "enters", self: true, another: false, creature: false, whose: "you" },
+        effects: {
+          targets: [{ label: "joueur", player: true }],
+          effects: [
+            { type: "search", types: [], to: "hand", reveal: true, who: { target: 0 }, names: [partner] },
+            { type: "shuffle", who: { target: 0 } },
+          ],
+          unknown: [],
+        },
+        ifUntapped: false,
+        optional: false,
+      });
+      continue;
+    }
     // Victime et réplique (702.153a, 702.56a) : « When you cast this spell, if a casualty / replicate cost was paid for it, copy it
     // [for each time its replicate cost was paid]. If the spell has any targets, you may choose new targets for the copies. »
     if (/^(?:casualty (?:\d+|x)|replicate (?:\{[^}]+\})+)$/i.test(line)) {
@@ -2199,6 +2220,7 @@ export function conditionMatches(
       if (c.on !== "cast" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (event.copied && !c.orCopy) return false;
       if (c.whileCommander && !controlsOwnCommander(g, source.controllerId)) return false;
+      if (c.notFromExile && event.spell?.zone === "exile") return false;
       if (c.paid) {
         const spell = g.cards[event.cardId];
         if (event.cardId !== source.instanceId || !spell || !(c.paid === "casualty" ? spell.casualtyPaid : (spell.replicatePaid ?? 0) > 0)) return false;

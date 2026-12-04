@@ -4371,6 +4371,11 @@ function noteSurveil(g: GameState, player: PlayerState): void {
 /** Oui / non attaché à l'effet d'index `index` (The Day of the Doctor IV). */
 export const confirmKey = (index: number) => -(61000 + index);
 
+/** Clockspinning : « Retirer un marqueur X » / « Ajouter un marqueur X » pour chaque genre de marqueur présent. */
+export function counterTweakOptions(kinds: string[]): string[] {
+  return kinds.flatMap((k) => [`${WORD_OPTION}Retirer un marqueur ${counterLabel(k)}`, `${WORD_OPTION}Ajouter un marqueur ${counterLabel(k)}`]);
+}
+
 /** Voyage dans le temps : la clé du second choix (les objets qui perdent un marqueur de temps). */
 export const timeTravelRemoveKey = (index: number) => -(60000 + index);
 
@@ -5078,6 +5083,29 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         return true;
       }
       continue;
+    }
+    // Clockspinning : le marqueur choisi sur la cible, et retirer ou ajouter (une seule question : « Retirer / Ajouter un marqueur X »).
+    if (effect.type === "counterTweak") {
+      if (card.choices?.[index]) continue;
+      const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
+      const kinds = t ? Object.keys(t.counters).filter((k) => (t.counters[k] ?? 0) > 0) : [];
+      if (!t || kinds.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options: counterTweakOptions(kinds), min: 1, max: 1, label: `Choisis un marqueur sur ${cardName(g, t)} : le retirer, ou en mettre un autre`, playerId: controller.id };
+      return true;
+    }
+    // Amy Pond : la carte suspendue qui perd les marqueurs de temps.
+    if (effect.type === "removeTimeSuspended") {
+      if (card.choices?.[index]) continue;
+      const options = controller.zones.exile.filter((id) => isSuspended(g, g.cards[id]!));
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: "Choisis une carte suspendue qui perd des marqueurs de temps", playerId: controller.id };
+      return true;
     }
     // Voyage dans le temps (701.56a) : les effets qui précèdent ont lieu d'abord (les cartes exilées avec des marqueurs de temps comptent déjà),
     // puis le joueur choisit les objets qui reçoivent un marqueur, puis ceux qui en perdent un (chaque objet au plus une fois).
