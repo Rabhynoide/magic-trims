@@ -4,8 +4,9 @@
  * Cadre général : chaque effet qui peut modifier un événement est un `Replacement`. `resolveReplacements`
  * applique les règles 616.1 :
  *  - un effet ne s'applique qu'une fois à un même événement (614.5) ;
- *  - quand plusieurs effets s'appliquent, les remplacements « de soi-même » (614.15) passent d'abord (616.1a), puis
- *    n'importe lequel (616.1e) ;
+ *  - quand plusieurs effets s'appliquent, les remplacements « de soi-même » (614.15) passent d'abord (616.1a), puis ceux qui
+ *    changent le contrôleur d'un objet qui arrive (616.1b), puis ceux qui le font arriver en copie (616.1c), puis ceux qui le font
+ *    arriver face arrière visible (616.1d), puis n'importe lequel (616.1e) ;
  *  - on recommence avec les effets devenus applicables, jusqu'à ce qu'il n'en reste plus (616.1f, 616.2) ;
  *  - un événement entièrement remplacé n'a pas lieu (614.6) : un effet qui n'a plus rien à remplacer ne fait rien (614.7).
  *
@@ -73,6 +74,8 @@ export interface Replacement<E> {
   label: string;
   /** Remplacement de soi-même (614.15, règle 616.1a) : passe avant les autres. */
   self?: boolean;
+  /** Arrivée sur le champ de bataille : change le contrôleur (616.1b), fait arriver en copie (616.1c) ou face arrière visible (616.1d). */
+  tier?: "control" | "copy" | "backFace";
   /** L'événement (déjà modifié par d'autres effets) est-il concerné ? */
   applies(event: E): boolean;
   /** L'événement modifié. Sans effet de bord : la simulation des ordres appelle cette fonction. */
@@ -89,10 +92,15 @@ export interface ReplacementOutcome<E> {
   ambiguous: boolean;
 }
 
-/** Les effets que la règle 616.1a à 616.1e permet de choisir maintenant. */
+const TIER_RANK = { control: 1, copy: 2, backFace: 3 } as const;
+/** Rang d'un effet dans les étapes 616.1a à 616.1d (4 : 616.1e, n'importe lequel). */
+const rank = (r: Replacement<unknown>): number => (r.self ? 0 : r.tier ? TIER_RANK[r.tier] : 4);
+
+/** Les effets que la règle 616.1a à 616.1e permet de choisir maintenant : ceux de la première étape qui en a. */
 export function choosable<E>(candidates: Replacement<E>[]): Replacement<E>[] {
-  const self = candidates.filter((c) => c.self);
-  return self.length > 0 ? self : candidates;
+  if (candidates.length === 0) return candidates;
+  const first = Math.min(...candidates.map((c) => rank(c as Replacement<unknown>)));
+  return candidates.filter((c) => rank(c as Replacement<unknown>) === first);
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
