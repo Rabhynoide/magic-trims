@@ -271,6 +271,15 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} pourra lancer ${cardName(g, c)} gratuitement au début de son prochain entretien (${sourceName}).`);
       break;
     }
+    case "castGraveyardFree": {
+      // 608.2g : lancé pendant la résolution, sans tenir compte du moment ; refuser le laisse au cimetière.
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "graveyard") break;
+      c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
+      g.pendingCast = { cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis le cimetière sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
     case "castEventCardFree": {
       // Capacité retardée : la carte exilée est lancée pendant la résolution (608.2g) ; refuser la laisse en exil.
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;

@@ -1,5 +1,5 @@
 /** Types des effets : cibles, filtres, quantités, `Effect` et `SpellEffects`. */
-import type { CountSpec, SpellClass } from "./statics.js";
+import type { CountSpec, GraveyardReplace, SpellClass } from "./statics.js";
 import { amount } from "./effects-filters.js";
 import type { PlayerId } from "./types.js";
 import type { DamageModify } from "./damage-modify.js";
@@ -486,6 +486,13 @@ type EffectBase =
   /** Conduit of Worlds : lancer la carte ciblée de son cimetière si aucun sort n'a été lancé ce tour ; plus aucun sort ensuite. */
   | { type: "castFromGraveyardAlone"; target: number }
   /**
+   * Torrential Gearhulk, Goblin Dark-Dwellers : « you may cast target instant card from your graveyard without paying its mana cost » (lancé
+   * pendant la résolution, 608.2g) ; `exileInstead` : « If that spell would be put into a graveyard, exile it instead » (614.1a).
+   */
+  | { type: "castGraveyardFree"; target: number; exileInstead?: boolean }
+  /** 614.1a jusqu'à la fin du tour : « If a creature an opponent controls would die this turn, exile it instead » (Malicious Eclipse, Malicious Malfunction). */
+  | { type: "graveyardReplaceTurn"; rep: GraveyardReplace }
+  /**
    * Kethis : « Until end of turn, each legendary card in your graveyard gains "You may play this card from your graveyard." »
    * Les cartes du filtre présentes au cimetière à la résolution peuvent être jouées (`lands`) ou lancées depuis le cimetière ce tour-ci.
    */
@@ -576,7 +583,7 @@ type EffectBase =
    * « … to each opponent and each creature and planeswalker they control » : les blessures sont infligées en même temps (120.2)
    * à chaque permanent qui correspond à l'un des `permanents` et à chaque joueur de `players`. `other` : pas la source.
    */
-  | { type: "damageGroup"; amount: Amount; permanents: PermanentFilter[]; players?: "all" | "opponents"; other?: boolean }
+  | { type: "damageGroup"; amount: Amount; permanents: PermanentFilter[]; players?: "all" | "opponents"; other?: boolean; /** Anger of the Gods : « If a creature dealt damage this way would die this turn, exile it instead » (614.1a). */ exileIfDies?: boolean }
   | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */

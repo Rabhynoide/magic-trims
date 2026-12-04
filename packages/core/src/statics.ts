@@ -29,6 +29,81 @@ const parseCopyExceptHook = (text: string): CopyExcept | null => filterHooks.par
 const parsePermanentFilter = (text: string): PermanentFilter | null => filterHooks.parse?.(text) ?? null;
 const matchesPermanent = (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId): boolean => filterHooks.match?.(g, card, filter, controllerId) ?? false;
 
+/**
+ * Un remplacement de mise au cimetière (614.1a, 614.6) : quel objet (soi, un permanent qui correspond au filtre, une carte de n'importe où),
+ * d'où (`zone`), et où il va à la place. Appliqué par `moveCardTo` dans la file 616.1.
+ */
+export interface GraveyardReplace {
+  /** Le permanent (ou la carte) qui porte l'effet. */
+  self?: boolean;
+  /** Un permanent qui correspond au filtre, du point de vue du contrôleur de l'effet (« a creature an opponent controls »). */
+  filter?: PermanentFilter;
+  /** « a card or token / an instant or sorcery card … from anywhere » (Rest in Peace, Dryad Militant). */
+  cards?: { types?: string[]; tokens?: boolean; owner?: "you" | "opponents" };
+  /** Kumano : « dealt damage by ~ / enchanted creature this turn ». */
+  damagedBy?: "self" | "attached";
+  /** « would die » : seulement une créature qui va du champ de bataille au cimetière (700.4). */
+  dies?: boolean;
+  /** « from anywhere » ; sinon seulement depuis le champ de bataille. */
+  anywhere?: boolean;
+  to: "exile" | "libraryTop" | "libraryBottom" | "libraryShuffle";
+}
+
+const GY_DEST: Record<string, GraveyardReplace["to"]> = {
+  "exile it": "exile",
+  "exile that card": "exile",
+  "put it on top of its owner's library": "libraryTop",
+  "put it on the bottom of its owner's library": "libraryBottom",
+  "reveal ~ and shuffle it into its owner's library": "libraryShuffle",
+  "shuffle it into its owner's library": "libraryShuffle",
+};
+
+/** « If X would die [this turn], exile it instead », « If X would be put into a graveyard [from anywhere], … instead » ; `turn` : « this turn ». */
+export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace; turn: boolean } | null {
+  const s = sentence.trim().replace(/\.$/, "");
+  const dest = Object.keys(GY_DEST).join("|").replace(/\+/g, "\\+");
+  let m = new RegExp(`^if (.+?) would die( this turn)?, (${dest}) instead$`, "i").exec(s);
+  let dies = false;
+  let anywhere = false;
+  let owner: "you" | "opponents" | undefined;
+  let subject: string;
+  let turn: boolean;
+  let to: GraveyardReplace["to"];
+  if (m) {
+    dies = true;
+    subject = m[1]!;
+    turn = !!m[2];
+    to = GY_DEST[m[3]!.toLowerCase()]!;
+  } else {
+    m = new RegExp(`^if (.+?) would be put into (a|your|an opponent's) graveyard( from anywhere| from the battlefield)?( this turn)?, (${dest}) instead$`, "i").exec(s);
+    if (!m) return null;
+    subject = m[1]!;
+    owner = m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a" ? undefined : "opponents";
+    anywhere = /anywhere/i.test(m[3] ?? "");
+    turn = !!m[4];
+    to = GY_DEST[m[5]!.toLowerCase()]!;
+  }
+  const base = { ...(dies ? { dies: true } : {}), ...(anywhere ? { anywhere: true } : {}), to };
+  if (/^(?:~|this creature|this permanent|this artifact|this enchantment)$/i.test(subject)) return owner ? null : { rep: { self: true, ...base }, turn };
+  let k: RegExpExecArray | null;
+  if ((k = /^an? (.+?) dealt damage by (~|this creature|enchanted creature|equipped creature) this turn$/i.exec(subject))) {
+    const filter = parsePermanentFilter(k[1]!);
+    if (!filter || owner || anywhere) return null;
+    return { rep: { filter, damagedBy: /^(?:enchanted|equipped)/i.test(k[2]!) ? "attached" : "self", ...base }, turn };
+  }
+  // « a card or token », « a card », « an instant or sorcery card » : des cartes de n'importe où (`from anywhere` exigé, sauf « a card »).
+  if ((k = /^an? (card or token|card|((?:instant|sorcery|creature|artifact|enchantment|land|planeswalker)(?: or (?:instant|sorcery|creature|artifact|enchantment|land|planeswalker))*) card)$/i.exec(subject))) {
+    if (dies || !anywhere) return null;
+    const types = k[2] ? k[2].toLowerCase().split(" or ") : undefined;
+    return { rep: { cards: { ...(types ? { types } : {}), ...(/token/i.test(k[1]!) ? { tokens: true } : {}), ...(owner ? { owner } : {}) }, ...base }, turn };
+  }
+  if ((k = /^an? (.+)$/i.exec(subject)) && !anywhere && !owner) {
+    const filter = parsePermanentFilter(k[1]!);
+    if (filter) return { rep: { filter, ...base }, turn };
+  }
+  return null;
+}
+
 export type StaticAbility =
   /** Ascension (702.131b) : dix permanents ou plus → bénédiction de la cité (vérifiée avec les actions d'état). */
   | { kind: "ascend" }
@@ -343,6 +418,8 @@ export type StaticAbility =
   | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; lifeForMv?: boolean }
   /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
   | { kind: "exileInsteadOfGraveyard" }
+  /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
+  | { kind: "graveyardReplace"; rep: GraveyardReplace }
   | { kind: "noLegendRule"; tokensOnly: boolean; creaturesOnly?: boolean }
   /**
    * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
@@ -1307,6 +1384,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
   if (/^if ~ would be put into a graveyard from anywhere, exile it instead$/i.test(l)) return { kind: "exileInsteadOfGraveyard" };
+  {
+    const gr = /^if /i.test(l) ? parseGraveyardReplace(l) : null;
+    if (gr && !gr.turn) return { kind: "graveyardReplace", rep: gr.rep };
+  }
   if ((m = /^(noncreature |white |blue |black |red |green )?spells you control can't be countered$/i.exec(l))) {
     const color = /^(white|blue|black|red|green) $/i.test(m[1] ?? "") ? { W: "white", U: "blue", B: "black", R: "red", G: "green" } : null;
     const letter = color ? Object.entries(color).find(([, w]) => w === m![1]!.trim().toLowerCase())![0] : undefined;
