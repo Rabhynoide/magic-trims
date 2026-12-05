@@ -9,3 +9,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-04 | Eshki Dragonclaw, reste Ragavan (PR 361) | Sonnet | 1 | 25 min | 1 / 1 (+4 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-04 | Aminatou, Veil Piercer (PR 362 et 363) | Opus | 2 | 4 h | 30 / 30 du deck (+132 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-04 | Timey-Wimey / Rose Tyler & The Tenth Doctor (PR 367 et 368) | Opus | 2 | 7 h | 49 / 49 du deck (+161 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-05 | Masters of Evil / Davros (PR 369 et 370) | Opus | 2 | 8 h | 42 / 42 du deck (+90 Commander full) | oui (avec `prompt-moteur`) |

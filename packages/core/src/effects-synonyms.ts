@@ -55,7 +55,7 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "cible-autre-que-soi", example: "Whenever a land you control enters, you may exile target nonland permanent other than this creature.", from: /\btarget ([a-z -]+?) other than ~/gi, to: "another target $1" },
   { id: "chacun-de-vos-adversaires", example: "Destroy all Dalek creatures and each of your opponents loses life equal to the total power of Daleks that died this turn.", from: /\beach of your opponents\b/gi, to: "each opponent" },
   { id: "vous-creez", example: "That player faces a villainous choice — They lose 4 life, or you create a token that's a copy of that card.", from: /^you create\b/i, to: "create" },
-  { id: "vous-regardez", example: "You may exert this creature as it attacks. When you do, it can't be blocked this turn and you scry 1.", from: /(^|\band )you scry\b/gi, to: "$1scry" },
+  { id: "vous-regardez", example: "Target creature gets +2/+0 until end of turn and you scry 1.", from: /(^|\band )you scry\b/gi, to: "$1scry" },
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
 ];
 
