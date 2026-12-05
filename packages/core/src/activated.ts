@@ -21,6 +21,8 @@ export interface ActivationCost {
   life: number;
   /** Synth Eradicator : « Pay {E}{E}{E} » (marqueurs d'énergie du joueur). */
   energy?: number;
+  /** Sphinx of the Revelation : « Pay X {E} » : X marqueurs d'énergie, X choisi à l'activation. */
+  energyX?: boolean;
   /** War Room : « Pay life equal to the number of colors in your commanders' color identity » (903.4). */
   lifeCommanderColors?: boolean;
   sacrificeSelf: boolean;
@@ -148,6 +150,11 @@ export function parseActivationCost(text: string): ActivationCost | null {
     if (/^\{T\}$/i.test(part)) cost.tap = true;
     else if (/^(\{[0-9WUBRGCSX/P]+\})+$/i.test(part)) cost.mana += part;
     else if ((m = /^pay ((?:\{E\})+)$/i.exec(part))) cost.energy = (cost.energy ?? 0) + m[1]!.length / 3;
+    // Roil Cartographer : « Pay six {E} » ; Sphinx of the Revelation : « Pay X {E} » (X choisi à l'activation).
+    else if ((m = /^pay (x|one|two|three|four|five|six|seven|eight|nine|ten|\d+) \{E\}$/i.exec(part))) {
+      if (/^x$/i.test(m[1]!)) cost.energyX = true;
+      else cost.energy = (cost.energy ?? 0) + (NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10));
+    }
     else if ((m = /^pay (\d+) life$/i.exec(part))) cost.life += parseInt(m[1]!, 10);
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
@@ -201,8 +208,11 @@ export function parseActivationCost(text: string): ActivationCost | null {
       if (m[3] && /exile/i.test(m[4]!)) cost.exileSelf = true;
     }
     // Fountain of Cho, Blue Mana Battery : « Remove any number of storage counters from ~ » ; Saltcrusted Steppe : « Remove X storage counters from ~ ».
-    else if ((m = /^remove (any number of|x) ([\w+/-]+) counters? from ~$/i.exec(part))) {
+    else if ((m = /^remove (any number of|x) ([\w+/-]+) counters? from ~( and (sacrifice|exile) (?:it|~))?$/i.exec(part))) {
       cost.removeCounter = { kind: counterKey(m[2]!), count: 0, any: true };
+      // Hourglass of the Lost : « Remove X time counters from this artifact and exile it ».
+      if (m[3] && /sacrifice/i.test(m[4]!)) cost.sacrificeSelf = true;
+      if (m[3] && /exile/i.test(m[4]!)) cost.exileSelf = true;
     }
     else if (/^discard x cards$/i.test(part)) cost.discardX = true;
     else if (/^discard your hand$/i.test(part)) cost.discardHand = true;

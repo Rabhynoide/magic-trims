@@ -39,6 +39,16 @@ export interface EffectState {
   lastObjectsEffect: number;
   /** Un coût « you may sacrifice / discard » a bien été payé (603.12 : la capacité réflexe « When you do » en dépend). */
   paid: boolean;
+  /** « you may pay … {E} » (`payEnergy`) : le nombre de marqueurs payés ; absent s'il n'a pas payé. */
+  energyPaid?: number;
+  /** Coalition Relic : les marqueurs retirés par « remove all … counters from ~ ». */
+  countersRemoved?: number;
+  /** Les cartes meulées par le dernier effet « mill ». */
+  milledThisWay?: CardInstanceId[];
+  /** « you may tap X untapped Myr you control » (`tapUntappedX`) : le nombre engagé. */
+  tappedThisWay?: number;
+  /** Un coût facultatif (« you may pay … {E} », « you may tap X … ») a été payé : « If you do, … » (`ifPaid`). */
+  optionalDone?: boolean;
   /** L'indice de l'effet en cours de résolution. */
   current: number;
   /** Les cartes déplacées par chaque effet de la résolution (« … this way »), par indice d'effet. */
@@ -120,6 +130,15 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
         if ("party" in q) return partySize(g, caster.id);
         if ("xPaid" in q) return x;
+        if ("energyPaid" in q) return state.energyPaid ?? 0;
+        if ("countersRemoved" in q) return state.countersRemoved ?? 0;
+        if ("eventManaValue" in q) {
+          const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+          return e ? (g.cardData[e.cardId]?.manaValue ?? 0) : 0;
+        }
+        if ("milledMv" in q) return (state.milledThisWay ?? []).reduce((n, id) => n + (g.cards[id] ? (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) : 0), 0);
+        if ("tappedThisWay" in q) return state.tappedThisWay ?? 0;
+        if ("playerCounter" in q) return caster.counters[q.playerCounter] ?? 0;
         if ("opponentsFewerCreatures" in q) {
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
@@ -192,7 +211,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   // Valeur de mana des cibles au début de la résolution (Aura Mutation : « that enchantment's mana value » après l'avoir détruit).
   const manaValueAtStart = targets.map((t, i) => {
     const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
-    return c && c.zone === "battlefield" ? (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : undefined;
+    // Jolted Awake : « that card's mana value » (une carte du cimetière ciblée).
+    return c && (c.zone === "battlefield" || c.zone === "graveyard") ? (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : undefined;
   });
   const statsAtStart = targets.map((t, i) => {
     const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;

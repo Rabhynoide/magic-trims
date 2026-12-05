@@ -301,9 +301,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "counterSelf": {
       if (!self || self.zone !== "battlefield") break;
-      let count = effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
-      if (count === 0) break;
       const had = self.counters[effect.kind] ?? 0;
+      let count = effect.all ? -had : effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
+      if (effect.all) state.countersRemoved = had;
+      if (count === 0) break;
       // Mettre des marqueurs passe par les remplacements (Hardened Scales, Doubling Season) et prévient les déclencheurs (« counter is put on »).
       if (count > 0) {
         count = addCounters(g, self, effect.kind, count);
@@ -333,6 +334,18 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "token":
+      // Skyclave Apparition : le propriétaire de chaque carte exilée par la source crée le jeton, de taille sa valeur de mana (607.2a).
+      if (effect.exiledOwner) {
+        const holder = ability?.sourceId ?? source.instanceId;
+        for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile)) {
+          const c = g.cards[id]!;
+          if (c.exiledWith !== holder) continue;
+          const owner = g.players[c.ownerId]!;
+          if (owner.hasConceded) continue;
+          makeTokens(effect.token, [owner], 1, effect.tapped, { sizeX: c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0) });
+        }
+        break;
+      }
       // Quantité propre à chaque joueur (Waiting in the Weeds) : un jeton par joueur, autant de fois que lui-même en compte.
       for (const { owner, n } of (effect.who ? whoOf(effect.who) : effect.forOpponents ? opponentsOf(g, caster.id) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
         makeTokens(effect.token, [owner], n, effect.tapped, {

@@ -114,6 +114,10 @@ export function parseCopyExcept(text: string): CopyExcept | null {
       out.vanishingIfNone = parseInt(m[1]!, 10);
     } else if (/^it has this ability$/i.test(part)) {
       out.thisAbility = true;
+    } else if ((m = /^it has this ability and "(.+)"$/i.exec(part))) {
+      // Aurora Shifter : « except it has this ability and "Whenever this creature deals combat damage to a player, you get that many {E}." »
+      out.thisAbility = true;
+      (out.abilities ??= []).push(m[1]!.replace(/~/g, "this creature").replace(/\.?$/, "."));
     } else if ((m = /^it's (white|blue|black|red|green)$/i.exec(part))) {
       out.setColors = [COPY_COLORS[m[1]!.toLowerCase()]!];
     } else if (/^it has no mana cost$/i.test(part)) {

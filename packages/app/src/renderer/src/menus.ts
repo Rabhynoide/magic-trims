@@ -262,7 +262,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
     const instance = id ? state.cards[id] : undefined;
     if (instance && (instance.castPermission?.caster ?? instance.ownerId) === me && exilePermissionHolds(state, instance)) {
       const permission = instance.castPermission!;
-      const how = permission.free ? "gratuit" : permission.foretell ? `pour ${permission.foretell}` : "";
+      const how = permission.free ? "gratuit" : permission.energyForMv ? "en payant sa valeur de mana en {E}" : permission.foretell ? `pour ${permission.foretell}` : "";
       const play = playItems(view, card).map((item) =>
         item.separator ? item : { ...item, label: permission.foretell ? `Lancer ${cardName(view, card)} présagé ${permission.foretell}` : `${item.label} (${permission.reason}${how ? `, ${how}` : ""})` },
       );
@@ -697,7 +697,7 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const gyText = data.faces?.[0]?.oracleText ?? data.oracleText;
   if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(gyText)) {
     items.push({ label: `Lancer ${name} depuis le cimetière (défausser une carte)`, onClick: cast("discard", 0) });
-  } else if (/^Jump-start\b/m.test(gyText)) {
+  } else if (/^Jump-start\b/m.test(gyText) || (!card.hidden && card.jumpStartTurn === view.turn.number)) {
     items.push({ label: `Lancer ${name} avec saut (jump-start : défausser une carte)`, onClick: cast("discard", 0) });
   } else if (/^Retrace\b/m.test(gyText)) {
     items.push({ label: `Lancer ${name} avec retracer (défausser une carte de terrain)`, onClick: cast("discard", 0) });

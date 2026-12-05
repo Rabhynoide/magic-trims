@@ -160,7 +160,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   const unknown: string[] = [];
   // Les mots-clés définis par leur texte de rappel (Afterlife, Vanishing…) : chaque phrase du rappel est vérifiée.
   for (const raw of joinModes(oracleText).split("\n").map((r) => r.replace(/^\d+\+ \| /, "")).flatMap((r) => keywordReminderLines(r) ?? [r])) {
-    const line = raw.replace(/\([^)]*\)/g, "").trim();
+    const line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
     const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents))*$/.test(p);

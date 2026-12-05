@@ -341,7 +341,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^you may play (?:them|the exiled cards?|that card|those cards) (?:this turn|until end of turn)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   // Ragavan, Nimble Pilferer : « Until end of turn, you may cast that card » (sorts seulement : pas de terrain).
-  if (/^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card)(?: this turn)?$/i.test(s)) return [{ type: "playExiledThisTurn", castOnly: true }];
+  // Grenzo, Havoc Raiser : « … and you may spend mana as though it were mana of any color to cast that spell ».
+  if ((m = /^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card)(?: this turn)?( and you may spend mana as though it were mana of any color to cast (?:that spell|it|them|those spells))?$/i.exec(s))) return [{ type: "playExiledThisTurn", castOnly: true, ...(m[1] ? { anyColor: true } : {}) }];
   if (/^until end of turn, you may play (?:them|the exiled cards?|that card)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   // Ragavan : « exile the top card of that player's library » (le joueur de l'événement : celui qui a subi les blessures).
   if ((m = new RegExp(`^exile the top (card|${NUM} cards) of that player's library$`, "i").exec(s))) {
@@ -366,6 +367,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
   if (/^transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf" }];
   if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];
+  // Satya : « sacrifice those objects unless you pay an amount of {E} equal to its mana value » (texte de la capacité retardée).
+  if (/^sacrifice those objects unless you pay an amount of \{E\} equal to (?:its|their) mana value$/i.test(s)) {
+    return [{ type: "payEnergy", amount: { q: { eventManaValue: true } } }, { type: "delayedBatch", action: "sacrifice", ifNotPaid: true }];
+  }
   if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?) those objects$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
     return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}) }];
@@ -379,6 +384,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Provocation (701.15) : « Goad target creature. »
   if (/^goad target creature$/i.test(s)) return [{ type: "goad", targets: [target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } })] }];
+  // Grenzo, Havoc Raiser : « Goad target creature that player controls » (le joueur de l'événement).
+  if (/^goad target creature that player controls$/i.test(s)) return [{ type: "goad", targets: [target({ label: "créature", permanent: { types: ["creature"], notTypes: [] }, eventPlayer: true })] }];
   // « goad target creature an opponent controls / you don't control », « goad up to one target creature … » (Taunting Kobold, Renegade Silent).
   if ((m = /^goad (up to one )?target (creature (?:an opponent controls|you don't control))$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);
@@ -536,6 +543,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^return ~ from your graveyard to your hand$/i.test(s)) return [{ type: "returnSelf" }];
   if (/^return (?:~|this card) to its owner's hand$/i.test(s)) return [{ type: "returnSelf", anyZone: true }];
   if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
+  // Coalition Relic : « remove all charge counters from ~ » (le nombre retiré sert à « for each … counter removed this way »).
+  if ((m = /^remove all (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counters from ~$/i.exec(s))) return [{ type: "counterSelf", kind: counterKind(m[1]!), count: 0, all: true }];
   // Fading (702.32a) : « remove a fade counter from ~ ».
   if ((m = /^remove an? (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counter from ~$/i.exec(s)) && m[1]!.toLowerCase() !== "time") return [{ type: "counterSelf", kind: counterKind(m[1]!), count: -1 }];
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];

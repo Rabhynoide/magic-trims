@@ -183,6 +183,16 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
       break;
     }
+    case "damageAttacked": {
+      // Myr Battlesphere : le joueur, le planeswalker ou la bataille qu'attaque la source.
+      const attacker = ability?.sourceId ?? source.instanceId;
+      const pw = g.combat?.attackTargets?.[attacker];
+      const defender = g.combat?.attackers[attacker];
+      const t: Target | undefined = pw && g.cards[pw]?.zone === "battlefield" ? { kind: "card", id: pw } : defender && !g.players[defender]?.hasConceded ? { kind: "player", id: defender } : undefined;
+      const n = amountOf(effect.amount);
+      if (t && n > 0) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
+      break;
+    }
     case "damageDivided": {
       // Chaque emplacement valide vaut 1 blessure, dans la limite du total ; les emplacements d'un même objet s'additionnent (une seule blessure par objet, 120.2).
       let left = amountOf(effect.amount);
@@ -194,6 +204,11 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         shares.set(key, { t, n: (shares.get(key)?.n ?? 0) + 1 });
         left--;
       }
+      // 601.2d : tout le total est réparti ; les emplacements laissés vides (« up to eight targets ») reviennent à la première cible choisie
+      // (une cible devenue illégale perd sa part, 608.2b).
+      const unchosen = Math.max(0, amountOf(effect.amount) - (targets.length - effect.from));
+      const first = targets[effect.from];
+      if (unchosen > 0 && first && legal[effect.from]) shares.get(`${first.kind}:${first.id}`)!.n += unchosen;
       for (const { t, n } of shares.values()) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
       break;
     }

@@ -188,12 +188,16 @@ export function keywordReminderLines(line: string): string[] | null {
     return [`${m[1]!}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Activate only as a sorcery.`];
   }
   // Reconfigurer (702.151a) : deux capacités activées.
-  if ((m = /^reconfigure ((?:\{[^}]+\})+)$/i.exec(l))) {
-    return [
-      `${m[1]!}: Attach this permanent to another target creature you control. Activate only as a sorcery.`,
-      `${m[1]!}: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a sorcery.`,
-    ];
+  // Razorfield Ripper : « Reconfigure—Pay {2} or {E}{E}{E} » : chaque coût donne ses deux capacités (le joueur choisit lequel payer).
+  if ((m = /^reconfigure ((?:\{[^}]+\})+)$/i.exec(l)) || (m = /^reconfigure\s*[—–-]\s*(pay (?:\{[^}]+\})+ or (?:\{[^}]+\})+)$/i.exec(l))) {
+    const costs = /^pay /i.test(m[1]!) ? m[1]!.replace(/^pay /i, "").split(/ or /).map((c) => (/\{E\}/i.test(c) ? `Pay ${c}` : c)) : [m[1]!];
+    return costs.flatMap((c) => [
+      `${c}: Attach this permanent to another target creature you control. Activate only as a sorcery.`,
+      `${c}: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a sorcery.`,
+    ]);
   }
+  // Démonstration (702.144a).
+  if (/^demonstrate$/i.test(l)) return ["When you cast this spell, you may copy it. If you do, choose an opponent to also copy it."];
   if (/^living weapon$/i.test(l)) return ["When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it."];
   if ((m = /^vanishing (\d+)$/i.exec(l))) {
     return [`This permanent enters with ${counters(n(m[1]!), "time")} on it.`, "At the beginning of your upkeep, remove a time counter from this permanent.", "When the last time counter is removed from this permanent, sacrifice this permanent."];
@@ -207,8 +211,9 @@ export function keywordReminderLines(line: string): string[] | null {
     return [`This creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`, "When this creature dies, you may put its +1/+1 counters on target artifact creature."];
   }
   // Exhumation (702.84a).
-  if ((m = /^unearth ((?:\{[^}]+\})+)$/i.exec(l))) {
-    return [`${m[1]!}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. Activate only as a sorcery.`];
+  // Salvation Colossus : « Unearth—Pay eight {E} ».
+  if ((m = /^unearth ((?:\{[^}]+\})+)$/i.exec(l)) || (m = /^unearth\s*[—–-]\s*(pay (?:\w+ \{E\}|(?:\{E\})+))$/i.exec(l))) {
+    return [`${m[1]!.replace(/^pay/, "Pay")}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. Activate only as a sorcery.`];
   }
   // Embaumement (702.128a), éternisation (702.129a).
   if ((m = /^embalm ((?:\{[^}]+\})+)$/i.exec(l))) {

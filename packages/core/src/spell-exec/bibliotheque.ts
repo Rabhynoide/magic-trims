@@ -2,14 +2,15 @@ import { addContinuousEffect } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
-import { isLegalTarget } from "../effects-match.js";
+import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { hasCreatureType, hasSuspend, searchHijacker } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { resolvingStack } from "./lancer-jouer.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
@@ -104,9 +105,50 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const n = amountOf(effect.count);
       if (n <= 0) break;
       for (const p of whoOf(effect.who)) {
-        p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + n;
-        log(g, null, `${p.name} reçoit ${plural(n, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind}`)}.`);
+        const got = effect.kind === "energy" ? gainEnergy(g, p, n) : n;
+        if (effect.kind !== "energy") p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + n;
+        if (got <= 0) continue;
+        log(g, null, `${p.name} reçoit ${plural(got, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind}`)}.`);
       }
+      break;
+    }
+    case "tapUntappedX": {
+      const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).filter((c): c is NonNullable<typeof c> => !!c && c.zone === "battlefield" && !c.tapped && c.controllerId === caster.id && matchesPermanent(g, c, effect.filter, caster.id));
+      if (picked.length === 0) {
+        log(g, null, `${caster.name} n'engage rien.`);
+        break;
+      }
+      for (const c of picked) tapCard(g, c);
+      state.tappedThisWay = picked.length;
+      state.paid = true;
+      state.optionalDone = true;
+      log(g, null, `${caster.name} engage ${picked.map((c) => cardName(g, c)).join(", ")} (X = ${picked.length}).`);
+      break;
+    }
+    case "grantJumpStart": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "graveyard") break;
+      c.jumpStartTurn = g.turn.number;
+      log(g, null, `${cardName(g, c)} gagne le saut (jump-start) jusqu'à la fin du tour.`);
+      break;
+    }
+    case "payEnergy": {
+      const picked = source.choices?.[effects.indexOf(effect)] ?? [];
+      const n = effect.amount === "any" ? Number((picked[0] ?? "").slice(WORD_OPTION.length)) || 0 : picked.length > 0 ? amountOf(effect.amount) : -1;
+      // « one or more {E} » : 0, c'est ne pas payer ; un montant fixe accepté peut valoir 0 (valeur de mana 0).
+      if (n < 0 || (effect.amount === "any" && n === 0)) {
+        log(g, null, `${caster.name} ne paie pas d'énergie.`);
+        break;
+      }
+      if ((caster.counters.energy ?? 0) < n) {
+        log(g, null, `${caster.name} n'a plus assez d'énergie : ${n} {E} non payés.`);
+        break;
+      }
+      spendEnergy(g, caster, n);
+      state.energyPaid = n;
+      state.paid = true;
+      state.optionalDone = true;
+      log(g, null, `${caster.name} paie ${plural(n, "marqueur d'énergie", "marqueurs d'énergie")}.`);
       break;
     }
     case "discardPlayers": {
@@ -417,11 +459,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "mill":
+      state.milledThisWay = [];
       for (const p of whoOf(effect.who)) {
         const n = effect.count === "theirHand" ? p.zones.hand.length : amountOf(effect.count, p);
         let milled = 0;
         for (let i = 0; i < n && p.zones.library.length > 0; i++) {
-          moveCardTo(g, p.zones.library[0]!, "graveyard", "top");
+          const id = p.zones.library[0]!;
+          moveCardTo(g, id, "graveyard", "top");
+          state.milledThisWay.push(id);
           milled++;
         }
         log(g, null, `${p.name} meule ${plural(milled, "carte")}.`);
@@ -474,7 +519,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
       const movers = (effect.filter.whose === "you" ? [caster] : g.turnOrder.map((id) => g.players[id]!))
         .flatMap((p) => p.zones.graveyard.map((id) => g.cards[id]!))
-        .filter((c) => c.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId));
+        .filter((c) => c.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId))
+        .filter((c) => !effect.manaValueX || (g.cardData[c.cardId]?.manaValue ?? 0) === (source.xValue ?? 0));
       for (const c of movers) {
         const name = cardName(g, c);
         if (effect.to === "hand") {
@@ -637,7 +683,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         for (const id of (source.choices?.[digPickKey(effects.indexOf(effect), k)] ?? []).filter((id) => looked.includes(id) && !taken.includes(id))) {
           taken.push(id);
           const name = cardName(g, g.cards[id]!);
-          if (pick.to === "hand") {
+          if (pick.to === "cast") {
+            // 608.2g : lancée pendant la résolution, depuis la bibliothèque ; sinon elle va dessous avec le reste.
+            const c = g.cards[id]!;
+            c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, fromLibrary: true, reason: sourceName, caster: caster.id };
+            g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: id, playerId: caster.id, declined: "bottom" };
+            log(g, null, `${caster.name} peut lancer ${name} sans payer son coût.`);
+          } else if (pick.to === "hand") {
             moveCardTo(g, id, "hand", "top");
             log(g, null, `${caster.name} met ${name} dans sa main.`);
           } else {

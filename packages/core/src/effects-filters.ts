@@ -79,6 +79,10 @@ export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom
   let i = 0;
   for (; i < next.length; i++) {
     const s = next[i]!.replace(/\.$/, "");
+    if (/^you may cast a spell from among them without paying its mana cost$/i.test(s)) {
+      picks.push({ types: [], to: "cast" });
+      continue;
+    }
     // « You may put up to one land card from among them onto the battlefield tapped and up to one Elf card from among them into your hand » (Bounty of Skemfar)
     const clauses = s.split(/ and (?=up to one )/i);
     const found: DigPick[] = [];
@@ -413,6 +417,9 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(dealt[1]!);
     return inner && !inner.dealtDamageToYou ? { ...inner, dealtDamageToYou: true } : null;
   }
+  // Skyclave Apparition : « nonland, nontoken permanent you don't control » : deux adjectifs séparés par une virgule.
+  const twoAdj = /^(non[a-z]+), (nontoken|non[a-z]+) (.+)$/i.exec(t);
+  if (twoAdj) return parsePermanentFilter(`${twoAdj[2]} ${twoAdj[1]} ${twoAdj[3]}`);
   // « nontoken creature you control », « multicolored permanent », « colorless creature », « historic permanent », « basic land you control ».
   const adj = /^(nontoken|multicolored|monocolored|colorless|historic|basic) (.+)$/i.exec(t);
   if (adj) {

@@ -176,20 +176,27 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       for (const id of state.exiledThisWay) {
         const c = g.cards[id];
         if (!c || c.zone !== "exile") continue;
-        c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }) };
+        c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }), ...(effect.anyColor ? { anyColor: true } : {}) };
         names.push(cardName(g, c));
       }
       if (names.length > 0) log(g, null, `${caster.name} peut ${effect.castOnly ? "lancer" : "jouer"} ce tour : ${names.join(", ")} (${sourceName}).`);
       break;
     }
     case "playExiledFree": {
+      // Unstable Amulet : la carte exilée la fois d'avant par cette source n'est plus jouable.
+      const by = effect.untilNextExile ? (ability?.sourceId ?? source.instanceId) : undefined;
+      if (by) {
+        for (const c of Object.values(g.cards)) {
+          if (c.zone === "exile" && c.castPermission?.untilNextExileBy === by && !state.exiledThisWay.includes(c.instanceId)) delete c.castPermission;
+        }
+      }
       for (const id of state.exiledThisWay) {
         const c = g.cards[id];
         if (!c || c.zone !== "exile") continue;
         const isLand = /\bLand\b/.test(faceTypeLine(g, c, 0));
         if (isLand && !effect.lands) continue;
         if (effect.landsOnly && !isLand) continue;
-        c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, lasting: true, reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}) };
+        c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, lasting: true, reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}), ...(by ? { untilNextExileBy: by } : {}) };
       }
       log(g, null, `${caster.name} peut jouer ${effect.landsOnly ? "les terrains" : effect.lands ? "les terrains et lancer les sorts" : "lancer les sorts"} parmi les cartes exilées ainsi${effect.landsOnly || effect.paid ? "" : ", sans payer leur coût"} (tant qu'elles restent exilées).`);
       break;
@@ -315,10 +322,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const c = (state.revealHits ?? state.exiledThisWay).map((id) => g.cards[id]).find((x) => x?.zone === "exile" && (!effect.villain || !eventPlayer || x.ownerId === eventPlayer.id));
       const data = c ? g.cardData[c.cardId] : undefined;
       if (!c || !data || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) break;
-      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
+      c.castPermission = { free: !effect.energyForMv, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id, ...(effect.energyForMv ? { energyForMv: true } : {}) };
       if (g.pendingCast && g.pendingCast.playerId === caster.id) g.pendingCast.queue = [...(g.pendingCast.queue ?? []), c.instanceId];
       else g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
-      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      log(g, null, effect.energyForMv ? `${caster.name} peut lancer ${cardName(g, c)} en payant ${data.manaValue} {E} au lieu de son coût de mana (${sourceName}).` : `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "castExiledFree": {
@@ -385,7 +392,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
 }
 
 /** 608.2g : la pile jusqu'à l'objet qui se résout (toute la pile s'il n'y est pas) ; ce qui est au-dessus est arrivé pendant sa résolution. */
-function resolvingStack(g: GameState, source: CardInstance): CardInstanceId[] {
+export function resolvingStack(g: GameState, source: CardInstance): CardInstanceId[] {
   const at = g.stack.indexOf(source.instanceId);
   return at < 0 ? [...g.stack] : g.stack.slice(0, at + 1);
 }

@@ -1,4 +1,4 @@
-import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
+import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp } from "../layers.js";
@@ -213,9 +213,9 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!pumped || pumped.zone !== "battlefield") break;
       // « for each … », « where X is … » : la quantité est lue à la résolution.
-      const xv = effect.type === "pumpSelf" && effect.x ? amountOf(effect.x.amount) : 0;
-      const dPower = effect.power + (effect.type === "pumpSelf" && effect.x?.power ? xv : 0);
-      const dToughness = effect.toughness + (effect.type === "pumpSelf" && effect.x?.toughness ? xv : 0);
+      const xv = effect.x ? amountOf(effect.x.amount) : 0;
+      const dPower = effect.power + (effect.x?.power ? xv : 0);
+      const dToughness = effect.toughness + (effect.x?.toughness ? xv : 0);
       addPtBoost(pumped, dPower, dToughness);
       if (effect.keywords?.length) grantKeywords(g, pumped, effect.keywords);
       if (effect.lose?.length) loseKeywordsUntil(g, pumped, effect.lose);
@@ -292,6 +292,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         // Martial Impetus : « each other creature » d'un déclencheur de la créature enchantée : autre que la créature de l'événement.
         .filter((c) => !(effect.others && (c.instanceId === ability?.sourceId || (!!ability?.eventCardId && g.cards[ability.sourceId]?.attachedTo === ability.eventCardId && c.instanceId === ability.eventCardId))))
         .filter((c) => !ofPlayer || c.controllerId === ofPlayer.id)
+        .filter((c) => effect.powerEquals === undefined || creatureStats(g, c).power === amountOf(effect.powerEquals))
         .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
       for (const c of all) {
         if (power || toughness) {
