@@ -626,6 +626,42 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "shuffleOwnCreature", who: "event" });
         continue;
       }
+      let mf: RegExpExecArray | null;
+      // Face cachée (708) : Missy, The Cyber-Controller, Cybership, Death in Heaven, Cyber Conversion.
+      if ((mf = /^return it to the battlefield under your control face down( and tapped)?$/i.exec(s))) {
+        result.effects.push({ type: "faceDownBattlefield", from: "event", ...(mf[1] ? { tapped: true } : {}) });
+        continue;
+      }
+      if (/^put all creature cards milled this way onto the battlefield face down under your control$/i.test(s) && result.effects.at(-1)?.type === "mill") {
+        result.effects.push({ type: "faceDownBattlefield", from: "milledThisWay" });
+        continue;
+      }
+      if (/^put all creature cards exiled with (?:~|this (?:enchantment|saga|artifact|creature)) onto the battlefield face down under your control$/i.test(s)) {
+        result.effects.push({ type: "faceDownBattlefield", from: "exiledWith" });
+        continue;
+      }
+      if ((mf = new RegExp(`^put the top ${NUM} cards? of that player's library onto the battlefield face down under your control$`, "i").exec(s)) && typeof amount(mf[1]!) === "number") {
+        result.effects.push({ type: "faceDownBattlefield", from: { top: amount(mf[1]!) as number } });
+        continue;
+      }
+      if (/^turn target creature face down$/i.test(s)) {
+        result.effects.push({ type: "turnFaceDown", target: target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }) });
+        continue;
+      }
+      // « It's a 2/2 Cyberman artifact creature. » / « They're 2/2 Cyberman artifact creatures. » après une mise face cachée.
+      {
+        const last = result.effects.at(-1);
+        const fd = /^(?:it's an?|they're) (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)(artifact )?creatures?$/.exec(s.charAt(0).toLowerCase() + s.slice(1));
+        if (fd && (last?.type === "faceDownBattlefield" || last?.type === "turnFaceDown")) {
+          last.as = { types: fd[4] ? ["Artifact"] : [], subtypes: fd[3]!.trim().split(/\s+/).filter(Boolean), power: parseInt(fd[1]!, 10), toughness: parseInt(fd[2]!, 10) };
+          continue;
+        }
+      }
+      // Death in Heaven : « Target player mills two cards, then exiles their graveyard » : le même joueur.
+      if (/^exiles their graveyard$/i.test(s) && result.effects.at(-1)?.type === "mill") {
+        result.effects.push({ type: "exileGraveyard", who: (result.effects.at(-1) as Extract<Effect, { type: "mill" }>).who });
+        continue;
+      }
       if (/^chaos ensues$/i.test(s)) {
         result.effects.push({ type: "chaosEnsues" });
         continue;

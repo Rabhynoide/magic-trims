@@ -359,6 +359,8 @@ export interface ThisWay {
 /** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
 export type Who = "you" | "opponents" | "all" | "event" | "defending" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
 /** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
+/** « It's a 2/2 Cyberman artifact creature » : ce qu'est le permanent face cachée (708.2a). */
+export type FaceDownAs = { types: string[]; subtypes: string[]; power: number; toughness: number };
 export type VillainWho = { villain: number; option: number };
 /** Qui fait face à un choix scélérat : un `Who`, le propriétaire d'une cible (This Is How It Ends), les adversaires qui ont perdu au moins N PV ce tour (Davros), l'adversaire qui a le plus de PV (The Master, Gallifrey's End), ou le contrôleur de chaque cible (Hunted by The Family). */
 export type VillainFacing = Who | { ownerOf: number } | { lostLifeAtLeast: number } | "mostLife" | { controllersOf: number[] };
@@ -711,6 +713,14 @@ type EffectBase =
    */
   /** « chaos ensues » (701.31 / 901.9b) : les capacités « Whenever chaos ensues » du plan actif (Planechase) ; sans plan, rien. */
   | { type: "chaosEnsues" }
+  /**
+   * Mettre des cartes sur le champ de bataille face cachée sous son contrôle (708) : la carte de l'événement (Missy : « return it … face down and
+   * tapped »), les cartes de créature meulées par l'effet précédent (The Cyber-Controller), les N du dessus de la bibliothèque du joueur de l'événement
+   * (Cybership), les cartes de créature exilées avec la source (Death in Heaven). `as` : « They're 2/2 Cyberman artifact creatures ».
+   */
+  | { type: "faceDownBattlefield"; from: "event" | "milledThisWay" | "exiledWith" | { top: number }; tapped?: boolean; as?: FaceDownAs }
+  /** Cyber Conversion : « Turn target creature face down. It's a 2/2 Cyberman artifact creature. » (701.? : retourner face cachée). */
+  | { type: "turnFaceDown"; target: number; as?: FaceDownAs }
   /** This Is How It Ends : « they shuffle another creature they own into their library » : chaque joueur concerné choisit une créature qu'il possède. */
   | { type: "shuffleOwnCreature"; who: Who }
   | { type: "villainousChoice"; facing: VillainFacing; labels: [string, string] }

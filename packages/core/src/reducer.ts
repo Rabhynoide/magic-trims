@@ -24,6 +24,7 @@ import {
   type CardInstanceId,
   type CastRecord,
   type EffectDuration,
+  type FaceDownAs,
   type GameState,
   type DrawShield,
   type PlayerId,
@@ -797,6 +798,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       log(g, actor.id, `${actor.name} révèle ${cardName(g, chosen)}.`);
     }
     card.faceDown = false;
+    delete card.faceDownAs;
     card.revealedTo = [...g.turnOrder];
     // Mégamorphe : un marqueur +1/+1 de plus (702.37b).
     if (info.mega) addCounters(g, card, "+1/+1", 1);
@@ -1442,6 +1444,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     const wasVisible = isVisibleToAll(card);
     card.faceDown = faceDown;
+    if (!faceDown) delete card.faceDownAs;
     if (faceDown) card.revealedTo = [card.controllerId];
     const name = wasVisible || !faceDown ? cardName(g, card) : "une carte";
     log(g, actor.id, `${actor.name} ${faceDown ? "retourne face cachée" : "retourne face visible"} ${name}.`);
@@ -2203,7 +2206,7 @@ export function moveCardTo(
   cardId: CardInstanceId,
   to: Zone,
   position: "top" | "bottom" | number,
-  options: { controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
+  options: { controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; /** « They're 2/2 Cyberman artifact creatures » : ses caractéristiques face cachée (708.2a). */ faceDownAs?: FaceDownAs | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
@@ -2634,6 +2637,8 @@ export function moveCardTo(
     card.baseControllerId = card.controllerId;
   }
   card.faceDown = (to === "battlefield" || to === "exile") && (options.faceDown ?? false);
+  if (card.faceDown && options.faceDownAs) card.faceDownAs = options.faceDownAs;
+  else delete card.faceDownAs;
   // Salles (709.5d) : la moitié lancée arrive déverrouillée ; sinon aucune porte ne l'est.
   if (to === "battlefield" && from !== "battlefield" && !card.faceDown && isRoomData(g.cardData[card.originalCardId ?? card.cardId])) {
     const cast = from === "stack" && !card.ability ? card.faceIndex : -1;
@@ -5143,7 +5148,9 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
         const key = sacrificeKey(index, seat);
         if (card.choices?.[key]) continue;
-        const options = g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).filter((id) => g.cards[id]!.ownerId === p.id && isCreature(g, g.cards[id]!));
+        // « another creature » : pas la créature ciblée par le sort (déjà mélangée à la résolution).
+        const targeted = new Set(targets.flatMap((t, i) => (legal[i] && t.kind === "card" ? [t.id] : [])));
+        const options = g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).filter((id) => g.cards[id]!.ownerId === p.id && !targeted.has(id) && isCreature(g, g.cards[id]!));
         if (options.length <= 1) {
           card.choices = { ...(card.choices ?? {}), [key]: options };
           continue;

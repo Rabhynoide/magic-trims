@@ -2014,6 +2014,8 @@ export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] 
 
 /** Une Aura retire-t-elle les capacités de ce permanent (couche 6) ? Test rapide avant de calculer les couches. */
 function maybeStripped(g: GameState, card: CardInstance): boolean {
+  // Hunted by The Family : « … and loses all abilities » par un effet ponctuel (champ `animated`).
+  if (card.animated?.loseAbilities) return true;
   for (const other of Object.values(g.cards)) {
     if (other.zone !== "battlefield") continue;
     const statics = rawStaticsOf(g, other);

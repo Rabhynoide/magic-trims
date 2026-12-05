@@ -154,7 +154,10 @@ export function textBoxOf(g: GameState, card: CardInstance): string[] | undefine
 
 /** Ce que la carte dit (613.1) : ses valeurs imprimées, ou celles d'une carte face cachée (708.2). */
 export function printedState(g: GameState, card: CardInstance): CardState {
-  if (card.faceDown) return { supertypes: [], types: ["Creature"], subtypes: [], colors: [], keywords: [], abilities: [], noPrinted: true, changeling: false, power: 2, toughness: 2 };
+  if (card.faceDown) {
+    const as = card.faceDownAs;
+    return { supertypes: [], types: as ? [...as.types, "Creature"] : ["Creature"], subtypes: as ? [...as.subtypes] : [], colors: [], keywords: [], abilities: [], noPrinted: true, changeling: false, power: as?.power ?? 2, toughness: as?.toughness ?? 2 };
+  }
   const face = faceOfCard(g, card);
   const parsed = parseTypeLine(face.typeLine);
   const changeling = /\b(Creature|Kindred|Tribal)\b/.test(face.typeLine) && /^Changeling\b/m.test(face.oracleText);

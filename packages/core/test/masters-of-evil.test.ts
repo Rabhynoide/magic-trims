@@ -111,6 +111,13 @@ const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", 
 const creaturePower = (g: GameState, id: string) => creatureStats(g, g.cards[id]!).power;
 const pending = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
 
+const castFree = (g: GameState, playerId: string, data: CardData, extra: Partial<Extract<GameAction, { type: "castSpell" }>> = {}): [GameState, string] => {
+  let id: string;
+  [g, id] = inHand(g, playerId, data);
+  g = mana(g, playerId, data.manaCost.replace(/\{(\d+)\}/g, (_, n) => "C".repeat(parseInt(n, 10))).replace(/\{X\}/g, ""));
+  g = act(g, playerId, { type: "castSpell", cardId: id, ...extra } as GameAction);
+  return [g, id];
+};
 const answer = (g: GameState, option: 1 | 2) => {
   const p = pending(g);
   return act(g, p.cardChoice!.playerId ?? p.controllerId, { type: "chooseCards", cardId: p.instanceId, cardIds: [`choix:Option ${option}`] });
@@ -159,5 +166,140 @@ describe("Choix scélérat (701.55)", () => {
     g = settle(g);
     expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
     expect(g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken)).toHaveLength(1);
+  });
+});
+
+describe("Face cachée « 2/2 Cyberman artifact creature » (708)", () => {
+  it("Cyber Conversion : la créature ciblée devient une créature-artefact Cyberman 2/2 face cachée", () => {
+    let g = toMain(newTestGame(2));
+    let b: string;
+    [g, b] = put(g, "p2", fakeCard("Géant", { typeLine: "Creature — Giant", power: "5", toughness: "5", oracleText: "Flying" }));
+    [g] = castFree(g, "p1", real("Cyber Conversion"), { targets: [card(g, b)] });
+    g = settle(g);
+    const c = g.cards[b]!;
+    expect(c.faceDown).toBe(true);
+    expect(creatureStats(g, c)).toMatchObject({ power: 2, toughness: 2 });
+    expect(characteristics(g, c).types).toEqual(expect.arrayContaining(["Artifact", "Creature"]));
+    expect(characteristics(g, c).subtypes).toEqual(["Cyberman"]);
+    expect(hasKeyword(g, c, "Flying")).toBe(false);
+  });
+  it("Missy : une autre créature non-artefact qui meurt revient face cachée et engagée sous mon contrôle", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Missy"));
+    let b: string;
+    [g, b] = put(g, "p2", bear());
+    g = act(g, "p2", { type: "moveCard", cardId: b, to: "graveyard" });
+    g = settle(g);
+    const back = Object.values(g.cards).find((c) => c.cardId === g.cards[b]?.cardId || (c.zone === "battlefield" && c.faceDown))!;
+    expect(back.zone).toBe("battlefield");
+    expect(back.faceDown).toBe(true);
+    expect(back.tapped).toBe(true);
+    expect(back.controllerId).toBe("p1");
+    expect(characteristics(g, back).subtypes).toEqual(["Cyberman"]);
+  });
+  it("The Cyber-Controller : les cartes de créature meulées arrivent face cachée sous mon contrôle", () => {
+    let g = toMain(newTestGame(2));
+    // Deux créatures et un terrain sur le dessus de la bibliothèque de p2.
+    const lib = g.players.p2!.zones.library;
+    const ids = lib.slice(0, 3);
+    for (const [i, id] of ids.entries()) g.cardData[g.cards[id]!.cardId] = { ...(i === 1 ? fakeCard("Forêt", { typeLine: "Basic Land — Forest" }) : bear(`Ours ${i}`)), id: g.cards[id]!.cardId };
+    let cc: string;
+    [g, cc] = inHand(g, "p1", real("The Cyber-Controller"));
+    g = mana(g, "p1", "CCCUUB");
+    g = act(g, "p1", { type: "castSpell", cardId: cc, x: 3 } as GameAction);
+    g = settle(g);
+    const mine = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.faceDown);
+    expect(mine.sort()).toEqual([ids[0]!, ids[2]!].sort());
+    expect(g.cards[ids[1]!]!.zone).toBe("graveyard");
+  });
+  it("Death in Heaven : I et II meulent puis exilent le cimetière ; III les créatures exilées avec elle arrivent face cachée", () => {
+    let g = toMain(newTestGame(2));
+    const lib = g.players.p2!.zones.library;
+    for (const id of lib.slice(0, 4)) g.cardData[g.cards[id]!.cardId] = { ...bear(), id: g.cards[id]!.cardId };
+    const top = lib.slice(0, 4);
+    [g] = put(g, "p1", real("Death in Heaven"));
+    g = settle(g, 60, () => [{ kind: "player", id: "p2" }]);
+    expect(top.slice(0, 2).every((id) => g.cards[id]!.zone === "exile")).toBe(true);
+    g = nextMainP1(g, () => [{ kind: "player", id: "p2" }]);
+    g = nextMainP1(g, () => [{ kind: "player", id: "p2" }]);
+    const down = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.faceDown);
+    expect(down.length).toBeGreaterThanOrEqual(4);
+    expect(top.every((id) => down.includes(id))).toBe(true);
+  });
+});
+
+describe("Choix scélérat : autres options", () => {
+  it("Sycorax Commander : défausser sa main et piocher une de moins, ou des blessures égales à sa main", () => {
+    let g = toMain(newTestGame(3));
+    const before2 = g.players.p2!.zones.hand.length;
+    const before3 = g.players.p3!.zones.hand.length;
+    const life3 = g.players.p3!.life;
+    [g] = castFree(g, "p1", real("Sycorax Commander"));
+    g = settle(g);
+    g = answer(g, 1);
+    g = answer(g, 2);
+    g = settle(g);
+    expect(g.players.p2!.zones.hand.length).toBe(before2 - 1);
+    expect(g.players.p3!.life).toBe(life3 - before3);
+  });
+  it("This Is How It Ends : le propriétaire mélange une autre créature qu'il possède", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string;
+    [g, a] = put(g, "p2", bear("A"));
+    [g, b] = put(g, "p2", bear("B"));
+    [g] = castFree(g, "p1", real("This Is How It Ends"), { targets: [card(g, a)] });
+    g = settle(g);
+    expect(pending(g).cardChoice!.playerId).toBe("p2");
+    g = answer(g, 2);
+    g = settle(g);
+    // Une carte qui va dans la bibliothèque change d'identifiant (zone cachée) : les deux ont quitté le champ de bataille.
+    expect(g.players.p2!.zones.battlefield.filter((id) => id === a || id === b)).toEqual([]);
+    expect(g.cards[a]?.zone ?? "library").toBe("library");
+  });
+  it("Midnight Crusader Shuttle : je prends une créature du défenseur, engagée et attaquante", () => {
+    let g = toMain(newTestGame(2));
+    let shuttle: string, b: string, crew: string;
+    [g, shuttle] = put(g, "p1", real("Midnight Crusader Shuttle"));
+    [g, crew] = put(g, "p1", bear("Pilote"));
+    [g, b] = put(g, "p2", bear());
+    g.cards[shuttle]!.crewed = true;
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: shuttle, defender: "p2" }] });
+    g = settle(g);
+    g = answer(g, 2);
+    g = settle(g);
+    expect(g.cards[b]!.controllerId).toBe("p1");
+    expect(g.cards[b]!.tapped).toBe(true);
+    expect(g.combat?.attackers[b]).toBe("p2");
+    void crew;
+  });
+  it("Hunted by The Family : un choix par cible, fait par son contrôleur", () => {
+    let g = toMain(newTestGame(3));
+    let a: string, b: string;
+    [g, a] = put(g, "p2", fakeCard("Ange", { typeLine: "Creature — Angel", power: "4", toughness: "4", oracleText: "Flying" }));
+    [g, b] = put(g, "p3", bear());
+    [g] = castFree(g, "p1", real("Hunted by The Family"), { targets: [card(g, a), card(g, b)] });
+    g = settle(g);
+    expect(pending(g).cardChoice!.playerId).toBe("p2");
+    g = answer(g, 1);
+    expect(pending(g).cardChoice!.playerId).toBe("p3");
+    g = answer(g, 2);
+    g = settle(g);
+    expect(creatureStats(g, g.cards[a]!)).toMatchObject({ power: 1, toughness: 1 });
+    expect(characteristics(g, g.cards[a]!).subtypes).toEqual(["Human"]);
+    expect(hasKeyword(g, g.cards[a]!, "Flying")).toBe(false);
+    expect(g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken)).toHaveLength(1);
+  });
+  it("The Valeyard : un adversaire fait face au choix une fois de plus", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("The Valeyard"));
+    [g] = put(g, "p1", real("The Dalek Emperor"));
+    g = toCombat(g);
+    g = answer(g, 2);
+    expect(pending(g).cardChoice!.playerId).toBe("p2");
+    g = answer(g, 2);
+    g = settle(g);
+    expect(g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken)).toHaveLength(2);
   });
 });

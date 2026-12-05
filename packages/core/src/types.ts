@@ -220,6 +220,15 @@ export interface ContinuousEffect {
   sourceName?: string;
 }
 
+/** Caractéristiques d'un permanent face cachée fixées par l'effet qui l'a retourné (Cyber Conversion : « It's a 2/2 Cyberman artifact creature »). */
+export interface FaceDownAs {
+  /** Types de carte en plus de « Creature » (« Artifact »). */
+  types: string[];
+  subtypes: string[];
+  power: number;
+  toughness: number;
+}
+
 export interface CardInstance {
   instanceId: CardInstanceId;
   /** Référence vers `GameState.cardData`. */
@@ -230,6 +239,8 @@ export interface CardInstance {
   zone: Zone;
   tapped: boolean;
   faceDown: boolean;
+  /** Face cachée : caractéristiques données par l'effet qui l'a mise ainsi (« It's a 2/2 Cyberman artifact creature », 708.2a) ; sinon créature 2/2 sans rien. */
+  faceDownAs?: FaceDownAs;
   /** Index de la face visible pour les cartes double face (0 = recto). */
   faceIndex: number;
   counters: Record<string, number>;
