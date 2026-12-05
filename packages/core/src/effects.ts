@@ -587,6 +587,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Mot de capacité (« Ferocious — », « Raid — ») : retiré comme pour les permanents (`stripAbilityWord`), la condition qui suit est lue normalement.
     let s = stripAbilityWord(sentence.replace(/\.$/, ""));
+    // The Flood of Mars : « If it's a creature, it becomes a copy of this creature. If it's a land, it becomes an Island in addition to its other types. »
+    if (/^if it's a creature, it becomes a copy of ~$/i.test(s) && result.targets.at(-1)?.permanent && /^if it's a land, it becomes an? ([A-Z][a-z]+) in addition to its other types\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+      const sub = /^if it's a land, it becomes an? ([A-Z][a-z]+) in addition/i.exec(sentences[sentences.indexOf(sentence) + 1]!.trim())![1]!;
+      result.effects.push({ type: "copySelfOrLandType", target: result.targets.length - 1, landSubtype: sub });
+      followUps.push(/^if it's a land, it becomes an? [a-z]+ in addition to its other types$/i);
+      continue;
+    }
     // Choix scélérat (701.55) : « Each opponent faces a villainous choice — A, or B. » Chaque option est lue seule ; ses effets portent `villain`.
     {
       // « Each opponent faces a villainous choice — Each artifact creature … » : pas un mot de capacité (retiré à tort par `stripAbilityWord`).
@@ -2151,6 +2158,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "othersBecomeCopy", target: result.targets.length - 1, ...(except ? { except } : {}) });
         continue;
       }
+    }
+    // Zygon Infiltrator : « This creature becomes a copy of that creature for as long as that creature remains tapped. »
+    if (/^~ becomes a copy of (?:that creature|it) for as long as (?:that creature|it) remains tapped$/i.test(s) && result.targets.at(-1)?.permanent) {
+      result.effects.push({ type: "becomeCopy", target: result.targets.length - 1, whileTapped: true });
+      continue;
     }
     // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
     // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».

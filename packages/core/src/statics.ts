@@ -463,6 +463,8 @@ export type StaticAbility =
   /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
   | { kind: "graveyardReplace"; rep: GraveyardReplace }
   | { kind: "noLegendRule"; tokensOnly: boolean; creaturesOnly?: boolean }
+  /** The Master, Multiplied : « Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control. » */
+  | { kind: "triggersSpareTokens" }
   /**
    * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
    * `yours` : « another creature you control » ; `keepOthers` : « except it has ~'s other abilities ».
@@ -472,7 +474,7 @@ export type StaticAbility =
    * `filter` : ce qui peut être copié (Phyrexian Metamorph : « any artifact or creature on the battlefield », Copy Artifact, Vesuva), évalué pour le contrôleur de la source ;
    * `except` : « except it's a Pirate in addition to its other types and it has "…" » ; `tapped` : « enter tapped as a copy » (Vesuva).
    */
-  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean }
+  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean; /** The Master, Formed Anew : « a creature card in exile with a takeover counter on it » (une carte exilée, pas un permanent). */ exileCounter?: string }
   /**
    * Essence of the Wild : « Creatures you control enter as a copy of this creature » ; Infinite Reflection : « Nontoken creatures you
    * control enter as a copy of enchanted creature » (614.1c, appliqué en premier parmi les remplacements d'arrivée hors contrôle : 616.1c).
@@ -1566,10 +1568,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     }
   }
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
-  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures) you control$/i.exec(l))) {
+  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures|creature tokens) you control$/i.exec(l))) {
     const what = m[1]!.toLowerCase();
-    return { kind: "noLegendRule", tokensOnly: what === "tokens", ...(what === "creatures" ? { creaturesOnly: true } : {}) };
+    return { kind: "noLegendRule", tokensOnly: what.endsWith("tokens"), ...(what.startsWith("creature") ? { creaturesOnly: true } : {}) };
   }
+  if (/^triggered abilities you control can't cause you to sacrifice or exile creature tokens you control$/i.test(l)) return { kind: "triggersSpareTokens" };
   if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control|a creature an opponent controls)(, except it has (?:~|[A-Z][\w-]*)'s other abilities|, except it's a vehicle artifact with crew (\d+) and it loses all other card types)?$/i.exec(l))) {
     return {
       kind: "enterAsCopy",
@@ -1581,6 +1584,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if ((m = /^(nontoken )?creatures you control enter as a copy of (~|this creature|enchanted creature)$/i.exec(l))) {
     return { kind: "othersEnterAsCopy", of: /enchanted/i.test(m[2]!) ? "enchanted" : "self", nontoken: !!m[1] };
+  }
+  // The Master, Formed Anew : « You may have The Master enter as a copy of a creature card in exile with a takeover counter on it. »
+  if ((m = /^you may have (?:~|[A-Z][\w-]*(?: [A-Z][\w-]*)*) enter as a copy of a creature card in exile with an? ([a-z]+) counter on it$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {
+    return { kind: "enterAsCopy", yours: false, keepOthers: false, exileCounter: m[1]! };
   }
   // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
   if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)(?:, except (.+))?$/i.exec(l))) {

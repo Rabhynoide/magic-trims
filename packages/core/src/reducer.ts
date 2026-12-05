@@ -2260,6 +2260,8 @@ export function moveCardTo(
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
+  // The Master, Multiplied : une capacité déclenchée de son contrôleur ne peut pas exiler un de ses jetons de créature.
+  if (from === "battlefield" && to === "exile" && tokenShielded(g, card)) return card;
   // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
   const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
@@ -2568,6 +2570,7 @@ export function moveCardTo(
     delete card.saddled;
     delete card.saddledBy;
     delete card.tempCopyRevert;
+    delete card.copyWhileTapped;
     delete card.animated;
     delete card.usedAbilities;
     delete card.monstrous;
@@ -4330,11 +4333,14 @@ let moveJournal: MoveRecord[] | null = null;
 
 export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
   const previous = countersActor;
+  const previousTrigger = resolvingTriggerController;
   countersActor = source.controllerId;
+  resolvingTriggerController = source.ability && !source.ability.activated ? source.controllerId : undefined;
   try {
     withEffectSource(g.cardData[source.cardId]?.name, () => applySpellEffectsInner(g, source, effects, targets, legal));
   } finally {
     countersActor = previous;
+    resolvingTriggerController = previousTrigger;
   }
 }
 
@@ -6799,9 +6805,14 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     if (asCopy && !forcedCopy) {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
-        const options = Object.values(g.cards)
-          .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, card.controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
-          .map((c) => c.instanceId);
+        const options = asCopy.exileCounter
+          ? // The Master, Formed Anew : une carte de créature en exil (face visible) avec ce marqueur.
+            Object.values(g.cards)
+              .filter((c) => c.zone === "exile" && !c.faceDown && (c.counters[asCopy.exileCounter!] ?? 0) > 0 && /\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))
+              .map((c) => c.instanceId)
+          : Object.values(g.cards)
+              .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, card.controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
+              .map((c) => c.instanceId);
         if (options.length > 0) {
           card.cardChoice = { index: COPY_CHOICE, options, min: 0, max: 1, label: `Choisis la créature que ${name} copie en arrivant (ou aucune)` };
           log(g, null, `${g.players[card.controllerId]!.name} choisit si ${name} arrive en copie d'une créature.`);
@@ -6809,8 +6820,9 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
         }
       } else if (chosen[0]) {
         const copied = g.cards[chosen[0]];
-        if (copied && copied.zone === "battlefield") {
-          const values = copiable(g, copied);
+        if (copied && (copied.zone === "battlefield" || (asCopy.exileCounter && copied.zone === "exile"))) {
+          // Une carte en exil : ses valeurs imprimées (707.2).
+          const values = copied.zone === "battlefield" ? copiable(g, copied) : { dataId: copied.cardId, faceIndex: copied.faceIndex };
           copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
           if (asCopy.except) copyDataId = copyDataWith(g, copyDataId, 0, asCopy.except);
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
@@ -7083,7 +7095,22 @@ const EVOKE_TRIGGER = "When this permanent enters, sacrifice this permanent.";
 const BLITZ_TRIGGER = "When this creature dies, draw a card.";
 
 /** Sacrifie un permanent (« Whenever you sacrifice… » se déclenche : Ashling). */
+/** La capacité déclenchée en cours de résolution : son contrôleur (The Master, Multiplied), ou `undefined`. */
+let resolvingTriggerController: PlayerId | undefined;
+
+/**
+ * The Master, Multiplied : « Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control. »
+ * Vrai si la capacité déclenchée qui se résout ne peut pas sacrifier ou exiler ce jeton.
+ */
+function tokenShielded(g: GameState, card: CardInstance): boolean {
+  if (!resolvingTriggerController || card.zone !== "battlefield" || !card.isToken || card.controllerId !== resolvingTriggerController || !isCreature(g, card)) return false;
+  const shielded = g.players[card.controllerId]!.zones.battlefield.some((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === "triggersSpareTokens"));
+  if (shielded) log(g, null, `${cardName(g, card)} reste sur le champ de bataille : une capacité déclenchée de son contrôleur ne peut pas sacrifier ou exiler ses jetons de créature.`);
+  return shielded;
+}
+
 export function sacrificePermanent(g: GameState, card: CardInstance): void {
+  if (tokenShielded(g, card)) return;
   const event: TriggerEvent = {
     type: "sacrificed",
     cardId: card.instanceId,
@@ -8774,6 +8801,18 @@ function checkStateBasedActions(g: GameState): void {
       const to = card.betrayedTo;
       delete card.betrayedTo;
       if (card.zone === "battlefield" && g.players[to] && !g.players[to]!.hasConceded) giveControl(g, card, to);
+    }
+    // Zygon Infiltrator : la copie prend fin quand la créature copiée n'est plus engagée (ou plus sur le champ de bataille).
+    for (const card of Object.values(g.cards)) {
+      const w = card.copyWhileTapped;
+      if (!w || card.zone !== "battlefield") continue;
+      const of = g.cards[w.of];
+      if (of && of.zone === "battlefield" && of.tapped) continue;
+      const before = cardName(g, card);
+      card.cardId = w.revert;
+      delete card.copyWhileTapped;
+      if (card.copyBaseId === card.cardId) delete card.copyBaseId;
+      log(g, null, `${before} n'est plus une copie : ${cardName(g, card)}.`);
     }
     // Weeping Angel : la créature dont les blessures ont été prévenues est mélangée dans la bibliothèque de son propriétaire.
     for (const card of Object.values(g.cards)) {

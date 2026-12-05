@@ -290,6 +290,8 @@ export interface CardInstance {
   saddledBy?: CardInstanceId[];
   /** Devenu une copie « until end of turn » (Mirage Mirror) : les données à retrouver au nettoyage. */
   tempCopyRevert?: string;
+  /** Zygon Infiltrator : copie de `of` tant que ce permanent reste engagé ; `revert` : les données d'avant. */
+  copyWhileTapped?: { of: CardInstanceId; revert: string };
   /**
    * Devenu créature-artefact par un effet (« becomes an artifact creature », Katsumasa, Tezzeret) : jusqu'à la fin
    * du tour, ou pour toujours si `forever`. `power` / `toughness` : sa force et son endurance de base (« 4/4 »).

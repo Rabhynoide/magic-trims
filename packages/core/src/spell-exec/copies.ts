@@ -1,6 +1,7 @@
 import { isCreature } from "../combat.js";
+import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
-import { cardName, copiable, copyDataWith, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
+import { cardName, copiable, copyDataWith, currentTypeLine, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
@@ -259,6 +260,25 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${plural(n, "créature devient", "créatures deviennent")} une copie de ${cardName(g, src)} jusqu'à la fin du tour.`);
       break;
     }
+    case "copySelfOrLandType": {
+      const t = legal[effect.target] ? card(effect.target) : undefined;
+      if (!t || t.zone !== "battlefield") break;
+      const typeLine = currentTypeLine(g, t);
+      // 608.2h : « If it's a creature / a land » se vérifie à la résolution ; une créature-terrain fait les deux.
+      if (/\bCreature\b/.test(typeLine) && self && (self.zone === "battlefield" || self.zone === "graveyard" || self.zone === "exile")) {
+        const values = self.zone === "battlefield" ? copiable(g, self) : { dataId: self.cardId, faceIndex: self.faceIndex };
+        const before = cardName(g, t);
+        t.copyBaseId ??= t.cardId;
+        t.cardId = copyDataWith(g, values.dataId, values.faceIndex, {});
+        t.faceIndex = 0;
+        log(g, null, `${before} devient une copie de ${cardName(g, self)}.`);
+      }
+      if (/\bLand\b/.test(typeLine)) {
+        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [t.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.landSubtype] } });
+        log(g, null, `${cardName(g, t)} devient un(e) ${effect.landSubtype} en plus de ses autres types.`);
+      }
+      break;
+    }
     case "becomeCopy": {
       // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
       const src = card(effect.target);
@@ -273,11 +293,12 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       }
       const copyId = copyDataWith(g, values.dataId, values.faceIndex, except);
       const before = cardName(g, self);
-      if (!effect.forever) self.tempCopyRevert ??= self.cardId;
+      if (effect.whileTapped) self.copyWhileTapped = { of: src.instanceId, revert: self.copyWhileTapped?.revert ?? self.cardId };
+      else if (!effect.forever) self.tempCopyRevert ??= self.cardId;
       self.copyBaseId ??= self.cardId;
       self.cardId = copyId;
       self.faceIndex = 0;
-      log(g, null, `${before} devient une copie de ${cardName(g, src)}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+      log(g, null, `${before} devient une copie de ${cardName(g, src)}${effect.forever ? "" : effect.whileTapped ? ` tant que ${cardName(g, src)} reste engagée` : " jusqu'à la fin du tour"}.`);
       break;
     }
     default:

@@ -601,6 +601,8 @@ type EffectBase =
   | { type: "phaseOutSelf" }
   /** Weeping Angel : « this creature isn't a creature until end of turn » (couche 4). */
   | { type: "selfNotCreatureTurn" }
+  /** The Flood of Mars : la cible devient une copie de la source si c'est une créature, gagne ce sous-type de terrain si c'est un terrain (pour toujours). */
+  | { type: "copySelfOrLandType"; target: number; landSubtype: string }
   /** Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. » */
   | { type: "exiledToBottom"; target: number; gainLife?: number }
   /** Vislor Turlough : un adversaire choisi en prend le contrôle (ou non : « you may ») ; provoquée tant qu'il la contrôle. */
@@ -980,7 +982,7 @@ type EffectBase =
   | { type: "classLevel"; level: number }
   /** Nanogene Conversion : « Each other creature becomes a copy of that creature until end of turn, except it isn't legendary. » */
   | { type: "othersBecomeCopy"; target: number; except?: CopyExcept }
-  | { type: "becomeCopy"; target: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean }
+  | { type: "becomeCopy"; target: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean; /** Zygon Infiltrator : « for as long as that creature remains tapped ». */ whileTapped?: boolean }
   /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
   | { type: "switchPT"; target: number }
   /**
