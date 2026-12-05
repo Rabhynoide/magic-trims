@@ -1376,6 +1376,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
     cast.stormCount = stormCount;
     if (fromHand) cast.castFromHand = true;
+    if (fromZone === "exile") cast.castFromExile = true;
+    else delete cast.castFromExile;
     const castCost = faceData?.manaCost ?? data.manaCost;
     const record: CastRecord = {
       cardId: cast.instanceId,
@@ -2262,6 +2264,20 @@ export function moveCardTo(
   const from = card.zone;
   // The Master, Multiplied : une capacité déclenchée de son contrôleur ne peut pas exiler un de ses jetons de créature.
   if (from === "battlefield" && to === "exile" && tokenShielded(g, card)) return card;
+  // Don't Blink : « Until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle
+  // them into their libraries instead » (remplacement, 614.1a).
+  if (to === "battlefield" && g.enterFromExileShuffle === g.turn.number && (from === "exile" || (from === "stack" && card.castFromExile)) && !card.isToken) {
+    const data = g.cardData[card.cardId];
+    const typeLine = from === "stack" ? currentTypeLine(g, card) : (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "");
+    if (/\bCreature\b/.test(typeLine)) {
+      const owner = g.players[card.ownerId]!;
+      const name = cardName(g, card);
+      const moved = moveCardTo(g, cardId, "library", "top");
+      shuffleLibrary(g, owner);
+      log(g, null, `${name} n'arrive pas sur le champ de bataille : ${owner.name} la mélange dans sa bibliothèque.`);
+      return moved;
+    }
+  }
   // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
   const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
@@ -2646,6 +2662,7 @@ export function moveCardTo(
     delete card.chosenPlayers;
     delete card.goadedBy;
     delete card.goadedWhile;
+    delete card.chosenNumbers;
     delete card.renowned;
     // L'Anneau : un porteur qui quitte le champ de bataille n'est plus porteur (701.54c).
     for (const p of Object.values(g.players)) if (p.ring?.bearer === card.instanceId) delete p.ring.bearer;
@@ -5195,6 +5212,36 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.cardChoice = { index, options: names.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis un nom de carte de créature" };
       return true;
     }
+    // The Toymaker's Trap : le nombre secret (caché aux autres joueurs, `viewFor`), l'adversaire qui devine, puis sa réponse.
+    if (effect.type === "secretNumberGuess") {
+      const trap = card.ability ? g.cards[card.ability.sourceId] : undefined;
+      const left = Array.from({ length: effect.max }, (_, i) => i + 1).filter((n) => !(trap?.chosenNumbers ?? []).includes(n));
+      const secret = secretNumberKey(index, 0);
+      if (!card.choices?.[secret]) {
+        if (left.length <= 1) card.choices = { ...(card.choices ?? {}), [secret]: left.map((n) => `${WORD_OPTION}${n}`) };
+        else {
+          card.cardChoice = { index: secret, options: left.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis en secret un nombre" };
+          return true;
+        }
+      }
+      if (card.choices![secret]!.length === 0) continue;
+      const foeKey = secretNumberKey(index, 1);
+      const foes = g.turnOrder.filter((id) => id !== controller.id && !g.players[id]!.hasConceded && !areTeammates(g, id, controller.id));
+      if (!card.choices?.[foeKey]) {
+        if (foes.length <= 1) card.choices = { ...(card.choices ?? {}), [foeKey]: foes.map((id) => `${PROLIFERATE_PLAYER}${id}`) };
+        else {
+          card.cardChoice = { index: foeKey, options: foes.map((id) => `${PROLIFERATE_PLAYER}${id}`), min: 1, max: 1, label: "Choisis l'adversaire qui devine le nombre" };
+          return true;
+        }
+      }
+      const foe = card.choices![foeKey]![0]?.slice(PROLIFERATE_PLAYER.length);
+      const guessKey = secretNumberKey(index, 2);
+      if (foe && !card.choices?.[guessKey]) {
+        card.cardChoice = { index: guessKey, options: Array.from({ length: effect.max }, (_, i) => `${WORD_OPTION}${i + 1}`), min: 1, max: 1, label: `Devine le nombre choisi en secret par ${controller.name}`, playerId: foe };
+        return true;
+      }
+      continue;
+    }
     // Vislor Turlough : l'adversaire qui en prend le contrôle (sans question s'il n'y en a qu'un).
     if (effect.type === "donateSelfGoaded") {
       if (card.choices?.[index]) continue;
@@ -7095,6 +7142,11 @@ const EVOKE_TRIGGER = "When this permanent enters, sacrifice this permanent.";
 const BLITZ_TRIGGER = "When this creature dies, draw a card.";
 
 /** Sacrifie un permanent (« Whenever you sacrifice… » se déclenche : Ashling). */
+/** The Toymaker's Trap : clés des choix (`step` 0 : le nombre secret, 1 : l'adversaire, 2 : sa réponse) ; la clé 0 est cachée aux autres joueurs. */
+export function secretNumberKey(index: number, step: 0 | 1 | 2): number {
+  return -(55000 + index * 10 + step);
+}
+
 /** La capacité déclenchée en cours de résolution : son contrôleur (The Master, Multiplied), ou `undefined`. */
 let resolvingTriggerController: PlayerId | undefined;
 

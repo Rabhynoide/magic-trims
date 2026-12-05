@@ -541,6 +541,10 @@ export interface CardInstance {
   mustChange?: boolean;
   /** Khârn the Betrayer : l'adversaire choisi qui en prend le contrôle (appliqué aux actions d'état suivantes). */
   betrayedTo?: PlayerId;
+  /** The Toymaker's Trap : les nombres déjà choisis en secret (« that hasn't been chosen »). */
+  chosenNumbers?: number[];
+  /** Sort lancé depuis l'exil (Don't Blink : « after being cast from exile »). */
+  castFromExile?: boolean;
   /** Weeping Angel : ses blessures de combat sont prévenues et la créature touchée est mélangée dans la bibliothèque de son propriétaire. */
   shuffleIntoLibrary?: boolean;
   /**
@@ -921,6 +925,8 @@ export interface GameState {
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain), effacé au nettoyage. */
   damageUnpreventableTurn?: boolean;
   /** 615.5 : suites de préventions à exécuter juste après l'événement de blessures (`checkStateBasedActions`), avec les blessures prévenues et la source. */
+  /** Don't Blink : le tour pendant lequel les créatures qui arriveraient depuis l'exil (ou lancées depuis l'exil) sont mélangées dans la bibliothèque. */
+  enterFromExileShuffle?: number;
   preventionFollowUps?: { followUp: PreventionFollowUp; amount: number; sourcePlayerId: PlayerId; sourceCardId?: CardInstanceId }[];
   /** Heroic Sacrifice : jusqu'à la fin du tour, les blessures destinées à `controllerId` et à ses créatures vont à la créature choisie (615 : remplacement, tant qu'elle est sur le champ de bataille). */
   damageRedirects?: DamageRedirect[];

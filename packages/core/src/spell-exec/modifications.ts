@@ -416,6 +416,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `${to.name} prend le contrôle de ${cardName(g, c)}, provoquée par ${caster.name} tant qu'il la contrôle.`);
       break;
     }
+    case "enterFromExileShuffleTurn": {
+      g.enterFromExileShuffle = g.turn.number;
+      log(g, null, "Jusqu'à la fin du tour, les créatures qui arriveraient depuis l'exil (ou lancées depuis l'exil) sont mélangées dans la bibliothèque de leur propriétaire.");
+      break;
+    }
     case "selfNotCreatureTurn": {
       if (!self || self.zone !== "battlefield") break;
       addContinuousEffect(g, { layer: 4, duration: { type: "endOfTurn" }, affected: [self.instanceId], mod: { kind: "removeCardTypes", types: ["Creature"] } });

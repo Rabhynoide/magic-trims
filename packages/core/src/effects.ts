@@ -2159,6 +2159,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // The Toymaker's Trap : nombre secret, deviné par un adversaire.
+    if ((m = /^secretly choose a number between 1 and (\d+) that hasn't been chosen$/i.exec(s))) {
+      const rest = sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 5).map((x) => x.trim()).join(" ");
+      if (/^If you do, an opponent guesses which number you chose,? (?:then )?you reveal the number you chose\. If they guessed wrong, they lose life equal to the number they guessed and you draw a card\. If they guessed right, sacrifice (?:~|this enchantment)\.?$/i.test(rest)) {
+        result.effects.push({ type: "secretNumberGuess", max: parseInt(m[1]!, 10) });
+        followUps.push(/^if you do, an opponent guesses which number you chose/i, /^(?:then )?you reveal the number you chose$/i, /^if they guessed wrong, they lose life equal to the number they guessed and you draw a card$/i, /^if they guessed right, sacrifice /i);
+        continue;
+      }
+    }
+    // Don't Blink : remplacement jusqu'à la fin du tour (614.1a).
+    if (/^until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead$/i.test(s)) {
+      result.effects.push({ type: "enterFromExileShuffleTurn" });
+      continue;
+    }
     // Zygon Infiltrator : « This creature becomes a copy of that creature for as long as that creature remains tapped. »
     if (/^~ becomes a copy of (?:that creature|it) for as long as (?:that creature|it) remains tapped$/i.test(s) && result.targets.at(-1)?.permanent) {
       result.effects.push({ type: "becomeCopy", target: result.targets.length - 1, whileTapped: true });

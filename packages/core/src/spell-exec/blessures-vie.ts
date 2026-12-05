@@ -1,7 +1,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { lifeSharers } from "../modes.js";
-import { WORD_OPTION, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { sharesCreatureType } from "../statics.js";
 import type { EffectContext } from "./context.js";
@@ -292,6 +292,25 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       g.rngState = r.state;
       state.flipWon = r.value < 0.5;
       log(g, null, `${caster.name} tire à pile ou face et ${state.flipWon ? "gagne" : "perd"}.`);
+      break;
+    }
+    case "secretNumberGuess": {
+      const idx = effects.indexOf(effect);
+      const secret = Number((source.choices?.[secretNumberKey(idx, 0)]?.[0] ?? "").slice(WORD_OPTION.length));
+      if (!secret) break;
+      const trap = ability ? g.cards[ability.sourceId] : undefined;
+      if (trap) trap.chosenNumbers = [...(trap.chosenNumbers ?? []), secret];
+      const foe = g.players[(source.choices?.[secretNumberKey(idx, 1)]?.[0] ?? "").slice("joueur:".length)];
+      const guess = Number((source.choices?.[secretNumberKey(idx, 2)]?.[0] ?? "").slice(WORD_OPTION.length));
+      if (!foe || !guess) break;
+      log(g, null, `${foe.name} devine ${guess} ; ${caster.name} révèle le nombre choisi : ${secret}.`);
+      if (guess !== secret) {
+        changeLife(g, foe.id, -guess);
+        drawCards(g, caster, 1);
+      } else if (trap && trap.zone === "battlefield") {
+        log(g, null, `${foe.name} a deviné juste : ${caster.name} sacrifie ${cardName(g, trap)}.`);
+        sacrificePermanent(g, trap);
+      }
       break;
     }
     case "chaosEnsues": {

@@ -601,6 +601,10 @@ type EffectBase =
   | { type: "phaseOutSelf" }
   /** Weeping Angel : « this creature isn't a creature until end of turn » (couche 4). */
   | { type: "selfNotCreatureTurn" }
+  /** The Toymaker's Trap : un nombre de 1 à `max` choisi en secret (jamais deux fois le même), deviné par un adversaire. */
+  | { type: "secretNumberGuess"; max: number }
+  /** Don't Blink : jusqu'à la fin du tour, les créatures qui arriveraient depuis l'exil (ou lancées depuis l'exil) sont mélangées dans la bibliothèque. */
+  | { type: "enterFromExileShuffleTurn" }
   /** The Flood of Mars : la cible devient une copie de la source si c'est une créature, gagne ce sous-type de terrain si c'est un terrain (pour toujours). */
   | { type: "copySelfOrLandType"; target: number; landSubtype: string }
   /** Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. » */

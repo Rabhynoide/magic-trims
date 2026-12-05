@@ -138,6 +138,10 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       const original = card.originalCardId ? g.cardData[card.originalCardId] : undefined;
       if (original) cardData[original.id] = original;
       const view: VisibleCardView = { ...structuredClone(card), hidden: false };
+      // The Toymaker's Trap : le nombre choisi en secret (`secretNumberKey(i, 0)`) n'est connu que de son contrôleur.
+      if (view.choices && card.controllerId !== viewerId) {
+        for (const k of Object.keys(view.choices)) if (Number(k) <= -55000 && Number(k) > -56000 && -Number(k) % 10 === 0) delete view.choices[Number(k)];
+      }
       if (card.zone === "battlefield" && !card.faceDown) {
         const st = characteristics(g, card);
         const printedLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
