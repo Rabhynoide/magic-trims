@@ -197,6 +197,8 @@ export interface PermanentFilter {
   maxPower?: number;
   /** Mentor (702.134a) : « with lesser power » : force inférieure à celle de la source (vérifié pour une cible). */
   lesserPowerThanSource?: boolean;
+  /** The Master, Mesmerist : « with power less than or equal to ~'s power » (force de la source, au moment de cibler et de résoudre). */
+  powerAtMostSource?: boolean;
   /** « with toughness 4 or greater » (Valorous Stance). */
   minToughness?: number;
   maxToughness?: number;
@@ -593,6 +595,8 @@ type EffectBase =
   | { type: "selfToLibraryBottom" }
   | { type: "exileAll"; filter: PermanentFilter; /** Everything Comes to Dust : sauf les créatures qui partagent un type de créature avec une créature qui a convoqué le sort. */ exceptConvokedTypes?: boolean; /** Autres groupes exilés en même temps (« …, all artifacts, and all enchantments »). */ also?: PermanentFilter[] }
   /** Mise hors phase (règle 702.26) : « target creature phases out », « All permanents you control phase out ». */
+  /** Renegade Silent : « This creature phases out. » (la source de la capacité, 702.26). */
+  | { type: "phaseOutSelf" }
   | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean; /** « until ~ leaves the battlefield » (The Moment) ; `tapped` : « can't phase in for as long as ~ remains tapped » (The Pandorica). */ until?: "leaves" | "tapped" }
   | { type: "phaseOutAll"; filter: PermanentFilter; until?: "leaves"; /** Out of Time : « Put a time counter on ~ for each creature that phased out this way ». */ countersPerPhased?: string }
   /** Ripples of Potential : « Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out. » (parmi ceux qui prolifèrent). */
@@ -713,6 +717,8 @@ type EffectBase =
    */
   /** « chaos ensues » (701.31 / 901.9b) : les capacités « Whenever chaos ensues » du plan actif (Planechase) ; sans plan, rien. */
   | { type: "chaosEnsues" }
+  /** Day of the Moon : « Choose a creature card name, then goad all creatures with a name chosen for this enchantment » (noms gardés sur la source). */
+  | { type: "goadChosenName" }
   /**
    * Mettre des cartes sur le champ de bataille face cachée sous son contrôle (708) : la carte de l'événement (Missy : « return it … face down and
    * tapped »), les cartes de créature meulées par l'effet précédent (The Cyber-Controller), les N du dessus de la bibliothèque du joueur de l'événement
@@ -774,7 +780,7 @@ type EffectBase =
   | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Havoc Eater : provoque une créature par adversaire, puis des marqueurs selon leur force totale. */
   /** `each` : « goad each creature target player controls » (Maestros Confluence ; `player` : la cible joueur) ou « goad all creatures you don't control » (Disrupt Decorum). */
-  | { type: "goad"; targets: number[]; countersFromPower?: boolean; each?: PermanentFilter; player?: number }
+  | { type: "goad"; targets: number[]; countersFromPower?: boolean; each?: PermanentFilter; player?: number; /** Sontaran General : « for each opponent, goad up to one target creature that player controls » : toutes les cibles à partir de `targets[0]`. */ fromIndex?: boolean }
   /** Myriade : une copie engagée et attaquante pour chaque autre adversaire, exilée à la fin du combat. */
   | { type: "myriad" }
   /** Fabricate N : N marqueurs +1/+1 sur la source (la capacité a été acceptée) ou N jetons Servo (refusée). */

@@ -260,6 +260,11 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
       if (!perm || g.combat?.attackers[perm.instanceId] !== card.controllerId) return false;
     }
+    if (spec.permanent.powerAtMostSource) {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      if (!perm || perm.zone !== "battlefield" || creatureStats(g, card).power > creatureStats(g, perm).power) return false;
+    }
     if (spec.permanent.lesserPowerThanSource) {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;

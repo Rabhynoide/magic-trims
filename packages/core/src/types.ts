@@ -496,6 +496,8 @@ export interface CardInstance {
   kickedWith?: string[];
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */
   chosenType?: string;
+  /** Day of the Moon : les noms de carte de créature choisis pour ce permanent (« a name chosen for this enchantment »). */
+  chosenNames?: string[];
   /** Sower of Discord : les joueurs choisis en arrivant. */
   chosenPlayers?: PlayerId[];
   /** Opposition Agent : le joueur dont la recherche de ce sort ou de cette capacité est contrôlée. */

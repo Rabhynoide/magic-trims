@@ -327,6 +327,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "phaseOutSelf": {
+      if (self?.zone === "battlefield") phaseOut(g, [self]);
+      break;
+    }
     case "phaseOut": {
       if (effect.fromIndex) {
         const list = targets.flatMap((tgt, i) => (i >= effect.target && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));

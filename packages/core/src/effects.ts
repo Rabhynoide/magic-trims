@@ -662,6 +662,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "exileGraveyard", who: (result.effects.at(-1) as Extract<Effect, { type: "mill" }>).who });
         continue;
       }
+      if (/^choose a creature card name$/i.test(s) && /^goad all creatures with a name chosen for (?:~|this enchantment|this saga)\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+        result.effects.push({ type: "goadChosenName" });
+        followUps.push(/^goad all creatures with a name chosen for (?:~|this enchantment|this saga)$/i);
+        continue;
+      }
       if (/^chaos ensues$/i.test(s)) {
         result.effects.push({ type: "chaosEnsues" });
         continue;
@@ -3028,6 +3033,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(filter), permanent: filter }) });
     } else if ((m = /^when the creature an opponent controls dies this turn,( if you control your commander,)? you become the monarch$/i.exec(s)) && result.effects.at(-1)?.type === "fight") {
       result.effects.push({ type: "monarchIfDies", target: (result.effects.at(-1) as Extract<Effect, { type: "fight" }>).b, ifCommander: !!m[1] });
+    } else if ((m = /^for each opponent, goad up to one target (.+?) that (?:player|opponent) controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      // Sontaran General : une cible par adversaire ; « Those creatures can't block this turn » : les mêmes cibles.
+      const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+      const first = target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true });
+      result.effects.push({ type: "goad", targets: [first], fromIndex: true });
+      if (/^those creatures can't block this turn\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+        result.effects.push({ type: "pumpTarget", target: first, power: 0, toughness: 0, keywords: [CANT_BLOCK], each: true });
+        followUps.push(/^those creatures can't block this turn$/i);
+      }
     } else if ((m = /^for each opponent, (exile|destroy) up to one target (.+?) that player controls( with mana value \d+ or (?:greater|less))?( until ~ leaves the battlefield)?$/i.exec(s)) && parsePermanentFilter(m[2]! + (m[3] ?? "")) && !(m[4] && /destroy/i.test(m[1]!))) {
       // King Solomon's Frogs ; Grasp of Fate (« … until ~ leaves the battlefield ») ; The Parting of the Ways (« destroy up to one target artifact »).
       const destroy = /destroy/i.test(m[1]!);
@@ -3075,6 +3089,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), fromIndex: true });
+    } else if (/^~ phases out$/i.test(s)) {
+      result.effects.push({ type: "phaseOutSelf" });
     } else if ((m = /^(up to one )?target (.+?) phases out$/i.exec(s))) {
       const filter = parsePermanentFilter(m[2]!);
       if (!filter) {

@@ -5126,6 +5126,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
     }
+    // Day of the Moon : nommer une carte de créature (les noms des cartes de créature de la partie ; un autre nom ne changerait rien).
+    if (effect.type === "goadChosenName") {
+      if (card.choices?.[index]) continue;
+      const names = [...new Set(Object.values(g.cardData).filter((d) => !d.id.startsWith("token:") && /\bCreature\b/.test(d.faces?.[0]?.typeLine ?? d.typeLine)).map((d) => d.faces?.[0]?.name ?? d.name))].sort();
+      if (names.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options: names.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis un nom de carte de créature" };
+      return true;
+    }
     // Midnight Crusader Shuttle : le contrôleur choisit une créature de chaque joueur concerné.
     if (effect.type === "takeControlChosen") {
       const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;

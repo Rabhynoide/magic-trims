@@ -1,8 +1,8 @@
-import { creatureStats } from "../combat.js";
+import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
-import { COMBAT_STEPS, addCounters, assignAbilityTargets, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import { COMBAT_STEPS, WORD_OPTION, addCounters, assignAbilityTargets, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -108,6 +108,22 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       changeLife(g, caster.id, effect.life);
       break;
     }
+    case "goadChosenName": {
+      const holder = ability ? g.cards[ability.sourceId] : undefined;
+      const said = source.choices?.[effects.indexOf(effect)]?.[0]?.slice(WORD_OPTION.length);
+      if (holder && said) {
+        holder.chosenNames = [...new Set([...(holder.chosenNames ?? []), said])];
+        log(g, null, `${sourceName} : nom choisi, ${said}.`);
+      }
+      const names = holder?.chosenNames ?? (said ? [said] : []);
+      for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) {
+        const c = g.cards[id]!;
+        if (c.faceDown || !isCreature(g, c) || !names.includes(cardName(g, c))) continue;
+        c.goadedBy = [...new Set([...(c.goadedBy ?? []), caster.id])];
+        log(g, null, `${cardName(g, c)} est provoqué(e) par ${caster.name}.`);
+      }
+      break;
+    }
     case "goad": {
       let power = 0;
       // « Goad each creature target player controls » : toutes les créatures du filtre (du joueur ciblé, s'il est encore légal).
@@ -118,7 +134,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
             : []
           : allMatching(effect.each)
         : [];
-      for (const c of [...each, ...effect.targets.map((i) => card(i))]) {
+      const listed = effect.fromIndex ? targets.map((_, i) => (i >= effect.targets[0]! ? card(i) : undefined)) : effect.targets.map((i) => card(i));
+      for (const c of [...each, ...listed]) {
         // 701.15 : on peut provoquer n'importe quelle créature, même l'une des siennes (elle doit alors attaquer un autre joueur que soi).
         if (!c || c.zone !== "battlefield") continue;
         c.goadedBy = [...new Set([...(c.goadedBy ?? []), caster.id])];

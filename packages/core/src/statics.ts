@@ -889,7 +889,8 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     rest = rest.slice(0, noActivate.index).trim();
   }
   // Provocation (701.15) : « Enchanted creature gets +2/+2 and is goaded » : provoquée par le contrôleur de la source.
-  const goaded = /,?(?: and)? is goaded$/i.exec(rest);
+  // The Sound of Drums : « Enchanted creature is goaded » (seul).
+  const goaded = /(?:^|,?(?: and)? )is goaded$/i.exec(rest);
   if (goaded) {
     keywords.push(GOADED);
     rest = rest.slice(0, goaded.index).trim();
