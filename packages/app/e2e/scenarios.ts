@@ -180,6 +180,16 @@ export function repliqueEngager(): Scenario {
   return { game: g, ids: { sort } };
 }
 
+/** Un ours dissimulé (Ransom Note, 701.58) : menu « Retourner face visible » pour son coût de mana. */
+export function dissimule(): Scenario {
+  let g = base(2);
+  let ours: string;
+  ({ g, id: ours } = enJeu(g, "p1", CARTES.ours));
+  g.cards[ours]!.faceDown = true;
+  g.cards[ours]!.manifested = "cloak";
+  return { game: g, ids: { ours } };
+}
+
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */
 export function snapshotOf(s: Scenario): HostSnapshot {
   const joueurs = s.game.turnOrder.map((id, i) => ({

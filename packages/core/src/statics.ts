@@ -13,7 +13,7 @@ import { applyDamageOp, damageOpLabel, parseDamageModify, type DamageModify } fr
 import { parseDamageRedirect, type DamageRedirectSpec } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace, type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, keywordReminderLines, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, keywordReminderLines, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
@@ -121,6 +121,8 @@ export type StaticAbility =
   | { kind: "opponentsCantGainLife" }
   /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
   | { kind: "noLoseAtZeroLife" }
+  /** Trouble in Pairs : « If an opponent would begin an extra turn, that player skips that turn instead. » (614.10) */
+  | { kind: "opponentsSkipExtraTurns" }
   /** Solemnity : « Players can't get counters. » */
   | { kind: "playersNoCounters" }
   /** Solemnity : « Counters can't be put on artifacts, creatures, enchantments, or lands. » */
@@ -198,6 +200,8 @@ export type StaticAbility =
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
    */
   | { kind: "cantAttackYou"; maxPower: number; monarch?: boolean }
+  /** Rite of the Raging Storm : « Creatures named Lightning Rager can't attack you or planeswalkers you control ». */
+  | { kind: "cantAttackYouNamed"; name: string }
   /** Champion of Lambholt : « Creatures with power less than this creature's power can't block creatures you control. » */
   | { kind: "cantBlockYoursWeaker" }
   /** « Black creature spells you cast cost {1} less to cast. » */
@@ -361,6 +365,8 @@ export type StaticAbility =
   | { kind: "doubleDamage"; self: boolean }
   /** « Prevent all damage that would be dealt to you. » ; `counter` : Nine Lives (un marqueur à la place). */
   | { kind: "preventToYou"; counter?: string }
+  /** Gisela, Blade of Goldnight : « If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up » (615). */
+  | { kind: "preventHalfToYours" }
   /** Fleecemane Lion : « As long as ~ is monstrous, it has hexproof and indestructible. » */
   | { kind: "monstrousKeywords"; keywords: string[] }
   /** Heart-Shaped Herb : « If a source an opponent controls would deal damage to you, prevent 1 of that damage. » */
@@ -564,7 +570,7 @@ export type CountSpec =
   /** Domaine : « basic land type among lands you control ». */
   | { kind: "domain" }
   /** Avatar of Growth : « opponent you have » (adversaires encore dans la partie). */
-  | { kind: "opponents" }
+  | { kind: "opponents"; /** Anya : « opponent whose life total is less than half their starting life total ». */ belowHalfStarting?: boolean; /** Smuggler's Share : « opponent who drew two or more cards this turn ». */ drewAtLeast?: number; /** « … who had two or more lands enter the battlefield under their control this turn ». */ landsAtLeast?: number }
   /** « the number of Elves you control plus the number of Elf cards in your graveyard » (Abomination of Llanowar) */
   | { kind: "sum"; parts: CountSpec[] }
   /** « the greatest power among creatures you control », « the total power of creatures you control » */
@@ -581,6 +587,8 @@ export type CountSpec =
   | { kind: "selfCounters"; counter: string }
   /** Groupe (700.8) : « creature in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien). */
   | { kind: "party" }
+  /** Hot Pursuit : « two or more players have lost the game ». */
+  | { kind: "playersLost" }
   /** Marqueurs d'un joueur : « experience counter you have » (Kelsien), « poison counter your opponents have » (Vishgraz). */
   | { kind: "playerCounters"; counter: string; whose: "you" | "opponents" }
   /** « the amount of life you gained this turn », « 1 life you gained this turn » (Licia). */
@@ -614,7 +622,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn"; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife"; min?: number; max?: number }
   | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
@@ -837,6 +845,11 @@ export function parseCount(text: string): CountSpec | null {
   if ((m = /^opponents? who (lost life|(?:was|were) dealt damage) this turn$/i.exec(t))) return { kind: "opponentsHurt", how: /^lost/i.test(m[1]!) ? "lostLife" : "dealtDamage" };
   if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
   if (/^opponents? you have$/i.test(t)) return { kind: "opponents" };
+  if ((m = /^opponents? who (drew (\w+) or more cards|had (\w+) or more lands enter the battlefield under their control) this turn$/i.exec(t))) {
+    const n = numberOf((m[2] ?? m[3])!);
+    if (n !== undefined) return m[2] ? { kind: "opponents", drewAtLeast: n } : { kind: "opponents", landsAtLeast: n };
+  }
+  if (/^opponents? whose life totals? (?:is|are) less than half their starting life totals?$/i.test(t)) return { kind: "opponents", belowHalfStarting: true };
   if (/^attacking creatures?$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } };
   if ((m = /^((?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?cards? in (your|all) graveyards?$/i.exec(t))) {
     return { kind: "graveyard", types: m[1] ? [m[1].trim().toLowerCase()] : [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all" };
@@ -899,6 +912,12 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     keywords.push(GOADED);
     rest = rest.slice(0, goaded.index).trim();
   }
+  // Vow of Duty : « gets +2/+2, has vigilance, and can't attack you or planeswalkers you control » (« you » : le contrôleur de l'Aura).
+  const cantYou = /,?(?: and)? can't attack you or planeswalkers you control$/i.exec(rest);
+  if (cantYou) {
+    keywords.push(CANT_ATTACK_SOURCE_CONTROLLER);
+    rest = rest.slice(0, cantYou.index).trim().replace(/^(gets? [+-][^,]*), (ha(?:s|ve) [^,]+)$/i, "$1 and $2");
+  }
   // Predatory Impetus : « gets +3/+3, must be blocked if able, and is goaded ».
   const mustBlocked = /,?(?: and)? must be blocked if able$/i.exec(rest);
   if (mustBlocked) {
@@ -958,7 +977,7 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     const has = /^(?:has|have) (.+)$/i.exec(rest);
     if (!has) return null;
     keywords = [...keywords, ...keywordList(has[1]!)];
-    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA].includes(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
+    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}) };
 }
@@ -1457,6 +1476,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
   if (/^players can't get counters$/i.test(l)) return { kind: "playersNoCounters" };
   if (/^you don't lose the game for having 0 or less life$/i.test(l)) return { kind: "noLoseAtZeroLife" };
+  if (/^if an opponent would begin an extra turn, that player skips that turn instead$/i.test(l)) return { kind: "opponentsSkipExtraTurns" };
   if ((m = /^counters can't be put on ((?:(?:artifacts|creatures|enchantments|lands|planeswalkers|battles)(?:, (?:or )?| or )?)+)$/i.exec(l))) {
     return { kind: "noCountersOn", types: m[1]!.split(/, or |, | or /).map((t) => t.toLowerCase().replace(/s$/, "")) };
   }
@@ -1467,6 +1487,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^if a source would deal damage to you, it deals double that damage to you instead$/i.test(l)) return { kind: "doubleDamage", self: false };
   if (/^if a source would deal damage to ~, it deals double that damage to ~ instead$/i.test(l)) return { kind: "doubleDamage", self: true };
   if (/^prevent all damage that would be dealt to you$/i.test(l)) return { kind: "preventToYou" };
+  if (/^if a source would deal damage to you or a permanent you control, prevent half that damage, rounded up$/i.test(l)) return { kind: "preventHalfToYours" };
   if ((m = /^if a source would deal damage to you, prevent that damage and put an? (\w+) counter on ~$/i.exec(l))) return { kind: "preventToYou", counter: m[1]!.toLowerCase() };
   if ((m = /^as long as ~ is monstrous, it has ((?:[a-z]+)(?:(?:,| and|, and) [a-z]+)*)$/i.exec(l))) return { kind: "monstrousKeywords", keywords: keywordList(m[1]!).map((k) => k.toLowerCase()) };
   if ((m = /^if a source an opponent controls would deal damage to you, prevent (\d+) of that damage$/i.exec(l))) return { kind: "preventSome", amount: parseInt(m[1]!, 10) };
@@ -1706,6 +1727,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return m[1] ? { kind: "cantBeBlocked", by: { stat: m[1].toLowerCase() as "power" | "toughness", cmp: m[3]!.toLowerCase() === "less" ? "le" : "ge", n: parseInt(m[2]!, 10) } } : { kind: "cantBeBlocked" };
   }
   if (/^creatures with power less than (?:this creature's|~'s) power can't block creatures you control$/i.test(l)) return { kind: "cantBlockYoursWeaker" };
+  if ((m = /^creatures named ([A-Z][\w' ,-]+) can't attack you or planeswalkers you control$/.exec(l.replace(/^Creatures/, "creatures")))) return { kind: "cantAttackYouNamed", name: m[1]! };
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
     return { kind: "cantAttackYou", maxPower: parseInt(m[2]!, 10), ...(m[1] ? { monarch: true } : {}) };
   }
@@ -2232,9 +2254,11 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return basics.filter((t) => battlefield(g).some((c) => c.controllerId === source.controllerId && stateTypeLine(stateOf(g, c)).includes("Land") && stateOf(g, c).subtypes.includes(t))).length;
     }
     case "opponents":
-      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId)).length;
+      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && (!spec.belowHalfStarting || belowHalfStartingLife(g, id)) && thisTurn(g, g.players[id]!.drawsThisTurn) >= (spec.drewAtLeast ?? 0) && thisTurn(g, g.players[id]!.landsEnteredThisTurn) >= (spec.landsAtLeast ?? 0)).length;
     case "party":
       return partySize(g, source.controllerId);
+    case "playersLost":
+      return g.turnOrder.filter((id) => g.players[id]!.hasConceded).length;
     case "playerCounters": {
       const players = spec.whose === "you" ? [me] : g.turnOrder.filter((id) => id !== me.id && !areTeammates(g, id, me.id)).map((id) => g.players[id]!);
       return players.reduce((n, p) => n + (spec.counter === "poison" ? p.poison : (p.counters?.[spec.counter] ?? 0)), 0);
@@ -2409,6 +2433,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const n = numberOf(m[3]!)!;
     if (count) return /^less/i.test(m[2]!) ? { kind: "count", count, max: n - 1 } : { kind: "count", count, min: n + 1 };
   }
+  if ((m = /^(\w+) or more players have lost the game$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "count", count: { kind: "playersLost" }, min: numberOf(m[1]!)! };
+  // Anya, Merciless Angel : « an opponent's life total is less than half their starting life total ».
+  if ((m = /^(your|an opponent's) life total is less than half (?:your|their) starting life total$/i.exec(t))) {
+    return { kind: "player", whose: /^your$/i.test(m[1]!) ? "you" : "opponent", stat: "belowHalfStartingLife", min: 1 };
+  }
   // Points de vie et cartes : « you have 30 or more life », « an opponent has 10 or less life », « you have no cards in hand ».
   if ((m = /^(you|an opponent) (?:have|has) (\w+)(?: or (more|less|fewer))? (life|cards? in (?:(?:your|their) )?hand|cards? in (?:your|their) graveyard)$/i.exec(t))) {
     const n = m[2]!.toLowerCase() === "no" ? 0 : numberOf(m[2]!);
@@ -2426,6 +2455,18 @@ export function isRingBearer(g: GameState, card: CardInstance): boolean {
   return card.zone === "battlefield" && g.players[card.controllerId]?.ring?.bearer === card.instanceId;
 }
 
+/** Points de vie de départ d'un joueur (103.4 ; l'archenemy a les siens). */
+export function startingLifeOf(g: GameState, id: PlayerId): number {
+  return id === g.archenemyId ? g.settings.archenemyLife : g.settings.startingLife;
+}
+function thisTurn(g: GameState, rec: { turn: number; count: number } | undefined): number {
+  return rec?.turn === g.turn.number ? rec.count : 0;
+}
+/** « life total is less than half their starting life total » (Anya). */
+function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
+  return g.players[id]!.life * 2 < startingLifeOf(g, id);
+}
+
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
   const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
@@ -2439,6 +2480,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "drawnThisTurn") return p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
         if (cond.stat === "speed") return p.speed ?? 0;
         if (cond.stat === "attackedThisTurn") return p.attackedTurn === g.turn.number ? 1 : 0;
+        if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
@@ -2682,6 +2724,18 @@ export function morphInfo(data: CardData | undefined, faceIndex = 0): MorphCost 
   // Un seul choix de carte de la main par coût.
   if (out.discard && out.reveal) return null;
   return out;
+}
+
+/**
+ * Le coût pour retourner face visible une créature face cachée : son coût de morph ou de déguisement, sinon, manifestée ou masquée
+ * (701.40a, 701.58a), le coût de mana d'une carte de créature.
+ */
+export function faceUpCost(data: CardData | undefined, card: { faceIndex?: number; manifested?: "manifest" | "cloak" }): MorphCost | null {
+  const morph = morphInfo(data, card.faceIndex ?? 0);
+  if (morph) return morph;
+  if (!card.manifested || !/\bCreature\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return null;
+  const mana = data?.faces?.[0]?.manaCost ?? data?.manaCost ?? "";
+  return { cost: mana || "{0}", mega: false, mana, life: 0, discard: false };
 }
 
 /** « Suspend 2—{G} » : le nombre de marqueurs de temps et le coût de suspension, ou `null`. */
@@ -3039,6 +3093,11 @@ export function castTimingRestriction(g: GameState, playerId: PlayerId): "sorcer
 
 export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {
   return controls(g, playerId, "landsFromGraveyard");
+}
+
+/** Trouble in Pairs : un adversaire de ce joueur l'empêche-t-il de commencer un tour supplémentaire ? (le nom du contrôleur, ou null) */
+export function extraTurnSkippedBy(g: GameState, playerId: PlayerId): PlayerId | null {
+  return g.turnOrder.find((id) => id !== playerId && !g.players[id]!.hasConceded && !areTeammates(g, id, playerId) && controls(g, id, "opponentsSkipExtraTurns")) ?? null;
 }
 
 /** Transcendence : ce joueur ne perd pas la partie pour avoir 0 point de vie ou moins. */
@@ -3480,6 +3539,7 @@ function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSour
     }
     if (!ok) return false;
   }
+  if (p.notControlledBy && source.controllerId === p.notControlledBy) return false;
   if (p.byChosen) {
     // 609.7a : la source choisie (permanent, ou sort) ; les capacités d'un permanent comptent comme ses blessures.
     const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
@@ -3591,7 +3651,13 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   const add = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) =>
     effects.push({ id, label, applies: (e) => e.amount > 0, apply: (e) => ({ amount: apply(e.amount) }), ...(commit ? { commit: (e) => commit(e.amount) } : {}) });
   // Un effet de prévention : sans effet sur le nombre de blessures si elles ne peuvent pas être prévenues.
-  const prevent = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) => add(id, label, unpreventable ? (n) => n : apply, commit);
+  // Selfless Squire : le total prévenu pour un joueur (événement « damagePrevented » une fois les blessures fixées).
+  let preventedTotal = 0;
+  const prevent = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) =>
+    add(id, label, unpreventable ? (n) => n : apply, (before) => {
+      if (!unpreventable) preventedTotal += Math.max(0, before - apply(before));
+      commit?.(before);
+    });
   // + 2 pour un éphémère ou un rituel (Pyromancer's Swath).
   if (source.spell) {
     for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
@@ -3725,6 +3791,12 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   }
   // Statiques de groupe (Crystal Barricade, Iroas…) : toute source qui en a une sur le champ de bataille.
   for (const c of battlefield(g)) {
+    // Gisela : la moitié arrondie au supérieur est prévenue (il en reste la moitié arrondie à l'inférieur).
+    if ((target.player !== undefined ? target.player === c.controllerId : target.card?.controllerId === c.controllerId)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "preventHalfToYours") prevent(`preventHalfToYours:${c.instanceId}:${i}`, `${nm(g, c)} : prévient la moitié des blessures (arrondie au supérieur)`, (n) => Math.floor(n / 2));
+      });
+    }
     staticsOf(g, c).forEach((s, i) => {
       if (s.kind !== "preventDamageGroup" || (s.combat && !source.combat) || (s.noncombat && source.combat)) return;
       const hit =
@@ -3794,7 +3866,9 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.
   const victim = target.card ? (g.cardData[target.card.cardId]?.name ?? "une carte") : (g.players[target.player!]?.name ?? "un joueur");
   const chooserId = target.player ?? target.card!.controllerId;
-  return resolveReplacements({ amount }, effects, { score: (e) => e.amount, chooser: { playerId: chooserId, what: `${amount} blessure${amount > 1 ? "s" : ""} infligée${amount > 1 ? "s" : ""} à ${victim}` } }).event.amount;
+  const result = resolveReplacements({ amount }, effects, { score: (e) => e.amount, chooser: { playerId: chooserId, what: `${amount} blessure${amount > 1 ? "s" : ""} infligée${amount > 1 ? "s" : ""} à ${victim}` } }).event.amount;
+  if (preventedTotal > 0 && target.player !== undefined) (g.events ??= []).push({ type: "damagePrevented", playerId: target.player, amount: preventedTotal });
+  return result;
 }
 
 /** Le joueur a-t-il le linceul (Solitary Confinement) ? */
@@ -3912,6 +3986,8 @@ export function partySize(g: GameState, playerId: PlayerId): number {
 export function goadersOf(g: GameState, card: CardInstance): PlayerId[] {
   const out = [...(card.goadedBy ?? [])];
   if (card.goadedWhile && card.zone === "battlefield" && card.controllerId === card.goadedWhile.controller) out.push(card.goadedWhile.by);
+  if (card.zone === "battlefield") for (const r of card.goadedWhileSource ?? []) if (g.cards[r.source]?.zone === "battlefield") out.push(r.by);
+  for (const b of card.bondedTo ?? []) if (b.goaded && card.zone === "battlefield" && (card.counters[b.counter] ?? 0) > 0) out.push(b.by ?? b.player);
   if (card.zone === "battlefield") for (const k of grantedTo(g, card).keywords) if (k.startsWith(GOADED_BY)) {
       // Les couches passent les mots-clés en minuscules : on retrouve le joueur.
       const who = g.turnOrder.find((id) => id.toLowerCase() === k.slice(GOADED_BY.length));

@@ -49,8 +49,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "redirectDamageTo": {
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;
-      (g.damageRedirects ??= []).push({ controllerId: caster.id, sourceName, toPlayers: [caster.id], creaturesOf: caster.id, dest: { card: c.instanceId } });
-      log(g, null, `${sourceName} : jusqu'à la fin du tour, les blessures destinées à ${caster.name} et à ses créatures sont infligées à ${cardName(g, c)} à la place.`);
+      (g.damageRedirects ??= []).push({ controllerId: caster.id, sourceName, toPlayers: [caster.id], ...(effect.permanents ? { permanentsOf: caster.id } : { creaturesOf: caster.id }), dest: { card: c.instanceId } });
+      log(g, null, `${sourceName} : jusqu'à la fin du tour, les blessures destinées à ${caster.name} et à ses ${effect.permanents ? "permanents" : "créatures"} sont infligées à ${cardName(g, c)} à la place.`);
       break;
     }
     case "counterEventTo": {
@@ -198,6 +198,16 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, shared.length > 0 ? `Les créatures de ${caster.name} gagnent ${label} jusqu'à la fin du tour.` : `Aucun mot-clé à partager.`);
       break;
     }
+    case "pumpBatch": {
+      for (const id of ability?.batch ?? []) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "battlefield") continue;
+        if (effect.power || effect.toughness) addPtBoost(c, effect.power, effect.toughness);
+        if (effect.keywords.length) grantKeywords(g, c, effect.keywords);
+        log(g, null, `${cardName(g, c)} gagne ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")} jusqu'à la fin du tour.`);
+      }
+      break;
+    }
     case "pumpEvent":
     case "pumpSelf": {
       const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
@@ -279,7 +289,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (effect.ofTarget !== undefined && !ofPlayer) break;
       const sourceDefender = ability ? g.combat?.attackers[ability.sourceId] : undefined;
       const all = allMatching(effect.filter)
-        .filter((c) => !(effect.others && c.instanceId === ability?.sourceId))
+        // Martial Impetus : « each other creature » d'un déclencheur de la créature enchantée : autre que la créature de l'événement.
+        .filter((c) => !(effect.others && (c.instanceId === ability?.sourceId || (!!ability?.eventCardId && g.cards[ability.sourceId]?.attachedTo === ability.eventCardId && c.instanceId === ability.eventCardId))))
         .filter((c) => !ofPlayer || c.controllerId === ofPlayer.id)
         .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
       for (const c of all) {

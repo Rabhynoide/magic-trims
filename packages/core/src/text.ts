@@ -9,10 +9,17 @@ export function selfToTilde(oracleText: string, cardName: string): string {
   // « Rhys the Exiled » s'appelle « Rhys » dans son texte (« Shang-Chi and the Ten Rings » : « Shang-Chi »), comme « Vito, Thorn of the Dusk Rose » s'appelle « Vito ».
   const shortThe = /^([A-Z][A-Za-z'-]{2,}) (?:and )?the [A-Z]/.exec(cardName)?.[1];
   // « Kiora of Fire and Ashes » s'appelle « Kiora » (« Rosie Cotton of South Lane » : « Rosie Cotton ») : le nom avant « of », seulement pour une carte sans virgule.
-  const shortOf = !cardName.includes(",") && !cardName.includes("//") ? /^([A-Z][A-Za-z'-]{2,}(?: [A-Z][A-Za-z'-]+)?) of [A-Z]/.exec(cardName)?.[1] : undefined;
+  const shortOf = !cardName.includes(",") && !cardName.includes("//") ? /^([A-Z][A-Za-z'-]{2,}(?: [A-Z][A-Za-z'-]+)?) of (?:the )?[A-Z]/.exec(cardName)?.[1] : undefined;
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : [])].filter(Boolean);
   let text = oracleText.replace(/\([^)]*\)/g, "");
+  // Kher Keep : « token named Kobolds of Kher Keep » : le nom de la carte dans un nom plus long n'est pas la carte.
+  const kept: string[] = [];
+  for (const n of names) {
+    const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    text = text.replace(new RegExp(`named (?:[A-Z][\\w'-]* (?:(?:of|the|and) )*)+${esc}`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
+  }
   for (const n of names) text = text.split(n).join("~");
+  text = text.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i]!);
   // Le nom court avant « of » (« Kiora » pour « Kiora of Fire and Ashes ») ne remplace que le nom propre : mot entier, suivi d'un verbe ou d'une ponctuation (pas « Plant Wall creature », « Heroic »).
   if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then)\\b|[,.:'])`, "g"), "~");
   return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Spacecraft|Mount|Class)\b/gi, "~");
@@ -123,6 +130,9 @@ export const DETAINED = "detained";
 /** « Enchanted creature … is goaded » (Predatory Impetus) : lu comme ce mot-clé, remplacé par `GOADED_BY + joueur` (le contrôleur de la source) par les couches. */
 export const GOADED = "goaded";
 export const GOADED_BY = "goaded by ";
+/** Vow of Duty : « Enchanted creature … can't attack you or planeswalkers you control » : remplacé par `CANT_ATTACK_PLAYER + joueur` (le contrôleur de la source) par les couches. */
+export const CANT_ATTACK_SOURCE_CONTROLLER = "cant attack source controller";
+export const CANT_ATTACK_PLAYER = "cant attack player ";
 /** « Enchanted creature … its activated abilities can't be activated » (Gelid Shackles) : aucune capacité activée, de mana comprises. */
 export const CANT_ACTIVATE = "can't activate abilities";
 /** « … unless they're mana abilities » (Faith's Fetters, Lawmage's Binding) : les capacités de mana restent possibles. */

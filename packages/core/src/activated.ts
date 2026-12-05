@@ -73,6 +73,8 @@ export interface ActivationCost {
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
   loyalty?: number;
   /** « Remove a charge counter from this Vehicle » (Reckoner Bankbuster) : retirer des marqueurs de la source. */
+  /** Stalking Leonin : « Reveal the player you chose ». */
+  revealSecretPlayer?: boolean;
   removeCounter?: { kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
@@ -95,6 +97,8 @@ export interface ActivatedAbility {
   commandZone?: boolean;
   /** Seulement à la vitesse d'un rituel (équipement, loyauté, « Activate only as a sorcery »). */
   sorcery: boolean;
+  /** Stalking Leonin : « Activate only once. » (une seule fois tant que le permanent reste sur le champ de bataille). */
+  onlyOnce?: boolean;
   /** Une fois par tour (« Activate only once each turn », loyauté). */
   oncePerTurn: boolean;
   /** « Activate no more than twice each turn. » (Pit Imp) : nombre maximal d'activations par tour. */
@@ -147,6 +151,8 @@ export function parseActivationCost(text: string): ActivationCost | null {
     else if ((m = /^pay (\d+) life$/i.exec(part))) cost.life += parseInt(m[1]!, 10);
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
+    // Stalking Leonin : « Reveal the player you chose » (le joueur choisi en secret ; une seule fois).
+    else if (/^reveal the player you chose$/i.test(part)) cost.revealSecretPlayer = true;
     // Plaza of Heroes : « {3}, {T}, Exile this land: … ».
     else if (/^exile ~$/i.test(part)) cost.exileSelf = true;
     // Mechtitan Core : « Exile this Vehicle and four other artifact creatures and/or Vehicles you control ».
@@ -486,6 +492,12 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     if (maxPerTurn === undefined) return null;
     body = body.replace(limit[0], "");
   }
+  // Stalking Leonin : « Activate only once. » (une seule fois tant que le permanent reste, comme power-up).
+  let onlyOnce = false;
+  if (/\s*Activate only once\.?$/i.test(body)) {
+    onlyOnce = true;
+    body = body.replace(/\s*Activate only once\.?$/i, "");
+  }
   if (/\s*Activate only once each turn\.?$/i.test(body)) {
     oncePerTurn = true;
     body = body.replace(/\s*Activate only once each turn\.?$/i, "");
@@ -564,7 +576,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.
   const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo";
   const mana = effects.effects.some(manaKind) && effects.targets.length === 0 && cost.loyalty === undefined && !/\btarget\b/i.test(body);
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}) };
 }
 
 /**

@@ -8,7 +8,7 @@
  * appliquer à la main, et le journal le rappelle.
  */
 import { counterLabel } from "./counters.js";
-import { parseFlashClasses, parseGraveyardReplace, parseStaticLine } from "./statics.js";
+import { parseFlashClasses, parseGraveyardReplace, parseStaticLine, isCreatureSubtype } from "./statics.js";
 import { parseDamageModify } from "./damage-modify.js";
 import { chosenSourceOf, parseDamageRedirect, type RedirectBy, type RedirectDest, type RedirectVictims } from "./damage-redirect.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde, stripAbilityWord } from "./text.js";
@@ -280,6 +280,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       return spec ? { by: { target: -1 }, spec } : null;
     }
     if (/^creatures$/i.test(t)) return { by: { creatures: {} } };
+    // Comeuppance : « by sources you don't control ».
+    if (/^sources you don't control$/i.test(t)) return { by: { notYours: true } };
     const chosen = chosenSource(t);
     if (chosen) return { by: { chosen } };
     if ((mm = /^non-([A-Za-z]+) creatures$/i.exec(t))) return { by: { creatures: { notType: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() } } };
@@ -724,6 +726,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         } else if ((mm = /^for each 1 damage prevented this way, put an? (\S+) counter on that (?:creature|permanent)$/i.exec(s)) && prevention.to?.target !== undefined) {
           prevention.then = [...(prevention.then ?? []), { type: "counterTarget", target: prevention.to.target, kind: mm[1]!, count: 1, x: "event" }];
           continue;
+        } else if ((mm = /^if damage from an? (creature|noncreature) source is prevented this way, ~ deals that much damage to (that creature|the source's controller)$/i.exec(s)) && (mm[1]!.toLowerCase() === "creature") === /^that creature$/i.test(mm[2]!)) {
+          // Comeuppance : la source créature reçoit les blessures prévenues ; une autre source : son contrôleur.
+          const prev = prevention.then?.find((e) => e.type === "reflectPrevented") as Extract<Effect, { type: "reflectPrevented" }> | undefined;
+          const key = mm[1]!.toLowerCase() === "creature" ? "toCreature" : "toController";
+          if (prev) prev[key] = true;
+          else prevention.then = [...(prevention.then ?? []), { type: "reflectPrevented", [key]: true }];
+          continue;
         } else if ((mm = /^if damage(?: from an? (.+?) source)? is prevented this way, (.+)$/i.exec(s))) {
           const from_ = mm[1] ? chosenSource(`a ${mm[1]} source of your choice`) : undefined;
           if (from_ !== null) {
@@ -823,6 +832,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       for (const i of plural ? idx : [idx.at(-1)!]) result.effects.push({ type: "pumpTarget", target: i, power: 0, toughness: 0, keywords: kws });
       continue;
     }
+    // Frontier Warmonger : « those creatures gain menace until end of turn » en tête de l'effet : les créatures de l'événement (déclencheur « one or more creatures attack … »).
+    if ((m = /^those creatures gain ([a-z ,]+?) until end of turn$/i.exec(s)) && result.effects.length === 0 && result.targets.length === 0 && keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
+      result.effects.push({ type: "pumpBatch", power: 0, toughness: 0, keywords: keywordList(m[1]!) });
+      continue;
+    }
     // « Creatures you control get +1/+0 until end of turn. They gain haste until end of turn. » : mots-clés ajoutés à l'effet précédent (mêmes objets, même durée).
     if ((m = /^(they|those creatures|it|that creature) (?:also )?gains? ([a-z ,]+?) until end of turn$/i.exec(s))) {
       const last = result.effects.at(-1);
@@ -837,6 +851,36 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     s = s.replace(/^metalcraft — (?=if you control )/i, "");
     // Vote : « Will of the council — Starting with you, … », « Council's dilemma — … » (mots de capacité, sans effet de jeu).
     s = s.replace(/^(?:will of the council|council's dilemma) — (?=starting with you, )/i, "");
+    // Conseil secret (Mob Verdict) : « Each player secretly votes for another player, then those votes are revealed. »
+    s = s.replace(/^secret council — (?=each player secretly votes )/i, "");
+    if (/^each player secretly votes for another player$/i.test(s)) {
+      result.effects.push({ type: "vote", options: [], secret: true, forPlayer: true });
+      continue;
+    }
+    // Prisoner's Dilemma : « Each opponent secretly chooses silence or snitch, then the choices are revealed. »
+    if ((m = /^each opponent secretly chooses ([a-z]+) or ([a-z]+)$/i.exec(s))) {
+      result.effects.push({ type: "vote", options: [m[1]!.toLowerCase(), m[2]!.toLowerCase()], secret: true, voters: "opponents" });
+      continue;
+    }
+    if (/^(?:those votes|the choices) are revealed$/i.test(s) && result.effects.at(-1)?.type === "vote") continue;
+    if ((m = /^for each vote an opponent received, ~ deals (\d+) damage to that player( and each creature that player controls)?$/i.exec(s)) && result.effects.some((e) => e.type === "vote")) {
+      result.effects.push({ type: "voteDamage", perVote: { amount: parseInt(m[1]!, 10), creatures: !!m[2] } });
+      continue;
+    }
+    if (/^for each vote you received, draw a card$/i.test(s) && result.effects.some((e) => e.type === "vote")) {
+      result.effects.push({ type: "draw", who: "you", count: { q: { votes: "@you" } } });
+      continue;
+    }
+    if ((m = /^if each opponent chose ([a-z]+), ~ deals (\d+) damage to each of them$/i.exec(s)) && result.effects.some((e) => e.type === "vote")) {
+      const prev = result.effects.at(-1);
+      if (prev?.type === "voteDamage") prev.unanimous = { ...(prev.unanimous ?? {}), [m[1]!.toLowerCase()]: parseInt(m[2]!, 10) };
+      else result.effects.push({ type: "voteDamage", unanimous: { [m[1]!.toLowerCase()]: parseInt(m[2]!, 10) } });
+      continue;
+    }
+    if ((m = /^otherwise, ~ deals (\d+) damage to each opponent who chose ([a-z]+)$/i.exec(s)) && result.effects.at(-1)?.type === "voteDamage") {
+      (result.effects.at(-1) as Extract<Effect, { type: "voteDamage" }>).otherwise = { option: m[2]!.toLowerCase(), amount: parseInt(m[1]!, 10) };
+      continue;
+    }
     // Shuri : « draw a card if you control three or more artifacts » (« Then if you control … » : relu sans « Then » par le découpage en propositions).
     if ((m = /^(draw (?:a|an|one|two|three) cards?) if you control (\w+ or more .+)$/i.exec(s))) s = `If you control ${m[2]!}, ${m[1]!}`;
     // The One Ring : « you gain protection from everything until your next turn » (même effet que la forme « Until your next turn, … »).
@@ -1228,6 +1272,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Steel Hellkite : « Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn. »
+    if ((m = /^destroy (?:each|all) (.+?) with mana value x(?: whose controller was dealt (combat )?damage by ~ this turn)?$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!.replace(/s$/i, ""));
+      if (filter) {
+        result.effects.push({ type: "destroyAll", filter, manaValueX: true, ...(/whose controller/i.test(s) ? { controllerDamagedBySelf: m[2] ? "combat" as const : "any" as const } : {}) });
+        continue;
+      }
+    }
     // TARDIS : « the next spell you cast this turn has cascade and you may planeswalk » ; sans partie de Planechase, on ne change pas de
     // plan (701.31a) : cette partie ne fait rien.
     if (/^the next spell you cast this turn has cascade(?: and you may planeswalk)?$/i.test(s)) {
@@ -1425,6 +1477,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       prev.setTypes = [m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase()];
       continue;
     }
+    // Otherworldly Escort : « … return it to the battlefield … It's a Spirit Detective. » (le rappel « It's no longer a Human » est retiré).
+    if ((m = /^it's an? ((?:[A-Z][a-z]+ ?)+)$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard" && m[1]!.trim().split(" ").every((t) => isCreatureSubtype(t))) {
+      (result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>).setCreatureTypes = m[1]!.trim().split(" ");
+      continue;
+    }
     // Sensei's Divining Top : « Draw a card, then put this artifact on top of its owner's library. » (le permanent source de la capacité).
     if ((m = /^put ~ on (top|the bottom) of its owner's library$/i.exec(s))) {
       result.effects.push({ type: "selfToLibrary", position: /top/i.test(m[1]!) ? "top" : "bottom" });
@@ -1599,6 +1656,36 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         followUps.push(/^when that creature dies this turn, put its counters on up to one target creature you control and draw a card$/i);
       }
       continue;
+    }
+    // Sevinne's Reclamation : « If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. »
+    if ((m = /^(if ~ was cast from a graveyard, )(you may )?copy ~(?: and (?:you )?may choose (?:a )?new targets? for the copy)?$/i.exec(s))) {
+      result.effects.push({ type: "copyThisSpell", ...(m[1] ? { ifCastFromGraveyard: true } : {}), ...(m[2] ? { optional: true } : {}), ...(/new targets?/i.test(s) ? { newTargets: true } : {}) });
+      continue;
+    }
+    // Stalking Leonin : « Exile target creature that's attacking you if it's controlled by the chosen player. »
+    if ((m = /^exile (target creature that's attacking you) if it's controlled by the chosen player$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1]!.replace(/^target /i, ""));
+      if (filter) {
+        result.effects.push({ type: "exile", target: target({ label: permanentLabel(filter), permanent: filter }), ifSecretPlayer: true });
+        continue;
+      }
+    }
+    // Hot Pursuit : « Suspect target creature … As long as this enchantment remains on the battlefield, that creature is also goaded. »
+    if (/^as long as ~ remains on the battlefield, that creature is also goaded$/i.test(s) && result.effects.at(-1)?.type === "suspect") {
+      (result.effects.at(-1) as Extract<Effect, { type: "suspect" }>).goadWhileSource = true;
+      continue;
+    }
+    // Gideon's Sacrifice : « Choose a creature or planeswalker you control. All damage that would be dealt this turn to you and permanents you control
+    // is dealt to the chosen permanent instead. » (choix sans ciblage).
+    const gideonNext = /^all damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead\s*\.?$/i;
+    if ((m = /^choose an? (creature or planeswalker you control)$/i.exec(s)) && gideonNext.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+      const filter = parsePermanentFilter(m[1]!);
+      if (filter) {
+        const t = target({ label: permanentLabel(filter), permanent: filter, choice: true });
+        result.effects.push({ type: "redirectDamageTo", target: t, permanents: true });
+        followUps.push(/^all damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead\s*$/i);
+        continue;
+      }
     }
     // Hunted by The Family : « Choose up to four target creatures you don't control. » (les cibles servent aux phrases suivantes).
     if ((m = new RegExp(`^choose up to ${NUM} target (.+)$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && (amount(m[1]!) as number) >= 2 && (amount(m[1]!) as number) <= 5) {
@@ -2590,6 +2677,32 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "delayedAtEnd", action: "sacrifice", of: { target } });
       continue;
     }
+    // Agitator Ant, Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control » ; Promise of Loyalty : « … and sacrifices the rest ».
+    if ((m = new RegExp(`^(each player|each opponent) (may put|puts) ${NUM} ([a-z+/0-9-]+) counters? on a creature they control( and sacrifices the rest)?$`, "i").exec(s))) {
+      const n = amount(m[3]!);
+      if (typeof n === "number") {
+        result.effects.push({ type: "eachPutCounter", who: /player/i.test(m[1]!) ? "all" : "opponents", kind: m[4]!.toLowerCase(), count: n, optional: /may/i.test(m[2]!), ...(m[5] ? { sacrificeRest: true } : {}) });
+        continue;
+      }
+    }
+    if (/^if a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn$/i.test(s) && result.effects.some((e) => e.type === "eachPutCounter")) {
+      result.effects.push({ type: "banAttackThisWay" });
+      continue;
+    }
+    // Immortal Obligation : « For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control. »
+    if ((m = /^for as long as that creature has an? ([a-z]+) counter on it, it is goaded, can't attack you or (?:a permanent|planeswalkers) you control, and can't block creatures you control$/i.exec(s)) && result.effects.some((e) => e.type === "fromGraveyard" && e.counters)) {
+      result.effects.push({ type: "cantAttackYouWhileCounter", kind: m[1]!.toLowerCase(), goaded: true, cantBlockYours: true });
+      continue;
+    }
+    if ((m = /^each of those creatures can't attack you or planeswalkers you control for as long as it has an? ([a-z]+) counter on it$/i.exec(s)) && result.effects.some((e) => e.type === "eachPutCounter")) {
+      result.effects.push({ type: "cantAttackYouWhileCounter", kind: m[1]!.toLowerCase() });
+      continue;
+    }
+    // Curse of Opulence, Curse of Verbosity : « Each opponent attacking that player does the same. »
+    if (/^each opponent attacking that player does the same$/i.test(s) && result.effects.length > 0 && result.targets.length === 0 && !result.effects.some((e) => e.type === "attackerDoesSame")) {
+      result.effects.push({ type: "attackerDoesSame", effects: structuredClone(result.effects) });
+      continue;
+    }
     // Cataclysm, Cataclysmic Gearhulk, Planetary Annihilation, Covetous Elegy : « each player chooses … they control, then sacrifices the rest ».
     if ((m = /^(each player|each opponent|that player) chooses (?:from among the (nonland permanents|permanents) they control )?(.+?)(?: from among the (nonland permanents|permanents) they control| they control)?,? then sacrifices the rest$/i.exec(s))) {
       const keep = parseKeepGroups(m[3]!, m[2] ?? m[4]);
@@ -2729,6 +2842,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       else last.persist = true;
     } else if ((m = new RegExp(`^(?:you )?draw ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "draw", who: "you", count: amount(m[1]!) });
+    } else if ((m = new RegExp(`^you and (target opponent|target player|the controller of those creatures|that player) each draw ${NUM} cards?$`, "i").exec(s))) {
+      // Loran of the Third Path : « You and target opponent each draw a card » ; Nelly Borca : « you and the controller of those creatures ».
+      const other: Who = /^target/i.test(m[1]!) ? { target: target(playerTarget(m[1]!)) } : "event";
+      result.effects.push({ type: "draw", who: "you", count: amount(m[2]!) }, { type: "draw", who: other, count: amount(m[2]!) });
     } else if ((m = new RegExp(`^two target players each draw ${NUM} cards?$`, "i").exec(s))) {
       // Huddle Up : deux joueurs ciblés différents (115.3) piochent chacun.
       for (let i = 0; i < 2; i++) result.effects.push({ type: "draw", who: { target: target({ label: `joueur (${i + 1}/2)`, player: true }) }, count: amount(m[1]!) });
@@ -3082,6 +3199,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Tangle Angler : une exigence de blocage (509.1c).
       const f = parsePermanentFilter(m[1]!)!;
       result.effects.push({ type: "forceBlock", target: target({ label: permanentLabel(f), permanent: f }) });
+    } else if ((m = /^~ fights (another )?target (creature.*)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+      // Brash Taunter : « This creature fights another target creature » (la source de la capacité, 701.12).
+      const filter = parsePermanentFilter(m[2]!)!;
+      result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) });
     } else if ((m = /^(?:then )?it fights target (creature.*)$/i.exec(s)) && lastFightable() >= 0 && parsePermanentFilter(m[1]!)) {
       const filter = parsePermanentFilter(m[1]!)!;
       const a = lastFightable();
@@ -3240,6 +3361,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Burst Lightning, Roil Eruption : « If ~ was kicked, it deals 4 damage instead » : mêmes victimes que la phrase remplacée.
       const old = result.effects.slice(previousStart, sentenceStart).find((e) => e.type === "damage")! as Extract<Effect, { type: "damage" }>;
       result.effects.push({ type: "damage", target: old.target, amount: amount(m[1]!) });
+    } else if ((m = new RegExp(`^it deals ${NUM} damage to its controller$`, "i").exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
+      // Vengeful Ancestor : « Whenever a goaded creature attacks, it deals 1 damage to its controller » : la créature de l'événement blesse son contrôleur.
+      result.effects.push({ type: "damageEventController", amount: amount(m[1]!), fromEvent: true });
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that (?:creature|permanent)'s controller$`, "i").exec(s)) && result.targets.length === 0) {
       // Heat of Battle, Dingus Staff, Lust for War : le contrôleur de la créature de l'événement (dernière information connue si elle a quitté le champ de bataille).
       result.effects.push({ type: "damageEventController", amount: amount(m[1]!) });

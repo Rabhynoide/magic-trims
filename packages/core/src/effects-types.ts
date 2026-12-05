@@ -229,6 +229,14 @@ export interface PermanentFilter {
   modified?: boolean;
   /** « that was dealt damage this turn » (Fatal Blow, Stingblade Assassin) : a reçu des blessures ce tour (`CardInstance.lastDamagedTurn`). */
   damagedThisTurn?: boolean;
+  /** Nelly Borca, Hot Pursuit : « suspected creatures », « goaded creature », « goaded and/or suspected creatures » (701.15, 701.60). */
+  status?: "goaded" | "suspected" | "goadedOrSuspected";
+  /** Winds of Rath : « creatures that aren't enchanted » (`false`) : aucune Aura attachée. */
+  enchanted?: boolean;
+  /** Soul Snare, Stalking Leonin : « creature that's attacking you (or a planeswalker you control) » (du point de vue du contrôleur de l'effet). */
+  attackingYou?: "you" | "youOrPlaneswalker" | "opponent";
+  /** Otherworldly Escort : « creature that dealt damage to you this turn » (`CardInstance.dealtDamageTo`). */
+  dealtDamageToYou?: boolean;
   /** « with no counters on them » (Damning Verdict) : `none` ; « with a counter on it » : `any`. */
   counters?: "none" | "any";
   /** « without a +1/+1 counter on it » (Wave Goodbye) : pas de marqueur de ce genre. */
@@ -432,7 +440,7 @@ type EffectBase =
   | { type: "delayedNextUpkeep"; who: Who; body: string }
   | { type: "destroy"; target: number }
   /** `countersOnSelf` : Bane of Progress, un marqueur +1/+1 sur la source par permanent détruit. */
-  | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean; /** The Moment : « with mana value less than or equal to the number of time counters on ~ » (compté à la résolution). */ maxMvCounters?: string }
+  | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean; /** The Moment : « with mana value less than or equal to the number of time counters on ~ » (compté à la résolution). */ maxMvCounters?: string; /** Steel Hellkite : « with mana value X ». */ manaValueX?: boolean; /** « whose controller was dealt combat damage by this creature this turn ». */ controllerDamagedBySelf?: "combat" | "any" }
   /** « you may exile it » : la carte de l'événement (morte) quitte le cimetière pour l'exil. */
   | { type: "exileEventCard" }
   /** No Mercy : « Whenever a creature deals damage to you, destroy it. » (la créature de l'événement). */
@@ -559,7 +567,7 @@ type EffectBase =
   /** `returnAtEnd` : revient sous le contrôle de son propriétaire au début de sa prochaine étape de fin. */
   /** `untilMonarch` : Palace Jailer, l'exil dure jusqu'à ce qu'un adversaire du lanceur devienne le monarque. */
   /** `untilLeaves` : « until ~ leaves the battlefield » (Mysterious Limousine) : la carte revient quand la source part. */
-  | { type: "exile"; target: number; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
+  | { type: "exile"; target: number; /** Stalking Leonin : « if it's controlled by the chosen player » (l'adversaire choisi en secret par la source). */ ifSecretPlayer?: boolean; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
   /**
    * Prévention de blessures jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn » (Darkness),
    * « … to you [and planeswalkers you control] this turn » (Take the Bait), « … by non-Elf creatures » (Galadhrim Ambush), « … by creatures your opponents control ».
@@ -637,7 +645,7 @@ type EffectBase =
   /** Repentance, Solar Blaze : « target creature deals damage to itself equal to its power » (`target`), « each (tapped) creature deals damage to itself equal to its power » (`each`) ; la créature est la source (contact mortel, lien de vie). */
   | { type: "damageSelf"; target?: number; each?: PermanentFilter }
   /** Heat of Battle, Dingus Staff : « ~ deals N damage to that creature's controller » (la créature de l'événement, sans cible). */
-  | { type: "damageEventController"; amount: Amount }
+  | { type: "damageEventController"; amount: Amount; /** Vengeful Ancestor : « it deals 1 damage to its controller » : la créature de l'événement est la source. */ fromEvent?: boolean }
   /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
   /**
    * « ~ deals 3 damage to each creature without flying and each player », « … to each other creature »,
@@ -652,7 +660,7 @@ type EffectBase =
   | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
-  | { type: "manifest"; who: Who }
+  | { type: "manifest"; who: Who; /** Masquer (701.58) : comme manifester, avec la garde {2}. */ cloak?: boolean }
   /** Manifester la terreur (701.62) : regarder les deux cartes du dessus, en manifester une, l'autre au cimetière (Twist Reality). */
   | { type: "manifestDread" }
   /** Cosima : s'exiler pour voyager (`voyage` à 0). */
@@ -714,7 +722,7 @@ type EffectBase =
   /** Découvrir N (701.57) : exiler jusqu'à une carte non-terrain de valeur de mana N ou moins, la lancer gratuitement ou la prendre en main (Hit the Mother Lode). `who` : « that player discovers ». */
   | { type: "discover"; count: Amount; who?: Who }
   /** Suspecter (701.60) : menace et ne peut pas bloquer (Frantic Scapegoat). `on` : la source, la créature de l'événement, une cible ou la créature enchantée. */
-  | { type: "suspect"; on: "self" | "event" | "enchanted" | { target: number } }
+  | { type: "suspect"; on: "self" | "event" | "enchanted" | { target: number }; /** Hot Pursuit : « As long as ~ remains on the battlefield, that creature is also goaded ». */ goadWhileSource?: boolean }
   /** Pile ou face (705) : le contrôleur tire ; « if you win the flip » / « if you lose the flip » lisent le résultat (Chaotic Strike). */
   | { type: "flipCoin" }
   /**
@@ -723,7 +731,23 @@ type EffectBase =
    */
   | { type: "clash"; optional?: boolean }
   /** Vote (701.38) : « starting with you, each player votes for grace or condemnation » ; chacun vote à son tour (Magister of Worth). */
-  | { type: "vote"; options: string[] }
+  | {
+      type: "vote";
+      options: string[];
+      /** Conseil secret (Mob Verdict), Prisoner's Dilemma : les votes sont exprimés en secret, puis révélés ensemble. */
+      secret?: boolean;
+      /** « votes for another player » : les options sont les autres joueurs. */
+      forPlayer?: boolean;
+      /** Prisoner's Dilemma : « each opponent secretly chooses » (un choix, pas un vote : pas de vote supplémentaire, 701.38d). */
+      voters?: "opponents";
+    }
+  /**
+   * Blessures selon les votes (Mob Verdict : « For each vote an opponent received, ~ deals 2 damage to that player and each creature that player controls ») ;
+   * Prisoner's Dilemma : `unanimous` (« If each opponent chose silence, ~ deals 4 damage to each of them »), `otherwise` (« … to each opponent who chose silence »).
+   */
+  /** Stalking Leonin : « secretly choose an opponent » (gardé sur le permanent source, caché aux autres joueurs). */
+  | { type: "chooseSecretOpponent" }
+  | { type: "voteDamage"; perVote?: { amount: number; creatures: boolean }; unanimous?: Record<string, number>; otherwise?: { option: string; amount: number } }
   /**
    * Choix scélérat (701.55) : « Each opponent faces a villainous choice — A, or B » (Davros, The Dalek Emperor). Chaque joueur concerné choisit
    * une option, dans l'ordre APNAP (701.55d) ; les effets qui suivent portent `villain` (ou un `Who` `{ villain }`) et n'ont lieu que pour qui les a pris.
@@ -794,7 +818,7 @@ type EffectBase =
   | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Havoc Eater : provoque une créature par adversaire, puis des marqueurs selon leur force totale. */
   /** `each` : « goad each creature target player controls » (Maestros Confluence ; `player` : la cible joueur) ou « goad all creatures you don't control » (Disrupt Decorum). */
-  | { type: "goad"; targets: number[]; countersFromPower?: boolean; each?: PermanentFilter; player?: number; /** Sontaran General : « for each opponent, goad up to one target creature that player controls » : toutes les cibles à partir de `targets[0]`. */ fromIndex?: boolean }
+  | { type: "goad"; targets: number[]; countersFromPower?: boolean; each?: PermanentFilter; player?: number; /** Sontaran General : « for each opponent, goad up to one target creature that player controls » : toutes les cibles à partir de `targets[0]`. */ fromIndex?: boolean; /** « each creature that had (a double strike) counter(s) put on it this way » : genre du marqueur, `*` pour tous. */ thisWayCounter?: string }
   /** Myriade : une copie engagée et attaquante pour chaque autre adversaire, exilée à la fin du combat. */
   | { type: "myriad" }
   /** Fabricate N : N marqueurs +1/+1 sur la source (la capacité a été acceptée) ou N jetons Servo (refusée). */
@@ -925,6 +949,15 @@ type EffectBase =
    * (un artefact, une créature, un enchantement et un terrain ; six terrains ; jusqu'à deux créatures…), puis sacrifie le reste de `pool`.
    * `upTo` : « up to two creatures » (garder moins est permis).
    */
+  /**
+   * Agitator Ant, Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control » ; Promise of Loyalty :
+   * « Each player puts a vow counter on a creature they control and sacrifices the rest » (`sacrificeRest`). Chaque joueur choisit, APNAP.
+   */
+  | { type: "eachPutCounter"; who: Who; kind: string; count: number; optional: boolean; sacrificeRest?: boolean }
+  /** Orzhov Advokist : « If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn ». */
+  | { type: "banAttackThisWay" }
+  /** Promise of Loyalty, Immortal Obligation : « Each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it ». */
+  | { type: "cantAttackYouWhileCounter"; kind: string; /** Immortal Obligation : aussi provoquée par vous, et ne peut pas bloquer vos créatures. */ goaded?: boolean; cantBlockYours?: boolean }
   | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[] }
   /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
   /** `target` : Ezuri, « Regenerate another target Elf » (le bouclier va sur la cible). */
@@ -943,6 +976,14 @@ type EffectBase =
   | { type: "noUntap"; on: { target: number } | "self" | "event" | { filter: PermanentFilter }; steps?: number; hold?: "control" | "tapped"; /** Kashi-Tribe Warriors : « tap that creature and it doesn't untap… » (engage d'abord). */ tap?: boolean }
   /** Instill Energy : « Untap enchanted creature » (la créature à laquelle la source est attachée). */
   | { type: "untapAttached" }
+  /** Malédictions de Commander 2017 : « Each opponent attacking that player does the same » : les effets précédents, pour le joueur attaquant s'il est un adversaire. */
+  | { type: "attackerDoesSame"; effects: Effect[] }
+  /** Comeuppance (suite de prévention, 615.5) : la source créature reçoit les blessures prévenues (`toCreature`), sinon son contrôleur (`toController`). */
+  | { type: "reflectPrevented"; toCreature?: boolean; toController?: boolean }
+  /** Labyrinth of Skophos : « Remove target attacking or blocking creature from combat » (506.4). */
+  | { type: "removeFromCombat"; target: number }
+  /** Redemption Arc : « Exile enchanted creature », « Destroy enchanted creature » (le permanent auquel la source est attachée). */
+  | { type: "removeAttached"; action: "exile" | "destroy" }
   /** Umbral Mantle : « equipped creature gets +2/+2 until end of turn » (la créature à laquelle la source est attachée). */
   | { type: "pumpAttached"; power: number; toughness: number }
   /** Équipage (« Crew N ») : le Véhicule devient une créature-artefact jusqu'à la fin du tour. */
@@ -1000,6 +1041,8 @@ type EffectBase =
   | { type: "selfCounterDamage"; kind: string }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
   | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[] }
+  /** Frontier Warmonger : « those creatures gain menace until end of turn » : les créatures de l'événement regroupé (`ability.batch`). */
+  | { type: "pumpBatch"; power: number; toughness: number; keywords: string[] }
   /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
   | { type: "counterEvent"; kind: string; count: number; /** The Master of Keys : « put X +1/+1 counters on it » (multiplie `count`). */ times?: Amount; /** She-Hulk : « for each creature blocking it » (multiplie par le nombre de bloqueurs). */ perBlocker?: boolean }
   /** Odric, Lunarch Marshal : chaque mot-clé qu'a une de vos créatures est donné à toutes jusqu'à la fin du tour. */
@@ -1089,7 +1132,7 @@ type EffectBase =
   | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
   /** `counters` : « with a +1/+1 counter on it » (Résurrection : Vorapede ; persistance : Glen Elendra Archmage). */
-  | { type: "returnEventCard"; tapped: boolean; owner: boolean; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[] }
+  | { type: "returnEventCard"; tapped: boolean; owner: boolean; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[]; /** Otherworldly Escort : « It's a Spirit Detective. » (types de créature remplacés, pour toujours). */ setCreatureTypes?: string[] }
   /** Ojer Pakpatiq : « Whenever you cast an instant spell from your hand, it gains rebound » : le sort de l'événement a le rebond (702.88). */
   | { type: "grantReboundEvent" }
   /**
@@ -1103,7 +1146,7 @@ type EffectBase =
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }
   /** Heroic Sacrifice : « Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead » (`target` : la créature choisie). */
-  | { type: "redirectDamageTo"; target: number }
+  | { type: "redirectDamageTo"; target: number; /** Gideon's Sacrifice : « you and permanents you control » (au lieu des créatures). */ permanents?: boolean }
   /** 614.9 : redirection jusqu'à la fin du tour (en-Kor, Kor Chant, Beacon of Destiny, Harm's Way…) : `damage-redirect.ts`, appliquée par `routeDamage`. */
   | { type: "redirectDamage"; spec: DamageRedirectSpec }
   /** Heroic Sacrifice : « put its counters on up to one target creature you control » (les marqueurs que portait la créature morte, dernière information connue). */
@@ -1207,6 +1250,8 @@ type EffectBase =
   | { type: "copySelf"; except?: CopyExcept }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
   | { type: "fight"; a: number; b: number }
+  /** Brash Taunter : « ~ fights another target creature » : la source (permanent de la capacité, ou le sort lui-même s'il est sur le champ) se bat. */
+  | { type: "fightSelf"; b: number }
   /**
    * Rabid Bite : « Target creature you control deals damage equal to its power to target creature you don't control. »
    * (pas de riposte, contrairement à `fight`). `trampleExcess` (Ram Through) : si `a` a le piétinement, le surplus va au contrôleur de `b`.
@@ -1270,6 +1315,10 @@ type EffectBase =
   /** `once` : « Do this only once each turn » (Cosmic Crucible : une seule copie par tour). */
   /** `perSpellCast` : Tempête (702.40), une copie par sort lancé avant celui-ci ce tour-ci. */
   | { type: "copySpell"; perCommanderCast?: boolean; perSpellCast?: boolean; /** Réplique (702.56a) : une copie par paiement du coût de réplique. */ perReplicate?: boolean; newTargets?: boolean; once?: boolean; /** Storm of Saruman : « copy it, except the copy isn't legendary » (707.9). */ except?: CopyExcept }
+  /** Feather : une copie du sort de l'événement pour chacune des X créatures choisies (X payé), chaque copie ciblant l'une d'elles. */
+  | { type: "copyEventSpellPerCreature" }
+  /** Sevinne's Reclamation : « If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. » (pendant sa résolution, 707.10). */
+  | { type: "copyThisSpell"; ifCastFromGraveyard?: boolean; optional?: boolean; newTargets?: boolean }
   /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
   | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
   /** Rampage N (702.23a) : +N/+N jusqu'à la fin du tour pour chaque créature qui la bloque au-delà de la première. */
@@ -1348,6 +1397,8 @@ export interface ChosenSource {
 }
 /** La source des blessures prévenues : certaines créatures (sauf un sous-type, adverses, filtre), la source elle-même ou la cible numéro `target`. */
 export interface PreventBy {
+  /** Comeuppance : « by sources you don't control ». */
+  notYours?: boolean;
   creatures?: { notType?: string; opponents?: boolean; filter?: PermanentFilter };
   /** 609.7 : « a [red] source of your choice », « an artifact source of your choice », « a creature of your choice » : choisie à la résolution parmi les objets qui ont ces propriétés. */
   chosen?: ChosenSource;

@@ -11,7 +11,7 @@
  * marqueurs de mot-clé et des champs d'état `animated`, `crewed`, `ptBoost`, `ptSwitches`.
  */
 import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
-import { GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
+import { CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
 import { countValue, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
@@ -193,7 +193,7 @@ const nestedCache = new Map<string, CardState>();
 type Eff = LayerEffect<CardState>;
 
 /** « is goaded » : le mot-clé devient « goaded by <contrôleur de la source> » (701.15). */
-const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === GOADED ? `${GOADED_BY}${src.controllerId}` : k));
+const sourceKeywords = (keywords: string[], src: CardInstance) => keywords.map((k) => (k === GOADED ? `${GOADED_BY}${src.controllerId}` : k === CANT_ATTACK_SOURCE_CONTROLLER ? `${CANT_ATTACK_PLAYER}${src.controllerId}` : k));
 const addKeywords = (keywords: string[]) => (o: CardState): CardState => {
   // « can't have or gain » (Archetypes) : un mot-clé interdit ne revient pas, quel que soit l'horodatage.
   const add = lower(keywords).filter((k) => !o.forbid?.includes(k));
@@ -492,7 +492,8 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
     else if (e.mod.kind === "loseKeywords") out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: loseKeywords(e.mod.keywords) });
     else if (e.mod.kind === "addSubtypes") {
       const add = e.mod.subtypes;
-      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+      const replace = !!e.mod.replaceCreatureTypes;
+      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...(replace ? o.subtypes.filter((t) => !isCreatureSubtype(t)) : o.subtypes), ...add])], ...(replace ? { changeling: false } : {}) }) });
     } else if (e.mod.kind === "setCardTypes") {
       const types = e.mod.types;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: [...types], subtypes: types.includes("Creature") ? o.subtypes : o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });

@@ -75,7 +75,7 @@ export function tokenGrant(text: string): { keywords: string[]; abilities: strin
 export function parseToken(text: string): TokenSpec | null {
   // « 1/1 white Soldier creature token », « 2/2 black Zombie creature tokens with deathtouch »,
   // « legendary 4/4 white Angel creature token », « 2/2 black Wizard Soldier creature token named Cadet ».
-  const m = /^(legendary )?(\d+|x)\/(\d+|x) (.+?) ((?:artifact |enchantment )*)creature tokens?(?: named ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*))?(?: with (.+))?$/i.exec(text);
+  const m = /^(legendary )?(\d+|x)\/(\d+|x) (.+?) ((?:artifact |enchantment )*)creature tokens?(?: named ([A-Z][\w'-]*(?: (?:(?:of|the|and) )*[A-Z][\w'-]*)*))?(?: with (.+))?$/i.exec(text);
   if (!m) return null;
   const words = m[4]!.split(/ and |\s+/).filter(Boolean);
   const colors: string[] = [];

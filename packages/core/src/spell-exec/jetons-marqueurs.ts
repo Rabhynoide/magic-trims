@@ -3,7 +3,7 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -12,6 +12,44 @@ import type { EffectContext } from "./context.js";
 export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching } = c;
   switch (effect.type) {
+    case "eachPutCounter": {
+      const index = effects.indexOf(effect);
+      const eventPlayer = ability?.eventPlayerId ? g.players[ability.eventPlayerId] : undefined;
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
+        const chosen = (source.choices?.[eachCounterKey(index, seat)] ?? []).map((id) => g.cards[id]).filter((x): x is CardInstance => !!x && x.zone === "battlefield" && x.controllerId === p.id && isCreature(g, x));
+        for (const x of chosen) {
+          if (addCounters(g, x, effect.kind, effect.count) > 0) {
+            (state.counteredThisWay ??= []).push({ id: x.instanceId, kind: effect.kind, by: p.id });
+            log(g, null, `${p.name} met ${plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} sur ${cardName(g, x)}.`);
+          }
+        }
+        if (chosen.length === 0 && effect.optional) log(g, null, `${p.name} ne met pas de marqueur.`);
+        if (effect.sacrificeRest) {
+          const keep = new Set(chosen.map((x) => x.instanceId));
+          const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((x) => isCreature(g, x) && !keep.has(x.instanceId));
+          for (const x of doomed) sacrificePermanent(g, x);
+          if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((x) => cardName(g, x)).join(", ")}.`);
+        }
+      }
+      return true;
+    }
+    case "banAttackThisWay": {
+      // « If a player does » : chaque joueur qui a mis des marqueurs ; jusqu'au prochain tour du contrôleur (levé à son étape de dégagement).
+      const players = [...new Set((state.counteredThisWay ?? []).map((r) => r.by).filter((p): p is string => !!p))];
+      for (const pid of players) {
+        (g.attackBans ??= []).push({ attacker: pid, protectedId: caster.id, source: sourceName });
+        log(g, null, `${sourceName} : les créatures de ${g.players[pid]!.name} ne peuvent pas attaquer ${caster.name} ni ses planeswalkers jusqu'à son prochain tour.`);
+      }
+      return true;
+    }
+    case "cantAttackYouWhileCounter": {
+      const list = (state.counteredThisWay ?? []).filter((r) => r.kind === effect.kind).map((r) => g.cards[r.id]).filter((x): x is CardInstance => !!x && x.zone === "battlefield");
+      for (const x of list) {
+        x.bondedTo = [...(x.bondedTo ?? []), { player: caster.id, counter: effect.kind, ...(effect.goaded ? { goaded: true, by: caster.id } : {}), ...(effect.cantBlockYours ? { cantBlockYours: true } : {}) }];
+        log(g, null, `${cardName(g, x)} ne peut pas attaquer ${caster.name} tant qu'elle a un marqueur ${counterLabel(effect.kind)}.`);
+      }
+      return true;
+    }
     case "emblem": {
       const dataId = `emblem-${sourceName}-${effect.text.length}`;
       g.cardData[dataId] ??= {
@@ -327,6 +365,11 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (!who || who.zone !== "battlefield" || !isCreature(g, who)) break;
       who.suspected = true;
       log(g, null, `${cardName(g, who)} est suspecté(e) : menace, et ne peut pas bloquer.`);
+      const holder = source.ability ? g.cards[source.ability.sourceId] : undefined;
+      if (effect.goadWhileSource && holder?.zone === "battlefield") {
+        (who.goadedWhileSource ??= []).push({ by: caster.id, source: holder.instanceId });
+        log(g, null, `${cardName(g, who)} est aussi provoqué(e) par ${caster.name} tant que ${cardName(g, holder)} reste sur le champ de bataille.`);
+      }
       break;
     }
     case "ascend":

@@ -259,7 +259,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   }
 
   // Un groupe : « All creatures get -X/-X until end of turn, where X is … », « Creatures you control get +1/+0 until end of turn for each … ».
-  if (/\b(?:target|it|its|they|them|that|those|this|each of|up to|he|she)\b/i.test(subj)) return null;
+  if (/\b(?:target|it|its|they|them|that|those|this|each of|up to|he|she)\b/i.test(subj.replace(/ that's attacking one of your opponents$/i, ""))) return null;
   const others = /^(?:(?:all|each) )?other /i.test(subj);
   const filter = parsePermanentFilter(subj.replace(/^(?:all|each) /i, "").replace(/^other /i, ""));
   if (!filter?.types.includes("creature")) return null;

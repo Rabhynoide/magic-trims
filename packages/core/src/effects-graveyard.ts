@@ -26,6 +26,8 @@ export function parseReturnTail(tail: string): Tail | null {
     if ((m = /^tapped and attacking\b\s*/i.exec(rest))) (out.tapped = true), (out.attacking = true);
     else if ((m = /^tapped\b\s*/i.exec(rest))) out.tapped = true;
     else if ((m = /^under your control\b\s*/i.exec(rest))) out.yourControl = true;
+    // Immortal Obligation : « under their control » (le propriétaire, comme sans précision : 110.2).
+    else if ((m = /^under (?:their|its owner's) control\b\s*/i.exec(rest))) {}
     else if ((m = /^with a finality counter on it\b\s*/i.exec(rest))) out.finality = true;
     else if ((m = /^with (a|an|one|two|three|four|five|six) (?:additional )?(\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|them|him|her)\b\s*/i.exec(rest))) {
       const n = m[1]!.toLowerCase();
@@ -37,7 +39,7 @@ export function parseReturnTail(tail: string): Tail | null {
   return out;
 }
 
-const TAIL = "((?: (?:tapped and attacking|tapped|under your control|with (?:a|an|one|two|three|four|five|six) (?:additional )?(?:\\+1/\\+1|-1/-1|[a-z]+) counters? on (?:it|them|him|her)|with a finality counter on it))*)";
+const TAIL = "((?: (?:tapped and attacking|tapped|under your control|under their control|under its owner's control|with (?:a|an|one|two|three|four|five|six) (?:additional )?(?:\\+1/\\+1|-1/-1|[a-z]+) counters? on (?:it|them|him|her)|with a finality counter on it))*)";
 
 /**
  * Cartes de cimetière visées en nombre libre et envoyées au même endroit : Decompose « Exile up to three target cards from a single graveyard »,

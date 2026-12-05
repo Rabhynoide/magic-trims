@@ -3,7 +3,7 @@
  * Fonctions pures, sans modification de la partie.
  */
 import { characteristics, computePT, textBoxOf } from "./layers.js";
-import { CAN_ATTACK_DESPITE_DEFENDER } from "./text.js";
+import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_PLAYER } from "./text.js";
 import { CANT_BE_BLOCKED, type BlockerMatch, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
 import { CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
@@ -374,9 +374,18 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
     if (has === s.unless) continue;
     return s.unless ? `${defender.name} doit contrôler un tel permanent.` : `${defender.name} contrôle un permanent qui l'en empêche.`;
   }
+  // Vow of Duty : « Enchanted creature … can't attack you or planeswalkers you control ».
+  if (grantedTo(g, card).keywords.some((k) => k.startsWith(CANT_ATTACK_PLAYER) && k.slice(CANT_ATTACK_PLAYER.length) === defenderId.toLowerCase())) return `Cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers.`;
+  // Orzhov Advokist : « creatures that player controls can't attack you or planeswalkers you control until your next turn ».
+  const ban = g.attackBans?.find((b) => b.attacker === card.controllerId && b.protectedId === defenderId);
+  if (ban) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses planeswalkers jusqu'à son prochain tour.`;
+  // Promise of Loyalty, Immortal Obligation : tant que la créature a le marqueur.
+  const bond = card.bondedTo?.find((b) => b.player === defenderId && (card.counters[b.counter] ?? 0) > 0);
+  if (bond) return `Cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers tant qu'elle a un marqueur ${bond.counter}.`;
   for (const id of defender.zones.battlefield) {
     const source = g.cards[id]!;
     for (const s of staticsOf(g, source)) {
+      if (s.kind === "cantAttackYouNamed" && g.cardData[card.cardId]?.name === s.name && !card.faceDown) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures nommées ${s.name} ne peuvent pas attaquer ${defender.name}.`;
       if (s.kind !== "cantAttackYou" || power > s.maxPower) continue;
       if (s.monarch && monarchOf(g) !== defenderId) continue;
       const data = g.cardData[source.cardId];
@@ -418,6 +427,8 @@ export function blockRestriction(g: GameState, blocker: CardInstance, attacker: 
   const aName = g.cardData[attacker.cardId]?.name ?? "l'attaquant";
   const no = (why: string) => `${name} ne peut pas bloquer ${aName}${why ? `, ${why}` : ""}.`;
   if (unblockableBy(g, attacker, blocker)) return `${aName} ne peut pas être bloqué(e) par ${name}.`;
+  // Immortal Obligation : « can't block creatures you control » tant qu'elle a le marqueur de devoir.
+  if (blocker.bondedTo?.some((b) => b.cantBlockYours && b.player === attacker.controllerId && (blocker.counters[b.counter] ?? 0) > 0)) return no("tant qu'elle a son marqueur");
   // Spin Engine : « Target creature can't block this creature this turn ».
   if (grantedTo(g, blocker).keywords.includes(`${CANT_BLOCK_PREFIX}${attacker.instanceId.toLowerCase()}`)) return no("car un effet l'en empêche ce tour");
   // Mogg Toady : « ~ can't block unless you control more creatures than attacking player ».

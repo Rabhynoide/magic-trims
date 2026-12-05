@@ -1,7 +1,7 @@
-import { creatureStats, hasKeyword, isCreature } from "../combat.js";
+import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
-import { lifeSharers } from "../modes.js";
-import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { areTeammates, lifeSharers } from "../modes.js";
+import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { sharesCreatureType } from "../statics.js";
 import type { EffectContext } from "./context.js";
@@ -57,6 +57,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const by = effect.by;
         if (!by) return;
         if (by.creatures) p.byCreatures = { ...(by.creatures.notType ? { notType: by.creatures.notType } : {}), ...(by.creatures.opponents ? { opponentsOf: caster.id } : {}), ...(by.creatures.filter ? { filter: by.creatures.filter } : {}) };
+        if (by.notYours) p.notControlledBy = caster.id;
         if (by.self) p.byCardIds = [selfId];
         const t = dest(by.target);
         if (t?.kind === "card") p.byCardIds = [...(p.byCardIds ?? []), t.id];
@@ -320,15 +321,51 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "vote": {
-      const votes: Record<string, number> = Object.fromEntries(effect.options.map((o) => [o, 0]));
-      for (const [seat, p] of votersFrom(g, caster.id).entries()) {
-        const choice = source.choices?.[voteKey(state.current, seat)]?.[0]?.slice(WORD_OPTION.length);
+      // Vote pour un joueur : le décompte est tenu par identifiant de joueur (le nom n'est que l'option affichée).
+      const idOf = (name: string) => (effect.forPlayer ? g.turnOrder.find((id) => g.players[id]!.name === name) : name);
+      const votes: Record<string, number> = effect.forPlayer ? Object.fromEntries(g.turnOrder.map((id) => [id, 0])) : Object.fromEntries(effect.options.map((o) => [o, 0]));
+      const voteBy: Record<string, string[]> = {};
+      if (effect.secret) log(g, null, effect.voters === "opponents" ? "Les choix secrets sont révélés." : "Les votes secrets sont révélés.");
+      for (const [seat, p] of voteParticipants(g, caster.id, effect).entries()) {
+        const said = source.choices?.[voteKey(state.current, seat)]?.[0]?.slice(WORD_OPTION.length);
+        const choice = said === undefined ? undefined : idOf(said);
         if (!choice || !(choice in votes)) continue;
         votes[choice]!++;
-        log(g, null, `${p.name} vote pour « ${choice} ».`);
+        (voteBy[p.id] ??= []).push(choice);
+        log(g, null, effect.voters === "opponents" ? `${p.name} a choisi « ${said} ».` : `${p.name} vote pour ${effect.forPlayer ? said : `« ${said} »`}.`);
       }
       state.votes = votes;
-      log(g, null, `Résultat du vote : ${Object.entries(votes).map(([o, n]) => `${o} ${n}`).join(", ")}.`);
+      state.voteBy = voteBy;
+      if (!effect.voters) log(g, null, `Résultat du vote : ${Object.entries(votes).map(([o, n]) => `${effect.forPlayer ? g.players[o]!.name : o} ${n}`).join(", ")}.`);
+      break;
+    }
+    case "chooseSecretOpponent": {
+      const holder = ability ? g.cards[ability.sourceId] : self;
+      const picked = source.choices?.[voteKey(state.current, 0)]?.[0]?.slice("joueur:".length);
+      if (holder?.zone === "battlefield" && picked && g.players[picked]) {
+        holder.secretPlayer = picked;
+        delete holder.secretRevealed;
+        log(g, null, `${caster.name} choisit un adversaire en secret pour ${cardName(g, holder)}.`);
+      }
+      break;
+    }
+    case "voteDamage": {
+      const opponents = g.turnOrder.filter((id) => id !== caster.id && !g.players[id]!.hasConceded && !areTeammates(g, id, caster.id));
+      if (effect.perVote) {
+        for (const id of opponents) {
+          const n = (state.votes?.[id] ?? 0) * effect.perVote.amount;
+          if (n <= 0) continue;
+          state.dealt += dealDamage(g, sourceName, { kind: "player", id }, n, damageFrom);
+          if (effect.perVote.creatures) for (const cid of [...g.players[id]!.zones.battlefield]) if (g.cards[cid] && isCreature(g, g.cards[cid]!)) state.dealt += dealDamage(g, sourceName, { kind: "card", id: cid }, n, damageFrom);
+        }
+      }
+      const chose = (id: string) => state.voteBy?.[id]?.[0];
+      const unanimous = opponents.length > 0 ? Object.entries(effect.unanimous ?? {}).find(([option]) => opponents.every((id) => chose(id) === option)) : undefined;
+      if (unanimous) {
+        for (const id of opponents) state.dealt += dealDamage(g, sourceName, { kind: "player", id }, unanimous[1], damageFrom);
+      } else if (effect.otherwise) {
+        for (const id of opponents) if (chose(id) === effect.otherwise.option) state.dealt += dealDamage(g, sourceName, { kind: "player", id }, effect.otherwise.amount, damageFrom);
+      }
       break;
     }
     case "transformSelf": {
@@ -436,8 +473,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (mv > 0) changeLife(g, caster.id, -mv);
       break;
     }
-    case "fight": {
-      const a = legal[effect.a] ? card(effect.a) : undefined;
+    case "fight":
+    case "fightSelf": {
+      const a = effect.type === "fightSelf" ? self : legal[effect.a] ? card(effect.a) : undefined;
       const b = legal[effect.b] ? card(effect.b) : undefined;
       if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
       const pa = Math.max(0, creatureStats(g, a).power);
@@ -498,11 +536,22 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "reflectPrevented": {
+      // Comeuppance : `eventCardId` = l'objet source des blessures prévenues, `eventPlayerId` = son contrôleur.
+      const obj = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const n = eventAmount;
+      if (n <= 0) break;
+      if (obj && obj.zone === "battlefield" && isCreature(g, obj)) {
+        if (effect.toCreature) state.dealt += dealDamage(g, sourceName, { kind: "card", id: obj.instanceId }, n, damageFrom);
+      } else if (effect.toController && eventPlayer && !eventPlayer.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, n, damageFrom);
+      break;
+    }
     case "damageEventController": {
       // Dingus Staff : la créature de l'événement est peut-être déjà au cimetière ; son contrôleur est alors celui d'avant (603.10a).
       const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       const victimId = e && e.zone === "battlefield" ? e.controllerId : (ability?.eventControllerId ?? e?.controllerId);
-      if (victimId && !g.players[victimId]?.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: victimId }, amountOf(effect.amount), damageFrom);
+      const from = effect.fromEvent && e && e.zone === "battlefield" ? { ...damageFrom, controllerId: e.controllerId, spell: false, sourceId: e.instanceId, colors: colorsOf(g, e) } : damageFrom;
+      if (victimId && !g.players[victimId]?.hasConceded) state.dealt += dealDamage(g, effect.fromEvent && e ? cardName(g, e) : sourceName, { kind: "player", id: victimId }, amountOf(effect.amount), from);
       break;
     }
     case "damageSelf": {

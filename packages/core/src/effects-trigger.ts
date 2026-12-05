@@ -86,6 +86,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }) } }];
   }
   if (/^flip a coin$/i.test(s)) return [{ type: "flipCoin" }];
+  if (/^secretly choose an opponent$/i.test(s)) return [{ type: "chooseSecretOpponent" }];
   // Vote (701.38) : « starting with you, each player votes for grace or condemnation » (options en mots, pas des objets).
   if ((m = /^starting with you, each player votes for (.+)$/i.exec(s))) {
     const options = m[1]!.split(/, or |, | or /i).map((o) => o.trim().toLowerCase());
@@ -391,6 +392,18 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const filter = parsePermanentFilter(m[3] ? `creatures ${m[3].trim()}` : "creatures");
     if (filter) return [{ type: "goad", targets: [], each: filter }];
   }
+  // Spectacular Showdown : « goad each creature that had a double strike counter put on it this way » ; Agitator Ant : « that had counters put on it ».
+  if ((m = /^(?:then )?goad each creature that had (?:an? ([a-z+/0-9 -]+?) counter|counters) put on it this way$/i.exec(s))) return [{ type: "goad", targets: [], thisWayCounter: m[1]?.toLowerCase() ?? "*" }];
+  // Take the Bait : « Untap all attacking creatures and goad them ».
+  if ((m = /^untap all (.+) and goad them$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter && filter.types.length === 1 && filter.types[0] === "creature") return [{ type: "untapAll", filter }, { type: "goad", targets: [], each: filter }];
+  }
+  // Nelly Borca : « Then goad all suspected creatures » ; tout filtre de créatures lu par `parsePermanentFilter`.
+  if ((m = /^(?:then )?goad (?:each|all) (.+)$/i.exec(s)) && !/\bthis way\b|\bchosen\b/i.test(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter && filter.types.length === 1 && filter.types[0] === "creature") return [{ type: "goad", targets: [], each: filter }];
+  }
   if (/^that creature's controller sacrifices it at end of combat$/i.test(s)) return [{ type: "sacrificeEventAtEndOfCombat" }];
   // Radiation : « each opponent gets two rad counters », « you get a rad counter ».
   if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} rad counters?$`, "i").exec(s))) {
@@ -515,6 +528,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Reality Shift : manifester le dessus de sa bibliothèque.
   if ((m = /^(?:then )?manifest dread( twice)?$/i.exec(s))) return m[1] ? [{ type: "manifestDread" }, { type: "manifestDread" }] : [{ type: "manifestDread" }];
   if (/^manifest the top card of your library$/i.test(s)) return [{ type: "manifest", who: "you" }];
+  if (/^cloak the top card of your library$/i.test(s)) return [{ type: "manifest", who: "you", cloak: true }];
   if ((m = /^(its controller|you) manifests? the top card of (?:their|your) library$/i.exec(s))) {
     if (/^its controller$/i.test(m[1]!)) return lastTarget() >= 0 ? [{ type: "manifest", who: { controllerOf: lastTarget() } }] : null;
     return [{ type: "manifest", who: "you" }];
@@ -648,6 +662,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^(target opponent|target player) becomes the monarch$/i.exec(s))) return [{ type: "monarch", who: { target: target(playerTarget(m[1]!)) } }];
   if (/^untap ~$/i.test(s)) return [{ type: "untapSelf" }];
   if (/^untap (?:enchanted|equipped) (?:creature|permanent)$/i.test(s)) return [{ type: "untapAttached" }];
+  if ((m = /^remove target (.+) from combat$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const f = parsePermanentFilter(m[1]!)!;
+    return [{ type: "removeFromCombat", target: target({ label: permanentLabel(f), permanent: f }) }];
+  }
+  if ((m = /^(exile|destroy) (?:enchanted|equipped) (?:creature|permanent|artifact|land)$/i.exec(s))) return [{ type: "removeAttached", action: m[1]!.toLowerCase() as "exile" | "destroy" }];
   if ((m = /^equipped creature gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) return [{ type: "pumpAttached", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10) }];
   if ((m = /^(target opponent|target player) creates a token that's a copy of (?:it|~)$/i.exec(s))) {
     return [{ type: "copyToken", player: target(playerTarget(m[1]!)) }];

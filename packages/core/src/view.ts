@@ -142,6 +142,11 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       if (view.choices && card.controllerId !== viewerId) {
         for (const k of Object.keys(view.choices)) if (Number(k) <= -55000 && Number(k) > -56000 && -Number(k) % 10 === 0) delete view.choices[Number(k)];
       }
+      // Stalking Leonin : l'adversaire choisi en secret ; conseil secret : les votes exprimés avant la révélation.
+      if (card.controllerId !== viewerId && !card.secretRevealed) delete view.secretPlayer;
+      if (view.choices && card.secretVotes) {
+        for (const k of Object.keys(view.choices)) if (Number(k) <= -25000 && Number(k) > -26000) delete view.choices[Number(k)];
+      }
       if (card.zone === "battlefield" && !card.faceDown) {
         const st = characteristics(g, card);
         const printedLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
@@ -151,6 +156,11 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
         }
       }
       const effects = cardEffects(g, card);
+      // Stalking Leonin : son contrôleur voit l'adversaire choisi en secret ; tout le monde le voit une fois révélé.
+      if (card.zone === "battlefield" && card.secretPlayer && (card.controllerId === viewerId || card.secretRevealed)) {
+        const who = g.players[card.secretPlayer]?.name ?? "?";
+        effects.push({ temporary: false, kind: "other", badge: who, label: card.secretRevealed ? `Joueur choisi (révélé) : ${who}` : `Joueur choisi en secret : ${who}`, duration: "tant que ce permanent reste sur le champ de bataille" });
+      }
       if (effects.length > 0) view.effects = effects;
       // L'interface ne propose comme attaquants que les créatures qui le peuvent (information publique : mal d'invocation, défenseur…).
       if (g.turn.step === "declareAttackers" && card.zone === "battlefield" && isCreature(g, card) && (card.controllerId === g.turn.activePlayerId || areTeammates(g, card.controllerId, g.turn.activePlayerId))) {
@@ -171,7 +181,8 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
     if (card.damage) hidden.damage = card.damage;
     if (card.faceDown && card.zone === "battlefield") {
       hidden.faceDownStats = creatureStats(g, card);
-      if (morphInfo(g.cardData[card.cardId], card.faceIndex)?.disguise) hidden.disguise = true;
+      // Déguisement et dissimulation (701.58) : la face cachée a la défense talismanique {2}.
+      if (card.manifested === "cloak" || morphInfo(g.cardData[card.cardId], card.faceIndex)?.disguise) hidden.disguise = true;
     }
     if (card.attachedTo) hidden.attachedTo = card.attachedTo;
     return hidden;

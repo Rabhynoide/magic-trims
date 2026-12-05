@@ -9,6 +9,8 @@ import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zo
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
   dealt: number;
+  /** Spectacular Showdown, Agitator Ant : les permanents qui ont reçu des marqueurs pendant cette résolution (« that had counters put on it this way »), par genre. */
+  counteredThisWay?: { id: CardInstanceId; kind: string; by?: PlayerId }[];
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
   flipWon?: boolean;
   /** Dé (706) : le dernier résultat. */
@@ -17,6 +19,8 @@ export interface EffectState {
   clashWon?: boolean;
   /** Vote : le nombre de votes de chaque option. */
   votes?: Record<string, number>;
+  /** Ce que chaque joueur a voté ou choisi (id du joueur → options). */
+  voteBy?: Record<string, string[]>;
   /** Ensnared by the Mara : les cartes trouvées par « exile cards … until » pendant cette résolution (une par joueur concerné). */
   revealHits?: CardInstanceId[];
   // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
@@ -107,7 +111,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       devotion: a === "devotion" || a === "-devotion" ? devotion() : 0,
       count: (filter, all) => (all ? allMatching(filter) : controlledMatching(filter)).length,
       quantity: (q) => {
-        if ("votes" in q) return state.votes?.[q.votes] ?? 0;
+        if ("votes" in q) return state.votes?.[q.votes === "@you" ? caster.id : q.votes] ?? 0;
         if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
         if ("kicks" in q) return self?.kickCount ?? (self?.kicked ? 1 : 0);
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
