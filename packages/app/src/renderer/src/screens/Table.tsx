@@ -10,6 +10,7 @@ import {
   tableEventFromLog,
   type TableEvent,
   abilitiesOf,
+  mayExert,
   isLegalTarget,
   modesMax,
   parseSpellEffects,
@@ -217,6 +218,8 @@ function useCombatUi(view: GameView, isActive: boolean): CombatUi {
 function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatUi }) {
   const { view, combat: ui } = props;
   const combat = view.combat;
+  // Épuiser (701.43) : les attaquants prévus que le joueur choisit d'épuiser (« You may exert this creature as it attacks »).
+  const [exerted, setExerted] = useState<Record<string, boolean>>({});
   const name = (id: string) => {
     const card = findCard(view, id);
     return card ? cardName(view, card) : "?";
@@ -264,6 +267,17 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
             ? `Clique sur tes créatures pour qu'elles attaquent ${ui.target ? (ui.target.startsWith("perm:") ? attackableCards(view).find((w) => w.key === ui.target)?.name : view.players[ui.target]!.name) : "la cible choisie"}. Change de cible (joueur, planeswalker, bataille) pour envoyer les suivantes ailleurs.`
             : "Clique sur tes créatures pour les faire attaquer."}
         </span>
+        {planned
+          .filter(([cardId]) => {
+            const card = findCard(view, cardId);
+            return !!card && !card.hidden && !card.faceDown && mayExert(view.cardData[card.cardId], card.faceIndex);
+          })
+          .map(([cardId]) => (
+            <label key={`exert-${cardId}`} className="attack-exert">
+              <input type="checkbox" checked={!!exerted[cardId]} onChange={(e) => setExerted((x) => ({ ...x, [cardId]: e.target.checked }))} />
+              Épuiser {name(cardId)}
+            </label>
+          ))}
         <button
           className="primary"
           disabled={planned.length === 0}
@@ -271,9 +285,10 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
             void act({
               type: "declareAttackers",
               attackers: planned.map(([cardId, key]) => {
-                if (!key.startsWith("perm:")) return { cardId, defender: key };
+                const exert = exerted[cardId] ? { exert: true } : {};
+                if (!key.startsWith("perm:")) return { cardId, defender: key, ...exert };
                 const w = attackableCards(view).find((x) => x.key === key)!;
-                return { cardId, defender: w.defender, permanent: w.permanent };
+                return { cardId, defender: w.defender, permanent: w.permanent, ...exert };
               }),
             })
           }

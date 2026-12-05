@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -417,10 +417,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (g.combat.attackersDeclared) throw new ActionError("Les attaquants sont déjà déclarés.");
     assertStackEmpty(g);
     const seen = new Set<CardInstanceId>();
-    for (const { cardId, defender, permanent } of attackers) {
+    for (const { cardId, defender, permanent, exert } of attackers) {
       const card = getCard(g, cardId);
       const name = cardName(g, card);
       if (seen.has(cardId)) throw new ActionError(`${name} est déclaré deux fois.`);
+      if (exert && !mayExert(g.cardData[card.cardId], card.faceIndex)) throw new ActionError(`${name} ne peut pas être épuisé en attaquant.`);
       seen.add(cardId);
       if (card.zone !== "battlefield" || !isActivePlayer(g, card.controllerId)) {
         throw new ActionError(`${name} n'est pas une de tes créatures sur le champ de bataille.`);
@@ -494,13 +495,20 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     combat.attackersDeclared = true;
     combat.attackTargets ??= {};
     if (attackers.length > 0) g.players[g.turn.activePlayerId]!.attackedTurn = g.turn.number;
-    for (const { cardId, defender, permanent } of attackers) {
+    for (const { cardId, defender, permanent, exert } of attackers) {
       combat.attackers[cardId] = defender;
       if (permanent) combat.attackTargets[cardId] = permanent;
       const card = g.cards[cardId]!;
       card.attackedTurn = g.turn.number;
       if (!hasKeyword(g, card, "Vigilance")) tapCard(g, card);
       emit(g, { type: "attacks", cardId });
+      // Épuiser (701.43a, 508.1g) : coût facultatif d'attaque ; la créature ne se dégage pas lors de la prochaine étape de dégagement
+      // de son contrôleur (701.43b : épuisée plusieurs fois, l'effet prend fin à la même étape).
+      if (exert) {
+        card.skipUntap = { player: card.controllerId, steps: card.skipUntap?.player === card.controllerId ? card.skipUntap.steps : 1 };
+        log(g, actor.id, `${actor.name} épuise ${cardName(g, card)} : elle ne se dégagera pas lors de sa prochaine étape de dégagement.`);
+        emit(g, { type: "exerted", cardId, playerId: actor.id });
+      }
     }
     if (attackers.length === 0) {
       log(g, actor.id, `${actor.name} n'attaque pas.`);
@@ -806,7 +814,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -1048,8 +1056,38 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (!Number.isInteger(kicks) || kicks < 0 || kicks > 100) throw new ActionError("Nombre de kicker invalide.");
     if (kicks > 1 && !kickInfo?.multi && !kickOptions) throw new ActionError("Ce kicker ne se paie qu'une seule fois (seul le multikicker se paie plusieurs fois).");
     const kickSacrifice = kickInfo?.sacrifice ? parsePermanentFilter(kickInfo.sacrifice) : null;
-    const kickTap = kickInfo?.tap ? parsePermanentFilter(kickInfo.tap) : null;
-    if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
+    const kickTap = kickInfo?.tap && !kickInfo.replicate ? parsePermanentFilter(kickInfo.tap) : null;
+    if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickInfo.replicate && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
+    // Exterminate! (« Replicate—Tap an untapped Dalek you control ») : un permanent dégagé différent engagé par paiement.
+    const replicateTapped: CardInstance[] = [];
+    if (kickInfo?.replicate && kickInfo.tap) {
+      const filter = parsePermanentFilter(kickInfo.tap);
+      const ids = replicateTap ?? [];
+      if (!filter) throw new ActionError("Cette réplique n'est pas lue par le moteur.");
+      if (ids.length !== kicks || new Set(ids).size !== ids.length) throw new ActionError(`Réplique : engage ${kicks} ${permanentLabel(filter)} dégagé(s) différent(s), un par paiement.`);
+      for (const id of ids) {
+        const c = getCard(g, id);
+        if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.tapped || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Réplique : il faut engager un(e) ${permanentLabel(filter)} dégagé(e).`);
+        replicateTapped.push(c);
+      }
+    }
+    // Ashad, Rassilon : mots-clés donnés au sort par un permanent (victime, conspiration).
+    const earlierSpells = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
+    const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells);
+    // Conspiration (702.78a) : engager deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
+    const conspired: CardInstance[] = [];
+    if (conspire?.length) {
+      if (!/^Conspire\b/m.test(faceData?.oracleText ?? data.oracleText) && !spellGrants.includes("Conspire")) throw new ActionError("Ce sort n'a pas la conspiration.");
+      const spellColors = faceData ? colorsOfCost(faceData.manaCost) : data.colors;
+      if (conspire.length !== 2 || new Set(conspire).size !== 2) throw new ActionError("Conspiration : engage deux créatures différentes.");
+      for (const id of conspire) {
+        const c = getCard(g, id);
+        if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.tapped || !isCreature(g, c) || !colorsOf(g, c).some((col) => spellColors.includes(col))) {
+          throw new ActionError("Conspiration : il faut engager deux créatures dégagées que tu contrôles qui partagent une couleur avec le sort.");
+        }
+        conspired.push(c);
+      }
+    }
     // Permanent : coût supplémentaire imprimé (« As an additional cost to cast this spell, sacrifice a creature »).
     const printedCost = printedAdditionalCost(faceData?.oracleText ?? data.oracleText);
     // Émergence (702.119a) : sacrifier une créature ; le coût baisse de sa valeur de mana.
@@ -1112,7 +1150,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Victime (casualty N, 702.153a) : sacrifier une créature de force N ou plus, en coût supplémentaire facultatif.
     let casualtyVictim: CardInstance | undefined;
     if (casualty) {
-      const n = casualtyPower(data, faceIndex);
+      const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
+      const n = casualtyPower(data, faceIndex) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
       if (n === null) throw new ActionError("Cette carte n'a pas la victime (casualty).");
       casualtyVictim = getCard(g, casualty);
       if (casualtyVictim.zone !== "battlefield" || casualtyVictim.controllerId !== actor.id || !isCreature(g, casualtyVictim) || creatureStats(g, casualtyVictim).power < n) {
@@ -1290,6 +1329,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);
     }
+    for (const c of replicateTapped) {
+      tapCard(g, c);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (réplique de ${name}).`);
+    }
+    for (const c of conspired) {
+      tapCard(g, c);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (conspiration de ${name}).`);
+    }
     if (casualtyVictim) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, casualtyVictim)} (victime).`);
       sacrificePermanent(g, casualtyVictim);
@@ -1345,6 +1392,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };
     consumeFlashGrant(g, actor.id, spellInfo);
     if (offTiming && selfFlash?.sacrifice) cast.sacrificeAtCleanup = true;
+    if (spellGrants.length > 0) cast.spellGrants = spellGrants;
+    else delete cast.spellGrants;
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine, spell: record });
     cast.faceIndex = faceIndex;
     if (alternative) cast.alternative = true;
@@ -1419,6 +1468,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} lance ${cardName(g, cast)}${aimed}${details ? ` (${details})` : ""} en payant ${paid}.`);
     // Victime (702.153a) et réplique (702.56a) : les coûts payés ; leurs capacités déclenchées « When you cast this spell » font les copies.
     if (casualtyVictim) cast.casualtyPaid = true;
+    if (conspired.length > 0) cast.conspirePaid = true;
     if (kicks > 0 && kickerInfo(data, faceIndex)?.replicate) cast.replicatePaid = kicks;
   },
 
@@ -3307,7 +3357,7 @@ function flushTriggers(g: GameState): boolean {
     // « When you cast this spell » : le sort lui-même, sur la pile.
     if (event.type === "cast") {
       const spell = g.cards[event.cardId];
-      if (spell?.zone === "stack" && !spell.faceDown) sources.push({ card: spell, dataId: spell.cardId, faceIndex: spell.faceIndex, spell: true });
+      if (spell?.zone === "stack" && !spell.faceDown) sources.push({ card: spell, dataId: spell.cardId, faceIndex: spell.faceIndex, spell: true, ...(spell.spellGrants ? { granted: spell.spellGrants } : {}) });
     }
     // Les auras attachées au permanent parti regardent en arrière aussi (Kaya's Ghostform).
     if (event.type === "leaves") {

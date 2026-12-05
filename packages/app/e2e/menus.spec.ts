@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
-import { badges, cadeau, citadelle, eveil, fusion, nomEtType, resterEngage, sansPayer } from "./scenarios.js";
+import { badges, cadeau, citadelle, conspiration, epuiser, eveil, fusion, nomEtType, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -65,4 +65,26 @@ test("bandeau du choix du nom et du type (Psychic Paper)", async () => {
   await expect(bandeau).toBeVisible();
   await expect(bandeau.getByRole("button", { name: "Choisir le nom et le type" })).toBeVisible();
   await appli.page.screenshot({ path: "e2e-captures/bandeau-nom-type.png" });
+});
+
+test("case « Épuiser » en déclarant les attaquants (Clockwork Droid)", async () => {
+  appli = await lancer(epuiser());
+  await appli.page.locator(`[data-instance-id="${appli.ids.droid}"]`).first().click();
+  await expect(appli.page.getByLabel("Épuiser Clockwork Droid")).toBeVisible();
+  await appli.page.screenshot({ path: "e2e-captures/case-epuiser.png" });
+});
+
+test("menu « avec conspiration » donnée par Rassilon (sort exilé)", async () => {
+  appli = await lancer(conspiration());
+  // La carte exilée se voit en ouvrant la pile « Exil » de son joueur.
+  await appli.page.getByTitle("Exil : clic pour voir").filter({ hasText: "Exil 1" }).click();
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.some((e) => /avec conspiration/.test(e))).toBe(true);
+  await appli.page.screenshot({ path: "e2e-captures/menu-conspiration.png" });
+});
+
+test("menu « avec réplique » en engageant un Dalek (Exterminate!)", async () => {
+  appli = await lancer(repliqueEngager());
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.some((e) => /Lancer Exterminate! avec réplique \(engager un Dalek/.test(e))).toBe(true);
 });

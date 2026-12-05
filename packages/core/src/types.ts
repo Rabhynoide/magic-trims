@@ -364,6 +364,10 @@ export interface CardInstance {
   /** Saga avec lecture anticipée : le chapitre de départ choisi en la lançant. */
   chapter?: number;
   /** Victime (702.153a) : le coût de victime a été payé (sa capacité déclenchée copie le sort). */
+  /** Conspiration payée (702.78a) : deux créatures de sa couleur engagées en le lançant. */
+  conspirePaid?: boolean;
+  /** Mots-clés donnés au sort par un permanent en le lançant (Ashad : « Casualty 2 », Rassilon : « Conspire ») : ses capacités déclenchées en plus. */
+  spellGrants?: string[];
   casualtyPaid?: boolean;
   /** Réplique (702.56a) : le nombre de fois où le coût de réplique a été payé. */
   replicatePaid?: number;

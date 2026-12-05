@@ -34,6 +34,7 @@ import {
   keywordAltCost,
   mutateTarget,
   casualtyPower,
+  grantedSpellKeywords,
   morphInfo,
   suspendInfo,
   flattenModes,
@@ -264,7 +265,9 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       const play = playItems(view, card).map((item) =>
         item.separator ? item : { ...item, label: permission.foretell ? `Lancer ${cardName(view, card)} présagé ${permission.foretell}` : `${item.label} (${permission.reason}${how ? `, ${how}` : ""})` },
       );
-      if (play.length > 0) items.push(play[0]!, { separator: true, label: "" });
+      // Les variantes (kicker, victime, conspiration donnée par Rassilon…) restent proposées, sauf pour un sort présagé (un seul coût).
+      const kept = permission.foretell ? play.slice(0, 1) : play.filter((item) => !item.separator);
+      if (kept.length > 0) items.push(...kept, { separator: true, label: "" });
     } else if (zone === "graveyard" && instance && instance.ownerId === me && view.settings.enforceRules && /\bLand\b/.test(cardData(view, card)?.typeLine ?? "") && landsFromGraveyard(state, me)) {
       // Conduit of Worlds : jouer un terrain depuis son cimetière.
       const play = playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière)` }));
@@ -768,7 +771,14 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow", promise?: boolean, grantedAlt?: "free" | "life") => async () => {
+      // Victime et conspiration : imprimées ou données par un permanent (Ashad, the Lone Cyberman ; Rassilon, the War President).
+      const grantState = view.settings.enforceRules ? stateFromView(view) : null;
+      const grantCard = grantState?.cards[id];
+      const history = grantState?.players[view.viewerId]?.castHistory;
+      const spellGrants = grantState && grantCard ? grantedSpellKeywords(grantState, view.viewerId, f.typeLine, grantCard.zone, history?.turn === grantState.turn.number ? history.spells : []) : [];
+      const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
+      const casualtyN = view.settings.enforceRules ? (casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null)) : null;
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow", promise?: boolean, grantedAlt?: "free" | "life") => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
@@ -834,11 +844,11 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
             sacrifice = chosen;
           }
           // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
-          const kickInfo = kicked && kicked !== "casualty" && !Array.isArray(kicked) ? kickerInfo(data, f.face ?? 0) : null;
+          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? kickerInfo(data, f.face ?? 0) : null;
           // Victime (casualty N) : la créature de force N ou plus à sacrifier (le sort est copié).
           let casualty: string | undefined;
           if (kicked === "casualty") {
-            const chosen = await chooseSacrifice(cardName(view, card), id, { types: ["creature"], notTypes: [], controller: "you", minPower: casualtyPower(data, f.face ?? 0) ?? 0 });
+            const chosen = await chooseSacrifice(cardName(view, card), id, { types: ["creature"], notTypes: [], controller: "you", minPower: casualtyN ?? 0 });
             if (!chosen) return;
             casualty = chosen;
           }
@@ -857,7 +867,26 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
           }
           // Coût supplémentaire : le permanent dégagé à engager (New Blood, Kicker—Tap an untapped Vampire you control).
           let tapCost: string | undefined;
-          const tapFilter = effects?.tapCost ?? (kickInfo?.tap ? parsePermanentFilterText(kickInfo.tap) : null);
+          const tapFilter = effects?.tapCost ?? (kickInfo?.tap && !kickInfo.replicate ? parsePermanentFilterText(kickInfo.tap) : null);
+          // Réplique « Tap an untapped Dalek you control » (Exterminate!) : un permanent différent à engager par paiement.
+          const replicateTap: string[] = [];
+          const replicateFilter = kickInfo?.replicate && kickInfo.tap ? parsePermanentFilterText(kickInfo.tap) : null;
+          if (replicateFilter) {
+            while (replicateTap.length < (kickCount ?? 1)) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `${permanentLabel(replicateFilter)} dégagé(e) à engager (${replicateTap.length + 1}/${kickCount ?? 1})`, permanent: { ...replicateFilter, controller: "you", state: "untapped" }, choice: true }]);
+              if (!chosen) return;
+              if (!replicateTap.includes(chosen[0]!.id)) replicateTap.push(chosen[0]!.id);
+            }
+          }
+          // Conspiration (702.78a) : deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
+          const conspire: string[] = [];
+          if (kicked === "conspire") {
+            while (conspire.length < 2) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `créature de sa couleur à engager pour la conspiration (${conspire.length + 1}/2)`, permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }]);
+              if (!chosen) return;
+              if (!conspire.includes(chosen[0]!.id)) conspire.push(chosen[0]!.id);
+            }
+          }
           if (tapFilter) {
             const chosen = await chooseSacrifice(cardName(view, card), id, { ...tapFilter, controller: "you" }, "engager");
             if (!chosen) return;
@@ -1034,7 +1063,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
             ...(splice.length > 0 ? { splice } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),
-            ...(kicked && kicked !== "casualty" && !Array.isArray(kicked) ? { kicked: true } : {}),
+            ...(kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? { kicked: true } : {}),
+            ...(replicateTap.length > 0 ? { replicateTap } : {}),
+            ...(conspire.length > 0 ? { conspire } : {}),
             ...(Array.isArray(kicked) ? { kickers: kicked } : {}),
             ...(casualty ? { casualty } : {}),
             ...(kickCount ? { kickCount } : {}),
@@ -1084,9 +1115,12 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
       }
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       const kicker = view.settings.enforceRules ? kickerInfo(data, f.face ?? 0) : null;
-      const casualtyN = view.settings.enforceRules ? casualtyPower(data, f.face ?? 0) : null;
       if (casualtyN !== null) items.push({ label: `Lancer ${f.name} avec victime ${casualtyN} (sacrifier une créature pour le copier)`, onClick: cast(false, undefined, undefined, "casualty") });
-      if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
+      // Conspiration (702.78a) : imprimée ou donnée (Rassilon, the War President).
+      if (view.settings.enforceRules && (/^Conspire\b/m.test(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText) || spellGrants.includes("Conspire"))) {
+        items.push({ label: `Lancer ${f.name} avec conspiration (engager deux créatures de sa couleur pour le copier)`, onClick: cast(false, undefined, undefined, "conspire") });
+      }
+      if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana ?? `(engager un ${kicker.tap ?? "permanent"} par paiement)`} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       // Plusieurs kickers (702.33b) : l'un, l'autre ou les deux.

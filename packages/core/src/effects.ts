@@ -1342,7 +1342,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "shuffle", who: { target: (result.effects.at(-1) as { libraryOf: number }).libraryOf } });
       continue;
     }
-    if (/^you may play that card for as long as it remains exiled$/i.test(s) && result.effects.some((e) => e.type === "search" && e.to === "exile")) {
+    // Rassilon, the War President : « exile the top card of your library. You may play that card for as long as it remains exiled. »
+    if (/^you may play that card for as long as it remains exiled$/i.test(s) && result.effects.some((e) => (e.type === "search" && e.to === "exile") || (e.type === "exileTop" && e.who === "you" && e.count === 1 && !e.faceDown))) {
       result.effects.push({ type: "playExiledFree", lands: true, paid: true });
       continue;
     }
