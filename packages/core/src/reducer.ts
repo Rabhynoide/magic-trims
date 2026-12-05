@@ -6225,6 +6225,21 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
     }
+    // Brudiclad : « you may choose a token you control » : choisi à la résolution, après les effets qui précèdent (le jeton créé juste avant compte).
+    if (effect.type === "othersBecomeCopy" && effect.chosen) {
+      if (card.choices?.[index]) continue;
+      if ((card.appliedBefore ?? 0) < index) {
+        applySpellEffects(g, card, effects.slice(0, index), targets, legal);
+        card.appliedBefore = index;
+      }
+      const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.chosen!, controller.id));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un permanent (${permanentLabel(effect.chosen)}) : chaque autre ${permanentLabel(effect.others ?? { types: ["creature"], notTypes: [] })} en devient une copie` };
+      return true;
+    }
     // Ingenious Smith, Wakanda Forever! : chaque prise est un choix facultatif d'une carte parmi celles du dessus.
     if (effect.type === "digPicks") {
       // Wilfred Mott : « put a time counter on ~. Then look at the top X cards … » : le marqueur est posé avant de regarder.

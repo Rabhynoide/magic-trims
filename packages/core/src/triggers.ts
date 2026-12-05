@@ -1462,6 +1462,11 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX")) return { effects: parsed, optional: false };
   }
+  // Brudiclad : « Then you may choose a token you control. If you do, … » : le choix facultatif est fait à la résolution par l'effet.
+  if (/\byou may choose an? [^.]+\. If you do, each other /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "othersBecomeCopy" && !!e.chosen)) return { effects: parsed, optional: false };
+  }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
   if (may) return { effects: parseSpellEffects(/^(?:gain|lose) /i.test(may[1]!) ? `You ${may[1]!}` : cap(may[1]!), "~"), optional: true };

@@ -1652,9 +1652,19 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Path to Exile : « Its controller may search their library for a basic land card, put that card onto the battlefield tapped ».
-    if ((m = /^its controller may search their library for an? (basic land|land) card, put (?:it|that card) onto the battlefield( tapped)?$/i.exec(s)) && result.targets.length > 0) {
-      result.effects.push({ type: "search", types: ["land"], to: "battlefield", reveal: true, who: { controllerOf: result.targets.length - 1 }, ...(m[2] ? { tapped: true } : {}) });
+    // Demolition Field : « That land's controller may search … ».
+    if ((m = /^(?:its|that (?:land|creature|permanent)'s) controller may search their library for an? (basic land|land) card, put (?:it|that card) onto the battlefield( tapped)?$/i.exec(s)) && result.targets.length > 0) {
+      result.effects.push({ type: "search", types: ["land"], to: "battlefield", reveal: true, who: { controllerOf: result.targets.length - 1 }, ...(/^basic/i.test(m[1]!) ? { basic: true } : {}), ...(m[2] ? { tapped: true } : {}) });
       continue;
+    }
+    // Demolition Field : « You may search your library for a basic land card, put it onto the battlefield, then shuffle. » (701.23b : chercher
+    // peut ne rien trouver ; seul le mélange a lieu même si le joueur ne prend rien).
+    if ((m = /^you may (search your library for .+)$/i.exec(s))) {
+      const r = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, cardName);
+      if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0 && r.effects.every((e) => e.type === "search")) {
+        result.effects.push(...r.effects);
+        continue;
+      }
     }
     if (/^shuffle$/i.test(s)) {
       const last = result.effects.at(-1);
@@ -2343,6 +2353,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in a random order$/i.exec(s)) && prev?.type === "revealUntil") {
       prev.to = /hand/i.test(m[1]!) ? "hand" : "battlefield";
       continue;
+    }
+    // Brudiclad, Telchor Engineer : « Then you may choose a token you control. If you do, each other token you control becomes a copy of that token. »
+    let mb: RegExpExecArray | null;
+    if ((m = /^(?:then )?you may choose an? (.+?)$/i.exec(s)) && (mb = /^if you do, each other (.+?) becomes a copy of that (\w+)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+      const chosen = parsePermanentFilter(m[1]!);
+      const others = parsePermanentFilter(mb[1]!);
+      if (chosen && others) {
+        result.effects.push({ type: "othersBecomeCopy", target: -1, chosen, others, forever: true });
+        followUps.push(new RegExp(`^${escapeRe(mb[0].replace(/\.$/, ""))}$`, "i"));
+        continue;
+      }
     }
     if ((m = /^each other creature becomes a copy of that creature until end of turn(?:, except (.+))?$/i.exec(s)) && result.targets.length > 0 && result.targets.at(-1)!.permanent) {
       const except = m[1] ? parseCopyExcept(m[1]) : undefined;

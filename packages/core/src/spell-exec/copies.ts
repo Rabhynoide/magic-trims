@@ -1,4 +1,5 @@
 import { isCreature } from "../combat.js";
+import { matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
 import { cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
@@ -6,7 +7,7 @@ import type { EffectContext } from "./context.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, targets, legal, caster, ability, sourceName, state, self, card, player, noteObject } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card, player, noteObject } = c;
   switch (effect.type) {
     case "copyEventCard": {
       // Ashling : un jeton copie de l'Élémental sacrifié, avec la célérité, sacrifié à la fin du tour sauf paiement.
@@ -266,21 +267,23 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "othersBecomeCopy": {
       // Nanogene Conversion : chaque autre créature devient une copie de la créature ciblée jusqu'à la fin du tour (couche 1).
-      const src = card(effect.target);
+      // Brudiclad : le modèle choisi à la résolution, et seulement les autres permanents du filtre (pour toujours, 611.2).
+      const chosenId = effect.chosen ? source.choices?.[effects.indexOf(effect)]?.[0] : undefined;
+      const src = effect.chosen ? (chosenId ? g.cards[chosenId] : undefined) : card(effect.target);
       if (!src || src.zone !== "battlefield") break;
       const values = copiable(g, src);
       const copyId = copyDataWith(g, values.dataId, values.faceIndex, effect.except ?? {});
       let n = 0;
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) {
         const other = g.cards[id]!;
-        if (id === src.instanceId || !isCreature(g, other)) continue;
-        other.tempCopyRevert ??= other.cardId;
+        if (id === src.instanceId || (effect.others ? !matchesPermanent(g, other, effect.others, caster.id) : !isCreature(g, other))) continue;
+        if (!effect.forever) other.tempCopyRevert ??= other.cardId;
         other.copyBaseId ??= other.cardId;
         other.cardId = copyId;
         other.faceIndex = 0;
         n++;
       }
-      log(g, null, `${plural(n, "créature devient", "créatures deviennent")} une copie de ${cardName(g, src)} jusqu'à la fin du tour.`);
+      log(g, null, `${plural(n, effect.others ? "permanent devient" : "créature devient", effect.others ? "permanents deviennent" : "créatures deviennent")} une copie de ${cardName(g, src)}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
       break;
     }
     case "copySelfOrLandType": {

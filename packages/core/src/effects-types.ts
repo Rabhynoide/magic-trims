@@ -1049,7 +1049,17 @@ type EffectBase =
   /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
   | { type: "classLevel"; level: number }
   /** Nanogene Conversion : « Each other creature becomes a copy of that creature until end of turn, except it isn't legendary. » */
-  | { type: "othersBecomeCopy"; target: number; except?: CopyExcept }
+  | {
+      type: "othersBecomeCopy";
+      target: number;
+      except?: CopyExcept;
+      /** Brudiclad : « you may choose a token you control » : le modèle est choisi à la résolution (pas une cible), parmi ce filtre ; `target` est ignoré. */
+      chosen?: PermanentFilter;
+      /** Brudiclad : « each other token you control » (sinon : chaque autre créature). */
+      others?: PermanentFilter;
+      /** Sans « until end of turn » : la copie dure (611.2). */
+      forever?: boolean;
+    }
   | { type: "becomeCopy"; target: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean; /** Zygon Infiltrator : « for as long as that creature remains tapped ». */ whileTapped?: boolean }
   /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
   | { type: "switchPT"; target: number }
