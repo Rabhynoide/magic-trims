@@ -382,6 +382,37 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(dmg[1]!);
     return inner && !inner.damagedThisTurn ? { ...inner, damagedThisTurn: true } : null;
   }
+  // Nelly Borca : « all suspected creatures » ; Hot Pursuit : « all goaded and/or suspected creatures » ; « goaded creature ».
+  const status = /^(goaded and\/or suspected|suspected|goaded) (.+)$/i.exec(t);
+  if (status) {
+    const inner = parsePermanentFilter(status[2]!);
+    const st = status[1]!.toLowerCase();
+    return inner && !inner.status ? { ...inner, status: st === "goaded" ? "goaded" : st === "suspected" ? "suspected" : "goadedOrSuspected" } : null;
+  }
+  // Winds of Rath : « creatures that aren't enchanted » ; « enchanted creatures » n'est pas lu ici (l'Aura elle-même).
+  const ench = /^(.+?) that (aren't|are not|isn't|is not) enchanted$/i.exec(t);
+  if (ench) {
+    const inner = parsePermanentFilter(ench[1]!);
+    return inner && inner.enchanted === undefined ? { ...inner, enchanted: false } : null;
+  }
+  // Soul Snare : « creature that's attacking you or a planeswalker you control » ; Stalking Leonin : « creature that's attacking you ».
+  // Martial Impetus : « creature that's attacking one of your opponents » (un joueur, pas un planeswalker).
+  const atkOpp = /^(.+?) that's attacking one of your opponents$/i.exec(t);
+  if (atkOpp) {
+    const inner = parsePermanentFilter(atkOpp[1]!);
+    return inner && !inner.attackingYou && !inner.state ? { ...inner, attackingYou: "opponent" } : null;
+  }
+  const atk = /^(.+?) that's attacking you( or a planeswalker you control)?$/i.exec(t);
+  if (atk) {
+    const inner = parsePermanentFilter(atk[1]!);
+    return inner && !inner.attackingYou && !inner.state ? { ...inner, attackingYou: atk[2] ? "youOrPlaneswalker" : "you" } : null;
+  }
+  // Otherworldly Escort : « creature that dealt damage to you this turn ».
+  const dealt = /^(.+?) that dealt damage to you this turn$/i.exec(t);
+  if (dealt) {
+    const inner = parsePermanentFilter(dealt[1]!);
+    return inner && !inner.dealtDamageToYou ? { ...inner, dealtDamageToYou: true } : null;
+  }
   // « nontoken creature you control », « multicolored permanent », « colorless creature », « historic permanent », « basic land you control ».
   const adj = /^(nontoken|multicolored|monocolored|colorless|historic|basic) (.+)$/i.exec(t);
   if (adj) {
@@ -453,6 +484,10 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];
   if (f.damagedThisTurn) label += " blessé(e) ce tour";
+  if (f.status) label += { goaded: " provoqué(e)", suspected: " suspecté(e)", goadedOrSuspected: " provoqué(e) ou suspecté(e)" }[f.status];
+  if (f.enchanted === false) label += " non enchanté(e)";
+  if (f.attackingYou) label += f.attackingYou === "opponent" ? " qui attaque un adversaire" : " qui t'attaque";
+  if (f.dealtDamageToYou) label += " qui t'a blessé ce tour";
   if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";

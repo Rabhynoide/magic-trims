@@ -130,7 +130,7 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     return [{ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2], who: who() }];
   }
   // Autres jetons : « creates a 1/1 white Soldier creature token ».
-  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?(?: with .+)?)$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[3]!.replace(/"[^"]*"/g, "")) && plainToken(m[3]!)) {
+  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?(?: named [A-Z][\\w' -]*)?(?: with .+)?)$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[3]!.replace(/"[^"]*"/g, "")) && plainToken(m[3]!)) {
     return [{ type: "token", count: amount(m[1]!), token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
   }
   // Jetons en nombre propre à chaque joueur (Waiting in the Weeds) : « creates a 1/1 green Cat creature token for each untapped Forest they control ».

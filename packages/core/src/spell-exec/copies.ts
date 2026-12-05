@@ -1,7 +1,7 @@
 import { isCreature } from "../combat.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
-import { cardName, copiable, copyDataWith, currentTypeLine, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
+import { cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
@@ -96,6 +96,26 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       for (let i = 0; i < n; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets || effect.perSpellCast, effect.except);
       if (n > 0) log(g, null, `${caster.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
       else if (!effect.perSpellCast) log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
+      break;
+    }
+    case "copyEventSpellPerCreature": {
+      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!spell || spell.zone !== "stack" || spell.ability) break;
+      const allowed = copyPerCreatureOptions(g, source);
+      for (const id of source.choices?.[state.current] ?? []) {
+        if (!allowed.includes(id)) continue;
+        // 707.10 : « The copy targets that creature » : chaque cible du sort (c'était ~) devient cette créature.
+        copySpellOnStack(g, spell, caster.id, false, undefined, (spell.targets ?? []).map(() => ({ kind: "card" as const, id })));
+        log(g, null, `${caster.name} copie ${cardName(g, spell)} : la copie cible ${cardName(g, g.cards[id]!)}.`);
+      }
+      break;
+    }
+    case "copyThisSpell": {
+      if (source.ability || source.zone !== "stack") break;
+      if (effect.ifCastFromGraveyard && !source.castFromGraveyard) break;
+      if (effect.optional && !(source.choices?.[confirmKey(state.current)] ?? []).includes(source.instanceId)) break;
+      copySpellOnStack(g, source, caster.id, effect.newTargets);
+      log(g, null, `${caster.name} copie ${cardName(g, source)}.`);
       break;
     }
     case "copyTriggered":

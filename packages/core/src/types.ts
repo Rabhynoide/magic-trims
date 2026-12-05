@@ -192,7 +192,7 @@ export type EffectMod =
   /** Couche 6 : perd ces mots-clés (« Target creature loses flying until end of turn »), 613.1f ; un effet plus récent qui les redonne l'emporte. */
   | { kind: "loseKeywords"; keywords: string[] }
   /** Couche 4 : gagne ces sous-types en plus des siens (amass : « it becomes an Orc in addition to its other types », 701.47). */
-  | { kind: "addSubtypes"; subtypes: string[] }
+  | { kind: "addSubtypes"; subtypes: string[]; /** Otherworldly Escort : « It's a Spirit Detective. (It's no longer a Human.) » : ils remplacent ses types de créature (205.1b). */ replaceCreatureTypes?: boolean }
   /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
   | { kind: "setCardTypes"; types: string[] }
   /** Couche 4 : perd ces types de carte et leurs sous-types (« ~ isn't a creature until end of turn »). */
@@ -243,6 +243,8 @@ export interface CardInstance {
   faceDown: boolean;
   /** Face cachée : caractéristiques données par l'effet qui l'a mise ainsi (« It's a 2/2 Cyberman artifact creature », 708.2a) ; sinon créature 2/2 sans rien. */
   faceDownAs?: FaceDownAs;
+  /** Manifestée (701.40) ou masquée (cloak, 701.58 : avec la garde {2}) : peut être retournée face visible pour son coût de mana si c'est une carte de créature. */
+  manifested?: "manifest" | "cloak";
   /** Index de la face visible pour les cartes double face (0 = recto). */
   faceIndex: number;
   counters: Record<string, number>;
@@ -268,6 +270,8 @@ export interface CardInstance {
   damagedBy?: CardInstanceId[];
   /** Numéro du dernier tour où ce permanent a subi des blessures (Hercules : « for the first time each turn »). */
   lastDamagedTurn?: number;
+  /** Joueurs blessés par ce permanent pendant le tour `turn` (`combat` : blessures de combat) : Otherworldly Escort, Steel Hellkite. */
+  damagedPlayers?: { turn: number; players: PlayerId[]; combat: PlayerId[] };
   /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
   graveyardTurn?: number;
   /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */
@@ -460,6 +464,13 @@ export interface CardInstance {
   goadedBy?: PlayerId[];
   /** Vislor Turlough : provoquée par `by` tant que `controller` la contrôle (« goaded for as long as they control it »). */
   goadedWhile?: { by: PlayerId; controller: PlayerId };
+  /** Hot Pursuit : « As long as this enchantment remains on the battlefield, that creature is also goaded » (retiré quand la source part). */
+  goadedWhileSource?: { by: PlayerId; source: CardInstanceId }[];
+  /**
+   * Promise of Loyalty, Immortal Obligation : « can't attack you or planeswalkers you control for as long as it has a vow counter on it » :
+   * `player` protégé tant que la créature a un marqueur `counter` (`goaded` : provoquée par lui aussi ; `cantBlockYours` : ne peut pas bloquer ses créatures).
+   */
+  bondedTo?: { player: PlayerId; counter: string; goaded?: boolean; cantBlockYours?: boolean; by?: PlayerId }[];
   /** « Doesn't untap during its controller's next untap step » (Ojutai's Breath) : cette étape de dégagement de `player` laisse le permanent engagé, `steps` fois. */
   skipUntap?: { player: PlayerId; steps: number };
   /** « …doesn't untap during its controller's untap step for as long as you control ~ / ~ remains tapped » (Icefall Regent, Amber Prison). */
@@ -510,6 +521,11 @@ export interface CardInstance {
   chosenNames?: string[];
   /** Sower of Discord : les joueurs choisis en arrivant. */
   chosenPlayers?: PlayerId[];
+  /** Stalking Leonin : l'adversaire choisi en secret (seul le contrôleur le voit, `viewFor`) ; `secretRevealed` une fois révélé. */
+  secretPlayer?: PlayerId;
+  secretRevealed?: boolean;
+  /** Conseil secret : les votes déjà exprimés sur ce sort ou cette capacité sont cachés aux autres joueurs (`viewFor`). */
+  secretVotes?: boolean;
   /** Opposition Agent : le joueur dont la recherche de ce sort ou de cette capacité est contrôlée. */
   /** La résolution est déjà annoncée dans le journal (« … se résout »), avant un choix de carte fait pendant la résolution (608.2). */
   resolveAnnounced?: boolean;
@@ -545,6 +561,8 @@ export interface CardInstance {
   chosenNumbers?: number[];
   /** Sort lancé depuis l'exil (Don't Blink : « after being cast from exile »). */
   castFromExile?: boolean;
+  /** Sort lancé depuis un cimetière (Sevinne's Reclamation : « If this spell was cast from a graveyard »). */
+  castFromGraveyard?: boolean;
   /** Weeping Angel : ses blessures de combat sont prévenues et la créature touchée est mélangée dans la bibliothèque de son propriétaire. */
   shuffleIntoLibrary?: boolean;
   /**
@@ -673,6 +691,8 @@ export interface PlayerState {
   damagedTurn?: number;
   /** Cartes piochées ce tour (Gixian Puppeteer). */
   drawsThisTurn?: { turn: number; count: number };
+  /** Terrains arrivés sous son contrôle ce tour (Smuggler's Share). */
+  landsEnteredThisTurn?: { turn: number; count: number };
   /** Cartes piochées pendant l'étape de pioche de ce tour (Orcish Bowmasters). */
   drawStepDraws?: { turn: number; count: number };
   /** Reed Richards : remplacements « the first time you would draw a card each turn » déjà appliqués ce tour (identifiants). */
@@ -765,6 +785,8 @@ export interface DamagePrevention {
   byCreatures?: { notType?: string; opponentsOf?: PlayerId; filter?: PermanentFilter };
   /** Les blessures infligées par ces permanents précis (« target attacking creature would deal »). */
   byCardIds?: string[];
+  /** Comeuppance : seulement les sources que ce joueur ne contrôle pas. */
+  notControlledBy?: PlayerId;
   /** 609.7 : la source choisie à la résolution (permanent ou sort), dont les propriétés sont revérifiées au moment des blessures (615.9). */
   byChosen?: { ids: string[]; colors?: string[]; types?: string[] };
   /** 615.8 : seulement la prochaine fois ; `used` une fois des blessures prévenues (609.7b : une prévention qui ne prévient rien n'est pas consommée). */
@@ -1021,6 +1043,8 @@ export interface GameState {
   events?: TriggerEvent[];
   priority: PriorityState | null;
   /** Combat en cours (de l'étape de début de combat à la fin du combat). */
+  /** Orzhov Advokist : les créatures de `attacker` ne peuvent pas attaquer `protectedId` ni ses planeswalkers jusqu'au prochain tour de `protectedId`. */
+  attackBans?: { attacker: PlayerId; protectedId: PlayerId; source: string }[];
   combat: CombatState | null;
   planarDeck: CardInstanceId[];
   plane: CardInstanceId[];

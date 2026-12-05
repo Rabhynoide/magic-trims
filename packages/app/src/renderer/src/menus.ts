@@ -35,6 +35,7 @@ import {
   mutateTarget,
   casualtyPower,
   grantedSpellKeywords,
+  faceUpCost,
   morphInfo,
   suspendInfo,
   flattenModes,
@@ -131,7 +132,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   if (zone === "battlefield") {
     const data = cardData(view, card);
     // Morph, mégamorphe : retourner sa créature face cachée en payant le coût (action spéciale).
-    const morph = card.faceDown && card.controllerId === me && view.settings.enforceRules && data ? morphInfo(data, (card as VisibleCardView).faceIndex ?? 0) : null;
+    const morph = card.faceDown && card.controllerId === me && view.settings.enforceRules && data ? faceUpCost(data, card as VisibleCardView) : null;
     if (morph) {
       items.push(
         {

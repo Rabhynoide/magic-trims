@@ -271,7 +271,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (!top) continue;
         const moved = moveCardTo(g, top, "battlefield", "top", { controllerId: p.id, faceDown: true });
         moved.revealedTo = [p.id];
-        log(g, null, `${p.name} manifeste la carte du dessus de sa bibliothèque (créature 2/2 face cachée).`);
+        moved.manifested = effect.cloak ? "cloak" : "manifest";
+        log(g, null, effect.cloak ? `${p.name} masque la carte du dessus de sa bibliothèque (créature 2/2 face cachée avec la garde {2}).` : `${p.name} manifeste la carte du dessus de sa bibliothèque (créature 2/2 face cachée).`);
       }
       break;
     }
@@ -452,7 +453,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
       } else {
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: effect.yourControl || c.ownerId === caster.id ? caster.id : c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
-        if (effect.counters && entered.zone === "battlefield") addCounters(g, entered, effect.counters.kind, effect.counters.n);
+        if (effect.counters && entered.zone === "battlefield" && addCounters(g, entered, effect.counters.kind, effect.counters.n) > 0) (state.counteredThisWay ??= []).push({ id: entered.instanceId, kind: effect.counters.kind, by: entered.controllerId });
         if (effect.attacking && entered.zone === "battlefield" && g.combat) {
           const defender = attackDefender(g, undefined, entered.controllerId);
           if (defender) g.combat.attackers[entered.instanceId] = defender;
@@ -464,7 +465,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
           if (effect.exileIfLeaves) entered.exileIfLeavesBattlefield = true;
         }
-        log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}${effect.finality ? " avec un marqueur de finalité" : ""}.`);
+        log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${g.players[entered.controllerId]?.name ?? caster.name}${effect.finality ? " avec un marqueur de finalité" : ""}.`);
       }
       break;
     }

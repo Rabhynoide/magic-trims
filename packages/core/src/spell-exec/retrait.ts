@@ -20,8 +20,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "destroyAll": {
       let destroyed = 0;
       const holder = ability ? g.cards[ability.sourceId] : self;
-      const filter = effect.maxMvCounters ? { ...effect.filter, maxManaValue: holder?.counters[effect.maxMvCounters] ?? 0 } : effect.filter;
-      for (const c of allMatching(filter)) if (!(effect.exceptCreated && created.has(c.instanceId)) && destroy(c)) destroyed++;
+      let filter = effect.maxMvCounters ? { ...effect.filter, maxManaValue: holder?.counters[effect.maxMvCounters] ?? 0 } : effect.filter;
+      if (effect.manaValueX) filter = { ...filter, minManaValue: x, maxManaValue: x };
+      const hurt = holder?.damagedPlayers?.turn === g.turn.number ? (effect.controllerDamagedBySelf === "combat" ? holder.damagedPlayers.combat : holder.damagedPlayers.players) : [];
+      for (const c of allMatching(filter)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && destroy(c)) destroyed++;
       if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
         log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       }
@@ -193,6 +195,13 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "bounce": {
       const c = card(effect.target);
       if (!c) break;
+      if (effect.type === "exile" && effect.ifSecretPlayer) {
+        const holder = ability ? g.cards[ability.sourceId] : undefined;
+        if (!holder?.secretPlayer || c.controllerId !== holder.secretPlayer) {
+          log(g, null, `${cardName(g, c)} n'est pas contrôlé(e) par le joueur choisi : rien ne se passe.`);
+          break;
+        }
+      }
       const name = cardName(g, c);
       if (effect.type === "exile" && c.zone === "battlefield") state.lastExiledInfo = { values: copiable(g, c), controllerId: c.controllerId, name };
       const moved = moveCardTo(g, c.instanceId, effect.type === "exile" ? "exile" : "hand", "top");
@@ -394,6 +403,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (transformed) back.faceIndex = 1;
       const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped });
       log(g, null, `${cardName(g, back)} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}${transformed ? " et transformé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
+      if (effect.setCreatureTypes && returned.zone === "battlefield") {
+        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [returned.instanceId], mod: { kind: "addSubtypes", subtypes: effect.setCreatureTypes, replaceCreatureTypes: true } });
+      }
       if (effect.setTypes && returned.zone === "battlefield") {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [returned.instanceId], mod: { kind: "setCardTypes", types: effect.setTypes } });
       }
@@ -558,6 +570,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // Flame On! : « where X is … », lu maintenant.
       const nCounters = effect.type === "counterTarget" && effect.x ? amountOf(effect.x) : amountOf(effect.count);
       const got = list.filter((c) => addCounters(g, c, effect.kind, nCounters) > 0);
+      (state.counteredThisWay ??= []).push(...got.map((c) => ({ id: c.instanceId, kind: effect.kind })));
       if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
@@ -570,6 +583,19 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       addCounters(g, ex, "time", effect.timeCounters);
       if (effect.gainSuspend && !hasSuspend(g, ex)) ex.gainsSuspend = true;
       log(g, null, `${name} est exilé(e) avec ${plural(effect.timeCounters, "marqueur de temps", "marqueurs de temps")}${ex.gainsSuspend ? " et gagne la suspension" : ""}.`);
+      break;
+    }
+    case "removeAttached": {
+      const holder = self;
+      const host = holder?.zone === "battlefield" && holder.attachedTo ? g.cards[holder.attachedTo] : undefined;
+      if (!host || host.zone !== "battlefield") break;
+      const name = cardName(g, host);
+      if (effect.action === "destroy") {
+        if (destroy(host)) log(g, null, `${name} est détruit(e).`);
+      } else {
+        moveCardTo(g, host.instanceId, "exile", "top");
+        log(g, null, `${name} est exilé(e).`);
+      }
       break;
     }
     case "exileSelfPermanent": {

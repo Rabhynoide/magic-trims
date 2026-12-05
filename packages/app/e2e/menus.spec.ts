@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
-import { badges, cadeau, citadelle, conspiration, epuiser, eveil, fusion, nomEtType, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { badges, cadeau, dissimule, citadelle, conspiration, epuiser, eveil, fusion, nomEtType, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -87,4 +87,10 @@ test("menu « avec réplique » en engageant un Dalek (Exterminate!)", async () 
   appli = await lancer(repliqueEngager());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
   expect(entrees.some((e) => /Lancer Exterminate! avec réplique \(engager un Dalek/.test(e))).toBe(true);
+});
+
+test("menu « Retourner face visible » d'une créature dissimulée (Ransom Note)", async () => {
+  appli = await lancer(dissimule());
+  const entrees = await menuDeCarte(appli.page, appli.ids.ours!);
+  expect(entrees.some((e) => /Retourner face visible pour \{1\}\{G\}/.test(e))).toBe(true);
 });

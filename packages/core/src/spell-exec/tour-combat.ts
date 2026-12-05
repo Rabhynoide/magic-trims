@@ -2,7 +2,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
-import { COMBAT_STEPS, WORD_OPTION, addCounters, assignAbilityTargets, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, removeAttacker, assignAbilityTargets, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -124,6 +124,22 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       }
       break;
     }
+    case "attackerDoesSame": {
+      // 506.2 : le joueur attaquant est le joueur actif ; seulement s'il est un adversaire du contrôleur de la Malédiction.
+      const attacker = g.turn.activePlayerId;
+      if (attacker === caster.id || !opponentsOf(g, caster.id).some((p) => p.id === attacker)) break;
+      applySpellEffects(g, { ...source, controllerId: attacker }, effect.effects, [], []);
+      break;
+    }
+    case "removeFromCombat": {
+      // 506.4 : la créature n'est plus attaquante ni bloqueuse ; un attaquant qu'elle bloquait reste bloqué.
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield" || !g.combat) break;
+      removeAttacker(g.combat, c.instanceId);
+      delete g.combat.blockers[c.instanceId];
+      log(g, null, `${cardName(g, c)} est retiré(e) du combat.`);
+      break;
+    }
     case "goad": {
       let power = 0;
       // « Goad each creature target player controls » : toutes les créatures du filtre (du joueur ciblé, s'il est encore légal).
@@ -134,6 +150,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
             : []
           : allMatching(effect.each)
         : [];
+      // « goad each creature that had a double strike counter put on it this way » (Spectacular Showdown, Agitator Ant).
+      if (effect.thisWayCounter) each.push(...(state.counteredThisWay ?? []).filter((r) => effect.thisWayCounter === "*" || r.kind === effect.thisWayCounter).map((r) => g.cards[r.id]!).filter((c) => c && c.zone === "battlefield" && !each.includes(c)));
       const listed = effect.fromIndex ? targets.map((_, i) => (i >= effect.targets[0]! ? card(i) : undefined)) : effect.targets.map((i) => card(i));
       for (const c of [...each, ...listed]) {
         // 701.15 : on peut provoquer n'importe quelle créature, même l'une des siennes (elle doit alors attaquer un autre joueur que soi).

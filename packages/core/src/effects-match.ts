@@ -5,7 +5,7 @@ import { parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
-import { cardTypeLine, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 
@@ -135,6 +135,21 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
   if (filter.modified && !isModified(g, card)) return false;
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
+  if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;
+  if (filter.enchanted !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bAura\b/.test(cardTypeLine(g, a))) !== filter.enchanted) return false;
+  if (filter.attackingYou) {
+    const target = g.combat?.attackTargets?.[card.instanceId];
+    const attacked = g.combat?.attackers[card.instanceId];
+    if (filter.attackingYou === "opponent") {
+      if (!attacked || target || attacked === casterId || areTeammates(g, attacked, casterId)) return false;
+    } else if (attacked !== casterId) return false;
+    if (filter.attackingYou !== "opponent" && target && (filter.attackingYou === "you" || g.cards[target]?.controllerId !== casterId)) return false;
+  }
+  if (filter.status) {
+    const goaded = goadersOf(g, card).length > 0;
+    const suspected = !!card.suspected;
+    if (filter.status === "goaded" ? !goaded : filter.status === "suspected" ? !suspected : !goaded && !suspected) return false;
+  }
   const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
   return permanentMatches(
     {
