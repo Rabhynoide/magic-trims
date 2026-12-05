@@ -260,6 +260,10 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     filter.lesserPowerThanSource = true;
     t = t.replace(/ with lesser power$/, "");
   }
+  if (/ with power less than or equal to (?:~|this creature)'s power$/.test(t)) {
+    filter.powerAtMostSource = true;
+    t = t.replace(/ with power less than or equal to (?:~|this creature)'s power$/, "");
+  }
   // « creature with power 4 or greater ».
   const pow = / with power (\d+) or (greater|less)$/.exec(t);
   if (pow) {

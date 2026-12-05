@@ -154,7 +154,10 @@ export function textBoxOf(g: GameState, card: CardInstance): string[] | undefine
 
 /** Ce que la carte dit (613.1) : ses valeurs imprimées, ou celles d'une carte face cachée (708.2). */
 export function printedState(g: GameState, card: CardInstance): CardState {
-  if (card.faceDown) return { supertypes: [], types: ["Creature"], subtypes: [], colors: [], keywords: [], abilities: [], noPrinted: true, changeling: false, power: 2, toughness: 2 };
+  if (card.faceDown) {
+    const as = card.faceDownAs;
+    return { supertypes: [], types: as ? [...as.types, "Creature"] : ["Creature"], subtypes: as ? [...as.subtypes] : [], colors: [], keywords: [], abilities: [], noPrinted: true, changeling: false, power: as?.power ?? 2, toughness: as?.toughness ?? 2 };
+  }
   const face = faceOfCard(g, card);
   const parsed = parseTypeLine(face.typeLine);
   const changeling = /\b(Creature|Kindred|Tribal)\b/.test(face.typeLine) && /^Changeling\b/m.test(face.oracleText);
@@ -427,6 +430,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
       affects: () => target,
       apply: (o) => {
         const s = addCreature(o);
+        if (animated.setTypes) return { ...s, types: ["Creature"], subtypes: [...subs], changeling: false };
         const kept = animated.replaceCreatureTypes ? s.subtypes.filter((t) => !isCreatureSubtype(t)) : s.subtypes;
         return {
           ...s,
@@ -440,6 +444,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
       const colors = animated.colors;
       out.push({ id: "animé:couleurs", group: "animé", layer: 5, timestamp: at, affects: () => target, apply: (o) => ({ ...o, colors: [...colors] }) });
     }
+    if (animated.loseAbilities) out.push({ id: "animé:capacités", group: "animé", layer: 6, timestamp: at, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
     if (animated.power !== undefined && animated.toughness !== undefined) {
       const { power, toughness } = animated;
       out.push({ id: "animé:pt", group: "animé", layer: "7b", timestamp: at, affects: () => target, apply: (o) => ({ ...o, power, toughness }) });

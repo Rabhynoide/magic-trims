@@ -111,6 +111,10 @@ export type StaticAbility =
   | { kind: "ascend" }
   /** « You have no maximum hand size. » */
   | { kind: "noMaxHandSize" }
+  /** The Valeyard : « If an opponent would face a villainous choice, they face that choice an additional time » (701.55c). */
+  | { kind: "villainExtra" }
+  /** The Valeyard, Brago's Representative : « While voting, you may vote an additional time » (701.38d). */
+  | { kind: "extraVote" }
   /** Thought Nibbler : « Your maximum hand size is reduced by two », Locust Miser : « Each opponent's … », Null Profusion : « Your maximum hand size is two ». */
   | { kind: "maxHandSize"; who: "you" | "opponents"; delta?: number; set?: number }
   /** « Your opponents can't gain life. » */
@@ -593,7 +597,7 @@ export type CountSpec =
   /** Adversaires qui ont perdu des PV ce tour, ou à qui des blessures ont été infligées ce tour. */
   | { kind: "opponentsHurt"; how: "lostLife" | "dealtDamage" }
   /** « creature that died this turn », « … under your control this turn », « Zubera that died this turn ». */
-  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string }
+  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string; /** « the total power of Daleks that died this turn » : la somme des forces au lieu du nombre. */ totalPower?: boolean }
   /** Rose Tyler : « suspended card you own » (702.62b). */
   | { kind: "suspended" }
   /** Kate Stewart : « time counters among permanents you control ». */
@@ -822,9 +826,9 @@ export function parseCount(text: string): CountSpec | null {
   if ((m = /^(Auras?|Equipment)(?: and (Auras?|Equipment))? attached to (?:it|~)$/.exec(t))) {
     return { kind: "attached", subtypes: [m[1]!, m[2]].filter((s): s is string => !!s).map((s) => s.replace(/s$/, "")) };
   }
-  if ((m = /^(creatures?|[A-Z][a-z]+) that died (?:under (your|your opponents') control )?this turn$/.exec(t))) {
-    const sub = /^creatures?$/.test(m[1]!) ? undefined : m[1]!.replace(/s$/, "");
-    return { kind: "diedThisTurn", ...(m[2] ? { whose: m[2] === "your" ? "you" : "opponents" } : {}), ...(sub ? { subtype: sub } : {}) };
+  if ((m = /^(the total power of )?(creatures?|[A-Z][a-z]+) that died (?:under (your|your opponents') control )?this turn$/.exec(t))) {
+    const sub = /^creatures?$/.test(m[2]!) ? undefined : m[2]!.replace(/s$/, "");
+    return { kind: "diedThisTurn", ...(m[3] ? { whose: m[3] === "your" ? "you" : "opponents" } : {}), ...(sub ? { subtype: sub } : {}), ...(m[1] ? { totalPower: true } : {}) };
   }
   if ((m = /^opponents? who (lost life|(?:was|were) dealt damage) this turn$/i.exec(t))) return { kind: "opponentsHurt", how: /^lost/i.test(m[1]!) ? "lostLife" : "dealtDamage" };
   if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
@@ -885,7 +889,8 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     rest = rest.slice(0, noActivate.index).trim();
   }
   // Provocation (701.15) : « Enchanted creature gets +2/+2 and is goaded » : provoquée par le contrôleur de la source.
-  const goaded = /,?(?: and)? is goaded$/i.exec(rest);
+  // The Sound of Drums : « Enchanted creature is goaded » (seul).
+  const goaded = /(?:^|,?(?: and)? )is goaded$/i.exec(rest);
   if (goaded) {
     keywords.push(GOADED);
     rest = rest.slice(0, goaded.index).trim();
@@ -1195,6 +1200,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
+  if (/^if an opponent would face a villainous choice, they face that choice an additional time$/i.test(l)) return { kind: "villainExtra" };
+  if (/^while voting, you may vote an additional time$/i.test(l)) return { kind: "extraVote" };
   const handWord = (w: string): number | undefined => NUMBER_WORDS[w.toLowerCase()] ?? ({ eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 } as Record<string, number>)[w.toLowerCase()];
   // Taille maximale de main (402.2) : « Your maximum hand size is increased by one », « Each opponent's maximum hand size is reduced by seven », « Your maximum hand size is eight ».
   if ((m = /^(your|each opponent's) maximum hand size is (increased|reduced) by (\w+)$/i.exec(l)) && handWord(m[3]!) !== undefined) {
@@ -2008,6 +2015,8 @@ export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] 
 
 /** Une Aura retire-t-elle les capacités de ce permanent (couche 6) ? Test rapide avant de calculer les couches. */
 function maybeStripped(g: GameState, card: CardInstance): boolean {
+  // Hunted by The Family : « … and loses all abilities » par un effet ponctuel (champ `animated`).
+  if (card.animated?.loseAbilities) return true;
   for (const other of Object.values(g.cards)) {
     if (other.zone !== "battlefield") continue;
     const statics = rawStaticsOf(g, other);
@@ -2225,11 +2234,14 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         .map((id) => g.players[id]!)
         .filter((p) => (spec.how === "lostLife" ? p.lifeEvents?.turn === g.turn.number && p.lifeEvents.losses > 0 : p.damagedTurn === g.turn.number)).length;
     case "diedThisTurn":
-      return (g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : []).filter(
+    {
+      const died = (g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : []).filter(
         (d) =>
           (!spec.whose || (spec.whose === "you" ? d.controllerId === me.id : d.controllerId !== me.id && !areTeammates(g, d.controllerId, me.id))) &&
           (!spec.subtype || d.subtypes.includes(spec.subtype)),
-      ).length;
+      );
+      return spec.totalPower ? died.reduce((n, d) => n + Math.max(0, d.power ?? 0), 0) : died.length;
+    }
     case "graveyardTypes": {
       const types = new Set<string>();
       for (const id of me.zones.graveyard) {

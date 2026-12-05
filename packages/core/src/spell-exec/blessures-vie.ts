@@ -1,5 +1,5 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
-import type { Effect, Target } from "../effects.js";
+import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { lifeSharers } from "../modes.js";
 import { WORD_OPTION, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, votersFrom, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
@@ -294,6 +294,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${caster.name} tire à pile ou face et ${state.flipWon ? "gagne" : "perd"}.`);
       break;
     }
+    case "chaosEnsues": {
+      // Comme la face chaos du dé planaire : seulement dit au journal (les capacités de chaos des plans ne sont pas lues).
+      const plane = g.plane?.[0];
+      log(g, null, `Le chaos survient${plane ? ` (${cardName(g, g.cards[plane]!)})` : ""}.`);
+      break;
+    }
     case "vote": {
       const votes: Record<string, number> = Object.fromEntries(effect.options.map((o) => [o, 0]));
       for (const [seat, p] of votersFrom(g, caster.id).entries()) {
@@ -461,6 +467,16 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       let dealtTotal = creatureDamage(g, a, bt, toVictim);
       if (b && excess > 0 && !g.players[b.controllerId]?.hasConceded) dealtTotal += creatureDamage(g, a, { kind: "player", id: b.controllerId }, excess);
       lifelinkGain(g, a, dealtTotal);
+      break;
+    }
+    case "eachDealsDamage": {
+      const victim = effect.to === "event" ? eventPlayer : player(effect.to);
+      if (!victim || victim.hasConceded) break;
+      for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
+        const done = creatureDamage(g, a, { kind: "player", id: victim.id }, effect.amount);
+        lifelinkGain(g, a, done);
+        state.dealt += done;
+      }
       break;
     }
     case "damageEventController": {

@@ -220,6 +220,15 @@ export interface ContinuousEffect {
   sourceName?: string;
 }
 
+/** Caractéristiques d'un permanent face cachée fixées par l'effet qui l'a retourné (Cyber Conversion : « It's a 2/2 Cyberman artifact creature »). */
+export interface FaceDownAs {
+  /** Types de carte en plus de « Creature » (« Artifact »). */
+  types: string[];
+  subtypes: string[];
+  power: number;
+  toughness: number;
+}
+
 export interface CardInstance {
   instanceId: CardInstanceId;
   /** Référence vers `GameState.cardData`. */
@@ -230,6 +239,8 @@ export interface CardInstance {
   zone: Zone;
   tapped: boolean;
   faceDown: boolean;
+  /** Face cachée : caractéristiques données par l'effet qui l'a mise ainsi (« It's a 2/2 Cyberman artifact creature », 708.2a) ; sinon créature 2/2 sans rien. */
+  faceDownAs?: FaceDownAs;
   /** Index de la face visible pour les cartes double face (0 = recto). */
   faceIndex: number;
   counters: Record<string, number>;
@@ -294,6 +305,10 @@ export interface CardInstance {
     replaceCreatureTypes?: boolean;
     /** Couleurs fixées (« becomes a green Wurm », couche 5). */
     colors?: string[];
+    /** Hunted by The Family : « becomes a 1/1 white Human creature » : n'a plus que le type créature et ces sous-types (205.1a). */
+    setTypes?: boolean;
+    /** « … and loses all abilities » (couche 6). */
+    loseAbilities?: boolean;
   };
   /** Horodatage (613.7) : pris en arrivant sur le champ de bataille, ou en s'attachant (613.7e). */
   timestamp?: number;
@@ -481,6 +496,8 @@ export interface CardInstance {
   kickedWith?: string[];
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */
   chosenType?: string;
+  /** Day of the Moon : les noms de carte de créature choisis pour ce permanent (« a name chosen for this enchantment »). */
+  chosenNames?: string[];
   /** Sower of Discord : les joueurs choisis en arrivant. */
   chosenPlayers?: PlayerId[];
   /** Opposition Agent : le joueur dont la recherche de ce sort ou de cette capacité est contrôlée. */
@@ -925,7 +942,7 @@ export interface GameState {
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
   /** Les créatures mortes ce tour (« for each creature that died this turn », Bone Devourer) : contrôleur et sous-types au moment de mourir. */
-  deathsThisTurn?: { turn: number; list: { controllerId: PlayerId; subtypes: string[] }[] };
+  deathsThisTurn?: { turn: number; list: { controllerId: PlayerId; subtypes: string[]; /** Force au moment de mourir (Genesis of the Daleks : « the total power of Daleks that died this turn »). */ power?: number }[] };
   /**
    * Équipes. En chacun pour soi, chaque joueur est seul dans son équipe.
    * L'ordre des joueurs à l'intérieur d'une équipe suit l'ordre du tour.

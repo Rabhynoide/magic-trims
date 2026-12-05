@@ -44,6 +44,8 @@ export function countOf(text: string): Amount | null {
 export function quantityOf(text: string, lastTarget: number): Amount | null {
   const t = text.trim();
   let m: RegExpExecArray | null;
+  // Sycorax Commander : « the number of cards in their hand » (le joueur de l'événement, ou celui d'un choix scélérat).
+  if (/^the number of cards in (?:their|that player's|that opponent's) hand$/i.test(t) && lastTarget < 0) return { q: { eventHand: true } };
   if ((m = /^(its|that creature's|~'s|this (?:creature|artifact|enchantment|Vehicle)'s|her|his) (power|toughness)$/i.exec(t))) {
     const stat = m[2]!.toLowerCase() as "power" | "toughness";
     if (/^(~'s|this \w+'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
@@ -91,9 +93,15 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
   if ((m = /^the number of (.+)$/i.exec(t))) return countOf(m[1]!);
+  if (/^the total mana value of (?:those exiled cards|the exiled cards|cards exiled this way)$/i.test(t)) return { q: { exiledMv: true } };
   // Summon: Bahamut : « the total mana value of other permanents you control » (Metalwork Colossus pour les statiques).
   if (/^the total mana value of /i.test(t)) {
     const spec = parseXValue(t);
+    return spec ? { q: { count: spec } } : null;
+  }
+  // Genesis of the Daleks : « the total power of Daleks that died this turn ».
+  if (/^the total power of .+ that died (?:under .+ control )?this turn$/i.test(t)) {
+    const spec = parseCount(t);
     return spec ? { q: { count: spec } } : null;
   }
   // Décomptes des statiques sans « the number of » : « your life total », « your devotion to black », « the amount of life you gained this turn ».
@@ -258,8 +266,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (/^each opponent$/i.test(who)) return [{ type: "damageEach", who: "opponents", amount: q }];
     if (/^each player$/i.test(who) && perPlayer) return [{ type: "damageEach", who: "players", amount: q }];
     if (/^that creature$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "eventCard", amount: q }];
+    if (/^that (?:player|opponent)$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "event", amount: q }];
     const spec = damageTarget(who);
-    return spec ? [{ type: "damage", target: target(spec), amount: q }] : null;
+    if (!spec) return null;
+    const t = target(spec);
+    // « … to target player equal to the number of cards in that player's hand » : la main de la cible (Sudden Impact).
+    return [{ type: "damage", target: t, amount: typeof q === "object" && "q" in q && "eventHand" in q.q && spec.player ? { q: { handOf: t } } : q }];
   }
   if ((m = new RegExp(`^~ deals ${NUM} damage to (.+?) for each (.+)$`, "i").exec(s))) {
     const n = amount(m[1]!);

@@ -327,6 +327,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "phaseOutSelf": {
+      if (self?.zone === "battlefield") phaseOut(g, [self]);
+      break;
+    }
     case "phaseOut": {
       if (effect.fromIndex) {
         const list = targets.flatMap((tgt, i) => (i >= effect.target && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
@@ -423,10 +427,49 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "exileGraveyard":
       for (const p of whoOf(effect.who)) {
         const n = p.zones.graveyard.length;
-        for (const cid of [...p.zones.graveyard]) moveCardTo(g, cid, "exile", "top");
+        // Death in Heaven : « exiled with this enchantment » (607.2a) : les cartes exilées par la capacité d'un permanent lui sont liées.
+        for (const cid of [...p.zones.graveyard]) {
+          const moved = moveCardTo(g, cid, "exile", "top");
+          if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+        }
         log(g, null, `Le cimetière de ${p.name} est exilé (${plural(n, "carte")}).`);
       }
       break;
+    case "faceDownBattlefield": {
+      // 708 : face cachée, sous le contrôle du contrôleur de l'effet ; il peut la regarder (708.5). Seules les cartes de créature, sauf pour « the top N cards ».
+      const isCreatureCard = (id: string) => /\bCreature\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
+      let ids: string[] = [];
+      if (effect.from === "event") {
+        const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (e && (e.zone === "graveyard" || e.zone === "exile")) ids = [e.instanceId];
+      } else if (effect.from === "milledThisWay") {
+        ids = (state.moves[state.current - 1] ?? []).filter((r) => r.from === "library" && r.to === "graveyard").map((r) => r.cardId).filter((id) => g.cards[id]?.zone === "graveyard" && isCreatureCard(id));
+      } else if (effect.from === "exiledWith") {
+        const holder = ability?.sourceId ?? source.instanceId;
+        ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]!.exiledWith === holder && isCreatureCard(id));
+      } else if (eventPlayer && !eventPlayer.hasConceded) ids = eventPlayer.zones.library.slice(0, effect.from.top);
+      const names: string[] = [];
+      for (const id of ids) {
+        const moved = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, faceDown: true, ...(effect.as ? { faceDownAs: effect.as } : {}), ...(effect.tapped ? { tapped: true } : {}) });
+        if (moved.zone === "battlefield") names.push(moved.instanceId);
+      }
+      if (names.length > 0) log(g, null, `${caster.name} met ${plural(names.length, "carte")} sur le champ de bataille face cachée${effect.tapped ? " et engagée(s)" : ""}${effect.as ? ` (créature${effect.as.types.includes("Artifact") ? "-artefact" : ""} ${effect.as.subtypes.join(" ")} ${effect.as.power}/${effect.as.toughness})` : ""}.`);
+      break;
+    }
+    case "turnFaceDown": {
+      // Cyber Conversion : retournée face cachée sur place (708.2) ; une carte double face ne peut pas l'être (711.? : elle reste face visible).
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield" || c.faceDown) break;
+      // 712.16 : un permanent double face (transformable ou modal : une image par face) ne peut pas être retourné face cachée.
+      const faces = g.cardData[c.cardId]?.faces;
+      if (faces && faces.length === 2 && (faces.some((f) => f.image) || faces[1]!.manaCost === "")) break;
+      const name = cardName(g, c);
+      c.faceDown = true;
+      if (effect.as) c.faceDownAs = effect.as;
+      c.revealedTo = [c.controllerId];
+      log(g, null, `${name} est retournée face cachée${effect.as ? ` : c'est une créature${effect.as.types.includes("Artifact") ? "-artefact" : ""} ${effect.as.subtypes.join(" ")} ${effect.as.power}/${effect.as.toughness}` : ""}.`);
+      break;
+    }
     case "selfToLibraryBottom": {
       if (source.zone === "stack" && !source.ability) {
         const owner = g.players[source.ownerId]!;
@@ -469,7 +512,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "sacrificeMany": {
-      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal)) {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
           const c = g.cards[id];
           if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
@@ -481,7 +524,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "sacrificeKeep": {
-      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal)) {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         const kept = new Set(effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? []));
         const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId));
         for (const c of doomed) sacrificePermanent(g, c);
