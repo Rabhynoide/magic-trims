@@ -4446,6 +4446,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (!kickConditionHolds(source, effect)) continue;
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
     if (effect.ifPaid && !c.state.optionalDone) continue;
+    if (effect.ifNotPaid && c.state.optionalDone) continue;
     if (effect.ifVote) {
       const votes = c.state.votes ?? {};
       const mine = votes[effect.ifVote.option] ?? 0;
@@ -5320,7 +5321,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.cardChoice = { index, options: Array.from({ length: Math.min(have, 99) + 1 }, (_, n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: `Combien de {E} payer ? (0 : ne rien payer ; tu en as ${have})`, playerId: controller.id };
         return true;
       }
-      const need = energyToPay(g, effect.amount, targets, legal);
+      const need = energyToPay(g, effect.amount, targets, legal, card);
       if (need > have) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
@@ -6551,11 +6552,11 @@ export function grantAbilityText(g: GameState, card: CardInstance, text: string,
  * Une vraie capacité déclenchée, une par objet, qui passe par la pile à la prochaine étape de fin (ou celle de `player`).
  * Celle qui serait déclenchée pendant l'étape de fin elle-même attend la suivante (603.7b) ; elle disparaît avec son contrôleur (800.4a).
  */
-export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId }): void {
+export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId; unlessEnergyMv?: boolean }): void {
   const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
   const next = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
   const playerId = action.player === "any" ? (inEnd ? next : g.turn.activePlayerId) : action.player;
-  const text = `At the beginning of the end step, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects.`;
+  const text = `At the beginning of the end step, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects${action.unlessEnergyMv ? " unless you pay an amount of {E} equal to its mana value" : ""}.`;
   if (action.cardIds.length === 0) return;
   (g.delayedTriggers ??= []).push({
     text,
@@ -7308,12 +7309,16 @@ export function payLife(g: GameState, actor: PlayerState, amount: number): void 
 }
 
 /** « you may pay N {E} », « an amount of {E} equal to that permanent's mana value » : le nombre de {E} demandé (cible lue au début de la résolution). */
-export function energyToPay(g: GameState, amount: Amount, targets: Target[], legal: boolean[]): number {
+export function energyToPay(g: GameState, amount: Amount, targets: Target[], legal: boolean[], card?: CardInstance): number {
   if (typeof amount === "number") return amount;
+  if (typeof amount === "object" && "q" in amount && "eventManaValue" in amount.q) {
+    const e = card?.ability?.eventCardId ? g.cards[card.ability.eventCardId] : undefined;
+    return e ? (g.cardData[e.cardId]?.manaValue ?? 0) : 0;
+  }
   if (typeof amount === "object" && "q" in amount && "manaValueOf" in amount.q) {
     const t = targets[amount.q.manaValueOf];
     const c = legal[amount.q.manaValueOf] && t && t.kind !== "player" ? g.cards[t.id] : undefined;
-    return c && !c.isToken ? (g.cardData[c.cardId]?.manaValue ?? 0) : 0;
+    return c ? (g.cardData[c.cardId]?.manaValue ?? 0) : 0;
   }
   return 0;
 }

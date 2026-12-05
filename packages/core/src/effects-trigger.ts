@@ -366,6 +366,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
   if (/^transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf" }];
   if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];
+  // Satya : « sacrifice those objects unless you pay an amount of {E} equal to its mana value » (texte de la capacité retardée).
+  if (/^sacrifice those objects unless you pay an amount of \{E\} equal to (?:its|their) mana value$/i.test(s)) {
+    return [{ type: "payEnergy", amount: { q: { eventManaValue: true } } }, { type: "delayedBatch", action: "sacrifice", ifNotPaid: true }];
+  }
   if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?) those objects$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
     return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}) }];

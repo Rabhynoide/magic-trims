@@ -2,7 +2,7 @@ import { isCreature } from "../combat.js";
 import { matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
-import { cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
+import { attackDefender, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
@@ -58,10 +58,14 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         instance.isToken = true;
         instance.summoningSick = true;
         if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
+        if (effect.attacking) instance.tapped = true;
         caster.zones.battlefield.push(instance.instanceId);
+        // 508.4 : « tapped and attacking » : il attaque le joueur ou planeswalker de la source (sans déclencheur « attacks »).
+        const defender = effect.attacking ? attackDefender(g, ability?.sourceId ?? self?.instanceId, caster.id) : undefined;
+        if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
         noteObject(instance.instanceId);
         emitEnters(g, instance);
-        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}.`);
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}${effect.attacking && g.combat ? ", engagé et attaquant" : ""}.`);
       }
       break;
     }

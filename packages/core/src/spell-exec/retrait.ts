@@ -233,7 +233,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const ofId = effect.of === "self" ? (ability?.sourceId ?? source.instanceId) : effect.of ? (legal[effect.of.target] ? card(effect.of.target)?.instanceId : undefined) : undefined;
       const ids = effect.of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : [];
       if (ids.length === 0) break;
-      addDelayedAction(g, { action: effect.action, cardIds: [...ids], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}) });
+      // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
+      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}) });
       const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main" }[effect.action];
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début de la prochaine étape de fin.`);
       break;
