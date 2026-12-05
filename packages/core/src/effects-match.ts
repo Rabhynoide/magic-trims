@@ -309,7 +309,12 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     return spellMatches(faceData(g, card).typeLine, spec.spell);
   }
   // Clockspinning : une carte suspendue en exil (702.62b).
-  if (card.zone === "exile") return !!spec.suspended && isSuspended(g, card);
+  if (card.zone === "exile") {
+    if (spec.suspended && isSuspended(g, card)) return true;
+    // Time Reaper : une carte face visible en exil du joueur de l'événement (« they own »).
+    const src = sourceId ? g.cards[sourceId] : undefined;
+    return !!spec.exiledOfEvent && !card.faceDown && !!src?.ability?.eventPlayerId && card.ownerId === src.ability.eventPlayerId;
+  }
   if (card.zone === "graveyard") {
     const f = spec.graveyard;
     if (!f) return false;

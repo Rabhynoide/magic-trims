@@ -207,7 +207,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number)(?: that hasn't been chosen)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
@@ -224,8 +224,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Le libellé s'arrête à la fin de la ligne : les lignes de mots-clés qui suivent (« Rebound ») n'en font pas partie.
       list.push({ label: bullet.split("\n")[0]!.trim(), effects: parsed.effects, ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
-    const max = kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
-    result.modes = { min, max, list, ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
+    // Doomsday Confluence : « Choose X. You may choose the same mode more than once. » : exactement X modes (X payé, `countX`).
+    const max = kind === "x" ? 99 : kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
+    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
     return result;
   }
   const result: SpellEffects = { targets: [], effects: [], unknown: [] };
@@ -247,6 +248,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     return null;
   };
   let roleH: ReturnType<typeof roleHost> = null;
+  let mm2: RegExpExecArray | null = null;
   /** Le destinataire d'une prévention (« you », « creatures you control », « target creature », « this creature ») : `null` si non compris. Ne crée aucune cible. */
   const preventRecipient = (text: string): { to: PreventTo; spec?: TargetSpec } | null => {
     const t = text.trim();
@@ -585,6 +587,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Mot de capacité (« Ferocious — », « Raid — ») : retiré comme pour les permanents (`stripAbilityWord`), la condition qui suit est lue normalement.
     let s = stripAbilityWord(sentence.replace(/\.$/, ""));
+    // The Flood of Mars : « If it's a creature, it becomes a copy of this creature. If it's a land, it becomes an Island in addition to its other types. »
+    if (/^if it's a creature, it becomes a copy of ~$/i.test(s) && result.targets.at(-1)?.permanent && /^if it's a land, it becomes an? ([A-Z][a-z]+) in addition to its other types\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+      const sub = /^if it's a land, it becomes an? ([A-Z][a-z]+) in addition/i.exec(sentences[sentences.indexOf(sentence) + 1]!.trim())![1]!;
+      result.effects.push({ type: "copySelfOrLandType", target: result.targets.length - 1, landSubtype: sub });
+      followUps.push(/^if it's a land, it becomes an? [a-z]+ in addition to its other types$/i);
+      continue;
+    }
     // Choix scélérat (701.55) : « Each opponent faces a villainous choice — A, or B. » Chaque option est lue seule ; ses effets portent `villain`.
     {
       // « Each opponent faces a villainous choice — Each artifact creature … » : pas un mot de capacité (retiré à tort par `stripAbilityWord`).
@@ -1342,7 +1351,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "shuffle", who: { target: (result.effects.at(-1) as { libraryOf: number }).libraryOf } });
       continue;
     }
-    if (/^you may play that card for as long as it remains exiled$/i.test(s) && result.effects.some((e) => e.type === "search" && e.to === "exile")) {
+    // Rassilon, the War President : « exile the top card of your library. You may play that card for as long as it remains exiled. »
+    if (/^you may play that card for as long as it remains exiled$/i.test(s) && result.effects.some((e) => (e.type === "search" && e.to === "exile") || (e.type === "exileTop" && e.who === "you" && e.count === 1 && !e.faceDown))) {
       result.effects.push({ type: "playExiledFree", lands: true, paid: true });
       continue;
     }
@@ -1810,6 +1820,32 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. »
+    if (/^put target face-up card (?:they|that player) owns? in exile on the bottom of (?:their|its owner's) library$/i.test(s)) {
+      const gain = /^if you do, you gain (\d+) life\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");
+      result.effects.push({ type: "exiledToBottom", target: target({ label: "carte face visible en exil de ce joueur", exiledOfEvent: true }), ...(gain ? { gainLife: parseInt(gain[1]!, 10) } : {}) });
+      if (gain) followUps.push(/^if you do, you gain \d+ life$/i);
+      continue;
+    }
+    // Vislor Turlough : « You may have an opponent gain control of it. If you do, it's goaded for as long as they control it. » (701.15 :
+    // provoquée par son ancien contrôleur tant que l'adversaire choisi la contrôle).
+    if (/^(?:you may )?have an opponent gain control of (?:it|~)$/i.test(s) && /^if you do, (?:it's|~ is) goaded for as long as they control (?:it|~)\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+      result.effects.push({ type: "donateSelfGoaded" });
+      followUps.push(/^if you do, (?:it's|~ is) goaded for as long as they control /i);
+      continue;
+    }
+    // Lavaclaw Reaches : « Until end of turn, ~ becomes a 2/2 black and red Elemental creature with "{X}: This creature gets +X/+0 until end of turn."
+    // It's still a land. » : l'animation, puis la capacité entre guillemets donnée jusqu'à la fin du tour (couche 6).
+    if ((m = /^(until end of turn, ~ becomes an? .+? creature) with "([^"]+?)\.?"\s*(it's still a land\.?)?$/i.exec(sentence.trim()))) {
+      const base = parseSpellEffects(`${m[1]!}.${m[3] ? " It's still a land." : ""}`, cardName);
+      const text = `${m[2]!.replace(/(^|: )~/g, "$1This creature").replace(/~/g, "this creature")}.`;
+      const granted = parsePermanentAbilities(text, cardName);
+      const one = granted.unknown.length === 0 && granted.statics.length === 0 && granted.triggers.length + granted.activated.length === 1 && [...granted.triggers, ...granted.activated].every((a) => a.effects.unknown.length === 0);
+      if (one && base.unknown.length === 0 && base.targets.length === 0 && base.effects.length === 1 && base.effects[0]!.type === "animate") {
+        result.effects.push(base.effects[0]!, { type: "grantTriggerSelf", text });
+        continue;
+      }
+    }
     // Summon: Primal Odin : « This creature gains "Whenever this creature deals combat damage to a player, that player loses the game." » (sans durée).
     if ((m = /^~ gains "((?:When(?:ever)?|At) .+?)\.?"\.?$/i.exec(sentence.trim()))) {
       const granted = parsePermanentAbilities(`${m[1]!}.`, cardName);
@@ -2122,6 +2158,25 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "othersBecomeCopy", target: result.targets.length - 1, ...(except ? { except } : {}) });
         continue;
       }
+    }
+    // The Toymaker's Trap : nombre secret, deviné par un adversaire.
+    if ((m = /^secretly choose a number between 1 and (\d+) that hasn't been chosen$/i.exec(s))) {
+      const rest = sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 5).map((x) => x.trim()).join(" ");
+      if (/^If you do, an opponent guesses which number you chose,? (?:then )?you reveal the number you chose\. If they guessed wrong, they lose life equal to the number they guessed and you draw a card\. If they guessed right, sacrifice (?:~|this enchantment)\.?$/i.test(rest)) {
+        result.effects.push({ type: "secretNumberGuess", max: parseInt(m[1]!, 10) });
+        followUps.push(/^if you do, an opponent guesses which number you chose/i, /^(?:then )?you reveal the number you chose$/i, /^if they guessed wrong, they lose life equal to the number they guessed and you draw a card$/i, /^if they guessed right, sacrifice /i);
+        continue;
+      }
+    }
+    // Don't Blink : remplacement jusqu'à la fin du tour (614.1a).
+    if (/^until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead$/i.test(s)) {
+      result.effects.push({ type: "enterFromExileShuffleTurn" });
+      continue;
+    }
+    // Zygon Infiltrator : « This creature becomes a copy of that creature for as long as that creature remains tapped. »
+    if (/^~ becomes a copy of (?:that creature|it) for as long as (?:that creature|it) remains tapped$/i.test(s) && result.targets.at(-1)?.permanent) {
+      result.effects.push({ type: "becomeCopy", target: result.targets.length - 1, whileTapped: true });
+      continue;
     }
     // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
     // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».
@@ -3091,6 +3146,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), fromIndex: true });
     } else if (/^~ phases out$/i.test(s)) {
       result.effects.push({ type: "phaseOutSelf" });
+    } else if (/^~ isn't a creature until end of turn$/i.test(s)) {
+      // Weeping Angel : « this creature isn't a creature until end of turn » (couche 4, perd le type et ses sous-types de créature).
+      result.effects.push({ type: "selfNotCreatureTurn" });
     } else if ((m = /^(up to one )?target (.+?) phases out$/i.exec(s))) {
       const filter = parsePermanentFilter(m[2]!);
       if (!filter) {
@@ -3237,6 +3295,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^(?:you )?lose ${NUM} life$`, "i").exec(s))) {
       const n = amount(m[1]!);
       result.effects.push({ type: "life", who: "you", amount: n === "X" ? "-X" : -(n as number) });
+    } else if (
+      (m = /^(?:you )?create an? ((?:white|blue|black|red|green)(?: and (?:white|blue|black|red|green))?) Aura enchantment token named ([A-Z][^.]+?) attached to (.+)$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) &&
+      (mm2 = /^that token has enchant creature and "(Enchanted creature [^"]+?)\.?"\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) &&
+      parsePermanentAbilities(`${mm2[1]!}.`, m[2]!).statics.length === 1 &&
+      parsePermanentAbilities(`${mm2[1]!}.`, m[2]!).unknown.length === 0 &&
+      (roleH = roleHost(m[3]!))
+    ) {
+      // The Rani : « create a red Aura enchantment token named Mark of the Rani attached to another target creature. That token has enchant
+      // creature and "Enchanted creature gets +2/+2 and is goaded." » (jeton Aura nommé, comme un Rôle sans le sous-type).
+      const colors = m[1]!.split(" and ").map((c) => COLORS[c]!);
+      result.effects.push({ type: "roleToken", role: m[2]!, host: roleH, custom: { colors, text: `Enchant creature\n${mm2[1]!}.` } });
+      followUps.push(/^that token has enchant creature and "/i);
     } else if ((m = /^(?:you )?create an? (Cursed|Monster|Royal|Sorcerer|Virtuous|Wicked|Young Hero) Role token attached to (.+)$/i.exec(s)) && (roleH = roleHost(m[2]!))) {
       // Witch's Mark, Cursed Courtier : un jeton Aura « Role » attaché à une créature (111.10j-r).
       result.effects.push({ type: "roleToken", role: m[1]!.replace(/\b\w/g, (ch) => ch.toUpperCase()), host: roleH });

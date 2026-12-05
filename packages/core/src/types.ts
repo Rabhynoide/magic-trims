@@ -195,6 +195,8 @@ export type EffectMod =
   | { kind: "addSubtypes"; subtypes: string[] }
   /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
   | { kind: "setCardTypes"; types: string[] }
+  /** Couche 4 : perd ces types de carte et leurs sous-types (« ~ isn't a creature until end of turn »). */
+  | { kind: "removeCardTypes"; types: string[] }
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */
   | { kind: "ability"; text: string }
   /** Couche 3 : échange les zones de texte de ces deux objets (Exchange of Words, 612.5). */
@@ -288,6 +290,8 @@ export interface CardInstance {
   saddledBy?: CardInstanceId[];
   /** Devenu une copie « until end of turn » (Mirage Mirror) : les données à retrouver au nettoyage. */
   tempCopyRevert?: string;
+  /** Zygon Infiltrator : copie de `of` tant que ce permanent reste engagé ; `revert` : les données d'avant. */
+  copyWhileTapped?: { of: CardInstanceId; revert: string };
   /**
    * Devenu créature-artefact par un effet (« becomes an artifact creature », Katsumasa, Tezzeret) : jusqu'à la fin
    * du tour, ou pour toujours si `forever`. `power` / `toughness` : sa force et son endurance de base (« 4/4 »).
@@ -364,6 +368,10 @@ export interface CardInstance {
   /** Saga avec lecture anticipée : le chapitre de départ choisi en la lançant. */
   chapter?: number;
   /** Victime (702.153a) : le coût de victime a été payé (sa capacité déclenchée copie le sort). */
+  /** Conspiration payée (702.78a) : deux créatures de sa couleur engagées en le lançant. */
+  conspirePaid?: boolean;
+  /** Mots-clés donnés au sort par un permanent en le lançant (Ashad : « Casualty 2 », Rassilon : « Conspire ») : ses capacités déclenchées en plus. */
+  spellGrants?: string[];
   casualtyPaid?: boolean;
   /** Réplique (702.56a) : le nombre de fois où le coût de réplique a été payé. */
   replicatePaid?: number;
@@ -450,6 +458,8 @@ export interface CardInstance {
   phasedUntil?: { sourceId: CardInstanceId; whileTapped?: boolean };
   /** Provoquée par ces joueurs (jusqu'à leur prochain tour) : doit attaquer, et un autre joueur si possible. */
   goadedBy?: PlayerId[];
+  /** Vislor Turlough : provoquée par `by` tant que `controller` la contrôle (« goaded for as long as they control it »). */
+  goadedWhile?: { by: PlayerId; controller: PlayerId };
   /** « Doesn't untap during its controller's next untap step » (Ojutai's Breath) : cette étape de dégagement de `player` laisse le permanent engagé, `steps` fois. */
   skipUntap?: { player: PlayerId; steps: number };
   /** « …doesn't untap during its controller's untap step for as long as you control ~ / ~ remains tapped » (Icefall Regent, Amber Prison). */
@@ -531,6 +541,12 @@ export interface CardInstance {
   mustChange?: boolean;
   /** Khârn the Betrayer : l'adversaire choisi qui en prend le contrôle (appliqué aux actions d'état suivantes). */
   betrayedTo?: PlayerId;
+  /** The Toymaker's Trap : les nombres déjà choisis en secret (« that hasn't been chosen »). */
+  chosenNumbers?: number[];
+  /** Sort lancé depuis l'exil (Don't Blink : « after being cast from exile »). */
+  castFromExile?: boolean;
+  /** Weeping Angel : ses blessures de combat sont prévenues et la créature touchée est mélangée dans la bibliothèque de son propriétaire. */
+  shuffleIntoLibrary?: boolean;
   /**
    * Capacité déclenchée sur la pile (et non une carte) : elle montre l'image
    * de sa source et disparaît quand elle se résout ou quitte la pile.
@@ -909,6 +925,8 @@ export interface GameState {
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain), effacé au nettoyage. */
   damageUnpreventableTurn?: boolean;
   /** 615.5 : suites de préventions à exécuter juste après l'événement de blessures (`checkStateBasedActions`), avec les blessures prévenues et la source. */
+  /** Don't Blink : le tour pendant lequel les créatures qui arriveraient depuis l'exil (ou lancées depuis l'exil) sont mélangées dans la bibliothèque. */
+  enterFromExileShuffle?: number;
   preventionFollowUps?: { followUp: PreventionFollowUp; amount: number; sourcePlayerId: PlayerId; sourceCardId?: CardInstanceId }[];
   /** Heroic Sacrifice : jusqu'à la fin du tour, les blessures destinées à `controllerId` et à ses créatures vont à la créature choisie (615 : remplacement, tant qu'elle est sur le champ de bataille). */
   damageRedirects?: DamageRedirect[];

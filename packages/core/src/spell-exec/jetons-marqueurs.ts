@@ -50,7 +50,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
             : allMatching(effect.host.each);
       for (const host of hosts) {
         if (host.zone !== "battlefield" || !isCreature(g, host)) continue;
-        createRoleTokens(g, caster, effect.role, host);
+        createRoleTokens(g, caster, effect.role, host, effect.custom);
       }
       break;
     }

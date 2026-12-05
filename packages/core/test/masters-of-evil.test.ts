@@ -6,6 +6,8 @@ import { cardSupport } from "../src/effects.js";
 import { abilitiesOf, abilitiesOfCard } from "../src/triggers.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "../src/reducer.js";
+import { goadersOf, legendRuleApplies } from "../src/statics.js";
+import { viewFor } from "../src/view.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { abilityIndex } from "./mister-fantastic-helpers.js";
@@ -128,32 +130,11 @@ function toCombat(g: GameState): GameState {
   return settle(g);
 }
 
-/** Cartes du deck encore à faire (PR suivante) : la liste doit se vider. */
-const PENDING = [
-  "Doomsday Confluence",
-  "The Master, Multiplied",
-  "Clockwork Droid",
-  "Weeping Angel",
-  "Cult of Skaro",
-  "Cyberman Patrol",
-  "Lavaclaw Reaches",
-  "Don't Blink",
-  "The Flood of Mars",
-  "Zygon Infiltrator",
-  "The Toymaker's Trap",
-  "Exterminate!",
-  "Auton Soldier",
-  "Time Reaper",
-  "The Rani",
-  "The Beast, Deathless Prince",
-  "Vislor Turlough",
-  "The Master, Formed Anew",
-  "Rassilon, the War President",
-  "Ashad, the Lone Cyberman",
-];
+/** Cartes du deck encore à faire : aucune. */
+const PENDING: string[] = [];
 
 describe("Deck Masters of Evil : support", () => {
-  it("toutes les cartes sont entièrement gérées, sauf celles de la PR suivante", () => {
+  it("toutes les cartes sont entièrement gérées", () => {
     const notFull = (deck as OracleCard[]).filter((c) => !PENDING.includes(c.name) && cardSupport(real(c.name)).level !== "full").map((c) => `${c.name} : ${cardSupport(real(c.name)).unknown?.join(" | ")}`);
     expect(notFull).toEqual([]);
   });
@@ -375,5 +356,206 @@ describe("Provocation (701.15)", () => {
     g = settle(g);
     expect(g.cards[a]!.goadedBy).toEqual(["p1"]);
     expect(g.cards[b]!.goadedBy).toBeUndefined();
+  });
+});
+
+describe("Deck Masters of Evil, lot 2 : comportement", () => {
+  const dalek = (name = "Dalek") => fakeCard(name, { typeLine: "Artifact Creature — Dalek", power: "3", toughness: "3", manaCost: "{3}", manaValue: 3, colors: ["B"] });
+  const toAttack = (g: GameState) => {
+    for (let i = 0; i < 4 && g.turn.step !== "declareAttackers"; i++) g = act(g, "p1", { type: "nextStep" });
+    return g;
+  };
+
+  it("Clockwork Droid : épuisé en attaquant, il ne peut pas être bloqué, regarde 1 carte et ne se dégagera pas", () => {
+    let g = toMain(newTestGame(2));
+    let droid: string, other: string;
+    [g, droid] = put(g, "p1", real("Clockwork Droid"));
+    [g, other] = put(g, "p1", bear());
+    g = toAttack(g);
+    expect(refuse(g, "p1", { type: "declareAttackers", attackers: [{ cardId: other, defender: "p2", exert: true }] })).toMatch(/épuisé/);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: droid, defender: "p2", exert: true }] });
+    g = settle(g);
+    expect(hasKeyword(g, g.cards[droid]!, "can't be blocked" as never) || characteristics(g, g.cards[droid]!).keywords.includes("can't be blocked")).toBe(true);
+    expect(g.cards[droid]!.skipUntap).toEqual({ player: "p1", steps: 1 });
+  });
+
+  it("Cult of Skaro : un mode tiré au hasard quand il attaque", () => {
+    let g = toMain(newTestGame(2));
+    let cult: string;
+    [g, cult] = put(g, "p1", real("Cult of Skaro"));
+    g = toAttack(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: cult, defender: "p2" }] });
+    g = settle(g);
+    expect(g.log.map((l) => JSON.stringify(l)).join("\n")).toMatch(/Mode tiré au hasard/);
+  });
+
+  it("Doomsday Confluence : X = 2, le même mode deux fois (deux Daleks)", () => {
+    let g = toMain(newTestGame(2));
+    let sp: string;
+    [g, sp] = inHand(g, "p1", real("Doomsday Confluence"));
+    g = mana(g, "p1", "CCCCB");
+    g = act(g, "p1", { type: "castSpell", cardId: sp, x: 2 } as GameAction);
+    const before = g.players.p1!.zones.battlefield.length;
+    for (let i = 0; i < 10 && !g.cards[sp]!.modes; i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    expect(refuse(g, "p1", { type: "chooseModes", cardId: sp, modes: [1] })).toMatch(/2/);
+    g = act(g, "p1", { type: "chooseModes", cardId: sp, modes: [1, 1] });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.battlefield.length).toBe(before + 2);
+  });
+
+  it("Weeping Angel : n'est plus une créature jusqu'à la fin du tour quand un adversaire lance une créature", () => {
+    let g = toMain(newTestGame(2));
+    let angel: string;
+    [g, angel] = put(g, "p1", real("Weeping Angel"));
+    g.turn.activePlayerId = "p2";
+    g.priority = { playerId: "p2", passes: 0 } as never;
+    let b: string;
+    [g, b] = inHand(g, "p2", fakeCard("Ours flash", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{G}", manaValue: 1, oracleText: "Flash" }));
+    g = mana(g, "p2", "G");
+    g = act(g, "p2", { type: "castSpell", cardId: b });
+    g = settle(g);
+    expect(characteristics(g, g.cards[angel]!).types).not.toContain("Creature");
+  });
+
+  it("Cyberman Patrol : les créatures-artefacts que je contrôle ont l'afflict 3", () => {
+    let g = toMain(newTestGame(2));
+    let d: string;
+    [g] = put(g, "p1", real("Cyberman Patrol"));
+    [g, d] = put(g, "p1", dalek());
+    expect(characteristics(g, g.cards[d]!).abilities).toContain("Whenever this creature becomes blocked, defending player loses 3 life.");
+  });
+
+  it("Ashad : le premier sort d'artefact non légendaire du tour a la victime 2 (copie en jeton)", () => {
+    let g = toMain(newTestGame(2));
+    let victim: string;
+    [g] = put(g, "p1", real("Ashad, the Lone Cyberman"));
+    [g, victim] = put(g, "p1", bear("Victime"), 1);
+    [g] = castFree(g, "p1", real("Clockwork Droid"), { casualty: victim } as never);
+    g = settle(g);
+    expect(g.cards[victim]!.zone).toBe("graveyard");
+    expect(g.players.p1!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === "Clockwork Droid").length).toBe(2);
+  });
+
+  it("Exterminate! : réplique en engageant un Dalek par paiement", () => {
+    let g = toMain(newTestGame(2));
+    let d1: string, d2: string, t1: string, t2: string, sp: string;
+    [g, d1] = put(g, "p1", dalek("Dalek 1"));
+    [g, d2] = put(g, "p1", dalek("Dalek 2"), 1);
+    [g, t1] = put(g, "p2", bear("Cible 1"));
+    [g, t2] = put(g, "p2", bear("Cible 2"), 1);
+    [g, sp] = inHand(g, "p1", real("Exterminate!"), 2);
+    g = mana(g, "p1", "CCB");
+    expect(refuse(g, "p1", { type: "castSpell", cardId: sp, targets: [card(g, t1)], kickCount: 2, replicateTap: [d1] } as never)).toMatch(/Réplique/);
+    g = act(g, "p1", { type: "castSpell", cardId: sp, targets: [card(g, t1)], kickCount: 1, replicateTap: [d1] } as never);
+    expect(g.cards[d1]!.tapped).toBe(true);
+    for (let i = 0; i < 10 && !g.stack.some((id) => g.cards[id]!.newTargets); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    const copy = g.stack.find((id) => g.cards[id]!.newTargets)!;
+    g = act(g, "p1", { type: "chooseTargets", cardId: copy, targets: [card(g, t2)] });
+    g = settle(g);
+    expect(g.cards[t2]!.zone).toBe("graveyard");
+    expect(g.cards[t1]!.zone).toBe("graveyard");
+    expect(g.players.p2!.life).toBeLessThan(40);
+    void d2;
+  });
+
+  it("Rassilon : le sort non-créature lancé depuis l'exil a la conspiration", () => {
+    let g = toMain(newTestGame(2));
+    let c1: string, c2: string, sp: string;
+    [g] = put(g, "p1", real("Rassilon, the War President"));
+    [g, c1] = put(g, "p1", fakeCard("Zombie 1", { typeLine: "Creature — Zombie", power: "2", toughness: "2", manaCost: "{B}", manaValue: 1, colors: ["B"] }), 1);
+    [g, c2] = put(g, "p1", fakeCard("Zombie 2", { typeLine: "Creature — Zombie", power: "2", toughness: "2", manaCost: "{B}", manaValue: 1, colors: ["B"] }), 1);
+    [g, sp] = inHand(g, "p1", fakeCard("Sondage", { typeLine: "Sorcery", manaCost: "{1}{B}", manaValue: 2, colors: ["B"], oracleText: "Draw a card." }), 1);
+    g = act(g, "p1", { type: "moveCard", cardId: sp, to: "exile", force: true });
+    g.cards[sp]!.castPermission = { free: false, turn: g.turn.number, lasting: true, reason: "test", caster: "p1" };
+    g = mana(g, "p1", "CB");
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "castSpell", cardId: sp, conspire: [c1, c2] } as never);
+    g = settle(g);
+    expect(g.cards[c1]!.tapped && g.cards[c2]!.tapped).toBe(true);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 2);
+  });
+
+  it("Don't Blink : une créature qui reviendrait de l'exil est mélangée dans la bibliothèque", () => {
+    let g = toMain(newTestGame(2));
+    let b: string;
+    [g, b] = inHand(g, "p2", bear());
+    const cid = g.cards[b]!.cardId;
+    g = act(g, "p2", { type: "moveCard", cardId: b, to: "exile", force: true });
+    const ex = Object.values(g.cards).find((c) => c.cardId === cid)!.instanceId;
+    [g] = castFree(g, "p1", real("Don't Blink"), {});
+    g = settle(g);
+    g = act(g, "p2", { type: "moveCard", cardId: ex, to: "battlefield", force: true });
+    const now = Object.values(g.cards).filter((c) => c.cardId === cid);
+    expect(now.map((c) => c.zone)).toEqual(["library"]);
+  });
+
+  it("The Toymaker's Trap : nombre secret caché à l'adversaire, mauvaise réponse = PV perdus et pioche", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("The Toymaker's Trap"));
+    g = endTurn(settle(g), "p1");
+    g = endTurn(settle(g), "p2");
+    for (let i = 0; i < 3 && !g.stack.some((id) => g.cards[id]?.cardChoice); i++) g = settle(g);
+    let p = pending(g);
+    expect(p.cardChoice!.options).toEqual(["choix:1", "choix:2", "choix:3", "choix:4", "choix:5"]);
+    g = act(g, "p1", { type: "chooseCards", cardId: p.instanceId, cardIds: ["choix:3"] });
+    g = settle(g);
+    p = pending(g);
+    expect(p.cardChoice!.playerId).toBe("p2");
+    const seen = viewFor(g, "p2").stack.find((c) => !c.hidden && c.instanceId === p.instanceId) as { choices?: Record<number, string[]> } | undefined;
+    expect(Object.values(seen?.choices ?? {}).flat()).not.toContain("choix:3");
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p2", { type: "chooseCards", cardId: p.instanceId, cardIds: ["choix:2"] });
+    g = settle(g);
+    expect(g.players.p2!.life).toBe(38);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
+  });
+
+  it("Vislor Turlough : l'adversaire en prend le contrôle et elle est provoquée tant qu'il la contrôle", () => {
+    let g = toMain(newTestGame(2));
+    let v: string;
+    [g, v] = castFree(g, "p1", real("Vislor Turlough"));
+    g = settle(g);
+    const t = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    if (t) g = act(g, "p1", { type: "decideOptional", cardId: t.instanceId, accept: true });
+    g = settle(g);
+    expect(g.cards[v]!.controllerId).toBe("p2");
+    expect(goadersOf(g, g.cards[v]!)).toEqual(["p1"]);
+  });
+
+  it("Zygon Infiltrator : copie de la créature engagée tant qu'elle reste engagée", () => {
+    let g = toMain(newTestGame(2));
+    let z: string, b: string;
+    [g, z] = put(g, "p1", real("Zygon Infiltrator"));
+    [g, b] = put(g, "p2", bear("Ours brun"));
+    g = mana(g, "p1", "CCU");
+    g = act(g, "p1", { type: "activateAbility", cardId: z, index: abilityIndex(g, z, "Body-print"), targets: [card(g, b)] });
+    g = settle(g);
+    expect(g.cards[b]!.tapped).toBe(true);
+    expect(g.cards[b]!.counters.stun).toBe(1);
+    expect(g.cardData[g.cards[z]!.cardId]!.name).toBe("Ours brun");
+    g = act(g, "p2", { type: "untapAll" });
+    g = settle(g);
+    expect(g.cardData[g.cards[z]!.cardId]!.name).toBe("Zygon Infiltrator");
+  });
+
+  it("The Flood of Mars : un terrain ciblé devient une Île en plus de ses types", () => {
+    let g = toMain(newTestGame(2));
+    let f: string, land: string;
+    [g, f] = put(g, "p1", real("The Flood of Mars"));
+    [g, land] = put(g, "p2", fakeCard("Montagne", { typeLine: "Basic Land — Mountain", oracleText: "({T}: Add {R}.)" }));
+    g = toAttack(g);
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: f, defender: "p2" }] });
+    g = settle(g, 60, () => [card(g, land)]);
+    expect(g.cards[land]!.counters.flood).toBe(1);
+    expect(characteristics(g, g.cards[land]!).subtypes).toEqual(expect.arrayContaining(["Mountain", "Island"]));
+  });
+
+  it("The Master, Multiplied : la règle des légendes ne s'applique pas à mes jetons de créature", () => {
+    let g = toMain(newTestGame(2));
+    let tok: string;
+    [g] = put(g, "p1", real("The Master, Multiplied"));
+    [g, tok] = put(g, "p1", fakeCard("Légende", { typeLine: "Legendary Creature — Human", power: "1", toughness: "1" }), 1);
+    g.cards[tok]!.isToken = true;
+    expect(legendRuleApplies(g, g.cards[tok]!)).toBe(false);
   });
 });

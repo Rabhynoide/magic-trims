@@ -13,7 +13,7 @@ import { applyDamageOp, damageOpLabel, parseDamageModify, type DamageModify } fr
 import { parseDamageRedirect, type DamageRedirectSpec } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace, type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, keywordReminderLines, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
@@ -296,6 +296,8 @@ export type StaticAbility =
   | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string }
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
+  /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */
+  | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";
@@ -385,7 +387,7 @@ export type StaticAbility =
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
   /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
-  | { kind: "preventDamage"; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean; /** Phantom Nantuko : « … prevent that damage. Remove a +1/+1 counter from this creature. » */ removeCounter?: string }
+  | { kind: "preventDamage"; /** Weeping Angel : seulement les blessures infligées à une créature, mélangée ensuite dans la bibliothèque de son propriétaire. */ toCreatures?: boolean; shuffleTarget?: boolean; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean; /** Phantom Nantuko : « … prevent that damage. Remove a +1/+1 counter from this creature. » */ removeCounter?: string }
   /**
    * Crystal Barricade, Emmara Tandris, Iroas, The Wanderer, Blessed Sanctuary : « Prevent all noncombat damage that would be dealt to other creatures you control »,
    * « … to creature tokens you control », « … to attacking creatures you control », « … to you and other permanents you control ».
@@ -461,6 +463,8 @@ export type StaticAbility =
   /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
   | { kind: "graveyardReplace"; rep: GraveyardReplace }
   | { kind: "noLegendRule"; tokensOnly: boolean; creaturesOnly?: boolean }
+  /** The Master, Multiplied : « Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control. » */
+  | { kind: "triggersSpareTokens" }
   /**
    * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
    * `yours` : « another creature you control » ; `keepOthers` : « except it has ~'s other abilities ».
@@ -470,7 +474,7 @@ export type StaticAbility =
    * `filter` : ce qui peut être copié (Phyrexian Metamorph : « any artifact or creature on the battlefield », Copy Artifact, Vesuva), évalué pour le contrôleur de la source ;
    * `except` : « except it's a Pirate in addition to its other types and it has "…" » ; `tapped` : « enter tapped as a copy » (Vesuva).
    */
-  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean }
+  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean; /** The Master, Formed Anew : « a creature card in exile with a takeover counter on it » (une carte exilée, pas un permanent). */ exileCounter?: string }
   /**
    * Essence of the Wild : « Creatures you control enter as a copy of this creature » ; Infinite Reflection : « Nontoken creatures you
    * control enter as a copy of enchanted creature » (614.1c, appliqué en premier parmi les remplacements d'arrivée hors contrôle : 616.1c).
@@ -1002,6 +1006,15 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
     return { kind: "anthem", filters, ...g, grantText: quoted.quotes };
   }
   // Matt Murdock : « Each creature you control with a counter on it has ward {1} » ; Danny Pink, Folk Hero : « Creatures you control have "Whenever …" ».
+  // Cyberman Patrol : « Artifact creatures you control have afflict 3 » : mot-clé défini par son rappel (capacités déclenchées
+  // seulement) ; le rappel est donné en texte (couche 6).
+  const reminder = /^ha(?:s|ve) ([a-z]+(?: [a-z]+)?(?: \d+)?)$/i.exec(m[2]!);
+  const reminderLines = reminder ? keywordReminderLines(reminder[1]!) : null;
+  if (reminderLines?.length && reminderLines.every((r) => /^(?:When|Whenever|At) /.test(r) && !/^When this \w+ (?:enters|dies)/.test(r))) {
+    const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
+    if (!filter) return null;
+    return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: reminderLines };
+  }
   const text = /^ha(?:s|ve) (?:"((?:When|Whenever|At) .+)"|(ward (?:\{[^}]+\})+))$/i.exec(m[2]!);
   if (text) {
     const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
@@ -1222,6 +1235,19 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if ((m = /^once during each of your turns, you may cast an? (artifact|creature|enchantment|instant|sorcery|planeswalker) spell by paying life equal to its mana value rather than paying its mana cost$/i.exec(l))) {
     return { kind: "castAltGrant", cost: "lifeForMv", zones: "any", spellTypes: [m[1]!.toLowerCase()], oncePerTurn: true };
+  }
+  // Ashad, the Lone Cyberman ; Rassilon, the War President : mots-clés de sort donnés (victime, conspiration).
+  if ((m = /^(the first|each) ((?:non)?legendary )?((?:non)?(?:artifact|creature|enchantment|instant|sorcery|planeswalker) )?spell you cast (from exile )?(each turn )?has (casualty \d+|conspire)$/i.exec(l)) && (m[1]!.toLowerCase() === "each") === !m[5]) {
+    const type = m[3]?.trim().toLowerCase();
+    return {
+      kind: "grantSpellKeyword",
+      keyword: m[6]!.replace(/^\w/, (c) => c.toUpperCase()),
+      types: type && !type.startsWith("non") ? [type] : [],
+      notTypes: type?.startsWith("non") ? [type.slice(3)] : [],
+      ...(m[2]?.toLowerCase().startsWith("non") ? { nonlegendary: true } : {}),
+      ...(m[4] ? { fromExile: true } : {}),
+      ...(m[5] ? { firstEachTurn: true } : {}),
+    };
   }
   // Aminatou, Veil Piercer : le coût de miracle est lu par `miracleCostFor` à la pioche.
   if ((m = /^each (artifact|creature|enchantment|instant|sorcery|planeswalker|nonland) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) {
@@ -1461,6 +1487,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^if an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead$/i.test(l)) return { kind: "counterModify", creature: false, plusOne: false };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
+  if (/^if ~ would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library$/i.test(l)) return { kind: "preventDamage", combat: true, bySelf: true, toCreatures: true, shuffleTarget: true };
   if (/^prevent all combat damage that would be dealt to and dealt by ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true, bySelf: true };
   if (/^prevent all combat damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true };
   if (/^prevent all damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", toSelf: true };
@@ -1541,10 +1568,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     }
   }
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
-  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures) you control$/i.exec(l))) {
+  if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures|creature tokens) you control$/i.exec(l))) {
     const what = m[1]!.toLowerCase();
-    return { kind: "noLegendRule", tokensOnly: what === "tokens", ...(what === "creatures" ? { creaturesOnly: true } : {}) };
+    return { kind: "noLegendRule", tokensOnly: what.endsWith("tokens"), ...(what.startsWith("creature") ? { creaturesOnly: true } : {}) };
   }
+  if (/^triggered abilities you control can't cause you to sacrifice or exile creature tokens you control$/i.test(l)) return { kind: "triggersSpareTokens" };
   if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control|a creature an opponent controls)(, except it has (?:~|[A-Z][\w-]*)'s other abilities|, except it's a vehicle artifact with crew (\d+) and it loses all other card types)?$/i.exec(l))) {
     return {
       kind: "enterAsCopy",
@@ -1556,6 +1584,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if ((m = /^(nontoken )?creatures you control enter as a copy of (~|this creature|enchanted creature)$/i.exec(l))) {
     return { kind: "othersEnterAsCopy", of: /enchanted/i.test(m[2]!) ? "enchanted" : "self", nontoken: !!m[1] };
+  }
+  // The Master, Formed Anew : « You may have The Master enter as a copy of a creature card in exile with a takeover counter on it. »
+  if ((m = /^you may have (?:~|[A-Z][\w-]*(?: [A-Z][\w-]*)*) enter as a copy of a creature card in exile with an? ([a-z]+) counter on it$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {
+    return { kind: "enterAsCopy", yours: false, keepOthers: false, exileCounter: m[1]! };
   }
   // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
   if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)(?:, except (.+))?$/i.exec(l))) {
@@ -2696,6 +2728,34 @@ export interface KickerInfo {
   options?: string[];
 }
 
+/**
+ * Mots-clés qu'un permanent de `playerId` donne au sort qu'il lance (Ashad : « The first nonlegendary artifact spell you cast each turn
+ * has casualty 2 » ; Rassilon : « Each noncreature spell you cast from exile has conspire ») : « Casualty 2 », « Conspire ».
+ * `earlier` : les sorts déjà lancés ce tour par ce joueur (avant celui-ci).
+ */
+export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: { typeLine: string }[]): string[] {
+  const out: string[] = [];
+  const fits = (st: Extract<StaticAbility, { kind: "grantSpellKeyword" }>, t: string) => {
+    const has = (type: string) => new RegExp(`\\b${type}\\b`, "i").test(t);
+    return (st.types.length === 0 || st.types.some(has)) && !st.notTypes.some(has) && !(st.nonlegendary && /\bLegendary\b/.test(t));
+  };
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "grantSpellKeyword" || !fits(st, typeLine)) continue;
+      if (st.fromExile && fromZone !== "exile") continue;
+      if (st.firstEachTurn && earlier.some((e) => fits(st, e.typeLine))) continue;
+      if (!out.includes(st.keyword)) out.push(st.keyword);
+    }
+  }
+  return out;
+}
+
+/** « You may exert this creature as it attacks » (701.43d) : la créature peut être épuisée en attaquant (choix à la déclaration). */
+export function mayExert(data: CardData | undefined, faceIndex = 0): boolean {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^You may exert [^.]+? as (?:it|he|she) attacks\b/m.test(text);
+}
+
 /** Victime (casualty N, 702.153a) : la force minimale de la créature à sacrifier, ou `null`. */
 export function casualtyPower(data: CardData | undefined, faceIndex = 0): number | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
@@ -2733,6 +2793,8 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
   if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
   if ((m = /^Replicate ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true, replicate: true };
+  // Exterminate! : « Replicate—Tap an untapped Dalek you control » (un permanent différent par paiement).
+  if ((m = /^Replicate\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]!, multi: true, replicate: true };
   return null;
 }
 
@@ -3655,7 +3717,10 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   }
   if (sourcePermanent && sourcePermanent.zone === "battlefield" && !source.spell) {
     staticsOf(g, sourcePermanent).forEach((s, i) => {
-      if (s.kind === "preventDamage" && s.bySelf && (!s.combat || source.combat)) prevent(`preventDamageBy:${sourcePermanent.instanceId}:${i}`, `${nm(g, sourcePermanent)} : prévient les blessures qu'elle inflige`, () => 0);
+      if (s.kind === "preventDamage" && s.bySelf && (!s.combat || source.combat) && (!s.toCreatures || (!!target.card && isCreature(g, target.card)))) {
+        const hit = target.card;
+        prevent(`preventDamageBy:${sourcePermanent.instanceId}:${i}`, `${nm(g, sourcePermanent)} : prévient les blessures qu'elle inflige`, () => 0, s.shuffleTarget && hit ? () => { hit.shuffleIntoLibrary = true; } : undefined);
+      }
     });
   }
   // Statiques de groupe (Crystal Barricade, Iroas…) : toute source qui en a une sur le champ de bataille.
@@ -3846,6 +3911,7 @@ export function partySize(g: GameState, playerId: PlayerId): number {
 /** Les joueurs qui provoquent cette créature (701.15) : un effet (`goadedBy`) ou une capacité statique (Predatory Impetus, « is goaded »). */
 export function goadersOf(g: GameState, card: CardInstance): PlayerId[] {
   const out = [...(card.goadedBy ?? [])];
+  if (card.goadedWhile && card.zone === "battlefield" && card.controllerId === card.goadedWhile.controller) out.push(card.goadedWhile.by);
   if (card.zone === "battlefield") for (const k of grantedTo(g, card).keywords) if (k.startsWith(GOADED_BY)) {
       // Les couches passent les mots-clés en minuscules : on retrouve le joueur.
       const who = g.turnOrder.find((id) => id.toLowerCase() === k.slice(GOADED_BY.length));

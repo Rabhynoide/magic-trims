@@ -40,6 +40,9 @@ export const CARTES = {
   }),
   pandorica: oracle("The Pandorica", "Legendary Artifact", "{1}{W}", "You may choose not to untap The Pandorica during your untap step.\n{1}{W}, {T}: Untap another target nonland permanent, then it phases out. It can't phase in for as long as The Pandorica remains tapped. When The Pandorica becomes untapped or leaves the battlefield, that permanent phases in. Activate only as a sorcery.", { manaValue: 2, colors: ["W"] }),
   psychicPaper: oracle("Psychic Paper", "Artifact — Equipment", "{2}", "As this Equipment becomes attached to a creature, choose a creature card name and a creature type.\nEquipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.\nEquip {2}", { manaValue: 2 }),
+  clockworkDroid: oracle("Clockwork Droid", "Artifact Creature — Robot", "{2}", "You may exert this creature as it attacks. When you do, it can't be blocked this turn and you scry 1. (An exerted creature won't untap during your next untap step. To scry 1, look at the top card of your library. You may put that card on the bottom.)", { power: "3", toughness: "1", manaValue: 2 }),
+  rassilon: oracle("Rassilon, the War President", "Legendary Creature — Time Lord Noble", "{3}{U}{B}", "At the beginning of your upkeep, you lose 2 life and exile the top card of your library. You may play that card for as long as it remains exiled.\nEach noncreature spell you cast from exile has conspire. (As you cast that spell, you may tap two untapped creatures you control that share a color with it. When you do, copy it and you may choose new targets for the copy.)", { power: "3", toughness: "4", manaValue: 5, colors: ["U", "B"] }),
+  exterminate: oracle("Exterminate!", "Sorcery", "{2}{B}", "Replicate—Tap an untapped Dalek you control. (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)\nDestroy target creature. Its controller loses 3 life.", { manaValue: 3, colors: ["B"] }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
 } as const;
 
@@ -146,6 +149,35 @@ export function nomEtType(): Scenario {
   ({ g, id: ours } = enJeu(g, "p1", CARTES.ours));
   g = act(g, "p1", { type: "attach", cardId: papier, targetId: ours });
   return { game: g, ids: { papier, ours } };
+}
+
+/** Clockwork Droid à l'étape de déclaration des attaquants : case « Épuiser » dans le panneau d'attaque. */
+export function epuiser(): Scenario {
+  let g = base(2);
+  let droid: string;
+  ({ g, id: droid } = enJeu(g, "p1", CARTES.clockworkDroid));
+  g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+  return { game: g, ids: { droid } };
+}
+
+/** Rassilon en jeu et un sort noir exilé jouable : menu « avec conspiration ». */
+export function conspiration(): Scenario {
+  let g = base(2);
+  ({ g } = enJeu(g, "p1", CARTES.rassilon));
+  const enMainId = enMain(g, "p1", CARTES.cantripNoir);
+  g = act(g, "p1", { type: "moveCard", cardId: enMainId, to: "exile", force: true });
+  const sort = g.players.p1!.zones.exile.at(-1)!;
+  g.cards[sort]!.castPermission = { free: false, turn: g.turn.number, lasting: true, reason: "Rassilon, the War President", caster: "p1", lands: true };
+  g = mana(g, "p1", "BB");
+  return { game: g, ids: { sort } };
+}
+
+/** Exterminate! en main : menu « avec réplique » (engager un Dalek par paiement). */
+export function repliqueEngager(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", CARTES.exterminate);
+  g = mana(g, "p1", "BBB");
+  return { game: g, ids: { sort } };
 }
 
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */

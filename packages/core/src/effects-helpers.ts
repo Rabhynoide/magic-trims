@@ -99,6 +99,8 @@ export const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", blac
 
 export function parseCopyExcept(text: string): CopyExcept | null {
   const out: CopyExcept = {};
+  // Auton Soldier : « it isn't legendary, is an artifact in addition to its other types, and has myriad » (sujet sous-entendu).
+  text = text.replace(/,(?: and)? (is|has) /gi, (_, v: string) => (v.toLowerCase() === "is" ? " and it's " : " and it has "));
   for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains) )|, (?=it(?:'s| has) )/i)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;

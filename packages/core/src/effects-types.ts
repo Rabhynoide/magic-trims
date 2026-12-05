@@ -46,6 +46,8 @@ export interface TargetSpec {
   random?: boolean;
   /** Clockspinning : « target permanent or suspended card » : une carte suspendue en exil peut aussi être ciblée (702.62b). */
   suspended?: boolean;
+  /** Time Reaper : « target face-up card they own in exile » : une carte face visible en exil, possédée par le joueur de l'événement. */
+  exiledOfEvent?: boolean;
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
   perOpponent?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
@@ -597,6 +599,18 @@ type EffectBase =
   /** Mise hors phase (règle 702.26) : « target creature phases out », « All permanents you control phase out ». */
   /** Renegade Silent : « This creature phases out. » (la source de la capacité, 702.26). */
   | { type: "phaseOutSelf" }
+  /** Weeping Angel : « this creature isn't a creature until end of turn » (couche 4). */
+  | { type: "selfNotCreatureTurn" }
+  /** The Toymaker's Trap : un nombre de 1 à `max` choisi en secret (jamais deux fois le même), deviné par un adversaire. */
+  | { type: "secretNumberGuess"; max: number }
+  /** Don't Blink : jusqu'à la fin du tour, les créatures qui arriveraient depuis l'exil (ou lancées depuis l'exil) sont mélangées dans la bibliothèque. */
+  | { type: "enterFromExileShuffleTurn" }
+  /** The Flood of Mars : la cible devient une copie de la source si c'est une créature, gagne ce sous-type de terrain si c'est un terrain (pour toujours). */
+  | { type: "copySelfOrLandType"; target: number; landSubtype: string }
+  /** Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. » */
+  | { type: "exiledToBottom"; target: number; gainLife?: number }
+  /** Vislor Turlough : un adversaire choisi en prend le contrôle (ou non : « you may ») ; provoquée tant qu'il la contrôle. */
+  | { type: "donateSelfGoaded" }
   | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean; /** « until ~ leaves the battlefield » (The Moment) ; `tapped` : « can't phase in for as long as ~ remains tapped » (The Pandorica). */ until?: "leaves" | "tapped" }
   | { type: "phaseOutAll"; filter: PermanentFilter; until?: "leaves"; /** Out of Time : « Put a time counter on ~ for each creature that phased out this way ». */ countersPerPhased?: string }
   /** Ripples of Potential : « Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out. » (parmi ceux qui prolifèrent). */
@@ -972,7 +986,7 @@ type EffectBase =
   | { type: "classLevel"; level: number }
   /** Nanogene Conversion : « Each other creature becomes a copy of that creature until end of turn, except it isn't legendary. » */
   | { type: "othersBecomeCopy"; target: number; except?: CopyExcept }
-  | { type: "becomeCopy"; target: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean }
+  | { type: "becomeCopy"; target: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean; /** Zygon Infiltrator : « for as long as that creature remains tapped ». */ whileTapped?: boolean }
   /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
   | { type: "switchPT"; target: number }
   /**
@@ -1186,7 +1200,7 @@ type EffectBase =
    * `host` : l'hôte du jeton Aura : une cible (indice), « it / that creature » (la créature de l'événement, sinon la source : Cursed Courtier),
    * ou chaque permanent correspondant au filtre (Asinine Antics : « For each creature your opponents control, … attached to that creature »).
    */
-  | { type: "roleToken"; role: string; host: { target: number } | "it" | { each: PermanentFilter } }
+  | { type: "roleToken"; role: string; host: { target: number } | "it" | { each: PermanentFilter }; /** The Rani : jeton Aura nommé (« named Mark of the Rani »), ses couleurs et son texte (pas un Rôle). */ custom?: { colors: string[]; text: string } }
   /** « Create a token that's a copy of target Elemental you control. » */
   | { type: "copyTarget"; target: number; except?: CopyExcept }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
@@ -1395,7 +1409,7 @@ export interface SpellEffects {
   /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
   /** Escalade (702.120) : coût payé pour chaque mode choisi au-delà du premier ; `mana` (« Escalate {1} ») ou `tap` (« Escalate—Tap an untapped creature you control »). */
   escalate?: { mana?: string; tap?: PermanentFilter };
-  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
+  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; /** Doomsday Confluence : « Choose X » (exactement X modes, X payé en lançant le sort). */ countX?: boolean; /** Cult of Skaro : « choose one at random » (le mode est tiré au hasard). */ random?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
   /** Paradigme (Improvisation Capstone) : le sort est exilé en se résolvant ; la première fois, on pourra en lancer une copie au début de chacune de ses premières phases principales. */
   paradigm?: boolean;

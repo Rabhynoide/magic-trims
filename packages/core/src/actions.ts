@@ -96,6 +96,10 @@ export type GameAction =
       tapCost?: CardInstanceId;
       /** Escalade (702.120) : les créatures engagées pour le coût, une par mode choisi au-delà du premier (« Escalate—Tap an untapped creature you control »). */
       escalateTap?: CardInstanceId[];
+      /** Conspiration (702.78a) : les deux créatures engagées qui partagent une couleur avec le sort (le sort est copié). */
+      conspire?: CardInstanceId[];
+      /** Réplique « Tap an untapped Dalek you control » (Exterminate!) : un permanent engagé par paiement (`kickCount`). */
+      replicateTap?: CardInstanceId[];
       /** Saga avec lecture anticipée (« Read ahead ») : le chapitre de départ. */
       chapter?: number;
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
@@ -231,7 +235,7 @@ export type GameAction =
   /** Choisit les cibles d'une capacité déclenchée qu'on contrôle, sur la pile. */
   | { type: "chooseTargets"; cardId: CardInstanceId; targets: Target[] }
   /** Déclare les attaquants (étape des attaquants), chacun vers un joueur adverse. Une liste vide : pas d'attaque. */
-  | { type: "declareAttackers"; attackers: { cardId: CardInstanceId; defender: PlayerId; /** Planeswalker ou bataille attaqué (son contrôleur / protecteur est `defender`). */ permanent?: CardInstanceId }[] }
+  | { type: "declareAttackers"; attackers: { cardId: CardInstanceId; defender: PlayerId; /** Planeswalker ou bataille attaqué (son contrôleur / protecteur est `defender`). */ permanent?: CardInstanceId; /** Épuiser la créature en attaquant (701.43, « You may exert this creature as it attacks »). */ exert?: boolean }[] }
   /** Déclare ses bloqueurs (étape des bloqueurs), chacun contre un attaquant. Une liste vide : pas de blocage. */
   | { type: "assignCombatDamage"; attackerId: CardInstanceId; blockers: Record<CardInstanceId, number>; defender?: number }
   | { type: "declareBlockers"; blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] }

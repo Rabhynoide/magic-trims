@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -417,10 +417,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (g.combat.attackersDeclared) throw new ActionError("Les attaquants sont déjà déclarés.");
     assertStackEmpty(g);
     const seen = new Set<CardInstanceId>();
-    for (const { cardId, defender, permanent } of attackers) {
+    for (const { cardId, defender, permanent, exert } of attackers) {
       const card = getCard(g, cardId);
       const name = cardName(g, card);
       if (seen.has(cardId)) throw new ActionError(`${name} est déclaré deux fois.`);
+      if (exert && !mayExert(g.cardData[card.cardId], card.faceIndex)) throw new ActionError(`${name} ne peut pas être épuisé en attaquant.`);
       seen.add(cardId);
       if (card.zone !== "battlefield" || !isActivePlayer(g, card.controllerId)) {
         throw new ActionError(`${name} n'est pas une de tes créatures sur le champ de bataille.`);
@@ -494,13 +495,20 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     combat.attackersDeclared = true;
     combat.attackTargets ??= {};
     if (attackers.length > 0) g.players[g.turn.activePlayerId]!.attackedTurn = g.turn.number;
-    for (const { cardId, defender, permanent } of attackers) {
+    for (const { cardId, defender, permanent, exert } of attackers) {
       combat.attackers[cardId] = defender;
       if (permanent) combat.attackTargets[cardId] = permanent;
       const card = g.cards[cardId]!;
       card.attackedTurn = g.turn.number;
       if (!hasKeyword(g, card, "Vigilance")) tapCard(g, card);
       emit(g, { type: "attacks", cardId });
+      // Épuiser (701.43a, 508.1g) : coût facultatif d'attaque ; la créature ne se dégage pas lors de la prochaine étape de dégagement
+      // de son contrôleur (701.43b : épuisée plusieurs fois, l'effet prend fin à la même étape).
+      if (exert) {
+        card.skipUntap = { player: card.controllerId, steps: card.skipUntap?.player === card.controllerId ? card.skipUntap.steps : 1 };
+        log(g, actor.id, `${actor.name} épuise ${cardName(g, card)} : elle ne se dégagera pas lors de sa prochaine étape de dégagement.`);
+        emit(g, { type: "exerted", cardId, playerId: actor.id });
+      }
     }
     if (attackers.length === 0) {
       log(g, actor.id, `${actor.name} n'attaque pas.`);
@@ -806,7 +814,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -945,7 +953,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const withCommander = controlsCommander(g, actor.id);
     const spec = parsedEffects?.modes;
     const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || (modesAtCast(parsedEffects) && modes !== undefined));
-    const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander) : undefined;
+    const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander, xValue) : undefined;
     const effects = parsedEffects && earlyModes ? flattenModes(parsedEffects, earlyModes) : parsedEffects;
     if (alternative && !effects?.alternativeCost) throw new ActionError("Ce sort n'a pas de coût alternatif.");
     // Flawless Maneuver, Fierce Guardianship : gratuit si l'on contrôle un commandant.
@@ -1048,8 +1056,38 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (!Number.isInteger(kicks) || kicks < 0 || kicks > 100) throw new ActionError("Nombre de kicker invalide.");
     if (kicks > 1 && !kickInfo?.multi && !kickOptions) throw new ActionError("Ce kicker ne se paie qu'une seule fois (seul le multikicker se paie plusieurs fois).");
     const kickSacrifice = kickInfo?.sacrifice ? parsePermanentFilter(kickInfo.sacrifice) : null;
-    const kickTap = kickInfo?.tap ? parsePermanentFilter(kickInfo.tap) : null;
-    if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
+    const kickTap = kickInfo?.tap && !kickInfo.replicate ? parsePermanentFilter(kickInfo.tap) : null;
+    if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickInfo.replicate && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
+    // Exterminate! (« Replicate—Tap an untapped Dalek you control ») : un permanent dégagé différent engagé par paiement.
+    const replicateTapped: CardInstance[] = [];
+    if (kickInfo?.replicate && kickInfo.tap) {
+      const filter = parsePermanentFilter(kickInfo.tap);
+      const ids = replicateTap ?? [];
+      if (!filter) throw new ActionError("Cette réplique n'est pas lue par le moteur.");
+      if (ids.length !== kicks || new Set(ids).size !== ids.length) throw new ActionError(`Réplique : engage ${kicks} ${permanentLabel(filter)} dégagé(s) différent(s), un par paiement.`);
+      for (const id of ids) {
+        const c = getCard(g, id);
+        if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.tapped || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Réplique : il faut engager un(e) ${permanentLabel(filter)} dégagé(e).`);
+        replicateTapped.push(c);
+      }
+    }
+    // Ashad, Rassilon : mots-clés donnés au sort par un permanent (victime, conspiration).
+    const earlierSpells = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
+    const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells);
+    // Conspiration (702.78a) : engager deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
+    const conspired: CardInstance[] = [];
+    if (conspire?.length) {
+      if (!/^Conspire\b/m.test(faceData?.oracleText ?? data.oracleText) && !spellGrants.includes("Conspire")) throw new ActionError("Ce sort n'a pas la conspiration.");
+      const spellColors = faceData ? colorsOfCost(faceData.manaCost) : data.colors;
+      if (conspire.length !== 2 || new Set(conspire).size !== 2) throw new ActionError("Conspiration : engage deux créatures différentes.");
+      for (const id of conspire) {
+        const c = getCard(g, id);
+        if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.tapped || !isCreature(g, c) || !colorsOf(g, c).some((col) => spellColors.includes(col))) {
+          throw new ActionError("Conspiration : il faut engager deux créatures dégagées que tu contrôles qui partagent une couleur avec le sort.");
+        }
+        conspired.push(c);
+      }
+    }
     // Permanent : coût supplémentaire imprimé (« As an additional cost to cast this spell, sacrifice a creature »).
     const printedCost = printedAdditionalCost(faceData?.oracleText ?? data.oracleText);
     // Émergence (702.119a) : sacrifier une créature ; le coût baisse de sa valeur de mana.
@@ -1112,7 +1150,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Victime (casualty N, 702.153a) : sacrifier une créature de force N ou plus, en coût supplémentaire facultatif.
     let casualtyVictim: CardInstance | undefined;
     if (casualty) {
-      const n = casualtyPower(data, faceIndex);
+      const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
+      const n = casualtyPower(data, faceIndex) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
       if (n === null) throw new ActionError("Cette carte n'a pas la victime (casualty).");
       casualtyVictim = getCard(g, casualty);
       if (casualtyVictim.zone !== "battlefield" || casualtyVictim.controllerId !== actor.id || !isCreature(g, casualtyVictim) || creatureStats(g, casualtyVictim).power < n) {
@@ -1290,6 +1329,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);
     }
+    for (const c of replicateTapped) {
+      tapCard(g, c);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (réplique de ${name}).`);
+    }
+    for (const c of conspired) {
+      tapCard(g, c);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (conspiration de ${name}).`);
+    }
     if (casualtyVictim) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, casualtyVictim)} (victime).`);
       sacrificePermanent(g, casualtyVictim);
@@ -1329,6 +1376,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
     cast.stormCount = stormCount;
     if (fromHand) cast.castFromHand = true;
+    if (fromZone === "exile") cast.castFromExile = true;
+    else delete cast.castFromExile;
     const castCost = faceData?.manaCost ?? data.manaCost;
     const record: CastRecord = {
       cardId: cast.instanceId,
@@ -1345,6 +1394,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };
     consumeFlashGrant(g, actor.id, spellInfo);
     if (offTiming && selfFlash?.sacrifice) cast.sacrificeAtCleanup = true;
+    if (spellGrants.length > 0) cast.spellGrants = spellGrants;
+    else delete cast.spellGrants;
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine, spell: record });
     cast.faceIndex = faceIndex;
     if (alternative) cast.alternative = true;
@@ -1419,6 +1470,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} lance ${cardName(g, cast)}${aimed}${details ? ` (${details})` : ""} en payant ${paid}.`);
     // Victime (702.153a) et réplique (702.56a) : les coûts payés ; leurs capacités déclenchées « When you cast this spell » font les copies.
     if (casualtyVictim) cast.casualtyPaid = true;
+    if (conspired.length > 0) cast.conspirePaid = true;
     if (kicks > 0 && kickerInfo(data, faceIndex)?.replicate) cast.replicatePaid = kicks;
   },
 
@@ -1913,7 +1965,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const spec = effects?.modes;
     if (!spec) throw new ActionError("Ce sort n'a pas de modes.");
     // Akroma's Will : « if you control a commander as you cast this spell » (noté en lançant le sort).
-    const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander);
+    const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander, card.xValue ?? 0);
     if (spec.exclusive && card.ability) {
       const source = g.cards[card.ability.sourceId];
       if (source?.modesChosen && chosen.some((i) => source.modesChosen!.includes(i))) throw new ActionError("Ce mode a déjà été choisi.");
@@ -2210,6 +2262,22 @@ export function moveCardTo(
 ): CardInstance {
   const card = getCard(g, cardId);
   const from = card.zone;
+  // The Master, Multiplied : une capacité déclenchée de son contrôleur ne peut pas exiler un de ses jetons de créature.
+  if (from === "battlefield" && to === "exile" && tokenShielded(g, card)) return card;
+  // Don't Blink : « Until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle
+  // them into their libraries instead » (remplacement, 614.1a).
+  if (to === "battlefield" && g.enterFromExileShuffle === g.turn.number && (from === "exile" || (from === "stack" && card.castFromExile)) && !card.isToken) {
+    const data = g.cardData[card.cardId];
+    const typeLine = from === "stack" ? currentTypeLine(g, card) : (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "");
+    if (/\bCreature\b/.test(typeLine)) {
+      const owner = g.players[card.ownerId]!;
+      const name = cardName(g, card);
+      const moved = moveCardTo(g, cardId, "library", "top");
+      shuffleLibrary(g, owner);
+      log(g, null, `${name} n'arrive pas sur le champ de bataille : ${owner.name} la mélange dans sa bibliothèque.`);
+      return moved;
+    }
+  }
   // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
   const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
@@ -2518,6 +2586,7 @@ export function moveCardTo(
     delete card.saddled;
     delete card.saddledBy;
     delete card.tempCopyRevert;
+    delete card.copyWhileTapped;
     delete card.animated;
     delete card.usedAbilities;
     delete card.monstrous;
@@ -2592,6 +2661,8 @@ export function moveCardTo(
     delete card.imprinted;
     delete card.chosenPlayers;
     delete card.goadedBy;
+    delete card.goadedWhile;
+    delete card.chosenNumbers;
     delete card.renowned;
     // L'Anneau : un porteur qui quitte le champ de bataille n'est plus porteur (701.54c).
     for (const p of Object.values(g.players)) if (p.ring?.bearer === card.instanceId) delete p.ring.bearer;
@@ -3307,7 +3378,7 @@ function flushTriggers(g: GameState): boolean {
     // « When you cast this spell » : le sort lui-même, sur la pile.
     if (event.type === "cast") {
       const spell = g.cards[event.cardId];
-      if (spell?.zone === "stack" && !spell.faceDown) sources.push({ card: spell, dataId: spell.cardId, faceIndex: spell.faceIndex, spell: true });
+      if (spell?.zone === "stack" && !spell.faceDown) sources.push({ card: spell, dataId: spell.cardId, faceIndex: spell.faceIndex, spell: true, ...(spell.spellGrants ? { granted: spell.spellGrants } : {}) });
     }
     // Les auras attachées au permanent parti regardent en arrière aussi (Kaya's Ghostform).
     if (event.type === "leaves") {
@@ -4238,19 +4309,20 @@ const ROLE_TEXTS: Record<string, string> = {
 };
 
 /** Crée un jeton Rôle sous le contrôle du joueur, attaché à `host` (les doublements de jetons s'appliquent). */
-export function createRoleTokens(g: GameState, owner: PlayerState, role: string, host: CardInstance): void {
+export function createRoleTokens(g: GameState, owner: PlayerState, role: string, host: CardInstance, custom?: { colors: string[]; text: string }): void {
   const n = tokenCount(g, owner.id, 1);
   if (n <= 0) return;
-  const id = `token:${role} Role`;
+  // The Rani : un jeton Aura nommé (« Mark of the Rani »), avec ses couleurs et son texte, qui n'est pas un Rôle.
+  const id = custom ? `token:${role}` : `token:${role} Role`;
   g.cardData[id] ??= {
     id,
     oracleId: id,
     name: role,
     manaCost: "",
     manaValue: 0,
-    typeLine: "Token Enchantment — Aura Role",
-    oracleText: ROLE_TEXTS[role] ?? "",
-    colors: [],
+    typeLine: custom ? "Token Enchantment — Aura" : "Token Enchantment — Aura Role",
+    oracleText: custom ? custom.text : (ROLE_TEXTS[role] ?? ""),
+    colors: custom ? custom.colors : [],
     colorIdentity: [],
     keywords: [],
     commanderLegality: "legal",
@@ -4264,7 +4336,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
     owner.zones.battlefield.push(instance.instanceId);
     emitEnters(g, instance);
   }
-  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} Rôle ${role}, attaché à ${cardName(g, host)}.`);
+  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${custom ? `Aura ${role}` : `Rôle ${role}`}, attaché à ${cardName(g, host)}.`);
 }
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
@@ -4278,11 +4350,14 @@ let moveJournal: MoveRecord[] | null = null;
 
 export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
   const previous = countersActor;
+  const previousTrigger = resolvingTriggerController;
   countersActor = source.controllerId;
+  resolvingTriggerController = source.ability && !source.ability.activated ? source.controllerId : undefined;
   try {
     withEffectSource(g.cardData[source.cardId]?.name, () => applySpellEffectsInner(g, source, effects, targets, legal));
   } finally {
     countersActor = previous;
+    resolvingTriggerController = previousTrigger;
   }
 }
 
@@ -5135,6 +5210,47 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options: names.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis un nom de carte de créature" };
+      return true;
+    }
+    // The Toymaker's Trap : le nombre secret (caché aux autres joueurs, `viewFor`), l'adversaire qui devine, puis sa réponse.
+    if (effect.type === "secretNumberGuess") {
+      const trap = card.ability ? g.cards[card.ability.sourceId] : undefined;
+      const left = Array.from({ length: effect.max }, (_, i) => i + 1).filter((n) => !(trap?.chosenNumbers ?? []).includes(n));
+      const secret = secretNumberKey(index, 0);
+      if (!card.choices?.[secret]) {
+        if (left.length <= 1) card.choices = { ...(card.choices ?? {}), [secret]: left.map((n) => `${WORD_OPTION}${n}`) };
+        else {
+          card.cardChoice = { index: secret, options: left.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis en secret un nombre" };
+          return true;
+        }
+      }
+      if (card.choices![secret]!.length === 0) continue;
+      const foeKey = secretNumberKey(index, 1);
+      const foes = g.turnOrder.filter((id) => id !== controller.id && !g.players[id]!.hasConceded && !areTeammates(g, id, controller.id));
+      if (!card.choices?.[foeKey]) {
+        if (foes.length <= 1) card.choices = { ...(card.choices ?? {}), [foeKey]: foes.map((id) => `${PROLIFERATE_PLAYER}${id}`) };
+        else {
+          card.cardChoice = { index: foeKey, options: foes.map((id) => `${PROLIFERATE_PLAYER}${id}`), min: 1, max: 1, label: "Choisis l'adversaire qui devine le nombre" };
+          return true;
+        }
+      }
+      const foe = card.choices![foeKey]![0]?.slice(PROLIFERATE_PLAYER.length);
+      const guessKey = secretNumberKey(index, 2);
+      if (foe && !card.choices?.[guessKey]) {
+        card.cardChoice = { index: guessKey, options: Array.from({ length: effect.max }, (_, i) => `${WORD_OPTION}${i + 1}`), min: 1, max: 1, label: `Devine le nombre choisi en secret par ${controller.name}`, playerId: foe };
+        return true;
+      }
+      continue;
+    }
+    // Vislor Turlough : l'adversaire qui en prend le contrôle (sans question s'il n'y en a qu'un).
+    if (effect.type === "donateSelfGoaded") {
+      if (card.choices?.[index]) continue;
+      const foes = g.turnOrder.filter((id) => id !== controller.id && !g.players[id]!.hasConceded && !areTeammates(g, id, controller.id));
+      if (foes.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: foes.map((id) => `${PROLIFERATE_PLAYER}${id}`) };
+        continue;
+      }
+      card.cardChoice = { index, options: foes.map((id) => `${PROLIFERATE_PLAYER}${id}`), min: 1, max: 1, label: "Choisis l'adversaire qui en prend le contrôle" };
       return true;
     }
     // Midnight Crusader Shuttle : le contrôleur choisit une créature de chaque joueur concerné.
@@ -6204,9 +6320,14 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
 }
 
 /** Les modes choisis, triés, s'ils respectent « Choose two — » et compagnie. */
-function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean): number[] {
+function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean, x = 0): number[] {
   // Planewide Celebration : le même mode peut être choisi plusieurs fois (700.2d), et le nombre de modes est exact.
   const chosen = (spec.repeat ? [...modes] : [...new Set(modes)]).sort((a, b) => a - b);
+  // Doomsday Confluence : « Choose X » : exactement X modes.
+  if (spec.countX) {
+    if (chosen.length !== x || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) throw new ActionError(`Choisis ${plural(x, "mode")} (X = ${x}).`);
+    return chosen;
+  }
   const max = modesMax(spec, withCommander);
   if (chosen.length < Math.max(1, spec.min) || chosen.length > max || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) {
     throw new ActionError(spec.min === max ? `Choisis ${plural(spec.min, "mode")}.` : `Choisis entre ${Math.max(1, spec.min)} et ${max} modes.`);
@@ -6281,6 +6402,15 @@ function startModes(g: GameState, card: CardInstance, effects: SpellEffects): bo
   const done = effects.modes.exclusive && card.ability ? (g.cards[card.ability.sourceId]?.modesChosen ?? []) : [];
   if (effects.modes.exclusive && done.length >= effects.modes.list.length) {
     card.modes = { chosen: [] };
+    return false;
+  }
+  // Cult of Skaro : « choose one at random » (700.2 : le mode est tiré au hasard, sans choix du joueur).
+  if (effects.modes.random) {
+    const r = nextRandom(g.rngState);
+    g.rngState = r.state;
+    const i = Math.floor(r.value * effects.modes.list.length);
+    card.modes = { chosen: [i] };
+    log(g, null, `Mode tiré au hasard pour ${cardName(g, card)} : « ${effects.modes.list[i]!.label} ».`);
     return false;
   }
   card.modes = {};
@@ -6722,9 +6852,14 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     if (asCopy && !forcedCopy) {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
-        const options = Object.values(g.cards)
-          .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, card.controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
-          .map((c) => c.instanceId);
+        const options = asCopy.exileCounter
+          ? // The Master, Formed Anew : une carte de créature en exil (face visible) avec ce marqueur.
+            Object.values(g.cards)
+              .filter((c) => c.zone === "exile" && !c.faceDown && (c.counters[asCopy.exileCounter!] ?? 0) > 0 && /\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))
+              .map((c) => c.instanceId)
+          : Object.values(g.cards)
+              .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, card.controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
+              .map((c) => c.instanceId);
         if (options.length > 0) {
           card.cardChoice = { index: COPY_CHOICE, options, min: 0, max: 1, label: `Choisis la créature que ${name} copie en arrivant (ou aucune)` };
           log(g, null, `${g.players[card.controllerId]!.name} choisit si ${name} arrive en copie d'une créature.`);
@@ -6732,8 +6867,9 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
         }
       } else if (chosen[0]) {
         const copied = g.cards[chosen[0]];
-        if (copied && copied.zone === "battlefield") {
-          const values = copiable(g, copied);
+        if (copied && (copied.zone === "battlefield" || (asCopy.exileCounter && copied.zone === "exile"))) {
+          // Une carte en exil : ses valeurs imprimées (707.2).
+          const values = copied.zone === "battlefield" ? copiable(g, copied) : { dataId: copied.cardId, faceIndex: copied.faceIndex };
           copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
           if (asCopy.except) copyDataId = copyDataWith(g, copyDataId, 0, asCopy.except);
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
@@ -7006,7 +7142,27 @@ const EVOKE_TRIGGER = "When this permanent enters, sacrifice this permanent.";
 const BLITZ_TRIGGER = "When this creature dies, draw a card.";
 
 /** Sacrifie un permanent (« Whenever you sacrifice… » se déclenche : Ashling). */
+/** The Toymaker's Trap : clés des choix (`step` 0 : le nombre secret, 1 : l'adversaire, 2 : sa réponse) ; la clé 0 est cachée aux autres joueurs. */
+export function secretNumberKey(index: number, step: 0 | 1 | 2): number {
+  return -(55000 + index * 10 + step);
+}
+
+/** La capacité déclenchée en cours de résolution : son contrôleur (The Master, Multiplied), ou `undefined`. */
+let resolvingTriggerController: PlayerId | undefined;
+
+/**
+ * The Master, Multiplied : « Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control. »
+ * Vrai si la capacité déclenchée qui se résout ne peut pas sacrifier ou exiler ce jeton.
+ */
+function tokenShielded(g: GameState, card: CardInstance): boolean {
+  if (!resolvingTriggerController || card.zone !== "battlefield" || !card.isToken || card.controllerId !== resolvingTriggerController || !isCreature(g, card)) return false;
+  const shielded = g.players[card.controllerId]!.zones.battlefield.some((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === "triggersSpareTokens"));
+  if (shielded) log(g, null, `${cardName(g, card)} reste sur le champ de bataille : une capacité déclenchée de son contrôleur ne peut pas sacrifier ou exiler ses jetons de créature.`);
+  return shielded;
+}
+
 export function sacrificePermanent(g: GameState, card: CardInstance): void {
+  if (tokenShielded(g, card)) return;
   const event: TriggerEvent = {
     type: "sacrificed",
     cardId: card.instanceId,
@@ -8697,6 +8853,29 @@ function checkStateBasedActions(g: GameState): void {
       const to = card.betrayedTo;
       delete card.betrayedTo;
       if (card.zone === "battlefield" && g.players[to] && !g.players[to]!.hasConceded) giveControl(g, card, to);
+    }
+    // Zygon Infiltrator : la copie prend fin quand la créature copiée n'est plus engagée (ou plus sur le champ de bataille).
+    for (const card of Object.values(g.cards)) {
+      const w = card.copyWhileTapped;
+      if (!w || card.zone !== "battlefield") continue;
+      const of = g.cards[w.of];
+      if (of && of.zone === "battlefield" && of.tapped) continue;
+      const before = cardName(g, card);
+      card.cardId = w.revert;
+      delete card.copyWhileTapped;
+      if (card.copyBaseId === card.cardId) delete card.copyBaseId;
+      log(g, null, `${before} n'est plus une copie : ${cardName(g, card)}.`);
+    }
+    // Weeping Angel : la créature dont les blessures ont été prévenues est mélangée dans la bibliothèque de son propriétaire.
+    for (const card of Object.values(g.cards)) {
+      if (!card.shuffleIntoLibrary) continue;
+      delete card.shuffleIntoLibrary;
+      if (card.zone !== "battlefield") continue;
+      const owner = g.players[card.ownerId]!;
+      const name = cardName(g, card);
+      moveCardTo(g, card.instanceId, "library", "top");
+      shuffleLibrary(g, owner);
+      log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
     }
     runPreventionFollowUps(g);
     destroyLethal(g);

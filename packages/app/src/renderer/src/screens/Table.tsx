@@ -10,6 +10,7 @@ import {
   tableEventFromLog,
   type TableEvent,
   abilitiesOf,
+  mayExert,
   isLegalTarget,
   modesMax,
   parseSpellEffects,
@@ -217,6 +218,8 @@ function useCombatUi(view: GameView, isActive: boolean): CombatUi {
 function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatUi }) {
   const { view, combat: ui } = props;
   const combat = view.combat;
+  // Épuiser (701.43) : les attaquants prévus que le joueur choisit d'épuiser (« You may exert this creature as it attacks »).
+  const [exerted, setExerted] = useState<Record<string, boolean>>({});
   const name = (id: string) => {
     const card = findCard(view, id);
     return card ? cardName(view, card) : "?";
@@ -264,6 +267,17 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
             ? `Clique sur tes créatures pour qu'elles attaquent ${ui.target ? (ui.target.startsWith("perm:") ? attackableCards(view).find((w) => w.key === ui.target)?.name : view.players[ui.target]!.name) : "la cible choisie"}. Change de cible (joueur, planeswalker, bataille) pour envoyer les suivantes ailleurs.`
             : "Clique sur tes créatures pour les faire attaquer."}
         </span>
+        {planned
+          .filter(([cardId]) => {
+            const card = findCard(view, cardId);
+            return !!card && !card.hidden && !card.faceDown && mayExert(view.cardData[card.cardId], card.faceIndex);
+          })
+          .map(([cardId]) => (
+            <label key={`exert-${cardId}`} className="attack-exert">
+              <input type="checkbox" checked={!!exerted[cardId]} onChange={(e) => setExerted((x) => ({ ...x, [cardId]: e.target.checked }))} />
+              Épuiser {name(cardId)}
+            </label>
+          ))}
         <button
           className="primary"
           disabled={planned.length === 0}
@@ -271,9 +285,10 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
             void act({
               type: "declareAttackers",
               attackers: planned.map(([cardId, key]) => {
-                if (!key.startsWith("perm:")) return { cardId, defender: key };
+                const exert = exerted[cardId] ? { exert: true } : {};
+                if (!key.startsWith("perm:")) return { cardId, defender: key, ...exert };
                 const w = attackableCards(view).find((x) => x.key === key)!;
-                return { cardId, defender: w.defender, permanent: w.permanent };
+                return { cardId, defender: w.defender, permanent: w.permanent, ...exert };
               }),
             })
           }
@@ -504,7 +519,8 @@ function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, sourceI
   if (card.zone === "hand") return Boolean(spec.hand) && card.ownerId === view.viewerId;
   if (card.zone === "graveyard") return Boolean(spec.graveyard) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
   // Clockspinning : « target permanent or suspended card » (une carte suspendue en exil).
-  if (card.zone === "exile") return Boolean(spec.suspended) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
+  // Time Reaper : « target face-up card they own in exile ».
+  if (card.zone === "exile") return Boolean(spec.suspended || spec.exiledOfEvent) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
   return false;
 }
 
@@ -920,9 +936,9 @@ function GraveyardTargetPicker(props: { view: GameView }) {
   const { view } = props;
   const { targeting } = useUi();
   const spec = targeting?.specs[targeting.chosen.length];
-  if (!targeting || (!spec?.graveyard && !spec?.suspended)) return null;
-  // Une carte suspendue (en exil) se choisit aussi dans cette fenêtre, avec les permanents possibles.
-  const zones = spec.suspended ? ["graveyard", "exile", "battlefield"] : ["graveyard"];
+  if (!targeting || (!spec?.graveyard && !spec?.suspended && !spec?.exiledOfEvent)) return null;
+  // Une carte suspendue (en exil) se choisit aussi dans cette fenêtre, avec les permanents possibles ; Time Reaper : une carte en exil.
+  const zones = spec.suspended ? ["graveyard", "exile", "battlefield"] : spec.exiledOfEvent ? ["exile"] : ["graveyard"];
   const options = [...visibleCards(view).values()].filter((c) => zones.includes(c.zone) && canTargetCard(view, spec, c, targeting.sourceId));
   return (
     <CardPicker
@@ -1464,8 +1480,9 @@ function ModesPanel(props: { view: GameView }) {
   const spec = effects?.modes;
   if (!spec) return null;
   // Akroma's Will : les deux modes si je contrôle un commandant.
-  const max = modesMax(spec, view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false);
-  const min = Math.max(1, spec.min);
+  // Doomsday Confluence : « Choose X » : exactement X modes (X payé en le lançant).
+  const max = spec.countX ? (choosing.xValue ?? 0) : modesMax(spec, view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false);
+  const min = spec.countX ? max : Math.max(1, spec.min);
   const ok = picked.length >= min && picked.length <= max;
   const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : max === 1 ? [i] : p.length < max ? [...p, i] : p));
   // Planewide Celebration : le même mode peut être choisi plusieurs fois.

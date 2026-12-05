@@ -14,7 +14,7 @@ import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
-import { cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
+import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
@@ -115,6 +115,8 @@ export type TriggerEvent =
   | { type: "phasedOut"; cardId: CardInstanceId }
   /** Une carte ou un jeton est mis en exil depuis une autre zone. */
   | { type: "putIntoExile"; cardId: CardInstanceId }
+  /** Une créature est épuisée en attaquant (701.43). */
+  | { type: "exerted"; cardId: CardInstanceId; playerId: PlayerId }
   /** Une carte avec la folie est défaussée en exil (702.35a). */
   | { type: "madnessExiled"; cardId: CardInstanceId }
   /** Miracle (702.94a) : la première carte piochée du tour est révélée. */
@@ -249,7 +251,7 @@ type TriggerConditionBase =
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
-  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" } & CastFilter)
+  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" | "conspire" } & CastFilter)
   /**
    * « Whenever ~ attacks », « … blocks », « … attacks or blocks ». `defender` : le joueur attaqué
    * (« attacks you », « attacks one of your opponents », « attacks the monarch ») ; `attached` : « equipped creature attacks » ;
@@ -279,6 +281,8 @@ type TriggerConditionBase =
   | { on: "lostControl" }
   /** « When ~ exploits a creature ». */
   | { on: "exploits" }
+  /** Épuiser (701.43) : la créature elle-même (`self`) ou une créature d'un joueur (« Whenever you exert a creature »). */
+  | { on: "exerted"; self?: boolean; whose?: Whose }
   /** « Whenever ~ becomes untapped ». */
   | { on: "untapped"; /** « during your untap step » (The Ninth Doctor). */ untapStep?: boolean }
   /** « Whenever a permanent you control is turned face up » (`self` : « When ~ is turned face up »). */
@@ -325,6 +329,10 @@ type TriggerConditionBase =
       commander?: boolean;
       /** Araña : « a modified creature you control deals combat damage » (modifiée, 700.9). */
       modified?: boolean;
+      /** The Beast, Deathless Prince : « a creature deals combat damage to its owner ». */
+      toOwner?: boolean;
+      /** The Rani : « a goaded creature deals combat damage to one of your opponents » (701.15). */
+      goaded?: boolean;
     }
   /**
    * « Whenever one or more cards leave your graveyard » (Desecrated Tomb, Quintorius) : `batched`, une seule fois pour les cartes
@@ -896,6 +904,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "combat", attacks: what.includes("attacks"), blocks: what.includes("blocks") };
   }
   if (/^~ exploits a creature$/i.test(t)) return { on: "exploits" };
+  // Épuiser (701.43) : « You may exert ~ as it attacks. When you do, … » (réécrit), « Whenever you exert a creature ».
+  if (/^~ is exerted$/i.test(t)) return { on: "exerted", self: true };
+  if (/^you exert a creature$/i.test(t)) return { on: "exerted", whose: "you" };
   // Monarque : « Whenever ~ attacks the monarch » (capacité donnée par Okoye), « equipped creature attacks the monarch » (The Spear of Bashenga).
   if ((m = /^(~|equipped creature) attacks the monarch$/i.exec(t))) {
     return { on: "combat", attacks: true, blocks: false, defender: "monarch", ...(m[1] === "~" ? {} : { anyCreature: true, attached: true }) };
@@ -976,6 +987,12 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
   if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
+  }
+  // The Beast, Deathless Prince : « a creature deals combat damage to its owner ».
+  if (/^a creature deals combat damage to its owner$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "any", toOwner: true };
+  // The Rani : « a goaded creature deals combat damage to one of your opponents ».
+  if ((m = /^a goaded creature deals combat damage to (a player|an opponent|one of your opponents)$/i.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "any", player: m[1] === "a player" ? "any" : "opponent", goaded: true };
   }
   // Jocasta : « your commander deals combat damage to a player ».
   if ((m = /^your commander deals combat damage to (a player|an opponent|one of your opponents)$/i.exec(t))) {
@@ -1384,12 +1401,14 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Power Pack (capacité retardée) : « you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead. »
   if (/^you may cast that card without paying its mana cost(?:\. If that spell would be put into your graveyard, exile it instead)?\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
   // Ragavan : « … exile the top card of that player's library. Until end of turn, you may cast that card. » : le « may » est porté par l'effet (`playExiledThisTurn`, lancer à ses propres timings).
-  if (/\bexile the top (?:card|\w+ cards) of (?:that player's|target (?:opponent|player)'s) library\. Until end of turn, you may (?:cast|play) (?:that card|them)\.?$/i.test(text)) {
+  // Rassilon : « … exile the top card of your library. You may play that card for as long as it remains exiled. » (`playExiledFree`).
+  if (/\bexile the top (?:card|\w+ cards) of (?:that player's|target (?:opponent|player)'s) library\. Until end of turn, you may (?:cast|play) (?:that card|them)\.?$/i.test(text) || /\bexile the top card of your library\. You may play that card for as long as it remains exiled\.?$/i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");
-    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "playExiledThisTurn")) return { effects: parsed, optional: false };
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "playExiledThisTurn" || e.type === "playExiledFree")) return { effects: parsed, optional: false };
   }
   // Silverback Elder : un mode « Look at the top five cards … You may put a land card from among them … » : le « may » est porté par l'effet (prise facultative).
   if (/^choose (?:one|two|one or more|one or both)\b/i.test(text)) {
+    // Cult of Skaro : « choose one at random — • Thay — … » (modes nommés, tirés au hasard).
     const parsed = parseSpellEffects(cap(text), "~");
     // Scaretiller : « You may put a land card from your hand onto the battlefield tapped » (`putFromHand` : choix facultatif).
     const optionalPick = (e: { type: string }) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "putFromHand";
@@ -1553,6 +1572,14 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage would be dealt … ».
     // « Revolt — » reste : la lecture de Narnam Renegade (statics.ts) s'appuie dessus.
     tilde = stripAbilityWord(tilde);
+    // Épuiser (701.43) : « You may exert this creature as it attacks » (choisi en déclarant les attaquants, `declareAttackers`) ;
+    // « When you do, … » devient une capacité déclenchée « Whenever ~ is exerted » (701.43c : une créature épuisée ne se dégage pas
+    // lors de la prochaine étape de dégagement de son contrôleur).
+    {
+      const exert = /^you may exert ~ as (?:it|he|she) attacks\.?(?: when you do, (.+))?$/i.exec(tilde);
+      if (exert && !exert[1]) continue;
+      if (exert) tilde = `Whenever ~ is exerted, ${exert[1]!.replace(/^(?:it|he|she) /i, "~ ").replace(/ (?:it|he|she) (gets|gains|can't|deals)/gi, " ~ $1")}`;
+    }
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);
       continue;
@@ -1588,10 +1615,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     }
     // Victime et réplique (702.153a, 702.56a) : « When you cast this spell, if a casualty / replicate cost was paid for it, copy it
     // [for each time its replicate cost was paid]. If the spell has any targets, you may choose new targets for the copies. »
-    if (/^(?:casualty (?:\d+|x)|replicate (?:\{[^}]+\})+)$/i.test(line)) {
-      const paid = /^casualty/i.test(line) ? ("casualty" as const) : ("replicate" as const);
+    // Conspiration (702.78a) : « When you cast this spell, if its conspire cost was paid, copy it. »
+    if (/^(?:casualty (?:\d+|x)|replicate(?: (?:\{[^}]+\})+|\s*[—–-]\s*tap an untapped [^.]+\.?)|conspire)$/i.test(line)) {
+      const paid = /^casualty/i.test(line) ? ("casualty" as const) : /^conspire/i.test(line) ? ("conspire" as const) : ("replicate" as const);
       result.triggers.push({
-        text: paid === "casualty" ? "Casualty" : "Replicate",
+        text: paid === "casualty" ? "Casualty" : paid === "conspire" ? "Conspire" : "Replicate",
         condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true, paid },
         effects: { targets: [], effects: [{ type: "copySpell", newTargets: true, ...(paid === "replicate" ? { perReplicate: true } : {}) }], unknown: [] },
         ifUntapped: false,
@@ -2236,7 +2264,7 @@ export function conditionMatches(
       if (c.notFromExile && event.spell?.zone === "exile") return false;
       if (c.paid) {
         const spell = g.cards[event.cardId];
-        if (event.cardId !== source.instanceId || !spell || !(c.paid === "casualty" ? spell.casualtyPaid : (spell.replicatePaid ?? 0) > 0)) return false;
+        if (event.cardId !== source.instanceId || !spell || !(c.paid === "casualty" ? spell.casualtyPaid : c.paid === "conspire" ? spell.conspirePaid : (spell.replicatePaid ?? 0) > 0)) return false;
       }
       if (c.self) return event.cardId === source.instanceId;
       const spell: CastRecord = event.spell ?? { cardId: event.cardId, typeLine: event.typeLine, colors: [], manaValue: 0, fromHand: true, hasX: false };
@@ -2357,6 +2385,8 @@ export function conditionMatches(
       return c.on === "controlledByNonOwner" && event.cardId === source.instanceId && g.cards[source.instanceId]?.ownerId !== event.controllerId;
     case "exploits":
       return c.on === "exploits" && event.cardId === source.instanceId;
+    case "exerted":
+      return c.on === "exerted" && (c.self ? event.cardId === source.instanceId : !!c.whose && whoseMatches(g, c.whose, source.controllerId, event.playerId));
     case "untapped":
       return c.on === "untapped" && event.cardId === source.instanceId && (!c.untapStep || !!event.untapStep);
     case "lastTimeCounter":
@@ -2459,6 +2489,11 @@ export function conditionMatches(
         if (!dealer || !hasKeyword(g, dealer, c.keyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
       }
       if (c.commander && !g.cards[event.cardId]?.isCommander) return false;
+      if (c.toOwner && g.cards[event.cardId]?.ownerId !== event.playerId) return false;
+      if (c.goaded) {
+        const dealer = g.cards[event.cardId];
+        if (!dealer || goadersOf(g, dealer).length === 0) return false;
+      }
       if (c.modified) {
         const dealer = g.cards[event.cardId];
         if (!dealer || !isModified(g, dealer)) return false;

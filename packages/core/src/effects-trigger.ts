@@ -288,9 +288,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Dispatch : « Tap target creature. … exile that creature. » (la cible déjà choisie).
   // Ty Lee : « Tap up to one target creature. » (cible facultative).
-  if ((m = /^tap (up to one )?target (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[2]!);
-    if (filter) return [{ type: "tap", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) }];
+  // Zygon Infiltrator : « Tap another target creature » (pas la source).
+  if ((m = /^tap (up to one )?(another )?target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[3]!);
+    if (filter) return [{ type: "tap", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}), ...(m[2] ? { another: true } : {}) }) }];
   }
   if ((m = /^(destroy|exile) (?:it|that creature|that permanent)$/i.exec(s)) && lastTarget() >= 0) {
     return [{ type: m[1]!.toLowerCase() === "destroy" ? "destroy" : "exile", target: lastTarget() }];
