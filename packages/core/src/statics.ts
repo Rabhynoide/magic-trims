@@ -3904,6 +3904,7 @@ export function partySize(g: GameState, playerId: PlayerId): number {
 /** Les joueurs qui provoquent cette créature (701.15) : un effet (`goadedBy`) ou une capacité statique (Predatory Impetus, « is goaded »). */
 export function goadersOf(g: GameState, card: CardInstance): PlayerId[] {
   const out = [...(card.goadedBy ?? [])];
+  if (card.goadedWhile && card.zone === "battlefield" && card.controllerId === card.goadedWhile.controller) out.push(card.goadedWhile.by);
   if (card.zone === "battlefield") for (const k of grantedTo(g, card).keywords) if (k.startsWith(GOADED_BY)) {
       // Les couches passent les mots-clés en minuscules : on retrouve le joueur.
       const who = g.turnOrder.find((id) => id.toLowerCase() === k.slice(GOADED_BY.length));

@@ -456,6 +456,8 @@ export interface CardInstance {
   phasedUntil?: { sourceId: CardInstanceId; whileTapped?: boolean };
   /** Provoquée par ces joueurs (jusqu'à leur prochain tour) : doit attaquer, et un autre joueur si possible. */
   goadedBy?: PlayerId[];
+  /** Vislor Turlough : provoquée par `by` tant que `controller` la contrôle (« goaded for as long as they control it »). */
+  goadedWhile?: { by: PlayerId; controller: PlayerId };
   /** « Doesn't untap during its controller's next untap step » (Ojutai's Breath) : cette étape de dégagement de `player` laisse le permanent engagé, `steps` fois. */
   skipUntap?: { player: PlayerId; steps: number };
   /** « …doesn't untap during its controller's untap step for as long as you control ~ / ~ remains tapped » (Icefall Regent, Amber Prison). */

@@ -248,6 +248,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     return null;
   };
   let roleH: ReturnType<typeof roleHost> = null;
+  let mm2: RegExpExecArray | null = null;
   /** Le destinataire d'une prévention (« you », « creatures you control », « target creature », « this creature ») : `null` si non compris. Ne crée aucune cible. */
   const preventRecipient = (text: string): { to: PreventTo; spec?: TargetSpec } | null => {
     const t = text.trim();
@@ -1812,6 +1813,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. »
+    if (/^put target face-up card (?:they|that player) owns? in exile on the bottom of (?:their|its owner's) library$/i.test(s)) {
+      const gain = /^if you do, you gain (\d+) life\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");
+      result.effects.push({ type: "exiledToBottom", target: target({ label: "carte face visible en exil de ce joueur", exiledOfEvent: true }), ...(gain ? { gainLife: parseInt(gain[1]!, 10) } : {}) });
+      if (gain) followUps.push(/^if you do, you gain \d+ life$/i);
+      continue;
+    }
+    // Vislor Turlough : « You may have an opponent gain control of it. If you do, it's goaded for as long as they control it. » (701.15 :
+    // provoquée par son ancien contrôleur tant que l'adversaire choisi la contrôle).
+    if (/^(?:you may )?have an opponent gain control of (?:it|~)$/i.test(s) && /^if you do, (?:it's|~ is) goaded for as long as they control (?:it|~)\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+      result.effects.push({ type: "donateSelfGoaded" });
+      followUps.push(/^if you do, (?:it's|~ is) goaded for as long as they control /i);
+      continue;
+    }
     // Lavaclaw Reaches : « Until end of turn, ~ becomes a 2/2 black and red Elemental creature with "{X}: This creature gets +X/+0 until end of turn."
     // It's still a land. » : l'animation, puis la capacité entre guillemets donnée jusqu'à la fin du tour (couche 6).
     if ((m = /^(until end of turn, ~ becomes an? .+? creature) with "([^"]+?)\.?"\s*(it's still a land\.?)?$/i.exec(sentence.trim()))) {
@@ -3254,6 +3269,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^(?:you )?lose ${NUM} life$`, "i").exec(s))) {
       const n = amount(m[1]!);
       result.effects.push({ type: "life", who: "you", amount: n === "X" ? "-X" : -(n as number) });
+    } else if (
+      (m = /^(?:you )?create an? ((?:white|blue|black|red|green)(?: and (?:white|blue|black|red|green))?) Aura enchantment token named ([A-Z][^.]+?) attached to (.+)$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) &&
+      (mm2 = /^that token has enchant creature and "(Enchanted creature [^"]+?)\.?"\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) &&
+      parsePermanentAbilities(`${mm2[1]!}.`, m[2]!).statics.length === 1 &&
+      parsePermanentAbilities(`${mm2[1]!}.`, m[2]!).unknown.length === 0 &&
+      (roleH = roleHost(m[3]!))
+    ) {
+      // The Rani : « create a red Aura enchantment token named Mark of the Rani attached to another target creature. That token has enchant
+      // creature and "Enchanted creature gets +2/+2 and is goaded." » (jeton Aura nommé, comme un Rôle sans le sous-type).
+      const colors = m[1]!.split(" and ").map((c) => COLORS[c]!);
+      result.effects.push({ type: "roleToken", role: m[2]!, host: roleH, custom: { colors, text: `Enchant creature\n${mm2[1]!}.` } });
+      followUps.push(/^that token has enchant creature and "/i);
     } else if ((m = /^(?:you )?create an? (Cursed|Monster|Royal|Sorcerer|Virtuous|Wicked|Young Hero) Role token attached to (.+)$/i.exec(s)) && (roleH = roleHost(m[2]!))) {
       // Witch's Mark, Cursed Courtier : un jeton Aura « Role » attaché à une créature (111.10j-r).
       result.effects.push({ type: "roleToken", role: m[1]!.replace(/\b\w/g, (ch) => ch.toUpperCase()), host: roleH });

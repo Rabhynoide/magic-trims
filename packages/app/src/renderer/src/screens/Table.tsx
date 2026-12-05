@@ -519,7 +519,8 @@ function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, sourceI
   if (card.zone === "hand") return Boolean(spec.hand) && card.ownerId === view.viewerId;
   if (card.zone === "graveyard") return Boolean(spec.graveyard) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
   // Clockspinning : « target permanent or suspended card » (une carte suspendue en exil).
-  if (card.zone === "exile") return Boolean(spec.suspended) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
+  // Time Reaper : « target face-up card they own in exile ».
+  if (card.zone === "exile") return Boolean(spec.suspended || spec.exiledOfEvent) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
   return false;
 }
 
@@ -935,9 +936,9 @@ function GraveyardTargetPicker(props: { view: GameView }) {
   const { view } = props;
   const { targeting } = useUi();
   const spec = targeting?.specs[targeting.chosen.length];
-  if (!targeting || (!spec?.graveyard && !spec?.suspended)) return null;
-  // Une carte suspendue (en exil) se choisit aussi dans cette fenêtre, avec les permanents possibles.
-  const zones = spec.suspended ? ["graveyard", "exile", "battlefield"] : ["graveyard"];
+  if (!targeting || (!spec?.graveyard && !spec?.suspended && !spec?.exiledOfEvent)) return null;
+  // Une carte suspendue (en exil) se choisit aussi dans cette fenêtre, avec les permanents possibles ; Time Reaper : une carte en exil.
+  const zones = spec.suspended ? ["graveyard", "exile", "battlefield"] : spec.exiledOfEvent ? ["exile"] : ["graveyard"];
   const options = [...visibleCards(view).values()].filter((c) => zones.includes(c.zone) && canTargetCard(view, spec, c, targeting.sourceId));
   return (
     <CardPicker

@@ -2642,6 +2642,7 @@ export function moveCardTo(
     delete card.imprinted;
     delete card.chosenPlayers;
     delete card.goadedBy;
+    delete card.goadedWhile;
     delete card.renowned;
     // L'Anneau : un porteur qui quitte le champ de bataille n'est plus porteur (701.54c).
     for (const p of Object.values(g.players)) if (p.ring?.bearer === card.instanceId) delete p.ring.bearer;
@@ -4288,19 +4289,20 @@ const ROLE_TEXTS: Record<string, string> = {
 };
 
 /** Crée un jeton Rôle sous le contrôle du joueur, attaché à `host` (les doublements de jetons s'appliquent). */
-export function createRoleTokens(g: GameState, owner: PlayerState, role: string, host: CardInstance): void {
+export function createRoleTokens(g: GameState, owner: PlayerState, role: string, host: CardInstance, custom?: { colors: string[]; text: string }): void {
   const n = tokenCount(g, owner.id, 1);
   if (n <= 0) return;
-  const id = `token:${role} Role`;
+  // The Rani : un jeton Aura nommé (« Mark of the Rani »), avec ses couleurs et son texte, qui n'est pas un Rôle.
+  const id = custom ? `token:${role}` : `token:${role} Role`;
   g.cardData[id] ??= {
     id,
     oracleId: id,
     name: role,
     manaCost: "",
     manaValue: 0,
-    typeLine: "Token Enchantment — Aura Role",
-    oracleText: ROLE_TEXTS[role] ?? "",
-    colors: [],
+    typeLine: custom ? "Token Enchantment — Aura" : "Token Enchantment — Aura Role",
+    oracleText: custom ? custom.text : (ROLE_TEXTS[role] ?? ""),
+    colors: custom ? custom.colors : [],
     colorIdentity: [],
     keywords: [],
     commanderLegality: "legal",
@@ -4314,7 +4316,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
     owner.zones.battlefield.push(instance.instanceId);
     emitEnters(g, instance);
   }
-  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} Rôle ${role}, attaché à ${cardName(g, host)}.`);
+  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${custom ? `Aura ${role}` : `Rôle ${role}`}, attaché à ${cardName(g, host)}.`);
 }
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
@@ -5185,6 +5187,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options: names.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis un nom de carte de créature" };
+      return true;
+    }
+    // Vislor Turlough : l'adversaire qui en prend le contrôle (sans question s'il n'y en a qu'un).
+    if (effect.type === "donateSelfGoaded") {
+      if (card.choices?.[index]) continue;
+      const foes = g.turnOrder.filter((id) => id !== controller.id && !g.players[id]!.hasConceded && !areTeammates(g, id, controller.id));
+      if (foes.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: foes.map((id) => `${PROLIFERATE_PLAYER}${id}`) };
+        continue;
+      }
+      card.cardChoice = { index, options: foes.map((id) => `${PROLIFERATE_PLAYER}${id}`), min: 1, max: 1, label: "Choisis l'adversaire qui en prend le contrôle" };
       return true;
     }
     // Midnight Crusader Shuttle : le contrôleur choisit une créature de chaque joueur concerné.

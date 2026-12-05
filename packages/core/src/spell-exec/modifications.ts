@@ -405,6 +405,17 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       break;
     }
+    case "donateSelfGoaded": {
+      const c = ability ? g.cards[ability.sourceId] : self;
+      const pick = source.choices?.[effects.indexOf(effect)]?.[0];
+      const to = pick?.startsWith("joueur:") ? g.players[pick.slice("joueur:".length)] : undefined;
+      if (!c || c.zone !== "battlefield" || !to || to.hasConceded) break;
+      giveControl(g, c, to.id);
+      if (c.controllerId !== to.id) break;
+      c.goadedWhile = { by: caster.id, controller: to.id };
+      log(g, null, `${to.name} prend le contrôle de ${cardName(g, c)}, provoquée par ${caster.name} tant qu'il la contrôle.`);
+      break;
+    }
     case "selfNotCreatureTurn": {
       if (!self || self.zone !== "battlefield") break;
       addContinuousEffect(g, { layer: 4, duration: { type: "endOfTurn" }, affected: [self.instanceId], mod: { kind: "removeCardTypes", types: ["Creature"] } });

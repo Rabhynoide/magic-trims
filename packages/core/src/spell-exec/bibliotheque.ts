@@ -520,6 +520,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
       break;
     }
+    case "exiledToBottom": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "exile" || c.faceDown) break;
+      const name = cardName(g, c);
+      const owner = g.players[c.ownerId]!;
+      moveCardTo(g, c.instanceId, "library", "bottom");
+      log(g, null, `${name} est mis au-dessous de la bibliothèque de ${owner.name}.`);
+      if (effect.gainLife) changeLife(g, caster.id, effect.gainLife);
+      break;
+    }
     case "shuffleOwnCreature": {
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {

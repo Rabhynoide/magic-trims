@@ -14,7 +14,7 @@ import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
-import { cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
+import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
@@ -329,6 +329,10 @@ type TriggerConditionBase =
       commander?: boolean;
       /** Araña : « a modified creature you control deals combat damage » (modifiée, 700.9). */
       modified?: boolean;
+      /** The Beast, Deathless Prince : « a creature deals combat damage to its owner ». */
+      toOwner?: boolean;
+      /** The Rani : « a goaded creature deals combat damage to one of your opponents » (701.15). */
+      goaded?: boolean;
     }
   /**
    * « Whenever one or more cards leave your graveyard » (Desecrated Tomb, Quintorius) : `batched`, une seule fois pour les cartes
@@ -983,6 +987,12 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
   if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
+  }
+  // The Beast, Deathless Prince : « a creature deals combat damage to its owner ».
+  if (/^a creature deals combat damage to its owner$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "any", toOwner: true };
+  // The Rani : « a goaded creature deals combat damage to one of your opponents ».
+  if ((m = /^a goaded creature deals combat damage to (a player|an opponent|one of your opponents)$/i.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "any", player: m[1] === "a player" ? "any" : "opponent", goaded: true };
   }
   // Jocasta : « your commander deals combat damage to a player ».
   if ((m = /^your commander deals combat damage to (a player|an opponent|one of your opponents)$/i.exec(t))) {
@@ -2479,6 +2489,11 @@ export function conditionMatches(
         if (!dealer || !hasKeyword(g, dealer, c.keyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
       }
       if (c.commander && !g.cards[event.cardId]?.isCommander) return false;
+      if (c.toOwner && g.cards[event.cardId]?.ownerId !== event.playerId) return false;
+      if (c.goaded) {
+        const dealer = g.cards[event.cardId];
+        if (!dealer || goadersOf(g, dealer).length === 0) return false;
+      }
       if (c.modified) {
         const dealer = g.cards[event.cardId];
         if (!dealer || !isModified(g, dealer)) return false;
