@@ -7,7 +7,7 @@ import type { EffectContext } from "./context.js";
 
 /** Lancer ou jouer des cartes depuis une zone, cascade, suspension, rejouer des cartes exilées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card, amountOf, whoOf } = c;
+  const { g, eventPlayer, source, effects, targets, legal, caster, ability, sourceName, state, self, card, amountOf, whoOf } = c;
   switch (effect.type) {
     case "castExiledWith": {
       const src = ability?.sourceId;
@@ -307,6 +307,17 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       if (!c || c.zone !== "exile" || c.ability || /\bLand\b/.test(c.faceDown ? "" : (g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) break;
       c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
+    case "castThatExiledFree": {
+      // 608.2g : proposée pendant la résolution ; refusée, la carte reste en exil. Plusieurs cartes (un choix par adversaire) : une à la fois.
+      const c = (state.revealHits ?? state.exiledThisWay).map((id) => g.cards[id]).find((x) => x?.zone === "exile" && (!effect.villain || !eventPlayer || x.ownerId === eventPlayer.id));
+      const data = c ? g.cardData[c.cardId] : undefined;
+      if (!c || !data || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) break;
+      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
+      if (g.pendingCast && g.pendingCast.playerId === caster.id) g.pendingCast.queue = [...(g.pendingCast.queue ?? []), c.instanceId];
+      else g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }

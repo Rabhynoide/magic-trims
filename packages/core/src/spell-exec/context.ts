@@ -2,7 +2,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
-import { attackDefender, cardName, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
+import { attackDefender, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
 import { type DamageSource, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
@@ -17,6 +17,8 @@ export interface EffectState {
   clashWon?: boolean;
   /** Vote : le nombre de votes de chaque option. */
   votes?: Record<string, number>;
+  /** Ensnared by the Mara : les cartes trouvées par « exile cards … until » pendant cette résolution (une par joueur concerné). */
+  revealHits?: CardInstanceId[];
   // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
   exiledThisWay: CardInstanceId[];
   // Finale of Devastation : la carte trouvée vient du cimetière (pas de mélange « if you search your library this way »).
@@ -53,7 +55,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const ability = source.ability;
   const sourceName = ability?.sourceName ?? cardName(g, source);
   const eventAmount = ability?.eventAmount ?? 0;
-  const eventPlayer = ability?.eventPlayerId ? g.players[ability.eventPlayerId] : undefined;
+  // Choix scélérat (701.55a) : « that player » devient tour à tour chaque joueur qui a pris l'option (`villain`).
+  let eventPlayer = ability?.eventPlayerId ? g.players[ability.eventPlayerId] : undefined;
   // D'où viennent les blessures : un éphémère ou un rituel, ou un permanent (pour les effets qui les modifient).
   const damageFrom: DamageSource = {
     controllerId: caster.id,
@@ -128,6 +131,12 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("eventCounters" in q) return ability?.eventCounters?.[q.eventCounters] ?? 0;
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
+        if ("eventHand" in q) return eventPlayer?.zones.hand.length ?? 0;
+        if ("exiledMv" in q) {
+          const cards = state.exiledThisWay.map((id) => g.cards[id]!).filter((c) => c && c.zone === "exile");
+          const mine = eventPlayer ? cards.filter((c) => c.ownerId === eventPlayer!.id) : cards;
+          return (eventPlayer && mine.length === 0 ? [] : mine).reduce((n, c) => n + (g.cardData[c.cardId]?.manaValue ?? 0), 0);
+        }
         // Sandstone Oracle : « If that player has more cards in hand than you, draw cards equal to the difference » (0 sinon).
         if ("handDifference" in q) return Math.max(0, (player(q.handDifference)?.zones.hand.length ?? 0) - caster.zones.hand.length);
         if ("manaValueOf" in q) return manaValueAtStart[q.manaValueOf] ?? 0;
@@ -212,6 +221,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       const p = id ? g.players[id] : undefined;
       return p && !p.hasConceded ? [p] : [];
     }
+    if ("villain" in who) return villainChoosers(g, source, who);
     if ("controllerOf" in who) {
       const id = legal[who.controllerOf] ? controllers[who.controllerOf] : undefined;
       const p = id ? g.players[id] : undefined;
@@ -315,7 +325,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name} ${power}/${toughness}${combat.attacking && g.combat ? ", engagé(s) et attaquant(s)" : ""}.`);
     }
   };
-  return { g, source, effects, targets, legal, caster, x, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject };
+  return { g, source, effects, targets, legal, caster, x, ability, sourceName, eventAmount, get eventPlayer() { return eventPlayer; }, set eventPlayer(p: PlayerState | undefined) { eventPlayer = p; }, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject };
 }
 
 export type EffectContext = ReturnType<typeof makeEffectContext>;

@@ -326,6 +326,10 @@ export type Quantity =
   | { eventAmount: true }
   /** Jeska's Will : « for each card in target opponent's hand » (n° de la cible joueur). */
   | { handOf: number }
+  /** Sycorax Commander : « the number of cards in their hand » (le joueur de l'événement). */
+  | { eventHand: true }
+  /** Ensnared by the Mara : « the total mana value of those exiled cards » (cartes exilées par l'effet précédent ; celles du joueur de l'événement s'il y en a un). */
+  | { exiledMv: true }
   /** Sandstone Oracle : « the difference » entre la main du joueur choisi (n° de cible) et la sienne, si elle est plus grande (0 sinon). */
   | { handDifference: number }
   /** First Family : « the number of colors among permanents you control and spells you've cast this turn ». */
@@ -353,7 +357,11 @@ export interface ThisWay {
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
 /** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
-export type Who = "you" | "opponents" | "all" | "event" | "defending" | "gift" | { target: number } | { controllerOf: number };
+export type Who = "you" | "opponents" | "all" | "event" | "defending" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
+/** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
+export type VillainWho = { villain: number; option: number };
+/** Qui fait face à un choix scélérat : un `Who`, le propriétaire d'une cible (This Is How It Ends), les adversaires qui ont perdu au moins N PV ce tour (Davros), l'adversaire qui a le plus de PV (The Master, Gallifrey's End), ou le contrôleur de chaque cible (Hunted by The Family). */
+export type VillainFacing = Who | { ownerOf: number } | { lostLifeAtLeast: number } | "mostLife" | { controllersOf: number[] };
 
 /** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
 export type Effect = EffectBase & {
@@ -385,6 +393,8 @@ export type Effect = EffectBase & {
   ifClash?: "win" | "lose";
   /** Volonté du conseil : « If grace gets more votes, … » ; `tie` : « … or the vote is tied » (Magister of Worth). */
   ifVote?: { option: string; tie?: boolean };
+  /** Choix scélérat (701.55a) : l'effet fait partie de l'option `option` du choix d'indice `index` ; il a lieu une fois pour chaque joueur qui l'a prise (« that player » = ce joueur). */
+  villain?: { index: number; option: number };
   /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
   ifNotKicked?: boolean;
   /** Cadeau (702.174k) : « If the gift was promised, … » (Wear Down) ; le don lui-même (« Gift a card ») le porte aussi. */
@@ -695,6 +705,16 @@ type EffectBase =
   /** Vote (701.38) : « starting with you, each player votes for grace or condemnation » ; chacun vote à son tour (Magister of Worth). */
   | { type: "vote"; options: string[] }
   /**
+   * Choix scélérat (701.55) : « Each opponent faces a villainous choice — A, or B » (Davros, The Dalek Emperor). Chaque joueur concerné choisit
+   * une option, dans l'ordre APNAP (701.55d) ; les effets qui suivent portent `villain` (ou un `Who` `{ villain }`) et n'ont lieu que pour qui les a pris.
+   * `labels` : le texte anglais de chaque option (montré traduit par l'interface).
+   */
+  /** « chaos ensues » (701.31 / 901.9b) : les capacités « Whenever chaos ensues » du plan actif (Planechase) ; sans plan, rien. */
+  | { type: "chaosEnsues" }
+  /** This Is How It Ends : « they shuffle another creature they own into their library » : chaque joueur concerné choisit une créature qu'il possède. */
+  | { type: "shuffleOwnCreature"; who: Who }
+  | { type: "villainousChoice"; facing: VillainFacing; labels: [string, string] }
+  /**
    * Deux tas (Fact or Fiction, Steam Augury) : révéler les N cartes du dessus ; `separator` les sépare en deux tas, l'autre joueur
    * choisit ; le tas choisi va dans la main, l'autre au cimetière ou au-dessous de la bibliothèque. Un adversaire choisi par le contrôleur.
    */
@@ -927,6 +947,8 @@ type EffectBase =
       gainSuspend?: boolean;
       /** The Day of the Doctor : « You may play that card for as long as this Saga remains on the battlefield. » */
       playWhileSource?: boolean;
+      /** Ensnared by the Mara : « They exile cards from the top of their library until they exile a nonland card » (la bibliothèque du joueur de l'événement). */
+      libraryOf?: "event";
     }
   /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
   | { type: "attachAllEquipment"; target: number }
@@ -943,7 +965,7 @@ type EffectBase =
    * « becomes a green Wurm with base power and toughness 6/4 » (le nouveau type de créature remplace les autres, 205.1b).
    * `ptX` / `ptFrom` : Obuun, « becomes an X/X … where X is Obuun's power » (X fixé à la résolution, 608.2h).
    */
-  | { type: "animate"; target?: number; filter?: PermanentFilter; self?: boolean; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean; types?: string[]; subtypes?: string[]; replaceCreatureTypes?: boolean; colors?: string[]; ptX?: true; ptFrom?: Amount; /** Zur : « has base power and base toughness each equal to its mana value » (valeur fixée à la résolution, 608.2h). */ ptMv?: true }
+  | { type: "animate"; target?: number; filter?: PermanentFilter; self?: boolean; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean; types?: string[]; subtypes?: string[]; replaceCreatureTypes?: boolean; colors?: string[]; ptX?: true; ptFrom?: Amount; /** Zur : « has base power and base toughness each equal to its mana value » (valeur fixée à la résolution, 608.2h). */ ptMv?: true; /** Hunted by The Family : « becomes a 1/1 white Human creature and loses all abilities » (types remplacés, 205.1a ; capacités perdues). */ setTypes?: boolean; loseAbilities?: boolean }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
@@ -974,6 +996,11 @@ type EffectBase =
    * « Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. »
    * (une cible) ou « Gain control of all nonland permanents until end of turn. Untap them. They gain haste… » (un filtre).
    */
+  /**
+   * Midnight Crusader Shuttle : « you gain control of a creature of your choice that player controls until end of turn » (`who` : le joueur visé) ;
+   * `attacking` : « If you gain control of a creature this way, tap it, and it's attacking that player » (508.4 : elle n'a pas été déclarée attaquante).
+   */
+  | { type: "takeControlChosen"; who: Who; attacking?: boolean }
   | { type: "takeControl"; target?: number; filter?: PermanentFilter; untilEndOfTurn?: boolean; untap?: boolean; haste?: boolean }
   /** Chaos Warp : le propriétaire mélange le permanent dans sa bibliothèque ; `revealPermanent` : puis révèle et met en jeu un permanent. */
   | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
@@ -1075,6 +1102,8 @@ type EffectBase =
   | { type: "delayedTrigger"; text: string; target?: number; once: boolean }
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
   | { type: "castEventCardFree"; exileInstead?: boolean }
+  /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */
+  | { type: "castThatExiledFree" }
   /** Human Torch : « until end of turn, whenever he deals combat damage to an opponent, … » : la capacité est donnée à la source jusqu'à la fin du tour. */
   | { type: "grantTriggerSelf"; text: string; /** Summon: Primal Odin : « This creature gains "Whenever …" » sans durée (pour toujours, 611.2a). */ forever?: boolean }
   /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */
@@ -1152,6 +1181,8 @@ type EffectBase =
    * Rabid Bite : « Target creature you control deals damage equal to its power to target creature you don't control. »
    * (pas de riposte, contrairement à `fight`). `trampleExcess` (Ram Through) : si `a` a le piétinement, le surplus va au contrôleur de `b`.
    */
+  /** Missy : « Each artifact creature you control deals 1 damage to that opponent » : chaque créature est la source de ses blessures (`to` : le joueur de l'événement ou une cible joueur). */
+  | { type: "eachDealsDamage"; filter: PermanentFilter; amount: number; to: "event" | number }
   | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number }
   /** Tangle Angler : « Target creature blocks ~ this turn if able » (règle 509.1c). */
   | { type: "forceBlock"; target: number }

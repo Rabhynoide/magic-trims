@@ -427,6 +427,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
       affects: () => target,
       apply: (o) => {
         const s = addCreature(o);
+        if (animated.setTypes) return { ...s, types: ["Creature"], subtypes: [...subs], changeling: false };
         const kept = animated.replaceCreatureTypes ? s.subtypes.filter((t) => !isCreatureSubtype(t)) : s.subtypes;
         return {
           ...s,
@@ -440,6 +441,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
       const colors = animated.colors;
       out.push({ id: "animé:couleurs", group: "animé", layer: 5, timestamp: at, affects: () => target, apply: (o) => ({ ...o, colors: [...colors] }) });
     }
+    if (animated.loseAbilities) out.push({ id: "animé:capacités", group: "animé", layer: 6, timestamp: at, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
     if (animated.power !== undefined && animated.toughness !== undefined) {
       const { power, toughness } = animated;
       out.push({ id: "animé:pt", group: "animé", layer: "7b", timestamp: at, affects: () => target, apply: (o) => ({ ...o, power, toughness }) });

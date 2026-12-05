@@ -294,6 +294,10 @@ export interface CardInstance {
     replaceCreatureTypes?: boolean;
     /** Couleurs fixées (« becomes a green Wurm », couche 5). */
     colors?: string[];
+    /** Hunted by The Family : « becomes a 1/1 white Human creature » : n'a plus que le type créature et ces sous-types (205.1a). */
+    setTypes?: boolean;
+    /** « … and loses all abilities » (couche 6). */
+    loseAbilities?: boolean;
   };
   /** Horodatage (613.7) : pris en arrivant sur le champ de bataille, ou en s'attachant (613.7e). */
   timestamp?: number;
@@ -925,7 +929,7 @@ export interface GameState {
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
   /** Les créatures mortes ce tour (« for each creature that died this turn », Bone Devourer) : contrôleur et sous-types au moment de mourir. */
-  deathsThisTurn?: { turn: number; list: { controllerId: PlayerId; subtypes: string[] }[] };
+  deathsThisTurn?: { turn: number; list: { controllerId: PlayerId; subtypes: string[]; /** Force au moment de mourir (Genesis of the Daleks : « the total power of Daleks that died this turn »). */ power?: number }[] };
   /**
    * Équipes. En chacun pour soi, chaque joueur est seul dans son équipe.
    * L'ordre des joueurs à l'intérieur d'une équipe suit l'ordre du tour.

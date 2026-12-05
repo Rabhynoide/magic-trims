@@ -1,0 +1,306 @@
+[
+ {
+  "name": "Doomsday Confluence",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose X. You may choose the same mode more than once.\n• Each player sacrifices a nonartifact creature of their choice.\n• Create a 3/3 black Dalek artifact creature token with menace.\n• Each opponent discards a card.",
+  "manaCost": "{X}{X}{B}"
+ },
+ {
+  "name": "The Cyber-Controller",
+  "typeLine": "Legendary Artifact Creature — Cyberman",
+  "oracleText": "When The Cyber-Controller enters, each opponent mills X cards. Put all creature cards milled this way onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.\nOther artifact creatures you control get +1/+1.",
+  "manaCost": "{X}{U}{U}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "The Master, Multiplied",
+  "typeLine": "Legendary Creature — Time Lord Rogue",
+  "oracleText": "Myriad\nThe \"legend rule\" doesn't apply to creature tokens you control.\nTriggered abilities you control can't cause you to sacrifice or exile creature tokens you control.",
+  "manaCost": "{4}{B}{R}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "The Dalek Emperor",
+  "typeLine": "Legendary Artifact Creature — Dalek",
+  "oracleText": "Affinity for Daleks (This spell costs {1} less to cast for each Dalek you control.)\nOther Daleks you control have haste.\nAt the beginning of combat on your turn, each opponent faces a villainous choice — That player sacrifices a creature of their choice, or you create a 3/3 black Dalek artifact creature token with menace.",
+  "manaCost": "{5}{B}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Clockwork Droid",
+  "typeLine": "Artifact Creature — Robot",
+  "oracleText": "You may exert this creature as it attacks. When you do, it can't be blocked this turn and you scry 1. (An exerted creature won't untap during your next untap step. To scry 1, look at the top card of your library. You may put that card on the bottom.)",
+  "manaCost": "{2}",
+  "power": "3",
+  "toughness": "1"
+ },
+ {
+  "name": "The Sound of Drums",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nEnchanted creature is goaded.\nIf enchanted creature would deal combat damage to a permanent or player, it deals double that damage instead.\n{2}{R}: Return this card from your graveyard to your hand.",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Ensnared by the Mara",
+  "typeLine": "Sorcery",
+  "oracleText": "Each opponent faces a villainous choice — They exile cards from the top of their library until they exile a nonland card, then you may cast that card without paying its mana cost, or that player exiles the top four cards of their library and Ensnared by the Mara deals damage equal to the total mana value of those exiled cards to that player.",
+  "manaCost": "{2}{R}{R}"
+ },
+ {
+  "name": "Weeping Angel",
+  "typeLine": "Artifact Creature — Alien Angel",
+  "oracleText": "Flash\nFirst strike, vigilance\nWhenever an opponent casts a creature spell, this creature isn't a creature until end of turn.\nIf this creature would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library.",
+  "manaCost": "{1}{U}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Cult of Skaro",
+  "typeLine": "Legendary Artifact Creature — Dalek",
+  "oracleText": "Whenever Cult of Skaro attacks, choose one at random —\n• Thay — Put a +1/+1 counter on each artifact creature you control.\n• Caan — Draw two cards.\n• Sec — Create a 3/3 black Dalek artifact creature token with menace.\n• Jast — Each opponent loses 4 life.",
+  "manaCost": "{1}{U}{B}{R}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Cyberman Patrol",
+  "typeLine": "Artifact Creature — Cyberman",
+  "oracleText": "Artifact creatures you control have afflict 3. (Whenever a creature with afflict 3 becomes blocked, defending player loses 3 life.)",
+  "manaCost": "{2}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Midnight Crusader Shuttle",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "Midnight Entity — Whenever this Vehicle attacks, defending player faces a villainous choice — That player sacrifices a creature of their choice, or you gain control of a creature of your choice that player controls until end of turn. If you gain control of a creature this way, tap it, and it's attacking that player.\nCrew 2",
+  "manaCost": "{4}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Davros, Dalek Creator",
+  "typeLine": "Legendary Artifact Creature — Alien Scientist",
+  "oracleText": "Menace\nAt the beginning of your end step, create a 3/3 black Dalek artifact creature token with menace if an opponent lost 3 or more life this turn. Then each opponent who lost 3 or more life this turn faces a villainous choice — You draw a card, or that player discards a card.",
+  "manaCost": "{1}{U}{B}{R}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Blink",
+  "typeLine": "Card",
+  "oracleText": "(Theme color: {W})"
+ },
+ {
+  "name": "The Master, Mesmerist",
+  "typeLine": "Legendary Creature — Time Lord Rogue",
+  "oracleText": "{T}: Target creature an opponent controls with power less than or equal to The Master's power gains skulk until end of turn. Goad it. (A creature with skulk can't be blocked by creatures with greater power.)\nWhenever a creature with skulk deals combat damage to one of your opponents, put a +1/+1 counter on The Master and draw a card.",
+  "manaCost": "{2}{U}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Cyber Conversion",
+  "typeLine": "Instant",
+  "oracleText": "Turn target creature face down. It's a 2/2 Cyberman artifact creature.",
+  "manaCost": "{U}{U}"
+ },
+ {
+  "name": "Lavaclaw Reaches",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {B} or {R}.\n{1}{B}{R}: Until end of turn, this land becomes a 2/2 black and red Elemental creature with \"{X}: This creature gets +X/+0 until end of turn.\" It's still a land."
+ },
+ {
+  "name": "This Is How It Ends",
+  "typeLine": "Instant",
+  "oracleText": "Target creature's owner shuffles it into their library, then faces a villainous choice — They lose 5 life, or they shuffle another creature they own into their library.",
+  "manaCost": "{3}{B}"
+ },
+ {
+  "name": "Don't Blink",
+  "typeLine": "Instant",
+  "oracleText": "Until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+  "manaCost": "{1}{U}"
+ },
+ {
+  "name": "The Flood of Mars",
+  "typeLine": "Creature — Alien Zombie Horror",
+  "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\nWater Always Wins — Whenever this creature attacks, put a flood counter on another target creature or land. If it's a creature, it becomes a copy of this creature. If it's a land, it becomes an Island in addition to its other types.",
+  "manaCost": "{2}{U}{U}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Zygon Infiltrator",
+  "typeLine": "Creature — Alien Shapeshifter Soldier",
+  "oracleText": "Body-print — {2}{U}: Tap another target creature and put a stun counter on it. This creature becomes a copy of that creature for as long as that creature remains tapped. Activate only as a sorcery. (If a permanent with a stun counter would become untapped, remove one from it instead.)",
+  "manaCost": "{2}{U}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Renegade Silent",
+  "typeLine": "Creature — Alien Horror",
+  "oracleText": "At the beginning of your end step, goad up to one target creature you don't control and put a +1/+1 counter on this creature. This creature phases out. (Treat it and anything attached to it as though they don't exist until your next turn.)",
+  "manaCost": "{3}{U}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Genesis of the Daleks",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after IV.)\nI, II, III — Create a 3/3 black Dalek artifact creature token with menace for each lore counter on Genesis of the Daleks.\nIV — Target opponent faces a villainous choice — Destroy all Dalek creatures and each of your opponents loses life equal to the total power of Daleks that died this turn, or destroy all non-Dalek creatures.",
+  "manaCost": "{4}{B}{B}"
+ },
+ {
+  "name": "Sontaran General",
+  "typeLine": "Creature — Alien Soldier",
+  "oracleText": "Trample, haste\nBattalion — Whenever this creature and at least two other creatures attack, for each opponent, goad up to one target creature that player controls. Those creatures can't block this turn. (Until your next turn, they attack each combat if able and attack a player other than you if able.)",
+  "manaCost": "{4}{R}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Sycorax Commander",
+  "typeLine": "Creature — Alien Soldier",
+  "oracleText": "First strike, haste\nSanctified Rules of Combat — When this creature enters, each opponent faces a villainous choice — That opponent discards all the cards in their hand, then draws that many cards minus one, or this creature deals damage to that player equal to the number of cards in their hand.",
+  "manaCost": "{2}{B}{R}",
+  "power": "4",
+  "toughness": "2"
+ },
+ {
+  "name": "Hunted by The Family",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose up to four target creatures you don't control. For each of them, that creature's controller faces a villainous choice — That creature becomes a 1/1 white Human creature and loses all abilities, or you create a token that's a copy of it.",
+  "manaCost": "{5}{U}{U}"
+ },
+ {
+  "name": "Day of the Moon",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II, III — Choose a creature card name, then goad all creatures with a name chosen for this enchantment. (Until your next turn, they attack each combat if able and attack a player other than you if able.)",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "The Toymaker's Trap",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your upkeep, secretly choose a number between 1 and 5 that hasn't been chosen. If you do, an opponent guesses which number you chose, then you reveal the number you chose. If they guessed wrong, they lose life equal to the number they guessed and you draw a card. If they guessed right, sacrifice this enchantment.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Missy",
+  "typeLine": "Legendary Creature — Time Lord Rogue",
+  "oracleText": "Whenever another nonartifact creature dies, return it to the battlefield under your control face down and tapped. It's a 2/2 Cyberman artifact creature.\nAt the beginning of your end step, each opponent faces a villainous choice — Each artifact creature you control deals 1 damage to that opponent, or you draw a card and chaos ensues.",
+  "manaCost": "{3}{U}{B}{R}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Exterminate!",
+  "typeLine": "Sorcery",
+  "oracleText": "Replicate—Tap an untapped Dalek you control. (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)\nDestroy target creature. Its controller loses 3 life.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Auton Soldier",
+  "typeLine": "Artifact Creature — Alien Soldier",
+  "oracleText": "You may have this creature enter as a copy of any creature on the battlefield, except it isn't legendary, is an artifact in addition to its other types, and has myriad. (Whenever it attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)",
+  "manaCost": "{4}{U}{U}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Cybership",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "Flying\nWhenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.\nCrew 4",
+  "manaCost": "{6}",
+  "power": "8",
+  "toughness": "8"
+ },
+ {
+  "name": "Time Reaper",
+  "typeLine": "Creature — Alien Horror",
+  "oracleText": "Flying, haste\nConsume Anomaly — Whenever this creature deals combat damage to a player, put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life.",
+  "manaCost": "{3}{B}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "The Rani",
+  "typeLine": "Legendary Creature — Time Lord Scientist",
+  "oracleText": "Whenever The Rani enters or attacks, create a red Aura enchantment token named Mark of the Rani attached to another target creature. That token has enchant creature and \"Enchanted creature gets +2/+2 and is goaded.\"\nWhenever a goaded creature deals combat damage to one of your opponents, investigate.",
+  "manaCost": "{1}{U}{B}{R}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "The Beast, Deathless Prince",
+  "typeLine": "Legendary Creature — Demon",
+  "oracleText": "When you cast this spell, gain control of target creature until end of turn. Untap it. It gains menace and haste until end of turn.\nThe Beast enters tapped with six stun counters on it. (If it would become untapped, remove a stun counter from it instead.)\nWhenever a creature deals combat damage to its owner, untap The Beast and draw a card.",
+  "manaCost": "{2}{B}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Great Intelligence's Plan",
+  "typeLine": "Sorcery",
+  "oracleText": "Draw three cards. Then target opponent faces a villainous choice — They discard three cards, or you may cast a spell from your hand without paying its mana cost.",
+  "manaCost": "{4}{U}{B}"
+ },
+ {
+  "name": "Vislor Turlough",
+  "typeLine": "Legendary Creature — Rogue",
+  "oracleText": "Deal with the Black Guardian — When Vislor Turlough enters, you may have an opponent gain control of it. If you do, it's goaded for as long as they control it.\nAt the beginning of your end step, draw a card, then you lose life equal to the number of cards in your hand.\nDoctor's companion (You can have two commanders if the other is the Doctor.)",
+  "manaCost": "{3}{B}",
+  "power": "2",
+  "toughness": "5"
+ },
+ {
+  "name": "The Master, Gallifrey's End",
+  "typeLine": "Legendary Creature — Time Lord Rogue",
+  "oracleText": "Make Them Pay — Whenever a nontoken artifact creature you control dies, you may exile it. If you do, choose an opponent with the most life among your opponents. That player faces a villainous choice — They lose 4 life, or you create a token that's a copy of that card.",
+  "manaCost": "{2}{B}{R}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "The Master, Formed Anew",
+  "typeLine": "Legendary Creature — Time Lord Rogue",
+  "oracleText": "Body Thief — When you cast this spell, you may exile a creature you control and put a takeover counter on it.\nYou may have The Master enter as a copy of a creature card in exile with a takeover counter on it.",
+  "manaCost": "{U}{B}",
+  "power": "0",
+  "toughness": "1"
+ },
+ {
+  "name": "Rassilon, the War President",
+  "typeLine": "Legendary Creature — Time Lord Noble",
+  "oracleText": "At the beginning of your upkeep, you lose 2 life and exile the top card of your library. You may play that card for as long as it remains exiled.\nEach noncreature spell you cast from exile has conspire. (As you cast that spell, you may tap two untapped creatures you control that share a color with it. When you do, copy it and you may choose new targets for the copy.)",
+  "manaCost": "{3}{U}{B}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "The Valeyard",
+  "typeLine": "Legendary Creature — Time Lord Noble",
+  "oracleText": "If an opponent would face a villainous choice, they face that choice an additional time. (They can make the same or different choices.)\nWhile voting, you may vote an additional time.",
+  "manaCost": "{2}{U}{B}{R}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Death in Heaven",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II — Target player mills two cards, then exiles their graveyard.\nIII — Put all creature cards exiled with this enchantment onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.",
+  "manaCost": "{3}{B}"
+ },
+ {
+  "name": "Ashad, the Lone Cyberman",
+  "typeLine": "Legendary Artifact Creature — Cyberman",
+  "oracleText": "The first nonlegendary artifact spell you cast each turn has casualty 2. (As you cast it, you may sacrifice a creature with power 2 or greater. When you do, copy it. A copy of an artifact spell becomes a token.)\nWhenever you sacrifice another creature, put a +1/+1 counter on Ashad.",
+  "manaCost": "{1}{U}{B}{R}",
+  "power": "3",
+  "toughness": "3"
+ }
+]

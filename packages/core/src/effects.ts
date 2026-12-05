@@ -24,12 +24,12 @@ import { rewriteSentence } from "./effects-synonyms.js";
 import { parseFactoredQuantity, parseFactoredSentence } from "./effects-quantities.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
-import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type ChosenSource, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type ThisWay, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type ChosenSource, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type ThisWay, type Who, type VillainFacing, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { countOf, negate, parseVariableSentence, quantityOf, thisWayOf } from "./effects-variable.js";
 
 export { selfToTilde };
 export { expandTargetSpecs, graveyardLabel, specAt } from "./effects-types.js";
-export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, Who } from "./effects-types.js";
+export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, VillainFacing, VillainWho, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
 export { duplicateTargetError, targetSetError, flattenModes, giftEffects, isLegalTarget, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
@@ -110,6 +110,52 @@ function drawShieldLabel(effects: Effect[]): string {
 
 /** Éveil : « Awaken 4—{5}{W}{W}{W} » (N, coût). */
 export const AWAKEN_RE = /^awaken (\d+)\s*[—–-]\s*((?:\{[^}]+\})+)/im;
+
+/** Choix scélérat : « …, then faces a villainous choice — A, then B, or C » ne se coupe qu'avant le choix (les options gardent leurs « then »). */
+function villainSplit(s: string): string[] | null {
+  if (!/villainous choice — /i.test(s)) return null;
+  const m = /^(.*?),\s*then\s+(faces? a villainous choice — .+)$/i.exec(s);
+  return m ? [m[1]!, m[2]!] : [s];
+}
+
+/** Qui fait face au choix scélérat, d'après le sujet de la phrase ; « previousOwner » : le propriétaire de la dernière cible (« Target creature's owner shuffles it …, then faces »). */
+function villainFacing(subject: string): VillainFacing | "previousOwner" | "target" | null {
+  const sub = subject.replace(/^then /i, "").trim().toLowerCase();
+  if (sub === "") return "previousOwner";
+  if (sub === "each opponent") return "opponents";
+  if (sub === "each player") return "all";
+  if (sub === "you") return "you";
+  if (sub === "defending player") return "defending";
+  if (sub === "target opponent" || sub === "target player") return "target";
+  if (sub === "that player" || sub === "that opponent") return "mostLife";
+  let m: RegExpExecArray | null;
+  if ((m = /^each opponent who lost (\w+) or more life this turn$/.exec(sub)) && typeof amount(m[1]!) === "number") return { lostLifeAtLeast: amount(m[1]!) as number };
+  return null;
+}
+
+/** Les deux options d'un choix scélérat, coupées au « , or » qui laisse deux textes entièrement lus, sans cible. */
+function villainOptions(text: string, cardName: string): [{ text: string; effects: Effect[] }, { text: string; effects: Effect[] }] | null {
+  const read = (t: string): Effect[] | null => {
+    const body = t.trim().replace(/\.$/, "");
+    // « A and B » : deux actions de la même option (« Destroy all Dalek creatures and each of your opponents loses life … »).
+    const ands = [...body.matchAll(/ and /g)].map((m) => `${body.slice(0, m.index)}. ${body.charAt(m.index! + 5).toUpperCase()}${body.slice(m.index! + 6)}`);
+    for (const variant of [body, ...ands]) {
+      const r = parseSpellEffects(`${variant.charAt(0).toUpperCase()}${variant.slice(1)}.`, cardName);
+      const extra = Object.keys(r).filter((k) => !["targets", "effects", "unknown"].includes(k));
+      if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0 && extra.length === 0) return r.effects;
+    }
+    return null;
+  };
+  const cuts = [...text.matchAll(/, or /gi)].map((m) => m.index!);
+  for (const at of cuts) {
+    const a = text.slice(0, at);
+    const b = text.slice(at + ", or ".length);
+    const ea = read(a);
+    const eb = ea ? read(b) : null;
+    if (ea && eb) return [{ text: a.trim(), effects: ea }, { text: b.trim().replace(/\.$/, ""), effects: eb }];
+  }
+  return null;
+}
 
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
@@ -343,7 +389,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     .flatMap((line) => splitSentencesOutsideQuotes(line))
     // « Scry 2, then draw two cards. »
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
-    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$/i.test(s) ? [s] : s.split(/,\s*then\s+/i)))
+    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$/i.test(s) ? [s] : villainSplit(s) ?? s.split(/,\s*then\s+/i)))
     // Hercules : « put a +1/+1 counter on him. He gains indestructible until end of turn. » : « him » et « he » sont la source.
     // « He gains … » ne vise la source que juste après une phrase sur « him / her » (seule, la phrase reste inconnue).
     .map((s, i, all) => {
@@ -379,6 +425,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingPrevented: { from: number; prevention: Extract<Effect, { type: "preventDamage" }>; from_?: ChosenSource } | null = null;
   let pendingClash: { from: number; result: "win" | "lose" } | null = null;
   let pendingVote: { from: number; option: string; tie: boolean } | null = null;
+  let pendingMostLife = false;
+  // Hunted by The Family : les cibles de « Choose up to four target creatures … » (« For each of them, … »).
+  let chosenGroup: number[] = [];
   // Dilemme du conseil : « … for each sprout vote » : les quantités lues sont multipliées par le nombre de votes.
   let pendingPerVote: { from: number; option: string; sentence: string } | null = null;
   // Table de dé : la ligne en cours s'applique à toutes les phrases suivantes jusqu'à la ligne suivante.
@@ -536,6 +585,57 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Mot de capacité (« Ferocious — », « Raid — ») : retiré comme pour les permanents (`stripAbilityWord`), la condition qui suit est lue normalement.
     let s = stripAbilityWord(sentence.replace(/\.$/, ""));
+    // Choix scélérat (701.55) : « Each opponent faces a villainous choice — A, or B. » Chaque option est lue seule ; ses effets portent `villain`.
+    {
+      // « Each opponent faces a villainous choice — Each artifact creature … » : pas un mot de capacité (retiré à tort par `stripAbilityWord`).
+      const v = /^(?:then )?(.*?)\s*\bfaces? a villainous choice — (.+)$/i.exec(/\bvillainous choice — /i.test(s) ? s : sentence.replace(/\.$/, ""));
+      const facing = v ? villainFacing(v[1]!) : null;
+      if (v && facing) {
+        const options = villainOptions(v[2]!, cardName);
+        if (options) {
+          const index = result.effects.length;
+          const f: VillainFacing = facing === "previousOwner" ? { ownerOf: result.targets.length - 1 } : facing === "target" ? { target: target(playerTarget(v[1]!.replace(/^then /i, "")) as TargetSpec) } : facing === "mostLife" ? (pendingMostLife ? "mostLife" : "event") : facing;
+          if (facing !== "previousOwner" || result.targets.length > 0) {
+            pendingMostLife = false;
+            result.effects.push({ type: "villainousChoice", facing: f, labels: [options[0].text, options[1].text] });
+            for (const [k, o] of options.entries())
+              for (const e of o.effects) {
+                const w = e as { who?: unknown };
+                if (w.who === "event") w.who = { villain: index, option: k };
+                else e.villain = { index, option: k };
+                result.effects.push(e);
+              }
+            continue;
+          }
+        }
+      }
+      const mx = new RegExp(`^(?:that player|they) exiles? the top ${NUM} cards of their library$`, "i").exec(s);
+      if (mx && typeof amount(mx[1]!) === "number") {
+        result.effects.push({ type: "exileTop", who: "event", count: amount(mx[1]!) as number });
+        continue;
+      }
+      if (/^gain control of a creature of your choice that player controls until end of turn$/i.test(s.replace(/^you /i, ""))) {
+        result.effects.push({ type: "takeControlChosen", who: "event" });
+        continue;
+      }
+      if (/^if you gain control of a creature this way, tap it, and it's attacking that player$/i.test(s) && result.effects.at(-1)?.type === "takeControlChosen") {
+        (result.effects.at(-1) as Extract<Effect, { type: "takeControlChosen" }>).attacking = true;
+        continue;
+      }
+      if (/^(?:they|that player) shuffles? another creature they own into their library$/i.test(s)) {
+        result.effects.push({ type: "shuffleOwnCreature", who: "event" });
+        continue;
+      }
+      if (/^chaos ensues$/i.test(s)) {
+        result.effects.push({ type: "chaosEnsues" });
+        continue;
+      }
+      // The Master, Gallifrey's End : « choose an opponent with the most life among your opponents. That player faces a villainous choice … ».
+      if (/^choose an opponent with the most life among your opponents$/i.test(s)) {
+        pendingMostLife = true;
+        continue;
+      }
+    }
     // Pile ou face (705) : « If you win the flip, … » / « If you lose the flip, … ».
     const flipIf = /^if you (win|lose) the flip, (.+)$/i.exec(s);
     if (flipIf && result.effects.some((e) => e.type === "flipCoin")) {
@@ -1164,8 +1264,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one. »
-    if (/^each player discards all the cards in their hand$/i.test(s) && /^draws that many cards minus one\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
-      result.effects.push({ type: "discardHandDraw", who: "all", minus: 1 });
+    // Sycorax Commander : « That opponent discards all the cards in their hand, then draws that many cards minus one » (choix scélérat).
+    if ((m = /^(each player|that opponent|that player) discards all the cards in their hand$/i.exec(s)) && /^draws that many cards minus one\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "discardHandDraw", who: /^each/i.test(m[1]!) ? "all" : "event", minus: 1 });
       followUps.push(/^draws that many cards minus one$/i);
       continue;
     }
@@ -1448,6 +1549,44 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
       continue;
     }
+    // Hunted by The Family : « Choose up to four target creatures you don't control. » (les cibles servent aux phrases suivantes).
+    if ((m = new RegExp(`^choose up to ${NUM} target (.+)$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && (amount(m[1]!) as number) >= 2 && (amount(m[1]!) as number) <= 5) {
+      const filter = parsePermanentFilter(m[2]!);
+      if (filter) {
+        const first = result.targets.length;
+        for (let i = 0; i < (amount(m[1]!) as number); i++) target({ label: permanentLabel(filter), permanent: filter, upTo: true });
+        chosenGroup = Array.from({ length: (amount(m[1]!) as number) }, (_, i) => first + i);
+        continue;
+      }
+    }
+    // « For each of them, that creature's controller faces a villainous choice — That creature becomes …, or you create a token that's a copy of it. » :
+    // un choix par cible, fait par son contrôleur ; « that creature » / « it » = cette cible.
+    if ((m = /^for each of them, that creature's controller faces a villainous choice — (.+)$/i.exec(s)) && chosenGroup.length > 0) {
+      const asTarget = m[1]!.replace(/\bthat creature\b/gi, "target creature").replace(/\bcopy of it\b/gi, "copy of target creature");
+      const cuts = [...asTarget.matchAll(/, or /gi)].map((x) => x.index!);
+      const read = (t: string) => {
+        const r = parseSpellEffects(`${t.charAt(0).toUpperCase()}${t.slice(1).replace(/^you create\b/i, "create")}.`, cardName);
+        return r.unknown.length === 0 && r.targets.length === 1 && r.effects.length > 0 ? r.effects : null;
+      };
+      const split = cuts.map((at) => [read(asTarget.slice(0, at)), read(asTarget.slice(at + 5).replace(/^you create\b/i, "create"))] as const).find(([a, b]) => a && b);
+      if (split) {
+        const labels: [string, string] = [m[1]!.slice(0, cuts[0]), m[1]!.slice(cuts[0]! + 5)];
+        const remap = (e: Effect, t: number): Effect => JSON.parse(JSON.stringify(e), (k, v) => (k === "target" && v === 0 ? t : v));
+        for (const t of chosenGroup) {
+          const index = result.effects.length;
+          result.effects.push({ type: "villainousChoice", facing: { controllerOf: t }, labels });
+          for (const [k, opt] of split.entries()) for (const e of opt!) result.effects.push({ ...remap(e, t), villain: { index, option: k } });
+        }
+        continue;
+      }
+    }
+    // Hunted by The Family : « Target creature becomes a 1/1 white Human creature and loses all abilities » (sans durée : pour toujours, 611.2).
+    if ((m = /^target creature becomes an? (\d+)\/(\d+) (white|blue|black|red|green) ([A-Z][a-z]+) creature and loses all abilities$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+      const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+      const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } });
+      result.effects.push({ type: "animate", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), colors: [letters[m[3]!]!], subtypes: [m[4]!], keywords: [], forever: true, setTypes: true, loseAbilities: true });
+      continue;
+    }
     if ((m = /^choose target (.+)$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
       if (filter) {
@@ -1590,6 +1729,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         last.exileInstead = true;
         continue;
       }
+    }
+    if (/^(?:you may )?cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "revealUntil" && (result.effects.at(-1) as { to?: string }).to === "exile") {
+      result.effects.push({ type: "castThatExiledFree" });
+      continue;
     }
     if (/^(?:you may )?cast that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
       result.effects.push({ type: "castEventCardFree" });
@@ -1903,9 +2046,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // The Tenth Doctor : « Exile cards from the top of your library until you exile a nonland card » (les autres restent exilées) ;
     // Sibylline Soothsayer : « … until you reveal a nonland card with mana value 3 or greater » ; The Day of the Doctor : « … a legendary card ».
-    if ((m = /^(reveal|exile) cards from the top of your library until you (?:reveal|exile) an? (non)?(artifact|creature|land|enchantment|planeswalker|instant|sorcery|legendary) card(?: with mana value (\d+) or greater)?$/i.exec(s))) {
-      const exile = m[1]!.toLowerCase() === "exile";
-      result.effects.push({ type: "revealUntil", types: [m[3]!.toLowerCase()], ...(m[2] ? { not: true } : {}), to: exile ? "exile" : "hand", ...(exile ? { restExile: true } : {}), ...(m[4] ? { minMv: parseInt(m[4], 10) } : {}) });
+    if ((m = /^(?:(they|that player) )?(reveal|exile)s? cards from the top of (your|their) library until (?:you|they) (?:reveal|exile) an? (non)?(artifact|creature|land|enchantment|planeswalker|instant|sorcery|legendary) card(?: with mana value (\d+) or greater)?$/i.exec(s)) && !m[1] === (m[3]!.toLowerCase() === "your")) {
+      const exile = m[2]!.toLowerCase() === "exile";
+      result.effects.push({ type: "revealUntil", types: [m[5]!.toLowerCase()], ...(m[4] ? { not: true } : {}), to: exile ? "exile" : "hand", ...(exile ? { restExile: true } : {}), ...(m[6] ? { minMv: parseInt(m[6], 10) } : {}), ...(m[1] ? { libraryOf: "event" as const } : {}) });
       continue;
     }
     if (prev?.type === "revealUntil" && (m = /^(?:put (\w+) time counters on it|exile that card with (\w+) time counters on it)$/i.exec(s))) {
@@ -2603,6 +2746,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         ...(m[3] ? { lesserPower: true } : {}),
         ...(m[4] ? { attacking: true } : {}),
       });
+    } else if ((m = new RegExp(`^each (.+? you control) deals ${NUM} damage to (that opponent|that player|target opponent|target player)$`, "i").exec(s)) && parsePermanentFilter(m[1]!) && typeof amount(m[2]!) === "number") {
+      // Missy : chaque créature inflige ses propres blessures (contact mortel, lien de vie, 120.3).
+      const filter = parsePermanentFilter(m[1]!)!;
+      result.effects.push({ type: "eachDealsDamage", filter, amount: amount(m[2]!) as number, to: /^that/i.test(m[3]!) ? "event" : target(playerTarget(m[3]!) as TargetSpec) });
+    } else if (/^you may cast a spell from your hand without paying its mana cost$/i.test(s)) {
+      // Great Intelligence's Plan : n'importe quel sort de sa main (choix scélérat).
+      result.effects.push({ type: "castFromHandFree" });
     } else if ((m = /^you may cast a spell with mana value (\w+) or less from your hand without paying its mana cost$/i.exec(s)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
       // Rishkar's Expertise : la pioche se fait avant le choix (les cartes piochées peuvent être lancées).
       const prev = result.effects.at(-1);

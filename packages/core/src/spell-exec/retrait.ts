@@ -469,7 +469,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "sacrificeMany": {
-      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal)) {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
           const c = g.cards[id];
           if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
@@ -481,7 +481,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "sacrificeKeep": {
-      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal)) {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         const kept = new Set(effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? []));
         const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId));
         for (const c of doomed) sacrificePermanent(g, c);

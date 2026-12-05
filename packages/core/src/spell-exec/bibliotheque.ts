@@ -4,7 +4,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { isLegalTarget } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { hasCreatureType, hasSuspend, searchHijacker } from "../statics.js";
@@ -13,7 +13,7 @@ import type { EffectContext } from "./context.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, caster, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal } = c;
+  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal } = c;
   const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
@@ -175,8 +175,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "revealUntil": {
       const revealed: CardInstanceId[] = [];
       let hit: CardInstanceId | undefined;
+      // Ensnared by the Mara : la bibliothèque du joueur de l'événement (celui qui a pris l'option du choix scélérat), qui exile lui-même.
+      const owner = effect.libraryOf === "event" ? eventPlayer : caster;
+      if (!owner || owner.hasConceded) break;
       // « Exile cards from the top … until » : les autres cartes restent en exil (`restExile`), sauf « Put the rest … on the bottom ».
-      for (const libId of [...caster.zones.library]) {
+      for (const libId of [...owner.zones.library]) {
         revealed.push(libId);
         addRevealed(g.cards[libId]!, g.turnOrder);
         const d = g.cardData[g.cards[libId]!.cardId];
@@ -191,8 +194,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const kind = effect.types[0]!;
       const what = effect.not ? `une carte non-${kind}` : `une carte ${kind === "legendary" ? "légendaire" : `de type ${kind}`}`;
       if (hit) {
-        const taken = moveCardTo(g, hit, effect.to, "top", { controllerId: caster.id });
-        log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${what}${effect.minMv !== undefined ? ` de valeur de mana ${effect.minMv} ou plus` : ""} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : effect.to === "exile" ? "est exilée" : "arrive sur le champ de bataille"}.`);
+        const taken = moveCardTo(g, hit, effect.to, "top", { controllerId: owner.id });
+        log(g, null, `${owner.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${what}${effect.minMv !== undefined ? ` de valeur de mana ${effect.minMv} ou plus` : ""} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : effect.to === "exile" ? "est exilée" : "arrive sur le champ de bataille"}.`);
         if (effect.to === "exile" && taken.zone === "exile") {
           if (ability?.sourceId) taken.exiledWith = ability.sourceId;
           if (effect.timeCounters) {
@@ -209,8 +212,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             log(g, null, `${caster.name} peut jouer ${cardName(g, taken)} tant que ${sourceName} reste sur le champ de bataille.`);
           }
           state.exiledThisWay = [taken.instanceId];
+          state.revealHits = [...(state.revealHits ?? []), taken.instanceId];
         }
-      } else log(g, null, `${caster.name} révèle toute sa bibliothèque sans trouver de carte voulue.`);
+      } else log(g, null, `${owner.name} révèle toute sa bibliothèque sans trouver de carte voulue.`);
       const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
       if (effect.restExile) {
         for (const x of rest) moveCardTo(g, x, "exile", "top");
@@ -514,6 +518,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const name = cardName(g, c);
       moveCardTo(g, c.instanceId, "library", effect.position);
       log(g, null, `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
+      break;
+    }
+    case "shuffleOwnCreature": {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
+        for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
+          const c = g.cards[id];
+          if (!c || c.zone !== "battlefield" || c.ownerId !== p.id) continue;
+          const name = cardName(g, c);
+          moveCardTo(g, c.instanceId, "library", "top");
+          g.rngState = shuffleInPlace(p.zones.library, g.rngState);
+          log(g, null, `${p.name} mélange ${name} dans sa bibliothèque.`);
+        }
+      }
       break;
     }
     case "shuffleIntoLibrary": {

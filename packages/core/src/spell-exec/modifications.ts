@@ -2,7 +2,7 @@ import { type CombatKeyword, hasKeyword, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp } from "../layers.js";
-import { noteAttached, CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, tapCard, untap } from "../reducer.js";
+import { noteAttached, CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -89,6 +89,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.subtypes ? { subtypes: effect.subtypes } : {}),
           ...(effect.replaceCreatureTypes ? { replaceCreatureTypes: true } : {}),
           ...(effect.colors ? { colors: effect.colors } : {}),
+          ...(effect.setTypes ? { setTypes: true } : {}),
+          ...(effect.loseAbilities ? { loseAbilities: true } : {}),
         };
         c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
         grantKeywords(g, c, effect.keywords);
@@ -374,6 +376,23 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // Wrong Turn sur une créature que l'adversaire visé contrôle déjà : l'effet de contrôle existe (couche 2) mais rien ne change ; le journal le dit.
       if (c.controllerId === p.id) log(g, null, `${p.name} contrôle déjà ${cardName(g, c)} : rien ne change.`);
       giveControl(g, c, p.id);
+      break;
+    }
+    case "takeControlChosen": {
+      for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
+        for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
+          const c = g.cards[id];
+          if (!c || c.zone !== "battlefield" || c.controllerId !== p.id || !isCreature(g, c)) continue;
+          giveControl(g, c, caster.id, { type: "endOfTurn" });
+          if (!effect.attacking || c.controllerId !== caster.id) continue;
+          tapCard(g, c);
+          // 506.3 : elle attaque ce joueur sans avoir été déclarée (pas de « Whenever … attacks »).
+          if (g.combat && !p.hasConceded) {
+            g.combat.attackers[c.instanceId] = p.id;
+            log(g, null, `${cardName(g, c)} est engagée et attaque ${p.name}.`);
+          }
+        }
+      }
       break;
     }
     case "takeControl": {
