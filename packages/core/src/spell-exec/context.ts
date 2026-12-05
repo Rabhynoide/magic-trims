@@ -41,6 +41,14 @@ export interface EffectState {
   paid: boolean;
   /** « you may pay … {E} » (`payEnergy`) : le nombre de marqueurs payés ; absent s'il n'a pas payé. */
   energyPaid?: number;
+  /** Coalition Relic : les marqueurs retirés par « remove all … counters from ~ ». */
+  countersRemoved?: number;
+  /** Les cartes meulées par le dernier effet « mill ». */
+  milledThisWay?: CardInstanceId[];
+  /** « you may tap X untapped Myr you control » (`tapUntappedX`) : le nombre engagé. */
+  tappedThisWay?: number;
+  /** Un coût facultatif (« you may pay … {E} », « you may tap X … ») a été payé : « If you do, … » (`ifPaid`). */
+  optionalDone?: boolean;
   /** L'indice de l'effet en cours de résolution. */
   current: number;
   /** Les cartes déplacées par chaque effet de la résolution (« … this way »), par indice d'effet. */
@@ -123,6 +131,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("party" in q) return partySize(g, caster.id);
         if ("xPaid" in q) return x;
         if ("energyPaid" in q) return state.energyPaid ?? 0;
+        if ("countersRemoved" in q) return state.countersRemoved ?? 0;
+        if ("milledMv" in q) return (state.milledThisWay ?? []).reduce((n, id) => n + (g.cards[id] ? (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) : 0), 0);
+        if ("tappedThisWay" in q) return state.tappedThisWay ?? 0;
         if ("playerCounter" in q) return caster.counters[q.playerCounter] ?? 0;
         if ("opponentsFewerCreatures" in q) {
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;

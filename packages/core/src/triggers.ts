@@ -729,6 +729,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return null;
   }
   let m: RegExpExecArray | null;
+  // Aetherworks Marvel : « a permanent you control is put into a graveyard » : un permanent ne peut y aller que depuis le champ de bataille.
+  if ((m = /^((?:an?|another) .+? you control) is put into a graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into a graveyard from the battlefield`);
   // Kindred Discovery : « a creature you control of the chosen type enters / attacks ».
   if ((m = /^(.+?) of the chosen type (enters(?: the battlefield)?|attacks)$/i.exec(t)) && !/^an? spell\b/i.test(m[1]!)) {
     const base = parseTriggerCondition(`${m[1]} ${m[2]}`);
@@ -1456,9 +1458,9 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     };
   }
   // Énergie : « you may pay {E}{E}. If you do, … », « you get {E}{E}, then you may pay eight {E}. When you do, … » : le paiement est un effet (`payEnergy`), choisi à la résolution.
-  if (/\bmay pay (?:(?:\{E\})+|\w+ \{E\}|an amount of \{E\}[^.]*|one or more \{E\})\./i.test(text)) {
+  if (/\bmay pay (?:(?:\{E\})+|\w+ \{E\}|an amount of \{E\}[^.]*|one or more \{E\})\.|^you may tap X untapped /i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");
-    if (parsed.effects.some((e) => e.type === "payEnergy")) return { effects: parsed, optional: false };
+    if (parsed.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX")) return { effects: parsed, optional: false };
   }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).

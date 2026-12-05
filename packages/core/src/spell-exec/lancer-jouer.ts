@@ -392,7 +392,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
 }
 
 /** 608.2g : la pile jusqu'à l'objet qui se résout (toute la pile s'il n'y est pas) ; ce qui est au-dessus est arrivé pendant sa résolution. */
-function resolvingStack(g: GameState, source: CardInstance): CardInstanceId[] {
+export function resolvingStack(g: GameState, source: CardInstance): CardInstanceId[] {
   const at = g.stack.indexOf(source.instanceId);
   return at < 0 ? [...g.stack] : g.stack.slice(0, at + 1);
 }

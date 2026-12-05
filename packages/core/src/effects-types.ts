@@ -315,6 +315,12 @@ export type Quantity =
   | { xPaid: true }
   /** Localized Destruction, Aether Refinery : « the amount of {E} paid this way » (effet `payEnergy` précédent). */
   | { energyPaid: true }
+  /** Coalition Relic : « for each charge counter removed this way » (retirés par l'effet, pas par un coût). */
+  | { countersRemoved: true }
+  /** Combustible Gearhulk : « the total mana value of those cards » (les cartes meulées par l'effet précédent). */
+  | { milledMv: true }
+  /** Myr Battlesphere : le X de « tap X untapped Myr you control » (permanents engagés ainsi). */
+  | { tappedThisWay: true }
   /** Razorfield Ripper : « the amount of {E} you have » (marqueurs du contrôleur, à la résolution). */
   | { playerCounter: string }
   /** Nykthos : « your devotion to that color » (la couleur choisie en activant la capacité). */
@@ -498,6 +504,10 @@ type EffectBase =
    * (`amount: "any"`) : payé à la résolution (choix demandé avant) ; les effets suivants marqués `ifPaid` n'ont lieu que s'il a payé (« If you do », « If you pay »).
    */
   | { type: "payEnergy"; amount: Amount | "any" }
+  /** Myr Battlesphere : « you may tap X untapped Myr you control » : X choisi à la résolution (les permanents engagés) ; « If you do » suit (`ifPaid`). */
+  | { type: "tapUntappedX"; filter: PermanentFilter }
+  /** Myr Battlesphere : « deals X damage to the player or planeswalker it's attacking » (la source attaque ; 506.3). */
+  | { type: "damageAttacked"; amount: Amount }
   /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (702.133a). */
   | { type: "grantJumpStart"; target: number }
   | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean; learn?: boolean }
@@ -684,7 +694,7 @@ type EffectBase =
   | { type: "emblem"; text: string }
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
   /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
-  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; /** Soaring Lightbringer : « tapped and attacking that player » (le joueur de l'événement). */ attackingEvent?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean }
+  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; /** Soaring Lightbringer : « tapped and attacking that player » (le joueur de l'événement). */ attackingEvent?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean; /** Skyclave Apparition : « the exiled card's owner creates an X/X … token, where X is the mana value of the exiled card » (607.2a : cartes exilées par la source). */ exiledOwner?: boolean }
   /** `unlessPay` : « unless its controller pays {3} » (Malevolent Hermit) : son contrôleur peut payer pour éviter la contre. */
   /** `instead` : « If that spell is countered this way, exile it instead of putting it into its owner's graveyard » (614), ou sur le dessus de la bibliothèque. */
   /** `unlessPayPer` : montant variable (Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … ») : `each` mana génériques par unité de `amount`, en plus de `unlessPay`. */
@@ -702,7 +712,7 @@ type EffectBase =
   | { type: "moveCountersFromSelf"; kind: string }
   /** Hydra's Growth : « put a +1/+1 counter on enchanted creature », « double the number of +1/+1 counters on enchanted creature » (le permanent auquel la source est attachée). */
   | { type: "counterAttached"; kind: string; count: number; double?: boolean }
-  | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean }
+  | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean; /** Coalition Relic : « remove all charge counters from ~ » (le nombre retiré est noté). */ all?: boolean }
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
   | { type: "castExiledFree"; maxMv: number }
   /** Rishkar's Expertise : « You may cast a spell with mana value 5 or less from your hand without paying its mana cost. » (`drawFirst` : la pioche qui précède). */
@@ -780,7 +790,7 @@ type EffectBase =
   | { type: "turnFaceDown"; target: number; as?: FaceDownAs }
   /** This Is How It Ends : « they shuffle another creature they own into their library » : chaque joueur concerné choisit une créature qu'il possède. */
   | { type: "shuffleOwnCreature"; who: Who }
-  | { type: "villainousChoice"; facing: VillainFacing; labels: [string, string] }
+  | { type: "villainousChoice"; facing: VillainFacing; labels: [string, string]; /** Combustible Gearhulk : « target opponent may have you A. If the player doesn't, B » : un choix à deux options qui n'est pas un choix scélérat (pas de 701.55c). */ notVillainous?: boolean }
   /**
    * Deux tas (Fact or Fiction, Steam Augury) : révéler les N cartes du dessus ; `separator` les sépare en deux tas, l'autre joueur
    * choisit ; le tas choisi va dans la main, l'autre au cimetière ou au-dessous de la bibliothèque. Un adversaire choisi par le contrôleur.
@@ -1490,7 +1500,8 @@ export interface SpellEffects {
 /** Une prise parmi les cartes regardées : les types acceptés (« legendary creature », « permanent »…), et où elle va. */
 export interface DigPick {
   types: string[];
-  to: "hand" | "battlefield";
+  /** `cast` : « You may cast a spell from among them without paying its mana cost » (Aetherworks Marvel), pendant la résolution (608.2g). */
+  to: "hand" | "battlefield" | "cast";
   tapped?: boolean;
   /** « with an indestructible counter on it » */
   counter?: string;

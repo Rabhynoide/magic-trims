@@ -536,6 +536,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^return ~ from your graveyard to your hand$/i.test(s)) return [{ type: "returnSelf" }];
   if (/^return (?:~|this card) to its owner's hand$/i.test(s)) return [{ type: "returnSelf", anyZone: true }];
   if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
+  // Coalition Relic : « remove all charge counters from ~ » (le nombre retiré sert à « for each … counter removed this way »).
+  if ((m = /^remove all (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counters from ~$/i.exec(s))) return [{ type: "counterSelf", kind: counterKind(m[1]!), count: 0, all: true }];
   // Fading (702.32a) : « remove a fade counter from ~ ».
   if ((m = /^remove an? (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counter from ~$/i.exec(s)) && m[1]!.toLowerCase() !== "time") return [{ type: "counterSelf", kind: counterKind(m[1]!), count: -1 }];
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];

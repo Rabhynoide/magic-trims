@@ -183,6 +183,16 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
       break;
     }
+    case "damageAttacked": {
+      // Myr Battlesphere : le joueur, le planeswalker ou la bataille qu'attaque la source.
+      const attacker = ability?.sourceId ?? source.instanceId;
+      const pw = g.combat?.attackTargets?.[attacker];
+      const defender = g.combat?.attackers[attacker];
+      const t: Target | undefined = pw && g.cards[pw]?.zone === "battlefield" ? { kind: "card", id: pw } : defender && !g.players[defender]?.hasConceded ? { kind: "player", id: defender } : undefined;
+      const n = amountOf(effect.amount);
+      if (t && n > 0) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
+      break;
+    }
     case "damageDivided": {
       // Chaque emplacement valide vaut 1 blessure, dans la limite du total ; les emplacements d'un même objet s'additionnent (une seule blessure par objet, 120.2).
       let left = amountOf(effect.amount);

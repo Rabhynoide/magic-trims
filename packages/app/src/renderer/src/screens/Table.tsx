@@ -1729,7 +1729,7 @@ function PendingCastBanner(props: { view: GameView }) {
   const { view } = props;
   const pending = view.pendingCast;
   if (!pending) return null;
-  const card = Object.values(view.players).flatMap((p) => p.zones.exile).find((c): c is VisibleCardView => !c.hidden && c.instanceId === pending.cardId);
+  const card = Object.values(view.players).flatMap((p) => [...p.zones.exile, ...p.zones.library, ...p.zones.hand, ...p.zones.graveyard]).find((c): c is VisibleCardView => !c.hidden && c.instanceId === pending.cardId);
   if (!card) return null;
   if (pending.playerId !== view.viewerId) {
     return (

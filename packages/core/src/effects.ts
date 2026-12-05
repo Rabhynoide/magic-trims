@@ -1138,8 +1138,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
-    // « If you do, … », « If you pay, … » après « you may pay … {E} ».
-    if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "payEnergy")) {
+    // Myr Battlesphere : « you may tap X untapped Myr you control ».
+    if ((m = /^you may tap X untapped (.+?) you control$/i.exec(s))) {
+      const filter = parsePermanentFilter(`untapped ${m[1]!} you control`);
+      if (filter) {
+        result.effects.push({ type: "tapUntappedX", filter });
+        continue;
+      }
+    }
+    // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
+    if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX")) {
       pendingPaid = result.effects.length;
       s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
@@ -1765,6 +1773,35 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    let mx2: RegExpExecArray | null;
+    // Combustible Gearhulk : « Target opponent may have you draw three cards. If the player doesn't, you mill three cards, then ~ deals damage
+    // to that player equal to the total mana value of those cards. » : l'adversaire choisit l'une des deux branches (pas un choix scélérat).
+    if ((m = /^(?:then )?target opponent may have you (.+)$/i.exec(s)) && (mx2 = /^if (?:the player|that player|they) (?:doesn't|don't), (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+      const read = (t: string) => {
+        const r = parseSpellEffects(`${t.charAt(0).toUpperCase()}${t.slice(1)}.`.replace(/^You (draw|mill|create|gain)\b/, (_, v: string) => v.charAt(0).toUpperCase() + v.slice(1)), cardName);
+        return r.unknown.length === 0 && r.targets.length === 0 ? r.effects : null;
+      };
+      const yes = read(m[1]!);
+      // « …, then ~ deals damage to that player … » : la suite (coupée en phrase) appartient à la même branche.
+      const more = sentences[sentences.indexOf(sentence) + 2] ?? "";
+      const tail = /\b(?:that player|those cards)\b/i.test(more) ? more.replace(/\.$/, "") : "";
+      const noText = `${mx2[1]!}${tail ? `. ${tail}` : ""}`.replace(/\bthat player\b/gi, "~TARGET~").replace(/^(.*\bmill\b.*)\bthe total mana value of those cards\b/i, "$1the total mana value of the cards milled this way");
+      const no = (() => {
+        const r = parseSpellEffects(`${noText.charAt(0).toUpperCase()}${noText.slice(1)}.`.replace(/~TARGET~/g, "target opponent"), cardName);
+        return r.unknown.length === 0 && r.targets.length <= 1 && r.targets.every((t) => t.player && t.opponent) ? r.effects : null;
+      })();
+      if (yes && no) {
+        const t = target({ label: "adversaire", player: true, opponent: true });
+        const index = result.effects.length;
+        const remap = (e: Effect): Effect => JSON.parse(JSON.stringify(e), (k, v) => (k === "target" && v === 0 ? t : v));
+        result.effects.push({ type: "villainousChoice", facing: { target: t }, labels: [`you ${m[1]!}`, `${mx2[1]!}${tail ? `, then ${tail}` : ""}`], notVillainous: true });
+        for (const e of yes) result.effects.push({ ...e, villain: { index, option: 0 } });
+        for (const e of no) result.effects.push({ ...remap(e), villain: { index, option: 1 } });
+        followUps.push(new RegExp(`^${escapeRe(mx2[0].replace(/\.$/, ""))}$`, "i"));
+        if (tail) followUps.push(new RegExp(`^${escapeRe(tail)}$`, "i"));
+        continue;
+      }
+    }
     // « For each of them, that creature's controller faces a villainous choice — That creature becomes …, or you create a token that's a copy of it. » :
     // un choix par cible, fait par son contrôleur ; « that creature » / « it » = cette cible.
     if ((m = /^for each of them, that creature's controller faces a villainous choice — (.+)$/i.exec(s)) && chosenGroup.length > 0) {
@@ -2352,10 +2389,24 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Myr Battlesphere : « this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking ».
+    if (/^~ gets \+X\/\+0 until end of turn and deals X damage to the player or planeswalker it's attacking$/i.test(s) && result.effects.some((e) => e.type === "tapUntappedX")) {
+      const x = { q: { tappedThisWay: true as const } };
+      result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, x: { amount: x, power: true, toughness: false } }, { type: "damageAttacked", amount: x });
+      continue;
+    }
     // Overclocked Electromancer : « double its power until end of turn » (701.10d : il gagne +X/+0, X étant sa force à la résolution).
     if (/^double (?:its|~'s) power until end of turn$/i.test(s) && result.targets.length === 0) {
       result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, x: { amount: { q: { stat: "power", of: "self" } }, power: true, toughness: false } });
       continue;
+    }
+    // Skyclave Apparition : « the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card ».
+    if ((m = /^the exiled card's owner creates an (X\/X .+? creature token), where X is the mana value of the exiled card$/i.exec(s))) {
+      const token = parseToken(m[1]!);
+      if (token) {
+        result.effects.push({ type: "token", count: 1, token, tapped: false, exiledOwner: true });
+        continue;
+      }
     }
     // Bident of Thassa : « Creatures your opponents control attack this turn if able » (les créatures présentes à la résolution, 611.2c).
     if ((m = /^creatures (.+?) attack this turn if able$/i.exec(s))) {

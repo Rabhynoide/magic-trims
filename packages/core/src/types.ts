@@ -438,6 +438,8 @@ export interface CardInstance {
     whileOnBattlefield?: CardInstanceId;
     /** Rishkar's Expertise : une carte de la main, lancée gratuitement pendant la résolution (608.2g). */
     fromHand?: boolean;
+    /** Aetherworks Marvel : une carte regardée dans la bibliothèque, lancée gratuitement pendant la résolution (608.2g). */
+    fromLibrary?: boolean;
     /** Se lance par cette face (Siège vaincu : on le lance transformé, face 1). */
     castFace?: number;
     /** Aminatou's Augury : « for each nonland card type, … a spell of that type » : le groupe dont les types utilisés sont dans `typeQuotas`. */

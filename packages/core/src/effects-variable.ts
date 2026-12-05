@@ -95,6 +95,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
   if ((m = /^the number of (.+)$/i.exec(t))) return countOf(m[1]!);
+  if (/^the total mana value of the cards milled this way$/i.test(t)) return { q: { milledMv: true } };
   if (/^the total mana value of (?:those exiled cards|the exiled cards|cards exiled this way)$/i.test(t)) return { q: { exiledMv: true } };
   // Summon: Bahamut : « the total mana value of other permanents you control » (Metalwork Colossus pour les statiques).
   if (/^the total mana value of /i.test(t)) {
@@ -195,6 +196,8 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const allowed = [...m[1]!.matchAll(/\{([WUBRG])\}/gi)].map((x) => x[1]!.toUpperCase());
     if (q && allowed.length > 0) return [{ type: "manaCombo", count: q, allowed }];
   }
+  // Coalition Relic : « Add one mana of any color for each charge counter removed this way » (après « remove all … counters from ~ »).
+  if (/^add one mana of any color for each (?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(s)) return [{ type: "manaCombo", count: { q: { countersRemoved: true } }, allowed: ["W", "U", "B", "R", "G"] }];
   // Blue Mana Battery : « Add {U}, then add an additional {U} for each charge counter removed this way. »
   if ((m = /^add an additional \{([WUBRGC])\} for each (\w+) counters? removed this way$/i.exec(s))) {
     return [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: "X" }];

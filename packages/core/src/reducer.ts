@@ -161,7 +161,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     // Un lancer gratuit en attente reste valable tant que la carte est en exil, dans la main (« from your hand ») ou au cimetière avec sa permission (Torrential Gearhulk).
     if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
     const pendingZone = draft.pendingCast ? draft.cards[draft.pendingCast.cardId]?.zone : undefined;
-    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand) && !(pendingZone === "graveyard" && draft.cards[draft.pendingCast.cardId]?.castPermission)))) {
+    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand) && !(pendingZone === "library" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromLibrary) && !(pendingZone === "graveyard" && draft.cards[draft.pendingCast.cardId]?.castPermission)))) {
       const done = draft.pendingCast;
       delete draft.pendingCast;
       if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue);
@@ -822,7 +822,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
     // Etali : la permission peut aller à un autre joueur que le propriétaire de la carte.
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
-    const permission = (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
+    const permission = (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand) || (card.zone === "library" && card.castPermission?.fromLibrary)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission);
     // Bolas's Citadel, Realmwalker : un sort du dessus de sa bibliothèque.
@@ -4445,7 +4445,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     if (!kickConditionHolds(source, effect)) continue;
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
-    if (effect.ifPaid && c.state.energyPaid === undefined) continue;
+    if (effect.ifPaid && !c.state.optionalDone) continue;
     if (effect.ifVote) {
       const votes = c.state.votes ?? {};
       const mine = votes[effect.ifVote.option] ?? 0;
@@ -4911,6 +4911,7 @@ const TYPE_FR: Record<string, string> = {
 const typeFr = (t: string) => t.split(" ").map((w) => TYPE_FR[w] ?? w).join(" ");
 
 function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
+  if (pick.to === "cast") return `Tu peux choisir un sort à lancer sans payer son coût de mana (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
   const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}`;
   return `Tu peux choisir une carte (${pick.types.map(typeFr).join(" ou ")}) à mettre ${where} (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
 }
@@ -5294,6 +5295,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.cardChoice = { index, options, min: n, max: n, label: `Choisis ${plural(n, "créature", "créatures")} : une copie du sort pour chacune`, playerId: controller.id };
       return true;
     }
+    // Myr Battlesphere : les permanents à engager (X), choisis au début de la résolution ; aucun : rien n'est payé.
+    if (effect.type === "tapUntappedX") {
+      if (card.choices?.[index]) continue;
+      const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: options.length, label: `Engager des permanents (${permanentLabel(effect.filter)}) : X = leur nombre ; aucun pour ne pas le faire`, playerId: controller.id };
+      return true;
+    }
     // Énergie : « you may pay … {E} » se décide au début de la résolution ; le paiement a lieu à son tour (`payEnergy`), et rien n'est payé s'il manque des {E} à ce moment-là.
     if (effect.type === "payEnergy") {
       if (card.choices?.[index]) continue;
@@ -5416,7 +5428,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (!card.choices?.[villainFacingKey(index)]) {
         const facing = villainFacingPlayers(g, card, effect.facing, controller, targets, legal, index);
         if (facing === "wait") return true;
-        card.choices = { ...(card.choices ?? {}), [villainFacingKey(index)]: facing.flatMap((p) => Array.from({ length: 1 + villainExtraTimes(g, p.id) }, () => p.id)) };
+        card.choices = { ...(card.choices ?? {}), [villainFacingKey(index)]: facing.flatMap((p) => Array.from({ length: 1 + (effect.notVillainous ? 0 : villainExtraTimes(g, p.id)) }, () => p.id)) };
       }
       const facing = card.choices![villainFacingKey(index)]!;
       let waiting = false;
@@ -5428,14 +5440,14 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
           card.choices = { ...(card.choices ?? {}), [key]: [] };
           continue;
         }
-        card.cardChoice = { index: key, options: VILLAIN_OPTIONS.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: `${p.name}, choix scélérat de ${cardName(g, card)} : la première ou la seconde option du texte de la carte`, playerId: p.id };
+        card.cardChoice = { index: key, options: VILLAIN_OPTIONS.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: effect.notVillainous ? `${p.name}, choix de ${cardName(g, card)} : la première option du texte de la carte, ou la seconde (« If the player doesn't »)` : `${p.name}, choix scélérat de ${cardName(g, card)} : la première ou la seconde option du texte de la carte`, playerId: p.id };
         waiting = true;
         break;
       }
       if (waiting) return true;
       for (const [seat, id] of facing.entries()) {
         const said = card.choices?.[villainKey(index, seat)]?.[0];
-        if (said) log(g, null, `${g.players[id]!.name} choisit ${said.slice(WORD_OPTION.length).toLowerCase()} du choix scélérat de ${cardName(g, card)}.`);
+        if (said) log(g, null, `${g.players[id]!.name} choisit ${said.slice(WORD_OPTION.length).toLowerCase()} du ${effect.notVillainous ? "choix" : "choix scélérat"} de ${cardName(g, card)}.`);
       }
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
@@ -6228,7 +6240,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         const key = digPickKey(index, k);
         if (card.choices?.[key]) continue;
         const taken = effect.picks.slice(0, k).flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []);
-        const options = looked.filter((id) => !taken.includes(id) && typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv));
+        const options = looked.filter((id) => !taken.includes(id) && (pick.to === "cast" ? !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!)) : typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types)) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv));
         if (options.length === 0 || pick.all) {
           card.choices = { ...(card.choices ?? {}), [key]: pick.all ? options : [] };
           continue;
@@ -6575,7 +6587,7 @@ function withModes(effects: SpellEffects, card: CardInstance): Effect[] {
 /** La carte exilée peut-elle encore être lancée (rebond, cascade) ? */
 export function exilePermissionHolds(g: GameState, card: CardInstance): boolean {
   const p = card.castPermission;
-  if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand))) return false;
+  if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand) && !(card.zone === "library" && p.fromLibrary))) return false;
   if (p.foretell) return g.turn.number > p.turn;
   if (p.plotted) return card.zone === "exile" && g.turn.number > p.turn;
   if (p.lasting) return card.zone === "exile";
