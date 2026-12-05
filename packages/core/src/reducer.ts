@@ -1963,7 +1963,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const spec = effects?.modes;
     if (!spec) throw new ActionError("Ce sort n'a pas de modes.");
     // Akroma's Will : « if you control a commander as you cast this spell » (noté en lançant le sort).
-    const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander);
+    const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander, card.xValue ?? 0);
     if (spec.exclusive && card.ability) {
       const source = g.cards[card.ability.sourceId];
       if (source?.modesChosen && chosen.some((i) => source.modesChosen!.includes(i))) throw new ActionError("Ce mode a déjà été choisi.");
@@ -6254,9 +6254,14 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
 }
 
 /** Les modes choisis, triés, s'ils respectent « Choose two — » et compagnie. */
-function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean): number[] {
+function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean, x = 0): number[] {
   // Planewide Celebration : le même mode peut être choisi plusieurs fois (700.2d), et le nombre de modes est exact.
   const chosen = (spec.repeat ? [...modes] : [...new Set(modes)]).sort((a, b) => a - b);
+  // Doomsday Confluence : « Choose X » : exactement X modes.
+  if (spec.countX) {
+    if (chosen.length !== x || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) throw new ActionError(`Choisis ${plural(x, "mode")} (X = ${x}).`);
+    return chosen;
+  }
   const max = modesMax(spec, withCommander);
   if (chosen.length < Math.max(1, spec.min) || chosen.length > max || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) {
     throw new ActionError(spec.min === max ? `Choisis ${plural(spec.min, "mode")}.` : `Choisis entre ${Math.max(1, spec.min)} et ${max} modes.`);
@@ -6331,6 +6336,15 @@ function startModes(g: GameState, card: CardInstance, effects: SpellEffects): bo
   const done = effects.modes.exclusive && card.ability ? (g.cards[card.ability.sourceId]?.modesChosen ?? []) : [];
   if (effects.modes.exclusive && done.length >= effects.modes.list.length) {
     card.modes = { chosen: [] };
+    return false;
+  }
+  // Cult of Skaro : « choose one at random » (700.2 : le mode est tiré au hasard, sans choix du joueur).
+  if (effects.modes.random) {
+    const r = nextRandom(g.rngState);
+    g.rngState = r.state;
+    const i = Math.floor(r.value * effects.modes.list.length);
+    card.modes = { chosen: [i] };
+    log(g, null, `Mode tiré au hasard pour ${cardName(g, card)} : « ${effects.modes.list[i]!.label} ».`);
     return false;
   }
   card.modes = {};
@@ -8747,6 +8761,17 @@ function checkStateBasedActions(g: GameState): void {
       const to = card.betrayedTo;
       delete card.betrayedTo;
       if (card.zone === "battlefield" && g.players[to] && !g.players[to]!.hasConceded) giveControl(g, card, to);
+    }
+    // Weeping Angel : la créature dont les blessures ont été prévenues est mélangée dans la bibliothèque de son propriétaire.
+    for (const card of Object.values(g.cards)) {
+      if (!card.shuffleIntoLibrary) continue;
+      delete card.shuffleIntoLibrary;
+      if (card.zone !== "battlefield") continue;
+      const owner = g.players[card.ownerId]!;
+      const name = cardName(g, card);
+      moveCardTo(g, card.instanceId, "library", "top");
+      shuffleLibrary(g, owner);
+      log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
     }
     runPreventionFollowUps(g);
     destroyLethal(g);

@@ -597,6 +597,8 @@ type EffectBase =
   /** Mise hors phase (règle 702.26) : « target creature phases out », « All permanents you control phase out ». */
   /** Renegade Silent : « This creature phases out. » (la source de la capacité, 702.26). */
   | { type: "phaseOutSelf" }
+  /** Weeping Angel : « this creature isn't a creature until end of turn » (couche 4). */
+  | { type: "selfNotCreatureTurn" }
   | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean; /** « until ~ leaves the battlefield » (The Moment) ; `tapped` : « can't phase in for as long as ~ remains tapped » (The Pandorica). */ until?: "leaves" | "tapped" }
   | { type: "phaseOutAll"; filter: PermanentFilter; until?: "leaves"; /** Out of Time : « Put a time counter on ~ for each creature that phased out this way ». */ countersPerPhased?: string }
   /** Ripples of Potential : « Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out. » (parmi ceux qui prolifèrent). */
@@ -1395,7 +1397,7 @@ export interface SpellEffects {
   /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
   /** Escalade (702.120) : coût payé pour chaque mode choisi au-delà du premier ; `mana` (« Escalate {1} ») ou `tap` (« Escalate—Tap an untapped creature you control »). */
   escalate?: { mana?: string; tap?: PermanentFilter };
-  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
+  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; /** Doomsday Confluence : « Choose X » (exactement X modes, X payé en lançant le sort). */ countX?: boolean; /** Cult of Skaro : « choose one at random » (le mode est tiré au hasard). */ random?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
   /** Paradigme (Improvisation Capstone) : le sort est exilé en se résolvant ; la première fois, on pourra en lancer une copie au début de chacune de ses premières phases principales. */
   paradigm?: boolean;

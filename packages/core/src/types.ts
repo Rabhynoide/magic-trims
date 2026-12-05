@@ -195,6 +195,8 @@ export type EffectMod =
   | { kind: "addSubtypes"; subtypes: string[] }
   /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
   | { kind: "setCardTypes"; types: string[] }
+  /** Couche 4 : perd ces types de carte et leurs sous-types (« ~ isn't a creature until end of turn »). */
+  | { kind: "removeCardTypes"; types: string[] }
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */
   | { kind: "ability"; text: string }
   /** Couche 3 : échange les zones de texte de ces deux objets (Exchange of Words, 612.5). */
@@ -535,6 +537,8 @@ export interface CardInstance {
   mustChange?: boolean;
   /** Khârn the Betrayer : l'adversaire choisi qui en prend le contrôle (appliqué aux actions d'état suivantes). */
   betrayedTo?: PlayerId;
+  /** Weeping Angel : ses blessures de combat sont prévenues et la créature touchée est mélangée dans la bibliothèque de son propriétaire. */
+  shuffleIntoLibrary?: boolean;
   /**
    * Capacité déclenchée sur la pile (et non une carte) : elle montre l'image
    * de sa source et disparaît quand elle se résout ou quitte la pile.

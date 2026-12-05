@@ -207,7 +207,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number)(?: that hasn't been chosen)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
@@ -224,8 +224,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Le libellé s'arrête à la fin de la ligne : les lignes de mots-clés qui suivent (« Rebound ») n'en font pas partie.
       list.push({ label: bullet.split("\n")[0]!.trim(), effects: parsed.effects, ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
-    const max = kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
-    result.modes = { min, max, list, ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
+    // Doomsday Confluence : « Choose X. You may choose the same mode more than once. » : exactement X modes (X payé, `countX`).
+    const max = kind === "x" ? 99 : kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
+    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
     return result;
   }
   const result: SpellEffects = { targets: [], effects: [], unknown: [] };
@@ -1811,6 +1812,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Lavaclaw Reaches : « Until end of turn, ~ becomes a 2/2 black and red Elemental creature with "{X}: This creature gets +X/+0 until end of turn."
+    // It's still a land. » : l'animation, puis la capacité entre guillemets donnée jusqu'à la fin du tour (couche 6).
+    if ((m = /^(until end of turn, ~ becomes an? .+? creature) with "([^"]+?)\.?"\s*(it's still a land\.?)?$/i.exec(sentence.trim()))) {
+      const base = parseSpellEffects(`${m[1]!}.${m[3] ? " It's still a land." : ""}`, cardName);
+      const text = `${m[2]!.replace(/(^|: )~/g, "$1This creature").replace(/~/g, "this creature")}.`;
+      const granted = parsePermanentAbilities(text, cardName);
+      const one = granted.unknown.length === 0 && granted.statics.length === 0 && granted.triggers.length + granted.activated.length === 1 && [...granted.triggers, ...granted.activated].every((a) => a.effects.unknown.length === 0);
+      if (one && base.unknown.length === 0 && base.targets.length === 0 && base.effects.length === 1 && base.effects[0]!.type === "animate") {
+        result.effects.push(base.effects[0]!, { type: "grantTriggerSelf", text });
+        continue;
+      }
+    }
     // Summon: Primal Odin : « This creature gains "Whenever this creature deals combat damage to a player, that player loses the game." » (sans durée).
     if ((m = /^~ gains "((?:When(?:ever)?|At) .+?)\.?"\.?$/i.exec(sentence.trim()))) {
       const granted = parsePermanentAbilities(`${m[1]!}.`, cardName);
@@ -3092,6 +3105,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), fromIndex: true });
     } else if (/^~ phases out$/i.test(s)) {
       result.effects.push({ type: "phaseOutSelf" });
+    } else if (/^~ isn't a creature until end of turn$/i.test(s)) {
+      // Weeping Angel : « this creature isn't a creature until end of turn » (couche 4, perd le type et ses sous-types de créature).
+      result.effects.push({ type: "selfNotCreatureTurn" });
     } else if ((m = /^(up to one )?target (.+?) phases out$/i.exec(s))) {
       const filter = parsePermanentFilter(m[2]!);
       if (!filter) {

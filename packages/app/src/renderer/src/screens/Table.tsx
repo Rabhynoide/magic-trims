@@ -1479,8 +1479,9 @@ function ModesPanel(props: { view: GameView }) {
   const spec = effects?.modes;
   if (!spec) return null;
   // Akroma's Will : les deux modes si je contrôle un commandant.
-  const max = modesMax(spec, view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false);
-  const min = Math.max(1, spec.min);
+  // Doomsday Confluence : « Choose X » : exactement X modes (X payé en le lançant).
+  const max = spec.countX ? (choosing.xValue ?? 0) : modesMax(spec, view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false);
+  const min = spec.countX ? max : Math.max(1, spec.min);
   const ok = picked.length >= min && picked.length <= max;
   const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : max === 1 ? [i] : p.length < max ? [...p, i] : p));
   // Planewide Celebration : le même mode peut être choisi plusieurs fois.

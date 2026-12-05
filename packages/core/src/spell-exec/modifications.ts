@@ -405,6 +405,12 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       break;
     }
+    case "selfNotCreatureTurn": {
+      if (!self || self.zone !== "battlefield") break;
+      addContinuousEffect(g, { layer: 4, duration: { type: "endOfTurn" }, affected: [self.instanceId], mod: { kind: "removeCardTypes", types: ["Creature"] } });
+      log(g, null, `${cardName(g, self)} n'est pas une créature jusqu'à la fin du tour.`);
+      break;
+    }
     case "exchangeText": {
       // Exchange of Words (612.5) : les deux zones de texte sont échangées tant que la source reste sur le champ de bataille.
       const a = card(effect.a);
