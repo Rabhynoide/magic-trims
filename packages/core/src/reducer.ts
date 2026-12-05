@@ -3618,7 +3618,7 @@ function flushTriggers(g: GameState): boolean {
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     if (p.delayedPlayerId) instance.ability.eventPlayerId = p.delayedPlayerId;
     if (ev.type === "combatDamage" && trigger.condition.on === "combatDamage" && trigger.condition.perController) instance.ability.eventPlayerId = ev.controllerId;
-    if ("amount" in ev) instance.ability.eventAmount = ev.amount;
+    if ("amount" in ev) instance.ability.eventAmount = ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.excess ? (ev.excess ?? 0) : ev.amount;
     // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).
     if (ev.type === "damageDealt") instance.ability.eventCardId = trigger.condition.on === "dealsDamage" && trigger.condition.to === "creature" && ev.targetId ? ev.targetId : ev.cardId;
     // Unstable Mutation : « the upkeep of enchanted creature's controller, put a -1/-1 counter on that creature » : le permanent enchanté.
@@ -4445,6 +4445,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     if (!kickConditionHolds(source, effect)) continue;
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
+    if (effect.ifPaid && c.state.energyPaid === undefined) continue;
     if (effect.ifVote) {
       const votes = c.state.votes ?? {};
       const mine = votes[effect.ifVote.option] ?? 0;
@@ -5291,6 +5292,28 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options, min: n, max: n, label: `Choisis ${plural(n, "créature", "créatures")} : une copie du sort pour chacune`, playerId: controller.id };
+      return true;
+    }
+    // Énergie : « you may pay … {E} » se décide au début de la résolution ; le paiement a lieu à son tour (`payEnergy`), et rien n'est payé s'il manque des {E} à ce moment-là.
+    if (effect.type === "payEnergy") {
+      if (card.choices?.[index]) continue;
+      // Les {E} reçus plus tôt dans la même résolution (« You get {E}{E}{E}{E}, then you may pay … ») comptent.
+      const gained = effects.slice(0, index).reduce((n, e) => n + (e.type === "playerCounters" && e.kind === "energy" && e.who === "you" && typeof e.count === "number" ? e.count : 0), 0);
+      const have = (controller.counters.energy ?? 0) + gained;
+      if (effect.amount === "any") {
+        if (have <= 0) {
+          card.choices = { ...(card.choices ?? {}), [index]: [`${WORD_OPTION}0`] };
+          continue;
+        }
+        card.cardChoice = { index, options: Array.from({ length: Math.min(have, 99) + 1 }, (_, n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: `Combien de {E} payer ? (0 : ne rien payer ; tu en as ${have})`, playerId: controller.id };
+        return true;
+      }
+      const need = energyToPay(g, effect.amount, targets, legal);
+      if (need > have) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options: [card.instanceId], min: 0, max: 1, label: `Payer ${need} {E} (${cardName(g, card)}) ? Tu en as ${have}.`, confirm: true, playerId: controller.id };
       return true;
     }
     // Sevinne's Reclamation : « you may copy this spell » (seulement s'il a été lancé depuis un cimetière).
@@ -7257,6 +7280,60 @@ export function payLife(g: GameState, actor: PlayerState, amount: number): void 
   emit(g, { type: "lifeLoss", playerId: actor.id, amount });
 }
 
+/** « you may pay N {E} », « an amount of {E} equal to that permanent's mana value » : le nombre de {E} demandé (cible lue au début de la résolution). */
+export function energyToPay(g: GameState, amount: Amount, targets: Target[], legal: boolean[]): number {
+  if (typeof amount === "number") return amount;
+  if (typeof amount === "object" && "q" in amount && "manaValueOf" in amount.q) {
+    const t = targets[amount.q.manaValueOf];
+    const c = legal[amount.q.manaValueOf] && t && t.kind !== "player" ? g.cards[t.id] : undefined;
+    return c && !c.isToken ? (g.cardData[c.cardId]?.manaValue ?? 0) : 0;
+  }
+  return 0;
+}
+
+/**
+ * Énergie (107.14, 122.1b) : « you get {E} ». Aether Refinery (« twice that many ») et Izzet Generatorium (« that many plus one ») remplacent
+ * le nombre reçu (614.1a) ; quand l'ordre change le résultat, le joueur qui reçoit l'énergie choisit (616.1e). Rend le nombre reçu.
+ */
+export function gainEnergy(g: GameState, player: PlayerState, n: number): number {
+  if (n <= 0 || playersCantGetCounters(g)) return 0;
+  const effects: Replacement<{ n: number }>[] = [];
+  for (const id of player.zones.battlefield) {
+    const source = g.cards[id]!;
+    staticsOf(g, source).forEach((s, i) => {
+      if (s.kind !== "energyModify") return;
+      effects.push({
+        id: `energyModify:${id}:${i}`,
+        label: `${cardName(g, source)} : ${s.plusOne ? "un {E} de plus" : "deux fois plus de {E}"}`,
+        applies: (e) => e.n > 0,
+        apply: (e) => ({ n: s.plusOne ? e.n + 1 : e.n * 2 }),
+      });
+    });
+  }
+  const got = effects.length ? resolveReplacements({ n }, effects, { score: (e) => -e.n, chooser: { playerId: player.id, what: "Énergie reçue" } }).event.n : n;
+  player.counters.energy = (player.counters.energy ?? 0) + got;
+  return got;
+}
+
+/** Paie N marqueurs d'énergie (107.14) et les compte pour « {E} you've paid or lost this turn » (Blaster Hulk, Izzet Generatorium). */
+export function spendEnergy(g: GameState, player: PlayerState, n: number): void {
+  if (n <= 0) return;
+  if ((player.counters.energy ?? 0) < n) throw new ActionError(`Tu n'as pas assez de marqueurs d'énergie (${n} requis).`);
+  setPlayerCounter(player, "energy", (player.counters.energy ?? 0) - n);
+  const before = player.energySpent?.turn === g.turn.number ? player.energySpent.amount : 0;
+  player.energySpent = { turn: g.turn.number, amount: before + n };
+}
+
+/** Les marqueurs d'énergie payés ou perdus par ce joueur ce tour. */
+export function energySpentThisTurn(g: GameState, player: PlayerState | undefined): number {
+  return player?.energySpent?.turn === g.turn.number ? player.energySpent.amount : 0;
+}
+
+function setPlayerCounter(player: PlayerState, kind: string, value: number): void {
+  if (value > 0) player.counters[kind] = value;
+  else delete player.counters[kind];
+}
+
 /**
  * Active une capacité d'un permanent (ou d'une carte du cimetière) : vérifie
  * le moment et les cibles, paie le coût, puis met la capacité sur la pile
@@ -7588,7 +7665,8 @@ function activateAbility(
   // War Room : autant de PV que de couleurs dans l'identité de couleur de ses commandants.
   const lifeCost = cost.lifeCommanderColors ? commanderColorCount(g, actor.id) : cost.life;
   if (lifeCost > 0 && actor.life < lifeCost) throw new ActionError(`Tu n'as pas assez de points de vie.`);
-  if (cost.energy && (actor.counters.energy ?? 0) < cost.energy) throw new ActionError(`Tu n'as pas assez de marqueurs d'énergie (${cost.energy} requis).`);
+  const energyCost = cost.energyX ? xPaid : (cost.energy ?? 0);
+  if (energyCost && (actor.counters.energy ?? 0) < energyCost) throw new ActionError(`Tu n'as pas assez de marqueurs d'énergie (${energyCost} requis).`);
   let sacrificed: CardInstance | undefined;
   let alsoSacrificed: CardInstance[] = [];
   if (cost.sacrifice) {
@@ -7743,7 +7821,7 @@ function activateAbility(
   if (cost.tap) tapCard(g, card);
   for (const c of crew) tapCard(g, c);
   for (const c of tapped) tapCard(g, c);
-  if (cost.energy) actor.counters.energy = (actor.counters.energy ?? 0) - cost.energy;
+  spendEnergy(g, actor, energyCost);
   if (lifeCost > 0) payLife(g, actor, lifeCost);
   if (cost.loyalty !== undefined) setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + cost.loyalty);
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
@@ -7757,7 +7835,7 @@ function activateAbility(
     paid && paid.spent.length > 0 ? formatMana(paid.spent) : "",
     cost.tap ? "en l'engageant" : "",
     lifeCost > 0 ? `${lifeCost} PV` : "",
-    cost.energy ? `${cost.energy} marqueur${cost.energy > 1 ? "s" : ""} d'énergie` : "",
+    energyCost ? `${energyCost} marqueur${energyCost > 1 ? "s" : ""} d'énergie` : "",
     cost.removeCounter ? `en retirant ${plural(cost.removeCounter.any ? xPaid : cost.removeCounter.count, `marqueur ${counterLabel(cost.removeCounter.kind)}`, `marqueurs ${counterLabel(cost.removeCounter.kind)}`)}` : "",
     cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
@@ -7847,7 +7925,7 @@ function activateAbility(
   instance.revealedTo = [...g.turnOrder];
   instance.ability = stackAbility;
   if (cost.discardX) instance.xValue = toDiscard.length;
-  if (hasX || cost.removeCounter?.any) instance.xValue = xPaid;
+  if (hasX || cost.removeCounter?.any || cost.energyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   g.stack.push(instance.instanceId);
   emitTargeted(g, instance);
@@ -8659,7 +8737,10 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     return;
   }
   hit = { ...hit, amount: modified };
-  emit(g, { type: "damageDealt", cardId: source.instanceId, controllerId: source.controllerId, amount: hit.amount, combat: true, ...(hit.card ? { targetId: hit.card } : { playerId: hit.player! }), ...(!source.faceDown ? { was: { dataId: source.cardId, faceIndex: source.faceIndex } } : {}), ...attachmentsOf(g, source) });
+  // 120.4a : le surplus au-delà des blessures mortelles (contact mortel : 1 suffit, 702.2c), compte tenu des blessures déjà marquées.
+  const struck = hit.card ? g.cards[hit.card] : undefined;
+  const excess = struck && isCreature(g, struck) ? Math.max(0, hit.amount - (hasKeyword(g, source, "Deathtouch") ? Math.min(1, Math.max(0, creatureStats(g, struck).toughness - (struck.damage ?? 0))) : Math.max(0, creatureStats(g, struck).toughness - (struck.damage ?? 0)))) : 0;
+  emit(g, { type: "damageDealt", cardId: source.instanceId, controllerId: source.controllerId, amount: hit.amount, combat: true, ...(excess > 0 ? { excess } : {}), ...(hit.card ? { targetId: hit.card } : { playerId: hit.player! }), ...(!source.faceDown ? { was: { dataId: source.cardId, faceIndex: source.faceIndex } } : {}), ...attachmentsOf(g, source) });
   if (hit.card) {
     const target = g.cards[hit.card]!;
     // Planeswalker : les blessures retirent des marqueurs de loyauté ; bataille : des marqueurs de défense.
@@ -9302,7 +9383,7 @@ function graveyardCastOption(
     const text = data.faces?.[0]?.oracleText ?? data.oracleText;
     const mana = data.faces?.[0]?.manaCost ?? data.manaCost;
     // Saut (jump-start, 702.133a) : défausser une carte en plus ; exilée ensuite si elle devait quitter la pile.
-    if (/^Jump-start\b/m.test(text)) return { mana, reason: "saut (jump-start)", exile: true, discard: true };
+    if (/^Jump-start\b/m.test(text) || card.jumpStartTurn === g.turn.number) return { mana, reason: "saut (jump-start)", exile: true, discard: true };
     // Retracer (retrace, 702.81a) : défausser une carte de terrain en plus.
     if (/^Retrace\b/m.test(text)) return { mana, reason: "retracer (retrace)", exile: false, discard: true, discardLand: true };
     if (!/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(data.faces?.[0]?.oracleText ?? data.oracleText)) {

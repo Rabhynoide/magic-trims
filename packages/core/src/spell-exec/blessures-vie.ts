@@ -194,6 +194,11 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         shares.set(key, { t, n: (shares.get(key)?.n ?? 0) + 1 });
         left--;
       }
+      // 601.2d : tout le total est réparti ; les emplacements laissés vides (« up to eight targets ») reviennent à la première cible choisie
+      // (une cible devenue illégale perd sa part, 608.2b).
+      const unchosen = Math.max(0, amountOf(effect.amount) - (targets.length - effect.from));
+      const first = targets[effect.from];
+      if (unchosen > 0 && first && legal[effect.from]) shares.get(`${first.kind}:${first.id}`)!.n += unchosen;
       for (const { t, n } of shares.values()) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
       break;
     }

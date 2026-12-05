@@ -183,13 +183,20 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "playExiledFree": {
+      // Unstable Amulet : la carte exilée la fois d'avant par cette source n'est plus jouable.
+      const by = effect.untilNextExile ? (ability?.sourceId ?? source.instanceId) : undefined;
+      if (by) {
+        for (const c of Object.values(g.cards)) {
+          if (c.zone === "exile" && c.castPermission?.untilNextExileBy === by && !state.exiledThisWay.includes(c.instanceId)) delete c.castPermission;
+        }
+      }
       for (const id of state.exiledThisWay) {
         const c = g.cards[id];
         if (!c || c.zone !== "exile") continue;
         const isLand = /\bLand\b/.test(faceTypeLine(g, c, 0));
         if (isLand && !effect.lands) continue;
         if (effect.landsOnly && !isLand) continue;
-        c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, lasting: true, reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}) };
+        c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, lasting: true, reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}), ...(by ? { untilNextExileBy: by } : {}) };
       }
       log(g, null, `${caster.name} peut jouer ${effect.landsOnly ? "les terrains" : effect.lands ? "les terrains et lancer les sorts" : "lancer les sorts"} parmi les cartes exilées ainsi${effect.landsOnly || effect.paid ? "" : ", sans payer leur coût"} (tant qu'elles restent exilées).`);
       break;

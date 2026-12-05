@@ -302,6 +302,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "bounceAll":
       for (const c of allMatching(effect.filter)) {
+        if (effect.exceptSelf && c.instanceId === (ability?.sourceId ?? source.instanceId)) continue;
         const name = cardName(g, c);
         moveCardTo(g, c.instanceId, "hand", "top");
         log(g, null, `${name} retourne dans la main de son propriétaire.`);

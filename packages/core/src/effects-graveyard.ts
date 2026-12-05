@@ -74,19 +74,24 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
 }
 
 export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
+  const original = s;
   let m: RegExpExecArray | null;
   const set = parseGraveyardSet(s, target);
   if (set) return set;
   const place = (d: string): "hand" | "battlefield" | "libraryTop" | "libraryBottom" =>
     /hand$/i.test(d) ? "hand" : /^on top/i.test(d) ? "libraryTop" : /^on the bottom/i.test(d) ? "libraryBottom" : "battlefield";
+  // Hourglass of the Lost : « Return each nonland permanent card with mana value X from your graveyard … » (le X payé).
+  const mvX = / cards? with mana value X from /i.test(s);
+  if (mvX) s = s.replace(/ (cards?) with mana value X from /i, " $1 from ");
   // Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield », « Put all creature cards from all graveyards onto the battlefield under your control ».
   if ((m = new RegExp(`^(?:you may )?(?:return|put) (?:all|each) (?:(.+?) )?cards? from (your graveyard|all graveyards) (to your hand|to the battlefield|onto the battlefield)${TAIL}$`, "i").exec(s))) {
     const filter = parseGraveyardTarget(`target ${m[1] ? `${m[1].replace(/ and /gi, " or ")} ` : ""}card from ${/^your/i.test(m[2]!) ? "your" : "a"} graveyard`);
     const to = place(m[3]!);
     const tail = parseReturnTail(m[4]!);
     if (!filter || !tail || tail.attacking || tail.counters || tail.finality || (to === "hand" && (tail.tapped || tail.yourControl))) return null;
-    return [{ type: "graveyardAll", filter, to: to as "hand" | "battlefield", ...(tail.tapped ? { tapped: true } : {}), ...(tail.yourControl ? { yourControl: true } : {}) }];
+    return [{ type: "graveyardAll", filter, to: to as "hand" | "battlefield", ...(tail.tapped ? { tapped: true } : {}), ...(tail.yourControl ? { yourControl: true } : {}), ...(mvX ? { manaValueX: true } : {}) }];
   }
+  s = original;
   // Regenesis, Gravedigger, Death's Duet, Yore-Tiller Nephilim, Evil Reawakened, Puppeteer Clique…
   m = new RegExp(`^(?:you may )?(?:return|put) (?:up to (one|two|three|four|five) |(two|three|four|five) )?((?:another )?target .+?) from (your|a|an opponent's) graveyard (to your hand|to its owner's hand|to the battlefield|onto the battlefield|on top of your library|on the bottom of your library)${TAIL}$`, "i").exec(s);
   if (!m) return null;

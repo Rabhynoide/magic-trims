@@ -313,6 +313,10 @@ export type Quantity =
   | { party: true }
   /** The Master of Keys : « mill twice X cards » (le X payé, multiplié par `times`). */
   | { xPaid: true }
+  /** Localized Destruction, Aether Refinery : « the amount of {E} paid this way » (effet `payEnergy` précédent). */
+  | { energyPaid: true }
+  /** Razorfield Ripper : « the amount of {E} you have » (marqueurs du contrôleur, à la résolution). */
+  | { playerCounter: string }
   /** Nykthos : « your devotion to that color » (la couleur choisie en activant la capacité). */
   | { devotionToChosen: true }
   /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
@@ -413,6 +417,8 @@ export type Effect = EffectBase & {
   ifNotKicked?: boolean;
   /** Cadeau (702.174k) : « If the gift was promised, … » (Wear Down) ; le don lui-même (« Gift a card ») le porte aussi. */
   ifGift?: boolean;
+  /** « If you do, … » / « If you pay, … » après « you may pay … {E} » (effet `payEnergy`) : seulement s'il a payé. */
+  ifPaid?: boolean;
   /** « If the gift wasn't promised, … », ou la phrase remplacée par « If the gift was promised, instead … » (Into the Flood Maw). */
   ifNotGift?: boolean;
   /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût. */
@@ -487,6 +493,13 @@ type EffectBase =
   /** Mardu Blazebringer : « When ~ attacks or blocks, sacrifice it at end of combat » (la source). */
   | { type: "sacrificeSelfAtEndOfCombat" }
   | { type: "playerCounters"; who: Who; kind: string; count: Amount }
+  /**
+   * « you may pay {E}{E} », « you may pay eight {E} », « you may pay an amount of {E} equal to that permanent's mana value », « you may pay one or more {E} »
+   * (`amount: "any"`) : payé à la résolution (choix demandé avant) ; les effets suivants marqués `ifPaid` n'ont lieu que s'il a payé (« If you do », « If you pay »).
+   */
+  | { type: "payEnergy"; amount: Amount | "any" }
+  /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (702.133a). */
+  | { type: "grantJumpStart"; target: number }
   | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean; learn?: boolean }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
@@ -627,7 +640,7 @@ type EffectBase =
   | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean; protectionFromOpponents?: boolean }
   | { type: "bounce"; target: number }
   /** « Return each nonland permanent you don't control to its owner's hand » (Cyclonic Rift surchargé). */
-  | { type: "bounceAll"; filter: PermanentFilter }
+  | { type: "bounceAll"; filter: PermanentFilter; /** Aethersquall Ancient : « all other creatures » (sauf la source). */ exceptSelf?: boolean }
   /** Golgari Rot Farm (karoo) : « return a land you control to its owner's hand » (choix obligatoire, la source comprise). */
   | { type: "bounceOwnChoose"; filter: PermanentFilter }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
@@ -864,7 +877,7 @@ type EffectBase =
   | { type: "eventCardToHand" }
   /** Gix : « You may play lands and cast spells from among cards exiled this way without paying their mana costs » (sans limite de durée). */
   /** `paid` : Praetor's Grasp, « You may play that card for as long as it remains exiled » (en payant son coût). */
-  | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean; paid?: boolean }
+  | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean; paid?: boolean; /** Unstable Amulet : « until you exile another card with this artifact » : la carte exilée avant par la même source perd la permission. */ untilNextExile?: boolean }
   /** Annihilateur : le joueur que la créature attaque sacrifie des permanents de son choix. */
   | { type: "defenderSacrifices"; count: number }
   /**
@@ -920,7 +933,7 @@ type EffectBase =
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
   /** `untap` : « … get +1/+1 until end of turn. Untap those creatures. » (Jeskai Ascendancy). */
-  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; /** « loses flying until end of turn ». */ lose?: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean; /** « Creatures target player controls get -1/-1 until end of turn » (Marsh Casualties) : le numéro de la cible joueur. */ ofTarget?: number }
+  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; /** « loses flying until end of turn ». */ lose?: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean; /** « Creatures target player controls get -1/-1 until end of turn » (Marsh Casualties) : le numéro de la cible joueur. */ ofTarget?: number; /** Localized Destruction : « each creature you control with power equal to the amount of {E} paid this way » (force comparée à la résolution). */ powerEquals?: Amount }
   /** Équiper : attache la source à la cible. */
   | { type: "attach"; target: number }
   /** Reconfigurer (702.151a) : « Unattach this permanent » (Lizard Blades). */
@@ -1040,7 +1053,7 @@ type EffectBase =
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
-  | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[] }
+  | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[]; /** Razorfield Ripper : « it gets +X/+X until end of turn, where X is … ». */ x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Frontier Warmonger : « those creatures gain menace until end of turn » : les créatures de l'événement regroupé (`ability.batch`). */
   | { type: "pumpBatch"; power: number; toughness: number; keywords: string[] }
   /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
@@ -1186,7 +1199,7 @@ type EffectBase =
   /** `libraryBottom` : Bow of Nylea, « on the bottom of your library in any order » (dans l'ordre des cibles choisies). */
   | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; /** « …to the battlefield tapped » (Grave Betrayal…). */ tapped?: boolean; /** Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter ». */ extraCounter?: { subtype: string; kind: string }; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean; /** Yore-Tiller Nephilim : « tapped and attacking ». */ attacking?: boolean; /** Evil Reawakened : « with two additional +1/+1 counters on it ». */ counters?: { kind: string; n: number }; /** « under your control » (carte d'un autre cimetière) ; sinon la carte arrive sous le contrôle de son propriétaire (110.2). */ yourControl?: boolean; /** Emeria Shepherd : « If that land is a Plains, you may return that … card to the battlefield instead » (sous-type du permanent de l'événement). */ battlefieldIfEvent?: string }
   /** Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield » / « Put all creature cards from all graveyards onto the battlefield under your control » (aucun choix, aucune cible). */
-  | { type: "graveyardAll"; filter: GraveyardFilter; to: "battlefield" | "hand"; tapped?: boolean; yourControl?: boolean }
+  | { type: "graveyardAll"; filter: GraveyardFilter; to: "battlefield" | "hand"; tapped?: boolean; yourControl?: boolean; /** Hourglass of the Lost : « with mana value X » (le X payé). */ manaValueX?: boolean }
   /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */
   /**
    * `types` : au moins un de ces types ou sous-types (« Forest or Island ») ; `basic` : terrain de base ;
@@ -1314,7 +1327,7 @@ type EffectBase =
    */
   /** `once` : « Do this only once each turn » (Cosmic Crucible : une seule copie par tour). */
   /** `perSpellCast` : Tempête (702.40), une copie par sort lancé avant celui-ci ce tour-ci. */
-  | { type: "copySpell"; perCommanderCast?: boolean; perSpellCast?: boolean; /** Réplique (702.56a) : une copie par paiement du coût de réplique. */ perReplicate?: boolean; newTargets?: boolean; once?: boolean; /** Storm of Saruman : « copy it, except the copy isn't legendary » (707.9). */ except?: CopyExcept }
+  | { type: "copySpell"; /** Démonstration (702.144a) : « choose an opponent to also copy it » : la copie de cet adversaire (choisi, numéro de la cible). */ forPlayer?: number; perCommanderCast?: boolean; perSpellCast?: boolean; /** Réplique (702.56a) : une copie par paiement du coût de réplique. */ perReplicate?: boolean; newTargets?: boolean; once?: boolean; /** Storm of Saruman : « copy it, except the copy isn't legendary » (707.9). */ except?: CopyExcept }
   /** Feather : une copie du sort de l'événement pour chacune des X créatures choisies (X payé), chaque copie ciblant l'une d'elles. */
   | { type: "copyEventSpellPerCreature" }
   /** Sevinne's Reclamation : « If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. » (pendant sa résolution, 707.10). */

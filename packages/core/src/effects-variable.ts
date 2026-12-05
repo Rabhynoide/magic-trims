@@ -55,6 +55,8 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   }
   // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).
   if (/^(?:its|that (?:creature|enchantment|artifact|permanent|land|planeswalker|card)'s) mana value$/i.test(t)) return lastTarget >= 0 ? { q: { manaValueOf: lastTarget } } : null;
+  if (/^the amount of \{E\} paid this way$/i.test(t)) return { q: { energyPaid: true } };
+  if (/^the amount of \{E\} you have$/i.test(t)) return { q: { playerCounter: "energy" } };
   if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
   if (/^the number of creatures in your party$/i.test(t)) return { q: { party: true } };
   if (/^cards? you've drawn this turn$/i.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
@@ -135,6 +137,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const filter = parsePermanentFilter(m[2]!);
     if (!filter) return null;
     return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter }), kind: m[1]!, count: 0, x: { q: { eventCounters: m[1]! } } }];
+  }
+  // Scurry of Gremlins : « you get an amount of {E} equal to the number of creatures you control » ; « you get X {E}, where X is … ».
+  if ((m = /^(you|target player) gets? (?:an amount of \{E\} equal to (.+)|X \{E\}, where X is (.+))$/i.exec(s))) {
+    const q = quantityOf(m[2] ?? m[3]!, lastTarget());
+    if (!q) return null;
+    return [{ type: "playerCounters", who: /^you$/i.test(m[1]!) ? "you" : { target: target({ label: "joueur", player: true }) }, kind: "energy", count: q }];
   }
   // Feral Ghoul : « each opponent gets a number of rad counters equal to its power ».
   if ((m = /^(you|each opponent|each player|target player|target opponent) gets? a number of rad counters equal to (.+)$/i.exec(s))) {

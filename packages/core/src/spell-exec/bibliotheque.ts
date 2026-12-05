@@ -4,7 +4,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { isLegalTarget } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { hasCreatureType, hasSuspend, searchHijacker } from "../statics.js";
@@ -104,9 +104,36 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const n = amountOf(effect.count);
       if (n <= 0) break;
       for (const p of whoOf(effect.who)) {
-        p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + n;
-        log(g, null, `${p.name} reçoit ${plural(n, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind}`)}.`);
+        const got = effect.kind === "energy" ? gainEnergy(g, p, n) : n;
+        if (effect.kind !== "energy") p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + n;
+        if (got <= 0) continue;
+        log(g, null, `${p.name} reçoit ${plural(got, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind}`)}.`);
       }
+      break;
+    }
+    case "grantJumpStart": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "graveyard") break;
+      c.jumpStartTurn = g.turn.number;
+      log(g, null, `${cardName(g, c)} gagne le saut (jump-start) jusqu'à la fin du tour.`);
+      break;
+    }
+    case "payEnergy": {
+      const picked = source.choices?.[effects.indexOf(effect)] ?? [];
+      const n = effect.amount === "any" ? Number((picked[0] ?? "").slice(WORD_OPTION.length)) || 0 : picked.length > 0 ? amountOf(effect.amount) : -1;
+      // « one or more {E} » : 0, c'est ne pas payer ; un montant fixe accepté peut valoir 0 (valeur de mana 0).
+      if (n < 0 || (effect.amount === "any" && n === 0)) {
+        log(g, null, `${caster.name} ne paie pas d'énergie.`);
+        break;
+      }
+      if ((caster.counters.energy ?? 0) < n) {
+        log(g, null, `${caster.name} n'a plus assez d'énergie : ${n} {E} non payés.`);
+        break;
+      }
+      spendEnergy(g, caster, n);
+      state.energyPaid = n;
+      state.paid = true;
+      log(g, null, `${caster.name} paie ${plural(n, "marqueur d'énergie", "marqueurs d'énergie")}.`);
       break;
     }
     case "discardPlayers": {
@@ -474,7 +501,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
       const movers = (effect.filter.whose === "you" ? [caster] : g.turnOrder.map((id) => g.players[id]!))
         .flatMap((p) => p.zones.graveyard.map((id) => g.cards[id]!))
-        .filter((c) => c.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId));
+        .filter((c) => c.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId))
+        .filter((c) => !effect.manaValueX || (g.cardData[c.cardId]?.manaValue ?? 0) === (source.xValue ?? 0));
       for (const c of movers) {
         const name = cardName(g, c);
         if (effect.to === "hand") {

@@ -432,6 +432,8 @@ export interface CardInstance {
     alone?: boolean;
     /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
     lasting?: boolean;
+    /** Unstable Amulet : jouable jusqu'à ce que ce permanent exile une autre carte. */
+    untilNextExileBy?: CardInstanceId;
     /** The Day of the Doctor : jouable tant que ce permanent reste sur le champ de bataille. */
     whileOnBattlefield?: CardInstanceId;
     /** Rishkar's Expertise : une carte de la main, lancée gratuitement pendant la résolution (608.2g). */
@@ -496,6 +498,8 @@ export interface CardInstance {
   /** Rebond : exilée en se résolvant, lançable gratuitement à l'entretien suivant de ce joueur. */
   /** Ojer Pakpatiq : ce sort sur la pile a gagné le rebond (« it gains rebound »). */
   gainsRebound?: boolean;
+  /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (le tour où elle l'a gagné). */
+  jumpStartTurn?: number;
   rebound?: PlayerId;
   /** Lancé pour son coût d'évocation : sacrifié en arrivant. */
   evoked?: boolean;
@@ -654,6 +658,8 @@ export interface PlayerState {
   commanderDamage: Record<CardInstanceId, number>;
   /** Autres marqueurs de joueur (énergie, expérience…). */
   counters: Record<string, number>;
+  /** Marqueurs d'énergie payés ou perdus pendant ce tour (Blaster Hulk, Izzet Generatorium). */
+  energySpent?: { turn: number; amount: number };
   zones: Record<PlayerZone, CardInstanceId[]>;
   /** Nombre de fois où chaque commandant a été lancé depuis la zone de commandement. */
   commanderCasts: Record<CardInstanceId, number>;

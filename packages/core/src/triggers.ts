@@ -141,7 +141,7 @@ export type TriggerEvent =
    * le destinataire est un joueur (`playerId`) ou un permanent (`targetId`). Une capacité « Whenever ~ deals damage » ne se déclenche
    * qu'une fois pour des blessures infligées en même temps (603.2c) : voir le regroupement dans `flushTriggers`.
    */
-  | { type: "damageDealt"; cardId: CardInstanceId; controllerId: PlayerId; amount: number; combat: boolean; playerId?: PlayerId; targetId?: CardInstanceId; /** La source si c'est un permanent (elle peut mourir de blessures simultanées : sa capacité se déclenche quand même, 603.2). */ was?: { dataId: string; faceIndex: number }; /** Les Auras et Équipements attachés à la source à ce moment-là (Armadillo Cloak : « enchanted creature deals damage », même si la créature meurt). */ attachments?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[] }
+  | { type: "damageDealt"; cardId: CardInstanceId; controllerId: PlayerId; amount: number; combat: boolean; /** Blessures en surplus infligées à une créature (120.4a). */ excess?: number; playerId?: PlayerId; targetId?: CardInstanceId; /** La source si c'est un permanent (elle peut mourir de blessures simultanées : sa capacité se déclenche quand même, 603.2). */ was?: { dataId: string; faceIndex: number }; /** Les Auras et Équipements attachés à la source à ce moment-là (Armadillo Cloak : « enchanted creature deals damage », même si la créature meurt). */ attachments?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[] }
   /** Des marqueurs sont mis sur un permanent (122.6) : `before` = le nombre de marqueurs de ce genre avant (Shang-Chi : « the tenth +1/+1 counter »). */
   | { type: "countersPut"; cardId: CardInstanceId; kind: string; amount: number; before: number; /** Première pose de marqueurs sur ce permanent ce tour (Danny Pink). */ first?: boolean; /** Le joueur dont l'effet a mis les marqueurs (Captain Marvel : « Whenever you put one or more counters on another creature »). */ by?: PlayerId }
   /** Une créature inflige des blessures de combat à un joueur. */
@@ -217,6 +217,8 @@ type TriggerConditionBase =
       landType?: string;
       /** Kindred Discovery : « a creature you control of the chosen type enters » (type choisi par la source en arrivant). */
       chosenType?: boolean;
+      /** Era of Innovation : « an artifact or Artificer you control enters » : les `types` ou ce sous-type de créature. */
+      orSubtype?: string;
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). */
@@ -265,7 +267,7 @@ type TriggerConditionBase =
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; orBecomesBlocked?: boolean; /** Inferno Elemental : « blocks or becomes blocked by a creature » (une fois par bloqueur, 509.3d ; « that creature » est l'autre créature). */ orBecomesBlockedBy?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean; /** Tome of Legends : « your commander attacks ». */ commander?: boolean } }
+  | { on: "combat"; attacks: boolean; blocks: boolean; /** Razorfield Ripper : « this creature or equipped creature attacks ». */ orSelf?: boolean; orBecomesBlocked?: boolean; /** Inferno Elemental : « blocks or becomes blocked by a creature » (une fois par bloqueur, 509.3d ; « that creature » est l'autre créature). */ orBecomesBlockedBy?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean; /** Tome of Legends : « your commander attacks ». */ commander?: boolean } }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked"; /** She-Hulk : « a Hero you control becomes blocked » (une autre créature que la source). */ whose?: Whose; subtype?: string }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -366,6 +368,8 @@ type TriggerConditionBase =
       combat?: boolean;
       noncombat?: boolean;
       to?: "creature" | "opponent" | "playerOrPlaneswalker" | "playerOrBattle";
+      /** Overclocked Electromancer : « if that creature was dealt excess damage this turn » (120.4a) ; la quantité de l'événement devient ce surplus. */
+      excess?: boolean;
     }
   /** Shang-Chi : « When the tenth +1/+1 counter is put on ~ » (`nth`) ; sans `nth` : à chaque pose de marqueurs. */
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
@@ -772,6 +776,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       whose: controls === "you control" || /under your control/i.test(t) ? "you" : controls ? "opponent" : "any",
     };
   }
+  // Era of Innovation : « an artifact or Artificer you control enters ».
+  if ((m = /^an? (artifact|enchantment) or ([A-Z][a-z]+)( you control| an opponent controls)? enters(?: the battlefield)?$/.exec(t))) {
+    const controls = (m[3] ?? "").trim();
+    return { on: "enters", self: false, another: false, creature: false, types: [m[1]!], orSubtype: m[2]!, whose: controls === "you control" ? "you" : controls ? "opponent" : "any" };
+  }
   // « one or more artifacts you control enter » (Ingenious Smith) : la forme au singulier, une fois par action.
   if ((m = /^one or more ((?:other |nontoken |token |legendary |artifact |enchantment )*)(creatures|artifacts|enchantments|lands|permanents|planeswalkers|[A-Z][a-z]+s)( you control| your opponents control)? enter(?: the battlefield)?$/.exec(t))) {
     const adj = m[1]!.trim();
@@ -967,6 +976,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you", keyword: m[1]!.toLowerCase() };
   }
   if (/^equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true };
+  // Razorfield Ripper : « this creature or equipped creature attacks » (« it » : la créature qui attaque).
+  if (/^~ or equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true, orSelf: true };
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
   if (/^one or more creatures attack one of your opponents or a planeswalker they control$/i.test(t)) return { on: "attack", whose: "any", perOpponentDefender: true };
   if (/^you attack a player$/i.test(t)) return { on: "attackPlayer", whose: "you" };
@@ -999,8 +1010,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "damaged", ...(m[1] !== "~" ? { attached: true } : {}), ...(m[2] ? { combat: true } : {}) };
   }
   if (/^~ is dealt damage for the first time each turn$/i.test(t)) return { on: "damaged", first: true };
-  if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {
-    return { on: "countersPut", kind: m[2]!.toLowerCase(), nth: ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"].indexOf(m[1]!.toLowerCase()) };
+  // Midnight Clock : « the twelfth hour counter ».
+  if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {
+    return { on: "countersPut", kind: m[2]!.toLowerCase(), nth: ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"].indexOf(m[1]!.toLowerCase()) };
   }
   if ((m = /^one or more counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: "*", ...(m[1] ? { firstEachTurn: true } : {}) };
   if ((m = /^one or more (\+1\/\+1|-1\/-1|[a-z]+) counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase(), ...(m[2] ? { firstEachTurn: true } : {}) };
@@ -1345,9 +1357,10 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Well of Lost Dreams : X au plus égal à la quantité de l'événement.
   const payX = /^you may pay \{X\}, where X is less than or equal to the amount of life you (?:gained|lost)\. If you do, (.+)$/i.exec(text);
   if (payX) return { effects: parseSpellEffects(cap(payX[1]!), "~"), optional: true, payMana: "{X}" };
-  const pay = /^you may pay ((?:\{[^}]+\})+)\. If you do, (.+)$/i.exec(text);
+  // L'énergie se paie à la résolution (effet `payEnergy` de `parseSpellEffects`), pas comme du mana.
+  const pay = /^you may pay (?:\{E\})+\./i.test(text) ? null : /^you may pay ((?:\{[^}]+\})+)\. If you do, (.+)$/i.exec(text);
   // Invisible Woman, The Thing : « you may pay {R}{G}{W}{U}. When you do, … » : capacité réflexe (603.12), cibles choisies après le paiement.
-  const payReflexive = /^you may pay ((?:\{[^}]+\})+)\. When you do, (.+)$/i.exec(text);
+  const payReflexive = /^you may pay (?:\{E\})+\./i.test(text) ? null : /^you may pay ((?:\{[^}]+\})+)\. When you do, (.+)$/i.exec(text);
   if (payReflexive) {
     const body = parseSpellEffects(cap(payReflexive[2]!), "~");
     return {
@@ -1427,6 +1440,26 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Duelist's Heritage : « you may have target attacking creature gain double strike until end of turn » (accepter = l'effet a lieu).
   const mayHave = /^you may have (target [^.]+?) (gain|get) ([^.]+)\.?$/i.exec(text);
   if (mayHave) return { effects: parseSpellEffects(cap(`${mayHave[1]!} ${mayHave[2]!.toLowerCase()}s ${mayHave[3]!}`), "~"), optional: true };
+  // Voltstorm Angel : « you may pay {E}{E}. When you do, choose one — • … » : paiement à la résolution, puis capacité réflexe (603.12), modes compris.
+  const energyReflex = /^you may pay ((?:\{E\})+)\. When you do, (choose (?:one|two|one or more|one or both)\b.+)$/is.exec(bare);
+  if (energyReflex) {
+    const body = parseSpellEffects(cap(energyReflex[2]!), "~");
+    if (body.unknown.length === 0 && body.modes) {
+      return { effects: { targets: [], effects: [{ type: "payEnergy", amount: energyReflex[1]!.length / 3 }, { type: "reflexive", afterCost: true, effects: body }], unknown: [] }, optional: false };
+    }
+  }
+  // Démonstration (702.144a) : « you may copy it. If you do, choose an opponent to also copy it. »
+  if (/^you may copy it\. If you do, choose an opponent to also copy it\.?$/i.test(text)) {
+    return {
+      effects: { targets: [{ label: "adversaire qui copie aussi le sort", player: true, opponent: true, choice: true }], effects: [{ type: "copySpell" }, { type: "copySpell", forPlayer: 0 }], unknown: [] },
+      optional: true,
+    };
+  }
+  // Énergie : « you may pay {E}{E}. If you do, … », « you get {E}{E}, then you may pay eight {E}. When you do, … » : le paiement est un effet (`payEnergy`), choisi à la résolution.
+  if (/\bmay pay (?:(?:\{E\})+|\w+ \{E\}|an amount of \{E\}[^.]*|one or more \{E\})\./i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.effects.some((e) => e.type === "payEnergy")) return { effects: parsed, optional: false };
+  }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
   if (may) return { effects: parseSpellEffects(/^(?:gain|lose) /i.test(may[1]!) ? `You ${may[1]!}` : cap(may[1]!), "~"), optional: true };
@@ -1559,7 +1592,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   const planeswalker = /\bPlaneswalker\b/.test(typeLine);
   // Vibranium Strike Gauntlets : « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » :
   // la capacité donnée est lue comme une capacité de l'équipement sur « equipped creature ».
-  const rawLines = joinModes(oracleText).split("\n").flatMap((rawOrig) => {
+  const rawLines = joinModes(oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "")).split("\n").flatMap((rawOrig) => {
     // Synonymes (effects-synonyms.ts) : « When ~ enters or dies, X » devient deux déclencheurs.
     // Dernier recours : seulement si la ligne n'est pas déjà lue telle quelle (une lecture existante ne change jamais).
     const forced = noLineRewrite ? null : rewriteLineForced(rawOrig.trim());
@@ -1595,7 +1628,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   for (const rawIn of rawLines) {
     const tag = /^\u0001([^\u0001]+)\u0001(.*)$/.exec(rawIn);
     const raw = tag ? tag[2]! : rawIn;
-    let line = raw.replace(/\([^)]*\)/g, "").trim();
+    let line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     if (tag) chosenLines.set(line, tag[1]!);
     // Mots-clés simples (Prowess, Exalted, Bushido, Flanking, Soulshift, Storm, Écho), seuls ou dans une liste (« Flying, prowess »).
@@ -1842,8 +1875,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     if (m) {
       // Witch's Cottage : « When this land enters untapped » = arrive, et la source n'est pas engagée.
       const entersUntappedCond = /^~ enters untapped$/i.test(m[2]!);
-      const conditions = parseTriggerConditions(entersUntappedCond ? "~ enters" : m[2]!);
-      const condition = conditions?.[0] ?? null;
+      let conditions = parseTriggerConditions(entersUntappedCond ? "~ enters" : m[2]!);
+      let condition = conditions?.[0] ?? null;
       let body = m[3]!;
       let oncePerTurn = false;
       if (/\s*This ability triggers only once each turn\.?$/i.test(body)) {
@@ -2069,10 +2102,21 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (/becomes the target of a spell\b/i.test(m[2]!)) body = body.replace(/\bthat spell's controller\b/gi, "that player");
       // Tar Pit Warrior, Mardu Blazebringer : « When ~ becomes the target of a spell, sacrifice it » : « it » est la source (si le corps ne parle d'aucun autre objet).
       if (/^~ /.test(m[2]!) && !/\b(?:create|target|return|exile|put|gain control|copy)\b/i.test(body.replace(/ unless .*$/i, ""))) body = body.replace(/\bsacrifice it\b(?! at the beginning)/gi, "sacrifice ~");
+      // Overclocked Electromancer : « if that creature was dealt excess damage this turn, you get X {E}, where X is that excess damage » (120.4a).
+      const excessIf = /^if that creature was dealt excess damage this turn, (.+)$/i.exec(body);
+      if (excessIf && condition?.on === "dealsDamage" && condition.to === "creature") {
+        condition = { ...condition, excess: true };
+        conditions = conditions?.map((c) => (c.on === "dealsDamage" ? { ...c, excess: true } : c)) ?? null;
+        body = excessIf[1]!.replace(/\bX (\{E\}|damage|life|cards?)(.*?), where X is that excess damage/i, "that many $1$2");
+      }
       const parsed = parseTriggerBody(body);
       if (!condition || !parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
         result.unknown.push(line);
         continue;
+      }
+      // « Whenever equipped creature attacks, … it gets +X/+X » : « it » est la créature qui attaque, pas la source.
+      if (condition.on === "combat" && condition.attached && /\bit gets\b/i.test(body)) {
+        parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "pumpSelf" ? { ...e, type: "pumpEvent" as const } : e)) as typeof parsed.effects.effects;
       }
       for (const each of conditions!) result.triggers.push({
         text: line,
@@ -2108,7 +2152,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
       // terrains de douleur), aussi : c'est une capacité de mana (605.1a), sans la pile (605.3b), même si la phrase « Add {B} or {R} » n'est pas lue ici.
       if (manaRiderLine(tilde)) continue;
-      if (activated.mana && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.effects.effects.some((e) => e.type === "manaPer")) {
+      if (activated.mana && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.cost.energy && !activated.effects.effects.some((e) => e.type === "manaPer")) {
         continue;
       }
       result.activated.push({ ...activated, text: line });
@@ -2283,6 +2327,12 @@ export function conditionMatches(
         const entered = g.cards[event.cardId];
         if (!chosen || !entered || entered.zone !== "battlefield" || !hasCreatureType(g, entered, chosen)) return false;
       }
+      if (c.orSubtype) {
+        const entered = g.cards[event.cardId];
+        if (!entered || entered.zone !== "battlefield") return false;
+        if (!permanentMatches(g, entered, c) && !hasCreatureType(g, entered, c.orSubtype)) return false;
+        return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
+      }
       if (c.subtype || c.landType || c.minPower !== undefined || c.legendary || c.nontoken || c.token || c.types) {
         const entered = g.cards[event.cardId];
         if (!entered || entered.zone !== "battlefield") return false;
@@ -2400,7 +2450,7 @@ export function conditionMatches(
         const mine = creatureStats(g, g.cards[source.instanceId]!).power;
         return Object.keys(g.combat?.attackers ?? {}).some((id) => id !== source.instanceId && g.cards[id]?.zone === "battlefield" && creatureStats(g, g.cards[id]!).power > mine);
       }
-      if (c.attached) return g.cards[source.instanceId]?.attachedTo === event.cardId;
+      if (c.attached) return g.cards[source.instanceId]?.attachedTo === event.cardId || (!!c.orSelf && event.cardId === source.instanceId);
       if (c.yours) {
         const attacker = g.cards[event.cardId];
         if (!attacker || attacker.zone !== "battlefield" || attacker.controllerId !== source.controllerId) return false;
@@ -2514,6 +2564,7 @@ export function conditionMatches(
     case "damageDealt": {
       if (c.on !== "dealsDamage" || (c.combat && !event.combat) || (c.noncombat && event.combat)) return false;
       if (c.by === "self" && event.cardId !== source.instanceId) return false;
+      if (c.excess && !((event.excess ?? 0) > 0)) return false;
       if (c.by === "attached" && !(event.attachments ?? []).some((a) => a.cardId === source.instanceId)) return false;
       if (c.by === "yours" && event.controllerId !== source.controllerId) return false;
       if (c.noncreature) {

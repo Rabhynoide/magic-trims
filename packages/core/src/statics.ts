@@ -390,6 +390,8 @@ export type StaticAbility =
    * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
    */
   | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean }
+  /** Aether Refinery (« twice that many {E} »), Izzet Generatorium (« that many plus one {E} ») : l'énergie que reçoit le contrôleur (614.1a). */
+  | { kind: "energyModify"; plusOne: boolean }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
   /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
@@ -593,6 +595,8 @@ export type CountSpec =
   | { kind: "playerCounters"; counter: string; whose: "you" | "opponents" }
   /** « the amount of life you gained this turn », « 1 life you gained this turn » (Licia). */
   | { kind: "lifeGainedThisTurn" }
+  /** Blaster Hulk : « {E} you've paid or lost this turn ». */
+  | { kind: "energySpentThisTurn" }
   /** « your life total ». */
   | { kind: "lifeTotal" }
   /** Dévotion (700.5) : « your devotion to black », « … to black and red » (symboles de mana des permanents que vous contrôlez). */
@@ -622,7 +626,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife"; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn"; min?: number; max?: number }
   | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
@@ -828,6 +832,7 @@ export function parseCount(text: string): CountSpec | null {
     return { kind: "playerCounters", counter: m[1]!.toLowerCase(), whose: /^you$/i.test(m[2]!) ? "you" : "opponents" };
   }
   if (/^(?:the amount of life|1 life) you(?:'ve| have)? gained this turn$/i.test(t)) return { kind: "lifeGainedThisTurn" };
+  if (/^\{E\} you(?:'ve| have)? paid or lost this turn$/i.test(t)) return { kind: "energySpentThisTurn" };
   if (/^your life total$/i.test(t)) return { kind: "lifeTotal" };
   if ((m = /^your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))?$/i.exec(t))) {
     const letter: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
@@ -1033,6 +1038,14 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
     const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
     if (!filter) return null;
     return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: reminderLines };
+  }
+  // Cayth, Famed Mechanist : « Other nontoken creatures you control have fabricate 1 » (capacité déclenchée d'arrivée, 702.123a : elle se déclenche
+  // pour une créature qui arrive pendant que l'effet s'applique, 603.6d).
+  const fabricate = /^ha(?:s|ve) fabricate (\d+)$/i.exec(m[2]!);
+  if (fabricate) {
+    const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
+    if (!filter) return null;
+    return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: [`Fabricate ${fabricate[1]!}`] };
   }
   const text = /^ha(?:s|ve) (?:"((?:When|Whenever|At) .+)"|(ward (?:\{[^}]+\})+))$/i.exec(m[2]!);
   if (text) {
@@ -1267,6 +1280,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       ...(m[4] ? { fromExile: true } : {}),
       ...(m[5] ? { firstEachTurn: true } : {}),
     };
+  }
+  // Silverquill Lecturer : « Creature spells you cast have demonstrate » (702.144a, capacité déclenchée du sort).
+  if ((m = /^((?:non)?(?:artifact|creature|enchantment|instant|sorcery|planeswalker) )?spells you cast have (demonstrate)$/i.exec(l))) {
+    const type = m[1]?.trim().toLowerCase();
+    return { kind: "grantSpellKeyword", keyword: "Demonstrate", types: type && !type.startsWith("non") ? [type] : [], notTypes: type?.startsWith("non") ? [type.slice(3)] : [] };
   }
   // Aminatou, Veil Piercer : le coût de miracle est lu par `miracleCostFor` à la pioche.
   if ((m = /^each (artifact|creature|enchantment|instant|sorcery|planeswalker|nonland) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) {
@@ -1506,6 +1524,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if ((m = /^if one or more \+1\/\+1 counters would be put on (a creature|a permanent) you control, (that many plus one|twice that many) \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead$/i.exec(l)))
     return { kind: "counterModify", counter: "+1/+1", creature: m[1] === "a creature", plusOne: m[2] === "that many plus one" };
   if (/^if an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead$/i.test(l)) return { kind: "counterModify", creature: false, plusOne: false };
+  if ((m = /^if you would get one or more \{E\}\s*, you get (twice that many|that many plus one) \{E\} instead$/i.exec(l))) return { kind: "energyModify", plusOne: /plus one/i.test(m[1]!) };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if (/^if ~ would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library$/i.test(l)) return { kind: "preventDamage", combat: true, bySelf: true, toCreatures: true, shuffleTarget: true };
@@ -2265,6 +2284,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     }
     case "lifeGainedThisTurn":
       return me.lifeGainedThisTurn?.turn === g.turn.number ? me.lifeGainedThisTurn.amount : 0;
+    case "energySpentThisTurn":
+      return me.energySpent?.turn === g.turn.number ? me.energySpent.amount : 0;
     case "lifeTotal":
       return me.life;
     case "devotion":
@@ -2341,6 +2362,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^you(?:'ve| have)? attacked this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "attackedThisTurn", min: 1 };
   // Sanguine Indulgence : « you've gained 3 or more life this turn ».
   if ((m = /^you(?:'ve| have)? gained (\w+) or more life this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: numberOf(m[1]!)! };
+  // Izzet Generatorium : « you've paid or lost four or more {E} this turn ».
+  if ((m = /^you(?:'ve| have)? paid or lost (\w+) or more \{E\} this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "energySpentThisTurn", min: numberOf(m[1]!)! };
   // Fate of the Sun-Cryst : « it targets a tapped creature » (les cibles choisies en lançant le sort).
   if ((m = /^it targets an? (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[1]!);
@@ -2482,6 +2505,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "attackedThisTurn") return p.attackedTurn === g.turn.number ? 1 : 0;
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
+        if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
       if (cond.whose === "you") return within(value(source.controllerId));
