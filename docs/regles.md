@@ -377,6 +377,24 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | Daredevil, Winter Soldier, Night Nurse, Rescue, Raise the Palisade, Damning Verdict, Wave Goodbye | R | `ifExiledSubtype`, `GraveyardFilter` (`putThisTurn`, `maxManaValueSelfPower`), `fromGraveyard.extraCounter`, `ifTargetType`, `PermanentFilter` (`chosenType`, `counters`, `withoutCounter`) | « enters with an additional counter » (Winter Soldier) : le marqueur est posé juste après l'arrivée, avant que les capacités déclenchées par l'arrivée ne se résolvent, ce qui revient au même ; « tap target creature defending player controls » (The Wasp) vise le joueur que la source attaque (`defendingPlayer`) | |
 | Non lus (restent « manuels ») : Matt Murdock (garde donnée aux créatures avec un marqueur), Danny Pink / Folk Hero (capacité donnée à un groupe), Captain Marvel (Apex Avenger) et (Shooting Star), Photon (mana conservé), Ripples of Potential (phase), Heroic Sacrifice, Gift of Immortality, Kindred Discovery / Door of Destinies (type choisi), West Coast Expansion, Avengers Assemble, Scarlet Witch, Director Nick Fury | | | | |
 
+## Deck Creative Energy (Satya, Aetherflux Genius, PR 372)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 107.14 / 122.1b énergie : « you get N {E} », « that many {E} », « an amount of {E} equal to », coûts « Pay N {E} » / « Pay X {E} » | R | `gainEnergy`, `spendEnergy` (`reducer.ts`), `playerCounters` énergie, `ActivationCost.energy` / `energyX` | | |
+| 614.1a / 616.1 remplacements d'énergie (Aether Refinery : « twice that many », Izzet Generatorium : « that many plus one ») ; le joueur qui reçoit choisit l'ordre | R | statique `energyModify`, `gainEnergy` → `resolveReplacements` | | |
+| « you may pay N {E}. If you do / When you do » (choix au début de la résolution, paiement à son tour) | P | effet `payEnergy`, `Effect.ifPaid` / `ifNotPaid`, réflexe `afterCost` | le choix de payer est demandé au début de la résolution, pas au moment où l'effet arrive | #231 |
+| « {E} you've paid or lost this turn » (Blaster Hulk, Izzet Generatorium) | P | `PlayerState.energySpent`, `energySpentThisTurn` | seule l'énergie payée compte (aucun effet du moteur ne fait perdre de l'énergie sans la payer) | #231 |
+| 608.2g lancer un sort parmi les cartes regardées, depuis la bibliothèque (Aetherworks Marvel) | P | `DigPick.to: "cast"`, `castPermission.fromLibrary`, `pendingCast` | la carte refusée va dessous après les autres, pas mélangée avec elles dans l'ordre aléatoire | #231 |
+| 118.9 coût alternatif en {E} égal à la valeur de mana (Amped Raptor) | R | `castThatExiledFree.energyForMv`, `castPermission.energyForMv` | | |
+| « target opponent may have you A. If the player doesn't, B » (Combustible Gearhulk) | R | `villainousChoice.notVillainous` (pas de 701.55c), quantité `milledMv` | | |
+| 707.2 / 707.10 copies : « each other token you control becomes a copy of that token » (choisi à la résolution, après le jeton créé), jeton copie « tapped and attacking », « except it has this ability and "…" » | P | `othersBecomeCopy.chosen` / `others` / `forever`, `copyTarget.attacking`, `parseCopyExcept` | Satya : le jeton attaque le même joueur que Satya au lieu d'un joueur choisi (508.4) | #231 |
+| 702.144 démonstration (conférée : Silverquill Lecturer) | P | `grantSpellKeyword`, déclencheur de démonstration | l'adversaire qui copie est choisi comme cible quand la capacité va sur la pile | #231 |
+| 702.133 jump-start conféré jusqu'à la fin du tour (Filigree Racer) | R | `grantJumpStart`, `card.jumpStartTurn` | | |
+| 120.4a surplus de blessures (« excess damage », Overclocked Electromancer) | R | `applyRoutedCombatHit` (`excess` de l'événement `damageDealt`), condition `dealsDamage.excess` | | |
+| 701.23 « You may search your library … then shuffle » (Demolition Field) | P | `parseSpellEffects` (« you may search ») | le mélange a lieu même si le joueur ne cherche pas | #231 |
+| « Then if you cast it from your hand, … » (Amped Raptor) | P | `Effect.ifCastFromHand` (historique des sorts lancés ce tour) | lu dans l'historique du tour : un permanent arrivé d'un sort lancé un tour plus tôt ne compte pas | #231 |
+
 ## Écarts connus hors tableau
 
 | Écart | Règle | Où | Issue |

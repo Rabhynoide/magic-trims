@@ -697,7 +697,7 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const gyText = data.faces?.[0]?.oracleText ?? data.oracleText;
   if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(gyText)) {
     items.push({ label: `Lancer ${name} depuis le cimetière (défausser une carte)`, onClick: cast("discard", 0) });
-  } else if (/^Jump-start\b/m.test(gyText) || card.jumpStartTurn === view.turn.number) {
+  } else if (/^Jump-start\b/m.test(gyText) || (!card.hidden && card.jumpStartTurn === view.turn.number)) {
     items.push({ label: `Lancer ${name} avec saut (jump-start : défausser une carte)`, onClick: cast("discard", 0) });
   } else if (/^Retrace\b/m.test(gyText)) {
     items.push({ label: `Lancer ${name} avec retracer (défausser une carte de terrain)`, onClick: cast("discard", 0) });
