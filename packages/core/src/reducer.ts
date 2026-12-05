@@ -4454,7 +4454,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
     if (effect.ifPaid && !c.state.optionalDone) continue;
     if (effect.ifNotPaid && c.state.optionalDone) continue;
-    if (effect.ifCastFromHand && !(c.ability ? g.cards[c.ability.sourceId]?.castFromHand && g.cards[c.ability.sourceId]?.zone === "battlefield" : source.castFromHand)) continue;
+    // Amped Raptor : le sort qui est devenu ce permanent a été lancé depuis la main (noté ce tour dans l'historique des sorts lancés).
+    if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) continue;
     if (effect.ifVote) {
       const votes = c.state.votes ?? {};
       const mine = votes[effect.ifVote.option] ?? 0;
