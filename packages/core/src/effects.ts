@@ -435,6 +435,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   let pendingGift: { from: number; not: boolean } | null = null;
   // « If you do, … » après « you may pay … {E} ».
   let pendingPaid: number | null = null;
+  let pendingFromHand: number | null = null;
   let pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" } | null = null;
   let pendingFlip: { from: number; result: "win" | "lose" } | null = null;
   // 615.5 : la suite d'une prévention (« If damage is prevented this way, ~ deals that much damage to any target ») : les effets lus à partir de `from` passent dans `prevention.then`.
@@ -490,6 +491,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     pendingGift = null;
     if (pendingPaid !== null) for (const e of result.effects.slice(pendingPaid)) e.ifPaid = true;
     pendingPaid = null;
+    if (pendingFromHand !== null) for (const e of result.effects.slice(pendingFromHand)) e.ifCastFromHand = true;
+    pendingFromHand = null;
     if (pendingCastAlt) for (const e of result.effects.slice(pendingCastAlt.from)) e.ifCastAlt = pendingCastAlt.kind;
     pendingCastAlt = null;
     if (pendingFlip) for (const e of result.effects.slice(pendingFlip.from)) e.ifFlip = pendingFlip.result;
@@ -543,7 +546,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     result.unknown.length = snap.unknown;
     pendingIf = pendingGraveyard = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
     pendingPrevented = null;
-    pendingMainPhase = pendingKicked = pendingDesignation = pendingGift = pendingPaid = null;
+    pendingMainPhase = pendingKicked = pendingDesignation = pendingGift = pendingPaid = pendingFromHand = null;
     pendingKickedWith = {};
   };
   let current: Snapshot | null = null;
@@ -1211,6 +1214,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Suffixe : « Draw another card if you've completed a dungeon », « … if you're the monarch ».
     if ((m = /^(.+?),? if you(?:'ve| have) completed a dungeon$/i.exec(s)) || (m = /^(.+?),? if you(?:'re| are) the monarch$/i.exec(s))) {
       pendingDesignation = { from: result.effects.length, cond: { which: /monarch/i.test(s) ? "monarch" : "completedDungeon" } };
+      s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+    }
+    // Amped Raptor : « Then if you cast it from your hand, … » (le permanent source a été lancé depuis la main).
+    if ((m = /^(?:then )?if you cast (?:it|~) from your hand, (.+)$/i.exec(s))) {
+      pendingFromHand = result.effects.length;
       s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
     // Addendum : « If you cast this spell during your main phase, … » (Unbreakable Formation).
@@ -1987,6 +1995,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "castThatExiledFree" });
       continue;
     }
+    // Amped Raptor : « You may cast that card by paying an amount of {E} equal to its mana value rather than paying its mana cost. » (coût alternatif, 118.9).
+    if (/^(?:you may )?cast that card by paying an amount of \{E\} equal to its mana value rather than paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "revealUntil" && (result.effects.at(-1) as { to?: string }).to === "exile") {
+      result.effects.push({ type: "castThatExiledFree", energyForMv: true });
+      continue;
+    }
     if (/^(?:you may )?cast that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
       result.effects.push({ type: "castEventCardFree" });
       continue;
@@ -2393,12 +2406,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
     // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».
-    if ((m = /^(until end of turn, )?~ becomes a copy of target (.+?)( that crewed it this turn)?( until end of turn)?(?:, except (.+))?$/i.exec(s))) {
-      const filter = parsePermanentFilter(m[2]!);
-      const except = m[5] ? parseCopyExcept(m[5]) : undefined;
+    // Aurora Shifter : « this creature becomes a copy of another target creature you control, except it has this ability and "…" ».
+    if ((m = /^(until end of turn, )?~ becomes a copy of (another )?target (.+?)( that crewed it this turn)?( until end of turn)?(?:, except (.+))?$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[3]!);
+      const except = m[6] ? parseCopyExcept(m[6]) : undefined;
       if (filter && except !== null) {
-        const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { crewedIt: true } : {}) });
-        result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[4] ? { forever: true } : {}) });
+        const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[4] ? { crewedIt: true } : {}), ...(m[2] ? { another: true } : {}) });
+        result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[5] ? { forever: true } : {}) });
         continue;
       }
     }

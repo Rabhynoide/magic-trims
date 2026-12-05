@@ -429,6 +429,8 @@ export type Effect = EffectBase & {
   ifPaid?: boolean;
   /** Satya : « sacrifice that token unless you pay … {E} » : seulement s'il n'a pas payé (`payEnergy` qui précède). */
   ifNotPaid?: boolean;
+  /** Amped Raptor : « if you cast it from your hand, … » (la source, permanent ou sort, a été lancée depuis la main). */
+  ifCastFromHand?: boolean;
   /** « If the gift wasn't promised, … », ou la phrase remplacée par « If the gift was promised, instead … » (Into the Flood Maw). */
   ifNotGift?: boolean;
   /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût. */
@@ -869,7 +871,7 @@ type EffectBase =
   | { type: "lookSplit"; count: number }
   /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
   /** `castOnly` : Ragavan, « Until end of turn, you may cast that card » (les terrains ne se jouent pas). */
-  | { type: "playExiledThisTurn"; castOnly?: boolean }
+  | { type: "playExiledThisTurn"; castOnly?: boolean; /** Grenzo : « you may spend mana as though it were mana of any color to cast that spell ». */ anyColor?: boolean }
   /** Etali : exiler la carte du dessus de chaque bibliothèque, ses sorts se lancent gratuitement (pendant cette étape). */
   | { type: "exileTopEachCastFree" }
   /** Gix : exiler les N cartes du dessus de la bibliothèque d'un joueur ; les phrases suivantes parlent de « cartes exilées ainsi ». */
@@ -1213,7 +1215,7 @@ type EffectBase =
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */
-  | { type: "castThatExiledFree" }
+  | { type: "castThatExiledFree"; /** Amped Raptor : « by paying an amount of {E} equal to its mana value rather than paying its mana cost ». */ energyForMv?: boolean }
   /** Human Torch : « until end of turn, whenever he deals combat damage to an opponent, … » : la capacité est donnée à la source jusqu'à la fin du tour. */
   | { type: "grantTriggerSelf"; text: string; /** Summon: Primal Odin : « This creature gains "Whenever …" » sans durée (pour toujours, 611.2a). */ forever?: boolean }
   /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */

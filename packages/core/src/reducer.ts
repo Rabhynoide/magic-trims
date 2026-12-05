@@ -836,7 +836,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       }
       throw new ActionError("Lance un sort de ta main ou ton commandant depuis la zone de commandement.");
     }
-    if ((permission?.free || permission?.foretell) && (evoke || alternative)) throw new ActionError("Ce sort se lance sans payer son coût : pas d'évocation ni de coût alternatif.");
+    if ((permission?.free || permission?.foretell || permission?.energyForMv) && (evoke || alternative)) throw new ActionError("Ce sort se lance sans payer son coût : pas d'évocation ni de coût alternatif.");
     if (gyCast && (evoke || alternative)) throw new ActionError("Ce sort se lance pour son coût de cimetière : pas d'évocation ni de coût alternatif.");
     // Aminatou's Augury : un sort par type de carte non-terrain ; un sort à plusieurs types en utilise un, au choix du joueur.
     if (permission?.typeQuota) {
@@ -1039,8 +1039,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const topByLife = (!!topCast?.lifeForMv && (!topCast.mana || !!topPayLife) && !grant) || grant?.cost === "lifeForMv";
     if (topPayLife && !topCast?.lifeForMv) throw new ActionError("Aucun effet ne permet de lancer ce sort en payant des points de vie.");
     const topLife = topByLife ? (data.manaValue ?? 0) : 0;
+    // Amped Raptor : des {E} égaux à la valeur de mana (X = 0, 202.3e) au lieu du coût de mana.
+    const permEnergy = permission?.energyForMv ? (data.manaValue ?? 0) : 0;
+    if (permEnergy > (actor.counters.energy ?? 0)) throw new ActionError(`Tu n'as pas assez d'énergie (${permEnergy} {E} à payer).`);
     if (topLife > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife} à payer).`);
-    const costText = permission?.free || topByLife || grant?.cost === "free" ? "" : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
+    const costText = permission?.free || permission?.energyForMv || topByLife || grant?.cost === "free" ? "" : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
     const tax = fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0;
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
@@ -1280,6 +1283,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (lifeX > 0) payLife(g, actor, lifeX);
     for (const c of delved) moveCardTo(g, c.instanceId, "exile", "top");
     if (delved.length > 0) log(g, actor.id, `${actor.name} exile ${delved.map((c) => cardName(g, c)).join(", ")} de son cimetière (fouille).`);
+    if (permEnergy > 0) {
+      spendEnergy(g, actor, permEnergy);
+      log(g, actor.id, `${actor.name} paie ${permEnergy} {E} (valeur de mana de ${name}) à la place du coût de mana.`);
+    }
     if (topLife > 0) {
       payLife(g, actor, topLife);
       log(g, actor.id, `${actor.name} paie ${topLife} PV (valeur de mana de ${name}) à la place du coût de mana${grant ? ` (${cardName(g, grant.source)})` : ""}.`);
@@ -4447,6 +4454,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
     if (effect.ifPaid && !c.state.optionalDone) continue;
     if (effect.ifNotPaid && c.state.optionalDone) continue;
+    if (effect.ifCastFromHand && !(c.ability ? g.cards[c.ability.sourceId]?.castFromHand && g.cards[c.ability.sourceId]?.zone === "battlefield" : source.castFromHand)) continue;
     if (effect.ifVote) {
       const votes = c.state.votes ?? {};
       const mine = votes[effect.ifVote.option] ?? 0;

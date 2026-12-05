@@ -1462,6 +1462,16 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX")) return { effects: parsed, optional: false };
   }
+  // Amped Raptor : « … exile cards … until you exile a nonland card. You may cast that card by paying … {E} … » : l'offre de lancer est faite à la résolution.
+  if (/\. You may cast that card (?:by paying|without paying)[^.]*\.?$/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.at(-1)?.type === "castThatExiledFree") return { effects: parsed, optional: false };
+  }
+  // Combustible Gearhulk : « target opponent may have you draw three cards. If the player doesn't, … » : le choix est celui de l'adversaire.
+  if (/\btarget opponent may have you [^.]+\. If (?:the|that) player doesn't, /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "villainousChoice" && e.notVillainous)) return { effects: parsed, optional: false };
+  }
   // Brudiclad : « Then you may choose a token you control. If you do, … » : le choix facultatif est fait à la résolution par l'effet.
   if (/\byou may choose an? [^.]+\. If you do, each other /i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");
@@ -1494,7 +1504,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     // Cult of Skaro : « choose one at random — • Thay — … » (modes nommés, tirés au hasard).
     const parsed = parseSpellEffects(cap(text), "~");
     // Scaretiller : « You may put a land card from your hand onto the battlefield tapped » (`putFromHand` : choix facultatif).
-    const optionalPick = (e: { type: string }) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "putFromHand";
+    // Grenzo, Havoc Raiser : « you may cast that card » est une permission (`playExiledThisTurn`), pas un effet facultatif.
+    const optionalPick = (e: { type: string }) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "putFromHand" || e.type === "playExiledThisTurn" || e.type === "playExiledFree";
     if (parsed.unknown.length === 0 && parsed.modes?.list.every((m) => !/\bmay\b/i.test(m.label) || m.effects.some(optionalPick))) return { effects: parsed, optional: false };
   }
   // Agitator Ant, Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control » : chaque joueur choisit (`eachPutCounter.optional`).

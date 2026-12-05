@@ -176,7 +176,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       for (const id of state.exiledThisWay) {
         const c = g.cards[id];
         if (!c || c.zone !== "exile") continue;
-        c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }) };
+        c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }), ...(effect.anyColor ? { anyColor: true } : {}) };
         names.push(cardName(g, c));
       }
       if (names.length > 0) log(g, null, `${caster.name} peut ${effect.castOnly ? "lancer" : "jouer"} ce tour : ${names.join(", ")} (${sourceName}).`);
@@ -322,10 +322,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const c = (state.revealHits ?? state.exiledThisWay).map((id) => g.cards[id]).find((x) => x?.zone === "exile" && (!effect.villain || !eventPlayer || x.ownerId === eventPlayer.id));
       const data = c ? g.cardData[c.cardId] : undefined;
       if (!c || !data || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) break;
-      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
+      c.castPermission = { free: !effect.energyForMv, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id, ...(effect.energyForMv ? { energyForMv: true } : {}) };
       if (g.pendingCast && g.pendingCast.playerId === caster.id) g.pendingCast.queue = [...(g.pendingCast.queue ?? []), c.instanceId];
       else g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
-      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      log(g, null, effect.energyForMv ? `${caster.name} peut lancer ${cardName(g, c)} en payant ${data.manaValue} {E} au lieu de son coût de mana (${sourceName}).` : `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "castExiledFree": {

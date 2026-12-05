@@ -341,7 +341,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^you may play (?:them|the exiled cards?|that card|those cards) (?:this turn|until end of turn)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   // Ragavan, Nimble Pilferer : « Until end of turn, you may cast that card » (sorts seulement : pas de terrain).
-  if (/^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card)(?: this turn)?$/i.test(s)) return [{ type: "playExiledThisTurn", castOnly: true }];
+  // Grenzo, Havoc Raiser : « … and you may spend mana as though it were mana of any color to cast that spell ».
+  if ((m = /^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card)(?: this turn)?( and you may spend mana as though it were mana of any color to cast (?:that spell|it|them|those spells))?$/i.exec(s))) return [{ type: "playExiledThisTurn", castOnly: true, ...(m[1] ? { anyColor: true } : {}) }];
   if (/^until end of turn, you may play (?:them|the exiled cards?|that card)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   // Ragavan : « exile the top card of that player's library » (le joueur de l'événement : celui qui a subi les blessures).
   if ((m = new RegExp(`^exile the top (card|${NUM} cards) of that player's library$`, "i").exec(s))) {
@@ -383,6 +384,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Provocation (701.15) : « Goad target creature. »
   if (/^goad target creature$/i.test(s)) return [{ type: "goad", targets: [target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } })] }];
+  // Grenzo, Havoc Raiser : « Goad target creature that player controls » (le joueur de l'événement).
+  if (/^goad target creature that player controls$/i.test(s)) return [{ type: "goad", targets: [target({ label: "créature", permanent: { types: ["creature"], notTypes: [] }, eventPlayer: true })] }];
   // « goad target creature an opponent controls / you don't control », « goad up to one target creature … » (Taunting Kobold, Renegade Silent).
   if ((m = /^goad (up to one )?target (creature (?:an opponent controls|you don't control))$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);
