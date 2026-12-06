@@ -1164,7 +1164,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     // Réductions de coût (Jet Medallion…), seulement quand l'hôte applique les règles.
     const reductions = g.settings.enforceRules
-      ? costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText })
+      ? costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost) })
       : { generic: 0, colored: [] as string[] };
     // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
     const selfReduction = g.settings.enforceRules && !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;

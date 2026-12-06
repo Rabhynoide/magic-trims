@@ -237,6 +237,8 @@ export type StaticAbility =
       firstEachTurn?: boolean;
       /** Dualcast : « The second spell you cast each turn costs {2} less to cast » (2 : le deuxième, 3 : le troisième). */
       nthEachTurn?: number;
+      /** Zimone, Infinite Analyst : « The first spell you cast with {X} in its mana cost each turn » : seulement un sort avec {X} dans son coût de mana. */
+      withX?: boolean;
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
@@ -1908,6 +1910,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const x = parseXValue(m[1]!);
     return x ? { kind: "selfCost", amount: 1, x } : null;
   }
+  // Zimone, Infinite Analyst : « The first spell you cast with {X} in its mana cost each turn costs {1} less to cast for each +1/+1 counter on ~. »
+  if ((m = /^the first spell you cast with \{X\} in its mana cost each turn costs \{(\d+)\} less to cast for each (\+1\/\+1|[a-z]+) counter on ~$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[1]!, 10), colors: [], types: [], notTypes: [], perCounter: m[2]!.toLowerCase(), firstEachTurn: true, withX: true };
+  }
   if ((m = /^the first (.+?) spell you cast each turn costs \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const filter = parseSpellClass(m[1]!.trim());
     if (!filter) return null;
@@ -3256,12 +3262,12 @@ export function searchHijacker(g: GameState, searcherId: PlayerId): PlayerId | u
 }
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
-export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): number {
+export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean }): number {
   return costReductions(g, playerId, spell).generic;
 }
 
 /** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): { generic: number; colored: string[] } {
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean }): { generic: number; colored: string[] } {
   let generic = 0;
   const colored: string[] = [];
   const type = spell.typeLine.toLowerCase();
@@ -3280,9 +3286,11 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           }).length;
           if (before !== s.nthEachTurn - 1) continue;
         }
+        if (s.withX && !spell.hasX) continue;
         if (s.firstEachTurn) {
           const history = g.players[playerId]?.castHistory;
           const already = (history?.turn === g.turn.number ? history.spells : []).some((r) => {
+            if (s.withX && !r.hasX) return false;
             const t = r.typeLine.toLowerCase();
             return (s.types.length === 0 || s.types.some((x) => new RegExp(`\\b${x}\\b`).test(t))) && !s.notTypes.some((x) => new RegExp(`\\b${x}\\b`).test(t));
           });
