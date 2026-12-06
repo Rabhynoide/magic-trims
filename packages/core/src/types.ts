@@ -344,6 +344,10 @@ export interface CardInstance {
   exileIfLeavesBattlefield?: boolean;
   /** « If that creature would die this turn, exile it instead. » (614.1a) : numéro du tour pour lequel le remplacement vaut. */
   exileIfDiesTurn?: number;
+  /** Nombre de changements de zone de la carte (400.7 : chaque changement en fait un nouvel objet). */
+  moves?: number;
+  /** Dernière information connue du dernier objet que la carte a été sur le champ de bataille (608.2h, 113.7a) : `moves` = son numéro d'objet sur le champ. */
+  lastKnown?: LastKnown;
   /** Cosmic Crucible : dernier tour où ce permanent a copié un sort (« Do this only once each turn »). */
   copiedTurn?: number;
   /** Tempête (702.40) : nombre de sorts lancés ce tour-ci avant celui-ci (tous les joueurs). */
@@ -598,6 +602,17 @@ export interface CardInstance {
   ability?: StackAbility;
 }
 
+/** Caractéristiques d'un permanent au moment où il a quitté le champ de bataille (608.2h, 113.7a). */
+export interface LastKnown {
+  moves: number;
+  typeLine: string;
+  colors: string[];
+  counters: Record<string, number>;
+  controllerId: PlayerId;
+  tapped: boolean;
+  attachedTo?: CardInstanceId;
+}
+
 export interface StackAbility {
   sourceId: CardInstanceId;
   sourceName: string;
@@ -620,6 +635,8 @@ export interface StackAbility {
   /** Source sacrifiée pour le coût : ses marqueurs et sa force / endurance juste avant (dernière information connue, 608.2h : Time Bomb, Ghitu Fire-Eater). */
   sourceCounters?: Record<string, number>;
   sourceStats?: { power: number; toughness: number };
+  /** Numéro d'objet (`CardInstance.moves`) de la source sur le champ de bataille quand la capacité est née : si elle part ensuite, sa dernière information connue sert (608.2h, 113.7a). Absent : capacité née hors du champ de bataille (cimetière, main…). */
+  sourceMoves?: number;
   /** Créatures engagées pour piloter ce Véhicule (« Crew N »). */
   crewIds?: CardInstanceId[];
   /** Ninjutsu : ce qu'attaquait la créature renvoyée (joueur, et planeswalker ou bataille). */
