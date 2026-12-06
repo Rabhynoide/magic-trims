@@ -3,7 +3,7 @@ import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
-import { type DamageSource, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
+import { type DamageSource, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
@@ -78,13 +78,16 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   // Choix scélérat (701.55a) : « that player » devient tour à tour chaque joueur qui a pris l'option (`villain`).
   let eventPlayer = ability?.eventPlayerId ? g.players[ability.eventPlayerId] : undefined;
   // D'où viennent les blessures : un éphémère ou un rituel, ou un permanent (pour les effets qui les modifient).
+  const sourceLki = sourceLastKnown(g, source);
   const damageFrom: DamageSource = {
     controllerId: caster.id,
     spell: !ability && /\b(Instant|Sorcery)\b/.test(currentTypeLine(g, source)),
     combat: false,
-    colors: g.cardData[source.cardId]?.colors ?? [],
+    colors: sourceLki ? sourceLki.colors : (g.cardData[source.cardId]?.colors ?? []),
     // Le permanent qui inflige les blessures (capacité d'une créature : Keen Sense).
     sourceId: ability ? ability.sourceId : source.instanceId,
+    // 608.2h : la source partie du champ de bataille, telle qu'elle y était.
+    ...(sourceLki ? { lastKnown: sourceLki } : {}),
   };
   const state: EffectState = {
     dealt: 0,

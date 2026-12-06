@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -2463,6 +2463,11 @@ export function moveCardTo(
   const lastDataId = card.cardId;
   // Les capacités déclenchées qu'il avait gagnées, vues avant que les effets ne le quittent (dernière information connue).
   const grantedTexts = from === "battlefield" ? grantedAbilityTexts(g, card) : [];
+  // 608.2h / 113.7a : ses caractéristiques au moment où il part, pour les capacités dont il est la source et qui restent sur la pile.
+  if (from === "battlefield" && to !== "battlefield" && !card.ability) {
+    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}) };
+  }
+  if (from !== to && !card.ability) card.moves = (card.moves ?? 0) + 1;
   // Une copie (Clone, Sakashima) redevient elle-même hors du champ de bataille.
   if (card.copyBaseId) {
     card.cardId = card.copyBaseId;
@@ -3512,7 +3517,9 @@ function flushTriggers(g: GameState): boolean {
         if (trigger.ifUntapped && card.tapped) return;
         if (trigger.ifTapped && !card.tapped) return;
         if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined, "playerId" in event ? event.playerId : undefined)) return;
-        if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined)) return;
+        // 603.4 / 603.10a : une source partie avec l'événement est lue telle qu'elle était sur le champ de bataille.
+        const lookback = card.zone !== "battlefield" && (event.type === "dies" || event.type === "leaves" || event.type === "unattached") && card.lastKnown && (card.moves ?? 0) === card.lastKnown.moves + 1 ? card.lastKnown : undefined;
+        if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined, lookback)) return;
         // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
         if (trigger.ifHadCounters && (event.type !== "dies" || !Object.values(event.counters ?? {}).some((n) => n > 0))) return;
         if (trigger.ifDiedNotSubtype && (event.type !== "dies" || (event.subtypes ?? []).includes(trigger.ifDiedNotSubtype))) return;
@@ -3641,6 +3648,12 @@ function flushTriggers(g: GameState): boolean {
     instance.ability = { sourceId: p.source.instanceId, sourceName, text: trigger.text, index: p.index, faceIndex: p.faceIndex };
     if (p.grantedText) instance.ability.grantedText = p.grantedText;
     const ev = p.event;
+    // 608.2h : l'objet du champ de bataille dont elle vient (aussi quand il est parti avec l'événement : 603.10a).
+    {
+      const src = g.cards[p.source.instanceId];
+      if (src?.zone === "battlefield") instance.ability.sourceMoves = src.moves ?? 0;
+      else if (src?.lastKnown && (src.moves ?? 0) === src.lastKnown.moves + 1 && (ev.type === "dies" || ev.type === "leaves" || ev.type === "sacrificed")) instance.ability.sourceMoves = src.lastKnown.moves;
+    }
     if (ev.type === "dies" || ev.type === "leaves") {
       instance.ability.eventCardId = ev.cardId;
       instance.ability.eventZone = ev.type === "dies" ? "graveyard" : ev.to;
@@ -3807,7 +3820,7 @@ function resolveAbility(g: GameState, card: CardInstance): void {
   const trigger = stackTrigger(g.cardData[card.cardId], ability);
   // Bloodchief Ascension : condition d'état revérifiée à la résolution (603.4).
   // Écho : la condition a été vérifiée avant la réponse du joueur (le drapeau est retiré à sa réponse).
-  if (trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId, ability.eventCardId)) {
+  if (trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId, ability.eventCardId, sourceLastKnown(g, card))) {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
@@ -8071,6 +8084,8 @@ function activateAbility(
     index,
     faceIndex: card.faceIndex,
     activated: true,
+    // 608.2h : activée depuis le champ de bataille, sa source reste connue telle qu'elle était si elle part (sacrifiée pour le coût…).
+    ...(card.zone === "battlefield" ? { sourceMoves: card.moves ?? 0 } : {}),
     ...(grantedActivation !== undefined ? { grantedText: grantedActivation } : {}),
     ...(anyColor ? { color: color! } : {}),
     // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.

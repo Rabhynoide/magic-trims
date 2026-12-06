@@ -17,7 +17,7 @@ import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, C
 export { CANT_BE_BLOCKED } from "./text.js";
 import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
-import type { CardData, CardInstance, DamagePrevention, DamageRedirect, GameState, PlayerId } from "./types.js";
+import type { CardData, CardInstance, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
 
 /**
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
@@ -3612,6 +3612,17 @@ export interface DamageSource {
   sourceId?: string;
   /** 615.12 : « The damage can't be prevented » (Combust, Pinpoint Avalanche). */
   unpreventable?: boolean;
+  /** 608.2h / 113.7a : la source (capacité d'un permanent) a quitté le champ de bataille : ses caractéristiques telles qu'elle y était. */
+  lastKnown?: LastKnown;
+}
+
+/** 608.2h / 113.7a : la dernière information connue de la source d'une capacité (sur la pile) qui a quitté le champ de bataille depuis la naissance de la capacité ; sinon `undefined` (la source est lue telle qu'elle est). */
+export function sourceLastKnown(g: GameState, obj: CardInstance | undefined): LastKnown | undefined {
+  const ab = obj?.ability;
+  if (!ab || ab.sourceMoves === undefined) return undefined;
+  const src = g.cards[ab.sourceId];
+  if (!src || (src.zone === "battlefield" && (src.moves ?? 0) === ab.sourceMoves)) return undefined;
+  return src.lastKnown?.moves === ab.sourceMoves ? src.lastKnown : undefined;
 }
 
 /** Les blessures viennent-elles d'une créature (permanent ou capacité d'une créature) ? */
@@ -3811,6 +3822,11 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
     const isOpp = (a: PlayerId, b: PlayerId) => a !== b && !areTeammates(g, a, b);
     const typed = (c: CardInstance, types: string[]) => types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, c)));
+    // 608.2h : une source partie du champ de bataille est jugée sur sa dernière information connue (type, couleurs, marqueurs).
+    const lki = source.creature ? undefined : source.lastKnown;
+    const srcTyped = (types: string[]) => !!srcPerm && (lki ? types.some((t) => new RegExp(`\\b${t}\\b`).test(lki.typeLine)) : typed(srcPerm, types));
+    const srcColors = lki ? lki.colors : srcPerm ? colorsOf(g, srcPerm) : (source.colors ?? []);
+    const srcCounters = lki ? lki.counters : srcPerm?.counters ?? {};
     const applies = (mod: DamageModify, ctrl: PlayerId, holder?: CardInstance): boolean => {
       if ((mod.combat && !source.combat) || (mod.noncombat && source.combat)) return false;
       const s = mod.source;
@@ -3818,13 +3834,13 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       if (s.self && (!holder || source.spell || srcPerm?.instanceId !== holder.instanceId)) return false;
       if (s.attached && (!holder?.attachedTo || source.spell || srcPerm?.instanceId !== holder.attachedTo)) return false;
       if (s.other && holder && srcPerm?.instanceId === holder.instanceId) return false;
-      if (s.withCounter && (!srcPerm || source.spell || (srcPerm.counters[s.withCounter] ?? 0) <= 0)) return false;
+      if (s.withCounter && (!srcPerm || source.spell || (srcCounters[s.withCounter] ?? 0) <= 0)) return false;
       if (s.alts && !s.alts.some((a) => {
         if (a.kind === "spell" && !source.spell) return false;
-        if ((a.kind === "creature" || a.kind === "planeswalker") && (!srcPerm || source.spell || !typed(srcPerm, [a.kind === "creature" ? "Creature" : "Planeswalker"]))) return false;
-        if (a.colors && !(srcPerm ? colorsOf(g, srcPerm) : (source.colors ?? [])).some((c) => a.colors!.includes(c))) return false;
-        if (a.types && (!srcPerm || !typed(srcPerm, a.types))) return false;
-        if (a.notTypes && srcPerm && typed(srcPerm, a.notTypes)) return false;
+        if ((a.kind === "creature" || a.kind === "planeswalker") && (!srcPerm || source.spell || !srcTyped([a.kind === "creature" ? "Creature" : "Planeswalker"]))) return false;
+        if (a.colors && !srcColors.some((c) => a.colors!.includes(c))) return false;
+        if (a.types && (!srcPerm || !srcTyped(a.types))) return false;
+        if (a.notTypes && srcPerm && srcTyped(a.notTypes)) return false;
         return true;
       })) return false;
       const to = mod.to;

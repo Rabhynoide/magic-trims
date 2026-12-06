@@ -22,7 +22,7 @@ import { areTeammates, isActivePlayer } from "./modes.js";
 import type { TurnStep } from "./turn.js";
 import { matchesPermanent } from "./effects-match.js";
 import { duringHolds, parseConditionPieces, piecesMatch, splitDuring, type ConditionPieces } from "./trigger-pieces.js";
-import type { CardData, CardInstance, CardInstanceId, CastRecord, GameState, PlayerId, StackAbility, Zone } from "./types.js";
+import type { CardData, CardInstance, CardInstanceId, CastRecord, GameState, LastKnown, PlayerId, StackAbility, Zone } from "./types.js";
 
 export type TriggerEvent =
   /** `cast` : le permanent arrive depuis la pile (il a été lancé). */
@@ -2806,11 +2806,13 @@ function NUMBER_WORDS_AND_DIGITS(word: string): number | undefined {
 }
 
 /** Les conditions d'état (`ifState`) d'une capacité sont-elles remplies ? */
-export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId): boolean {
+export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId, lastKnown?: LastKnown): boolean {
   if (!ifState) return true;
   if (ifState.maxSpeed && (g.players[controllerId]?.speed ?? 0) < 4) return false;
   if (ifState.condition) {
-    const src = g.cards[sourceId];
+    const here = g.cards[sourceId];
+    // 608.2h : une source partie du champ de bataille est lue sur sa dernière information connue (marqueurs, contrôleur, engagée).
+    const src = here && lastKnown ? { ...here, counters: lastKnown.counters, controllerId: lastKnown.controllerId, tapped: lastKnown.tapped } : here;
     if (!src || !staticConditionHolds(g, ifState.condition, src)) return false;
   }
   if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
