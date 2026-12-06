@@ -2,7 +2,7 @@
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
-import { attackDefender, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
+import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
 import { type DamageSource, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
@@ -253,7 +253,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "all") return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
     if (who === "defending") {
-      const d = attackDefender(g, ability?.sourceId, caster.id);
+      const d = defendingPlayerOf(g, ability?.sourceId, caster.id);
       const p = d ? g.players[d] : undefined;
       return p && !p.hasConceded ? [p] : [];
     }
@@ -356,7 +356,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         instance.summoningSick = true;
         owner.zones.battlefield.push(instance.instanceId);
         // « Enters tapped and attacking » : attaque sans avoir été déclaré attaquant (pas de déclencheur « attacks »).
-        const defender = combat.attacking ? (combat.defender ?? attackDefender(g, self?.instanceId, owner.id)) : undefined;
+        const defender = combat.attacking ? (combat.defender ?? attackDefender(g, self?.instanceId, owner.id, cardName(g, instance))) : undefined;
         if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
         if (combat.hasteEOT) grantKeywords(g, instance, ["haste"]);

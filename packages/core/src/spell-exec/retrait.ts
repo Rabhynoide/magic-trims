@@ -768,7 +768,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // Jocasta : arrive attaquante sans avoir été déclarée (pas de déclencheur « attacks »), contre le même joueur que les autres attaquants.
       if (effect.counters && back.zone === "battlefield") addCounters(g, back, effect.counters.kind, effect.counters.n);
       if (effect.attacking && back.zone === "battlefield" && g.combat) {
-        const defender = attackDefender(g, undefined, back.controllerId);
+        const defender = attackDefender(g, undefined, back.controllerId, cardName(g, back));
         if (defender) g.combat.attackers[back.instanceId] = defender;
       }
       log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient du cimetière sur le champ de bataille.`);

@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **Créature mise en jeu « engagée et attaquante »** (Satya, Kari Zev, Jocasta, règle 508.4) : face à plusieurs adversaires, son contrôleur choisit le joueur qu'elle attaque (proposé : celui qu'attaque la source). (PR 385)
 - **Exchange of Words** (règle 612.5) : chaque créature reçoit le texte que l'autre avait vraiment (changé par New Blood, par exemple) et le garde même si l'autre quitte le champ de bataille. (PR 384)
 - **Copies avec exceptions** (règle 707.9d) : une copie « except it's white » (embaumement) ne garde plus Devoid, et une copie qui devient « a legendary Alien » ne garde plus Changeling. (PR 383)
 - **Départs simultanés** (règle 603.10a) : une créature qui part à une étape d'un sort (« Destroy target creature. Destroy another target creature. ») ne voit plus les départs des étapes suivantes (Sally Sparrow n'enquête plus à tort) ; les créatures détruites par un même effet ou une même action d'état partent toujours ensemble. (PR 382)
