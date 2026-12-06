@@ -10,7 +10,7 @@ import type { EffectContext } from "./context.js";
 
 /** Jetons, emblèmes, marqueurs et prolifération. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching, noteObject } = c;
   switch (effect.type) {
     case "eachPutCounter": {
       const index = effects.indexOf(effect);
@@ -128,15 +128,27 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "doubleCounters": {
-      // The Thing : chaque sorte de marqueur double sur les permanents visés (autant de cibles que voulu, choisies en mettant sur la pile).
-      for (const [i, tgt] of targets.entries()) {
-        if (i < effect.target || !legal[i] || tgt.kind !== "card") continue;
-        const c = g.cards[tgt.id];
-        if (!c || c.zone !== "battlefield") continue;
-        const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
-        if (countersForbiddenOn(g, c)) continue;
-        for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) * 2;
-        if (kinds.length > 0) log(g, null, `${caster.name} double les marqueurs de ${cardName(g, c)} (${kinds.join(", ")}).`);
+      // 701.10e : doubler, c'est donner autant de marqueurs qu'il y en a déjà (remplacements et déclencheurs « counters are put » compris).
+      // The Thing : chaque sorte de marqueur sur les permanents visés (autant de cibles que voulu) ; Tanazir Quandrix : une cible, une sorte.
+      const hosts: CardInstance[] = [];
+      if (effect.target === undefined) {
+        const c = effect.on === "self" ? self : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (c) hosts.push(c);
+      } else
+        for (const [i, tgt] of targets.entries()) {
+          if (i < effect.target || (effect.single && i !== effect.target) || !legal[i] || tgt.kind !== "card") continue;
+          const c = g.cards[tgt.id];
+          if (c) hosts.push(c);
+        }
+      for (const c of hosts) {
+        if (c.zone !== "battlefield" || countersForbiddenOn(g, c)) continue;
+        const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0 && (!effect.kind || k === effect.kind));
+        const parts: string[] = [];
+        for (const k of kinds) {
+          const put = addCounters(g, c, k, c.counters[k] ?? 0);
+          if (put > 0) parts.push(`+${put} ${counterLabel(k)}`);
+        }
+        if (parts.length > 0) log(g, null, `${caster.name} double les marqueurs de ${cardName(g, c)} (${parts.join(", ")}).`);
       }
       break;
     }
@@ -565,6 +577,18 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "counterEvent": {
+      // « Create a 0/0 … Fractal creature token. Put X +1/+1 counters on it » : « it » est le jeton créé juste avant (sinon l'objet de l'événement).
+      const at = effects.indexOf(effect);
+      const fresh = effects[at - 1]?.type === "token" && state.lastObjectsEffect === state.current - 1 ? state.lastObjects.map((id) => g.cards[id]).filter((x): x is CardInstance => !!x && x.zone === "battlefield") : null;
+      if (fresh) {
+        for (const t of fresh) noteObject(t.instanceId);
+        const n = effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
+        for (const t of fresh) {
+          const put = n > 0 ? addCounters(g, t, effect.kind, n) : 0;
+          if (put > 0) log(g, null, `${cardName(g, t)} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+        }
+        break;
+      }
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!c || c.zone !== "battlefield") break;
       const blockers = effect.perBlocker ? Object.values(g.combat?.blockers ?? {}).filter((attackerId) => attackerId === c.instanceId).length : 1;

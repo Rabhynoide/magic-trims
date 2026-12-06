@@ -500,6 +500,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
     } else if (e.mod.kind === "removeCardTypes") {
       const types = e.mod.types;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: o.types.filter((t) => !types.includes(t)), subtypes: types.includes("Creature") ? o.subtypes.filter((t) => !isCreatureSubtype(t)) : o.subtypes }) });
+    } else if (e.mod.kind === "basePT") {
+      const { power, toughness } = e.mod;
+      out.push({ id: e.id, layer: "7b", timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, power, toughness }) });
     } else if (e.mod.kind === "ability") {
       const text = e.mod.text;
       out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, text] }) });
@@ -615,6 +618,25 @@ export function evaluateCard(g: GameState, card: CardInstance, printed?: CardSta
     if (cacheable) nestedCache.set(card.instanceId, result);
     if (resultKey !== undefined) w.results!.set(resultKey, result);
     return result;
+  } finally {
+    evaluating.delete(card.instanceId);
+    if (evaluating.size === 0) nestedCache.clear();
+  }
+}
+
+/** Force et endurance de base (208.4, 613.4) : après les couches 7a et 7b, sans les modifications (7c) ni les échanges (7d). Primo, the Unbounded. */
+export function basePT(g: GameState, card: CardInstance): { power: number; toughness: number } {
+  const base = printedState(g, card);
+  if (card.zone !== "battlefield" || evaluating.has(card.instanceId)) return { power: base.power, toughness: base.toughness };
+  const w = buildWorld(g, false);
+  evaluating.add(card.instanceId);
+  try {
+    const sources = w.sourceIds.has(card.instanceId) ? w.sources : [card, ...w.sources];
+    const world = new Map<string, CardState>();
+    for (const s of sources) world.set(s.instanceId, printedIn(w, s));
+    world.set(card.instanceId, base);
+    const st = evaluateLayers(world, layerEffects(g, card, sources).filter((e) => e.layer !== "7c" && e.layer !== "7d")).get(card.instanceId) ?? base;
+    return { power: st.power, toughness: st.toughness };
   } finally {
     evaluating.delete(card.instanceId);
     if (evaluating.size === 0) nestedCache.clear();

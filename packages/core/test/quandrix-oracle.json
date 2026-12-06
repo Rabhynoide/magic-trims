@@ -1,0 +1,311 @@
+[
+ {
+  "name": "Lattice Library",
+  "typeLine": "Enchantment",
+  "oracleText": "This enchantment enters with X study counters on it.\nWhen this enchantment enters and whenever you cast your first spell with {X} in its mana cost each turn, create a 0/0 green and blue Fractal creature token. Put a number of +1/+1 counters on it equal to the number of study counters on this enchantment.",
+  "manaCost": "{X}{G}{G}"
+ },
+ {
+  "name": "Benevolent Hydra",
+  "typeLine": "Creature — Hydra",
+  "oracleText": "This creature enters with X +1/+1 counters on it.\nIf one or more +1/+1 counters would be put on another creature you control, that many plus one +1/+1 counters are put on it instead.\n{T}, Remove a +1/+1 counter from this creature: Put a +1/+1 counter on another target creature you control.",
+  "manaCost": "{X}{G}{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Fractal Harness",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "When this Equipment enters, create a 0/0 green and blue Fractal creature token. Put X +1/+1 counters on it and attach this Equipment to it.\nWhenever equipped creature attacks, double the number of +1/+1 counters on it.\nEquip {2}",
+  "manaCost": "{X}{2}{G}"
+ },
+ {
+  "name": "Striding Shotcaller // Run the Play",
+  "typeLine": "Creature — Troll Druid // Sorcery",
+  "oracleText": "Reach\nWhenever one or more creatures you control deal combat damage to a player, this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n//\nPut a +1/+1 counter on each of up to X target creatures. Those creatures gain flying until end of turn. Draw a card.",
+  "manaCost": "{G}{U} // {X}{G}{U}",
+  "power": "0",
+  "toughness": "4",
+  "faces": [
+   {
+    "name": "Striding Shotcaller",
+    "typeLine": "Creature — Troll Druid",
+    "oracleText": "Reach\nWhenever one or more creatures you control deal combat damage to a player, this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)"
+   },
+   {
+    "name": "Run the Play",
+    "typeLine": "Sorcery",
+    "oracleText": "Put a +1/+1 counter on each of up to X target creatures. Those creatures gain flying until end of turn. Draw a card."
+   }
+  ]
+ },
+ {
+  "name": "Astral Cornucopia",
+  "typeLine": "Artifact",
+  "oracleText": "This artifact enters with X charge counters on it.\n{T}: Choose a color. Add one mana of that color for each charge counter on this artifact.",
+  "manaCost": "{X}{X}{X}"
+ },
+ {
+  "name": "Primordial Hydra",
+  "typeLine": "Creature — Hydra",
+  "oracleText": "This creature enters with X +1/+1 counters on it.\nAt the beginning of your upkeep, double the number of +1/+1 counters on this creature.\nThis creature has trample as long as it has ten or more +1/+1 counters on it.",
+  "manaCost": "{X}{G}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Oversimplify",
+  "typeLine": "Sorcery",
+  "oracleText": "Exile all creatures. Each player creates a 0/0 green and blue Fractal creature token and puts a number of +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way.",
+  "manaCost": "{3}{G}{U}"
+ },
+ {
+  "name": "Biomass Mutation",
+  "typeLine": "Instant",
+  "oracleText": "Creatures you control have base power and toughness X/X until end of turn.",
+  "manaCost": "{X}{G/U}{G/U}"
+ },
+ {
+  "name": "Ozolith, the Shattered Spire",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "If one or more +1/+1 counters would be put on an artifact or creature you control, that many plus one +1/+1 counters are put on it instead.\n{1}{G}, {T}: Put a +1/+1 counter on target artifact or creature you control. Activate only as a sorcery.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Unbound Flourishing",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever you cast a permanent spell with a mana cost that contains {X}, double the value of X.\nWhenever you cast an instant or sorcery spell or activate an ability, if that spell's mana cost or that ability's activation cost contains {X}, copy that spell or ability. You may choose new targets for the copy.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Elusive Otter // Grove's Bounty",
+  "typeLine": "Creature — Otter // Sorcery — Adventure",
+  "oracleText": "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nCreatures with power less than this creature's power can't block it.\n//\nDistribute X +1/+1 counters among any number of target creatures you control. (Then exile this card. You may cast the creature later from exile.)",
+  "manaCost": "{U} // {X}{G}",
+  "power": "1",
+  "toughness": "1",
+  "faces": [
+   {
+    "name": "Elusive Otter",
+    "typeLine": "Creature — Otter",
+    "oracleText": "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nCreatures with power less than this creature's power can't block it."
+   },
+   {
+    "name": "Grove's Bounty",
+    "typeLine": "Sorcery — Adventure",
+    "oracleText": "Distribute X +1/+1 counters among any number of target creatures you control. (Then exile this card. You may cast the creature later from exile.)"
+   }
+  ]
+ },
+ {
+  "name": "Commander's Insight",
+  "typeLine": "Instant",
+  "oracleText": "Target player draws X cards plus an additional card for each time they've cast a commander from the command zone this game.",
+  "manaCost": "{X}{U}{U}{U}"
+ },
+ {
+  "name": "Curse of the Swine",
+  "typeLine": "Sorcery",
+  "oracleText": "Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token.",
+  "manaCost": "{X}{U}{U}"
+ },
+ {
+  "name": "Primal Might",
+  "typeLine": "Sorcery",
+  "oracleText": "Target creature you control gets +X/+X until end of turn. Then it fights up to one target creature you don't control. (Each deals damage equal to its power to the other.)",
+  "manaCost": "{X}{G}"
+ },
+ {
+  "name": "Primo, the Unbounded",
+  "typeLine": "Legendary Creature — Fractal Wolf",
+  "oracleText": "Trample\nPrimo enters with twice X +1/+1 counters on it.\nWhenever one or more creatures you control with base power 0 deal combat damage to a player, create a 0/0 green and blue Fractal creature token. Put a number of +1/+1 counters on it equal to the damage dealt.",
+  "manaCost": "{X}{G}{G}{U}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Deekah, Fractal Theorist",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "Magecraft — Whenever you cast or copy an instant or sorcery spell, create a 0/0 green and blue Fractal creature token. Put X +1/+1 counters on it, where X is that spell's mana value.\n{3}{U}: Target creature token can't be blocked this turn.",
+  "manaCost": "{4}{U}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Hydroid Krasis",
+  "typeLine": "Creature — Jellyfish Hydra Beast",
+  "oracleText": "When you cast this spell, you gain half X life and draw half X cards. Round down each time.\nFlying, trample\nThis creature enters with X +1/+1 counters on it.",
+  "manaCost": "{X}{G}{U}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Nexus Mentality",
+  "typeLine": "Instant",
+  "oracleText": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Move all counters from target nonland permanent you control onto another target nonland permanent you control.\n• Remove all counters from target nonland permanent you control. Draw a card for each counter removed this way.",
+  "manaCost": "{3}{U}"
+ },
+ {
+  "name": "Zimone, All-Questioning",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "At the beginning of your end step, if a land entered the battlefield under your control this turn and you control a prime number of lands, create Primo, the Indivisible, a legendary 0/0 green and blue Fractal creature token, then put that many +1/+1 counters on it. (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, and 31 are prime numbers.)",
+  "manaCost": "{1}{G}{U}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Elementalist's Palette",
+  "typeLine": "Artifact",
+  "oracleText": "Whenever you cast a spell with {X} in its mana cost, put two charge counters on this artifact.\n{T}: Add one mana of any color.\n{T}: Add {C} for each charge counter on this artifact. Spend this mana only on costs that contain {X}.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Silkguard",
+  "typeLine": "Instant",
+  "oracleText": "Put a +1/+1 counter on each of up to X target creatures you control.\nAuras, Equipment, and modified creatures you control gain hexproof until end of turn. (Equipment, Auras you control, and counters are modifications.)",
+  "manaCost": "{X}{G}"
+ },
+ {
+  "name": "Animist's Awakening",
+  "typeLine": "Sorcery",
+  "oracleText": "Reveal the top X cards of your library. Put all land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order.\nSpell mastery — If there are two or more instant and/or sorcery cards in your graveyard, untap those lands.",
+  "manaCost": "{X}{G}"
+ },
+ {
+  "name": "Ingenious Prodigy",
+  "typeLine": "Creature — Human Wizard",
+  "oracleText": "Skulk (This creature can't be blocked by creatures with greater power.)\nThis creature enters with X +1/+1 counters on it.\nAt the beginning of your upkeep, if this creature has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it. If you do, draw a card.",
+  "manaCost": "{X}{U}",
+  "power": "0",
+  "toughness": "1"
+ },
+ {
+  "name": "Tanazir Quandrix",
+  "typeLine": "Legendary Creature — Elder Dragon",
+  "oracleText": "Flying, trample\nWhen Tanazir Quandrix enters, double the number of +1/+1 counters on target creature you control.\nWhenever Tanazir Quandrix attacks, you may have the base power and toughness of other creatures you control become equal to Tanazir Quandrix's power and toughness until end of turn.",
+  "manaCost": "{3}{G}{U}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Stonecoil Serpent",
+  "typeLine": "Artifact Creature — Snake",
+  "oracleText": "Reach, trample, protection from multicolored\nThis creature enters with X +1/+1 counters on it.",
+  "manaCost": "{X}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Altered Ego",
+  "typeLine": "Creature — Shapeshifter",
+  "oracleText": "This spell can't be countered.\nYou may have this creature enter as a copy of any creature on the battlefield, except it enters with X additional +1/+1 counters on it.",
+  "manaCost": "{X}{2}{G}{U}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Zimone, Infinite Analyst",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "The first spell you cast with {X} in its mana cost each turn costs {1} less to cast for each +1/+1 counter on Zimone.\nWhenever you cast your first spell with {X} in its mana cost each turn, put two +1/+1 counters on Zimone.",
+  "manaCost": "{1}{G}{U}",
+  "power": "0",
+  "toughness": "4"
+ },
+ {
+  "name": "Opal Palace",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{1}, {T}: Add one mana of any color in your commander's color identity. If you spend this mana to cast your commander, it enters with a number of additional +1/+1 counters on it equal to the number of times it's been cast from the command zone this game."
+ },
+ {
+  "name": "Kinetic Ooze",
+  "typeLine": "Creature — Ooze",
+  "oracleText": "This creature enters with X +1/+1 counters on it.\nWhen this creature enters, destroy up to one target artifact or enchantment with mana value X or less. If X is 5 or more, you draw a card. If X is 10 or more, double the number of +1/+1 counters on any number of other target creatures.",
+  "manaCost": "{X}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Zimone's Hypothesis",
+  "typeLine": "Instant",
+  "oracleText": "You may put a +1/+1 counter on a creature. Then choose odd or even. Return each creature with power of the chosen quality to its owner's hand. (Zero is even.)",
+  "manaCost": "{3}{U}{U}"
+ },
+ {
+  "name": "Expansion Algorithm",
+  "typeLine": "Sorcery",
+  "oracleText": "Proliferate X times. (To proliferate, choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{X}{U}{U}"
+ },
+ {
+  "name": "Lifeblood Hydra",
+  "typeLine": "Creature — Hydra",
+  "oracleText": "Trample\nThis creature enters with X +1/+1 counters on it.\nWhen this creature dies, you gain life and draw cards equal to its power.",
+  "manaCost": "{X}{G}{G}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Yavimaya Bloomsage // Channel",
+  "typeLine": "Creature — Dryad Druid // Sorcery",
+  "oracleText": "At the beginning of your end step, put a +1/+1 counter on target creature you control. Then if that creature has power 7 or greater, this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n//\nUntil end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}.",
+  "manaCost": "{2}{G} // {G}{G}",
+  "power": "2",
+  "toughness": "2",
+  "faces": [
+   {
+    "name": "Yavimaya Bloomsage",
+    "typeLine": "Creature — Dryad Druid",
+    "oracleText": "At the beginning of your end step, put a +1/+1 counter on target creature you control. Then if that creature has power 7 or greater, this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)"
+   },
+   {
+    "name": "Channel",
+    "typeLine": "Sorcery",
+    "oracleText": "Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}."
+   }
+  ]
+ },
+ {
+  "name": "The Goose Mother",
+  "typeLine": "Legendary Creature — Bird Hydra",
+  "oracleText": "Flying\nThe Goose Mother enters with X +1/+1 counters on it.\nWhen The Goose Mother enters, create half X Food tokens, rounded up.\nWhenever The Goose Mother attacks, you may sacrifice a Food. If you do, draw a card.",
+  "manaCost": "{X}{G}{U}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Open the Way",
+  "typeLine": "Sorcery",
+  "oracleText": "X can't be greater than the number of players in the game.\nReveal cards from the top of your library until you reveal X land cards. Put those land cards onto the battlefield tapped and the rest on the bottom of your library in a random order.",
+  "manaCost": "{X}{G}{G}"
+ },
+ {
+  "name": "Oran-Rief, the Vastwood",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {G}.\n{T}: Put a +1/+1 counter on each green creature that entered this turn."
+ },
+ {
+  "name": "Study Hall",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{1}, {T}: Add one mana of any color. When you spend this mana to cast your commander, scry X, where X is the number of times it's been cast from the command zone this game."
+ },
+ {
+  "name": "Zimone, Quandrix Prodigy",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "{1}, {T}: You may put a land card from your hand onto the battlefield tapped.\n{4}, {T}: Draw a card. If you control eight or more lands, draw two cards instead.",
+  "manaCost": "{G}{U}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Quandrix Charm",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Counter target spell unless its controller pays {2}.\n• Destroy target enchantment.\n• Target creature has base power and toughness 5/5 until end of turn.",
+  "manaCost": "{G}{U}"
+ },
+ {
+  "name": "Entrancing Melody",
+  "typeLine": "Sorcery",
+  "oracleText": "Gain control of target creature with mana value X.",
+  "manaCost": "{X}{U}{U}"
+ }
+]

@@ -1,5 +1,5 @@
 import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
-import { addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural } from "../reducer.js";
+import { addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
 import { isSuspended, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
@@ -229,6 +229,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: spells[0]!, playerId: caster.id, declined: "stay", ...(spells.length > 1 ? { queue: spells.slice(1) } : {}) };
         log(g, null, `${caster.name} peut lancer ${plural(spells.length, "sort")} parmi les cartes exilées sans payer leur coût de mana (${sourceName}).`);
       }
+      break;
+    }
+    case "becomePrepared": {
+      if (self) prepare(g, self);
       break;
     }
     case "castCopyEventCard": {

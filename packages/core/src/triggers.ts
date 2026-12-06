@@ -17,7 +17,7 @@ import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde,
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
 import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
-import { characteristics, layeredAbilityLines } from "./layers.js";
+import { basePT, characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { TurnStep } from "./turn.js";
 import { matchesPermanent } from "./effects-match.js";
@@ -345,6 +345,8 @@ type TriggerConditionBase =
       goaded?: boolean;
       /** Nelly Borca : avec `batched`, une capacité par contrôleur des créatures ; « the controller of those creatures » = le joueur de l'événement. */
       perController?: boolean;
+      /** Primo, the Unbounded : « creatures you control with base power 0 » (force de base, 208.4). */
+      basePower?: number;
     }
   /**
    * « Whenever one or more cards leave your graveyard » (Desecrated Tomb, Quintorius) : `batched`, une seule fois pour les cartes
@@ -1029,8 +1031,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^one or more creatures an opponent controls deal combat damage to one or more of your opponents$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "opponent", player: "opponent", batched: true, perController: true };
   }
-  if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
-    return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
+  if ((m = /^one or more creatures you control(?: with base power (\d+))? deal combat damage to a player$/i.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, ...(m[1] ? { basePower: parseInt(m[1], 10) } : {}) };
   }
   // The Beast, Deathless Prince : « a creature deals combat damage to its owner ».
   if (/^a creature deals combat damage to its owner$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "any", toOwner: true };
@@ -2065,7 +2067,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       const selfCounters = /^if ~ has (\w+) or more (\+1\/\+1|-1\/-1|\w+) counters on it, (.+)$/i.exec(body);
       if (selfCounters && NUMBER_WORDS_AND_DIGITS(selfCounters[1]!) !== undefined) {
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
-        body = selfCounters[3]!;
+        // Ingenious Prodigy : « if ~ has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it » : « it » est ~.
+        body = selfCounters[3]!.replace(/\b(counters? from) it\b/i, "$1 ~");
       }
       // Gatewatch Beacon : « if this artifact has loyalty counters on it, … » (au moins un).
       const anyCounters = /^if ~ has (\+1\/\+1|-1\/-1|[a-z]+) counters on it, (.+)$/i.exec(body);
@@ -2646,6 +2649,10 @@ export function conditionMatches(
         if (!dealer || !hasKeyword(g, dealer, c.keyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
       }
       if (c.commander && !g.cards[event.cardId]?.isCommander) return false;
+      if (c.basePower !== undefined) {
+        const dealer = g.cards[event.cardId];
+        if (!dealer || basePT(g, dealer).power !== c.basePower) return false;
+      }
       if (c.toOwner && g.cards[event.cardId]?.ownerId !== event.playerId) return false;
       if (c.goaded) {
         const dealer = g.cards[event.cardId];

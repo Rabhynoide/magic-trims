@@ -861,6 +861,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const last = result.effects.at(-1);
       const plural = /^(?:they|those creatures)$/i.test(m[1]!);
       const kws = keywordList(m[2]!);
+      // Run the Play : « Put a +1/+1 counter on each of up to X target creatures. Those creatures gain flying until end of turn. » (les mêmes cibles).
+      if (last?.type === "counterTarget" && last.each && plural && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k])) {
+        result.effects.push({ type: "pumpTarget", target: last.target, power: 0, toughness: 0, keywords: kws, each: true });
+        continue;
+      }
       if (last && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k]) && ((plural && last.type === "grantAll" && !last.untilNextTurn) || (!plural && (last.type === "pumpTarget" || last.type === "pumpSelf") && !("untilNextTurn" in last && last.untilNextTurn) && !("each" in last && last.each)))) {
         last.keywords = [...(last.keywords ?? []), ...kws];
         continue;
@@ -1047,6 +1052,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         s = `${m[1]!} gets +0/+0 and can't be blocked this turn`;
       }
     }
+    // Yavimaya Bloomsage : « Then if that creature has power 7 or greater, ~ becomes prepared. » (la créature visée juste avant).
+    if ((m = /^then if that creature has power (\d+) or greater, (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.permanent) {
+      pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, minPower: parseInt(m[1]!, 10) } };
+      s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    }
+    // 722.3a : « ~ becomes prepared ».
+    if (/^(?:~|it) becomes prepared$/i.test(s)) {
+      result.effects.push({ type: "becomePrepared" });
+      continue;
+    }
     // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
     if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
       pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() } };
@@ -1056,6 +1071,21 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^if X is (\d+) or more, (?!destroy |those |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
       pendingXAtLeast = { from: result.effects.length, n: parseInt(m[1]!, 10) };
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    }
+    // 701.10e. Tanazir Quandrix : « double the number of +1/+1 counters on target creature you control » ; Kinetic Ooze : « … on any number of
+    // other target creatures » ; Primordial Hydra : « … on ~ » ; Fractal Harness : « … on it » (la créature qui attaque).
+    if ((m = /^double the number of (each kind of counter|\+1\/\+1 counters|-1\/-1 counters|[a-z]+ counters) on (?:(any number of )?(other |another )?target (.+?)|~|it|that creature)$/i.exec(s))) {
+      const kind = /^each kind/i.test(m[1]!) ? undefined : counterKind(m[1]!.replace(/ counters$/i, ""));
+      const filter = m[4] ? parsePermanentFilter(m[4]) : null;
+      if (m[4] && !filter) {
+        result.unknown.push(sentence);
+        continue;
+      }
+      if (filter) {
+        const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { anyNumber: true, distinct: true } : {}), ...(m[3] ? { another: true } : {}) });
+        result.effects.push({ type: "doubleCounters", target: t, ...(m[2] ? {} : { single: true }), ...(kind ? { kind } : {}) });
+      } else result.effects.push({ type: "doubleCounters", on: /~/.test(s) ? "self" : "event", ...(kind ? { kind } : {}) });
+      continue;
     }
     // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
     if ((m = /^(?:then )?if (?:there are no (\w+) counters on ~|~ has no (\w+) counters on it), (.+)$/i.exec(s))) {
@@ -1140,8 +1170,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const filter = parsePermanentFilter(`${m[2]!} you control`);
       const n = amount(m[1]!);
       if (filter && typeof n === "number" && Number.isInteger(n)) {
-        pendingIf = { from: result.effects.length, cond: { filter, atLeast: n } };
+        const cond = { filter, atLeast: n };
+        pendingIf = { from: result.effects.length, cond };
         s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+        // Zimone, Quandrix Prodigy : « Draw a card. If you control eight or more lands, draw two cards instead. » : la phrase d'avant n'a lieu que sinon (608.2e).
+        if (/ instead$/i.test(s) && previousStart < sentenceStart) {
+          s = s.replace(/ instead$/i, "");
+          for (const e of result.effects.slice(previousStart, sentenceStart)) if (!e.ifControls) e.ifControls = { ...cond, not: true };
+        }
       }
     }
 
@@ -1310,7 +1346,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // Springbloom Druid : « You may sacrifice a land. If you do, search … » (le « may » est porté par la capacité).
-    if ((m = /^if you do, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "sacrifice") {
+    // Ingenious Prodigy : « you may remove a +1/+1 counter from it. If you do, draw a card. » (la condition « if ~ has one or more +1/+1 counters »
+    // du déclencheur, revérifiée à la résolution, garantit le retrait).
+    const prevEffect = result.effects.at(-1);
+    if ((m = /^if you do, (.+)$/i.exec(s)) && (prevEffect?.type === "sacrifice" || (prevEffect?.type === "counterSelf" && prevEffect.count < 0))) {
       s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
     // Artist's Talent : « You may discard a card. If you do, draw a card. » (la pioche n'a lieu que si une carte a été défaussée).
@@ -2728,6 +2767,48 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Commander's Insight : « Target player draws X cards plus an additional card for each time they've cast a commander from the command zone this game. »
+    if (/^target player draws X cards plus an additional card for each time they've cast a commander from the command zone this game$/i.test(s)) {
+      const t = target({ label: "joueur", player: true });
+      result.effects.push({ type: "draw", who: { target: t }, count: { q: { commanderCasts: t, plusX: true } } });
+      continue;
+    }
+    // Lifeblood Hydra : « you gain life and draw cards equal to its power » (une même quantité pour les deux).
+    if ((m = /^you gain life and draw cards equal to (.+)$/i.exec(s))) {
+      const q = quantityOf(m[1]!, result.targets.length - 1);
+      if (q) {
+        result.effects.push({ type: "life", who: "you", amount: q }, { type: "draw", who: "you", count: q });
+        continue;
+      }
+    }
+    // Hydroid Krasis : « you gain half X life and draw half X cards. Round down each time. » (107.1a).
+    if (/^you gain half X life and draw half X cards$/i.test(s) && /^round down each time\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      const half = { q: { xPaid: true as const }, half: "down" as const };
+      result.effects.push({ type: "life", who: "you", amount: half }, { type: "draw", who: "you", count: half });
+      followUps.push(/^round down each time$/i);
+      continue;
+    }
+    // The Goose Mother : « create half X Food tokens, rounded up ».
+    if ((m = /^create half X (Food|Treasure|Clue|Blood|Map) tokens, rounded (up|down)$/i.exec(s))) {
+      result.effects.push({ type: "namedToken", name: m[1]!, count: { q: { xPaid: true }, half: m[2]!.toLowerCase() as "up" | "down" }, tapped: false });
+      continue;
+    }
+    // Quandrix Charm : « Target creature has base power and toughness 5/5 until end of turn. » ; Biomass Mutation : « Creatures you control have
+    // base power and toughness X/X until end of turn. » (613.4b, couche 7b).
+    if ((m = /^(target (.+?) has|(.+?) have) base power and toughness (\d+|X)\/(\d+|X) until end of turn$/i.exec(s))) {
+      const filter = parsePermanentFilter((m[2] ?? m[3])!);
+      if (filter && filter.types.includes("creature")) {
+        const pt = (v: string) => (v === "X" ? ("X" as const) : parseInt(v, 10));
+        if (m[2]) result.effects.push({ type: "setBasePT", target: target({ label: permanentLabel(filter), permanent: filter }), power: pt(m[4]!), toughness: pt(m[5]!) });
+        else result.effects.push({ type: "setBasePT", filter, power: pt(m[4]!), toughness: pt(m[5]!) });
+        continue;
+      }
+    }
+    // Tanazir Quandrix : « you may have the base power and toughness of other creatures you control become equal to ~'s power and toughness until end of turn ».
+    if ((m = /^(?:you may )?have the base power and toughness of (other )?(.+?) become equal to ~'s power and toughness until end of turn$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+      result.effects.push({ type: "setBasePT", filter: parsePermanentFilter(m[2]!)!, fromSource: true, ...(m[1] ? { exceptSelf: true } : {}) });
+      continue;
+    }
     // Allosaurus Shepherd : « Until end of turn, each Elf creature you control has base power and toughness 5/5 and becomes a Dinosaur in addition to its other creature types. »
     if ((m = /^until end of turn, each (.+?) has base power and toughness (\d+)\/(\d+) and becomes an? ([A-Z][a-z]+) in addition to its other creature types$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
@@ -3889,6 +3970,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "damage", target: target(damageTarget(m[3]!)!), amount: { perPermanent: parsePermanentFilter(m[2]!)!, times: /twice/i.test(m[1]!) ? 2 : 3 } });
     } else if ((m = /^(?:~|it) deals damage equal to the number of (.+?) to (target .+)$/i.exec(s)) && damageTarget(m[2]!) && parsePermanentFilter(m[1]!)) {
       result.effects.push({ type: "damage", target: target(damageTarget(m[2]!)!), amount: { perPermanent: parsePermanentFilter(m[1]!)! } });
+    } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on each of up to X target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[3]!) && typeof amount(m[1]!) === "number") {
+      // Silkguard, Run the Play : « put a +1/+1 counter on each of up to X target creatures (you control) » : au plus X cibles (choisies au lancement).
+      const filter = parsePermanentFilter(m[3]!)!;
+      result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true }), kind: m[2]!, count: amount(m[1]!) as number, each: true });
     } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on each of up to ${NUM} target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!) && typeof amount(m[3]!) === "number") {
       // Katsumasa : « put a +1/+1 counter on each of up to three target noncreature artifacts » : autant de cibles facultatives.
       const filter = parsePermanentFilter(m[4]!)!;

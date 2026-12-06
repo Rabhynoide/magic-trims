@@ -56,6 +56,8 @@ export interface TargetSpec {
   anyNumber?: boolean;
   /** Avec `anyNumber` : au plus ce nombre de cibles (« up to four target cards »). */
   max?: number;
+  /** Avec `anyNumber` : au plus X cibles, X choisi au lancement (Silkguard : « each of up to X target creatures you control »). */
+  maxX?: boolean;
   /** Decompose : « from a single graveyard » : toutes les cartes visées sont dans le même cimetière. */
   singleGraveyard?: boolean;
   /** Dwell on the Past : « target player shuffles up to four target cards from their graveyard » : les cartes sont dans le cimetière du joueur visé par cette cible (indice). */
@@ -196,6 +198,8 @@ export interface PermanentFilter {
   /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
   minManaValue?: number;
   maxManaValue?: number;
+  /** Kinetic Ooze : « with mana value X or less » (`max`) ; Entrancing Melody : « with mana value X » (`eq`) : le X du sort ou de la capacité (vérifié pour une cible). */
+  manaValueX?: "max" | "eq";
   /** « creature with power 4 or greater » (Ornery Dilophosaur). */
   minPower?: number;
   maxPower?: number;
@@ -306,7 +310,7 @@ export type Amount =
   | { perPlayer: PlayerCount; times?: number; negative?: boolean }
   /** « equal to its power », « equal to the greatest toughness among creatures you control »… */
   /** `plus` : Eldritch Evolution, « 2 plus the sacrificed creature's mana value ». */
-  | { q: Quantity; times?: number; negative?: boolean; plus?: number };
+  | { q: Quantity; times?: number; negative?: boolean; plus?: number; /** Hydroid Krasis : « half X, round down » (`down`) ; The Goose Mother : « half X …, rounded up » (`up`) (107.1a). */ half?: "down" | "up" };
 
 /**
  * Une quantité lue sur le jeu à la résolution : la force ou l'endurance d'une
@@ -324,6 +328,8 @@ export type Quantity =
   | { party: true }
   /** The Master of Keys : « mill twice X cards » (le X payé, multiplié par `times`). */
   | { xPaid: true }
+  /** Commander's Insight : « X cards plus an additional card for each time they've cast a commander from the command zone this game » (joueur visé `of`, X en plus si `plusX`). */
+  | { commanderCasts: number | "you"; plusX?: boolean }
   /** Localized Destruction, Aether Refinery : « the amount of {E} paid this way » (effet `payEnergy` précédent). */
   | { energyPaid: true }
   /** Coalition Relic : « for each charge counter removed this way » (retirés par l'effet, pas par un coût). */
@@ -457,7 +463,7 @@ export type Effect = EffectBase & {
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
   ifOpponentCast?: { colors: string[] };
   /** Return Upon the Tide : « If it's an Elf, … » : la cible (par son numéro) a ce sous-type. */
-  ifTargetIs?: { target: number; subtype: string };
+  ifTargetIs?: { target: number; subtype?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number };
   /** Cours (Court of Grace) : « If you're the monarch, … » (724), « if you have the initiative » (725), « if you've completed a dungeon » (309.7) ; `not` : « If you're not the monarch, … » et la phrase remplacée par un « … instead ». */
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
 };
@@ -738,6 +744,8 @@ type EffectBase =
   /** Forgotten Ancient : « move any number of +1/+1 counters from ~ onto other creatures » : le contrôleur attribue chaque marqueur, un par un (`distributeKey`), ou s'arrête. */
   | { type: "moveCountersFromSelf"; kind: string }
   /** Hydra's Growth : « put a +1/+1 counter on enchanted creature », « double the number of +1/+1 counters on enchanted creature » (le permanent auquel la source est attachée). */
+  /** 722.3a : « ~ becomes prepared » (Striding Shotcaller, Yavimaya Bloomsage) : désignation « préparé », copie du sort préparé en exil (722.3c). */
+  | { type: "becomePrepared" }
   | { type: "counterAttached"; kind: string; count: number; double?: boolean }
   | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean; /** Coalition Relic : « remove all charge counters from ~ » (le nombre retiré est noté). */ all?: boolean }
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
@@ -955,7 +963,7 @@ type EffectBase =
   | { type: "drawIfGreatestPower" }
   /** « Put a +1/+1 counter on target Elemental you control. » */
   /** `x` : « Put X +1/+1 counters on target creature, where X is … » (Flame On!) : lu à la résolution. */
-  | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount }
+  | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount; /** Silkguard : « on each of up to X target creatures » : chaque cible à partir de `target`. */ each?: boolean }
   /** Nova Flame : « It deals damage equal to its power to each other creature » (la créature ciblée `source` inflige, après les marqueurs). */
   | { type: "biteAll"; source: number }
   /** « Put a +1/+1 counter on each Plant creature you control. » */
@@ -970,7 +978,16 @@ type EffectBase =
   /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */
   | { type: "distributeCounters"; filter: PermanentFilter; kind: string }
   /** The Thing : « double the number of each kind of counter on any number of target permanents you control » (cibles choisies à la résolution, comme Numa). */
-  | { type: "doubleCounters"; target: number }
+  | {
+      type: "doubleCounters";
+      /** Première cible (toutes les suivantes avec `anyNumber`, sinon celle-ci seulement : `single`). Absente : `on`. */
+      target?: number;
+      single?: boolean;
+      /** Tanazir Quandrix, Primordial Hydra : « double the number of +1/+1 counters » (une seule sorte ; absente : chaque sorte). */
+      kind?: string;
+      /** Primordial Hydra : « on ~ » (`self`) ; Fractal Harness : « on it » (la créature de l'événement, `event`). */
+      on?: "self" | "event";
+    }
   /** Capacité réflexe (603.12) : « When you do, … » met une nouvelle capacité sur la pile ; ses cibles sont choisies à ce moment-là. */
   | { type: "reflexive"; effects: SpellEffects; afterCost?: boolean; /** Narset of the Ancient Way : « When you discard a nonland card this way, … » : seulement si une carte défaussée par l'effet précédent n'a aucun de ces types ; elle devient la carte de l'événement (« that card »). */ ifDiscarded?: { notTypes: string[] } }
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
@@ -1112,6 +1129,12 @@ type EffectBase =
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
+  /**
+   * 613.4b, couche 7b, jusqu'à la fin du tour. Quandrix Charm : « Target creature has base power and toughness 5/5 » ; Biomass Mutation :
+   * « Creatures you control have base power and toughness X/X » ; Tanazir Quandrix : « … become equal to ~'s power and toughness »
+   * (`fromSource`, valeurs lues à la résolution, 608.2h ; `exceptSelf` : « other creatures »).
+   */
+  | { type: "setBasePT"; target?: number; filter?: PermanentFilter; exceptSelf?: boolean; power?: Amount; toughness?: Amount; fromSource?: boolean }
   | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[]; /** Razorfield Ripper : « it gets +X/+X until end of turn, where X is … ». */ x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Frontier Warmonger : « those creatures gain menace until end of turn » : les créatures de l'événement regroupé (`ability.batch`). */
   | { type: "pumpBatch"; power: number; toughness: number; keywords: string[] }

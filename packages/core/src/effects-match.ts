@@ -290,6 +290,11 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
       if (!perm || perm.zone !== "battlefield" || creatureStats(g, card).power > creatureStats(g, perm).power) return false;
     }
+    if (spec.permanent.manaValueX) {
+      const x = (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0;
+      const mv = card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0);
+      if (spec.permanent.manaValueX === "max" ? mv > x : mv !== x) return false;
+    }
     if (spec.permanent.lesserPowerThanSource) {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
@@ -492,7 +497,7 @@ export function resolveAmount(
   if (typeof a === "object") {
     const v =
       "q" in a
-        ? (context.quantity?.(a.q) ?? 0) * (a.times ?? 1) + (a.plus ?? 0)
+        ? halve((context.quantity?.(a.q) ?? 0) * (a.times ?? 1) + (a.plus ?? 0), a.half)
         : "perPlayer" in a
           ? (context.perPlayer?.(a.perPlayer) ?? 0) * (a.times ?? 1)
           : (context.count?.(a.perPermanent, !!a.all) ?? 0) * (a.times ?? 1);
@@ -514,3 +519,8 @@ export function resolveAmount(
 }
 
 installFilterHooks({ parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept });
+
+/** 107.1a : la moitié d'un nombre, arrondie comme le texte le dit (sans arrondi demandé : le nombre lui-même). */
+function halve(n: number, half: "down" | "up" | undefined): number {
+  return half === "down" ? Math.floor(n / 2) : half === "up" ? Math.ceil(n / 2) : n;
+}

@@ -234,6 +234,12 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     }
   }
   // « artifact you control with mana value 4 or greater ».
+  // Kinetic Ooze : « with mana value X or less » ; Entrancing Melody : « with mana value X » (le X du sort ou de la capacité, 107.3m).
+  const mvx = / with mana value x( or less)?$/.exec(t);
+  if (mvx) {
+    filter.manaValueX = mvx[1] ? "max" : "eq";
+    t = t.slice(0, mvx.index);
+  }
   const mv = / with mana value (\d+) or (greater|less)$/.exec(t);
   if (mv) {
     if (mv[2] === "greater") filter.minManaValue = parseInt(mv[1]!, 10);
@@ -389,6 +395,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   const t = text.trim();
   // Forge of Heroes : « commander that entered this turn ».
   if (/^commander that entered (?:the battlefield )?this turn$/i.test(t)) return { types: [], notTypes: [], commander: true, enteredThisTurn: true };
+  // Oran-Rief, the Vastwood : « green creature that entered this turn ».
+  const entered = /^(.+?) that entered (?:the battlefield )?this turn$/i.exec(t);
+  if (entered) {
+    const inner = parsePermanentFilter(entered[1]!);
+    return inner && !inner.enteredThisTurn ? { ...inner, enteredThisTurn: true } : null;
+  }
   // Fatal Blow : « creature (an opponent controls) that was dealt damage this turn ».
   const dmg = /^(.+?) that was dealt damage this turn$/i.exec(t);
   if (dmg) {
@@ -514,6 +526,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];
   if (f.damagedThisTurn) label += " blessé(e) ce tour";
   if (f.commander) label = `commandant${f.enteredThisTurn ? " arrivé ce tour" : ""}`;
+  else if (f.enteredThisTurn) label += " arrivé(e) ce tour";
   if (f.status) label += { goaded: " provoqué(e)", suspected: " suspecté(e)", goadedOrSuspected: " provoqué(e) ou suspecté(e)" }[f.status];
   if (f.enchanted === false) label += " non enchanté(e)";
   if (f.attackingYou) label += f.attackingYou === "opponent" ? " qui attaque un adversaire" : " qui t'attaque";
@@ -526,6 +539,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
   if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
+  if (f.manaValueX) label += f.manaValueX === "max" ? " de valeur de mana X ou moins" : " de valeur de mana X";
   // Pendelhaven : « 1/1 creature ».
   if (f.minPower !== undefined && f.minPower === f.maxPower && f.minToughness !== undefined && f.minToughness === f.maxToughness) return `${label} ${f.minPower}/${f.minToughness}`;
   if (f.minPower !== undefined) label += ` de force ${f.minPower} ou plus`;

@@ -581,7 +581,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const owner = effect.type === "counterAll" && effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
       const list =
         effect.type === "counterTarget"
-          ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield")
+          ? (effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield")
           : effect.player !== undefined
             ? owner
               ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)

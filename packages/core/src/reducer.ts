@@ -1001,6 +1001,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         const owners = chosen.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId);
         if (new Set(owners).size !== owners.length) throw new ActionError("Une seule cible par joueur.");
       }
+      // Silkguard : « each of up to X target … » : au plus X cibles pour cette spécification ; Entrancing Melody : « with mana value X » (vérifié avec ce X).
+      const xSpec = effects.targets.findIndex((s) => s.maxX);
+      if (xSpec >= 0 && chosen.length - xSpec > xValue) throw new ActionError(`Au plus ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
+      if (x !== undefined) card.xValue = xValue;
       chosen.forEach((tgt, i) => {
         const spec = specAt(effects.targets, i)!;
         if (!isLegalTarget(g, spec, tgt, actor.id, card.instanceId)) {
@@ -1431,6 +1435,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     else delete cast.spellGrants;
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine, spell: record });
     cast.faceIndex = faceIndex;
+    // 722.3c, 601.2i : le permanent préparé perd sa désignation quand la copie de son sort est lancée.
+    if (cast.prepareCopyOf) {
+      const from = g.cards[cast.prepareCopyOf];
+      if (from?.prepared === cast.instanceId) delete from.prepared;
+      delete cast.prepareCopyOf;
+    }
     if (alternative) cast.alternative = true;
     if (castAlt) cast.castAlt = castAlt;
     // Prototype (702.160b) : sur la pile et sur le champ de bataille, coût de mana, couleur, force et endurance du prototype.
@@ -2576,7 +2586,7 @@ export function moveCardTo(
             continue;
           }
         }
-        let n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count;
+        let n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) * (each ?? 1) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count;
         // Volvers : « … and with flying / "Pay 3 life: Regenerate this creature." » : il arrive avec ces capacités (614.1c), tant qu'il reste là.
         if (keywords?.length) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "keywords", keywords } });
         for (const text of abilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text } });
@@ -2604,6 +2614,8 @@ export function moveCardTo(
     }
     delete card.monarchOnDeath;
     delete card.suspected;
+    // 722.3c : la copie du sort préparé cesse d'exister quand le permanent quitte le champ de bataille.
+    if (card.prepared) unprepare(g, card);
     delete card.exileIfLeavesBattlefield;
     delete card.exileIfDiesTurn;
     // Mysterious Limousine : les cartes exilées « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
@@ -3510,9 +3522,13 @@ function flushTriggers(g: GameState): boolean {
         }
         if (trigger.condition.on === "combatDamage" && trigger.condition.batched && event.type === "combatDamage") {
           const perController = trigger.condition.perController;
-          const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && (!perController || ("controllerId" in p.event && p.event.controllerId === event.controllerId)));
+          // « to a player » : une capacité par joueur blessé ; « the damage dealt » : le total des blessures de ce lot (Primo, the Unbounded).
+          const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && p.event.type === "combatDamage" && (perController ? p.event.controllerId === event.controllerId : p.event.playerId === event.playerId));
           if (already.length > 0) {
-            for (const p of already) if (!p.batch!.includes(event.cardId)) p.batch!.push(event.cardId);
+            for (const p of already) {
+              if (!p.batch!.includes(event.cardId)) p.batch!.push(event.cardId);
+              if (p.event.type === "combatDamage") p.event = { ...p.event, amount: p.event.amount + event.amount };
+            }
             return;
           }
           const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
@@ -3635,6 +3651,8 @@ function flushTriggers(g: GameState): boolean {
       if (attacked) instance.ability.eventPlayerId = attacked;
       // 107.3m : la capacité d'arrivée du permanent lui-même reprend le X du sort (Verdeloth : « Kicker {X} … create X tokens »).
       if (ev.type === "enters" && ev.x !== undefined && ev.cardId === p.source.instanceId && instance.xValue === undefined) instance.xValue = ev.x;
+      // Hydroid Krasis : « When you cast this spell, … half X … » : le X du sort lancé.
+      if (ev.type === "cast" && ev.cardId === p.source.instanceId && instance.xValue === undefined && g.cards[ev.cardId]?.xValue !== undefined) instance.xValue = g.cards[ev.cardId]!.xValue;
     } else if (ev.type === "attackDeclared") {
       // Exalted : « that creature » est l'unique attaquant.
       const only = Object.keys(ev.attackers);
@@ -4477,7 +4495,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     if (effect.ifTargetIs) {
       const back = card(effect.ifTargetIs.target);
-      if (!back || !hasCreatureType(g, back, effect.ifTargetIs.subtype)) continue;
+      if (!back || (effect.ifTargetIs.subtype && !hasCreatureType(g, back, effect.ifTargetIs.subtype))) continue;
+      if (effect.ifTargetIs.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < effect.ifTargetIs.minPower)) continue;
     }
     if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) continue;
     if (effect.ifGraveyard) {
@@ -9406,6 +9425,8 @@ function counterCount(g: GameState, card: CardInstance, kind: string, n: number)
     const source = g.cards[id]!;
     staticsOf(g, source).forEach((s, i) => {
       if (s.kind !== "counterModify" || (s.counter && s.counter !== kind) || (s.creature && !isCreature(g, card))) return;
+      if (s.other && id === card.instanceId) return;
+      if (s.anyTypes && !s.anyTypes.some((t) => (t === "creature" ? isCreature(g, card) : currentTypeLine(g, card).toLowerCase().includes(t)))) return;
       effects.push({
         id: `counterModify:${id}:${i}`,
         label: `${cardName(g, source)} : ${s.plusOne ? "un marqueur de plus" : "deux fois plus de marqueurs"}`,
@@ -10652,4 +10673,37 @@ function noteDeath(g: GameState, controllerId: PlayerId, subtypes: string[], pow
   g.creatureDiedTurn = g.turn.number;
   const list = g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : [];
   g.deathsThisTurn = { turn: g.turn.number, list: [...list, { controllerId, subtypes, power }] };
+}
+
+/** 722.2 : la face « sort préparé » d'une carte de préparation (un permanent avec un éphémère ou un rituel incrusté, ni aventure ni présage). */
+export function prepareSpellFace(data: CardData | undefined): number | null {
+  const faces = data?.faces;
+  if (!faces || faces.length !== 2) return null;
+  if (/\b(?:Instant|Sorcery)\b/.test(faces[0]!.typeLine) || !/^(?:Instant|Sorcery)$/.test(faces[1]!.typeLine.trim())) return null;
+  return 1;
+}
+
+/** 722.3a, 722.3c : le permanent devient préparé et son contrôleur crée en exil une copie du sort préparé, qu'il peut lancer. */
+export function prepare(g: GameState, card: CardInstance): boolean {
+  const face = prepareSpellFace(g.cardData[card.cardId]);
+  if (face === null || card.prepared || card.zone !== "battlefield") return false;
+  const copy = newInstance(g, card.cardId, card.controllerId, "exile");
+  copy.faceIndex = face;
+  copy.isToken = true;
+  copy.spellCopy = true;
+  copy.prepareCopyOf = card.instanceId;
+  copy.castPermission = { free: false, turn: g.turn.number, lasting: true, whileOnBattlefield: card.instanceId, castFace: face, reason: `${cardName(g, card)} préparé`, caster: card.controllerId };
+  g.players[card.controllerId]!.zones.exile.push(copy.instanceId);
+  card.prepared = copy.instanceId;
+  log(g, null, `${cardName(g, card)} devient préparé : ${g.cardData[card.cardId]!.faces![face]!.name} peut être lancé.`);
+  return true;
+}
+
+/** 722.3b : le permanent perd la désignation « préparé » ; la copie restée en exil cesse d'exister. */
+export function unprepare(g: GameState, card: CardInstance): void {
+  const copy = card.prepared ? g.cards[card.prepared] : undefined;
+  delete card.prepared;
+  if (!copy || copy.zone !== "exile") return;
+  removeFromZone(g, copy);
+  delete g.cards[copy.instanceId];
 }

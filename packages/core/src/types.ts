@@ -202,7 +202,9 @@ export type EffectMod =
   /** Couche 3 : échange les zones de texte de ces deux objets (Exchange of Words, 612.5). */
   | { kind: "exchangeText"; pair: [CardInstanceId, CardInstanceId] }
   /** Couche 3 : remplace toutes les occurrences d'un type de créature par un autre (New Blood, 612.2). */
-  | { kind: "replaceCreatureType"; from: string; to: string };
+  | { kind: "replaceCreatureType"; from: string; to: string }
+  /** Couche 7b : force et endurance de base (Quandrix Charm : « has base power and toughness 5/5 until end of turn », 613.4b). */
+  | { kind: "basePT"; power: number; toughness: number };
 
 /**
  * Un effet continu qui vient d'un sort ou d'une capacité résolus : l'ensemble des objets touchés est fixé à la
@@ -498,6 +500,10 @@ export interface CardInstance {
   /** Fight for the Throne : si cette créature meurt ce tour (numéro `turn`), ce joueur devient le monarque. */
   monarchOnDeath?: { playerId: PlayerId; turn: number; ifCommander: boolean };
   /** Suspecté (701.60) : a la menace et ne peut pas bloquer, jusqu'à ce qu'il quitte le champ de bataille ou cesse d'être suspecté. */
+  /** 722.3a, 722.3c : préparé ; la copie du sort préparé, en exil, que le contrôleur peut lancer. */
+  prepared?: CardInstanceId;
+  /** La copie en exil d'un sort préparé (722.3c) : le permanent préparé dont elle vient. */
+  prepareCopyOf?: CardInstanceId;
   suspected?: boolean;
   /** Monstruosité : la créature est devenue monstrueuse (une seule fois). */
   monstrous?: boolean;

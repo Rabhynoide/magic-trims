@@ -397,7 +397,7 @@ export type StaticAbility =
    * Hardened Scales (« that many plus one »), Corpsejack Menace, Doubling Season (« twice that many ») : les marqueurs mis
    * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
    */
-  | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean }
+  | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean; /** Ozolith : « an artifact or creature you control » : l'un de ces types. */ anyTypes?: string[]; /** Benevolent Hydra : « another creature you control » : pas la source. */ other?: boolean }
   /** Aether Refinery (« twice that many {E} »), Izzet Generatorium (« that many plus one {E} ») : l'énergie que reçoit le contrôleur (614.1a). */
   | { kind: "energyModify"; plusOne: boolean }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
@@ -1328,6 +1328,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const n = { an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
     if (filter) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[3]!), count: n };
   }
+  // Primo, the Unbounded : « ~ enters with twice X +1/+1 counters on it. »
+  if ((m = /^~ enters with twice x (\+1\/\+1) counters on it$/i.exec(l))) return { kind: "entersWithCounters", counter: counterKey(m[1]!), count: "X", each: 2 };
   if ((m = /^~ enters( tapped)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+\d+\/\+\d+|-\d+\/-\d+|first strike|double strike|[a-z]+) counters? on it$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[2]!.toLowerCase();
@@ -1540,8 +1542,15 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     if (dr && dwhen !== null) return { kind: "drawReplace", rep: dr.rep, ...(dwhen ? { when: dwhen } : {}) };
   }
   if (/^if (?:an effect would create one or more tokens under your control, it creates|one or more tokens would be created under your control,) twice that many of those tokens(?: are created)? instead$/i.test(l)) return { kind: "tokenDouble" };
-  if ((m = /^if one or more \+1\/\+1 counters would be put on (a creature|a permanent) you control, (that many plus one|twice that many) \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead$/i.exec(l)))
-    return { kind: "counterModify", counter: "+1/+1", creature: m[1] === "a creature", plusOne: m[2] === "that many plus one" };
+  if ((m = /^if one or more \+1\/\+1 counters would be put on (a creature|a permanent|another creature|an artifact or creature) you control, (that many plus one|twice that many) \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead$/i.exec(l)))
+    return {
+      kind: "counterModify",
+      counter: "+1/+1",
+      creature: /creature$/i.test(m[1]!) && !/artifact/i.test(m[1]!),
+      plusOne: m[2] === "that many plus one",
+      ...(/artifact/i.test(m[1]!) ? { anyTypes: ["artifact", "creature"] } : {}),
+      ...(/^another/i.test(m[1]!) ? { other: true } : {}),
+    };
   if (/^if an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead$/i.test(l)) return { kind: "counterModify", creature: false, plusOne: false };
   if ((m = /^if you would get one or more \{E\}\s*, you get (twice that many|that many plus one) \{E\} instead$/i.exec(l))) return { kind: "energyModify", plusOne: /plus one/i.test(m[1]!) };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
