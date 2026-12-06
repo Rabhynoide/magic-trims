@@ -565,11 +565,14 @@ describe("Modes", () => {
     g = act(g, "p1", { type: "nextStep", to: "main1" });
     const ability = g.stack.map((id) => g.cards[id]!).find((c) => c.ability);
     expect(ability).toBeDefined();
-    g = resolveAll(g);
-    expect(g.cards[ability!.instanceId]!.modes).toEqual({});
+    // 700.2b : les modes se choisissent en mettant la capacité sur la pile, avant toute priorité.
+    expect(g.cards[ability!.instanceId]!.modes).toEqual({ atStack: true });
+    expect(refuse(g, "p1", { type: "passPriority" })).toMatch(/choisir les modes/);
     expect(refuse(g, "p1", { type: "chooseModes", cardId: ability!.instanceId, modes: [] })).toMatch(/Choisis entre 1 et 3/);
     const hand = g.players.p1!.zones.hand.length;
     g = act(g, "p1", { type: "chooseModes", cardId: ability!.instanceId, modes: [0, 1] });
+    // Les modes choisis, la capacité attend sur la pile que les joueurs passent.
+    expect(g.cards[ability!.instanceId]!.zone).toBe("stack");
     g = resolveAll(g);
     const treasure = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).find((c) => g.cardData[c.cardId]!.name === "Treasure");
     expect(treasure).toBeDefined();

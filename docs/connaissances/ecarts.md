@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **65 écarts ouverts** (36 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **64 écarts ouverts** (37 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -9,7 +9,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | # | Famille | Écarts | Gravité | Coût | Priorité |
 |---|---|---|---|---|---|
 | 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
-| 2 | Choix et cibles faits au mauvais moment | 9 | G/d | M | 2 |
+| 2 | Choix et cibles faits au mauvais moment | 8 | G/d | M | 2 |
 | 3 | Mots-clés et coûts alternatifs partiels | 16 | d (G pour kicker, morph) | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 6 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
@@ -32,7 +32,6 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).
 - 701.44 Explorer : révélation au moment des choix de la résolution, avant les effets écrits plus tôt (PR 263). 701.62 manifester la terreur : idem.
 - Payer de l'énergie « you may pay … {E} » : choix au début de la résolution (PR 372).
-- Voltstorm Angel : modes de la capacité réflexe choisis à sa résolution, attendu à la mise sur la pile (603.12) (PR 372).
 - 608.2g Rishkar's Expertise : cibles des capacités déclenchées choisies avant le lancer (PR 355).
 - 603.12 « When you do » : reste Lockjaw (approché par « If you do »), coûts « pay {E} », exert, « tap two creatures », « sacrifice a token », lignes de loyauté / activées (Grist, Ace) (PR 260).
 - 115.1 « any number of target » (The Thing) : choix à la résolution pour les capacités activées ; interface plafonnée au nombre d'objets de la table (PR 221, 222). « one or two targets » lu « jusqu'à deux » (PR 368). 115.3 cibles distinctes : seulement « jusqu'à N » lus.

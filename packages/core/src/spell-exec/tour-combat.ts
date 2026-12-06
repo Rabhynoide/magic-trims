@@ -2,7 +2,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
-import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, removeAttacker, assignAbilityTargets, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -210,6 +210,13 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         ...(ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
         ...(ability?.sacrificedStats ? { sacrificedStats: ability.sacrificedStats } : {}),
       };
+      // 700.2b / 603.12 : capacité réflexe modale (Voltstorm Angel) : ses modes, puis ses cibles, sont choisis en la mettant sur la pile.
+      if (modalAtStack(g, reflex, effect.effects)) {
+        reflex.modes = { atStack: true };
+        g.stack.push(reflex.instanceId);
+        log(g, null, `Capacité réflexe de ${sourceName} (${caster.name} choisit les modes).`);
+        break;
+      }
       if (!assignAbilityTargets(g, reflex, effect.effects.targets)) {
         log(g, null, `La capacité réflexe de ${origin ? cardName(g, origin) : sourceName} n'a pas de cible valide.`);
         break;

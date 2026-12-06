@@ -2063,9 +2063,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     card.modes.chosen = chosen;
     log(g, actor.id, `${actor.name} choisit : ${chosen.map((i) => `« ${spec.list[i]!.label} »`).join(", ")}.`);
-    // Capacité déclenchée aux modes ciblés (Titan of Industry) : les modes sont choisis en la mettant sur la pile, puis ses cibles.
-    if (card.ability && modesTargeted(effects)) {
-      assignAbilityTargets(g, card, abilityEffects(g, card)!.targets);
+    // 700.2b : capacité déclenchée : les modes sont choisis en la mettant sur la pile, puis ses cibles (Titan of Industry) ; elle se résout plus tard.
+    if (card.ability && (card.modes.atStack || modesTargeted(effects))) {
+      const targets = abilityEffects(g, card)!.targets;
+      if (targets.length > 0) assignAbilityTargets(g, card, targets);
       return;
     }
     if (card.ability) resolveAbility(g, card);
@@ -3757,9 +3758,9 @@ function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = ev.cardId;
     }
     if ((ev.type === "dies" || ev.type === "leaves") && ev.stats) instance.ability.eventStats = { ...ev.stats };
-    // Modes ciblés (Titan of Industry) : le contrôleur choisit les modes, puis les cibles.
-    if (modesTargeted(trigger.effects)) {
-      instance.modes = {};
+    // 700.2b : les modes d'une capacité déclenchée se choisissent en la mettant sur la pile (Titan of Industry : puis ses cibles).
+    if (modalAtStack(g, instance, trigger.effects)) {
+      instance.modes = { atStack: true };
       instance.targets = [];
       pushTrigger(instance);
       added++;
@@ -6827,6 +6828,17 @@ export function addDelayedAction(g: GameState, action: { action: "exile" | "sacr
     playerId,
     zone: action.action === "returnBattlefield" ? "exile" : "battlefield",
   });
+}
+
+/**
+ * 700.2b : une capacité déclenchée modale attend le choix de ses modes dès sa mise sur la pile. Pas pour un mode tiré au
+ * hasard (700.2) ni quand tous les modes « that hasn't been chosen » sont déjà pris (Kimoyo Beads) : la résolution s'en charge.
+ */
+export function modalAtStack(g: GameState, instance: CardInstance, effects: SpellEffects): boolean {
+  const modes = effects.modes;
+  if (!modes || modes.random) return false;
+  if (modes.exclusive && instance.ability && (g.cards[instance.ability.sourceId]?.modesChosen ?? []).length >= modes.list.length) return false;
+  return true;
 }
 
 /** Un sort ou une capacité modale (« Choose one or more — ») attend le choix de son contrôleur. */

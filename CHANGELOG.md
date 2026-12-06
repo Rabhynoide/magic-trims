@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **Capacités déclenchées modales** (Voltstorm Angel, Black Market Connections, règle 700.2b) : les modes se choisissent quand la capacité arrive sur la pile, avant que les adversaires puissent répondre, et non plus à sa résolution. (PR 392)
 - **Démonstration** (Silverquill Lecturer, règle 702.144a) : l'adversaire qui copie aussi le sort est choisi à la résolution, après ta copie, et non plus au lancement. (PR 391)
 - **Jace, Architect of Thought −8** : on lance les cartes exilées dans l'ordre de son choix (bouton « Lancer d'abord … »). (PR 390)
 - **Cartes du cimetière remises sur la bibliothèque** (Footbottom Feast, règle 401.4) : leur propriétaire choisit leur ordre. (PR 388)
