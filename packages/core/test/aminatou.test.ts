@@ -186,6 +186,33 @@ describe("Arcane Denial : pioches retardées à l'entretien du tour suivant", ()
   });
 });
 
+describe("Arcane Denial : « the next turn's upkeep » avec un tour supplémentaire", () => {
+  it("le tour supplémentaire de p1 est le tour suivant : les capacités se déclenchent à son entretien", () => {
+    let g = toMain(newTestGame(2));
+    let denial: string, spell: string;
+    [g, spell] = inHand(g, "p1", bear());
+    [g, denial] = inHand(g, "p2", real("Arcane Denial"));
+    g = mana(g, "p1", "GG");
+    g = mana(g, "p2", "UU");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [] });
+    g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "castSpell", cardId: denial, targets: [card(g, spell)] });
+    g = resolveAll(g);
+    g = structuredClone(g);
+    g.extraTurns = ["p1"];
+    g = endTurn(g, "p1");
+    expect(g.turn.activePlayerId).toBe("p1");
+    for (let i = 0; i < 20 && !g.replacementChoice && (g.stack.length > 0 || g.turn.step !== "draw"); i++) {
+      if (g.triggerOrder?.length) g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
+      else if (g.stack.length > 0) g = act(g, g.priority!.playerId, { type: "passPriority" });
+      else g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+    }
+    // À l'entretien du tour supplémentaire de p1 (et non au tour de p2).
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    expect(g.turn.activePlayerId).toBe("p1");
+  });
+});
+
 describe("Aminatou, the Fateshifter", () => {
   it("+1 : piocher, puis remettre une carte de sa main sur la bibliothèque", () => {
     let g = toMain(newTestGame(2));

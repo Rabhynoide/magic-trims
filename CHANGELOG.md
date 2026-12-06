@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **Arcane Denial** : les pioches se font à l'entretien du tour suivant même si c'est un tour supplémentaire. (PR 397)
 - **« One or two target … »** (règle 115.1) : il faut au moins une cible (lu auparavant « jusqu'à deux »). (PR 396)
 - **Manifester la terreur** (règle 701.62) : les deux cartes sont regardées au moment de l'effet (après une pioche écrite avant) et les adversaires ne voient pas les cartes proposées. (PR 395)
 - **Explorer** (règle 701.44) : la carte est révélée au moment de l'exploration, après les effets écrits avant (« Draw a card. Target creature you control explores. » ne révèle plus la carte qui va être piochée). (PR 394)

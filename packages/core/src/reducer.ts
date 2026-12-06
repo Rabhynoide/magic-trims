@@ -3633,14 +3633,14 @@ function flushTriggers(g: GameState): boolean {
         for (const cast of d.repeat ? casts : casts.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: cast, trigger, grantedText: d.text });
         return;
       }
-      if (!events.some((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)) return;
+      const stepEvent = events.find((e) => e.type === "step" && e.step === d.step && (d.afterTurn !== undefined ? g.turn.number > d.afterTurn : e.playerId === d.playerId));
+      if (!stepEvent) return;
       const src = g.cards[d.sourceId];
       const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
       // Paradigme : la capacité revient à chaque tour, tant que la carte est exilée.
       if (!d.repeat || !src || src.zone !== "exile") fired.add(i);
       if (!src || !trigger) return;
-      const event = events.find((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)!;
-      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event, trigger, grantedText: d.text, delayedCardId: d.cardId, ...(d.cardIds ? { batch: [...d.cardIds] } : {}), ...(d.zone ? { delayedZone: d.zone } : {}), ...(d.eventPlayerId ? { delayedPlayerId: d.eventPlayerId } : {}) });
+      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: stepEvent, trigger, grantedText: d.text, delayedCardId: d.cardId, ...(d.cardIds ? { batch: [...d.cardIds] } : {}), ...(d.zone ? { delayedZone: d.zone } : {}), ...(d.eventPlayerId ? { delayedPlayerId: d.eventPlayerId } : {}) });
     });
     // Repeated Reverberation : la première capacité liée qui se déclenche retire les autres de son groupe.
     const firedGroups = new Set([...fired].map((i) => g.delayedTriggers![i]?.group).filter((x): x is string => !!x));

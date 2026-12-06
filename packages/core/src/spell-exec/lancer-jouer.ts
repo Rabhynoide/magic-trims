@@ -272,13 +272,14 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "delayedNextUpkeep": {
-      // 603.7 : capacité retardée, à l'entretien du tour suivant (celui du joueur qui jouera ensuite) ; « that player » = le joueur `who`.
+      // 603.7 : capacité retardée, à l'entretien du tour suivant, quel qu'en soit le joueur actif (un tour supplémentaire compte) ; « that player » = le joueur `who`.
       const who = whoOf(effect.who)[0];
       if (!who) break;
       const live = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
       const at = live.indexOf(g.turn.activePlayerId);
       const next = live[(at + 1) % live.length] ?? g.turn.activePlayerId;
       (g.delayedTriggers ??= []).push({
+        afterTurn: g.turn.number,
         text: `At the beginning of your upkeep, ${effect.body}.`,
         sourceId: ability?.sourceId ?? source.instanceId,
         controllerId: caster.id,
