@@ -370,7 +370,8 @@ export interface CardInstance {
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */
-  modes?: { chosen?: number[] };
+  /** `atStack` : capacité déclenchée dont les modes sont choisis en la mettant sur la pile (700.2b). */
+  modes?: { chosen?: number[]; atStack?: boolean };
   /** Akroma's Will : son lanceur contrôlait un commandant en le lançant. */
   castWithCommander?: boolean;
   /** Commandant que son propriétaire a laissé au cimetière ou en exil (903.9a) : on ne le redemande pas. */
