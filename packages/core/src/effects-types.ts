@@ -417,7 +417,7 @@ export type Effect = EffectBase & {
   /** `another` : « if you control another Elf » (Dwynen's Elite), sans compter la source. */
   ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean; /** La phrase remplacée par « If you control …, instead … » : seulement sans ce permanent. */ not?: boolean };
   /** « if there are fifteen or more artifact cards in your graveyard » (Mirrodin Besieged). */
-  ifGraveyard?: { types: string[]; atLeast: number; /** La phrase remplacée par « If there are … in your graveyard, instead … » (seuil) : seulement sans le seuil. */ not?: boolean };
+  ifGraveyard?: { types: string[]; atLeast: number; /** Maîtrise des sorts : « instant and/or sorcery cards » : l'un ou l'autre type. */ anyOf?: boolean; /** La phrase remplacée par « If there are … in your graveyard, instead … » (seuil) : seulement sans le seuil. */ not?: boolean };
   /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
   ifSelfNoCounters?: string;
   /** Rescue : « If it was an artifact, … » : la cible (déjà retournée en main) avait ce type de carte. */
@@ -683,6 +683,8 @@ type EffectBase =
   | { type: "bounceAll"; filter: PermanentFilter; /** Aethersquall Ancient : « all other creatures » (sauf la source). */ exceptSelf?: boolean; /** Zimone's Hypothesis : « with power of the chosen quality » (indice de l'effet `chooseParity`). */ parityOf?: number }
   /** Zimone's Hypothesis : « Then choose odd or even. » (choix à la résolution ; zéro est pair). */
   | { type: "chooseParity" }
+  /** Animist's Awakening : « untap those lands » (les terrains mis sur le champ de bataille par l'effet précédent). */
+  | { type: "untapThisWay" }
   /** Oversimplify : « Each player creates a 0/0 … token and puts a number of +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way. » */
   | { type: "eachPlayerTokenExiledPower"; token: TokenSpec; kind: string }
   /** Nexus Mentality : « Move all counters from target nonland permanent you control onto another target nonland permanent you control. » (122.5 : retirés puis mis). */
@@ -954,7 +956,7 @@ type EffectBase =
    * prise (facultative, une carte au plus) en mettre une du type demandé en main ou sur le champ de
    * bataille (avec un marqueur éventuel), le reste dessous ou au cimetière.
    */
-  | { type: "digPicks"; count: number; /** Wilfred Mott : le nombre de cartes est celui des marqueurs de ce genre sur la source, à la résolution. */ countersOnSelf?: string; reveal: boolean; picks: DigPick[]; rest: "bottom" | "graveyard"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean }
+  | { type: "digPicks"; count: number; /** Animist's Awakening : « Reveal the top X cards » (le X du sort). */ countX?: boolean; /** Wilfred Mott : le nombre de cartes est celui des marqueurs de ce genre sur la source, à la résolution. */ countersOnSelf?: string; reveal: boolean; picks: DigPick[]; rest: "bottom" | "graveyard"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean }
   /**
    * Roots of Wisdom : rendre en main une carte de son cimetière (cartes meulées juste avant comprises) d'un des
    * types ou sous-types donnés ; `orDraw` : « If you can't, draw a card. »
@@ -1116,6 +1118,9 @@ type EffectBase =
       playWhileSource?: boolean;
       /** Ensnared by the Mara : « They exile cards from the top of their library until they exile a nonland card » (la bibliothèque du joueur de l'événement). */
       libraryOf?: "event";
+      /** Open the Way : « until you reveal X land cards. Put those land cards onto the battlefield tapped » (nombre de cartes à trouver ; arrivée engagée). */
+      count?: Amount;
+      tapped?: boolean;
     }
   /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
   | { type: "attachAllEquipment"; target: number }
@@ -1560,6 +1565,8 @@ export type AdditionalCost = (
 ) & { orMana?: string };
 
 export interface SpellEffects {
+  /** Open the Way : « X can't be greater than the number of players in the game. » (vérifié au lancement, 601.2b). */
+  maxXPlayers?: boolean;
   /** Cadeau (702.174) : « Gift a … » ; le lanceur peut promettre un cadeau à un adversaire (coût supplémentaire facultatif). */
   gift?: boolean;
   /** Coûts supplémentaires autres que le sacrifice, l'engagement ou la défausse d'une seule carte (voir `AdditionalCost`). */

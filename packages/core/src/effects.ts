@@ -1154,8 +1154,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // Seuil (Far Wanderings) : « If there are seven or more cards in your graveyard, instead search … » : la phrase précédente n'a lieu que sans le seuil.
-    if ((m = /^if there are (\w+) or more (?:([a-z]+) )?cards in your graveyard, (.+)$/i.exec(s)) && typeof amount(m[1]!) === "number") {
-      const cond = { types: m[2] ? [m[2].toLowerCase()] : [], atLeast: amount(m[1]!) as number };
+    // Maîtrise des sorts (Animist's Awakening) : « Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, … ».
+    s = s.replace(/^spell mastery — (?=if there are )/i, "");
+    if ((m = /^if there are (\w+) or more (?:([a-z]+(?: and\/or [a-z]+)?) )?cards in your graveyard, (.+)$/i.exec(s)) && typeof amount(m[1]!) === "number") {
+      const kinds = m[2] ? m[2].toLowerCase().split(" and/or ") : [];
+      const cond = { types: kinds, atLeast: amount(m[1]!) as number, ...(kinds.length > 1 ? { anyOf: true } : {}) };
       pendingGraveyard = { from: result.effects.length, cond };
       s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
       const instead = /^instead,? (.+)$/i.exec(s);
@@ -2767,6 +2770,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Zimone, All-Questioning : « create Primo, the Indivisible, a legendary 0/0 green and blue Fractal creature token, then … » (jeton nommé en tête).
+    if ((m = /^[Cc]reate ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*(?:, the [A-Z][\w'-]*)?), (an? (?:legendary )?\d+\/\d+ [a-z ]+?(?: [A-Z][a-z]+)+ creature token)(, then .+)?$/.exec(s))) {
+      s = `Create ${m[2]!} named ${m[1]!}${m[3] ?? ""}`;
+    }
     // Commander's Insight : « Target player draws X cards plus an additional card for each time they've cast a commander from the command zone this game. »
     if (/^target player draws X cards plus an additional card for each time they've cast a commander from the command zone this game$/i.test(s)) {
       const t = target({ label: "joueur", player: true });
@@ -2776,6 +2783,27 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Expansion Algorithm : « Proliferate X times. »
     if ((m = /^proliferate (X|two|three|four|five) times$|^proliferate twice$/i.exec(s))) {
       result.effects.push({ type: "proliferate", times: m[1] ? amount(m[1]) : 2 });
+      continue;
+    }
+    // Open the Way : « X can't be greater than the number of players in the game. »
+    if (/^X can't be greater than the number of players in the game$/i.test(s)) {
+      result.maxXPlayers = true;
+      continue;
+    }
+    // Open the Way : « Reveal cards from the top of your library until you reveal X land cards. Put those land cards onto the battlefield tapped and the rest
+    // on the bottom of your library in a random order. »
+    if (
+      (m = new RegExp(`^reveal cards from the top of your library until you reveal ${NUM} (land|creature|artifact|enchantment|nonland) cards$`, "i").exec(s)) &&
+      (mb = /^put those (?:land|creature|artifact|enchantment|nonland) cards (onto the battlefield( tapped)?|into your hand) and the rest on the bottom of your library in a random order\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))
+    ) {
+      const kind = m[2]!.toLowerCase();
+      result.effects.push({ type: "revealUntil", types: [kind === "nonland" ? "land" : kind], ...(kind === "nonland" ? { not: true } : {}), to: /hand/i.test(mb[1]!) ? "hand" : "battlefield", count: amount(m[1]!), ...(mb[2] ? { tapped: true } : {}) });
+      followUps.push(/^put those (?:land|creature|artifact|enchantment|nonland) cards (?:onto the battlefield|into your hand)/i);
+      continue;
+    }
+    // Animist's Awakening : « untap those lands » (ceux que l'effet précédent a mis sur le champ de bataille).
+    if (/^untap those lands$/i.test(s) && result.effects.at(-1)?.type === "digPicks") {
+      result.effects.push({ type: "untapThisWay" });
       continue;
     }
     // Oversimplify (après « Exile all creatures. »).
@@ -3652,12 +3680,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "tokenForController", target: result.targets.length - 1, token: parseToken(m[1]!.replace(/^an? /i, ""))! });
     } else if (
       (m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~)?$`, "i").exec(s)) &&
-      (typeof amount(m[2]!) === "number" || (amount(m[2]!) === "X" && !!m[3])) &&
+      (typeof amount(m[2]!) === "number" || amount(m[2]!) === "X") &&
       (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))
     ) {
       // Ingenious Smith, Wakanda Forever! : des prises facultatives d'un type donné, le reste dessous ou au cimetière.
       // Wilfred Mott : « look at the top X cards of your library, where X is the number of time counters on ~ ».
-      result.effects.push({ type: "digPicks", count: m[3] ? 0 : (amount(m[2]!) as number), ...(m[3] ? { countersOnSelf: m[3].toLowerCase() } : {}), reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
+      const digX = amount(m[2]!) === "X" && !m[3];
+      result.effects.push({ type: "digPicks", count: m[3] || digX ? 0 : (amount(m[2]!) as number), ...(m[3] ? { countersOnSelf: m[3].toLowerCase() } : {}), ...(digX ? { countX: true } : {}), reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
       for (const used of sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 1 + picked.used)) {
         followUps.push(new RegExp(`^${escapeRe(used.replace(/\.$/, ""))}$`, "i"));
       }

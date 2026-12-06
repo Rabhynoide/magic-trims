@@ -73,8 +73,9 @@ export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom
   const WORD = "(?:legendary |nonland |basic |noncreature )?[a-z-]+";
   const LIST = `(${WORD}(?:(?:,| or|, or) ${WORD})*)`;
   // Sylvan Messenger : « Put all Elf cards revealed this way into your hand and the rest on the bottom of your library in any order. »
-  const all = new RegExp(`^put all ${LIST} cards revealed this way into your hand and the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\\.?$`, "i").exec(next[0] ?? "");
-  if (all) return { picks: [{ types: cardTypeList(all[1]!), to: "hand", all: true }], rest: /graveyard/i.test(all[2]!) ? "graveyard" : "bottom", used: 1, ...(/random/i.test(all[2]!) ? { randomOrder: true } : {}) };
+  // Animist's Awakening : « Put all land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order. »
+  const all = new RegExp(`^put all ${LIST} cards (?:revealed this way|from among them) (into your hand|onto the battlefield( tapped)?) and the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\\.?$`, "i").exec(next[0] ?? "");
+  if (all) return { picks: [{ types: cardTypeList(all[1]!), to: /hand/i.test(all[2]!) ? "hand" : "battlefield", ...(all[3] ? { tapped: true } : {}), all: true }], rest: /graveyard/i.test(all[4]!) ? "graveyard" : "bottom", used: 1, ...(/random/i.test(all[4]!) ? { randomOrder: true } : {}) };
   const picks: DigPick[] = [];
   let i = 0;
   for (; i < next.length; i++) {

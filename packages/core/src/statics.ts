@@ -635,8 +635,10 @@ export type CountSpec =
  * (un adversaire suffit) ; `self` : « it's attacking », « it's untapped ».
  */
 export type StaticCondition =
-  | { kind: "count"; count: CountSpec; min?: number; max?: number }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn"; min?: number; max?: number }
+  | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn"; min?: number; max?: number }
+  /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
+  | { kind: "all"; conds: StaticCondition[] }
   | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
@@ -2377,6 +2379,17 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
+  // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
+  if (/^an? land entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "landsEnteredThisTurn", min: 1 };
+  if ((m = /^you control a prime number of (.+)$/i.exec(t))) {
+    const count = parseCount(`${m[1]!} you control`);
+    if (count) return { kind: "count", count, prime: true };
+  }
+  if ((m = /^(.+?) and (you control .+|an? land entered .+)$/i.exec(t))) {
+    const a = parseStaticCondition(m[1]!);
+    const b = parseStaticCondition(m[2]!);
+    if (a && b) return { kind: "all", conds: [a, b] };
+  }
   if (/^an? creature died this turn$/i.test(t)) return { kind: "creatureDied" };
   if (/^you(?:'ve| have) cast another spell this turn$/i.test(t)) return { kind: "castOther" };
   if ((m = /^you(?:'ve| have) cast another (white|blue|black|red|green) spell this turn$/i.exec(t))) return { kind: "castOther", color: COLOR_WORDS[m[1]!.toLowerCase()] };
@@ -2523,10 +2536,15 @@ function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "all" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
-    case "count":
-      return within(countValue(g, cond.count, source));
+    case "all":
+      return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
+    case "count": {
+      const n = countValue(g, cond.count, source);
+      if (cond.prime && !isPrime(n)) return false;
+      return within(n);
+    }
     case "player": {
       const value = (id: PlayerId) => {
         const p = g.players[id]!;
@@ -2537,6 +2555,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
+        if (cond.stat === "landsEnteredThisTurn") return p.landsEnteredThisTurn?.turn === g.turn.number ? p.landsEnteredThisTurn.count : 0;
         if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
@@ -4119,4 +4138,11 @@ export function spellTypeLineFor(g: GameState, playerId: PlayerId, typeLine: str
   // Les supertypes restent devant (« Legendary Enchantment Creature »).
   const sup = /^((?:Legendary|Basic|Snow|World)\s+)*/.exec(types)![0];
   return `${sup}${missing.join(" ")} ${types.slice(sup.length)}${subs ? ` — ${subs}` : ""}`;
+}
+
+/** Nombre premier (Zimone, All-Questioning). */
+export function isPrime(n: number): boolean {
+  if (n < 2 || !Number.isInteger(n)) return false;
+  for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
+  return true;
 }

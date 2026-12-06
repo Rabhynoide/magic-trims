@@ -990,6 +990,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (early) throw new ActionError(early);
     }
     const chosen = targets ?? [];
+    // Open the Way : « X can't be greater than the number of players in the game » (601.2b).
+    if (effects?.maxXPlayers && xValue > g.turnOrder.filter((id) => !g.players[id]!.hasConceded).length) throw new ActionError(`X ne peut pas dépasser le nombre de joueurs dans la partie (${g.turnOrder.filter((id) => !g.players[id]!.hasConceded).length}).`);
     if (effects && effects.targets.length > 0) {
       // « up to one target » (ou « Choose a Dwarf » sans Nain) : les dernières cibles facultatives peuvent manquer ; « any number of target » : de zéro à autant que d'objets légaux (601.2c).
       // Guff Rewrites History : « for each player » : une cible par joueur au plus (autant d'emplacements que de joueurs).
@@ -1003,6 +1005,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       }
       // Silkguard : « each of up to X target … » : au plus X cibles pour cette spécification ; Entrancing Melody : « with mana value X » (vérifié avec ce X).
       const xSpec = effects.targets.findIndex((s) => s.maxX);
+
       if (xSpec >= 0 && chosen.length - xSpec > xValue) throw new ActionError(`Au plus ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
       if (xSpec >= 0 && effects.targets[xSpec]!.exactX && chosen.length - xSpec !== xValue) throw new ActionError(`Choisis exactement ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
       if (x !== undefined) card.xValue = xValue;
@@ -4502,7 +4505,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) continue;
     if (effect.ifGraveyard) {
       const need = effect.ifGraveyard;
-      const n = caster.zones.graveyard.filter((id) => need.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
+      const n = caster.zones.graveyard.filter((id) => need.types[need.anyOf ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
       if (n < need.atLeast !== !!need.not) continue;
     }
     if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
@@ -4687,6 +4690,7 @@ export function timeTravelObjects(g: GameState, playerId: PlayerId): CardInstanc
 
 /** Le nombre de cartes regardées par « digPicks » : fixe, ou les marqueurs de la source à la résolution (Wilfred Mott ; dernière information connue sinon). */
 export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<Effect, { type: "digPicks" }>): number {
+  if (effect.countX) return Math.max(0, card.xValue ?? 0);
   if (!effect.countersOnSelf) return effect.count;
   const src = card.ability ? g.cards[card.ability.sourceId] : card;
   return Math.max(0, src?.counters[effect.countersOnSelf] ?? 0);
