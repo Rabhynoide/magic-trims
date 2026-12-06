@@ -83,6 +83,11 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 401.4 `graveyardCards` vers le dessous (plusieurs propriétaires) : pas rangé par le joueur (PR 353).
 - Jace, Architect of Thought −8 : les cartes exilées se lancent dans l'ordre du tour, sans choix de l'ordre (PR 375).
 - Guff Rewrites History : « for each player, choose target » permet de laisser un joueur sans cible même s'il a un permanent valide (PR 375).
+- 701.34 « Proliferate X times » (Expansion Algorithm) : les X choix sont demandés avant d'appliquer les proliférations ; un permanent qui reçoit son premier marqueur à la première n'est pas proposé à la deuxième (PR 377).
+- Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).
+- Ingenious Prodigy : « If you do » après le retrait facultatif d'un marqueur repose sur la condition revérifiée (PR 377).
+- Kinetic Ooze : la cible « any number of other target creatures » est demandée même si X < 10 (sans effet) (PR 377).
+- 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 800.4h ordre des remplacements demandé à un joueur parti abandonné au lieu d'être confié au joueur suivant ; « each opponent's end step » se déclenche encore pendant le tour d'un joueur parti (800.4j) (PR 360).
@@ -104,6 +109,8 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 
 ## 7. Mana, coûts, réserve (d, S)
 - Norn's Annex : {W/P} de la taxe d'attaque payé automatiquement (mana s'il y en a, sinon 2 PV), sans choix du joueur (PR 375).
+- Opal Palace, Study Hall : le mana porteur est suivi par couleur (dépensé d'abord pour le commandant, gardé sinon tant qu'il reste du mana de cette couleur), sans demander au joueur ; « scry X » de Study Hall mis directement sur la pile (PR 377).
+- Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).
 - 122.1 Solemnity : ajustements manuels de marqueurs permis (contournement voulu) ; Reflecting Pool absente du paiement automatique sans autre terrain définissant un type (PR 224).
 - 605 City of Brass : mana de « Whenever ~ becomes tapped, it deals N damage to you » non couvert (PR 228).

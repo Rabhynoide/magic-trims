@@ -49,6 +49,21 @@ export const LINE_SYNONYMS: Synonym[] = [
     to: "$1 $2, $4\n$1 $3, $4",
   },
   {
+    // Unbound Flourishing : deux évènements (lancer un sort, activer une capacité), chacun avec sa condition sur {X} : deux déclencheurs (603.2).
+    id: "sort-ou-capacite-avec-x",
+    example: "Whenever you cast an instant or sorcery spell or activate an ability, if that spell's mana cost or that ability's activation cost contains {X}, copy that spell or ability. You may choose new targets for the copy.",
+    from: /^Whenever you cast (an instant or sorcery spell) or activate an ability, if that spell's mana cost or that ability's activation cost contains \{X\}, copy that spell or ability\.(.*)$/i,
+    to: "Whenever you cast $1 with {X} in its mana cost, copy that spell.$2\nWhenever you activate an ability with {X} in its activation cost, copy that ability.$2",
+  },
+  {
+    // Unbound Flourishing : « a permanent spell with a mana cost that contains {X} » = « with {X} in its mana cost ».
+    id: "cout-de-mana-contient-x",
+    example: "Whenever you cast a permanent spell with a mana cost that contains {X}, double the value of X.",
+    from: /^(Whenever you cast an? [^,]+? spell) with a mana cost that contains \{X\}, (.+)$/i,
+    to: "$1 with {X} in its mana cost, $2",
+    force: true,
+  },
+  {
     id: "aura-ne-se-degage-pas",
     example: "Enchanted creature gets +2/+2 and doesn't untap during its controller's untap step.",
     from: /^((?:Enchanted|Equipped) \w+) (.+?) and doesn't untap during its controller's untap step\.?$/i,

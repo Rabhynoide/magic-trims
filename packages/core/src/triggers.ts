@@ -17,7 +17,7 @@ import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde,
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
 import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
-import { characteristics, layeredAbilityLines } from "./layers.js";
+import { basePT, characteristics, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { TurnStep } from "./turn.js";
 import { matchesPermanent } from "./effects-match.js";
@@ -43,7 +43,7 @@ export type TriggerEvent =
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** Une capacité activée (pas de mana) est mise sur la pile : `cardId` = la capacité sur la pile, `sourceId` = sa source (Rings of Brighthearth). */
-  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean }
+  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
@@ -234,7 +234,7 @@ type TriggerConditionBase =
   /** « When ~ becomes monstrous » (701.37b). */
   | { on: "monstrous" }
   /** Rings of Brighthearth : « Whenever you activate an ability » ; Kurkesh : « … an ability of an artifact » (`artifact`). */
-  | { on: "activated"; whose: Whose; artifact?: boolean; /** « you activate a loyalty ability » (606.3). */ loyalty?: boolean; /** Leori : « an ability of a Jace planeswalker » (sous-type du planeswalker source). */ planeswalkerType?: string; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean }
+  | { on: "activated"; whose: Whose; artifact?: boolean; /** « you activate a loyalty ability » (606.3). */ loyalty?: boolean; /** Leori : « an ability of a Jace planeswalker » (sous-type du planeswalker source). */ planeswalkerType?: string; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean; /** Unbound Flourishing : « an ability with {X} in its activation cost ». */ hasX?: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
@@ -345,6 +345,8 @@ type TriggerConditionBase =
       goaded?: boolean;
       /** Nelly Borca : avec `batched`, une capacité par contrôleur des créatures ; « the controller of those creatures » = le joueur de l'événement. */
       perController?: boolean;
+      /** Primo, the Unbounded : « creatures you control with base power 0 » (force de base, 208.4). */
+      basePower?: number;
     }
   /**
    * « Whenever one or more cards leave your graveyard » (Desecrated Tomb, Quintorius) : `batched`, une seule fois pour les cartes
@@ -537,6 +539,8 @@ function parseCastFilter(text: string): CastFilter | null {
     else if (w in COLOR_WORDS) f.colors = [...(f.colors ?? []), COLOR_WORDS[w]!];
     else if (w.startsWith("non") && w.slice(3) in COLOR_WORDS) f.notColors = [...(f.notColors ?? []), COLOR_WORDS[w.slice(3)]!];
     else if (w === "kicked") f.kicked = true;
+    // Sort de permanent (110.4b) : tout sort qui n'est ni un éphémère ni un rituel.
+    else if (w === "permanent" && f.notTypes.length === 0) f.notTypes.push("instant", "sorcery");
     // Hors-la-loi (700.12) : Assassin, Mercenary, Pirate, Rogue, Warlock.
     else if (w === "outlaw" && !f.subtypes) f.subtypes = [...OUTLAWS];
     else if (w.startsWith("non") && CARD_TYPE_WORDS.includes(w.slice(3))) f.notTypes.push(w.slice(3));
@@ -879,6 +883,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
   if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
+  if ((m = /^(you|a player|an opponent) activates? an ability with \{X\} in its activation cost$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, hasX: true };
   // Jaya's Phoenix, Repeated Reverberation : « you activate a loyalty ability » ; Leori : « you activate an ability of a Jace planeswalker ».
   if ((m = /^(you|a player|an opponent) activates? a loyalty ability$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, loyalty: true };
   if ((m = /^(you|a player|an opponent) activates? an ability of an? ([A-Z][a-z'-]+) planeswalker$/.exec(t.charAt(0).toLowerCase() + t.slice(1)))) return { on: "activated", whose: whose(m[1]!)!, planeswalkerType: m[2]! };
@@ -1029,8 +1034,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^one or more creatures an opponent controls deal combat damage to one or more of your opponents$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "opponent", player: "opponent", batched: true, perController: true };
   }
-  if (/^one or more creatures you control deal combat damage to a player$/i.test(t)) {
-    return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true };
+  if ((m = /^one or more creatures you control(?: with base power (\d+))? deal combat damage to a player$/i.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, ...(m[1] ? { basePower: parseInt(m[1], 10) } : {}) };
   }
   // The Beast, Deathless Prince : « a creature deals combat damage to its owner ».
   if (/^a creature deals combat damage to its owner$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "any", toOwner: true };
@@ -1611,7 +1616,8 @@ function manaRiderLine(tilde: string): boolean {
 }
 
 export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
-  const key = `${cardName}\u0000${typeLine}\u0000${oracleText}`;
+  // La lecture sans réécriture de ligne (vérification d'un synonyme) a sa propre entrée : sinon une lecture réécrite, déjà en cache, ferait croire la ligne lue telle quelle.
+  const key = `${noLineRewrite ? "brut\u0000" : ""}${cardName}\u0000${typeLine}\u0000${oracleText}`;
   const cached = cache.get(key);
   if (cached) return cached;
   const result: PermanentAbilities = { triggers: [], activated: [], statics: [], unknown: [] };
@@ -2020,11 +2026,14 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if (an opponent is the monarch|(?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an? creature died|\w+ or more players have lost).+?), (.+)$/i.exec(body);
+      const stateIf = /^if (an opponent is the monarch|an? land entered the battlefield under your control this turn.*?|(?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an? creature died|\w+ or more players have lost).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
       if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };
         body = stateIf[2]!;
+        // Zimone, All-Questioning : « … you control a prime number of lands, …, then put that many +1/+1 counters on it » : « that many » = ce nombre.
+        const prime = /\byou control a prime number of (.+)$/i.exec(stateIf[1]!);
+        if (prime) body = body.replace(/\bput that many (\+1\/\+1) counters on it\b/i, `put a number of $1 counters on it equal to the number of ${prime[1]!} you control`);
       }
       // Young Hero Role : « if its toughness is 3 or less, … » (la source du déclencheur).
       const selfStat = /^if its (power|toughness) is (\w+) or (less|greater), (.+)$/i.exec(body);
@@ -2065,7 +2074,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       const selfCounters = /^if ~ has (\w+) or more (\+1\/\+1|-1\/-1|\w+) counters on it, (.+)$/i.exec(body);
       if (selfCounters && NUMBER_WORDS_AND_DIGITS(selfCounters[1]!) !== undefined) {
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
-        body = selfCounters[3]!;
+        // Ingenious Prodigy : « if ~ has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it » : « it » est ~.
+        body = selfCounters[3]!.replace(/\b(counters? from) it\b/i, "$1 ~");
       }
       // Gatewatch Beacon : « if this artifact has loyalty counters on it, … » (au moins un).
       const anyCounters = /^if ~ has (\+1\/\+1|-1\/-1|[a-z]+) counters on it, (.+)$/i.exec(body);
@@ -2646,6 +2656,10 @@ export function conditionMatches(
         if (!dealer || !hasKeyword(g, dealer, c.keyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
       }
       if (c.commander && !g.cards[event.cardId]?.isCommander) return false;
+      if (c.basePower !== undefined) {
+        const dealer = g.cards[event.cardId];
+        if (!dealer || basePT(g, dealer).power !== c.basePower) return false;
+      }
       if (c.toOwner && g.cards[event.cardId]?.ownerId !== event.playerId) return false;
       if (c.goaded) {
         const dealer = g.cards[event.cardId];
@@ -2723,6 +2737,7 @@ export function conditionMatches(
       if (c.on !== "activated") return false;
       if (c.artifact && !/\bArtifact\b/.test(event.typeLine)) return false;
       if (c.loyalty && !event.loyalty) return false;
+      if (c.hasX && !event.hasX) return false;
       if (c.planeswalkerType && !(/\bPlaneswalker\b/.test(event.typeLine) && new RegExp(`—.*\\b${c.planeswalkerType}\\b`).test(event.typeLine))) return false;
       if (c.attachedHost) return g.cards[source.instanceId]?.attachedTo === event.sourceId;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);

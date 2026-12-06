@@ -109,6 +109,21 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       break;
     }
+    case "setBasePT": {
+      // 611.2c : les objets touchés sont fixés à la résolution ; 608.2h : les valeurs aussi.
+      const src = ability ? g.cards[ability.sourceId] : self;
+      let power = effect.power !== undefined ? amountOf(effect.power) : 0;
+      let toughness = effect.toughness !== undefined ? amountOf(effect.toughness) : 0;
+      if (effect.fromSource) {
+        if (!src || src.zone !== "battlefield") break;
+        ({ power, toughness } = creatureStats(g, src));
+      }
+      const list = (effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!)).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && !(effect.exceptSelf && c.instanceId === src?.instanceId));
+      if (list.length === 0) break;
+      addContinuousEffect(g, { layer: "7b", duration: { type: "endOfTurn" }, affected: list.map((c) => c.instanceId), mod: { kind: "basePT", power, toughness } });
+      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "ont" : "a"} une force et une endurance de base de ${power}/${toughness} jusqu'à la fin du tour.`);
+      break;
+    }
     case "switchPT": {
       // Twisted Image, Inside Out : la force et l'endurance sont échangées jusqu'à la fin du tour (couche 7d, 613.4d).
       const c = card(effect.target);

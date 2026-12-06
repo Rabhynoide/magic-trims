@@ -4,6 +4,7 @@ export {
   applyAction,
   ActionError,
   canSee,
+  commanderColors,
   cardManaOptions as permanentManaOptions,
   exilePermissionHolds,
   priorityStopsOf,

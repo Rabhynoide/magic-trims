@@ -14,7 +14,7 @@ import { resolvingStack } from "./lancer-jouer.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal } = c;
+  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal, noteObject } = c;
   const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
@@ -217,6 +217,30 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "revealUntil": {
       const revealed: CardInstanceId[] = [];
+      // Open the Way : plusieurs cartes à trouver (« until you reveal X land cards »), toutes mises ensuite au même endroit.
+      if (effect.count !== undefined) {
+        const want = Math.max(0, amountOf(effect.count));
+        const hits: CardInstanceId[] = [];
+        if (want > 0)
+          for (const libId of [...caster.zones.library]) {
+            revealed.push(libId);
+            addRevealed(g.cards[libId]!, g.turnOrder);
+            const f = g.cardData[g.cards[libId]!.cardId]?.faces?.[0] ?? g.cardData[g.cards[libId]!.cardId];
+            const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : false;
+            if (effect.not ? !has : has) hits.push(libId);
+            if (hits.length >= want) break;
+          }
+        const names: string[] = [];
+        for (const id of hits) {
+          const moved = moveCardTo(g, id, effect.to, "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
+          names.push(cardName(g, moved));
+        }
+        log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} : ${names.length > 0 ? names.join(", ") : "aucune carte voulue"}${names.length > 0 ? (effect.to === "hand" ? " va dans sa main" : ` arrive${names.length > 1 ? "nt" : ""} sur le champ de bataille${effect.tapped ? " engagé(s)" : ""}`) : ""}.`);
+        const rest = revealed.filter((x) => !hits.includes(x) && g.cards[x]?.zone === "library");
+        g.rngState = shuffleInPlace(rest, g.rngState);
+        for (const x of rest) moveCardTo(g, x, "library", "bottom");
+        break;
+      }
       let hit: CardInstanceId | undefined;
       // Ensnared by the Mara : la bibliothèque du joueur de l'événement (celui qui a pris l'option du choix scélérat), qui exile lui-même.
       const owner = effect.libraryOf === "event" ? eventPlayer : caster;
@@ -700,6 +724,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             log(g, null, `${caster.name} met ${name} dans sa main.`);
           } else {
             const c = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, tapped: !!pick.tapped });
+            if (c.zone === "battlefield") noteObject(c.instanceId);
             if (pick.counter) addCounters(g, c, pick.counter, 1);
             log(g, null, `${caster.name} met ${name} sur le champ de bataille${pick.tapped ? " engagé(e)" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}.`);
           }
@@ -713,6 +738,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       const where = effect.rest === "bottom" ? "au-dessous de sa bibliothèque" : "au cimetière";
       log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${taken.length} et met le reste ${where}.`);
+      break;
+    }
+    case "untapThisWay": {
+      // « untap those lands » : les terrains que l'effet précédent a mis sur le champ de bataille.
+      if (state.lastObjectsEffect !== state.current - 1) break;
+      const lands = state.lastObjects.map((id) => g.cards[id]).filter((c): c is NonNullable<typeof c> => !!c && c.zone === "battlefield" && c.tapped);
+      for (const c of lands) untap(g, c);
+      if (lands.length > 0) log(g, null, `${lands.map((c) => cardName(g, c)).join(", ")} ${lands.length > 1 ? "se dégagent" : "se dégage"}.`);
       break;
     }
     case "takeMilled": {

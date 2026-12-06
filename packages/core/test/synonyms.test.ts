@@ -20,6 +20,16 @@ describe("synonymes de ligne", () => {
     const line = "When this creature enters or dies, frobnicate the widget.";
     expect(parsePermanentAbilities(line, "Exemple", "Creature — Bird").unknown).toEqual([line]);
   });
+  it("Unbound Flourishing : « a mana cost that contains {X} » = « with {X} in its mana cost »", () => {
+    const a = parsePermanentAbilities("Whenever you cast a permanent spell with a mana cost that contains {X}, double the value of X.", "Exemple", "Enchantment");
+    expect(a.unknown).toEqual([]);
+    expect(a.triggers[0]!.effects.effects[0]!.type).toBe("doubleEventX");
+  });
+  it("Unbound Flourishing : « cast an instant or sorcery spell or activate an ability » : deux déclencheurs (603.2)", () => {
+    const a = parsePermanentAbilities("Whenever you cast an instant or sorcery spell or activate an ability, if that spell's mana cost or that ability's activation cost contains {X}, copy that spell or ability. You may choose new targets for the copy.", "Exemple", "Enchantment");
+    expect(a.unknown).toEqual([]);
+    expect(a.triggers.map((t) => t.condition.on)).toEqual(["cast", "activated"]);
+  });
   it("rewriteLine : une seule ligne quand rien ne s'applique", () => {
     expect(rewriteLine("Flying")).toEqual(["Flying"]);
   });

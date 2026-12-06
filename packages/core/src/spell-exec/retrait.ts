@@ -10,7 +10,7 @@ import type { EffectContext } from "./context.js";
 
 /** Destruction, exil, renvoi en main, sacrifice et contre-sorts. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, destroy, allMatching, created, noteObject } = c;
+  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, destroy, allMatching, created, noteObject, makeTokens } = c;
   switch (effect.type) {
     case "destroy": {
       const c = card(effect.target);
@@ -319,14 +319,21 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
-    case "bounceAll":
+    case "chooseParity":
+      break;
+    case "bounceAll": {
+      // Zimone's Hypothesis : la parité choisie (zéro est pair) ; une force négative est paire ou impaire selon sa valeur absolue.
+      const parity = effect.parityOf !== undefined ? (source.choices?.[effect.parityOf]?.[0] ?? "") : undefined;
+      if (parity !== undefined) log(g, null, `${caster.name} choisit ${/Impair/.test(parity) ? "impair" : "pair"}.`);
       for (const c of allMatching(effect.filter)) {
         if (effect.exceptSelf && c.instanceId === (ability?.sourceId ?? source.instanceId)) continue;
+        if (parity !== undefined && (Math.abs(creatureStats(g, c).power) % 2 === 1) !== /Impair/.test(parity)) continue;
         const name = cardName(g, c);
         moveCardTo(g, c.instanceId, "hand", "top");
         log(g, null, `${name} retourne dans la main de son propriétaire.`);
       }
       break;
+    }
     case "allToLibrary": {
       // 401.4 : chaque propriétaire range les cartes qui vont dans sa bibliothèque ; l'ordre choisi va de la plus haute à la plus basse.
       const doomed = allMatching(effect.filter);
@@ -348,6 +355,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const hit = new Map<string, CardInstance>();
       for (const c of allMatching(effect.filter)) if (!keep(c)) hit.set(c.instanceId, c);
       for (const f of effect.also ?? []) for (const c of allMatching(f)) hit.set(c.instanceId, c);
+      state.exiledPower = {};
+      for (const c of hit.values()) if (c.zone === "battlefield" && isCreature(g, c)) state.exiledPower[c.controllerId] = (state.exiledPower[c.controllerId] ?? 0) + creatureStats(g, c).power;
       for (const c of hit.values()) {
         if (c.zone !== "battlefield") continue;
         const name = cardName(g, c);
@@ -581,7 +590,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const owner = effect.type === "counterAll" && effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
       const list =
         effect.type === "counterTarget"
-          ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield")
+          ? (effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield")
           : effect.player !== undefined
             ? owner
               ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)
@@ -654,9 +663,19 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         log(g, null, `${sourceName} a quitté le champ de bataille : rien n'est exilé.`);
         break;
       }
+      const tokenOwners: string[] = [];
       for (let i = effect.first; i < targets.length; i++) {
         const c = legal[i] ? card(i) : undefined;
         if (!c || c.zone !== "battlefield") continue;
+        if (effect.tokenForController) {
+          const controllerId = c.controllerId;
+          const name = cardName(g, c);
+          const moved = moveCardTo(g, c.instanceId, "exile", "top");
+          if (moved.zone === "exile" || !g.cards[moved.instanceId]) tokenOwners.push(controllerId);
+          if (moved.zone === "exile") noteObject(moved.instanceId);
+          log(g, null, `${name} est exilé(e).`);
+          continue;
+        }
         if (effect.destroy) {
           destroy(c);
           continue;
@@ -678,6 +697,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         log(g, null, `${name} est exilé(e).`);
         if (effect.draw) drawCards(g, g.players[controllerId]!, 1);
       }
+      // Curse of the Swine : chaque contrôleur crée un jeton par créature exilée (un jeton exilé cesse d'exister mais compte, 111.7).
+      for (const pid of tokenOwners) if (!g.players[pid]!.hasConceded) makeTokens(effect.tokenForController!, [g.players[pid]!], 1, false);
       break;
     }
     case "blinkSelf": {

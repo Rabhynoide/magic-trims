@@ -45,6 +45,12 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
     case "manaPer": {
       const color = effect.mana === "any" ? (ability?.color ?? "B") : (effect.mana as ManaType);
       const count = Math.max(0, amountOf(effect.amount));
+      // Elementalist's Palette : réservé aux coûts qui contiennent {X} (sorts et capacités).
+      if (effect.xOnly) {
+        for (let i = 0; i < count; i++) (caster.restrictedMana ??= []).push({ mana: color, subtype: "", abilities: true, anyAbility: true, xCost: true });
+        log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))} (réservé aux coûts qui contiennent {X}).`);
+        break;
+      }
       // Immortus : « Spend this mana only to cast noncreature spells » : réservé, il n'entre pas dans la réserve ordinaire.
       if (effect.restrict) {
         for (let i = 0; i < count; i++) (caster.restrictedMana ??= []).push({ mana: color, subtype: effect.restrict, abilities: false });
@@ -53,6 +59,17 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       }
       caster.manaPool[color] += count;
       log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
+      break;
+    }
+    case "lifeForMana":
+      caster.lifeForMana = g.turn.number;
+      log(g, null, `Jusqu'à la fin du tour, ${caster.name} peut payer 1 PV pour ajouter {C}, à tout moment où une capacité de mana peut être activée.`);
+      break;
+    case "manaRider": {
+      // Le mana que vient d'ajouter l'effet précédent (une couleur choisie à l'activation) porte l'effet s'il sert à lancer le commandant.
+      const color = ability?.color;
+      if (!color) break;
+      (caster.manaRiders ??= []).push({ mana: color, rider: effect.rider, sourceId: ability?.sourceId ?? "", sourceName });
       break;
     }
     default:

@@ -54,6 +54,8 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
   if (/^the number of (?:players|opponents) who control more lands than you$/i.test(t)) return { q: { playersMoreLands: true } };
+  // Primo, the Unbounded : « equal to the damage dealt » (les blessures de l'événement déclencheur).
+  if (/^the damage dealt$/i.test(t) && lastTarget < 0) return "event";
   // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).
   // Narset of the Ancient Way : la carte défaussée par la capacité (carte de l'événement de la capacité réflexe).
   if (/^the discarded card's mana value$/i.test(t)) return { q: { eventManaValue: true } };
@@ -135,6 +137,13 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = quantityOf(m[4]!, lastTarget());
     if (!filter || !q) return null;
     return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { another: true } : {}) }), kind: m[1]!, count: 0, x: q }];
+  }
+  // Deekah, Fractal Theorist : « Put X +1/+1 counters on it, where X is that spell's mana value. » ; Lattice Library : « Put a number of +1/+1 counters
+  // on it equal to the number of study counters on ~. » (« it » : le jeton créé juste avant, ou l'objet de l'événement).
+  if ((m = /^put (?:X (\+1\/\+1|-1\/-1) counters on it, where X is|a number of (\+1\/\+1|-1\/-1) counters on it equal to) (.+)$/i.exec(s)) && lastTarget() < 0) {
+    const q = quantityOf(m[3]!, -1);
+    if (!q) return null;
+    return [{ type: "counterEvent", kind: (m[1] ?? m[2])!, count: 1, times: q }];
   }
   // Modular (702.43a) : « put its +1/+1 counters on target artifact creature » (les marqueurs de la créature morte).
   if ((m = /^put its (\+1\/\+1) counters on target (.+)$/i.exec(s))) {

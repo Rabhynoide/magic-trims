@@ -75,7 +75,7 @@ export function tokenGrant(text: string): { keywords: string[]; abilities: strin
 export function parseToken(text: string): TokenSpec | null {
   // « 1/1 white Soldier creature token », « 2/2 black Zombie creature tokens with deathtouch »,
   // « legendary 4/4 white Angel creature token », « 2/2 black Wizard Soldier creature token named Cadet ».
-  const m = /^(legendary )?(\d+|x)\/(\d+|x) (.+?) ((?:artifact |enchantment )*)creature tokens?(?: named ([A-Z][\w'-]*(?: (?:(?:of|the|and) )*[A-Z][\w'-]*)*))?(?: with (.+))?$/i.exec(text);
+  const m = /^(legendary )?(\d+|x)\/(\d+|x) (.+?) ((?:artifact |enchantment )*)creature tokens?(?: named ([A-Z][\w'-]*(?: (?:(?:of|the|and) )*[A-Z][\w'-]*)*(?:, the [A-Z][\w'-]*)?))?(?: with (.+))?$/i.exec(text);
   if (!m) return null;
   const words = m[4]!.split(/ and |\s+/).filter(Boolean);
   const colors: string[] = [];
@@ -105,6 +105,13 @@ export function parseCopyExcept(text: string): CopyExcept | null {
   if (extra) {
     out.extraCounters = true;
     text = text.slice(extra[0].length);
+    if (!text) return out;
+  }
+  // Altered Ego : « except it enters with X additional +1/+1 counters on it » (le X du sort, 107.3m).
+  const extraX = /^it enters with X additional (\+1\/\+1) counters on it(?:, and |, |$)/i.exec(text);
+  if (extraX) {
+    out.extraX = extraX[1]!;
+    text = text.slice(extraX[0].length);
     if (!text) return out;
   }
   text = text.replace(/,(?: and)? (is|has) /gi, (_, v: string) => (v.toLowerCase() === "is" ? " and it's " : " and it has "));

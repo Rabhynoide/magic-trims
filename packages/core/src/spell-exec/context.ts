@@ -41,6 +41,8 @@ export interface EffectState {
   paid: boolean;
   /** « you may pay … {E} » (`payEnergy`) : le nombre de marqueurs payés ; absent s'il n'a pas payé. */
   energyPaid?: number;
+  /** Oversimplify : la force totale des créatures exilées par `exileAll`, par contrôleur (dernières informations connues). */
+  exiledPower?: Record<PlayerId, number>;
   /** Coalition Relic : les marqueurs retirés par « remove all … counters from ~ ». */
   countersRemoved?: number;
   /** Les cartes meulées par le dernier effet « mill ». */
@@ -134,6 +136,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
         if ("party" in q) return partySize(g, caster.id);
         if ("xPaid" in q) return x;
+        if ("commanderCasts" in q) {
+          const p = q.commanderCasts === "you" ? caster : legal[q.commanderCasts] && targets[q.commanderCasts]?.kind === "player" ? g.players[targets[q.commanderCasts]!.id] : undefined;
+          return Object.values(p?.commanderCasts ?? {}).reduce((a, b) => a + b, 0) + (q.plusX ? x : 0);
+        }
         if ("energyPaid" in q) return state.energyPaid ?? 0;
         if ("countersRemoved" in q) return state.countersRemoved ?? 0;
         if ("eventManaValue" in q) {

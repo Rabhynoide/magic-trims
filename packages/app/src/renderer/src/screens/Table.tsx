@@ -2220,6 +2220,12 @@ function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
           {pool[m] > 0 && <span className="mana-count">{pool[m]}</span>}
         </button>
       ))}
+      {isMe && view.players[playerId]!.lifeForMana === view.turn.number && (
+        // Channel : payer 1 PV pour ajouter {C}, à tout moment où une capacité de mana peut être activée (jusqu'à la fin du tour).
+        <button className="mana-life" data-testid="payer-pv-mana" title="Payer 1 point de vie pour ajouter {C} (jusqu'à la fin du tour)" onClick={() => void act({ type: "payLifeForMana" })}>
+          1 PV → <img src={manaSymbolUrl("C")} alt="C" />
+        </button>
+      )}
       {reserved.length > 0 && (
         <span className="mana-reserved" title="Mana réservé à certains sorts">
           {reserved.map((r) => `{${r.mana}}`).join("")} ({[...new Set(reserved.map((r) => manaRestrictionLabel(r)))].join(", ")})

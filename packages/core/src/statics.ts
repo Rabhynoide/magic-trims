@@ -237,6 +237,8 @@ export type StaticAbility =
       firstEachTurn?: boolean;
       /** Dualcast : « The second spell you cast each turn costs {2} less to cast » (2 : le deuxième, 3 : le troisième). */
       nthEachTurn?: number;
+      /** Zimone, Infinite Analyst : « The first spell you cast with {X} in its mana cost each turn » : seulement un sort avec {X} dans son coût de mana. */
+      withX?: boolean;
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
@@ -397,7 +399,7 @@ export type StaticAbility =
    * Hardened Scales (« that many plus one »), Corpsejack Menace, Doubling Season (« twice that many ») : les marqueurs mis
    * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
    */
-  | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean }
+  | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean; /** Ozolith : « an artifact or creature you control » : l'un de ces types. */ anyTypes?: string[]; /** Benevolent Hydra : « another creature you control » : pas la source. */ other?: boolean }
   /** Aether Refinery (« twice that many {E} »), Izzet Generatorium (« that many plus one {E} ») : l'énergie que reçoit le contrôleur (614.1a). */
   | { kind: "energyModify"; plusOne: boolean }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
@@ -635,8 +637,10 @@ export type CountSpec =
  * (un adversaire suffit) ; `self` : « it's attacking », « it's untapped ».
  */
 export type StaticCondition =
-  | { kind: "count"; count: CountSpec; min?: number; max?: number }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn"; min?: number; max?: number }
+  | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn"; min?: number; max?: number }
+  /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
+  | { kind: "all"; conds: StaticCondition[] }
   | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
@@ -1328,6 +1332,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const n = { an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
     if (filter) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[3]!), count: n };
   }
+  // Primo, the Unbounded : « ~ enters with twice X +1/+1 counters on it. »
+  if ((m = /^~ enters with twice x (\+1\/\+1) counters on it$/i.exec(l))) return { kind: "entersWithCounters", counter: counterKey(m[1]!), count: "X", each: 2 };
   if ((m = /^~ enters( tapped)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+\d+\/\+\d+|-\d+\/-\d+|first strike|double strike|[a-z]+) counters? on it$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[2]!.toLowerCase();
@@ -1540,8 +1546,15 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     if (dr && dwhen !== null) return { kind: "drawReplace", rep: dr.rep, ...(dwhen ? { when: dwhen } : {}) };
   }
   if (/^if (?:an effect would create one or more tokens under your control, it creates|one or more tokens would be created under your control,) twice that many of those tokens(?: are created)? instead$/i.test(l)) return { kind: "tokenDouble" };
-  if ((m = /^if one or more \+1\/\+1 counters would be put on (a creature|a permanent) you control, (that many plus one|twice that many) \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead$/i.exec(l)))
-    return { kind: "counterModify", counter: "+1/+1", creature: m[1] === "a creature", plusOne: m[2] === "that many plus one" };
+  if ((m = /^if one or more \+1\/\+1 counters would be put on (a creature|a permanent|another creature|an artifact or creature) you control, (that many plus one|twice that many) \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead$/i.exec(l)))
+    return {
+      kind: "counterModify",
+      counter: "+1/+1",
+      creature: /creature$/i.test(m[1]!) && !/artifact/i.test(m[1]!),
+      plusOne: m[2] === "that many plus one",
+      ...(/artifact/i.test(m[1]!) ? { anyTypes: ["artifact", "creature"] } : {}),
+      ...(/^another/i.test(m[1]!) ? { other: true } : {}),
+    };
   if (/^if an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead$/i.test(l)) return { kind: "counterModify", creature: false, plusOne: false };
   if ((m = /^if you would get one or more \{E\}\s*, you get (twice that many|that many plus one) \{E\} instead$/i.exec(l))) return { kind: "energyModify", plusOne: /plus one/i.test(m[1]!) };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
@@ -1896,6 +1909,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if ((m = /^(?:~|this spell) costs \{X\} less to cast, where X is (.+)$/i.exec(l))) {
     const x = parseXValue(m[1]!);
     return x ? { kind: "selfCost", amount: 1, x } : null;
+  }
+  // Zimone, Infinite Analyst : « The first spell you cast with {X} in its mana cost each turn costs {1} less to cast for each +1/+1 counter on ~. »
+  if ((m = /^the first spell you cast with \{X\} in its mana cost each turn costs \{(\d+)\} less to cast for each (\+1\/\+1|[a-z]+) counter on ~$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[1]!, 10), colors: [], types: [], notTypes: [], perCounter: m[2]!.toLowerCase(), firstEachTurn: true, withX: true };
   }
   if ((m = /^the first (.+?) spell you cast each turn costs \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const filter = parseSpellClass(m[1]!.trim());
@@ -2368,6 +2385,17 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
+  // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
+  if (/^an? land entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "landsEnteredThisTurn", min: 1 };
+  if ((m = /^you control a prime number of (.+)$/i.exec(t))) {
+    const count = parseCount(`${m[1]!} you control`);
+    if (count) return { kind: "count", count, prime: true };
+  }
+  if ((m = /^(.+?) and (you control .+|an? land entered .+)$/i.exec(t))) {
+    const a = parseStaticCondition(m[1]!);
+    const b = parseStaticCondition(m[2]!);
+    if (a && b) return { kind: "all", conds: [a, b] };
+  }
   if (/^an? creature died this turn$/i.test(t)) return { kind: "creatureDied" };
   if (/^you(?:'ve| have) cast another spell this turn$/i.test(t)) return { kind: "castOther" };
   if ((m = /^you(?:'ve| have) cast another (white|blue|black|red|green) spell this turn$/i.exec(t))) return { kind: "castOther", color: COLOR_WORDS[m[1]!.toLowerCase()] };
@@ -2514,10 +2542,15 @@ function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "all" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
-    case "count":
-      return within(countValue(g, cond.count, source));
+    case "all":
+      return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
+    case "count": {
+      const n = countValue(g, cond.count, source);
+      if (cond.prime && !isPrime(n)) return false;
+      return within(n);
+    }
     case "player": {
       const value = (id: PlayerId) => {
         const p = g.players[id]!;
@@ -2528,6 +2561,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
+        if (cond.stat === "landsEnteredThisTurn") return p.landsEnteredThisTurn?.turn === g.turn.number ? p.landsEnteredThisTurn.count : 0;
         if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
@@ -3228,12 +3262,12 @@ export function searchHijacker(g: GameState, searcherId: PlayerId): PlayerId | u
 }
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
-export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): number {
+export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean }): number {
   return costReductions(g, playerId, spell).generic;
 }
 
 /** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): { generic: number; colored: string[] } {
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean }): { generic: number; colored: string[] } {
   let generic = 0;
   const colored: string[] = [];
   const type = spell.typeLine.toLowerCase();
@@ -3252,9 +3286,11 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           }).length;
           if (before !== s.nthEachTurn - 1) continue;
         }
+        if (s.withX && !spell.hasX) continue;
         if (s.firstEachTurn) {
           const history = g.players[playerId]?.castHistory;
           const already = (history?.turn === g.turn.number ? history.spells : []).some((r) => {
+            if (s.withX && !r.hasX) return false;
             const t = r.typeLine.toLowerCase();
             return (s.types.length === 0 || s.types.some((x) => new RegExp(`\\b${x}\\b`).test(t))) && !s.notTypes.some((x) => new RegExp(`\\b${x}\\b`).test(t));
           });
@@ -4110,4 +4146,11 @@ export function spellTypeLineFor(g: GameState, playerId: PlayerId, typeLine: str
   // Les supertypes restent devant (« Legendary Enchantment Creature »).
   const sup = /^((?:Legendary|Basic|Snow|World)\s+)*/.exec(types)![0];
   return `${sup}${missing.join(" ")} ${types.slice(sup.length)}${subs ? ` — ${subs}` : ""}`;
+}
+
+/** Nombre premier (Zimone, All-Questioning). */
+export function isPrime(n: number): boolean {
+  if (n < 2 || !Number.isInteger(n)) return false;
+  for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
+  return true;
 }

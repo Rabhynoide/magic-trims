@@ -86,6 +86,14 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "doubleEventX": {
+      // Unbound Flourishing : le X du sort lancé est doublé (107.3 : la valeur choisie en le lançant, 601.2b).
+      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!spell || spell.zone !== "stack" || spell.ability) break;
+      spell.xValue = (spell.xValue ?? 0) * 2;
+      log(g, null, `${sourceName} : X de ${cardName(g, spell)} est doublé (X = ${spell.xValue}).`);
+      break;
+    }
     case "copySpell": {
       // « When you cast this spell, copy it » : des copies du sort source, au-dessus de lui sur la pile (règle 707.10).
       // « When you cast this spell » : le sort source ; sinon (Cosmic Crucible, Galvanic Iteration) le sort de l'événement.
