@@ -26,7 +26,7 @@ Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution),
 Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sans l'étape de choix 616.1. Dernière information connue de la source d'une capacité (608.2h, 113.7a) : brique `CardInstance.lastKnown` / `StackAbility.sourceMoves` / `sourceLastKnown` (PR 378), à réutiliser. Piste : étude `docs/etudes/moteurs-ouverts.md` (couches de remplacement façon Forge). Lire `regles.md` sections « Remplacement, prévention, couches ».
 - 614.9 / 616.1 redirections de blessures (Heroic Sacrifice, Pariah, en-Kor, Kor Chant, Beacon of Destiny) : appliquées avant remplacements et préventions, sans choix d'ordre ; « the next N » compte avant les autres modifications (PR 284, 343).
 - 615 prévention : reste « prevent the next N damage », « source / color of your choice », « for each 1 damage prevented », conditionnelles, sur permanents ciblés (PR 258).
-- 613.1c Exchange of Words / New Blood : types proposés = ceux des cartes de la partie ; échange non terminé si un objet part ; texte échangé = texte imprimé (PR 208). 707.9d copie face cachée : seulement force et endurance, pas la couleur.
+- 613.1c Exchange of Words / New Blood : types proposés = ceux des cartes de la partie ; échange non terminé si un objet part ; texte échangé = texte imprimé (PR 208).
 
 ## 2. Choix et cibles faits au mauvais moment (G/d, M)
 Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).
