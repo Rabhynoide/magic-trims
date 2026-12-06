@@ -43,6 +43,6 @@ describe("700.2b : modes d'une capacité déclenchée choisis en la mettant sur 
     g = act(g, "p1", { type: "chooseModes", cardId: reflex!.instanceId, modes: [0] });
     expect(g.cards[reflex!.instanceId]!.zone).toBe("stack");
     for (let i = 0; i < 10 && g.stack.length > 0 && g.priority; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
-    expect(hasKeyword(g, g.cards[id]!, "lifelink")).toBe(true);
+    expect(hasKeyword(g, g.cards[id]!, "Lifelink")).toBe(true);
   });
 });
