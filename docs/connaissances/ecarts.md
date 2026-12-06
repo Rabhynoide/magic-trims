@@ -30,7 +30,7 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 
 ## 2. Choix et cibles faits au mauvais moment (G/d, M)
 Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).
-- 701.44 Explorer : révélation au moment des choix de la résolution, avant les effets écrits plus tôt (PR 263). 701.62 manifester la terreur : idem.
+- 701.62 manifester la terreur : regard et choix au moment des choix de la résolution, avant les effets écrits plus tôt (PR 263) ; la question synchrone montrerait les deux cartes regardées à tous (options publiques).
 - 608.2g Rishkar's Expertise : cibles des capacités déclenchées choisies avant le lancer (PR 355).
 - 603.12 « When you do » : reste Lockjaw (approché par « If you do »), coûts « pay {E} », exert, « tap two creatures », « sacrifice a token », lignes de loyauté / activées (Grist, Ace) (PR 260).
 - 115.1 « any number of target » (The Thing) : choix à la résolution pour les capacités activées ; interface plafonnée au nombre d'objets de la table (PR 221, 222). « one or two targets » lu « jusqu'à deux » (PR 368). 115.3 cibles distinctes : seulement « jusqu'à N » lus.

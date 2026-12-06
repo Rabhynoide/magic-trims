@@ -3,8 +3,9 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, addRevealed, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
+import { askReplacementChoice } from "../replacement.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -493,9 +494,41 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (caster.zones.battlefield.length >= 10) grantCitysBlessing(g, caster);
       break;
     case "manifestDread":
-    case "explore":
-      // Tout se joue au moment des choix (`startCardChoice`) : révélation, marqueur, cimetière.
+      // Tout se joue au moment des choix (`startCardChoice`) : regard, choix, cimetière.
       break;
+    case "explore": {
+      // 701.44a : révélation au moment où l'effet s'applique (après les effets écrits plus tôt) ; terrain en main, sinon marqueur +1/+1
+      // et le contrôleur de la créature explorante choisit de laisser la carte ou de la mettre au cimetière.
+      const explorer = actingPermanent(g, source, effect.on, targets, legal);
+      const explorerName = explorer ? cardName(g, explorer) : "La créature";
+      const onField = !!explorer && explorer.zone === "battlefield";
+      const owner = onField ? g.players[explorer!.controllerId]! : caster;
+      const top = owner.zones.library[0];
+      if (!top) {
+        log(g, null, `${explorerName} explore : la bibliothèque est vide.`);
+        if (onField) addCounters(g, explorer!, "+1/+1", 1);
+        if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
+        break;
+      }
+      const revealed = g.cards[top]!;
+      addRevealed(revealed, g.turnOrder);
+      const name = cardName(g, revealed);
+      if (/\bLand\b/.test(currentTypeLine(g, revealed))) {
+        moveCardTo(g, top, "hand", "top");
+        log(g, null, `${explorerName} explore : ${name} (terrain) va dans la main de ${owner.name}.`);
+        if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: true });
+        break;
+      }
+      if (onField) addCounters(g, explorer!, "+1/+1", 1);
+      log(g, null, `${explorerName} explore : ${name} est révélée${onField ? `, ${explorerName} reçoit un marqueur +1/+1` : ""}.`);
+      if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
+      const answer = askReplacementChoice(owner.id, `${explorerName} explore : mettre ${name} dans ton cimetière ?`, [{ id: "graveyard", label: "Au cimetière" }, { id: "keep", label: "Laisser sur le dessus" }], "keep");
+      if (answer === "graveyard" && g.cards[top]?.zone === "library") {
+        moveCardTo(g, top, "graveyard", "top");
+        log(g, null, `${owner.name} met ${name} dans son cimetière.`);
+      }
+      break;
+    }
     case "investigate": {
       // 701.16a : enquêter = créer un jeton Indice ; « investigate twice » = deux actions, chacune avec son événement.
       const n = Math.max(0, amountOf(effect.count));

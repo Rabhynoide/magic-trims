@@ -60,6 +60,7 @@ export function mana(g: GameState, playerId: string, pool: string): GameState {
 
 export function resolveAll(g: GameState, max = 100): GameState {
   for (let i = 0; i < max && g.priority && g.stack.length > 0; i++) {
+    if (g.replacementChoice) break;
     if (g.stack.some((id) => g.cards[id]!.cardChoice || g.cards[id]!.ability?.needsTargets || g.cards[id]!.ability?.awaitingDecision || (g.cards[id]!.modes && !g.cards[id]!.modes!.chosen))) break;
     g = act(g, g.priority.playerId, { type: "passPriority" });
   }
