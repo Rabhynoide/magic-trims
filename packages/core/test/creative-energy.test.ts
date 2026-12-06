@@ -269,6 +269,26 @@ describe("Cartes du deck", () => {
     expect(g.cards[spell]!.zone).toBe("library");
     expect(g.players.p1!.zones.library.slice(-6)).toContain(spell);
   });
+  it("Aetherworks Marvel : la carte non lancée est mêlée au hasard aux autres cartes du dessous", () => {
+    let g = toMain(newTestGame(2));
+    let marvel: string;
+    [g, marvel] = put(g, "p1", real("Aetherworks Marvel"));
+    setEnergy(g, 6);
+    for (let i = 0; i < 6; i++) onTop(g, "p1", land(`T${i}`), i);
+    const spell = onTop(g, "p1", bear("Sort"), 0);
+    g = settle(act(g, "p1", { type: "activateAbility", cardId: marvel, index: 0 }));
+    g = choose(g, [spell]);
+    g = settle(g);
+    const positions = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const h = act({ ...structuredClone(g), rngState: seed * 7919 }, "p1", { type: "declineCast", cardId: spell });
+      const bottom = h.players.p1!.zones.library.slice(-6);
+      expect(bottom).toContain(spell);
+      expect(bottom.filter((id) => id !== spell).every((id) => /^T/.test(h.cardData[h.cards[id]!.cardId]!.name))).toBe(true);
+      positions.add(bottom.indexOf(spell));
+    }
+    expect(positions.size).toBeGreaterThan(1);
+  });
   it("Coalition Relic : à la première phase principale, retire ses marqueurs de charge et ajoute autant de mana", () => {
     let g = newTestGame(2);
     let relic: string;

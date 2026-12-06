@@ -1089,6 +1089,8 @@ export interface GameState {
     cardId: CardInstanceId;
     playerId: PlayerId;
     declined: "stay" | "bottom" | "hand" | "graveyard";
+    /** « … the rest on the bottom … in a random order » (cascade, Aetherworks Marvel) : cartes mises dessous par le même effet, avec lesquelles la carte non lancée est mêlée au hasard. */
+    randomBottom?: CardInstanceId[];
     /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */
     queue?: CardInstanceId[];
     /**

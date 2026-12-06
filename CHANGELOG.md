@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **Carte non lancée** (Aetherworks Marvel, cascade) : elle est mêlée au hasard aux autres cartes mises au-dessous de la bibliothèque, au lieu d'aller toujours tout en dessous. (PR 386)
 - **Créature mise en jeu « engagée et attaquante »** (Satya, Kari Zev, Jocasta, règle 508.4) : face à plusieurs adversaires, son contrôleur choisit le joueur qu'elle attaque (proposé : celui qu'attaque la source). (PR 385)
 - **Exchange of Words** (règle 612.5) : chaque créature reçoit le texte que l'autre avait vraiment (changé par New Blood, par exemple) et le garde même si l'autre quitte le champ de bataille. (PR 384)
 - **Copies avec exceptions** (règle 707.9d) : une copie « except it's white » (embaumement) ne garde plus Devoid, et une copie qui devient « a legendary Alien » ne garde plus Changeling. (PR 383)

@@ -1939,7 +1939,17 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     delete g.pendingCast;
     delete card.castPermission;
     log(g, actor.id, `${actor.name} ne lance pas ${cardName(g, card)}.`);
-    if (pending.declined === "bottom") moveCardTo(g, cardId, "library", "bottom");
+    if (pending.declined === "bottom") {
+      const moved = moveCardTo(g, cardId, "library", "bottom");
+      // 702.85a, « in a random order » : mêlée au hasard aux cartes mises dessous par le même effet.
+      const library = g.players[moved.ownerId]!.zones.library;
+      const group = [...(pending.randomBottom ?? []).filter((id) => library.includes(id)), moved.instanceId];
+      if (moved.zone === "library" && group.length > 1) {
+        const rest = library.filter((id) => !group.includes(id));
+        g.rngState = shuffleInPlace(group, g.rngState);
+        library.splice(0, library.length, ...rest, ...group);
+      }
+    }
     // Découvrir (701.57a) : la carte non lancée va dans la main.
     if (pending.declined === "hand") moveCardTo(g, cardId, "hand", "top");
     // Folie (702.35a) : la carte non lancée va au cimetière.
