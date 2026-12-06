@@ -138,7 +138,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         const reason = effect.ofEvent ? sourceName : "cascade";
         hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason };
         // 702.85a : lancée pendant la résolution ; sinon elle va au-dessous de la bibliothèque avec les autres cartes exilées.
-        g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: caster.id, declined: "bottom" };
+        g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: caster.id, declined: "bottom", randomBottom: exiled };
         log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : ${caster.name} exile ${cardName(g, hit)} (et ${plural(exiled.length, "autre carte", "autres cartes")} mises dessous) et peut la lancer sans payer son coût.`);
       } else log(g, null, `${effect.ofEvent ? sourceName : "Cascade"} : aucune carte trouvée.`);
       break;

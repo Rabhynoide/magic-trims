@@ -733,6 +733,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const rest = looked.filter((id) => !taken.includes(id));
       if (effect.rest === "bottom") {
         for (const id of bottomOrder(g, source, effects.indexOf(effect), !!effect.randomOrder, rest)) moveCardTo(g, id, "library", "bottom");
+        if (effect.randomOrder && g.pendingCast && taken.includes(g.pendingCast.cardId)) g.pendingCast.randomBottom = rest;
       } else {
         for (const id of rest) moveCardTo(g, id, "graveyard", "top");
       }
