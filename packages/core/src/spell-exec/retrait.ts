@@ -736,6 +736,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "exileIfDies": {
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "battlefield") break;
+      if (effect.ifDealt && !(damageFrom.sourceId && c.damagedBy?.includes(damageFrom.sourceId))) break;
       c.exileIfDiesTurn = g.turn.number;
       log(g, null, `${cardName(g, c)} sera exilé(e) au lieu de mourir ce tour-ci (${sourceName}).`);
       break;
