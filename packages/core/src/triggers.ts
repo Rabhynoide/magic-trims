@@ -172,6 +172,8 @@ export type TriggerEvent =
       /** C'était une créature, avec ces force et endurance en partant (dernière information connue). */
       creature?: boolean;
       stats?: { power: number; toughness: number };
+      /** 603.10a : les départs de même numéro sont simultanés (même effet, même passage de blessures de combat ou d'actions d'état). */
+      batch?: number;
     };
 
 /** Qui, par rapport au contrôleur de la capacité. */

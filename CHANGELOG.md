@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **Départs simultanés** (règle 603.10a) : une créature qui part à une étape d'un sort (« Destroy target creature. Destroy another target creature. ») ne voit plus les départs des étapes suivantes (Sally Sparrow n'enquête plus à tort) ; les créatures détruites par un même effet ou une même action d'état partent toujours ensemble. (PR 382)
 - **« If that creature would die this turn, exile it instead »** (Puncturing Blow, Anger of the Gods) passe par l'ordre des remplacements (616.1) : le remplacement propre à la créature (« shuffle it into its owner's library instead ») s'applique d'abord. Lu aussi après des blessures à plusieurs cibles (« a creature dealt damage this way ») et après un effet non ciblé (Narset's Rebuke, Torch the Tower). Cartes Commander gérées : 18 080 → 18 081. (PR 381)
 - **« Une source de ton choix »** (Circle of Protection, Pay No Heed, Healing Grace, règle 609.7a) : on peut aussi choisir un commandant ou un emblème de la zone de commandement, la source d'une capacité sur la pile même partie du champ de bataille (créature sacrifiée), les cibles d'un sort et les objets attendus par une capacité retardée. (PR 380)
 - **« La prochaine fois » qu'une créature infligerait des blessures** (Awe Strike, règle 615.8) : une créature qui piétine ne blesse plus le joueur après que le bloqueur a consommé la prévention : toutes les blessures infligées en même temps sont prévenues. (PR 379)
