@@ -1,0 +1,118 @@
+# Écarts aux règles officielles : synthèse par famille
+
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **78 écarts ouverts** (23 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+
+**Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
+
+Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare ou même résultat). Coût : S ≈ une PR courte (< 1 fil), M ≈ un fil, L ≈ plusieurs fils. « Cartes » = cartes citées dans les écarts (ordre de grandeur : la plupart sont des cas isolés, jamais plus de quelques cartes par ligne, sauf mention).
+
+| # | Famille | Écarts | Gravité | Coût | Priorité |
+|---|---|---|---|---|---|
+| 1 | Remplacements, prévention, redirections, dernière information | 9 | G | L | 1 |
+| 2 | Choix et cibles faits au mauvais moment | 12 | G/d | M | 2 |
+| 3 | Mots-clés et coûts alternatifs partiels | 16 | d (G pour kicker, morph) | L | 3 |
+| 4 | Déclencheurs retardés, conditions « si », marqueurs | 10 | G/d | M | 2 |
+| 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
+| 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 10 | d | M | 4 |
+| 7 | Mana, coûts, réserve | 5 | d | S | 4 |
+| 8 | Interface et face cachée | 5 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 7 | d | S | 5 |
+
+Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
+
+---
+
+## 1. Remplacements, prévention, redirections, dernière information (G, L)
+Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sans l'étape de choix 616.1 ni la « dernière information connue » (608.2h). Piste : étude `docs/etudes/moteurs-ouverts.md` (couches de remplacement façon Forge). Lire `regles.md` sections « Remplacement, prévention, couches ».
+- 614 / 616.1 « If that creature would die this turn, exile it instead » (Puncturing Blow) : remplacement direct, seules les formes à cible unique lues (PR 285).
+- 614.9 / 616.1 redirections de blessures (Heroic Sacrifice, Pariah, en-Kor, Kor Chant, Beacon of Destiny) : appliquées avant remplacements et préventions, sans choix d'ordre ; « the next N » compte avant les autres modifications (PR 284, 343).
+- 615 prévention : reste « prevent the next N damage », « source / color of your choice », « for each 1 damage prevented », conditionnelles, sur permanents ciblés (PR 258).
+- 609.7a « a source of your choice » (Circle of Protection, Pay No Heed) : choix limité aux permanents et sorts sur la pile, pas commandants en zone de commandement ni objets cités par un objet de la pile (PR 336).
+- 615.8 « The next time target creature would deal damage » (Awe Strike) : consommée par le premier destinataire d'une blessure simultanée (piétinement), pas par l'événement entier (PR 336).
+- 614.1a / 608.2h modification de blessures (Torbran, Gratuitous Violence) : source qui a quitté le champ jugée sur ses caractéristiques actuelles, pas la dernière connaissance (PR 339).
+- 603.4 « si » intervenant générique (délire, seuil) : source lue dans son état actuel, sans dernière information si elle a quitté le champ (PR 285).
+- 603.10a départs simultanés : tous les départs d'un même lot vus comme simultanés (Sally Sparrow), même venant d'étapes successives d'une résolution (PR 367).
+- 613.1c Exchange of Words / New Blood : types proposés = ceux des cartes de la partie ; échange non terminé si un objet part ; texte échangé = texte imprimé (PR 208). 707.9d copie face cachée : seulement force et endurance, pas la couleur.
+
+## 2. Choix et cibles faits au mauvais moment (G/d, M)
+Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).
+- 701.44 Explorer : révélation au moment des choix de la résolution, avant les effets écrits plus tôt (PR 263). 701.62 manifester la terreur : idem.
+- Payer de l'énergie « you may pay … {E} » : choix au début de la résolution (PR 372).
+- Voltstorm Angel : modes de la capacité réflexe choisis à sa résolution, attendu à la mise sur la pile (603.12) (PR 372).
+- Démonstration (702.144, Silverquill Lecturer) : adversaire désigné comme cible à la mise sur la pile, attendu à la résolution (PR 372).
+- Satya (508.4) : le jeton « tapped and attacking » attaque le même joueur que Satya ; attendu : choix du contrôleur (PR 372).
+- Aetherworks Marvel : carte non lancée au-dessous après les autres, attendu : ordre aléatoire avec elles (PR 372).
+- 608.2g Rishkar's Expertise : cibles des capacités déclenchées choisies avant le lancer (PR 355).
+- 603.12 « When you do » : reste Lockjaw (approché par « If you do »), coûts « pay {E} », exert, « tap two creatures », « sacrifice a token », lignes de loyauté / activées (Grist, Ace) (PR 260).
+- 115.1 « any number of target » (The Thing) : choix à la résolution pour les capacités activées ; interface plafonnée au nombre d'objets de la table (PR 221, 222). « one or two targets » lu « jusqu'à deux » (PR 368). 115.3 cibles distinctes : seulement « jusqu'à N » lus.
+- 707.10c copie de capacité « choisir de nouvelles cibles » : le contrôleur choisit (peut reprendre les mêmes) ; pas d'échappée / rétrospective donnée par un effet (PR 219).
+- 701.25 surveillance non gérée au milieu d'un texte ; modes de sort surveillant sans être le premier : fait à la fin (PR 237) ; Enhanced Surveillance, Eye of Duskmantle, River Song, Dream Eater, B'Elanna Torres, Search for Azcanta non gérés.
+- 608.2 / 101.4 « that player » : reprend le dernier joueur ciblé, sinon le joueur de l'événement (PR 266, 268).
+
+## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
+Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).
+- 702.33 kicker : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), « Spend only colored mana on X » (Emblazoned Golem).
+- 702.37 morph : coût « sacrifier » ou à plusieurs cartes ; révélation des cartes face cachée en fin de partie.
+- 702.27 rachat, 702.177 épuisement, 702.129 éternisation : seulement les coûts en mana (PR 263).
+- 702.160 prototype : combiné seulement avec « sans payer son coût », pas avec un autre coût alternatif (PR 265).
+- 702.119 émergence : refusée si le sort demande déjà un sacrifice en coût supplémentaire.
+- 702.132 aide : proposée avant le lancer et valable pour le tour, au lieu d'être décidée pendant le lancer.
+- 702.94 miracle : carte révélable jusqu'à la prochaine action, pas seulement à l'instant de la pioche.
+- 702.98 déchaîner / 702.136 émeute : choix proposé seulement à la résolution d'un sort ; arrivée autrement → sans marqueur (émeute : célérité).
+- 702.179 vitesse : « Max speed — {T}: Add … » non lu.
+- 702.171 Seller : coût repris de l'équipage, bonus « crews as though its power were greater » compté aussi.
+- 702.140 Mutation : commandant sous un permanent muté qui irait en main / bibliothèque sans choix de la zone de commandement.
+- Station : force de la créature engagée lue au paiement, pas à la résolution.
+- 701.42 Fusion : « if you both own and control … » vérifié à la résolution, pas au déclenchement (603.4).
+- 701.28f Transformer : permanent déjà transformé depuis la mise sur la pile se transforme quand même ; carte transformable reconnue par sa face arrière sans coût.
+- 702 mot-clé donné par un effet (« gains persist until end of turn ») non lu ; ligne mêlant plusieurs mots-clés (« Flying, persist ») non lue (PR 236). 702.xx Berserk : combat supplémentaire après la 2e phase principale non pris en compte ; créature qui quitte puis revient attaquant le même tour pourrait être détruite.
+- 601.2f ordre hausses puis baisses de coût pour le mana coloré. 509.1b « can block only creatures with flying » et protection de la couleur choisie.
+- 702.95 âme liée : « if unpaired » vérifié à la résolution seulement (PR 368). 702.63b « Vanishing » sans nombre : à confirmer.
+
+## 4. Déclencheurs retardés, conditions « si », marqueurs (G/d, M)
+Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, effets, durée, unique|répété, propriétaire}`).
+- 603.7 déclencheurs retardés : reste « that creature dies this turn », « your next upkeep », « until your next turn », objets hors jetons / exil (cartes remises en jeu depuis le cimetière).
+- Arcane Denial : « at the beginning of the next turn's upkeep » = entretien du joueur suivant, un tour supplémentaire non vu (PR 362).
+- TARDIS : cascade du prochain sort en déclencheur retardé, attendu : le sort a la cascade (PR 368).
+- 122.6 marqueur posé juste après l'arrivée, pas comme remplacement d'arrivée (PR 236). 122.6 Captain Marvel, Apex Avenger : « you put » = contrôleur de l'effet en résolution ; marqueurs d'un coût ou posés à l'arrivée ne déclenchent pas (PR 284). 122.6 / 603 « when the tenth +1/+1 counter is put on ».
+- 701.27 Ripples of Potential : choix des permanents mis hors phase avant la prolifération ; permanent sans marqueur possible reste proposé (PR 284).
+- Amped Raptor : « if you cast it from your hand » lu dans l'historique du tour (cas quasi impossible) (PR 372). Demolition Field : bibliothèque mélangée même sans recherche (PR 372).
+- « {E} you've paid or lost this turn » : seule l'énergie payée comptée (aucun effet du moteur n'en fait perdre) (PR 372).
+- Notion Thief : pioche déjà volée non revolée par le même voleur (garde-fou) (PR 263).
+- 701.19 Opposition Agent : seules les recherches de l'effet « search » détournées (PR 215).
+- 401.4 `graveyardCards` vers le dessous (plusieurs propriétaires) : pas rangé par le joueur (PR 353).
+
+## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
+- 800.4h ordre des remplacements demandé à un joueur parti abandonné au lieu d'être confié au joueur suivant ; « each opponent's end step » se déclenche encore pendant le tour d'un joueur parti (800.4j) (PR 360).
+- 800 équipes : « During your turn » ne compte pas le tour d'un coéquipier ; « an opponent's graveyard » compte un coéquipier comme adversaire (PR 285).
+- 722 contrôle du tour (Mindslaver, Worst Fears, Sorin Markov, Emrakul) : bibliothèque du joueur contrôlé non visible, actions manuelles du contrôlé refusées, décision non « attendue » non transmise ; non essayé en appli réelle (PR 273, 276).
+- 800.4 / 801 portée d'influence : voir `regles.md`.
+
+## 6. Mécaniques à moitié lues (d, M)
+- 701.38 vote : seulement des options en mots (pas de vote d'objet ou de joueur, secret ou supplémentaire) (PR 263).
+- 701.54 l'Anneau : niveaux 2 à 4 donnés au porteur, pas portés par un emblème.
+- 309 donjons : salles non lues (Twisted Caverns, Runestone Caverns, Mad Wizard's Lair, Veils of Fear, Sandfall Cell, Oubliette, Throne of the Dead Three).
+- 709.5 Salles : sans porte déverrouillée garde le nom de la carte ; « When you unlock this door », verrouiller (709.5g) non lus ; copie de Salle non traitée (PR 363).
+- 701.48 apprendre : aucune Leçon hors de la partie. 701.23 affrontement : seuls pioche et meule écrits avant sont appliqués avant la révélation.
+- Psychic Paper : nom choisi en texte libre, attendu un nom de carte réel (PR 368).
+- 502.3 « choose not to untap » : choix d'avance (option de menu), attendu pendant l'étape de dégagement (PR 368).
+- Fear of Sleep Paralysis : seul le retrait par le dégagement bloqué ; retrait manuel non bloqué (PR 363).
+- Aminatou −6 : « left / right » = sens de l'ordre du tour, pas de sièges réels (PR 362).
+- 113 Umbral Mantle : capacité donnée portée par l'équipement et non la créature équipée (PR 249). 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
+
+## 7. Mana, coûts, réserve (d, S)
+- 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).
+- 122.1 Solemnity : ajustements manuels de marqueurs permis (contournement voulu) ; Reflecting Pool absente du paiement automatique sans autre terrain définissant un type (PR 224).
+- 605 City of Brass : mana de « Whenever ~ becomes tapped, it deals N damage to you » non couvert (PR 228).
+- Paradigme / power-up : absents des CR d'avril 2025, implémentés d'après le texte de rappel ; paradigme limité aux sorts sans cible ; {3} de Malevolent Hermit payé automatiquement (PR 226).
+- 118 coûts « pay {E} » : voir famille 2.
+
+## 8. Interface et face cachée (d, S)
+- 708 face cachée : pas de zoom au survol d'une créature adverse face cachée ; morph sans parade garde le dos de carte mais affiche 2/2 (PR 230).
+- 508.1d « une seule créature peut attaquer » : obligation non vérifiée dès qu'une autre attaque ; un joueur qui passe l'étape sans rien déclarer n'est pas bloqué par la provocation (PR 225).
+- 510.2 Khârn : changement de contrôle aux actions d'état suivant les blessures, pas à la prévention (PR 225).
+- 106 / 401 : voir `regles.md` pour les affichages liés.
+
+## 9. Divers (cartes isolées, d, S)
+- 701.23 Boseiju : recherche de l'adversaire facultative, peut ne rien prendre (conforme au « may », à vérifier avec l'équilibrage) (PR 244).
+- Les autres cas isolés sont rattachés à leur famille ci-dessus. Les mots-clés non lus (prowess, flashback…) relèvent des issues `effet`, pas de ce fichier.

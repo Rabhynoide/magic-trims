@@ -4,6 +4,8 @@
 
 Audit du 2026-11-29, `packages/core` sur `main` (2e passage après PR #210 : lignes de combat, batailles, ordre des déclencheurs et rebond remises à jour). **Exigence du user : tout ce qui est implémenté doit respecter les règles complètes actuelles.** Avant d'ajouter un effet, lire la ligne de la section concernée : elle dit où est le code et quel écart connu éviter d'aggraver.
 
+**Écarts à traiter** : la liste des approximations ouvertes, regroupées par famille avec gravité et coût, est dans [`connaissances/ecarts.md`](connaissances/ecarts.md) ; la colonne « Écart » ci-dessous reste le détail par règle.
+
 Statut : **R** respectée · **P** partielle · **A** absente. Une issue GitHub (`bug`, `area: engine`) existe pour chaque écart important (colonne Issue). Fichiers dans `packages/core/src/` ; `red.` = `reducer.ts`.
 
 Principe de conception à garder en tête : les règles ne sont imposées que si `settings.enforceRules` (sinon contournement manuel voulu par le user). Les choix du joueur sont parfois remplacés par un automatisme : c'est la source de la plupart des écarts ci-dessous.
