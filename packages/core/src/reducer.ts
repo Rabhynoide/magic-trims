@@ -9643,6 +9643,14 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   typeLine = subList.length > 0 ? `${types} — ${subList.join(" ")}` : types;
   const oldName = face?.name ?? base.name;
   let text = stripPTDefinition(face?.oracleText ?? base.oracleText, oldName, except.power !== undefined);
+  // 707.9d : une exception qui fixe les couleurs (« it's white ») ou remplace les sous-types (« it's a legendary Alien ») retire la capacité
+  // caractéristique de l'original qui les définit (Devoid, « ~ is all colors », Changeling) ; pas une exception « in addition to ».
+  const dropped = [
+    ...(except.setColors ? [/^Devoid\b/i, /^(?:~|this \w+|.+?) is (?:all colors|colorless)\.?$/i] : []),
+    ...(except.setSubtypes ? [/^Changeling\b/i] : []),
+  ];
+  if (dropped.length > 0) text = text.split("\n").filter((line) => !dropped.some((re) => re.test(line))).join("\n");
+  const keptKeywords = base.keywords.filter((k) => !(except.setColors && /^Devoid$/i.test(k)) && !(except.setSubtypes && /^Changeling$/i.test(k)));
   // 201.5 : la copie renommée parle d'elle-même sous son nouveau nom.
   if (except.name) text = text.split(oldName).join(except.name);
   // Flesh Duplicate : la disparition, seulement si l'original ne l'a pas.
@@ -9656,7 +9664,7 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
     typeLine,
     // 707.9d : une exception qui fixe la force et l'endurance retire la capacité caractéristique de l'original qui les définit.
     oracleText: [text, ...vanishing, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), ...(except.abilities ?? [])].filter(Boolean).join("\n"),
-    keywords: [...new Set([...base.keywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
+    keywords: [...new Set([...keptKeywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
     ...(except.startingLoyalty ? { loyalty: except.startingLoyalty } : {}),
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,
