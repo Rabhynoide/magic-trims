@@ -1616,7 +1616,8 @@ function manaRiderLine(tilde: string): boolean {
 }
 
 export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
-  const key = `${cardName}\u0000${typeLine}\u0000${oracleText}`;
+  // La lecture sans réécriture de ligne (vérification d'un synonyme) a sa propre entrée : sinon une lecture réécrite, déjà en cache, ferait croire la ligne lue telle quelle.
+  const key = `${noLineRewrite ? "brut\u0000" : ""}${cardName}\u0000${typeLine}\u0000${oracleText}`;
   const cached = cache.get(key);
   if (cached) return cached;
   const result: PermanentAbilities = { triggers: [], activated: [], statics: [], unknown: [] };
