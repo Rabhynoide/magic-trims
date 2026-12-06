@@ -91,3 +91,37 @@ export function keepTriggerOrder(g: GameState): GameState {
   }
   return g;
 }
+
+/**
+ * Passe à l'étape suivante (joueur qui a la priorité, sinon joueur actif). Si l'étape attend des bloqueurs,
+ * chaque joueur attaqué qui doit encore les déclarer annonce « aucun bloqueur » (509.1).
+ */
+export function nextStepNoBlocks(g: GameState): GameState {
+  const r = applyAction(g, { actorId: g.priority?.playerId ?? g.turn.activePlayerId, action: { type: "nextStep" } });
+  if (r.ok) return r.state;
+  if (!/bloqueurs/.test(r.error) || !g.combat) throw new Error(r.error);
+  for (const defender of new Set(Object.values(g.combat.attackers))) {
+    const d = applyAction(g, { actorId: defender, action: { type: "declareBlockers", blocks: [] } });
+    if (d.ok) g = d.state;
+  }
+  return g;
+}
+
+/**
+ * Fait avancer la partie jusqu'à `done` (ordre des déclencheurs gardé, aucun bloqueur) : la pile se résout
+ * (priorité passée) avant de passer à l'étape suivante. Par exemple jusqu'au déclencheur des blessures de combat
+ * ou au choix demandé à l'étape de fin.
+ */
+export function advanceUntil(g: GameState, done: (g: GameState) => boolean, max = 20): GameState {
+  for (let i = 0; i < max && !done(g); i++) {
+    g = keepTriggerOrder(g);
+    if (done(g)) break;
+    if (g.stack.length > 0 && g.priority) {
+      const r = applyAction(g, { actorId: g.priority.playerId, action: { type: "passPriority" } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+    } else g = nextStepNoBlocks(g);
+  }
+  if (!done(g)) throw new Error(`Condition non atteinte après ${max} étapes (étape ${g.turn.step}, tour de ${g.turn.activePlayerId}).`);
+  return g;
+}
