@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **70 écarts ouverts** (31 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **68 écarts ouverts** (33 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -11,7 +11,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
 | 2 | Choix et cibles faits au mauvais moment | 10 | G/d | M | 2 |
 | 3 | Mots-clés et coûts alternatifs partiels | 16 | d (G pour kicker, morph) | L | 3 |
-| 4 | Déclencheurs retardés, conditions « si », marqueurs | 10 | G/d | M | 2 |
+| 4 | Déclencheurs retardés, conditions « si », marqueurs | 8 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 10 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 5 | d | S | 4 |
@@ -74,11 +74,9 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 701.19 Opposition Agent : seules les recherches de l'effet « search » détournées (PR 215).
 - 401.4 `graveyardCards` vers le dessous (plusieurs propriétaires) : pas rangé par le joueur (PR 353).
 - Jace, Architect of Thought −8 : les cartes exilées se lancent dans l'ordre du tour, sans choix de l'ordre (PR 375).
-- Guff Rewrites History : « for each player, choose target » permet de laisser un joueur sans cible même s'il a un permanent valide (PR 375).
 - 701.34 « Proliferate X times » (Expansion Algorithm) : les X choix sont demandés avant d'appliquer les proliférations ; un permanent qui reçoit son premier marqueur à la première n'est pas proposé à la deuxième (PR 377).
 - Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).
 - Ingenious Prodigy : « If you do » après le retrait facultatif d'un marqueur repose sur la condition revérifiée (PR 377).
-- Kinetic Ooze : la cible « any number of other target creatures » est demandée même si X < 10 (sans effet) (PR 377).
 - 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
