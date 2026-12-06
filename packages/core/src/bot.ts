@@ -168,6 +168,14 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     const picked: Target[] = [];
     let ok = true;
     for (const [i, spec] of specs.entries()) {
+      // « For each player, choose target … that player controls » : un permanent valide par joueur.
+      if (spec.perPlayer) {
+        for (const pid of g.turnOrder) {
+          const t = g.players[pid]!.zones.battlefield.find((id) => isLegalTarget(g, spec, { kind: "card", id }, botId, waiting.instanceId));
+          if (t) picked.push({ kind: "card", id: t });
+        }
+        continue;
+      }
       const t = targets[i];
       if (t && !spec.anyNumber && !(spec.distinct && picked.some((p) => p.kind === t.kind && p.id === t.id))) picked.push(t);
       else if (!spec.upTo && !spec.anyNumber) ok = false;

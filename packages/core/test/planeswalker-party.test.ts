@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
-import { cardSupport } from "../src/effects.js";
+import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -742,6 +742,26 @@ describe("Guff Rewrites History", () => {
     expect(g.cards[found]!.zone).toBe("battlefield");
     expect(g.cards[found]!.controllerId).toBe("p2");
     expect(g.players.p2!.zones.exile.filter((id) => g.cardData[g.cards[id]!.cardId]!.name === "Plaine")).toEqual([]);
+  });
+});
+
+describe("Guff Rewrites History : une cible par joueur (601.2c)", () => {
+  it("un joueur qui contrôle un permanent valide ne peut pas être laissé sans cible", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, theirs: string;
+    [g, mine] = put(g, "p1", bear("Ours A"), 1);
+    [g, theirs] = put(g, "p2", bear("Ours B"), 0);
+    let spell: string;
+    [g, spell] = inHand(g, "p1", real("Guff Rewrites History"));
+    g = mana(g, "p1", "CCCR");
+    refuse(g, "p1", { type: "castSpell", cardId: spell, targets: [card(g, mine)] });
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [card(g, mine), card(g, theirs)] });
+    expect(g.cards[spell]!.zone).toBe("stack");
+  });
+  it("« up to one target » reste facultatif", () => {
+    const r = parseSpellEffects("For each player, choose up to one target creature that player controls. Destroy those creatures.", "Test");
+    expect(r.targets[0]).toMatchObject({ perPlayer: true, upTo: true });
+    expect(r.targets[0]!.eachRequired).toBeUndefined();
   });
 });
 

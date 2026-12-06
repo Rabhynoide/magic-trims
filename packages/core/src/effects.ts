@@ -998,9 +998,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // The Thing : « Double the number of each kind of counter on any number of target permanents you control. »
     // Guff Rewrites History : « For each player, choose target nonenchantment, nonland permanent that player controls. » (une cible par joueur).
-    if ((m = /^for each player, choose (?:up to one )?target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
-      const filter = parsePermanentFilter(m[1]!)!;
-      const first = target({ label: permanentLabel(filter), permanent: filter, upTo: true, perPlayer: true });
+    if ((m = /^for each player, choose (up to one )?target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+      const filter = parsePermanentFilter(m[2]!)!;
+      const first = target({ label: permanentLabel(filter), permanent: filter, upTo: true, perPlayer: true, ...(m[1] ? {} : { eachRequired: true }) });
       const next = sentences.slice(sentences.indexOf(sentence) + 1).map((x) => x.replace(/\.$/, ""));
       const shuffle = /^those permanents' owners shuffle them into their libraries$/i.test(next[0] ?? "");
       const until = /^each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card$/i.test(next[1] ?? "");

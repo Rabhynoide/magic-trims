@@ -1011,6 +1011,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (effects.targets.some((s) => s.perPlayer)) {
         const owners = chosen.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId);
         if (new Set(owners).size !== owners.length) throw new ActionError("Une seule cible par joueur.");
+        const missing = missingPerPlayerTarget(g, effects.targets, chosen, actor.id, card.instanceId);
+        if (missing) throw new ActionError(`Choisis aussi une cible contrôlée par ${missing}.`);
       }
       // Silkguard : « each of up to X target … » : au plus X cibles pour cette spécification ; Entrancing Melody : « with mana value X » (vérifié avec ce X).
       const xSpec = effects.targets.findIndex((s) => s.maxX);
@@ -1766,6 +1768,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (effects.targets.some((s) => s.perOpponent || s.perPlayer)) {
       const owners = targets.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId);
       if (new Set(owners).size !== owners.length) throw new ActionError(effects.targets.some((s) => s.perPlayer) ? "Une seule cible par joueur." : "Une seule cible par adversaire.");
+      const missing = missingPerPlayerTarget(g, effects.targets, targets, actor.id, card.instanceId);
+      if (missing) throw new ActionError(`Choisis aussi une cible contrôlée par ${missing}.`);
     }
     targets.forEach((t, i) => {
       const spec = specAt(effects.targets, i)!;
@@ -7852,6 +7856,20 @@ const CARD_TYPE_WORDS = [...PERMANENT_TYPES, "instant", "sorcery", "kindred", "t
 
 /** Condition entre deux permanents échangés (Role Reversal, Daring Thief, Puca's Mischief, Modify Memory). */
 /** Nombre de cibles obligatoires : les dernières « up to one target » peuvent manquer. */
+/**
+ * « For each player, choose target … that player controls » (601.2c) : un joueur qui contrôle un permanent valide
+ * doit en avoir un ciblé. Renvoie le nom du premier joueur oublié.
+ */
+function missingPerPlayerTarget(g: GameState, specs: TargetSpec[], chosen: Target[], actorId: PlayerId, sourceId: CardInstanceId): string | undefined {
+  const spec = specs.find((s) => s.perPlayer && s.eachRequired);
+  if (!spec) return undefined;
+  const covered = new Set(chosen.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId));
+  const missing = g.turnOrder.find(
+    (pid) => !g.players[pid]!.hasConceded && !covered.has(pid) && g.players[pid]!.zones.battlefield.some((id) => isLegalTarget(g, spec, { kind: "card", id }, actorId, sourceId)),
+  );
+  return missing ? g.players[missing]!.name : undefined;
+}
+
 function requiredTargets(specs: { upTo?: boolean; anyNumber?: boolean }[]): number {
   let n = specs.length;
   while (n > 0 && (specs[n - 1]!.upTo || specs[n - 1]!.anyNumber)) n--;
