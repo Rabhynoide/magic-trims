@@ -2025,15 +2025,25 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // Fiery Temper-like, Kolaghan's Command-like : « If that creature would die this turn, exile it instead. » (la cible de l'effet précédent, 614.1a).
-    if (/^if (?:that|target) (?:creature|creature or planeswalker|permanent|planeswalker) would die this turn, exile it instead$|^if a (?:creature|permanent) dealt damage this way would die this turn, exile it instead$/i.test(s)) {
+    if (/^if (?:that|target) (?:creature|creature or planeswalker|permanent|planeswalker) would die this turn, exile it instead$|^if a (?:creature|permanent) dealt damage (?:this way|by ~) would die this turn, exile it instead$/i.test(s)) {
       const last = result.effects.at(-1);
       // Anger of the Gods, Underworld Fires : chaque créature blessée par les blessures de groupe qui précèdent.
-      if (last?.type === "damageGroup" && /dealt damage this way/i.test(s)) {
+      if (last?.type === "damageGroup" && /dealt damage/i.test(s)) {
         last.exileIfDies = true;
         continue;
       }
-      if (last && "target" in last && typeof last.target === "number") {
-        result.effects.push({ type: "exileIfDies", target: last.target });
+      // « dealt damage this way » : chaque cible blessée par les effets qui précèdent (Serpentine Spike, Torch the Tower).
+      if (/dealt damage/i.test(s)) {
+        const hurt = [...new Set(result.effects.flatMap((e) => (e.type === "damage" && typeof e.target === "number" ? [e.target] : [])))];
+        if (hurt.length > 0) {
+          for (const target of hurt) result.effects.push({ type: "exileIfDies", target, ifDealt: true });
+          continue;
+        }
+      }
+      // « that creature » : la cible du plus récent effet ciblé (Narset's Rebuke : « Add {U}{R}{W} » entre les deux).
+      const aimed = [...result.effects].reverse().find((e) => "target" in e && typeof e.target === "number");
+      if (!/dealt damage/i.test(s) && aimed && "target" in aimed && typeof aimed.target === "number") {
+        result.effects.push({ type: "exileIfDies", target: aimed.target });
         continue;
       }
     }

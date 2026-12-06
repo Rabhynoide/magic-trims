@@ -1281,7 +1281,7 @@ type EffectBase =
   /** Power Pack : « exile target … card from your graveyard chosen at random ». */
   | { type: "exileGraveyardCard"; target: number }
   /** Lightning Helix-like : « If that creature would die this turn, exile it instead. » (remplacement 614, la cible de l'effet précédent). */
-  | { type: "exileIfDies"; target: number }
+  | { type: "exileIfDies"; target: number; /** « a creature dealt damage this way » : seulement si cette cible a reçu des blessures de l'objet. */ ifDealt?: boolean }
   /** 614.1a jusqu'à la fin du tour : « If a source you control would deal damage this turn, it deals double that damage instead » (Insult, Goblin Goliath, The Flame of Keld III). */
   | { type: "damageModifyTurn"; mod: DamageModify }
   /** Power Pack : « At the beginning of your next upkeep, you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent) ; `exileInstead` : « If that spell would be put into your graveyard, exile it instead ». */

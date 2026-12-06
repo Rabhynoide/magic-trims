@@ -2366,11 +2366,6 @@ export function moveCardTo(
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
   }
-  // « If that creature would die this turn, exile it instead » (remplacement 614.1a : il ne « meurt » pas).
-  if (from === "battlefield" && to === "graveyard" && card.exileIfDiesTurn === g.turn.number) {
-    log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
-    to = "exile";
-  }
   // Remplacements d'une mise au cimetière (614.1a, 614.6), dans la file 616.1 (le contrôleur de l'objet, ou son propriétaire, choisit l'ordre) :
   // Benevolent Geist, marqueur de finalité, statiques `graveyardReplace` (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano)
   // et effets « this turn » (Malicious Eclipse).
@@ -2384,6 +2379,8 @@ export function moveCardTo(
       reps.push({ id, label, ...(self ? { self: true } : {}), applies: (e) => e.to === "graveyard", apply: () => destEvent(t), commit: () => log(g, null, `${cardName(g, card)} est ${destLabel[t]}.`) });
     const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
     if (!card.isToken && own.some((s) => s.kind === "exileInsteadOfGraveyard")) push("exil-à-la-place", `${cardName(g, card)} : exilé(e) à la place`, "exile", true);
+    // « If that creature would die this turn, exile it instead » (Puncturing Blow, Anger of the Gods : 614.1a, dans la file 616.1).
+    if (from === "battlefield" && card.exileIfDiesTurn === g.turn.number && !card.faceDown && isCreature(g, card)) push("exil-si-meurt", `${cardName(g, card)} : exilé(e) s'il meurt ce tour`, "exile", false);
     if (from === "battlefield" && (card.counters[FINALITY] ?? 0) > 0) {
       reps.push({ id: "finalité", label: "Marqueur de finalité", self: true, applies: (e) => e.to === "graveyard", apply: () => ({ to: "exile", position: "top" }), commit: () => log(g, null, `${cardName(g, card)} est exilé à la place (marqueur de finalité).`) });
     }

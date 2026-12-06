@@ -299,6 +299,37 @@ describe("Remplacement et prévention (#65)", () => {
     expect(g.cards[victim]!.damage).toBe(5);
   });
 
+  it("Puncturing Blow dans la file 616.1 : le remplacement de soi-même de la créature passe d'abord (616.1a)", () => {
+    let g = toMain(newTestGame(2));
+    let victim: string, blow: string;
+    [g, victim] = put(g, "p2", fakeCard("Ours têtu", { typeLine: "Creature — Bear", power: "2", toughness: "2", oracleText: "If this creature would die, shuffle it into its owner's library instead." }));
+    [g, blow] = inHand(g, "p1", real("Puncturing Blow"));
+    g = mana(g, "p1", "CCRR");
+    g = act(g, "p1", { type: "castSpell", cardId: blow, targets: [{ kind: "card", id: victim }] });
+    g = resolveAll(g);
+    // Mélangée dans la bibliothèque (nouvel objet, 400.7), pas exilée.
+    const named = (zone: "library" | "exile") => g.players.p2!.zones[zone].filter((id) => g.cardData[g.cards[id]!.cardId]?.name === "Ours têtu").length;
+    expect(named("library")).toBe(1);
+    expect(named("exile")).toBe(0);
+  });
+
+  it("« If a creature dealt damage this way would die this turn » après des blessures à plusieurs cibles ; « that creature » après un effet non ciblé", () => {
+    const multi = "Twin Bolt deals 3 damage to each of up to two target creatures. If a creature dealt damage this way would die this turn, exile it instead.";
+    expect(parseSpellEffects(multi, "Twin Bolt").effects.filter((e) => e.type === "exileIfDies")).toHaveLength(2);
+    const rebuke = "Narset's Rebuke deals 5 damage to target creature. Add {U}{R}{W}. If that creature would die this turn, exile it instead.";
+    expect(parseSpellEffects(rebuke, "Narset's Rebuke")).toMatchObject({ unknown: [] });
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, bolt: string;
+    [g, a] = put(g, "p2", bear());
+    [g, b] = put(g, "p2", bear(), 0);
+    [g, bolt] = inHand(g, "p1", fakeCard("Twin Bolt", { typeLine: "Instant", oracleText: multi, manaCost: "{R}" }));
+    g = mana(g, "p1", "R");
+    g = act(g, "p1", { type: "castSpell", cardId: bolt, targets: [{ kind: "card", id: a }, { kind: "card", id: b }] });
+    g = resolveAll(g);
+    expect(g.cards[a]!.zone).toBe("exile");
+    expect(g.cards[b]!.zone).toBe("exile");
+  });
+
   it("Dissipate : le sort contré est exilé au lieu d'aller au cimetière", () => {
     const parsed = parseSpellEffects(real("Dissipate").oracleText, "Dissipate");
     expect(parsed.unknown).toEqual([]);
