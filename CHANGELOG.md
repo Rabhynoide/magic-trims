@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **Cartes du cimetière remises sur la bibliothèque** (Footbottom Feast, règle 401.4) : leur propriétaire choisit leur ordre. (PR 388)
 - **Guff Rewrites History** (règle 601.2c) : il faut choisir une cible pour chaque joueur qui contrôle un permanent valide. (PR 387)
 - **Carte non lancée** (Aetherworks Marvel, cascade) : elle est mêlée au hasard aux autres cartes mises au-dessous de la bibliothèque, au lieu d'aller toujours tout en dessous. (PR 386)
 - **Créature mise en jeu « engagée et attaquante »** (Satya, Kari Zev, Jocasta, règle 508.4) : face à plusieurs adversaires, son contrôleur choisit le joueur qu'elle attaque (proposé : celui qu'attaque la source). (PR 385)
