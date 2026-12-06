@@ -130,6 +130,7 @@ function textEffects(g: GameState, card: CardInstance, subtypes: string[]): Text
     apply: (o) => {
       const mod = e.mod;
       if (mod.kind === "exchangeText") {
+        if (mod.texts) return { ...o, textBox: [...mod.texts[mod.pair[0] === self ? 0 : 1]] };
         const other = g.cards[mod.pair[0] === self ? mod.pair[1] : mod.pair[0]];
         return other ? { ...o, textBox: printedTextLines(g, other) } : o;
       }
@@ -707,7 +708,8 @@ export function pruneContinuousEffects(g: GameState): void {
     .filter((e) => {
       if (e.affected.length === 0) return false;
       // Un échange de zones de texte n'a plus lieu si l'un des deux objets est parti.
-      if (e.mod.kind === "exchangeText" && e.affected.length < 2) return false;
+      // (612.5 : avec les textes gardés, celui qui reste garde le texte reçu tant que l'effet dure.)
+      if (e.mod.kind === "exchangeText" && !e.mod.texts && e.affected.length < 2) return false;
       if (e.duration.type === "sourceOnBattlefield") return !!e.sourceId && g.cards[e.sourceId]?.zone === "battlefield";
       if (e.duration.type === "source") {
         const src = e.sourceId ? g.cards[e.sourceId] : undefined;
