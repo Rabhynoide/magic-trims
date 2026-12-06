@@ -43,7 +43,7 @@ export type TriggerEvent =
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** Une capacité activée (pas de mana) est mise sur la pile : `cardId` = la capacité sur la pile, `sourceId` = sa source (Rings of Brighthearth). */
-  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean }
+  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
@@ -234,7 +234,7 @@ type TriggerConditionBase =
   /** « When ~ becomes monstrous » (701.37b). */
   | { on: "monstrous" }
   /** Rings of Brighthearth : « Whenever you activate an ability » ; Kurkesh : « … an ability of an artifact » (`artifact`). */
-  | { on: "activated"; whose: Whose; artifact?: boolean; /** « you activate a loyalty ability » (606.3). */ loyalty?: boolean; /** Leori : « an ability of a Jace planeswalker » (sous-type du planeswalker source). */ planeswalkerType?: string; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean }
+  | { on: "activated"; whose: Whose; artifact?: boolean; /** « you activate a loyalty ability » (606.3). */ loyalty?: boolean; /** Leori : « an ability of a Jace planeswalker » (sous-type du planeswalker source). */ planeswalkerType?: string; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean; /** Unbound Flourishing : « an ability with {X} in its activation cost ». */ hasX?: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
@@ -539,6 +539,8 @@ function parseCastFilter(text: string): CastFilter | null {
     else if (w in COLOR_WORDS) f.colors = [...(f.colors ?? []), COLOR_WORDS[w]!];
     else if (w.startsWith("non") && w.slice(3) in COLOR_WORDS) f.notColors = [...(f.notColors ?? []), COLOR_WORDS[w.slice(3)]!];
     else if (w === "kicked") f.kicked = true;
+    // Sort de permanent (110.4b) : tout sort qui n'est ni un éphémère ni un rituel.
+    else if (w === "permanent" && f.notTypes.length === 0) f.notTypes.push("instant", "sorcery");
     // Hors-la-loi (700.12) : Assassin, Mercenary, Pirate, Rogue, Warlock.
     else if (w === "outlaw" && !f.subtypes) f.subtypes = [...OUTLAWS];
     else if (w.startsWith("non") && CARD_TYPE_WORDS.includes(w.slice(3))) f.notTypes.push(w.slice(3));
@@ -881,6 +883,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
   if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
+  if ((m = /^(you|a player|an opponent) activates? an ability with \{X\} in its activation cost$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, hasX: true };
   // Jaya's Phoenix, Repeated Reverberation : « you activate a loyalty ability » ; Leori : « you activate an ability of a Jace planeswalker ».
   if ((m = /^(you|a player|an opponent) activates? a loyalty ability$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, loyalty: true };
   if ((m = /^(you|a player|an opponent) activates? an ability of an? ([A-Z][a-z'-]+) planeswalker$/.exec(t.charAt(0).toLowerCase() + t.slice(1)))) return { on: "activated", whose: whose(m[1]!)!, planeswalkerType: m[2]! };
@@ -2733,6 +2736,7 @@ export function conditionMatches(
       if (c.on !== "activated") return false;
       if (c.artifact && !/\bArtifact\b/.test(event.typeLine)) return false;
       if (c.loyalty && !event.loyalty) return false;
+      if (c.hasX && !event.hasX) return false;
       if (c.planeswalkerType && !(/\bPlaneswalker\b/.test(event.typeLine) && new RegExp(`—.*\\b${c.planeswalkerType}\\b`).test(event.typeLine))) return false;
       if (c.attachedHost) return g.cards[source.instanceId]?.attachedTo === event.sourceId;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);

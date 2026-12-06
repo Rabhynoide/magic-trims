@@ -69,6 +69,8 @@ export type GameAction =
    * `manaOptions` quand la carte peut produire plusieurs sortes de mana.
    */
   | { type: "tapForMana"; cardId: CardInstanceId; choice?: number }
+  /** Channel : « any time you could activate a mana ability, you may pay 1 life. If you do, add {C} » (605.1b : une capacité de mana du joueur). */
+  | { type: "payLifeForMana" }
   /** Salles (709.5e) : payer le coût de mana d'une porte verrouillée pour la déverrouiller (action spéciale, en vitesse de rituel). `door` : 0 gauche, 1 droite. */
   | { type: "unlockDoor"; cardId: CardInstanceId; door: 0 | 1 }
   /**

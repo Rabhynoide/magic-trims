@@ -394,6 +394,15 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "doorUnlocked", playerId: actor.id, cardId: card.instanceId, door, full: !wasFull && unlocked[0] && unlocked[1] });
   },
 
+  payLifeForMana(g, actor) {
+    if (actor.lifeForMana !== g.turn.number) throw new ActionError("Aucun effet ne te permet de payer des PV pour du mana ce tour.");
+    // 119.4 : on ne peut payer des PV qu'en en ayant assez.
+    if (actor.life < 1) throw new ActionError("Tu n'as pas assez de points de vie.");
+    payLife(g, actor, 1);
+    actor.manaPool.C += 1;
+    log(g, actor.id, `${actor.name} paie 1 PV et ajoute {C}.`);
+  },
+
   tapForMana(g, actor, { cardId, choice }) {
     const card = getCard(g, cardId);
     assertCanHandle(g, actor, card);
@@ -1308,7 +1317,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       delete actor.assistOffer;
       log(g, helper.id, `${helper.name} aide ${actor.name} en payant {${assisted}} pour ${name}.`);
     }
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText }, payWith);
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}) }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLife(g, actor, lifeX);
     for (const c of delved) moveCardTo(g, c.instanceId, "exile", "top");
@@ -1414,6 +1423,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const fromZone = card.zone === "graveyard" || card.zone === "exile" ? card.zone : undefined;
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
     cast.stormCount = stormCount;
+    if (payment.riders.length > 0) applyCommanderManaRiders(g, actor, cast, payment.riders);
     if (fromHand) cast.castFromHand = true;
     if (fromZone === "exile") cast.castFromExile = true;
     else delete cast.castFromExile;
@@ -7259,12 +7269,13 @@ function payMana(
   extraGeneric: number,
   excludeId: CardInstanceId | undefined,
   what: string,
-  spell?: { typeLine: string; oracleText: string; ability?: boolean },
+  spell?: { typeLine: string; oracleText: string; ability?: boolean; commander?: boolean },
   payWith?: ManaSource[],
-): { spent: ManaType[]; life: number } {
+): { spent: ManaType[]; life: number; riders: NonNullable<PlayerState["manaRiders"]> } {
   const cost = parseManaCost(costText);
+  const xCost = /\{X\}/i.test(costText);
   // Le mana réservé (Primal Beyond…) compte seulement pour les sorts du bon type.
-  const usable = () => (actor.restrictedMana ?? []).filter((r) => restrictionFits(r, spell));
+  const usable = () => (actor.restrictedMana ?? []).filter((r) => restrictionFits(r, spell, xCost));
   const poolWith = () => {
     const pool = { ...actor.manaPool };
     for (const r of usable()) pool[r.mana] += 1;
@@ -7286,13 +7297,13 @@ function payMana(
       const choice = src.choice ?? 0;
       if (!cardManaOptions(g, card)[choice]) throw new ActionError(`${cardName(g, card)} ne produit pas ce mana : ajoute-le à la main.`);
       const only = cardManaRestrictions(g, card)[choice];
-      if (only && !restrictionFits(only, spell)) throw new ActionError(`Le mana de ${cardName(g, card)} ne peut pas payer ${what}.`);
+      if (only && !restrictionFits(only, spell, xCost)) throw new ActionError(`Le mana de ${cardName(g, card)} ne peut pas payer ${what}.`);
       tapForMana(g, actor, card, choice);
     }
   }
   let payment = payFromPool(poolWith(), cost, x, extraGeneric);
   while (!payment.ok) {
-    const source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell);
+    const source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell, xCost);
     if (source) paymentRecorder?.sources.push({ cardId: source.card.instanceId, choice: source.choice });
     if (!source) {
       const missing = payment.need.kind === "color" ? payment.need.options.map((m) => `{${m}}`).join(" ou ") : "du mana";
@@ -7305,10 +7316,20 @@ function payMana(
   const reserved = usable();
   const before = poolWith();
   const newPool = { ...actor.manaPool };
+  const riders: NonNullable<PlayerState["manaRiders"]> = [];
   for (const m of MANA_TYPES) {
     const used = before[m] - payment.pool[m];
     const fromReserved = Math.min(used, reserved.filter((r) => r.mana === m).length);
     newPool[m] -= used - fromReserved;
+    // Opal Palace, Study Hall : pour le commandant, le mana qui porte un effet sert d'abord ; pour un autre coût,
+    // le joueur garde ce mana-là tant qu'il en a d'autre de la même couleur.
+    if (actor.manaRiders?.some((r) => r.mana === m)) {
+      const mine = actor.manaRiders.filter((r) => r.mana === m);
+      const spentRiders = spell?.commander ? Math.min(used - fromReserved, mine.length) : Math.max(0, mine.length - newPool[m]);
+      const gone = mine.slice(0, spentRiders);
+      if (spell?.commander) riders.push(...gone);
+      actor.manaRiders = actor.manaRiders.filter((r) => !gone.includes(r));
+    }
     let left = fromReserved;
     actor.restrictedMana = (actor.restrictedMana ?? []).filter((r) => {
       if (left > 0 && r.mana === m && reserved.includes(r)) {
@@ -7319,8 +7340,9 @@ function payMana(
     });
   }
   actor.manaPool = newPool;
+  if (actor.manaRiders?.length === 0) delete actor.manaRiders;
   if (payment.life > 0) payLife(g, actor, payment.life);
-  return { spent: payment.spent, life: payment.life };
+  return { spent: payment.spent, life: payment.life, riders };
 }
 
 /** Dépenser N (700.14) : le mana dépensé ce tour pour lancer des sorts, et l'événement qui fait passer les seuils. */
@@ -7985,6 +8007,10 @@ function activateAbility(
   if (duplicate) throw new ActionError(duplicate);
   const anyColor = ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"));
   if (anyColor && (!color || !isManaType(color) || color === "C")) throw new ActionError("Choisis la couleur du mana.");
+  // Opal Palace : une couleur de l'identité des commandants (903.4) ; aucune s'il n'y en a pas (903.4f).
+  if (ability.effects.effects.some((e) => e.type === "manaAny" && e.identity) && color && !commanderColors(g, actor.id).includes(color)) {
+    throw new ActionError("Cette couleur n'est pas dans l'identité de couleur de ton commandant.");
+  }
 
   // Paiement : mana d'abord (sans engager la source si elle s'engage pour le coût), puis le reste.
   const sourceData = g.cardData[card.cardId];
@@ -8129,7 +8155,7 @@ function activateAbility(
   const how2 = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   log(g, actor.id, `${actor.name} active ${name}${aimed}${how2} : « ${ability.text} ».`);
   // Rings of Brighthearth : « Whenever you activate an ability » (602.2 : la capacité est activée une fois mise sur la pile et payée).
-  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}) });
+  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}), ...(/\{X\}/.test(ability.costText) ? { hasX: true } : {}) });
 }
 
 /** Mal d'invocation (302.6) : une créature arrivée ce tour ne peut pas s'engager ({T}) pour du mana, sauf célérité. */
@@ -8194,6 +8220,7 @@ function findManaSource(
   need: ManaNeed,
   exclude: CardInstanceId,
   spell?: { typeLine: string; oracleText: string; ability?: boolean },
+  xCost = false,
 ): { card: CardInstance; choice: number } | null {
   let best: { card: CardInstance; choice: number; score: number } | null = null;
   for (const id of actor.zones.battlefield) {
@@ -8203,7 +8230,7 @@ function findManaSource(
     const restrictions = cardManaRestrictions(g, card);
     options.forEach((mana, choice) => {
       const only = restrictions[choice];
-      if (only && !restrictionFits(only, spell)) return;
+      if (only && !restrictionFits(only, spell, xCost)) return;
       const fits = need.kind === "any" || mana.some((m: ManaType) => need.options.includes(m));
       if (!fits) return;
       const isLandCard = /\bLand\b/.test(faceTypeLine(g, card, card.faceIndex));
@@ -8389,7 +8416,9 @@ function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string): Ma
 const RESTRICTION_TYPE_WORDS = /^(Artifact|Creature|Enchantment|Instant|Sorcery|Planeswalker|Battle|Legendary|Kindred)$/i;
 
 /** Ce mana réservé peut-il payer ce sort (ou cette capacité) ? */
-function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined): boolean {
+function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined, xCost = false): boolean {
+  // Elementalist's Palette : seulement pour un coût qui contient {X} (601.2f : celui du sort ou de la capacité).
+  if (r.xCost) return xCost;
   if (!spell || !r.subtype) return false;
   if (spell.ability && r.anyAbility) return true;
   if (spell.ability && !r.abilities) return false;
@@ -10075,6 +10104,7 @@ function enterStep(g: GameState, step: TurnStep): void {
     } else delete p.manaPersist;
     p.manaPool = kept;
     delete p.restrictedMana;
+    delete p.manaRiders;
   }
   switch (step) {
     case "beginCombat":
@@ -10735,4 +10765,28 @@ export function unprepare(g: GameState, card: CardInstance): void {
   if (!copy || copy.zone !== "exile") return;
   removeFromZone(g, copy);
   delete g.cards[copy.instanceId];
+}
+
+/**
+ * Opal Palace, Study Hall : le mana dépensé pour lancer le commandant portait un effet.
+ * « it enters with additional +1/+1 counters » : remplacement à son arrivée (614.1c) ; « When you spend this mana … scry X » :
+ * capacité déclenchée, mise sur la pile au-dessus du sort (603.3). X : les lancements depuis la zone de commandement, celui-ci compris.
+ */
+function applyCommanderManaRiders(g: GameState, actor: PlayerState, cast: CardInstance, riders: NonNullable<PlayerState["manaRiders"]>): void {
+  const casts = actor.commanderCasts[cast.instanceId] ?? 0;
+  for (const r of riders) {
+    if (r.rider === "commanderCounters") {
+      if (casts > 0) cast.enterExtraCounters = [...(cast.enterExtraCounters ?? []), { kind: "+1/+1", n: casts }];
+      log(g, actor.id, `${r.sourceName} : ${cardName(g, cast)} arrivera avec ${casts} marqueur${casts > 1 ? "s" : ""} +1/+1 de plus.`);
+      continue;
+    }
+    const source = g.cards[r.sourceId] ?? cast;
+    const trigger = newInstance(g, source.cardId, actor.id, "stack");
+    trigger.faceIndex = source.faceIndex;
+    trigger.ownerId = actor.id;
+    trigger.revealedTo = [...g.turnOrder];
+    trigger.ability = { sourceId: r.sourceId, sourceName: r.sourceName, text: "When you spend this mana to cast your commander, scry X.", index: -1, faceIndex: source.faceIndex, reflexive: { targets: [], effects: [{ type: "scry", count: casts }], unknown: [] } };
+    g.stack.push(trigger.instanceId);
+    log(g, actor.id, `${r.sourceName} se déclenche : ${actor.name} regarde les ${casts} cartes du dessus de sa bibliothèque (regard ${casts}) à sa résolution.`);
+  }
 }

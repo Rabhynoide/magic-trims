@@ -781,7 +781,11 @@ export interface PlayerState {
   /** Mana gardé jusqu'à la fin du tour malgré les changements d'étape (Colossal Plow) : plafond par couleur. */
   manaPersist?: { turn: number; mana: ManaPool };
   /** Mana qui ne sert qu'à certains sorts (Primal Beyond : les Élémentaux ; Vibranium : les artefacts) ; vidé avec la réserve. */
-  restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean }[];
+  restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean; xCost?: boolean }[];
+  /** Opal Palace, Study Hall : mana de la réserve qui porte un effet s'il sert à lancer le commandant (une entrée par mana). */
+  /** Channel : jusqu'à la fin de ce tour, le joueur peut payer 1 PV pour ajouter {C} (le numéro du tour). */
+  lifeForMana?: number;
+  manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry"; sourceId: CardInstanceId; sourceName: string }[];
   /** Arrêts pour répondre pendant le tour des autres (toutes les étapes clés par défaut). */
   priorityStops?: PriorityStops;
   hasConceded: boolean;

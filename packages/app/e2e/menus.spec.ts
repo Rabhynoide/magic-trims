@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
-import { badges, cadeau, dissimule, citadelle, conspiration, epuiser, eveil, fusion, nomEtType, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { badges, cadeau, dissimule, citadelle, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -93,4 +93,13 @@ test("menu « Retourner face visible » d'une créature dissimulée (Ransom Note
   appli = await lancer(dissimule());
   const entrees = await menuDeCarte(appli.page, appli.ids.ours!);
   expect(entrees.some((e) => /Retourner face visible pour \{1\}\{G\}/.test(e))).toBe(true);
+});
+
+test("bouton « 1 PV → {C} » de Channel (Yavimaya Bloomsage)", async () => {
+  appli = await lancer(payerPvMana());
+  const bouton = appli.page.getByTestId("payer-pv-mana");
+  await expect(bouton).toBeVisible();
+  await bouton.click();
+  await expect(appli.page.getByLabel("Mana incolore : 1")).toBeVisible();
+  await appli.page.screenshot({ path: "e2e-captures/bouton-pv-mana.png" });
 });

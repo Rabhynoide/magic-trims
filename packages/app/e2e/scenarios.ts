@@ -190,6 +190,13 @@ export function dissimule(): Scenario {
   return { game: g, ids: { ours } };
 }
 
+/** Channel (Yavimaya Bloomsage) vient de se résoudre : bouton « 1 PV → {C} » près de la réserve de mana. */
+export function payerPvMana(): Scenario {
+  const g = base(2);
+  g.players.p1!.lifeForMana = g.turn.number;
+  return { game: g, ids: {} };
+}
+
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */
 export function snapshotOf(s: Scenario): HostSnapshot {
   const joueurs = s.game.turnOrder.map((id, i) => ({

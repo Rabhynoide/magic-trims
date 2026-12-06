@@ -860,10 +860,12 @@ type EffectBase =
   /** Le total de vie devient N (119.5 : gain ou perte de la différence) : Blessed Wind, « target player's life total becomes 20 ». */
   | { type: "setLife"; who: Who; value: Amount }
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
-  | { type: "manaAny"; count: number | "greatestPower" }
+  | { type: "manaAny"; count: number | "greatestPower"; /** Opal Palace : « any color in your commander's color identity » (903.4). */ identity?: boolean }
+  /** Opal Palace, Study Hall : « If/When you spend this mana to cast your commander, … » : le mana ajouté porte cet effet. */
+  | { type: "manaRider"; rider: "commanderCounters" | "commanderScry" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
   /** `restrict` : « Spend this mana only to cast noncreature spells » (Immortus) : mot de type, éventuellement « Noncreature ». */
-  | { type: "manaPer"; mana: string; amount: Amount; restrict?: string }
+  | { type: "manaPer"; mana: string; amount: Amount; restrict?: string; /** Elementalist's Palette : « Spend this mana only on costs that contain {X} ». */ xOnly?: boolean }
   /** « Add four mana in any combination of colors » (Baxter Building), « Add X mana in any combination of {U} and/or {R} » (Vivi) : le joueur choisit chaque mana (`GameState.pendingMana`). */
   | { type: "manaCombo"; count: Amount; allowed: string[]; /** Photon : « add that much mana of any one color » : tout le mana est de la même couleur. */ sameColor?: boolean; /** Photon : « you don't lose this mana as steps and phases end ». */ persist?: boolean; /** Interplanar Beacon : « two mana of different colors ». */ distinct?: boolean; /** « Spend this mana only to cast planeswalker spells » : type de sort permis (comme manaPer.restrict). */ restrict?: string }
   /**
@@ -1464,6 +1466,10 @@ type EffectBase =
   /** Greffe (702.58a) : « move a +1/+1 counter from ~ onto that creature ». */
   | { type: "moveCounterToEvent"; kind: string }
   /** Rings of Brighthearth : « copy that ability » (la capacité activée de l'événement). */
+  /** Unbound Flourishing : « double the value of X » (le X du sort de l'événement, encore sur la pile). */
+  | { type: "doubleEventX" }
+  /** Channel : « Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}. » */
+  | { type: "lifeForMana" }
   | { type: "copyEventAbility"; newTargets?: boolean; /** « copy that ability twice » (Repeated Reverberation). */ times?: number }
   /**
    * Capacité retardée « la prochaine fois / jusqu'à la fin du tour » qui copie (603.7) : Jaya's Phoenix (`texts` : une capacité de loyauté), Repeated

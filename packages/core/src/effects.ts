@@ -810,6 +810,25 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       (result.effects.at(-1) as Extract<Effect, { type: "mana" }>).restrict = { subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), abilities: true };
       continue;
     }
+    // Elementalist's Palette : « Spend this mana only on costs that contain {X}. » (sort ou capacité dont le coût contient {X}).
+    if (/^spend this mana only on costs that contain \{X\}$/i.test(s) && result.effects.at(-1)?.type === "manaPer") {
+      (result.effects.at(-1) as Extract<Effect, { type: "manaPer" }>).xOnly = true;
+      continue;
+    }
+    // Opal Palace : « If you spend this mana to cast your commander, it enters with a number of additional +1/+1 counters on it equal to
+    // the number of times it's been cast from the command zone this game. » ; Study Hall : « When you spend this mana to cast your commander,
+    // scry X, where X is the number of times it's been cast from the command zone this game. »
+    if (result.effects.at(-1)?.type === "manaAny" || result.effects.at(-1)?.type === "manaRider") {
+      const tail = "the number of times it's been cast from the command zone this game";
+      if (new RegExp(`^if you spend this mana to cast your commander, it enters with a number of additional \\+1/\\+1 counters on it equal to ${tail}$`, "i").test(s)) {
+        result.effects.push({ type: "manaRider", rider: "commanderCounters" });
+        continue;
+      }
+      if (new RegExp(`^when you spend this mana to cast your commander, scry X, where X is ${tail}$`, "i").test(s)) {
+        result.effects.push({ type: "manaRider", rider: "commanderScry" });
+        continue;
+      }
+    }
     // Immortus : « Spend this mana only to cast noncreature spells. » (la mana de l'effet précédent).
     if ((m = /^spend this mana only to cast (?:an? )?(\w+) spells?$/i.exec(s))) {
       const last = result.effects.at(-1);
@@ -2923,6 +2942,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "moveCounterToEvent", kind: m[1]!.toLowerCase() });
       continue;
     }
+    // Channel : « Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}. »
+    if (/^until end of turn, any time you could activate a mana ability, you may pay 1 life$/i.test(s) && /^if you do, add \{C\}\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "lifeForMana" });
+      followUps.push(/^if you do, add \{C\}$/i);
+      continue;
+    }
+    if (/^double the value of X$/i.test(s)) {
+      result.effects.push({ type: "doubleEventX" });
+      continue;
+    }
     if ((m = /^copy that ability( twice)?$/i.exec(s))) {
       result.effects.push({ type: "copyEventAbility", ...(m[1] ? { times: 2 } : {}) });
       continue;
@@ -3815,6 +3844,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^exile ~ with ${NUM} (${COUNTER_KIND_WORDS}) counters? on it$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
       result.exileSelf = true;
       result.exileSelfCounters = { kind: counterKind(m[2]!), n: amount(m[1]!) as number };
+    } else if (
+      // Astral Cornucopia : « Choose a color. Add one mana of that color for each charge counter on ~. » (la couleur est choisie à l'activation).
+      /^choose a color$/i.test(s) &&
+      (m = /^add one mana of that color for each (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "")) &&
+      countOf(m[1]!)
+    ) {
+      result.effects.push({ type: "manaPer", mana: "any", amount: countOf(m[1]!)! });
+      followUps.push(/^add one mana of that color for each /i);
     } else if (
       // Nykthos : « Choose a color. Add an amount of mana of that color equal to your devotion to that color. » (la couleur est choisie à l'activation).
       /^choose a color$/i.test(s) &&

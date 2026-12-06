@@ -640,6 +640,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^add x mana in any combination of colors, where x is the greatest power among creatures you control$/i.test(s)) {
     return [{ type: "manaAny", count: "greatestPower" }];
   }
+  // Opal Palace : « Add one mana of any color in your commander's color identity. » (903.4 : la couleur est vérifiée à l'activation).
+  if (/^add one mana of any color in your commanders?'(?:s)? color identity$/i.test(s)) return [{ type: "manaAny", count: 1, identity: true }];
   if ((m = /^add (one|two|three) mana of any (?:one )?color$/i.exec(s))) {
     return [{ type: "manaAny", count: amount(m[1]!) as number }];
   }

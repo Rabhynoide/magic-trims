@@ -44,6 +44,7 @@ import {
   modesMax,
   mostCommonCreatureType,
   stateFromView,
+  commanderColors,
   suggestPayment,
   sagaChapters,
   crewCost,
@@ -620,7 +621,9 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       void act(payWith ? { ...activateAction, payWith } : activateAction);
     };
     if (ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"))) {
-      for (const color of COLOR_CHOICES) {
+      // Opal Palace : seulement les couleurs de l'identité du commandant (903.4).
+      const identity = ability.effects.effects.some((e) => e.type === "manaAny" && e.identity) ? commanderColors(stateFromView(view), view.viewerId) : null;
+      for (const color of COLOR_CHOICES.filter((c) => !identity || identity.includes(c))) {
         items.push({ label: `Activer (${cost}) : ajouter ${formatMana([color])}`, disabled: card.tapped && ability.cost.tap, onClick: () => void activate(color) });
       }
     } else items.push({ label, disabled: card.tapped && ability.cost.tap, onClick: () => void activate() });

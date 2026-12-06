@@ -1389,6 +1389,18 @@ textarea:focus {
 .mana-pool .mana.has {
   opacity: 1;
 }
+.mana-pool .mana-life {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+.mana-pool .mana-life img {
+  width: 14px;
+  height: 14px;
+}
 .mana-pool .mana:disabled {
   cursor: default;
 }
