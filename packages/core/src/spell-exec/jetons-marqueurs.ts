@@ -67,10 +67,17 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         set: "emb",
         collectorNumber: "0",
       };
-      const emblem = newInstance(g, dataId, caster.id, "command");
-      caster.zones.command.push(emblem.instanceId);
-      emblem.revealedTo = [...g.turnOrder];
-      log(g, null, `${caster.name} obtient un emblème : « ${effect.text} »`);
+      if (effect.untilYourNextTurn) g.cardData[dataId] = { ...g.cardData[dataId]!, name: `Effet de ${sourceName}` };
+      for (const owner of effect.who === "opponents" ? opponentsOf(g, caster.id) : [caster]) {
+        const emblem = newInstance(g, dataId, owner.id, "command");
+        owner.zones.command.push(emblem.instanceId);
+        emblem.revealedTo = [...g.turnOrder];
+        // Capacité retardée à durée (603.7) : elle disparaît au début du prochain tour du lanceur.
+        if (effect.untilYourNextTurn) {
+          emblem.expiresTurnOf = caster.id;
+          log(g, null, `Jusqu'au prochain tour de ${caster.name} : « ${effect.text} » (${sourceName}).`);
+        } else log(g, null, `${owner.name} obtient un emblème : « ${effect.text} »`);
+      }
       break;
     }
     case "namedToken": {
@@ -297,6 +304,19 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (!host || host.zone !== "battlefield") break;
       const count = addCounters(g, host, effect.kind, effect.double ? (host.counters[effect.kind] ?? 0) : effect.count);
       if (count > 0) log(g, null, `${cardName(g, host)} reçoit ${plural(count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      break;
+    }
+    case "removeCounterEach": {
+      // Les permanents choisis à la résolution perdent chacun un marqueur ; leur nombre sert à « that many ».
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && c.controllerId === caster.id);
+      let n = 0;
+      for (const c of chosen) {
+        if (removeCounters(g, c, effect.kind, 1) > 0) {
+          n++;
+          log(g, null, `${cardName(g, c)} perd un marqueur ${counterLabel(effect.kind)}.`);
+        }
+      }
+      state.countersRemoved = n;
       break;
     }
     case "counterSelf": {

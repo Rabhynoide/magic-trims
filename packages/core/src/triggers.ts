@@ -10,6 +10,7 @@
  * gérer à la main (et la carte porte sa pastille).
  */
 import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
+import { installTriggerTextCheck } from "./effects-trigger.js";
 import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
@@ -42,7 +43,7 @@ export type TriggerEvent =
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** Une capacité activée (pas de mana) est mise sur la pile : `cardId` = la capacité sur la pile, `sourceId` = sa source (Rings of Brighthearth). */
-  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string }
+  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
@@ -233,7 +234,7 @@ type TriggerConditionBase =
   /** « When ~ becomes monstrous » (701.37b). */
   | { on: "monstrous" }
   /** Rings of Brighthearth : « Whenever you activate an ability » ; Kurkesh : « … an ability of an artifact » (`artifact`). */
-  | { on: "activated"; whose: Whose; artifact?: boolean; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean }
+  | { on: "activated"; whose: Whose; artifact?: boolean; /** « you activate a loyalty ability » (606.3). */ loyalty?: boolean; /** Leori : « an ability of a Jace planeswalker » (sous-type du planeswalker source). */ planeswalkerType?: string; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
@@ -878,6 +879,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
   if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
+  // Jaya's Phoenix, Repeated Reverberation : « you activate a loyalty ability » ; Leori : « you activate an ability of a Jace planeswalker ».
+  if ((m = /^(you|a player|an opponent) activates? a loyalty ability$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, loyalty: true };
+  if ((m = /^(you|a player|an opponent) activates? an ability of an? ([A-Z][a-z'-]+) planeswalker$/.exec(t.charAt(0).toLowerCase() + t.slice(1)))) return { on: "activated", whose: whose(m[1]!)!, planeswalkerType: m[2]! };
   if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   if (/^damage that would be dealt to you is prevented$/i.test(t)) return { on: "youPrevented" };
@@ -988,7 +992,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
   if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
   if (/^you attack with your commander$/i.test(t)) return { on: "attack", whose: "you", commander: true };
-  if ((m = /^(an opponent|a player) attacks you with (two|three|four|five) or more creatures$/i.exec(t))) {
+  if ((m = /^(an opponent|a player) attacks you(?: and\/or planeswalkers you control)? with (two|three|four|five) or more creatures$/i.exec(t))) {
     return { on: "attack", whose: whose(m[1]!)!, defender: "you", min: NUMBER_WORDS[m[2]!.toLowerCase()]! };
   }
   if ((m = /^one or more creatures (an opponent controls|you control) attack you and aren't blocked$/i.exec(t)) && /opponent/i.test(m[1]!)) {
@@ -1521,7 +1525,11 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
   if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\byou may play that card for as long as (?:~|this saga) remains on the battlefield\.?/i, "").replace(/\bhas cascade and you may planeswalk\.?$/i, "").replace(/\. You may exile all other creatures\. If you do, (?:~|this saga) deals \d+ damage to you\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "")
     // The Mending of Dominaria : « Mill two cards, then you may return a creature card from your graveyard to your hand » (`returnChoose.optional`).
-    .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to your hand\.?$/i, ""))) return null;
+    .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to your hand\.?$/i, "")
+    // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
+    .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|them)[^.]*\.?$/i, "")
+    // Cartographer's Hawk : « If you do, you may search your library for a Plains card, … » (chercher peut ne rien trouver, 701.23b, comme Demolition Field).
+    .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 
@@ -1918,7 +1926,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       // Keeper of the Accord : « if that player controls more creatures / lands than you » (le joueur de l'étape).
       const thatMore = /^if that player controls more (creatures|lands) than you, (.+)$/i.exec(body);
-      if (thatMore && condition?.on === "step") {
+      // Cartographer's Hawk : « deals combat damage to a player who controls more lands than you » (le joueur blessé).
+      if (thatMore && (condition?.on === "step" || (condition?.on === "combatDamage" && condition.player))) {
         onlyIf = /creatures/i.test(thatMore[1]!) ? "eventPlayerMoreCreatures" : "eventPlayerMoreLands";
         body = thatMore[2]!;
       }
@@ -2011,7 +2020,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if (an opponent is the monarch|(?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you're |you have (?!\d+ or more life)|an? creature died|\w+ or more players have lost).+?), (.+)$/i.exec(body);
+      const stateIf = /^if (an opponent is the monarch|(?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an? creature died|\w+ or more players have lost).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
       if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };
@@ -2057,6 +2066,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (selfCounters && NUMBER_WORDS_AND_DIGITS(selfCounters[1]!) !== undefined) {
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
         body = selfCounters[3]!;
+      }
+      // Gatewatch Beacon : « if this artifact has loyalty counters on it, … » (au moins un).
+      const anyCounters = /^if ~ has (\+1\/\+1|-1\/-1|[a-z]+) counters on it, (.+)$/i.exec(body);
+      if (anyCounters) {
+        ifState = { ...ifState, selfCounters: { kind: anyCounters[1]!.toLowerCase(), atLeast: 1 } };
+        body = anyCounters[2]!;
       }
       // Cartes « Enduring » : « When ~ dies, if it was a creature, … » : seule une créature meurt dans le moteur (700.4, événement `dies`), la condition est donc remplie.
       const wasCreature = /^if it was a creature, (.+)$/i.exec(body);
@@ -2707,6 +2722,8 @@ export function conditionMatches(
     case "activated":
       if (c.on !== "activated") return false;
       if (c.artifact && !/\bArtifact\b/.test(event.typeLine)) return false;
+      if (c.loyalty && !event.loyalty) return false;
+      if (c.planeswalkerType && !(/\bPlaneswalker\b/.test(event.typeLine) && new RegExp(`—.*\\b${c.planeswalkerType}\\b`).test(event.typeLine))) return false;
       if (c.attachedHost) return g.cards[source.instanceId]?.attachedTo === event.sourceId;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cycled":
@@ -2884,3 +2901,8 @@ function sacrificedHasType(g: GameState, event: Extract<TriggerEvent, { type: "s
   const data = g.cardData[event.dataId];
   return typeLineHasCreatureType(event.typeLine, data?.faces?.[event.faceIndex]?.oracleText ?? data?.oracleText ?? "", subtype);
 }
+
+installTriggerTextCheck((text) => {
+  const read = parsePermanentAbilities(text, "~", "Emblem");
+  return read.triggers.length === 1 && read.activated.length === 0 && read.statics.length === 0 && read.unknown.length === 0 && read.triggers[0]!.effects.unknown.length === 0;
+});

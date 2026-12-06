@@ -176,6 +176,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "discardChoose": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
       for (const id of chosen) discardCard(g, id);
+      state.discardedThisWay = chosen;
       if (chosen.length > 0) state.paid = true;
       if (chosen.length > 0) log(g, null, `${caster.name} défausse ${plural(chosen.length, "carte")}.`);
       if (effect.thenDraw && chosen.length > 0) drawCards(g, caster, effect.thenDraw);
@@ -379,6 +380,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         } else if (effect.to === "hand" || (effect.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
         else {
           const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: effect.tapped ?? false });
+          if (entered.zone === "battlefield") {
+            // Nahiri, the Harbinger : « It gains haste. Return it to your hand at the beginning of the next end step. »
+            c_noteObject(entered.instanceId);
+            if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
+          }
           // Fabled Passage : quatre terrains ou plus après l'arrivée → la terre est dégagée.
           if (effect.untapIfLands !== undefined && entered.tapped) {
             const lands = Object.values(g.cards).filter((x) => x.zone === "battlefield" && x.controllerId === owner.id && /\bLand\b/.test(faceTypeLine(g, x, x.faceIndex))).length;
@@ -781,11 +787,26 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "drawReveal": {
+      // Jace, Mirror Mage : la carte piochée est révélée à tous ; sa valeur de mana sert à l'effet suivant.
+      const before = caster.drawnThisTurn?.turn === g.turn.number ? caster.drawnThisTurn.ids.length : 0;
+      drawCards(g, caster, 1);
+      const ids = caster.drawnThisTurn?.turn === g.turn.number ? caster.drawnThisTurn.ids : [];
+      const drawn = ids.length > before ? g.cards[ids.at(-1)!] : undefined;
+      if (drawn && drawn.zone === "hand") {
+        addRevealed(drawn, g.turnOrder);
+        state.drawnRevealed = drawn.instanceId;
+        log(g, null, `${caster.name} révèle ${cardName(g, drawn)} (valeur de mana ${g.cardData[drawn.cardId]?.manaValue ?? 0}).`);
+      }
+      break;
+    }
     case "eventCardToHand": {
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-      if (c && c.zone === (ability?.eventZone ?? "exile") && ability?.eventCardId) {
+      // Cartographer's Hawk : « When this creature deals combat damage …, return it to its owner's hand » (la source elle-même, sur le champ de bataille).
+      if (c && c.zone === (ability?.eventZone ?? (c.instanceId === ability?.sourceId ? "battlefield" : "exile")) && ability?.eventCardId) {
         const name = cardName(g, c);
         moveCardTo(g, c.instanceId, "hand", "top");
+        state.optionalDone = true;
         log(g, null, `${caster.name} met ${name} dans sa main.`);
       }
       break;

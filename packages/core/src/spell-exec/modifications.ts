@@ -77,7 +77,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "animate": {
-      const cards = effect.self ? [self] : effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!);
+      const cards = effect.self ? [self] : effect.target !== undefined ? (effect.each ? targets.map((_, i) => (i >= effect.target! ? card(i) : undefined)) : [card(effect.target)]) : allMatching(effect.filter!);
       for (const c of cards) {
         if (!c || c.zone !== "battlefield" || c.faceDown) continue;
         const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
@@ -93,7 +93,13 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.loseAbilities ? { loseAbilities: true } : {}),
         };
         c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
-        grantKeywords(g, c, effect.keywords);
+        if (effect.forever) {
+          if (effect.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: effect.keywords.map((k) => k.toLowerCase()) } });
+          for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "forever" });
+        } else {
+          grantKeywords(g, c, effect.keywords);
+          for (const text of effect.abilities ?? []) grantAbilityText(g, c, text);
+        }
         const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
         const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
         const what = effect.subtypes || effect.colors
@@ -250,7 +256,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       src.counters[effect.kind] = (src.counters[effect.kind] ?? 0) - 1;
       if (!src.counters[effect.kind]) delete src.counters[effect.kind];
       addCounters(g, to, effect.kind, 1);
-      log(g, null, `${cardName(g, src)} déplace un marqueur ${counterLabel(effect.kind)} sur ${cardName(g, to)} (greffe).`);
+      log(g, null, `${cardName(g, src)} déplace un marqueur ${counterLabel(effect.kind)} sur ${cardName(g, to)}${effect.kind === "+1/+1" ? " (greffe)" : ""}.`);
       break;
     }
     case "pumpTarget": {

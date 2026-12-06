@@ -100,12 +100,21 @@ export const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", blac
 export function parseCopyExcept(text: string): CopyExcept | null {
   const out: CopyExcept = {};
   // Auton Soldier : « it isn't legendary, is an artifact in addition to its other types, and has myriad » (sujet sous-entendu).
+  // Spark Double : les marqueurs en plus selon le type de la copie (une seule exception, lue d'un bloc).
+  const extra = /^it enters with an additional \+1\/\+1 counter on it if it's a creature, (?:and )?it enters with an additional loyalty counter on it if it's a planeswalker(?:, and |, |$)/i.exec(text);
+  if (extra) {
+    out.extraCounters = true;
+    text = text.slice(extra[0].length);
+    if (!text) return out;
+  }
   text = text.replace(/,(?: and)? (is|has) /gi, (_, v: string) => (v.toLowerCase() === "is" ? " and it's " : " and it has "));
-  for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains) )|, (?=it(?:'s| has) )/i)) {
+  for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains|s starting loyalty) )|, (?=it(?:'s| has|s starting loyalty) )/i)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
     if (/^it(?:'s not| isn't) legendary$/i.test(part)) {
       out.nonLegendary = true;
+    } else if ((m = /^its starting loyalty is (\d+)$/i.exec(part))) {
+      out.startingLoyalty = m[1]!;
     } else if ((m = /^it's an? (legendary )?((?:[A-Z][a-z]+ )*[A-Z][a-z]+) named ([A-Z][\w' ,-]+)$/.exec(part))) {
       if (m[1]) out.legendary = true;
       out.setSubtypes = m[2]!.split(" ");

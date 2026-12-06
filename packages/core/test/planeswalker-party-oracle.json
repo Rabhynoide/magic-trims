@@ -1,0 +1,261 @@
+[
+ {
+  "name": "Interplanar Beacon",
+  "typeLine": "Land",
+  "oracleText": "Whenever you cast a planeswalker spell, you gain 1 life.\n{T}: Add {C}.\n{1}, {T}: Add two mana of different colors. Spend this mana only to cast planeswalker spells."
+ },
+ {
+  "name": "Onakke Oathkeeper",
+  "typeLine": "Creature — Ogre Spirit",
+  "oracleText": "Creatures can't attack planeswalkers you control unless their controller pays {1} for each creature they control that's attacking a planeswalker you control.\n{4}{W}{W}, Exile this card from your graveyard: Return target planeswalker card from your graveyard to the battlefield.",
+  "manaCost": "{1}{W}",
+  "power": "0",
+  "toughness": "4"
+ },
+ {
+  "name": "Teyo, Geometric Tactician",
+  "typeLine": "Legendary Planeswalker — Teyo",
+  "oracleText": "When Teyo enters, create a 0/4 white Wall creature token with defender and flying.\n+1: You and target opponent each draw a card.\n−2: Choose left or right. Until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent.",
+  "manaCost": "{2}{W}",
+  "loyalty": "3"
+ },
+ {
+  "name": "Chandra, Torch of Defiance",
+  "typeLine": "Legendary Planeswalker — Chandra",
+  "oracleText": "+1: Exile the top card of your library. You may cast that card. If you don't, Chandra deals 2 damage to each opponent.\n+1: Add {R}{R}.\n−3: Chandra deals 4 damage to target creature.\n−7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\"",
+  "manaCost": "{2}{R}{R}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Jace, Architect of Thought",
+  "typeLine": "Legendary Planeswalker — Jace",
+  "oracleText": "+1: Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn.\n−2: Reveal the top three cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other on the bottom of your library in any order.\n−8: For each player, search that player's library for a nonland card and exile it, then that player shuffles. You may cast those cards without paying their mana costs.",
+  "manaCost": "{2}{U}{U}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Gatewatch Beacon",
+  "typeLine": "Artifact",
+  "oracleText": "This artifact enters with three loyalty counters on it.\n{T}: Add {W}.\nWhenever a planeswalker you control enters, if this artifact has loyalty counters on it, you may move a loyalty counter from this artifact onto that planeswalker.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Semester's End",
+  "typeLine": "Instant",
+  "oracleText": "Exile any number of target creatures and/or planeswalkers you control. At the beginning of the next end step, return each of them to the battlefield under its owner's control. Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker.",
+  "manaCost": "{3}{W}"
+ },
+ {
+  "name": "Sparkshaper Visionary",
+  "typeLine": "Creature — Human Wizard",
+  "oracleText": "At the beginning of combat on your turn, choose any number of target planeswalkers you control. Until end of turn, they become 3/3 blue Bird creatures with flying, hexproof, and \"Whenever this creature deals combat damage to a player, scry 1.\" (They're no longer planeswalkers. Loyalty abilities can still be activated.)",
+  "manaCost": "{2}{U}",
+  "power": "0",
+  "toughness": "5"
+ },
+ {
+  "name": "Sarkhan the Masterless",
+  "typeLine": "Legendary Planeswalker — Sarkhan",
+  "oracleText": "Whenever a creature attacks you or a planeswalker you control, each Dragon you control deals 1 damage to that creature.\n+1: Until end of turn, each planeswalker you control becomes a 4/4 red Dragon creature and gains flying.\n−3: Create a 4/4 red Dragon creature token with flying.",
+  "manaCost": "{3}{R}{R}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Gideon Jura",
+  "typeLine": "Legendary Planeswalker — Gideon",
+  "oracleText": "+2: During target opponent's next turn, creatures that player controls attack Gideon Jura if able.\n−2: Destroy target tapped creature.\n0: Until end of turn, Gideon Jura becomes a 6/6 Human Soldier creature that's still a planeswalker. Prevent all damage that would be dealt to him this turn.",
+  "manaCost": "{3}{W}{W}",
+  "loyalty": "6"
+ },
+ {
+  "name": "Forge of Heroes",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}: Choose target commander that entered this turn. Put a +1/+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker."
+ },
+ {
+  "name": "Chandra, Awakened Inferno",
+  "typeLine": "Legendary Planeswalker — Chandra",
+  "oracleText": "This spell can't be countered.\n+2: Each opponent gets an emblem with \"At the beginning of your upkeep, this emblem deals 1 damage to you.\"\n−3: Chandra deals 3 damage to each non-Elemental creature.\n−X: Chandra deals X damage to target creature or planeswalker. If a permanent dealt damage this way would die this turn, exile it instead.",
+  "manaCost": "{4}{R}{R}",
+  "loyalty": "6"
+ },
+ {
+  "name": "Jace, Mirror Mage",
+  "typeLine": "Legendary Planeswalker — Jace",
+  "oracleText": "Kicker {2}\nWhen Jace enters, if Jace was kicked, create a token that's a copy of Jace, except it's not legendary and its starting loyalty is 1.\n+1: Scry 2.\n0: Draw a card and reveal it. Remove a number of loyalty counters equal to that card's mana value from Jace.",
+  "manaCost": "{1}{U}{U}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Guff Rewrites History",
+  "typeLine": "Instant",
+  "oracleText": "For each player, choose target nonenchantment, nonland permanent that player controls. Those permanents' owners shuffle them into their libraries. Each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order. Each player may cast the nonland card they exiled without paying its mana cost.",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Vronos, Masked Inquisitor",
+  "typeLine": "Legendary Planeswalker — Vronos",
+  "oracleText": "+1: Up to two other target planeswalkers you control phase out at the beginning of the next end step. (Treat them and anything attached to them as though they don't exist until your next turn.)\n−2: For each opponent, return up to one target nonland permanent that player controls to its owner's hand.\n−7: Target artifact you control becomes a 9/9 Construct artifact creature and gains vigilance, indestructible, and \"This creature can't be blocked.\"",
+  "manaCost": "{3}{U}{U}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Spark Double",
+  "typeLine": "Creature — Illusion",
+  "oracleText": "You may have this creature enter as a copy of a creature or planeswalker you control, except it enters with an additional +1/+1 counter on it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker, and it isn't legendary.",
+  "manaCost": "{3}{U}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Chandra, Legacy of Fire",
+  "typeLine": "Legendary Planeswalker — Chandra",
+  "oracleText": "At the beginning of your end step, Chandra deals X damage to each opponent, where X is the number of planeswalkers you control.\n+1: Add {R} for each planeswalker you control.\n0: Remove a loyalty counter from each of any number of permanents you control. Exile that many cards from the top of your library. You may play them this turn.",
+  "manaCost": "{4}{R}",
+  "loyalty": "3"
+ },
+ {
+  "name": "Ajani Steadfast",
+  "typeLine": "Legendary Planeswalker — Ajani",
+  "oracleText": "+1: Until end of turn, up to one target creature gets +1/+1 and gains first strike, vigilance, and lifelink.\n−2: Put a +1/+1 counter on each creature you control and a loyalty counter on each other planeswalker you control.\n−7: You get an emblem with \"If a source would deal damage to you or a planeswalker you control, prevent all but 1 of that damage.\"",
+  "manaCost": "{3}{W}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Nevinyrral's Disk",
+  "typeLine": "Artifact",
+  "oracleText": "This artifact enters tapped.\n{1}, {T}: Destroy all artifacts, creatures, and enchantments.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Norn's Annex",
+  "typeLine": "Artifact",
+  "oracleText": "({W/P} can be paid with either {W} or 2 life.)\nCreatures can't attack you or planeswalkers you control unless their controller pays {W/P} for each of those creatures.",
+  "manaCost": "{3}{W/P}{W/P}"
+ },
+ {
+  "name": "Repeated Reverberation",
+  "typeLine": "Instant",
+  "oracleText": "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice. You may choose new targets for the copies.",
+  "manaCost": "{2}{R}{R}"
+ },
+ {
+  "name": "Oreskos Explorer",
+  "typeLine": "Creature — Cat Scout",
+  "oracleText": "When this creature enters, search your library for up to X Plains cards, where X is the number of players who control more lands than you. Reveal those cards, put them into your hand, then shuffle.",
+  "manaCost": "{1}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Narset, Parter of Veils",
+  "typeLine": "Legendary Planeswalker — Narset",
+  "oracleText": "Each opponent can't draw more than one card each turn.\n−2: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+  "manaCost": "{1}{U}{U}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Saheeli, Sublime Artificer",
+  "typeLine": "Legendary Planeswalker — Saheeli",
+  "oracleText": "Whenever you cast a noncreature spell, create a 1/1 colorless Servo artifact creature token.\n−2: Target artifact you control becomes a copy of another target artifact or creature you control until end of turn, except it's an artifact in addition to its other types.",
+  "manaCost": "{1}{U/R}{U/R}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Cartographer's Hawk",
+  "typeLine": "Creature — Bird",
+  "oracleText": "Flying\nWhen this creature deals combat damage to a player who controls more lands than you, return it to its owner's hand. If you do, you may search your library for a Plains card, put it onto the battlefield tapped, then shuffle.",
+  "manaCost": "{1}{W}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Narset, Enlightened Master",
+  "typeLine": "Legendary Creature — Human Monk",
+  "oracleText": "First strike, hexproof\nWhenever Narset attacks, exile the top four cards of your library. Until end of turn, you may cast noncreature spells from among those cards without paying their mana costs.",
+  "manaCost": "{3}{U}{R}{W}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Narset of the Ancient Way",
+  "typeLine": "Legendary Planeswalker — Narset",
+  "oracleText": "+1: You gain 2 life. Add {U}, {R}, or {W}. Spend this mana only to cast a noncreature spell.\n−2: Draw a card, then you may discard a card. When you discard a nonland card this way, Narset deals damage equal to that card's mana value to target creature or planeswalker.\n−6: You get an emblem with \"Whenever you cast a noncreature spell, this emblem deals 2 damage to any target.\"",
+  "manaCost": "{1}{U}{R}{W}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Jaya's Phoenix",
+  "typeLine": "Creature — Phoenix",
+  "oracleText": "Flying, haste\nWhenever this creature deals combat damage to a player or planeswalker, copy the next loyalty ability you activate this turn when you activate it. You may choose new targets for the copy.\nWhenever you cast a planeswalker spell, you may return this card from your graveyard to the battlefield.",
+  "manaCost": "{4}{R}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Mangara, the Diplomat",
+  "typeLine": "Legendary Creature — Human Cleric",
+  "oracleText": "Lifelink\nWhenever an opponent attacks with creatures, if two or more of those creatures are attacking you and/or planeswalkers you control, draw a card.\nWhenever an opponent casts their second spell each turn, draw a card.",
+  "manaCost": "{3}{W}",
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Nahiri, the Harbinger",
+  "typeLine": "Legendary Planeswalker — Nahiri",
+  "oracleText": "+2: You may discard a card. If you do, draw a card.\n−2: Exile target enchantment, tapped artifact, or tapped creature.\n−8: Search your library for an artifact or creature card, put it onto the battlefield, then shuffle. It gains haste. Return it to your hand at the beginning of the next end step.",
+  "manaCost": "{2}{R}{W}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Oath of Jace",
+  "typeLine": "Legendary Enchantment",
+  "oracleText": "When Oath of Jace enters, draw three cards, then discard two cards.\nAt the beginning of your upkeep, scry X, where X is the number of planeswalkers you control.",
+  "manaCost": "{2}{U}"
+ },
+ {
+  "name": "Deepglow Skate",
+  "typeLine": "Creature — Fish",
+  "oracleText": "When this creature enters, double the number of each kind of counter on any number of target permanents.",
+  "manaCost": "{4}{U}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Deploy the Gatewatch",
+  "typeLine": "Sorcery",
+  "oracleText": "Look at the top seven cards of your library. Put up to two planeswalker cards from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+  "manaCost": "{4}{W}{W}"
+ },
+ {
+  "name": "Oath of Gideon",
+  "typeLine": "Legendary Enchantment",
+  "oracleText": "When Oath of Gideon enters, create two 1/1 white Kor Ally creature tokens.\nEach planeswalker you control enters with an additional loyalty counter on it.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Mobilized District",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{4}: This land becomes a 3/3 Citizen creature with vigilance until end of turn. It's still a land. This ability costs {1} less to activate for each legendary creature and planeswalker you control."
+ },
+ {
+  "name": "Oath of Teferi",
+  "typeLine": "Legendary Enchantment",
+  "oracleText": "When Oath of Teferi enters, exile another target permanent you control. Return it to the battlefield under its owner's control at the beginning of the next end step.\nYou may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once.",
+  "manaCost": "{3}{W}{U}"
+ },
+ {
+  "name": "The Chain Veil",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "At the beginning of your end step, if you didn't activate a loyalty ability of a planeswalker this turn, you lose 2 life.\n{4}, {T}: For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Leori, Sparktouched Hunter",
+  "typeLine": "Legendary Creature — Elemental Cat",
+  "oracleText": "Flying, vigilance\nWhenever Leori deals combat damage to a player, choose a planeswalker type. Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability. You may choose new targets for the copies.",
+  "manaCost": "{U}{R}{W}",
+  "power": "3",
+  "toughness": "3"
+ }
+]

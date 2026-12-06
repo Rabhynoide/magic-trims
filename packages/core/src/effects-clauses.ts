@@ -36,6 +36,9 @@ export function splitPropositions(s: string): string[] | null {
   // Un préfixe qui n'est pas une condition porte sur toute la phrase : coût (« As an additional cost to cast ~, discard a card and sacrifice a creature »),
   // durée (« Until end of turn, … »), répétition (« For each … ») : rien à couper.
   if (/^(?:as |until |during |for each |each time |starting )/i.test(text)) return null;
+  // Ajani Steadfast : « Put a +1/+1 counter on each creature you control and a loyalty counter on each other planeswalker you control » (verbe sous-entendu).
+  const elided = /^put ((?:an?|\w+) \S+ counters? on each .+?) and ((?:an?|\w+) \S+ counters? on each .+)$/i.exec(text);
+  if (elided) return [`Put ${elided[1]}.`, `Put ${elided[2]}.`];
   const then = /^then,? (.+)$/i.exec(text);
   if (then) return [`${cap(then[1]!)}.`];
   // « Draw a card, then you may put a land card from your hand onto the battlefield tapped » : une proposition facultative après « , then ».

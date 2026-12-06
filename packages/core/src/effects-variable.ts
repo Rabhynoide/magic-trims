@@ -53,7 +53,10 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     if (/^its$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
+  if (/^the number of (?:players|opponents) who control more lands than you$/i.test(t)) return { q: { playersMoreLands: true } };
   // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).
+  // Narset of the Ancient Way : la carte défaussée par la capacité (carte de l'événement de la capacité réflexe).
+  if (/^the discarded card's mana value$/i.test(t)) return { q: { eventManaValue: true } };
   if (/^(?:its|that (?:creature|enchantment|artifact|permanent|land|planeswalker|card)'s) mana value$/i.test(t)) return lastTarget >= 0 ? { q: { manaValueOf: lastTarget } } : null;
   if (/^the amount of \{E\} paid this way$/i.test(t)) return { q: { energyPaid: true } };
   if (/^the amount of \{E\} you have$/i.test(t)) return { q: { playerCounter: "energy" } };
@@ -183,6 +186,14 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   // Terrains filtres (Fire-Lit Thicket) : « Add {R}{R}, {R}{G}, or {G}{G}. » : deux manas, chacun de l'une des deux couleurs.
   if ((m = /^add \{([WUBRG])\}\{\1\}, \{\1\}\{([WUBRG])\},? or \{\2\}\{\2\}$/i.exec(s))) {
     return [{ type: "manaCombo", count: 2, allowed: [m[1]!.toUpperCase(), m[2]!.toUpperCase()] }];
+  }
+  // Interplanar Beacon : « Add two mana of different colors. »
+  if ((m = new RegExp(`^add ${NUM} mana of different colors$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    return [{ type: "manaCombo", count: amount(m[1]!), allowed: ["W", "U", "B", "R", "G"], distinct: true }];
+  }
+  // Narset of the Ancient Way : « Add {U}, {R}, or {W}. » (un mana, l'une des couleurs).
+  if ((m = /^add ((?:\{[WUBRGC]\}, )+)or (\{[WUBRGC]\})$/i.exec(s)) || (m = /^add (\{[WUBRGC]\}) or (\{[WUBRGC]\})$/i.exec(s))) {
+    return [{ type: "manaCombo", count: 1, allowed: [...(m[1]! + m[2]!).matchAll(/\{([WUBRGC])\}/gi)].map((x) => x[1]!.toUpperCase()) }];
   }
   // Baxter Building, Cosmic Crucible : « Add four mana in any combination of colors. »
   if ((m = new RegExp(`^add ${NUM} mana in any combination of colors$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {

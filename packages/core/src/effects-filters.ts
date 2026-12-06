@@ -83,6 +83,13 @@ export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom
       picks.push({ types: [], to: "cast" });
       continue;
     }
+    // Deploy the Gatewatch : « Put up to two planeswalker cards from among them onto the battlefield. » (autant de prises « up to one »).
+    const several = new RegExp(`^(?:you may )?put up to (two|three) ${LIST} cards from among them (into your hand|onto the battlefield( tapped)?)$`, "i").exec(s);
+    if (several) {
+      const n = several[1]!.toLowerCase() === "two" ? 2 : 3;
+      for (let k = 0; k < n; k++) picks.push({ types: cardTypeList(several[2]!), to: /hand/i.test(several[3]!) ? "hand" : "battlefield", ...(several[4] ? { tapped: true } : {}) });
+      continue;
+    }
     // « You may put up to one land card from among them onto the battlefield tapped and up to one Elf card from among them into your hand » (Bounty of Skemfar)
     const clauses = s.split(/ and (?=up to one )/i);
     const found: DigPick[] = [];
@@ -380,6 +387,8 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   const core = parsePermanentFilterCore(text);
   if (core) return core;
   const t = text.trim();
+  // Forge of Heroes : « commander that entered this turn ».
+  if (/^commander that entered (?:the battlefield )?this turn$/i.test(t)) return { types: [], notTypes: [], commander: true, enteredThisTurn: true };
   // Fatal Blow : « creature (an opponent controls) that was dealt damage this turn ».
   const dmg = /^(.+?) that was dealt damage this turn$/i.exec(t);
   if (dmg) {
@@ -461,6 +470,19 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
       return { ...head, ...rest };
     }
   }
+  // Nahiri, the Harbinger : « enchantment, tapped artifact, or tapped creature » ; Mobilized District : « legendary creature and planeswalker you control » :
+  // des alternatives aux adjectifs différents, lues une à une (le contrôleur final vaut pour toutes).
+  const union = /^(.+?)( you control| an opponent controls| your opponents control| you don't control)?$/i.exec(t)!;
+  const alts = union[1]!.split(/,? (?:and\/or|or|and) |, /i);
+  if (alts.length >= 2 && alts.length <= 4) {
+    const parts = alts.map((a) => parsePermanentFilterCore(`${a}${union[2] ?? ""}`) ?? parsePermanentFilterCore(`${a.replace(/s$/, "")}${union[2] ?? ""}`));
+    if (parts.every((f): f is PermanentFilter => !!f && f.types.length > 0 && !f.anyOf)) {
+      const ctl = parts[0]!.controller;
+      if (parts.every((f) => f.controller === ctl)) {
+        return { types: [...new Set(parts.flatMap((f) => f.types))], notTypes: [], ...(ctl ? { controller: ctl } : {}), anyOf: parts.map(({ controller: _c, ...f }) => f) };
+      }
+    }
+  }
   return null;
 }
 
@@ -491,6 +513,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];
   if (f.damagedThisTurn) label += " blessé(e) ce tour";
+  if (f.commander) label = `commandant${f.enteredThisTurn ? " arrivé ce tour" : ""}`;
   if (f.status) label += { goaded: " provoqué(e)", suspected: " suspecté(e)", goadedOrSuspected: " provoqué(e) ou suspecté(e)" }[f.status];
   if (f.enchanted === false) label += " non enchanté(e)";
   if (f.attackingYou) label += f.attackingYou === "opponent" ? " qui attaque un adversaire" : " qui t'attaque";

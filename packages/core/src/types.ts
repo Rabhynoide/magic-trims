@@ -392,6 +392,18 @@ export interface CardInstance {
   bestowed?: boolean;
   /** Déchaîner, émeute : le choix fait à la résolution (arriver avec un marqueur +1/+1). */
   enterWithCounter?: boolean;
+  /**
+   * Marqueurs en plus à l'arrivée (614.1c), posés après les marqueurs imprimés et la loyauté de départ : Semester's End, Spark Double
+   * (« an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker »).
+   * `ifType` : seulement si le permanent a ce type en arrivant. Retiré une fois appliqué ou si la carte n'arrive pas.
+   */
+  /** The Chain Veil : capacités de loyauté de plus que ce planeswalker peut activer ce tour (« as though none … had been activated »). */
+  extraLoyalty?: { turn: number; count: number };
+  /** Jace, Architect of Thought : objet de la zone de commandement qui porte une capacité « until your next turn » : retiré au début du tour de ce joueur. */
+  expiresTurnOf?: PlayerId;
+  enterExtraCounters?: { kind: string; n: number; ifType?: string }[];
+  /** Jace, Mirror Mage : « its starting loyalty is 1 » (copie à l'arrivée, 707.9b) : loyauté de départ remplacée. */
+  startingLoyalty?: number;
   /** Renommée (702.112b) : la créature est renommée (jusqu'à ce qu'elle quitte le champ de bataille). */
   renowned?: boolean;
   castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow";
@@ -664,6 +676,8 @@ export interface PlayerState {
   counters: Record<string, number>;
   /** Marqueurs d'énergie payés ou perdus pendant ce tour (Blaster Hulk, Izzet Generatorium). */
   energySpent?: { turn: number; amount: number };
+  /** Capacités de loyauté activées ce tour (The Chain Veil). */
+  loyaltyActivated?: { turn: number; count: number };
   zones: Record<PlayerZone, CardInstanceId[]>;
   /** Nombre de fois où chaque commandant a été lancé depuis la zone de commandement. */
   commanderCasts: Record<CardInstanceId, number>;
@@ -966,7 +980,7 @@ export interface GameState {
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
    */
-  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "event"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId }[];
+  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "event"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
   /** L'Anneau (niveau 3) : les créatures sacrifiées par leur contrôleur à la fin du combat. */
@@ -1025,7 +1039,7 @@ export interface GameState {
   replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; kind?: "order" | "choice"; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
   legendChoices?: { playerId: PlayerId; name: string; ids: CardInstanceId[] }[];
   /** « Add four mana in any combination of colors » : le joueur répartit les `count` mana entre les couleurs `allowed` (action `chooseMana`). */
-  pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string; /** Tout le mana est de la même couleur (« any one color »). */ sameColor?: boolean; /** Le mana reste jusqu'à la fin du tour (Photon). */ persist?: boolean };
+  pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string; /** Tout le mana est de la même couleur (« any one color »). */ sameColor?: boolean; /** Le mana reste jusqu'à la fin du tour (Photon). */ persist?: boolean; /** Couleurs toutes différentes (Interplanar Beacon). */ distinct?: boolean; /** Mana réservé à ce type de sort (« Spend this mana only to cast … spells »). */ restrict?: string };
   /**
    * Règles 903.9a et 903.9b : un commandant qui vient d'arriver au cimetière, en exil, en main ou
    * en bibliothèque : son propriétaire peut le mettre dans la zone de commandement (`commanderZone`).
@@ -1048,6 +1062,8 @@ export interface GameState {
      * déclenchées mises sur la pile pendant cette résolution (elles attendaient sa fin pour y aller, 603.3).
      */
     stackBefore?: CardInstanceId[];
+    /** Chandra, Torch of Defiance : « If you don't, … » : effets de la source (`sourceId`) appliqués si le joueur renonce. */
+    onDecline?: { sourceId: CardInstanceId; effects: Effect[] };
   };
   /** Événements de l'action en cours, en attente de déclencher des capacités (vidé après chaque action). */
   events?: TriggerEvent[];
@@ -1055,6 +1071,13 @@ export interface GameState {
   /** Combat en cours (de l'étape de début de combat à la fin du combat). */
   /** Orzhov Advokist : les créatures de `attacker` ne peuvent pas attaquer `protectedId` ni ses planeswalkers jusqu'au prochain tour de `protectedId`. */
   attackBans?: { attacker: PlayerId; protectedId: PlayerId; source: string }[];
+  /** Teyo, Geometric Tactician : « each player may attack only the nearest opponent in the last chosen direction » jusqu'au prochain tour de `controllerId` (gauche : le joueur suivant dans l'ordre du tour, 101.4). */
+  attackDirection?: { dir: "left" | "right"; controllerId: PlayerId; source: string };
+  /**
+   * Gideon Jura : « During target opponent's next turn, creatures that player controls attack Gideon Jura if able » (508.1d) : pendant le
+   * prochain tour de `playerId` (`turn`, fixé quand ce tour commence), ses créatures qui le peuvent attaquent `permanentId`.
+   */
+  forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number }[];
   combat: CombatState | null;
   planarDeck: CardInstanceId[];
   plane: CardInstanceId[];

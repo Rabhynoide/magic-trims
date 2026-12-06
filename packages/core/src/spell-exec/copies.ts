@@ -2,7 +2,7 @@ import { isCreature } from "../combat.js";
 import { matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
-import { attackDefender, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
+import { WORD_OPTION, attackDefender, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
@@ -97,7 +97,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         if (self.copiedTurn === g.turn.number) break;
         self.copiedTurn = g.turn.number;
       }
-      const n = effect.perReplicate ? (spell.replicatePaid ?? 0) : effect.perSpellCast ? (spell.stormCount ?? 0) : effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : 1;
+      const n = effect.perReplicate ? (spell.replicatePaid ?? 0) : effect.perSpellCast ? (spell.stormCount ?? 0) : effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : (effect.times ?? 1);
       // Démonstration : l'adversaire choisi contrôle sa copie et peut lui choisir de nouvelles cibles (707.10c).
       const copier = effect.forPlayer !== undefined ? player(effect.forPlayer) : caster;
       if (!copier) break;
@@ -131,7 +131,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       // 707.10 : une copie de capacité sur la pile (pas activée : elle ne redéclenche pas « whenever you activate »).
       const original = effect.type === "copyTriggered" ? (legal[effect.target] ? card(effect.target) : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!original || original.zone !== "stack" || !original.ability) break;
-      const times = effect.type === "copyTriggered" ? effect.times : 1;
+      const times = effect.type === "copyTriggered" ? effect.times : (effect.times ?? 1);
       for (let i = 0; i < times; i++) {
         const copy = newInstance(g, original.cardId, caster.id, "stack");
         copy.faceIndex = original.faceIndex;
@@ -158,6 +158,35 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       if (!spell || spell.zone !== "stack" || spell.ability) break;
       for (let i = 0; i < effect.times; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
       log(g, null, `${caster.name} copie ${cardName(g, spell)}${effect.times > 1 ? ` ${effect.times} fois` : ""}.`);
+      break;
+    }
+    case "chooseAttackDirection": {
+      const pick = (source.choices?.[effects.indexOf(effect)]?.[0] ?? "").slice(WORD_OPTION.length);
+      if (!pick) break;
+      const dir = pick === "Droite" ? "right" : "left";
+      g.attackDirection = { dir, controllerId: caster.id, source: sourceName };
+      log(g, null, `${caster.name} choisit ${dir === "left" ? "la gauche" : "la droite"} : jusqu'à son prochain tour, chaque joueur ne peut attaquer que l'adversaire le plus proche dans cette direction et ses planeswalkers.`);
+      break;
+    }
+    case "delayedCopyTriggers": {
+      // Leori : le type de planeswalker choisi à la résolution.
+      const chosen = effect.chooseType ? (source.choices?.[effects.indexOf(effect)]?.[0] ?? "").slice(WORD_OPTION.length) : "";
+      if (effect.chooseType && !chosen) break;
+      const group = effect.texts.length > 1 ? `${source.instanceId}:${g.turn.number}:${effects.indexOf(effect)}` : undefined;
+      for (const text of effect.texts) {
+        (g.delayedTriggers ??= []).push({
+          text: text.replace("{TYPE}", chosen),
+          sourceId: ability?.sourceId ?? source.instanceId,
+          controllerId: caster.id,
+          cardId: ability?.sourceId ?? source.instanceId,
+          step: "event",
+          playerId: caster.id,
+          turn: g.turn.number,
+          ...(effect.repeat ? { repeat: true } : {}),
+          ...(group ? { group } : {}),
+        });
+      }
+      log(g, null, effect.chooseType ? `${caster.name} choisit le type ${chosen} : jusqu'à la fin du tour, chaque capacité d'un planeswalker ${chosen} qu'il active est copiée (${sourceName}).` : `${caster.name} copiera ${effect.texts.length > 1 ? "le prochain éphémère, rituel ou capacité de loyauté" : "la prochaine capacité de loyauté"} de ce tour (${sourceName}).`);
       break;
     }
     case "delayedCopyCast": {
@@ -312,6 +341,8 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     case "becomeCopy": {
       // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
       const src = card(effect.target);
+      // Saheeli, Sublime Artificer : une autre cible devient la copie (sinon, la source elle-même).
+      const self = effect.who !== undefined ? (legal[effect.who] ? card(effect.who) : undefined) : c.self;
       if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield") break;
       const values = copiable(g, src);
       let except = effect.except ?? {};

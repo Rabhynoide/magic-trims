@@ -9,7 +9,7 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, cantGainLife, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
+import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -458,6 +458,17 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
       }
     }
+    // Gideon Jura (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
+    if (g.settings.enforceRules) {
+      const forced = forcedAttackFor(g, actor.id);
+      if (forced) {
+        for (const id of actor.zones.battlefield) {
+          const c = g.cards[id]!;
+          if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
+          if (!attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
+        }
+      }
+    }
     // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
     if (g.settings.enforceRules) {
       const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
@@ -485,10 +496,16 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Taxes d'attaque (Ghostly Prison, Propaganda…) : payées d'office, en engageant des terrains au besoin.
     if (g.settings.enforceRules) {
       let tax = 0;
-      for (const { defender } of attackers) tax += attackTaxPerCreature(g, defender);
-      if (tax > 0) {
-        const paid = payMana(g, actor, "", 0, tax, undefined, `attaquer (taxe de {${tax}})`);
-        log(g, actor.id, `${actor.name} paie ${formatMana(paid.spent)} pour attaquer.`);
+      let taxMana = "";
+      for (const { defender, permanent } of attackers) {
+        const t = attackTaxFor(g, defender, !!permanent && /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[permanent]!)));
+        tax += t.generic;
+        taxMana += t.mana;
+      }
+      if (tax > 0 || taxMana) {
+        // Norn's Annex : {W/P} se paie avec {W} ou 2 points de vie (107.4f).
+        const paid = payMana(g, actor, taxMana, 0, tax, undefined, `attaquer (taxe de ${taxMana}${tax > 0 ? `{${tax}}` : ""})`);
+        log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : ""}${paid.life > 0 ? `${paid.spent.length > 0 ? " et " : ""}${paid.life} PV` : ""} pour attaquer.`);
       }
     }
     const combat = g.combat;
@@ -975,9 +992,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const chosen = targets ?? [];
     if (effects && effects.targets.length > 0) {
       // « up to one target » (ou « Choose a Dwarf » sans Nain) : les dernières cibles facultatives peuvent manquer ; « any number of target » : de zéro à autant que d'objets légaux (601.2c).
-      const capacity = expandTargetSpecs(effects.targets, 1, anyNumberSlots(g)).length;
+      // Guff Rewrites History : « for each player » : une cible par joueur au plus (autant d'emplacements que de joueurs).
+      const capacity = expandTargetSpecs(effects.targets, effects.targets.some((s) => s.perPlayer) ? opponentsOf(g, actor.id).length : 1, anyNumberSlots(g)).length;
       if (chosen.length > capacity || chosen.length < requiredTargets(effects.targets)) {
         throw new ActionError(`Choisis ${effects.targets.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
+      }
+      if (effects.targets.some((s) => s.perPlayer)) {
+        const owners = chosen.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId);
+        if (new Set(owners).size !== owners.length) throw new ActionError("Une seule cible par joueur.");
       }
       chosen.forEach((tgt, i) => {
         const spec = specAt(effects.targets, i)!;
@@ -1717,9 +1739,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)).length : 0;
     if (!effects || targets.length > maxTargets || targets.length < requiredTargets(effects.targets)) throw new ActionError("Nombre de cibles invalide.");
     // « Pour chaque adversaire » : une cible au plus par adversaire.
-    if (effects.targets.some((s) => s.perOpponent)) {
+    if (effects.targets.some((s) => s.perOpponent || s.perPlayer)) {
       const owners = targets.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId);
-      if (new Set(owners).size !== owners.length) throw new ActionError("Une seule cible par adversaire.");
+      if (new Set(owners).size !== owners.length) throw new ActionError(effects.targets.some((s) => s.perPlayer) ? "Une seule cible par joueur." : "Une seule cible par adversaire.");
     }
     targets.forEach((t, i) => {
       const spec = specAt(effects.targets, i)!;
@@ -1898,6 +1920,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (pending.declined === "hand") moveCardTo(g, cardId, "hand", "top");
     // Folie (702.35a) : la carte non lancée va au cimetière.
     if (pending.declined === "graveyard") moveCardTo(g, cardId, "graveyard", "top");
+    // Chandra, Torch of Defiance : « If you don't, Chandra deals 2 damage to each opponent » (fin de la même résolution).
+    const src = pending.onDecline ? g.cards[pending.onDecline.sourceId] : undefined;
+    if (pending.onDecline && src) applySpellEffects(g, src, pending.onDecline.effects, [], []);
     promoteCastQueue(g, pending.playerId, pending.queue);
   },
 
@@ -1946,6 +1971,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (mana.length !== pending.count) throw new ActionError(`Choisis exactement ${pending.count} mana.`);
     if (mana.some((m) => !pending.allowed.includes(m))) throw new ActionError(`Couleurs permises : ${formatMana(pending.allowed)}.`);
     if (pending.sameColor && new Set(mana).size > 1) throw new ActionError("Tout le mana doit être de la même couleur.");
+    if (pending.distinct && new Set(mana).size < mana.length) throw new ActionError("Le mana doit être de couleurs différentes.");
+    if (pending.restrict) {
+      for (const m of mana) (actor.restrictedMana ??= []).push({ mana: m, subtype: pending.restrict, abilities: false });
+      log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName} ; réservé aux sorts : ${pending.restrict.toLowerCase()}).`);
+      delete g.pendingMana;
+      return;
+    }
     for (const m of mana) actor.manaPool[m] += 1;
     if (pending.persist) {
       const keep = actor.manaPersist?.turn === g.turn.number ? actor.manaPersist.mana : emptyPool();
@@ -2486,11 +2518,21 @@ export function moveCardTo(
     }
     // Un planeswalker arrive avec ses marqueurs de loyauté.
     const data = g.cardData[card.cardId];
-    const loyalty = parseInt(data?.faces?.[card.faceIndex]?.loyalty ?? data?.loyalty ?? "", 10);
+    const loyalty = card.startingLoyalty ?? parseInt(data?.faces?.[card.faceIndex]?.loyalty ?? data?.loyalty ?? "", 10);
+    delete card.startingLoyalty;
     if (!card.faceDown && Number.isFinite(loyalty) && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
       card.counters["loyalty"] = loyalty;
       card.hasLoyalty = true;
     }
+    // 614.1c : marqueurs en plus à l'arrivée, donnés par l'effet qui fait arriver la carte (Semester's End, Spark Double) ou par un statique (Oath of Gideon).
+    if (g.settings.enforceRules) {
+      const extra = [...(card.enterExtraCounters ?? []).filter((e) => !e.ifType || new RegExp(`\\b${e.ifType}\\b`, "i").test(currentTypeLine(g, card))).map((e) => ({ counter: e.kind, count: e.n })), ...extraEnterCounters(g, card)];
+      for (const e of extra) {
+        if (e.counter === "loyalty" && !card.hasLoyalty) continue;
+        addCounters(g, card, e.counter, e.count);
+      }
+    }
+    delete card.enterExtraCounters;
     // Une bataille arrive avec ses marqueurs de défense ; son contrôleur lui donne pour protecteur l'adversaire suivant dans l'ordre du tour.
     const defense = parseInt(data?.faces?.[card.faceIndex]?.defense ?? data?.defense ?? "", 10);
     if (!card.faceDown && Number.isFinite(defense) && /\bBattle\b/.test(currentTypeLine(g, card))) {
@@ -2859,6 +2901,13 @@ export function newInstance(g: GameState, cardId: string, ownerId: PlayerId, zon
   if (zone === "battlefield") {
     instance.summoningSick = true;
     instance.enteredTurn = g.turn.number;
+    // 306.5b : un planeswalker (jeton copie compris, Jace, Mirror Mage) arrive avec autant de marqueurs de loyauté que sa loyauté imprimée.
+    const data = g.cardData[cardId];
+    const loyalty = parseInt(data?.faces?.[0]?.loyalty ?? data?.loyalty ?? "", 10);
+    if (Number.isFinite(loyalty) && /\bPlaneswalker\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) {
+      instance.counters["loyalty"] = loyalty;
+      instance.hasLoyalty = true;
+    }
   }
   g.cards[instance.instanceId] = instance;
   return instance;
@@ -3532,7 +3581,9 @@ function flushTriggers(g: GameState): boolean {
       const event = events.find((e) => e.type === "step" && e.step === d.step && e.playerId === d.playerId)!;
       pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event, trigger, grantedText: d.text, delayedCardId: d.cardId, ...(d.cardIds ? { batch: [...d.cardIds] } : {}), ...(d.zone ? { delayedZone: d.zone } : {}), ...(d.eventPlayerId ? { delayedPlayerId: d.eventPlayerId } : {}) });
     });
-    g.delayedTriggers = g.delayedTriggers.filter((_, i) => !fired.has(i));
+    // Repeated Reverberation : la première capacité liée qui se déclenche retire les autres de son groupe.
+    const firedGroups = new Set([...fired].map((i) => g.delayedTriggers![i]?.group).filter((x): x is string => !!x));
+    g.delayedTriggers = g.delayedTriggers.filter((d, i) => !fired.has(i) && !(d.group && firedGroups.has(d.group)));
     if (g.delayedTriggers.length === 0) delete g.delayedTriggers;
   }
   if (pending.length === 0) return false;
@@ -4437,7 +4488,9 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
     if (effect.ifTargetType) {
       const was = card(effect.ifTargetType.target);
-      if (!was || !new RegExp(`\\b${effect.ifTargetType.type}\\b`, "i").test(g.cardData[was.cardId]?.typeLine ?? "")) continue;
+      // Forge of Heroes : un permanent est vu avec ses types actuels (couches) ; une carte hors du champ, avec ses types imprimés.
+      const typeLine = was?.zone === "battlefield" ? currentTypeLine(g, was) : (was ? (g.cardData[was.cardId]?.typeLine ?? "") : "");
+      if (!was || !new RegExp(`\\b${effect.ifTargetType.type}\\b`, "i").test(typeLine)) continue;
     }
     if (effect.ifThisWay) {
       c.state.current = effects.indexOf(effect);
@@ -4547,7 +4600,7 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
       log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
     }
   }
-  const count = Math.min(first.count, player.zones.library.length);
+  const count = Math.min(first.countOf !== undefined ? Math.max(0, drawFirstCount(g, player, first.countOf, card.xValue ?? 0)) : first.count, player.zones.library.length);
   if (count === 0) {
     // Surveiller avec une bibliothèque vide reste une surveillance (seul « surveil 0 » n'en est pas une, 701.25c).
     if (first.surveil && first.count > 0) {
@@ -4772,6 +4825,8 @@ export function noncreatureSpellTypes(player: PlayerState, turn: number): string
 export const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
 
 export const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
+/** Jace, Architect of Thought : la carte cherchée dans la bibliothèque du joueur du rang `seat`. */
+export const eachSearchKey = (index: number, seat: number) => -(63000 + index * 10 + seat);
 /** Cataclysm : le choix du joueur du rang `seat` pour le groupe `gi` d'un « sacrificeKeep ». */
 export const keepSeatKey = (index: number, seat: number, gi: number) => -(30000 + index * 100 + seat * 10 + gi);
 /** « Search your library and/or graveyard » : la clé du choix des zones fouillées, et ce choix (absent tant qu'il n'est pas fait). */
@@ -5818,6 +5873,31 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux sacrifier un permanent qui partage un type de carte avec ${cardName(g, chosen!)} (il reviendra sur le champ de bataille)` };
       return true;
     }
+    // Teyo, Geometric Tactician : gauche ou droite.
+    if (effect.type === "chooseAttackDirection") {
+      card.cardChoice = { index, options: [`${WORD_OPTION}Gauche`, `${WORD_OPTION}Droite`], min: 1, max: 1, label: "Choisis une direction : gauche (le joueur suivant dans l'ordre du tour) ou droite" };
+      return true;
+    }
+    // Leori : le type de planeswalker (parmi ceux des cartes de la partie).
+    if (effect.type === "delayedCopyTriggers" && effect.chooseType) {
+      const types = [...new Set(Object.values(g.cardData).filter((d) => /\bPlaneswalker\b/.test(d.typeLine)).flatMap((d) => (d.typeLine.split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean)))].sort();
+      if (types.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options: types.map((t) => `${WORD_OPTION}${t}`), min: 1, max: 1, label: "Choisis un type de planeswalker" };
+      return true;
+    }
+    // Chandra, Legacy of Fire : les permanents (avec ce marqueur) dont on retire un marqueur, autant qu'on veut.
+    if (effect.type === "removeCounterEach") {
+      const options = controller.zones.battlefield.filter((id) => (g.cards[id]!.counters[effect.kind] ?? 0) > 0 && matchesPermanent(g, g.cards[id]!, { ...effect.filter, controller: "you" }, controller.id));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: options.length, label: `Choisis les permanents dont retirer un marqueur ${counterLabel(effect.kind)}` };
+      return true;
+    }
     // Heart-Shaped Herb : la créature à sacrifier (facultatif).
     if (effect.type === "sacrificeReturn") {
       const options = controller.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!));
@@ -6085,6 +6165,25 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         }
         card.cardChoice = { index: key, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "permanent")} (${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")}) à sacrifier`, playerId: p.id };
         log(g, null, `${p.name} choisit quoi sacrifier pour ${cardName(g, card)}.`);
+        return true;
+      }
+      continue;
+    }
+    // Jace, Architect of Thought : le contrôleur cherche dans la bibliothèque de chaque joueur, dans l'ordre du tour.
+    if (effect.type === "searchEachExile") {
+      for (const { player: p, seat } of sacrificeOrder(g, "all", controller, undefined)) {
+        const key = eachSearchKey(index, seat);
+        if (card.choices?.[key]) continue;
+        const options = p.zones.library.filter((id) => {
+          const tl = faceTypeLine(g, g.cards[id]!, 0);
+          return effect.types.every((t) => (t === "nonland" ? !/\bLand\b/.test(tl) : new RegExp(`\\b${t}\\b`, "i").test(tl)));
+        });
+        if (options.length === 0) {
+          card.choices = { ...(card.choices ?? {}), [key]: [] };
+          continue;
+        }
+        for (const id of options) addRevealed(g.cards[id]!, [controller.id]);
+        card.cardChoice = { index: key, options, min: 0, max: 1, label: `Cherche dans la bibliothèque de ${p.id === controller.id ? "ta bibliothèque" : p.name} une carte à exiler`.replace("bibliothèque de ta bibliothèque", "ta bibliothèque") };
         return true;
       }
       continue;
@@ -6561,11 +6660,11 @@ export function grantAbilityText(g: GameState, card: CardInstance, text: string,
  * Une vraie capacité déclenchée, une par objet, qui passe par la pile à la prochaine étape de fin (ou celle de `player`).
  * Celle qui serait déclenchée pendant l'étape de fin elle-même attend la suivante (603.7b) ; elle disparaît avec son contrôleur (800.4a).
  */
-export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId; unlessEnergyMv?: boolean }): void {
+export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId; unlessEnergyMv?: boolean; extraCounters?: boolean }): void {
   const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
   const next = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
   const playerId = action.player === "any" ? (inEnd ? next : g.turn.activePlayerId) : action.player;
-  const text = `At the beginning of the end step, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects${action.unlessEnergyMv ? " unless you pay an amount of {E} equal to its mana value" : ""}.`;
+  const text = `At the beginning of the end step, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", phaseOut: "phase out", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects${action.unlessEnergyMv ? " unless you pay an amount of {E} equal to its mana value" : ""}${action.extraCounters ? ", each with an additional +1/+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker" : ""}.`;
   if (action.cardIds.length === 0) return;
   (g.delayedTriggers ??= []).push({
     text,
@@ -6639,7 +6738,8 @@ function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceI
     const id = rest.shift()!;
     const c = g.cards[id];
     if (c && c.zone === "exile" && c.castPermission) {
-      g.pendingCast = { cardId: id, playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}) };
+      // Guff Rewrites History : chaque joueur peut lancer sa carte : la permission dit qui la lance.
+      g.pendingCast = { cardId: id, playerId: c.castPermission.caster ?? playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}) };
       return;
     }
   }
@@ -7057,6 +7157,8 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
           const values = copied.zone === "battlefield" ? copiable(g, copied) : { dataId: copied.cardId, faceIndex: copied.faceIndex };
           copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
           if (asCopy.except) copyDataId = copyDataWith(g, copyDataId, 0, asCopy.except);
+          // Spark Double : un marqueur en plus selon ce qu'est la copie (+1/+1 pour une créature, loyauté pour un planeswalker).
+          if (asCopy.except?.extraCounters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
         }
       }
@@ -7681,8 +7783,8 @@ function activateAbility(
   const loyaltyAbility = cost.loyalty !== undefined;
   const usedKey = loyaltyAbility ? -1 : index;
   const used = card.usedAbilities?.turn === g.turn.number ? card.usedAbilities.indices : [];
-  if (ability.oncePerTurn && used.includes(usedKey)) {
-    throw new ActionError(loyaltyAbility ? `${name} a déjà activé une capacité de loyauté ce tour.` : "Cette capacité s'active une seule fois par tour.");
+  if (loyaltyAbility ? used.filter((i) => i === usedKey).length >= loyaltyActivationsAllowed(g, card) : ability.oncePerTurn && used.includes(usedKey)) {
+    throw new ActionError(loyaltyAbility ? `${name} a déjà activé ${loyaltyActivationsAllowed(g, card) > 1 ? "toutes ses capacités de loyauté permises" : "une capacité de loyauté"} ce tour.` : "Cette capacité s'active une seule fois par tour.");
   }
   if (ability.maxPerTurn && used.filter((i) => i === usedKey).length >= ability.maxPerTurn) throw new ActionError(`Cette capacité ne s'active pas plus de ${ability.maxPerTurn === 1 ? "une fois" : `${ability.maxPerTurn} fois`} par tour.`);
   if (cost.tap) {
@@ -7700,6 +7802,7 @@ function activateAbility(
       throw new ActionError(`${cardName(g, untapHost)} vient d'arriver : mal d'invocation.`);
     }
   }
+  if (cost.loyaltyX && (card.counters["loyalty"] ?? 0) < xPaid) throw new ActionError(`${name} n'a pas assez de loyauté pour retirer ${xPaid} marqueurs.`);
   if (cost.loyalty !== undefined && cost.loyalty < 0 && (card.counters["loyalty"] ?? 0) < -cost.loyalty) {
     throw new ActionError(`${name} n'a pas assez de loyauté.`);
   }
@@ -7822,7 +7925,8 @@ function activateAbility(
     throw new ActionError(`${name} n'a pas assez de marqueurs ${counterLabel(cost.removeCounter.kind)}.`);
   }
   // « Exile up to three target cards from a single graveyard » : un nombre libre de cibles, comme pour un sort (601.2c).
-  const specs = ability.effects.targets.some((t) => t.anyNumber) ? expandTargetSpecs(ability.effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)) : ability.effects.targets;
+  // Vronos : « For each opponent, … up to one target … » : un emplacement par adversaire.
+  const specs = ability.effects.targets.some((t) => t.anyNumber || t.perOpponent || t.perPlayer) ? expandTargetSpecs(ability.effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)) : ability.effects.targets;
   if (targets.length !== specs.length && !(targets.length >= requiredTargets(specs) && targets.length < specs.length)) {
     throw new ActionError(`Choisis ${specs.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
   }
@@ -7864,7 +7968,10 @@ function activateAbility(
   for (const c of tapped) tapCard(g, c);
   spendEnergy(g, actor, energyCost);
   if (lifeCost > 0) payLife(g, actor, lifeCost);
-  if (cost.loyalty !== undefined) setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + cost.loyalty);
+  if (cost.loyalty !== undefined) {
+    setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + (cost.loyaltyX ? -xPaid : cost.loyalty));
+    actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
+  }
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
   if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust || ability.onlyOnce) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
@@ -7878,7 +7985,7 @@ function activateAbility(
     lifeCost > 0 ? `${lifeCost} PV` : "",
     energyCost ? `${energyCost} marqueur${energyCost > 1 ? "s" : ""} d'énergie` : "",
     cost.removeCounter ? `en retirant ${plural(cost.removeCounter.any ? xPaid : cost.removeCounter.count, `marqueur ${counterLabel(cost.removeCounter.kind)}`, `marqueurs ${counterLabel(cost.removeCounter.kind)}`)}` : "",
-    cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
+    cost.loyaltyX ? `−${xPaid} loyauté` : cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
     tapped.length > 0 ? `en engageant ${tapped.map((c) => cardName(g, c)).join(", ")}` : "",
   ].filter(Boolean);
@@ -7966,7 +8073,7 @@ function activateAbility(
   instance.revealedTo = [...g.turnOrder];
   instance.ability = stackAbility;
   if (cost.discardX) instance.xValue = toDiscard.length;
-  if (hasX || cost.removeCounter?.any || cost.energyX) instance.xValue = xPaid;
+  if (hasX || cost.removeCounter?.any || cost.energyX || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   g.stack.push(instance.instanceId);
   emitTargeted(g, instance);
@@ -7974,7 +8081,7 @@ function activateAbility(
   const how2 = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   log(g, actor.id, `${actor.name} active ${name}${aimed}${how2} : « ${ability.text} ».`);
   // Rings of Brighthearth : « Whenever you activate an ability » (602.2 : la capacité est activée une fois mise sur la pile et payée).
-  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card) });
+  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}) });
 }
 
 /** Mal d'invocation (302.6) : une créature arrivée ce tour ne peut pas s'engager ({T}) pour du mana, sauf célérité. */
@@ -8352,8 +8459,24 @@ function openResponseWindow(g: GameState, request: PendingAdvance): boolean {
  * jamais obligatoire) et qui ne fait pas partie des attaquants déclarés. Rien si une seule créature peut attaquer et qu'une
  * attaque a déjà lieu.
  */
+/** Gideon Jura : le planeswalker que les créatures de ce joueur doivent attaquer pendant ce tour, s'il est encore là. */
+function forcedAttackFor(g: GameState, playerId: PlayerId): CardInstance | undefined {
+  if (!isActivePlayer(g, playerId)) return undefined;
+  for (const f of g.forcedAttacks ?? []) {
+    if (f.playerId !== playerId || f.turn !== g.turn.number) continue;
+    const pw = g.cards[f.permanentId];
+    if (pw && pw.zone === "battlefield" && permanentDefender(g, pw) !== null && pw.controllerId !== playerId) return pw;
+  }
+  return undefined;
+}
+
 function attackDutyBreach(g: GameState, actor: PlayerState, declared: CardInstanceId[]): CardInstance | null {
   if (declared.length > 0 && maxOneCreature(g, true)) return null;
+  const forced = forcedAttackFor(g, actor.id);
+  if (forced && declared.length === 0) {
+    const must = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => canAttack(g, c) && !cantAttackPlayer(g, c, forced.controllerId) && attackTaxPerCreature(g, forced.controllerId, true) === 0);
+    if (must) return must;
+  }
   const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
   for (const id of actor.zones.battlefield) {
     const c = g.cards[id]!;
@@ -9367,6 +9490,7 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
     // 707.9d : une exception qui fixe la force et l'endurance retire la capacité caractéristique de l'original qui les définit.
     oracleText: [text, ...vanishing, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), ...(except.abilities ?? [])].filter(Boolean).join("\n"),
     keywords: [...new Set([...base.keywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
+    ...(except.startingLoyalty ? { loyalty: except.startingLoyalty } : {}),
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,
     colors: except.setColors ? [...except.setColors] : [...new Set([...base.colors, ...(except.colors ?? [])])],
@@ -9717,6 +9841,12 @@ function startTurn(g: GameState, playerId: PlayerId, extra = false): void {
   }
   g.turn.number += 1;
   g.turn.activePlayerId = playerId;
+  // Gideon Jura : « during target opponent's next turn » : ce tour-ci est le sien ; une obligation d'un tour passé prend fin.
+  if (g.forcedAttacks) {
+    g.forcedAttacks = g.forcedAttacks.filter((f) => f.turn === undefined || f.turn === g.turn.number);
+    for (const f of g.forcedAttacks) if (f.turn === undefined && f.playerId === playerId) f.turn = g.turn.number;
+    if (g.forcedAttacks.length === 0) delete g.forcedAttacks;
+  }
   // Un tour supplémentaire n'avance pas l'ordre du tour (500.7).
   if (!extra) g.turn.baseActiveId = playerId;
   delete g.turn.extraPhases;
@@ -9785,6 +9915,7 @@ function enterStep(g: GameState, step: TurnStep): void {
       g.attackBans = g.attackBans.filter((b) => !active.includes(b.protectedId));
       if (g.attackBans.length === 0) delete g.attackBans;
     }
+    if (g.attackDirection && active.includes(g.attackDirection.controllerId)) delete g.attackDirection;
     for (const pid of g.turnOrder) {
       for (const id of g.players[pid]!.zones.battlefield) {
         const c = g.cards[id]!;
@@ -9867,6 +9998,16 @@ function enterStep(g: GameState, step: TurnStep): void {
   if (step === "untap") {
     const active = new Set(activePlayers(g).map((p) => p.id));
     for (const id of active) endEffectsUntilTurnOf(g, id);
+    // Jace, Architect of Thought : les capacités « until your next turn » (objets de la zone de commandement) prennent fin.
+    for (const p of Object.values(g.players)) {
+      for (const cid of [...p.zones.command]) {
+        const c = g.cards[cid]!;
+        if (!c.expiresTurnOf || !active.has(c.expiresTurnOf)) continue;
+        p.zones.command = p.zones.command.filter((x) => x !== cid);
+        delete g.cards[cid];
+        log(g, null, `« ${g.cardData[c.cardId]?.oracleText ?? ""} » prend fin.`);
+      }
+    }
     for (const id of active) {
       const p = g.players[id]!;
       if (!p.untilNextTurn) continue;
@@ -10337,6 +10478,11 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
   let empty = false;
   for (let i = 0; i < count; i++) {
     if (player.hasConceded) break;
+    // Narset, Parter of Veils : au-delà de la première carte du tour, la pioche n'a pas lieu (et ne peut donc pas être remplacée).
+    if ((player.drawsThisTurn?.turn === g.turn.number ? player.drawsThisTurn.count : 0) >= 1 && drawsLimitedToOne(g, player.id)) {
+      log(g, null, `${player.name} ne peut pas piocher plus d'une carte ce tour.`);
+      break;
+    }
     const rep = drawReplacement(g, player, stolen);
     if (rep.result === "win") {
       const losers = gameLosers(g, opponentsOf(g, player.id), player);
@@ -10486,11 +10632,18 @@ export function tokenReplacement(g: GameState, playerId: PlayerId): TokenSpec | 
 }
 
 /** Pioche faite avant un choix (Growth Spiral : 1 ; Last March : la plus grande endurance parmi vos créatures). */
+/** Oreskos Explorer : le nombre de joueurs qui contrôlent plus de terrains que ce joueur. */
+export function playersWithMoreLands(g: GameState, playerId: PlayerId): number {
+  const lands = (id: PlayerId) => g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(currentTypeLine(g, g.cards[c]!))).length;
+  const mine = lands(playerId);
+  return g.turnOrder.filter((id) => id !== playerId && !g.players[id]!.hasConceded && lands(id) > mine).length;
+}
+
 function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x: number, sacrificedStats?: { power: number; toughness: number; manaValue?: number }): number {
   const mine = () => controller.zones.battlefield.map((id) => g.cards[id]!);
   return resolveAmount(count, x, 0, {
     count: (filter) => mine().filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, controller.id)).length,
-    quantity: (q) => ("sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest])) : 0),
+    quantity: (q) => ("playersMoreLands" in q ? playersWithMoreLands(g, controller.id) : "sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest])) : 0),
   });
 }
 
