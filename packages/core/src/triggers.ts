@@ -583,7 +583,8 @@ function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstanceId, c
   const data = spell && g.cardData[spell.cardId];
   if (!spell || !data) return false;
   if (f.kicked && !spell.kicked) return false;
-  if (f.keyword && !data.keywords.some((k) => k.toLowerCase() === f.keyword)) return false;
+  // Mot-clé imprimé, ou donné au sort (TARDIS : cascade, Rassilon : conspiration).
+  if (f.keyword && !data.keywords.some((k) => k.toLowerCase() === f.keyword) && !(spell.spellGrants ?? []).some((k) => k.split(" ")[0]!.toLowerCase() === f.keyword)) return false;
   if (f.adventure && !data.faces?.some((face) => /\bAdventure\b/.test(face.typeLine))) return false;
   if (f.targets) {
     const targets = spell.targets ?? [];

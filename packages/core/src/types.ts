@@ -778,6 +778,8 @@ export interface PlayerState {
   cantWinGameTurn?: number;
   /** Sorts lancés ce tour, dans l'ordre (« your first noncreature spell each turn », Esper Sentinel). */
   castHistory?: { turn: number; spells: CastRecord[] };
+  /** TARDIS : « the next spell you cast this turn has cascade » : numéro du tour ; le prochain sort lancé ce tour reçoit le mot-clé. */
+  nextSpellCascade?: number;
   /** « You may cast spells this turn as though they had flash », « The next creature spell you cast this turn can be cast as though it had flash » : dons valables ce tour (`classes` vide = tous les sorts). */
   flashGrants?: { turn: number; classes: SpellClass[]; next: boolean }[];
   /** Noms des sorts lancés pendant la partie (Approach of the Second Sun). */

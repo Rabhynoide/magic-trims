@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **TARDIS** : le prochain sort a vraiment la cascade (The First Doctor et les autres « whenever you cast a spell with cascade » le voient). (PR 398)
 - **Arcane Denial** : les pioches se font à l'entretien du tour suivant même si c'est un tour supplémentaire. (PR 397)
 - **« One or two target … »** (règle 115.1) : il faut au moins une cible (lu auparavant « jusqu'à deux »). (PR 396)
 - **Manifester la terreur** (règle 701.62) : les deux cartes sont regardées au moment de l'effet (après une pioche écrite avant) et les adversaires ne voient pas les cartes proposées. (PR 395)

@@ -540,8 +540,27 @@ describe("Timey-Wimey, dernières cartes", () => {
     [g, spell] = inHand(g, "p1", fakeCard("Éclair", { typeLine: "Instant", manaCost: "{2}{R}", manaValue: 3, oracleText: "You gain 1 life." }), 2);
     g = mana(g, "p1", "CCR");
     g = act(g, "p1", { type: "castSpell", cardId: spell });
+    // 702.85 : le sort a la cascade (mot-clé donné), pas une capacité retardée de TARDIS.
+    expect(g.cards[spell]!.spellGrants).toContain("Cascade");
+    expect(g.delayedTriggers ?? []).toHaveLength(0);
     g = resolveAll(g);
     expect(g.pendingCast?.cardId).toBe(low);
+  });
+
+  it("TARDIS : « Whenever you cast a spell with cascade » voit le sort qui a reçu la cascade", () => {
+    let g = toMain(newTestGame(2));
+    let t: string, lord: string, spell: string;
+    [g, t] = put(g, "p1", real("TARDIS"));
+    [g, lord] = put(g, "p1", real("The Tenth Doctor"), 1);
+    [g] = put(g, "p1", fakeCard("Compagnon", { typeLine: "Creature — Human", power: "1", toughness: "1", oracleText: "Whenever you cast a spell with cascade, you gain 5 life." }), 1);
+    g = act(g, "p1", { type: "activateAbility", cardId: t, index: abilityIndex(g, t, "Crew"), crew: [lord] } as GameAction);
+    g = settle(g);
+    g = attack(g, [t]);
+    g = settle(g);
+    [g, spell] = inHand(g, "p1", fakeCard("Éclair", { typeLine: "Instant", manaCost: "{2}{R}", manaValue: 3, oracleText: "You gain 1 life." }), 2);
+    g = mana(g, "p1", "CCR");
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    expect(g.stack.map((id) => g.cards[id]!.ability?.text ?? "").some((x) => /gain 5 life/.test(x))).toBe(true);
   });
 
   it("Idris : exile un autre artefact jusqu'à son départ, en gagne les capacités et +X/+X", () => {
