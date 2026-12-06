@@ -151,7 +151,15 @@ describe("cimetière : cartes ciblées en nombre libre : exécution", () => {
     const library = g.players.p1!.zones.library.length;
     const hand = g.players.p1!.zones.hand.length;
     g = act(g, "p1", { type: "castSpell", cardId: sp, targets: [{ kind: "card", id: a }, { kind: "card", id: b }] });
+    for (let i = 0; i < 100 && g.priority && g.stack.length > 0 && !g.replacementChoice; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+    // 401.4 : le propriétaire range les cartes ; il met l'Ours B au-dessus (donc pioché).
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    expect(g.replacementChoice!.options.map((o) => o.id).sort()).toEqual([a, b].sort());
+    g = act(g, "p1", { type: "chooseReplacement", optionId: b });
     g = resolveAll(g);
+    const nameOf = (id: string) => g.cardData[g.cards[id]!.cardId]!.name;
+    expect(g.players.p1!.zones.hand.map(nameOf)).toContain("Ours B");
+    expect(nameOf(g.players.p1!.zones.library[0]!)).toBe("Ours A");
     expect(g.cards[land]!.zone).toBe("graveyard");
     expect(g.players.p1!.zones.graveyard).toContain(land);
     expect(g.players.p1!.zones.graveyard).not.toContain(a);

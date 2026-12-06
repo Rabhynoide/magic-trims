@@ -4,7 +4,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, askOrderByChoice, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { hasCreatureType, hasSuspend, searchHijacker } from "../statics.js";
@@ -48,10 +48,17 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "graveyardCards": {
       // Cartes visées en nombre libre : chacune qui est encore dans un cimetière part au même endroit (608.2b : celles qui ne sont plus légales sont ignorées).
       const shuffled = new Set<string>();
-      for (const [i, tgt] of targets.entries()) {
-        if (i < effect.first || !legal[i] || tgt.kind !== "card") continue;
-        const t = g.cards[tgt.id];
-        if (!t || t.zone !== "graveyard") continue;
+      let picked = targets.flatMap((tgt, i) => (i >= effect.first && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "graveyard" ? [tgt.id] : []));
+      // 401.4 : plusieurs cartes au même endroit d'une bibliothèque : chaque propriétaire range les siennes (de la plus haute à la plus basse).
+      if (effect.to === "libraryBottom" || effect.to === "libraryTop") {
+        const owners = [...new Set(picked.map((id) => g.cards[id]!.ownerId))];
+        picked = owners.flatMap((pid) => {
+          const ordered = askOrderByChoice(g, pid, picked.filter((id) => g.cards[id]!.ownerId === pid), `${sourceName} : cartes mises ${effect.to === "libraryTop" ? "sur le dessus" : "au-dessous"} de ta bibliothèque`);
+          return effect.to === "libraryTop" ? ordered.reverse() : ordered;
+        });
+      }
+      for (const id of picked) {
+        const t = g.cards[id]!;
         const name = cardName(g, t);
         const owner = g.players[t.ownerId]!;
         if (effect.to === "exile") {
