@@ -178,6 +178,23 @@ describe("Famille 12 : mettre en jeu attaquant ou depuis la main", () => {
     expect(g.combat!.attackers[soldier!]).toBe("p2");
   });
 
+  it("508.4 : à plusieurs adversaires, le contrôleur choisit le joueur attaqué par le jeton", () => {
+    let g = newTestGame(3);
+    let knight: string;
+    [g, knight] = put(g, "p1", bear("Chevalier", { oracleText: "Whenever Chevalier attacks, create a 1/1 white Soldier creature token that's tapped and attacking." }));
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: knight, defender: "p2" }] });
+    for (let i = 0; i < 20 && !g.replacementChoice && g.stack.length > 0; i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    const choice = g.replacementChoice!;
+    expect(choice.playerId).toBe("p1");
+    expect(choice.options.map((o) => o.id).sort()).toEqual(["p2", "p3"]);
+    expect(choice.recommended).toBe("p2");
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "p3" });
+    const soldier = g.players.p1!.zones.battlefield.find((id) => /Soldier/.test(g.cardData[g.cards[id]!.cardId]!.typeLine));
+    expect(g.combat!.attackers[soldier!]).toBe("p3");
+    expect(g.combat!.attackers[knight]).toBe("p2");
+  });
+
   it("le déclencheur d'Incandescent Soulstoke reste lu (sous-type)", () => {
     const r = parsePermanentAbilities("{1}{R}, {T}: You may put an Elemental creature card from your hand onto the battlefield. That creature gains haste until end of turn. Sacrifice it at the beginning of the next end step.", "Soulstoke");
     expect(r.activated[0]?.effects.effects[0]).toMatchObject({ type: "putFromHand", subtype: "Elemental", haste: true, sacrificeAtEnd: true });

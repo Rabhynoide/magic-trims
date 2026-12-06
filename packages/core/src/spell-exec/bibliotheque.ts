@@ -530,7 +530,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: effect.yourControl || c.ownerId === caster.id ? caster.id : c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
         if (effect.counters && entered.zone === "battlefield" && addCounters(g, entered, effect.counters.kind, effect.counters.n) > 0) (state.counteredThisWay ??= []).push({ id: entered.instanceId, kind: effect.counters.kind, by: entered.controllerId });
         if (effect.attacking && entered.zone === "battlefield" && g.combat) {
-          const defender = attackDefender(g, undefined, entered.controllerId);
+          const defender = attackDefender(g, undefined, entered.controllerId, cardName(g, entered));
           if (defender) g.combat.attackers[entered.instanceId] = defender;
         }
         if (effect.finality) setCounter(entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);

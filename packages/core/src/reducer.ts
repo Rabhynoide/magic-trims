@@ -4843,7 +4843,7 @@ function villainFacingPlayers(g: GameState, card: CardInstance, facing: VillainF
   else if (facing === "all") players = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
   else if (facing === "event") players = live(card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined);
   else if (facing === "defending") {
-    const d = attackDefender(g, card.ability?.sourceId, controller.id);
+    const d = defendingPlayerOf(g, card.ability?.sourceId, controller.id);
     players = live(d ? g.players[d] : undefined);
   } else if (facing === "gift") players = [];
   else if ("target" in facing) players = live(legal[facing.target] && targets[facing.target]?.kind === "player" ? g.players[targets[facing.target]!.id] : undefined);
@@ -5019,7 +5019,7 @@ export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, even
   }
   if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [{ player: eventPlayer, seat: 0 }] : [];
   if (who === "defending") {
-    const d = attackDefender(g, undefined, caster.id);
+    const d = defendingPlayerOf(g, undefined, caster.id);
     return d && g.players[d] && !g.players[d]!.hasConceded ? [{ player: g.players[d]!, seat: 0 }] : [];
   }
   if (who === "you") return [{ player: caster, seat: 0 }];
@@ -10779,18 +10779,39 @@ function zoneTo(zone: Zone): string {
 }
 
 /**
- * Joueur attaqué par une créature qui arrive « tapped and attacking » : celui
- * qu'attaque la source (Kari Zev, Shadowfax), sinon celui d'un autre attaquant
- * du joueur, sinon son seul adversaire. `undefined` hors combat.
+ * « Defending player » d'une capacité : celui qu'attaque la source, sinon celui
+ * d'un autre attaquant du joueur, sinon son seul adversaire. `undefined` hors combat.
  */
-export function attackDefender(g: GameState, sourceId: CardInstanceId | undefined, playerId: PlayerId): PlayerId | undefined {
+export function defendingPlayerOf(g: GameState, sourceId: CardInstanceId | undefined, playerId: PlayerId): PlayerId | undefined {
   if (!g.combat) return undefined;
   const bySource = sourceId ? g.combat.attackers[sourceId] : undefined;
   if (bySource) return bySource;
   const other = Object.entries(g.combat.attackers).find(([id]) => g.cards[id]?.controllerId === playerId)?.[1];
   if (other) return other;
-  const opponents = g.turnOrder.filter((id) => id !== playerId && !g.players[id]!.hasConceded);
-  return opponents.length === 1 ? opponents[0] : undefined;
+  const opponents = opponentsOf(g, playerId);
+  return opponents.length === 1 ? opponents[0]!.id : undefined;
+}
+
+/**
+ * Joueur attaqué par une créature qui arrive « tapped and attacking » (508.4) :
+ * son contrôleur choisit parmi les joueurs qu'il peut attaquer ; proposé par
+ * défaut : celui qu'attaque la source (Kari Zev, Shadowfax), sinon celui d'un
+ * autre attaquant du joueur. Seul adversaire : pas de question. `undefined`
+ * hors combat. Approximation : les planeswalkers et batailles ne sont pas proposés.
+ */
+export function attackDefender(g: GameState, sourceId: CardInstanceId | undefined, playerId: PlayerId, name?: string): PlayerId | undefined {
+  if (!g.combat) return undefined;
+  const opponents = opponentsOf(g, playerId).map((p) => p.id);
+  if (opponents.length <= 1) return opponents[0];
+  const bySource = sourceId ? g.combat.attackers[sourceId] : undefined;
+  const other = Object.entries(g.combat.attackers).find(([id]) => g.cards[id]?.controllerId === playerId)?.[1];
+  const recommended = [bySource, other].find((p) => p && opponents.includes(p)) ?? opponents[0]!;
+  return askReplacementChoice(
+    playerId,
+    `${name ?? "Créature arrivant attaquante"} : quel joueur attaque-t-elle ?`,
+    opponents.map((pid) => ({ id: pid, label: g.players[pid]!.name })),
+    recommended,
+  );
 }
 
 /** Divine Visitation : le jeton qui remplace les jetons de créature que ce joueur crée. */
