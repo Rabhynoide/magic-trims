@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **Démonstration** (Silverquill Lecturer, règle 702.144a) : l'adversaire qui copie aussi le sort est choisi à la résolution, après ta copie, et non plus au lancement. (PR 391)
 - **Jace, Architect of Thought −8** : on lance les cartes exilées dans l'ordre de son choix (bouton « Lancer d'abord … »). (PR 390)
 - **Cartes du cimetière remises sur la bibliothèque** (Footbottom Feast, règle 401.4) : leur propriétaire choisit leur ordre. (PR 388)
 - **Guff Rewrites History** (règle 601.2c) : il faut choisir une cible pour chaque joueur qui contrôle un permanent valide. (PR 387)

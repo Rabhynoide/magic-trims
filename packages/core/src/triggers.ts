@@ -1464,7 +1464,7 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   // Démonstration (702.144a) : « you may copy it. If you do, choose an opponent to also copy it. »
   if (/^you may copy it\. If you do, choose an opponent to also copy it\.?$/i.test(text)) {
     return {
-      effects: { targets: [{ label: "adversaire qui copie aussi le sort", player: true, opponent: true, choice: true }], effects: [{ type: "copySpell" }, { type: "copySpell", forPlayer: 0 }], unknown: [] },
+      effects: { targets: [], effects: [{ type: "copySpell" }, { type: "copySpell", chooseOpponent: true }], unknown: [] },
       optional: true,
     };
   }

@@ -2,8 +2,9 @@ import { isCreature } from "../combat.js";
 import { matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
-import { WORD_OPTION, attackDefender, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
+import { WORD_OPTION, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
+import { askReplacementChoice } from "../replacement.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
@@ -107,9 +108,14 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       }
       const n = effect.perReplicate ? (spell.replicatePaid ?? 0) : effect.perSpellCast ? (spell.stormCount ?? 0) : effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : (effect.times ?? 1);
       // Démonstration : l'adversaire choisi contrôle sa copie et peut lui choisir de nouvelles cibles (707.10c).
-      const copier = effect.forPlayer !== undefined ? player(effect.forPlayer) : caster;
+      let copier = effect.forPlayer !== undefined ? player(effect.forPlayer) : caster;
+      if (effect.chooseOpponent) {
+        const opponents = opponentsOf(g, caster.id);
+        const pick = opponents.length > 1 ? askReplacementChoice(caster.id, `Démonstration (${cardName(g, spell)}) : quel adversaire copie aussi le sort ?`, opponents.map((p) => ({ id: p.id, label: p.name })), opponents[0]!.id) : opponents[0]?.id;
+        copier = pick ? g.players[pick] : undefined;
+      }
       if (!copier) break;
-      for (let i = 0; i < n; i++) copySpellOnStack(g, spell, copier.id, effect.newTargets || effect.perSpellCast || effect.forPlayer !== undefined, effect.except);
+      for (let i = 0; i < n; i++) copySpellOnStack(g, spell, copier.id, effect.newTargets || effect.perSpellCast || effect.forPlayer !== undefined || !!effect.chooseOpponent, effect.except);
       if (n > 0) log(g, null, `${copier.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
       else if (!effect.perSpellCast) log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
       break;
