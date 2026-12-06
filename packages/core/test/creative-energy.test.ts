@@ -142,6 +142,9 @@ const setEnergy = (g: GameState, n: number, p = "p1") => {
   return g;
 };
 const confirm = (g: GameState, yes = true) => {
+  // Payer de l'énergie : décidé quand l'effet s'applique (608.2c).
+  const rc = g.replacementChoice;
+  if (rc?.options.some((o) => o.id === "pay")) return act(g, rc.playerId, { type: "chooseReplacement", optionId: yes ? "pay" : "no" });
   const p = pending(g);
   return act(g, p.cardChoice!.playerId ?? p.controllerId, { type: "chooseCards", cardId: p.instanceId, cardIds: yes ? [p.instanceId] : [] });
 };
@@ -209,6 +212,18 @@ describe("Énergie (107.14, 122.1b)", () => {
     expect(g.cards[a]!.controllerId).toBe("p1");
     expect(energy(g)).toBe(2);
   });
+  it("Payer de l'énergie : décidé quand l'effet s'applique, avec les {E} reçus plus tôt en quantité variable (608.2c)", () => {
+    let g = toMain(newTestGame(2));
+    for (let i = 0; i < 3; i++) [g] = put(g, "p1", bear(`Ours ${i}`), i === 0 ? 0 : 1);
+    setEnergy(g, 0);
+    const hand = g.players.p1!.zones.hand.length;
+    [g] = castFree(g, "p1", fakeCard("Recharge", { typeLine: "Sorcery", manaCost: "{U}", manaValue: 1, colors: ["U"], oracleText: "You get {E} for each creature you control, then you may pay {E}{E}{E}. If you do, draw two cards." }));
+    g = settle(g);
+    expect(g.replacementChoice?.options.map((o) => o.id)).toEqual(["pay", "no"]);
+    g = settle(confirm(g));
+    expect(energy(g)).toBe(0);
+    expect(g.players.p1!.zones.hand.length).toBe(hand - 1 + 2);
+  });
   it("Confiscation Coup : sans payer, rien ne change et l'énergie reste", () => {
     let g = toMain(newTestGame(2));
     let a: string;
@@ -225,7 +240,7 @@ describe("Énergie (107.14, 122.1b)", () => {
 /** Jusqu'au déclencheur des blessures de combat (aucun bloqueur). */
 const toDamageTrigger = (g: GameState) => advanceUntil(g, (s) => s.stack.some((id) => s.cards[id]!.ability));
 /** Jusqu'au choix demandé à l'étape de fin de p1. */
-const toEndStep = (g: GameState) => advanceUntil(settle(g), (s) => s.turn.step === "end" && s.stack.some((id) => s.cards[id]!.cardChoice), 40);
+const toEndStep = (g: GameState) => advanceUntil(settle(g), (s) => s.turn.step === "end" && (!!s.replacementChoice || s.stack.some((id) => s.cards[id]!.cardChoice)), 40);
 /** Donne à la carte n du dessus de la bibliothèque de `p` les données `data`. */
 function onTop(g: GameState, p: string, data: CardData, n = 0): string {
   const id = g.players[p]!.zones.library[n]!;

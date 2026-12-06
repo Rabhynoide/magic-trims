@@ -4,7 +4,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, askOrderByChoice, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { hasCreatureType, hasSuspend, searchHijacker } from "../statics.js";
@@ -140,8 +140,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "payEnergy": {
-      const picked = source.choices?.[effects.indexOf(effect)] ?? [];
-      const n = effect.amount === "any" ? Number((picked[0] ?? "").slice(WORD_OPTION.length)) || 0 : picked.length > 0 ? amountOf(effect.amount) : -1;
+      // « You may pay … {E} » se décide au moment où l'effet s'applique (608.2c), avec les {E} reçus plus tôt dans la même résolution.
+      const have = caster.counters.energy ?? 0;
+      let n = -1;
+      if (effect.amount === "any") {
+        n = have <= 0 ? 0 : Number(askReplacementChoice(caster.id, `${sourceName} : combien de {E} payer ? (tu en as ${have})`, Array.from({ length: Math.min(have, 99) + 1 }, (_, k) => ({ id: String(k), label: k === 0 ? "Ne rien payer" : plural(k, "{E}") })), "0"));
+      } else {
+        const need = energyToPay(g, effect.amount, targets, legal, source);
+        if (need <= have && askReplacementChoice(caster.id, `${sourceName} : payer ${need} {E} ? (tu en as ${have})`, [{ id: "pay", label: `Payer ${need} {E}` }, { id: "no", label: "Ne pas payer" }], "pay") === "pay") n = need;
+      }
       // « one or more {E} » : 0, c'est ne pas payer ; un montant fixe accepté peut valoir 0 (valeur de mana 0).
       if (n < 0 || (effect.amount === "any" && n === 0)) {
         log(g, null, `${caster.name} ne paie pas d'énergie.`);
