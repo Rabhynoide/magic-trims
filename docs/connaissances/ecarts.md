@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **68 écarts ouverts** (40 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **67 écarts ouverts** (41 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -11,7 +11,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
 | 2 | Choix et cibles faits au mauvais moment | 6 | G/d | M | 2 |
 | 3 | Mots-clés et coûts alternatifs partiels | 16 | d (G pour kicker, morph) | L | 3 |
-| 4 | Déclencheurs retardés, conditions « si », marqueurs | 12 | G/d | M | 2 |
+| 4 | Déclencheurs retardés, conditions « si », marqueurs | 11 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 10 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 5 | d | S | 4 |
@@ -60,7 +60,6 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 ## 4. Déclencheurs retardés, conditions « si », marqueurs (G/d, M)
 Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, effets, durée, unique|répété, propriétaire}`).
 - 603.7 déclencheurs retardés : reste « that creature dies this turn », « your next upkeep », « until your next turn », objets hors jetons / exil (cartes remises en jeu depuis le cimetière).
-- TARDIS : cascade du prochain sort en déclencheur retardé, attendu : le sort a la cascade (PR 368).
 - 122.6 marqueur posé juste après l'arrivée, pas comme remplacement d'arrivée (PR 236). 122.6 Captain Marvel, Apex Avenger : « you put » = contrôleur de l'effet en résolution ; marqueurs d'un coût ou posés à l'arrivée ne déclenchent pas (PR 284). 122.6 / 603 « when the tenth +1/+1 counter is put on ».
 - 701.27 Ripples of Potential : choix des permanents mis hors phase avant la prolifération ; permanent sans marqueur possible reste proposé (PR 284).
 - Amped Raptor : « if you cast it from your hand » lu dans l'historique du tour (cas quasi impossible) (PR 372). Demolition Field : bibliothèque mélangée même sans recherche (PR 372).

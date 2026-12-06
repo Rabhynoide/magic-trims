@@ -1129,6 +1129,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Ashad, Rassilon : mots-clés donnés au sort par un permanent (victime, conspiration).
     const earlierSpells = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
     const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells);
+    // TARDIS : « the next spell you cast this turn has cascade ».
+    const tardisCascade = actor.nextSpellCascade === g.turn.number;
+    if (tardisCascade) spellGrants.push("Cascade");
     // Conspiration (702.78a) : engager deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
     const conspired: CardInstance[] = [];
     if (conspire?.length) {
@@ -1456,6 +1459,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };
     consumeFlashGrant(g, actor.id, spellInfo);
     if (offTiming && selfFlash?.sacrifice) cast.sacrificeAtCleanup = true;
+    if (tardisCascade) delete actor.nextSpellCascade;
     if (spellGrants.length > 0) cast.spellGrants = spellGrants;
     else delete cast.spellGrants;
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine, spell: record });
