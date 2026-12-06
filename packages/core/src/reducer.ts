@@ -124,6 +124,15 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     if (draft.pendingCast && !PENDING_CAST_ACTIONS.has(envelope.action.type)) {
       throw new ActionError(`En attente du lancer gratuit de ${draft.players[draft.pendingCast.playerId]!.name} (${cardName(draft, draft.cards[draft.pendingCast.cardId]!)}).`);
     }
+    // 608.2g : plusieurs cartes à lancer pendant la même résolution par le même joueur (Jace, Architect of Thought −8) : il choisit l'ordre.
+    if (draft.pendingCast && envelope.action.type === "castSpell" && envelope.action.cardId !== draft.pendingCast.cardId) {
+      const pending = draft.pendingCast;
+      const picked = envelope.action.cardId;
+      const mine = (id: CardInstanceId) => (draft.cards[id]?.castPermission?.caster ?? pending.playerId) === envelope.actorId;
+      if (pending.playerId === envelope.actorId && pending.queue?.includes(picked) && mine(picked)) {
+        draft.pendingCast = { ...pending, cardId: picked, queue: [pending.cardId, ...pending.queue.filter((id) => id !== picked)] };
+      }
+    }
     if (draft.pendingCast && envelope.action.type === "castSpell" && (envelope.action.cardId !== draft.pendingCast.cardId || envelope.actorId !== draft.pendingCast.playerId)) {
       throw new ActionError("Lance d'abord la carte offerte par la capacité qui se résout, ou renonce-y.");
     }

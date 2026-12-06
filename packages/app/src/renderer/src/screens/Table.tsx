@@ -1739,12 +1739,19 @@ function PendingCastBanner(props: { view: GameView }) {
     );
   }
   const item = playItems(view, card).find((i) => !i.separator);
+  // 608.2g : les autres cartes à lancer pendant la même résolution (Jace, Architect of Thought −8) peuvent passer d'abord.
+  const visible = Object.values(view.players).flatMap((p) => p.zones.exile).filter((c): c is VisibleCardView => !c.hidden);
+  const others = (pending.castFirst ?? []).map((id) => visible.find((c) => c.instanceId === id)).filter((c): c is VisibleCardView => !!c);
   return (
     <div className="targeting-banner" role="status">
       <span>
         Tu peux lancer <strong>{cardName(view, card)}</strong> sans payer son coût, maintenant ou jamais.
       </span>
       {item?.onClick && <button className="primary" onClick={() => void item.onClick!()}>Lancer {cardName(view, card)}</button>}
+      {others.map((other) => {
+        const first = playItems(view, other).find((i) => !i.separator);
+        return first?.onClick ? <button key={other.instanceId} onClick={() => void first.onClick!()}>Lancer d'abord {cardName(view, other)}</button> : null;
+      })}
       <button onClick={() => void act({ type: "declineCast", cardId: pending.cardId })}>Ne pas la lancer</button>
     </div>
   );
