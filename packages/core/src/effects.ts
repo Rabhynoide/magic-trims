@@ -539,6 +539,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     unknown: result.unknown.length,
     followUps: [...followUps],
   });
+  /** Indices des premières cibles de « one or two target … » (rendues obligatoires à la fin de la lecture). */
+  const oneOrTwo: number[] = [];
   const restore = (snap: Snapshot) => {
     result.effects.splice(0, result.effects.length, ...structuredClone(snap.effects));
     result.targets.splice(0, result.targets.length, ...structuredClone(snap.targets));
@@ -588,6 +590,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         const pieces = rewritten ? (splitSentence(rewritten) ?? [rewritten]) : splitSentence(current.sentence);
         if (pieces) {
           restore(current);
+          // « one or two target … » (115.1) : lu « up to two », mais la première cible est obligatoire.
+          if (/\bone or two target\b/i.test(current.sentence)) oneOrTwo.push(result.targets.length);
           sentences.splice(current.index + 1, 0, ...pieces);
           group = { ...current, index: current.index + 1, end: current.index + pieces.length };
         }
@@ -4282,6 +4286,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       e.drawFirst = prev.count;
       result.effects.splice(i - 1, 1);
     }
+  }
+  for (const i of oneOrTwo) {
+    const first = result.targets[i];
+    const second = result.targets[i + 1];
+    if (first?.upTo && second?.upTo && first.label === second.label) delete first.upTo;
   }
   return result;
 }

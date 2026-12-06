@@ -32,7 +32,7 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).
 - 608.2g Rishkar's Expertise : cibles des capacités déclenchées choisies avant le lancer (PR 355).
 - 603.12 « When you do » : reste Lockjaw (approché par « If you do »), coûts « pay {E} », exert, « tap two creatures », « sacrifice a token », lignes de loyauté / activées (Grist, Ace) (PR 260).
-- 115.1 « any number of target » (The Thing) : choix à la résolution pour les capacités activées ; interface plafonnée au nombre d'objets de la table (PR 221, 222). « one or two targets » lu « jusqu'à deux » (PR 368). 115.3 cibles distinctes : seulement « jusqu'à N » lus.
+- 115.1 « any number of target » (The Thing) : choix à la résolution pour les capacités activées ; interface plafonnée au nombre d'objets de la table (PR 221, 222). 115.3 cibles distinctes : seulement « jusqu'à N » lus.
 - 707.10c copie de capacité « choisir de nouvelles cibles » : le contrôleur choisit (peut reprendre les mêmes) ; pas d'échappée / rétrospective donnée par un effet (PR 219).
 - 701.25 surveillance non gérée au milieu d'un texte ; modes de sort surveillant sans être le premier : fait à la fin (PR 237) ; Enhanced Surveillance, Eye of Duskmantle, River Song, Dream Eater, B'Elanna Torres, Search for Azcanta non gérés.
 - 608.2 / 101.4 « that player » : reprend le dernier joueur ciblé, sinon le joueur de l'événement (PR 266, 268).
