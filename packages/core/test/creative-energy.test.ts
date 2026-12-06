@@ -6,7 +6,7 @@ import type { ManaType } from "../src/mana.js";
 import { applyAction } from "../src/reducer.js";
 import { goadersOf } from "../src/statics.js";
 import type { CardData, GameState } from "../src/types.js";
-import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
 import deck from "./creative-energy-oracle.json" with { type: "json" };
 
 // Deck Creative Energy (Satya, Aetherflux Genius) : cartes que le moteur ne gérait pas entièrement, avec leur texte Oracle exact.
@@ -222,27 +222,10 @@ describe("Énergie (107.14, 122.1b)", () => {
   });
 });
 
-/** Étape suivante ; le défenseur déclare « aucun bloqueur » quand on attend ses bloqueurs. */
-function step(g: GameState): GameState {
-  const r = applyAction(g, { actorId: g.priority?.playerId ?? g.turn.activePlayerId, action: { type: "nextStep" } });
-  if (r.ok) return r.state;
-  if (/bloqueurs de/.test(r.error)) return act(g, "p2", { type: "declareBlockers", blocks: [] });
-  throw new Error(r.error);
-}
 /** Jusqu'au déclencheur des blessures de combat (aucun bloqueur). */
-function toDamageTrigger(g: GameState): GameState {
-  for (let i = 0; i < 8 && !g.stack.some((id) => g.cards[id]!.ability); i++) {
-    g = step(g);
-  }
-  return g;
-}
+const toDamageTrigger = (g: GameState) => advanceUntil(g, (s) => s.stack.some((id) => s.cards[id]!.ability));
 /** Jusqu'au choix demandé à l'étape de fin de p1. */
-function toEndStep(g: GameState): GameState {
-  for (let i = 0; i < 12 && !(g.turn.step === "end" && g.stack.some((id) => g.cards[id]!.cardChoice)); i++) {
-    g = settle(step(g));
-  }
-  return g;
-}
+const toEndStep = (g: GameState) => advanceUntil(settle(g), (s) => s.turn.step === "end" && s.stack.some((id) => s.cards[id]!.cardChoice), 40);
 /** Donne à la carte n du dessus de la bibliothèque de `p` les données `data`. */
 function onTop(g: GameState, p: string, data: CardData, n = 0): string {
   const id = g.players[p]!.zones.library[n]!;
