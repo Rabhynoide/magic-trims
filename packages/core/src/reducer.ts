@@ -4509,6 +4509,19 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
   }
 }
 
+/** 615.8 : les blessures infligées pendant `run` forment un seul événement (« la prochaine fois » vaut pour tous ses destinataires). */
+function withDamageEvent<T>(g: GameState, run: () => T): T {
+  const previous = g.damageEvent;
+  g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
+  g.damageEvent = g.damageEventSeq;
+  try {
+    return run();
+  } finally {
+    if (previous === undefined) delete g.damageEvent;
+    else g.damageEvent = previous;
+  }
+}
+
 function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
   const c = makeEffectContext(g, source, effects, targets, legal);
   const { x, caster, self, card, controlledMatching } = c;
@@ -4584,7 +4597,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       const journal: MoveRecord[] = [];
       moveJournal = journal;
       try {
-        for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
+        // 615.8 : les blessures d'un même effet sont simultanées (« deals 2 damage to each creature »).
+        withDamageEvent(g, () => {
+          for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
+        });
       } finally {
         moveJournal = outer;
         outer?.push(...journal);
@@ -8959,8 +8975,10 @@ function runDamagePass(g: GameState, pass: "first" | "regular", total: number): 
       const power = creatureStats(g, g.cards[b]!).power;
       if (power > 0) hits.push({ source: b, card: a, amount: power });
     }
-    // Toutes les blessures d'un même passage sont infligées en même temps.
-    for (const hit of hits) applyCombatHit(g, hit);
+    // Toutes les blessures d'un même passage sont infligées en même temps : un seul événement (615.8).
+    withDamageEvent(g, () => {
+      for (const hit of hits) applyCombatHit(g, hit);
+    });
     destroyLethal(g);
   }
 }

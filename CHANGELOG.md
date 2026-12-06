@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **« La prochaine fois » qu'une créature infligerait des blessures** (Awe Strike, règle 615.8) : une créature qui piétine ne blesse plus le joueur après que le bloqueur a consommé la prévention : toutes les blessures infligées en même temps sont prévenues. (PR 379)
 - **Dernière information connue** (règle 608.2h) : une capacité restée sur la pile alors que sa source a quitté le champ de bataille (sacrifiée, morte, volée) se sert de ce qu'était la source au moment de partir : ses marqueurs, ses couleurs et son type pour les effets qui modifient les blessures (Torbran, Uncivil Unrest…), et son dernier contrôleur pour les conditions « if … » revérifiées à la résolution (seuil, délire…). (PR 378)
 
 ### Nouveautés
