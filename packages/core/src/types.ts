@@ -843,6 +843,8 @@ export interface DamagePrevention {
   /** 615.8 : seulement la prochaine fois ; `used` une fois des blessures prévenues (609.7b : une prévention qui ne prévient rien n'est pas consommée). */
   once?: boolean;
   used?: boolean;
+  /** 615.8 : l'événement de blessures qui l'a consommée (`GameState.damageEvent`) : elle vaut pour tout cet événement (piétinement, plusieurs destinataires en même temps). */
+  usedIn?: number;
   /** 615.5 : la suite de la prévention (« If damage is prevented this way, ~ deals that much damage to any target »), avec l'objet qui l'a créée, ses cibles et leur légalité à la résolution. */
   followUp?: PreventionFollowUp;
 }
@@ -995,6 +997,9 @@ export interface GameState {
   drawShieldSeq?: number;
   /** Préventions de blessures actives jusqu'à la fin du tour (615). */
   damagePreventions?: DamagePrevention[];
+  /** 615.8 : l'événement de blessures simultanées en cours (passage de blessures de combat, effet d'un sort ou d'une capacité) ; `damageEventSeq` en donne le numéro. */
+  damageEvent?: number;
+  damageEventSeq?: number;
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain), effacé au nettoyage. */
   damageUnpreventableTurn?: boolean;
   /** 615.5 : suites de préventions à exécuter juste après l'événement de blessures (`checkStateBasedActions`), avec les blessures prévenues et la source. */

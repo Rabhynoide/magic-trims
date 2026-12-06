@@ -141,6 +141,27 @@ describe("Prévention : une source de ton choix (609.7) et la prochaine fois (61
     expect(g.damagePreventions?.[0]).toMatchObject({ once: true, used: true });
   });
 
+  it("Awe Strike : la créature qui piétine ne blesse ni le bloqueur ni le joueur (un seul événement, 615.8)", () => {
+    let g = newTestGame(2);
+    let wurm: string, wall: string, strike: string;
+    [g, wurm] = put(g, "p1", fakeCard("Guivre", { typeLine: "Creature — Wurm", power: "5", toughness: "5", colors: ["G"], keywords: ["Trample"], oracleText: "Trample" }));
+    [g, wall] = put(g, "p2", creature("Ours", ["G"], "2"));
+    [g, strike] = inHand(g, "p2", AWE_STRIKE, 1);
+    g = attack(g, [wurm]);
+    g = mana(g, "p2", "W");
+    g = act(g, "p2", { type: "castSpell", cardId: strike, targets: [{ kind: "card", id: wurm }] });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: wall, attackerId: wurm }] });
+    g = toDamage(g);
+    // Le joueur attaquant répartit : 2 au bloqueur, 3 au joueur.
+    g = act(g, "p1", { type: "assignCombatDamage", attackerId: wurm, blockers: { [wall]: 2 }, defender: 3 });
+    expect(g.cards[wall]!.zone).toBe("battlefield");
+    expect(g.cards[wall]!.damage ?? 0).toBe(0);
+    // Aucune blessure au joueur, et 5 PV gagnés (2 + 3 prévenues).
+    expect(g.players.p2!.life).toBe(45);
+  });
+
   it("sans source possible, rien n'est demandé ni prévenu", () => {
     let g = newTestGame(2);
     let circle: string;
