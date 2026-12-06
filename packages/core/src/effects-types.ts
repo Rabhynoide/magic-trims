@@ -977,6 +977,11 @@ type EffectBase =
   | { type: "untapAll"; filter: PermanentFilter; player?: number }
   /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */
   | { type: "distributeCounters"; filter: PermanentFilter; kind: string }
+  /**
+   * 601.2d : « Distribute X +1/+1 counters among any number of target creatures you control » (Grove's Bounty), « distribute three +1/+1 counters
+   * among one, two, or three target creatures » : un emplacement de cible par marqueur, à partir de `from` (comme `damageDivided`).
+   */
+  | { type: "countersDivided"; from: number; amount: Amount; kind: string }
   /** The Thing : « double the number of each kind of counter on any number of target permanents you control » (cibles choisies à la résolution, comme Numa). */
   | {
       type: "doubleCounters";
@@ -1378,7 +1383,8 @@ type EffectBase =
    * Prolifération (701.27) : le contrôleur choisit autant de permanents et/ou de joueurs qu'il veut parmi ceux qui ont un marqueur,
    * puis chacun reçoit un marqueur de plus de chaque type déjà présent (Bloom Hulk, Contagion Clasp).
    */
-  | { type: "proliferate" }
+  /** 701.27. Expansion Algorithm : « Proliferate X times » (`times`, un choix par prolifération). */
+  | { type: "proliferate"; times?: Amount }
   /**
    * Voyage dans le temps (701.56a) : pour chaque permanent que l'on contrôle avec un marqueur de temps et chaque carte suspendue que l'on possède,
    * en mettre ou en retirer un, au choix (Time Beetle, All of History, All at Once). Une action par effet (« three times » : trois effets).

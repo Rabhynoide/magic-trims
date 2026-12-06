@@ -163,7 +163,8 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     const line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
-    const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents))*$/.test(p);
+    // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
+    const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents))*$/.test(p);
     if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p))) {
       known++;
       continue;

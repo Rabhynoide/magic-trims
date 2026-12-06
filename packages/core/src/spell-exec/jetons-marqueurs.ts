@@ -127,6 +127,30 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       log(g, null, `${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} répartis : ${parts.join(", ")}.`);
       break;
     }
+    case "countersDivided": {
+      // Comme `damageDivided` : chaque emplacement valide vaut un marqueur ; ceux d'un même objet s'additionnent ; le reste va à la première cible (601.2d).
+      const total = amountOf(effect.amount);
+      let left = total;
+      const shares = new Map<string, number>();
+      for (let i = effect.from; i < targets.length && left > 0; i++) {
+        const t = targets[i];
+        if (!legal[i] || t?.kind !== "card") continue;
+        shares.set(t.id, (shares.get(t.id) ?? 0) + 1);
+        left--;
+      }
+      const unchosen = Math.max(0, total - (targets.length - effect.from));
+      const first = targets[effect.from];
+      if (unchosen > 0 && first?.kind === "card" && legal[effect.from]) shares.set(first.id, (shares.get(first.id) ?? 0) + unchosen);
+      const parts: string[] = [];
+      for (const [id, n] of shares) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "battlefield") continue;
+        const put = addCounters(g, c, effect.kind, n);
+        if (put > 0) parts.push(`${cardName(g, c)} (${put})`);
+      }
+      if (parts.length > 0) log(g, null, `Marqueurs ${counterLabel(effect.kind)} répartis : ${parts.join(", ")}.`);
+      break;
+    }
     case "doubleCounters": {
       // 701.10e : doubler, c'est donner autant de marqueurs qu'il y en a déjà (remplacements et déclencheurs « counters are put » compris).
       // The Thing : chaque sorte de marqueur sur les permanents visés (autant de cibles que voulu) ; Tanazir Quandrix : une cible, une sorte.
@@ -238,7 +262,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "proliferate": {
       // Prolifération (701.27) : chaque permanent ou joueur choisi qui a des marqueurs en reçoit un de plus de chaque type.
-      const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
+      const at = effects.indexOf(effect);
+      const rounds = effect.times !== undefined ? Math.max(0, Math.min(99, amountOf(effect.times))) : 1;
+      for (let round = 0; round < rounds; round++) {
+      const chosen = (effect.times !== undefined ? source.choices?.[distributeKey(at, round)] : source.choices?.[at]) ?? [];
       const grown: string[] = [];
       for (const id of chosen) {
         if (id.startsWith(PROLIFERATE_PLAYER)) {
@@ -264,10 +291,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (!c || c.zone !== "battlefield") continue;
         const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
         if (kinds.length === 0 || countersForbiddenOn(g, c)) continue;
-        for (const k of kinds) c.counters[k] = (c.counters[k] ?? 0) + 1;
+        // 701.27a : un marqueur de plus de chaque sorte, mis comme tout marqueur (remplacements 614 et déclencheurs « counters are put »).
+        for (const k of kinds) addCounters(g, c, k, 1);
         grown.push(cardName(g, c));
       }
       log(g, null, grown.length > 0 ? `${caster.name} prolifère : ${grown.join(", ")}.` : `${caster.name} prolifère (aucun marqueur de plus).`);
+      }
       break;
     }
     case "monstrosity": {

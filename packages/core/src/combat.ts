@@ -76,7 +76,7 @@ const COLOR_NAMES: Record<string, string> = { white: "W", blue: "U", black: "B",
 export function protectionColors(g: GameState, card: CardInstance): string[] {
   if (card.faceDown) return [];
   const colors: string[] = [];
-  for (const line of faceOf(g, card).oracleText.split("\n")) {
+  for (const line of faceOf(g, card).oracleText.split("\n").flatMap((l) => l.split(/,\s*(?=protection from )/i))) {
     const clean = line.replace(/\([^)]*\)/g, "").trim();
     if (!/^Protection from /i.test(clean)) continue;
     for (const m of clean.matchAll(/\bfrom (white|blue|black|red|green)\b/gi)) colors.push(COLOR_NAMES[m[1]!.toLowerCase()]!);
@@ -107,7 +107,8 @@ export function protectedFromObject(g: GameState, card: CardInstance, source: Ca
   const typeLine = faceOf(g, source).typeLine;
   const isCreatureSource = /\bCreature\b/.test(typeLine);
   const subtypes = typeLine.includes("—") ? typeLine.slice(typeLine.indexOf("—") + 1).split(/\s+/).filter(Boolean) : [];
-  const texts = [...faceOf(g, card).oracleText.split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()), ...grantedTo(g, card).keywords];
+  // Stonecoil Serpent : « Reach, trample, protection from multicolored » : la protection peut suivre d'autres mots-clés sur la ligne.
+  const texts = [...faceOf(g, card).oracleText.split("\n").flatMap((l) => l.replace(/\([^)]*\)/g, "").trim().split(/,\s*(?=protection from )/i)), ...grantedTo(g, card).keywords];
   for (const line of texts) {
     if (!/^Protection from /i.test(line)) continue;
     // Protection contre un joueur (702.16) : tout ce qu'il contrôle (sources, sorts, capacités, Auras, créatures qui bloquent).

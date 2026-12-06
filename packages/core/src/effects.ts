@@ -2773,6 +2773,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "draw", who: { target: t }, count: { q: { commanderCasts: t, plusX: true } } });
       continue;
     }
+    // Expansion Algorithm : « Proliferate X times. »
+    if ((m = /^proliferate (X|two|three|four|five) times$|^proliferate twice$/i.exec(s))) {
+      result.effects.push({ type: "proliferate", times: m[1] ? amount(m[1]) : 2 });
+      continue;
+    }
     // Lifeblood Hydra : « you gain life and draw cards equal to its power » (une même quantité pour les deux).
     if ((m = /^you gain life and draw cards equal to (.+)$/i.exec(s))) {
       const q = quantityOf(m[1]!, result.targets.length - 1);
@@ -3703,10 +3708,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Brash Taunter : « This creature fights another target creature » (la source de la capacité, 701.12).
       const filter = parsePermanentFilter(m[2]!)!;
       result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) });
-    } else if ((m = /^(?:then )?it fights target (creature.*)$/i.exec(s)) && lastFightable() >= 0 && parsePermanentFilter(m[1]!)) {
-      const filter = parsePermanentFilter(m[1]!)!;
+    } else if ((m = /^(?:then )?it fights (up to one )?target (creature.*)$/i.exec(s)) && lastFightable() >= 0 && parsePermanentFilter(m[2]!)) {
+      // Primal Might : « Then it fights up to one target creature you don't control. » (cible facultative).
+      const filter = parsePermanentFilter(m[2]!)!;
       const a = lastFightable();
-      result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(filter), permanent: filter }) });
+      result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
     } else if ((m = /^when the creature an opponent controls dies this turn,( if you control your commander,)? you become the monarch$/i.exec(s)) && result.effects.at(-1)?.type === "fight") {
       result.effects.push({ type: "monarchIfDies", target: (result.effects.at(-1) as Extract<Effect, { type: "fight" }>).b, ifCommander: !!m[1] });
     } else if ((m = /^for each opponent, goad up to one target (.+?) that (?:player|opponent) controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
@@ -3901,6 +3907,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact|player or planeswalker)'s controller$`, "i").exec(s)) && result.targets.length > 0 && (result.targets.at(-1)!.permanent || result.targets.at(-1)!.spell)) {
       // Melt Terrain, Ionize : « ~ deals 2 damage to that land's controller. » (la dernière cible lue).
       result.effects.push({ type: "damageControllerOf", target: result.targets.length - 1, amount: amount(m[1]!) });
+    } else if ((m = new RegExp(`^distribute ${NUM} (\\+1/\\+1|-1/-1) counters among (.+)$`, "i").exec(s)) && dividedTargets(amount(m[1]!), m[3]!)) {
+      // Grove's Bounty : « Distribute X +1/+1 counters among any number of target creatures you control. » (601.2d, un emplacement par marqueur ; au plus X).
+      const d = dividedTargets(amount(m[1]!), m[3]!)!;
+      const from = result.targets.length;
+      const isX = amount(m[1]!) === "X";
+      for (let i = 0; i < d.slots; i++) target(d.anyNumber ? { ...d.spec, anyNumber: true, repeatable: true, ...(isX ? { maxX: true } : {}) } : d.spec);
+      result.effects.push({ type: "countersDivided", from, amount: amount(m[1]!), kind: m[2]! });
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage divided as you choose among (.+)$`, "i").exec(s)) && dividedTargets(amount(m[1]!), m[2]!)) {
       // Fire Covenant, Electrolyze, Arc Lightning : blessures réparties (601.2d), un emplacement de cible par blessure.
       const d = dividedTargets(amount(m[1]!), m[2]!)!;
