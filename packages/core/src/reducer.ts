@@ -1004,6 +1004,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       // Silkguard : « each of up to X target … » : au plus X cibles pour cette spécification ; Entrancing Melody : « with mana value X » (vérifié avec ce X).
       const xSpec = effects.targets.findIndex((s) => s.maxX);
       if (xSpec >= 0 && chosen.length - xSpec > xValue) throw new ActionError(`Au plus ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
+      if (xSpec >= 0 && effects.targets[xSpec]!.exactX && chosen.length - xSpec !== xValue) throw new ActionError(`Choisis exactement ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
       if (x !== undefined) card.xValue = xValue;
       chosen.forEach((tgt, i) => {
         const spec = specAt(effects.targets, i)!;
@@ -5901,6 +5902,21 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       return true;
     }
     // Teyo, Geometric Tactician : gauche ou droite.
+    // Zimone's Hypothesis : impair ou pair.
+    if (effect.type === "chooseParity") {
+      card.cardChoice = { index, options: [`${WORD_OPTION}Impair`, `${WORD_OPTION}Pair`], min: 1, max: 1, label: "Choisis impair ou pair (zéro est pair) : les créatures dont la force a cette parité retournent en main" };
+      return true;
+    }
+    // « Put a +1/+1 counter on a creature » : le permanent est choisi à la résolution (sans ciblage).
+    if (effect.type === "counterChosen") {
+      const options = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `${effect.optional ? "Tu peux choisir" : "Choisis"} un(e) ${permanentLabel(effect.filter)} qui reçoit un marqueur ${effect.kind}` };
+      return true;
+    }
     if (effect.type === "chooseAttackDirection") {
       card.cardChoice = { index, options: [`${WORD_OPTION}Gauche`, `${WORD_OPTION}Droite`], min: 1, max: 1, label: "Choisis une direction : gauche (le joueur suivant dans l'ordre du tour) ou droite" };
       return true;
@@ -7185,6 +7201,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
           copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
           if (asCopy.except) copyDataId = copyDataWith(g, copyDataId, 0, asCopy.except);
           // Spark Double : un marqueur en plus selon ce qu'est la copie (+1/+1 pour une créature, loyauté pour un planeswalker).
+          if (asCopy.except?.extraX && (card.xValue ?? 0) > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: asCopy.except.extraX, n: card.xValue! }];
           if (asCopy.except?.extraCounters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
           log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
         }

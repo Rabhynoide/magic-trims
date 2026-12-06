@@ -2778,6 +2778,42 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "proliferate", times: m[1] ? amount(m[1]) : 2 });
       continue;
     }
+    // Oversimplify (après « Exile all creatures. »).
+    if ((m = /^each player creates an? (.+?) and puts a number of (\+1\/\+1) counters on it equal to the total power of creatures they controlled that were exiled this way$/i.exec(s)) && parseToken(m[1]!) && result.effects.at(-1)?.type === "exileAll") {
+      result.effects.push({ type: "eachPlayerTokenExiledPower", token: parseToken(m[1]!)!, kind: m[2]! });
+      continue;
+    }
+    // Nexus Mentality : « Move all counters from target nonland permanent you control onto another target nonland permanent you control. »
+    if ((m = /^move all counters from target (.+?) onto another target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
+      const a = parsePermanentFilter(m[1]!)!;
+      const b = parsePermanentFilter(m[2]!)!;
+      const from = target({ label: permanentLabel(a), permanent: a });
+      result.effects.push({ type: "moveAllCounters", from, to: target({ label: permanentLabel(b), permanent: b, distinct: true }) });
+      result.targets[from]!.distinct = true;
+      continue;
+    }
+    // Nexus Mentality : « Remove all counters from target nonland permanent you control. Draw a card for each counter removed this way. »
+    if ((m = /^remove all counters from target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      const f = parsePermanentFilter(m[1]!)!;
+      result.effects.push({ type: "removeAllCounters", target: target({ label: permanentLabel(f), permanent: f }) });
+      continue;
+    }
+    if (/^draw a card for each counter removed this way$/i.test(s) && result.effects.at(-1)?.type === "removeAllCounters") {
+      result.effects.push({ type: "draw", who: "you", count: { q: { countersRemoved: true } } });
+      continue;
+    }
+    // Zimone's Hypothesis : « You may put a +1/+1 counter on a creature. » (aucune cible : choisie à la résolution).
+    if ((m = /^(you may )?put an? (\+1\/\+1|-1\/-1) counter on an? (creature|creature you control|permanent you control|artifact or creature you control)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+      result.effects.push({ type: "counterChosen", filter: parsePermanentFilter(m[3]!)!, kind: m[2]!, count: 1, ...(m[1] ? { optional: true } : {}) });
+      continue;
+    }
+    // Zimone's Hypothesis : « Then choose odd or even. Return each creature with power of the chosen quality to its owner's hand. »
+    if (/^(?:then )?choose odd or even$/i.test(s) && (m = /^return each (creature|nonland permanent) with power of the chosen quality to its owner's hand\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+      const at = result.effects.length;
+      result.effects.push({ type: "chooseParity" }, { type: "bounceAll", filter: parsePermanentFilter(m[1]!)!, parityOf: at });
+      followUps.push(/^return each (?:creature|nonland permanent) with power of the chosen quality to its owner's hand$/i);
+      continue;
+    }
     // Lifeblood Hydra : « you gain life and draw cards equal to its power » (une même quantité pour les deux).
     if ((m = /^you gain life and draw cards equal to (.+)$/i.exec(s))) {
       const q = quantityOf(m[1]!, result.targets.length - 1);
@@ -3731,6 +3767,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const filter: PermanentFilter = { ...parsePermanentFilter(m[2]! + (m[3] ?? ""))!, controller: "notYou" };
       result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), draw, ...(destroy ? { destroy: true } : {}), ...(m[4] ? { untilLeaves: true } : {}) });
       if (draw) followUps.push(/^for each permanent exiled this way, its controller draws a card$/i);
+    } else if ((m = /^exile X target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      // Curse of the Swine : « Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token. »
+      const filter = parsePermanentFilter(m[1]!)!;
+      const first = target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true, exactX: true });
+      const next = /^for each (?:creature|permanent) exiled this way, its controller creates (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+      const token = next ? parseToken(next[1]!.replace(/^an? /i, "")) : null;
+      result.effects.push({ type: "exileTargets", first, draw: false, ...(token ? { tokenForController: token } : {}) });
+      if (token) followUps.push(/^for each (?:creature|permanent) exiled this way, its controller creates /i);
     } else if (/^exile ~$/i.test(s) && /^return it to the battlefield under its owner's control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
       // Kimoyo Beads : la source s'exile puis revient (un nouvel objet).
       result.effects.push({ type: "blinkSelf" });

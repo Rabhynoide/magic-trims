@@ -107,6 +107,13 @@ export function parseCopyExcept(text: string): CopyExcept | null {
     text = text.slice(extra[0].length);
     if (!text) return out;
   }
+  // Altered Ego : « except it enters with X additional +1/+1 counters on it » (le X du sort, 107.3m).
+  const extraX = /^it enters with X additional (\+1\/\+1) counters on it(?:, and |, |$)/i.exec(text);
+  if (extraX) {
+    out.extraX = extraX[1]!;
+    text = text.slice(extraX[0].length);
+    if (!text) return out;
+  }
   text = text.replace(/,(?: and)? (is|has) /gi, (_, v: string) => (v.toLowerCase() === "is" ? " and it's " : " and it has "));
   for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains|s starting loyalty) )|, (?=it(?:'s| has|s starting loyalty) )/i)) {
     const part = raw.trim();

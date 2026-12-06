@@ -127,6 +127,49 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       log(g, null, `${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} répartis : ${parts.join(", ")}.`);
       break;
     }
+    case "eachPlayerTokenExiledPower": {
+      // 101.4 : chaque joueur, dans l'ordre du tour à partir du joueur actif, crée son jeton puis y met ses marqueurs.
+      const at = g.turnOrder.indexOf(g.turn.activePlayerId);
+      const order = [...g.turnOrder.slice(at), ...g.turnOrder.slice(0, at)].map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+      for (const p of order) {
+        const before = new Set(p.zones.battlefield);
+        makeTokens(effect.token, [p], 1, false);
+        const n = state.exiledPower?.[p.id] ?? 0;
+        for (const id of p.zones.battlefield.filter((id) => !before.has(id))) {
+          const put = n > 0 ? addCounters(g, g.cards[id]!, effect.kind, n) : 0;
+          if (put > 0) log(g, null, `${cardName(g, g.cards[id]!)} de ${p.name} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+        }
+      }
+      break;
+    }
+    case "moveAllCounters": {
+      const a = card(effect.from);
+      const b = card(effect.to);
+      if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || a.instanceId === b.instanceId) break;
+      const parts: string[] = [];
+      for (const k of Object.keys(a.counters).filter((k) => (a.counters[k] ?? 0) > 0)) {
+        const n = removeCounters(g, a, k, a.counters[k] ?? 0);
+        const put = n > 0 ? addCounters(g, b, k, n) : 0;
+        if (n > 0) parts.push(`${n} ${counterLabel(k)}${put !== n ? ` (${put} mis)` : ""}`);
+      }
+      if (parts.length > 0) log(g, null, `Les marqueurs de ${cardName(g, a)} passent sur ${cardName(g, b)} : ${parts.join(", ")}.`);
+      break;
+    }
+    case "removeAllCounters": {
+      const t = card(effect.target);
+      let n = 0;
+      if (t && t.zone === "battlefield") for (const k of Object.keys(t.counters).filter((k) => (t.counters[k] ?? 0) > 0)) n += removeCounters(g, t, k, t.counters[k] ?? 0);
+      state.countersRemoved = n;
+      if (t && n > 0) log(g, null, `${cardName(g, t)} perd ${plural(n, "marqueur", "marqueurs")}.`);
+      break;
+    }
+    case "counterChosen": {
+      const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((x) => x?.zone === "battlefield");
+      if (!picked) break;
+      const put = addCounters(g, picked, effect.kind, effect.count);
+      if (put > 0) log(g, null, `${cardName(g, picked)} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      break;
+    }
     case "countersDivided": {
       // Comme `damageDivided` : chaque emplacement valide vaut un marqueur ; ceux d'un même objet s'additionnent ; le reste va à la première cible (601.2d).
       const total = amountOf(effect.amount);

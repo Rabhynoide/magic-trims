@@ -41,6 +41,8 @@ export interface EffectState {
   paid: boolean;
   /** « you may pay … {E} » (`payEnergy`) : le nombre de marqueurs payés ; absent s'il n'a pas payé. */
   energyPaid?: number;
+  /** Oversimplify : la force totale des créatures exilées par `exileAll`, par contrôleur (dernières informations connues). */
+  exiledPower?: Record<PlayerId, number>;
   /** Coalition Relic : les marqueurs retirés par « remove all … counters from ~ ». */
   countersRemoved?: number;
   /** Les cartes meulées par le dernier effet « mill ». */

@@ -58,6 +58,8 @@ export interface TargetSpec {
   max?: number;
   /** Avec `anyNumber` : au plus X cibles, X choisi au lancement (Silkguard : « each of up to X target creatures you control »). */
   maxX?: boolean;
+  /** Avec `maxX` : exactement X cibles (Curse of the Swine : « Exile X target creatures », 601.2c). */
+  exactX?: boolean;
   /** Decompose : « from a single graveyard » : toutes les cartes visées sont dans le même cimetière. */
   singleGraveyard?: boolean;
   /** Dwell on the Past : « target player shuffles up to four target cards from their graveyard » : les cartes sont dans le cimetière du joueur visé par cette cible (indice). */
@@ -678,7 +680,17 @@ type EffectBase =
   /** `fromIndex` : Vronos, « For each opponent, return up to one target nonland permanent that player controls to its owner's hand » (toutes les cibles à partir de `target`). */
   | { type: "bounce"; target: number; fromIndex?: boolean }
   /** « Return each nonland permanent you don't control to its owner's hand » (Cyclonic Rift surchargé). */
-  | { type: "bounceAll"; filter: PermanentFilter; /** Aethersquall Ancient : « all other creatures » (sauf la source). */ exceptSelf?: boolean }
+  | { type: "bounceAll"; filter: PermanentFilter; /** Aethersquall Ancient : « all other creatures » (sauf la source). */ exceptSelf?: boolean; /** Zimone's Hypothesis : « with power of the chosen quality » (indice de l'effet `chooseParity`). */ parityOf?: number }
+  /** Zimone's Hypothesis : « Then choose odd or even. » (choix à la résolution ; zéro est pair). */
+  | { type: "chooseParity" }
+  /** Oversimplify : « Each player creates a 0/0 … token and puts a number of +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way. » */
+  | { type: "eachPlayerTokenExiledPower"; token: TokenSpec; kind: string }
+  /** Nexus Mentality : « Move all counters from target nonland permanent you control onto another target nonland permanent you control. » (122.5 : retirés puis mis). */
+  | { type: "moveAllCounters"; from: number; to: number }
+  /** Nexus Mentality : « Remove all counters from target nonland permanent you control. » (le nombre retiré sert à « for each counter removed this way »). */
+  | { type: "removeAllCounters"; target: number }
+  /** Zimone's Hypothesis : « You may put a +1/+1 counter on a creature. » (sans ciblage : le permanent est choisi à la résolution ; `optional` : « you may »). */
+  | { type: "counterChosen"; filter: PermanentFilter; kind: string; count: number; optional?: boolean }
   /** Golgari Rot Farm (karoo) : « return a land you control to its owner's hand » (choix obligatoire, la source comprise). */
   | { type: "bounceOwnChoose"; filter: PermanentFilter }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
@@ -1419,7 +1431,7 @@ type EffectBase =
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
   | { type: "monarchIfDies"; target: number; ifCommander: boolean }
   /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
-  | { type: "exileTargets"; first: number; draw: boolean; /** The Parting of the Ways : « destroy up to one target … » par adversaire. */ destroy?: boolean; /** Grasp of Fate : « … until ~ leaves the battlefield » (610.3). */ untilLeaves?: boolean }
+  | { type: "exileTargets"; first: number; draw: boolean; /** Curse of the Swine : « For each creature exiled this way, its controller creates a 2/2 green Boar creature token. » */ tokenForController?: TokenSpec; /** The Parting of the Ways : « destroy up to one target … » par adversaire. */ destroy?: boolean; /** Grasp of Fate : « … until ~ leaves the battlefield » (610.3). */ untilLeaves?: boolean }
   /** Kimoyo Beads : « Exile ~, then return it to the battlefield under its owner's control. » */
   | { type: "blinkSelf" }
   /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */
@@ -1616,6 +1628,8 @@ export interface DigPick {
 
 /** Ce qu'une copie a de différent (« except it's not legendary and it's a 2/2 black Zombie… »). */
 export interface CopyExcept {
+  /** Altered Ego : « except it enters with X additional +1/+1 counters on it » (sorte du marqueur ; X du sort). */
+  extraX?: string;
   nonLegendary?: boolean;
   power?: string;
   toughness?: string;
