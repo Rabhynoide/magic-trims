@@ -125,7 +125,7 @@ describe("X des sorts (107.3, 601.2b)", () => {
     [g, primo] = cast(g, real("Primo, the Unbounded"), { x: 3 });
     g = settle(g);
     expect(plus(g, primo)).toBe(6);
-    expect(hasKeyword(g, g.cards[primo]!, "trample")).toBe(true);
+    expect(hasKeyword(g, g.cards[primo]!, "Trample")).toBe(true);
   });
   it("Silkguard : au plus X cibles (« each of up to X target creatures »)", () => {
     let g = toMain(newTestGame(2));
@@ -138,7 +138,7 @@ describe("X des sorts (107.3, 601.2b)", () => {
     [g] = cast(g, real("Silkguard"), { x: 2, targets: [card(a), card(b)] }, "p1", 2);
     g = settle(g);
     expect([plus(g, a), plus(g, b)]).toEqual([1, 1]);
-    expect(hasKeyword(g, g.cards[a]!, "hexproof")).toBe(true);
+    expect(hasKeyword(g, g.cards[a]!, "Hexproof")).toBe(true);
   });
   it("Curse of the Swine : exactement X cibles ; chaque contrôleur crée un Sanglier 2/2 par créature exilée", () => {
     let g = toMain(newTestGame(2));
