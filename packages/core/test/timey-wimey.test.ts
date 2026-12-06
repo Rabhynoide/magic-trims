@@ -309,6 +309,20 @@ describe("Autres cartes du deck", () => {
     expect(clues).toBe(1);
   });
 
+  it("Sally Sparrow (603.10a) : partie à une étape de la résolution, elle ne voit pas les départs des étapes suivantes", () => {
+    let g = toMain(newTestGame(2));
+    let sally: string, bear1: string;
+    [g, sally] = put(g, "p1", real("Sally Sparrow"));
+    [g, bear1] = put(g, "p1", bear("Ours 1"));
+    // Deux effets successifs : Sally est détruite d'abord, l'ours ensuite ; ils ne partent pas en même temps.
+    [g] = castFree(g, "p1", fakeCard("Double exil", { typeLine: "Sorcery", oracleText: "Destroy target creature. Destroy another target creature.", manaCost: "" }), { targets: [card(g, sally), card(g, bear1)] });
+    g = settle(g);
+    expect(g.cards[sally]!.zone).toBe("graveyard");
+    expect(g.cards[bear1]!.zone).toBe("graveyard");
+    const clues = g.players.p1!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === "Clue").length;
+    expect(clues).toBe(0);
+  });
+
   it("Partner with : à l'arrivée, le joueur ciblé peut chercher le partenaire", () => {
     const amy = abilitiesOf(real("Amy Pond")).triggers;
     expect(amy.some((t) => t.condition.on === "enters" && t.effects.effects.some((e) => e.type === "search" && e.names?.[0] === "Rory Williams"))).toBe(true);

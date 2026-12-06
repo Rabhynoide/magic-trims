@@ -1000,6 +1000,8 @@ export interface GameState {
   /** 615.8 : l'événement de blessures simultanées en cours (passage de blessures de combat, effet d'un sort ou d'une capacité) ; `damageEventSeq` en donne le numéro. */
   damageEvent?: number;
   damageEventSeq?: number;
+  /** 603.10a : le lot de départs simultanés en cours (même numérotation que `damageEvent`). */
+  zoneBatch?: number;
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain), effacé au nettoyage. */
   damageUnpreventableTurn?: boolean;
   /** 615.5 : suites de préventions à exécuter juste après l'événement de blessures (`checkStateBasedActions`), avec les blessures prévenues et la source. */

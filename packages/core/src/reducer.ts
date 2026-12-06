@@ -2656,6 +2656,7 @@ export function moveCardTo(
         ...(card.exileLink ? { exileLink: card.exileLink } : {}),
         ...(auras.length > 0 ? { auras } : {}),
         ...(leavingStats ? { creature: true, stats: leavingStats } : {}),
+        batch: zoneBatchOf(g),
       });
     }
     delete card.summoningSick;
@@ -3390,6 +3391,8 @@ function flushTriggers(g: GameState): boolean {
       // voit aussi ce départ (Sally Sparrow détruite avec les autres créatures : « one or more other creatures … leave »).
       for (const other of events) {
         if (other.type !== "leaves" || other.cardId === event.cardId || sources.some((s) => s.card.instanceId === other.cardId)) continue;
+        // 603.10a : seulement les départs simultanés (même effet, même passage d'actions d'état), pas ceux d'étapes successives d'une résolution.
+        if (event.type === "leaves" && other.batch !== event.batch) continue;
         const gone = g.cards[other.cardId] ?? ({ instanceId: other.cardId, controllerId: other.controllerId } as CardInstance);
         if (gone.zone === "battlefield") continue;
         sources.push({ card: { ...gone, controllerId: other.controllerId }, dataId: other.dataId, faceIndex: other.faceIndex, ...(other.granted ? { granted: other.granted } : {}) });
@@ -4539,14 +4542,26 @@ function damageSourceCandidates(g: GameState): CardInstanceId[] {
 /** 615.8 : les blessures infligées pendant `run` forment un seul événement (« la prochaine fois » vaut pour tous ses destinataires). */
 function withDamageEvent<T>(g: GameState, run: () => T): T {
   const previous = g.damageEvent;
+  const previousBatch = g.zoneBatch;
   g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
   g.damageEvent = g.damageEventSeq;
+  // 603.10a : les permanents qui partent pendant ce même événement partent en même temps.
+  g.zoneBatch = g.damageEventSeq;
   try {
     return run();
   } finally {
     if (previous === undefined) delete g.damageEvent;
     else g.damageEvent = previous;
+    if (previousBatch === undefined) delete g.zoneBatch;
+    else g.zoneBatch = previousBatch;
   }
+}
+
+/** 603.10a : le numéro du lot de départs simultanés en cours ; hors d'un lot, chaque départ a le sien. */
+function zoneBatchOf(g: GameState): number {
+  if (g.zoneBatch !== undefined) return g.zoneBatch;
+  g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
+  return g.damageEventSeq;
 }
 
 function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
@@ -9356,6 +9371,16 @@ function runPreventionFollowUps(g: GameState): void {
 }
 
 function checkStateBasedActions(g: GameState): void {
+  const outerBatch = g.zoneBatch;
+  try {
+    checkStateBasedActionsInner(g);
+  } finally {
+    if (outerBatch === undefined) delete g.zoneBatch;
+    else g.zoneBatch = outerBatch;
+  }
+}
+
+function checkStateBasedActionsInner(g: GameState): void {
   if (g.settings.enforceRules) startEngines(g);
   // 704.5t : un donjon dont le marqueur est sur la dernière salle est terminé, une fois la capacité de cette salle partie de la pile.
   for (const p of Object.values(g.players)) {
@@ -9366,6 +9391,9 @@ function checkStateBasedActions(g: GameState): void {
   }
   for (let guard = 0; guard < 20; guard++) {
     const before = g.log.length;
+    // 704.3 : les actions d'état d'un même passage ont lieu en même temps (603.10a : départs simultanés).
+    g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
+    g.zoneBatch = g.damageEventSeq;
     syncControl(g);
     // Khârn the Betrayer : l'adversaire choisi pendant la prévention prend le contrôle.
     for (const card of Object.values(g.cards)) {
