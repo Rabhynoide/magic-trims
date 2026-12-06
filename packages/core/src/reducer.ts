@@ -4509,6 +4509,36 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
   }
 }
 
+/**
+ * 609.7a : les objets qu'un joueur peut choisir comme source de blessures : permanents, sorts sur la pile, objets cités par un objet
+ * de la pile (source d'une capacité, cibles, objet de l'événement) ou attendus par une capacité retardée (même s'ils ont changé de zone),
+ * et objets face visible de la zone de commandement (commandants, emblèmes).
+ */
+function damageSourceCandidates(g: GameState): CardInstanceId[] {
+  const out = new Set<CardInstanceId>();
+  const add = (id: CardInstanceId | undefined) => {
+    const c = id ? g.cards[id] : undefined;
+    if (c && !c.ability) out.add(c.instanceId);
+  };
+  for (const pid of g.turnOrder) for (const id of g.players[pid]!.zones.battlefield) add(id);
+  for (const id of g.stack) {
+    const c = g.cards[id];
+    if (!c) continue;
+    if (!c.ability) add(id);
+    else {
+      add(c.ability.sourceId);
+      add(c.ability.eventCardId);
+    }
+    for (const t of c.targets ?? []) if (t.kind === "card") add(t.id);
+  }
+  for (const d of g.delayedTriggers ?? []) {
+    add(d.cardId);
+    for (const id of d.cardIds ?? []) add(id);
+  }
+  for (const pid of g.turnOrder) for (const id of g.players[pid]!.zones.command) if (!g.cards[id]?.faceDown) add(id);
+  return [...out];
+}
+
 /** 615.8 : les blessures infligées pendant `run` forment un seul événement (« la prochaine fois » vaut pour tous ses destinataires). */
 function withDamageEvent<T>(g: GameState, run: () => T): T {
   const previous = g.damageEvent;
@@ -5095,11 +5125,11 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.cardChoice = { index, options: [back.instanceId], min: 0, max: 1, label: `Mettre ${cardName(g, back)} sur le champ de bataille ? (sinon elle va dans ta main)`, confirm: true };
       return true;
     }
-    // 609.7a : « a [red] source of your choice » : la source est choisie à la résolution, parmi les permanents et les sorts sur la pile qui ont les propriétés demandées.
+    // 609.7a : « a [red] source of your choice » : la source est choisie à la résolution, parmi les objets qui peuvent l'être (`damageSourceCandidates`) et qui ont les propriétés demandées.
     const chosenBy = effect.type === "preventDamage" ? effect.by?.chosen : effect.type === "redirectDamage" ? effect.spec.by?.chosen : undefined;
     if (chosenBy && !card.choices?.[index]) {
       const spec = chosenBy;
-      const options = [...g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield), ...g.stack.filter((id) => g.cards[id] && !g.cards[id]!.ability)].filter((id) => chosenSourceMatches(g, g.cards[id]!, spec));
+      const options = damageSourceCandidates(g).filter((id) => chosenSourceMatches(g, g.cards[id]!, spec));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
