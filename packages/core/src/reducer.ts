@@ -87,7 +87,7 @@ function applyActionWithAnswers(state: GameState, envelope: ActionEnvelope, answ
   } catch (err) {
     if (!(err instanceof ReplacementChoiceNeeded)) throw err;
     const waiting = structuredClone(state);
-    waiting.replacementChoice = { playerId: err.playerId, what: err.what, options: err.options, recommended: err.recommended, ...(err.kind === "choice" ? { kind: "choice" as const } : {}), envelope, answers };
+    waiting.replacementChoice = { playerId: err.playerId, what: err.what, options: err.options, recommended: err.recommended, ...(err.kind === "choice" ? { kind: "choice" as const } : {}), ...(err.secret ? { secret: true } : {}), envelope, answers };
     waiting.version += 1;
     return { ok: true, state: waiting };
   }
@@ -4933,8 +4933,6 @@ function apnapRank(g: GameState, id: PlayerId): number {
   return (g.turnOrder.indexOf(id) - g.turnOrder.indexOf(g.turn.activePlayerId) + n) % n;
 }
 
-/** Manifester la terreur : marque le choix d'index `index` comme appliqué. */
-const exploreKey = (index: number) => -(20000 + index);
 /** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
 /** Hurkyl : les types de carte des sorts non-créature que le joueur a lancés ce tour (dans l'ordre où ils sont apparus). */
 export function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
@@ -5262,27 +5260,6 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       delete card.loopState;
       card.choices = { ...(card.choices ?? {}), [index]: [] };
-      continue;
-    }
-    // Manifester la terreur (701.62) : le choix et son application ont lieu ici, une terreur après l'autre.
-    if (effect.type === "manifestDread") {
-      const done = exploreKey(index);
-      if (card.choices?.[done]) continue;
-      const answer = card.choices?.[index];
-      const top2 = controller.zones.library.slice(0, 2);
-      if (!answer && top2.length === 2) {
-        card.cardChoice = { index, options: top2, min: 1, max: 1, label: "Manifester la terreur : choisis la carte à manifester (l'autre va au cimetière)" };
-        return true;
-      }
-      const chosen = answer?.find((id) => top2.includes(id)) ?? top2[0];
-      if (chosen) {
-        const moved = moveCardTo(g, chosen, "battlefield", "top", { controllerId: controller.id, faceDown: true });
-        moved.revealedTo = [controller.id];
-        moved.manifested = "manifest";
-        for (const id of top2) if (id !== chosen && g.cards[id]?.zone === "library") moveCardTo(g, id, "graveyard", "top");
-        log(g, null, `${controller.name} manifeste la terreur (créature 2/2 face cachée)${top2.length > 1 ? " et met l'autre carte au cimetière" : ""}.`);
-      }
-      card.choices = { ...(card.choices ?? {}), [index]: answer ?? [], [done]: [] };
       continue;
     }
     // Conniver (701.50) : le contrôleur de la créature pioche, puis choisit la carte à défausser.

@@ -27,6 +27,8 @@ export class ReplacementChoiceNeeded extends Error {
     public readonly recommended: string,
     /** `order` : quel effet passe en premier (616.1) ; `choice` : une décision pendant le remplacement (Mox Diamond : défausser un terrain ?). */
     public readonly kind: "order" | "choice" = "order",
+    /** Options privées (cartes regardées) : les autres joueurs ne voient ni la question ni les options. */
+    public readonly secret = false,
   ) {
     super("Choix de l'ordre des effets de remplacement");
   }
@@ -50,11 +52,11 @@ export function runWithReplacementAnswers<T>(answers: string[], fn: () => T): T 
  * la réponse déjà connue, sinon la question est posée (l'action est rejouée avec la réponse, comme pour l'ordre de 616.1).
  * Hors d'une action du moteur, on prend l'option recommandée.
  */
-export function askReplacementChoice(playerId: string, what: string, options: { id: string; label: string }[], recommended: string): string {
+export function askReplacementChoice(playerId: string, what: string, options: { id: string; label: string }[], recommended: string, secret = false): string {
   if (!session) return recommended;
   const answer = session.answers[session.cursor++];
   const found = options.find((o) => o.id === answer);
-  if (!found) throw new ReplacementChoiceNeeded(playerId, what, options, recommended, "choice");
+  if (!found) throw new ReplacementChoiceNeeded(playerId, what, options, recommended, "choice", secret);
   return found.id;
 }
 

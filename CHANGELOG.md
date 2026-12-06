@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **Manifester la terreur** (règle 701.62) : les deux cartes sont regardées au moment de l'effet (après une pioche écrite avant) et les adversaires ne voient pas les cartes proposées. (PR 395)
 - **Explorer** (règle 701.44) : la carte est révélée au moment de l'exploration, après les effets écrits avant (« Draw a card. Target creature you control explores. » ne révèle plus la carte qui va être piochée). (PR 394)
 - **Payer de l'énergie** (« you may pay {E}{E} ») : la question est posée au moment où l'effet s'applique ; l'énergie reçue plus tôt dans le même sort compte toujours. (PR 393)
 - **Capacités déclenchées modales** (Voltstorm Angel, Black Market Connections, règle 700.2b) : les modes se choisissent quand la capacité arrive sur la pile, avant que les adversaires puissent répondre, et non plus à sa résolution. (PR 392)
