@@ -311,6 +311,26 @@ describe("Lancer pendant la résolution (608.2g)", () => {
 });
 
 describe("Emblèmes et capacités retardées", () => {
+  it("Jace, Architect of Thought −8 : le joueur choisit l'ordre des lancers", () => {
+    let g = toMain(newTestGame(2));
+    let jace: string, mine: string, theirs: string;
+    [g, jace] = put(g, "p1", real("Jace, Architect of Thought"));
+    g.cards[jace]!.counters.loyalty = 8;
+    [g, mine] = onTop(g, "p1", bolt(), 5);
+    [g, theirs] = onTop(g, "p2", bear(), 5);
+    g = act(g, "p1", { type: "activateAbility", cardId: jace, index: 2 });
+    g = settle(g);
+    g = choose(g, [mine]);
+    g = choose(g, [theirs]);
+    g = settle(g);
+    expect(g.pendingCast?.cardId).toBe(mine);
+    // La créature d'abord, alors que l'éclair était proposé en premier.
+    g = act(g, "p1", { type: "castSpell", cardId: theirs });
+    expect(g.cards[theirs]!.zone).toBe("stack");
+    expect(g.pendingCast?.cardId).toBe(mine);
+    // Un adversaire ne peut pas lancer une carte de la file.
+    expect(applyAction(g, { actorId: "p2", action: { type: "castSpell", cardId: mine } }).ok).toBe(false);
+  });
   it("Jace, Architect of Thought +1 : jusqu'à son prochain tour, chaque créature adverse qui attaque a -1/-0", () => {
     let g = toMain(newTestGame(2));
     let jace: string, b: string;

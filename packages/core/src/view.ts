@@ -88,7 +88,8 @@ export interface GameView {
   /** Joueurs qui doivent encore ordonner leurs capacités déclenchées simultanées (règle 603.3b). */
   triggerOrder?: GameState["triggerOrder"];
   commanderChoices?: GameState["commanderChoices"];
-  pendingCast?: GameState["pendingCast"];
+  /** `castFirst` : cartes de la file que le même joueur peut lancer avant celle proposée (608.2g, Jace, Architect of Thought −8). */
+  pendingCast?: GameState["pendingCast"] & { castFirst?: CardInstanceId[] };
   /** Psychic Paper : un joueur doit choisir un nom et un type de créature. */
   nameTypeChoice?: GameState["nameTypeChoice"];
   /** Règle 704.5j : légendes de même nom, le joueur choisit laquelle garder. */
@@ -223,7 +224,11 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
   if (g.initiative) view.initiative = g.initiative;
   if (g.dayNight) view.dayNight = g.dayNight;
   if (g.triggerOrder?.length) view.triggerOrder = structuredClone(g.triggerOrder);
-  if (g.pendingCast) view.pendingCast = { ...g.pendingCast };
+  if (g.pendingCast) {
+    const pending = g.pendingCast;
+    const castFirst = (pending.queue ?? []).filter((id) => (g.cards[id]?.castPermission?.caster ?? pending.playerId) === pending.playerId);
+    view.pendingCast = { ...pending, ...(castFirst.length > 0 ? { castFirst } : {}) };
+  }
   if (g.nameTypeChoice) view.nameTypeChoice = { ...g.nameTypeChoice };
   if (g.commanderChoices?.length) view.commanderChoices = structuredClone(g.commanderChoices);
   if (g.legendChoices?.length) view.legendChoices = structuredClone(g.legendChoices);
