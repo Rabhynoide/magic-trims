@@ -3,6 +3,7 @@ import type { GameAction } from "../src/actions.js";
 import { cardSupport } from "../src/effects.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardTypeLine } from "../src/statics.js";
+import { textBoxOf } from "../src/layers.js";
 import { abilitiesOfCard } from "../src/triggers.js";
 import { applyAction } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -93,6 +94,41 @@ describe("Couche 3 (613.1c, 612) : effets de texte", () => {
     g = act(g, "p1", { type: "moveCard", cardId: e, to: "graveyard" });
     expect(hasKeyword(g, g.cards[a]!, "Flying")).toBe(true);
     expect(abilitiesOfCard(g, g.cards[b]!).activated).toHaveLength(1);
+  });
+
+  it("Exchange of Words (612.5) : si l'une des créatures part, l'autre garde le texte reçu tant que l'enchantement reste", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string;
+    [g, a] = put(g, "p1", flyer, 0);
+    [g, b] = put(g, "p2", lifer, 0);
+    [g] = put(g, "p1", eow, 0);
+    const waitingTrigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets)!;
+    g = act(g, "p1", { type: "chooseTargets", cardId: waitingTrigger.instanceId, targets: [{ kind: "card", id: a }, { kind: "card", id: b }] });
+    g = resolveAll(g);
+    g = act(g, "p2", { type: "moveCard", cardId: b, to: "graveyard", force: true });
+    expect(g.cards[b]!.zone).toBe("graveyard");
+    expect(hasKeyword(g, g.cards[a]!, "Flying")).toBe(false);
+    expect(abilitiesOfCard(g, g.cards[a]!).activated.map((x) => x.text)).toEqual(["{T}: You gain 1 life."]);
+  });
+
+  it("Exchange of Words (612.5) : le texte reçu est celui que l'autre avait, effets de texte antérieurs compris", () => {
+    let g = toMain(newTestGame(2));
+    let lord: string, other: string, vamp: string, nb: string;
+    [g, vamp] = put(g, "p1", vampire, 0);
+    [g, lord] = put(g, "p2", elfLord, 0);
+    [g, other] = put(g, "p1", flyer, 0);
+    // New Blood change d'abord « Elf » en « Vampire » dans le texte du chef.
+    [g, nb] = inHand(g, "p1", newBlood, 0);
+    g = mana(g, "p1", "BBB");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: nb, targets: [{ kind: "card", id: lord }], tapCost: vamp }));
+    const pending = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: pending.instanceId, cardIds: ["type:Elf"] }));
+    expect(textBoxOf(g, g.cards[lord]!)?.join("\n")).toMatch(/Vampire/);
+    [g] = put(g, "p1", eow, 0);
+    const waitingTrigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets)!;
+    g = act(g, "p1", { type: "chooseTargets", cardId: waitingTrigger.instanceId, targets: [{ kind: "card", id: lord }, { kind: "card", id: other }] });
+    g = resolveAll(g);
+    expect(textBoxOf(g, g.cards[other]!)?.join("\n")).toMatch(/Other Vampire creatures you control get \+1\/\+1/);
   });
 
   it("New Blood : engager un Vampire, prendre la créature, ses Elfes deviennent des Vampires (type et texte)", () => {

@@ -1,7 +1,7 @@
 import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
-import { addContinuousEffect, addPtBoost, nextTimestamp } from "../layers.js";
+import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf } from "../layers.js";
 import { noteAttached, CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
@@ -465,7 +465,9 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const a = card(effect.a);
       const b = card(effect.b);
       if (!self || !a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || a === b) break;
-      addContinuousEffect(g, { layer: 3, duration: { type: "sourceOnBattlefield" }, sourceId: self.instanceId, affected: [a.instanceId, b.instanceId], mod: { kind: "exchangeText", pair: [a.instanceId, b.instanceId] } });
+      // 612.5 : chacun reçoit la zone de texte actuelle de l'autre (effets de texte antérieurs compris) et la garde si l'autre part.
+      const texts: [string[], string[]] = [textBoxOf(g, b) ?? printedTextLines(g, b), textBoxOf(g, a) ?? printedTextLines(g, a)];
+      addContinuousEffect(g, { layer: 3, duration: { type: "sourceOnBattlefield" }, sourceId: self.instanceId, affected: [a.instanceId, b.instanceId], mod: { kind: "exchangeText", pair: [a.instanceId, b.instanceId], texts } });
       log(g, null, `Les zones de texte de ${cardName(g, a)} et de ${cardName(g, b)} sont échangées tant que ${cardName(g, self)} reste sur le champ de bataille.`);
       break;
     }

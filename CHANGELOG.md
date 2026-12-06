@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Correctifs
+- **Exchange of Words** (règle 612.5) : chaque créature reçoit le texte que l'autre avait vraiment (changé par New Blood, par exemple) et le garde même si l'autre quitte le champ de bataille. (PR 384)
 - **Copies avec exceptions** (règle 707.9d) : une copie « except it's white » (embaumement) ne garde plus Devoid, et une copie qui devient « a legendary Alien » ne garde plus Changeling. (PR 383)
 - **Départs simultanés** (règle 603.10a) : une créature qui part à une étape d'un sort (« Destroy target creature. Destroy another target creature. ») ne voit plus les départs des étapes suivantes (Sally Sparrow n'enquête plus à tort) ; les créatures détruites par un même effet ou une même action d'état partent toujours ensemble. (PR 382)
 - **« If that creature would die this turn, exile it instead »** (Puncturing Blow, Anger of the Gods) passe par l'ordre des remplacements (616.1) : le remplacement propre à la créature (« shuffle it into its owner's library instead ») s'applique d'abord. Lu aussi après des blessures à plusieurs cibles (« a creature dealt damage this way ») et après un effet non ciblé (Narset's Rebuke, Torch the Tower). Cartes Commander gérées : 18 080 → 18 081. (PR 381)

@@ -200,7 +200,7 @@ export type EffectMod =
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */
   | { kind: "ability"; text: string }
   /** Couche 3 : échange les zones de texte de ces deux objets (Exchange of Words, 612.5). */
-  | { kind: "exchangeText"; pair: [CardInstanceId, CardInstanceId] }
+  | { kind: "exchangeText"; pair: [CardInstanceId, CardInstanceId]; /** 612.5 / 608.2h : la zone de texte que reçoit chacun (`texts[0]` pour `pair[0]`), telle qu'elle était chez l'autre à la résolution (effets de texte antérieurs compris). */ texts?: [string[], string[]] }
   /** Couche 3 : remplace toutes les occurrences d'un type de créature par un autre (New Blood, 612.2). */
   | { kind: "replaceCreatureType"; from: string; to: string }
   /** Couche 7b : force et endurance de base (Quandrix Charm : « has base power and toughness 5/5 until end of turn », 613.4b). */
