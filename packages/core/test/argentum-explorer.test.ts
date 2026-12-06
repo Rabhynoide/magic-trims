@@ -37,14 +37,13 @@ describe("Explorer (701.44)", () => {
     let ranger: string;
     [g, ranger] = put(g, "p1", real("Jadelight Ranger"));
     g = resolveAll(g);
-    let top = g.cards[pending(g)!]!;
-    expect(top.cardChoice!.options).toEqual([ids[0]]);
-    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [ids[0]!] }));
-    expect(g.cards[ids[0]!]!.zone).toBe("graveyard");
+    // Question posée au moment de l'exploration (701.44a), une par exploration.
+    expect(g.replacementChoice).toMatchObject({ playerId: "p1" });
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: "graveyard" }));
     // Seconde exploration : la carte suivante, que l'on garde sur le dessus.
-    top = g.cards[pending(g)!]!;
-    expect(top.cardChoice!.options).toEqual([ids[1]]);
-    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [] }));
+    expect(g.replacementChoice?.what).toMatch(/Loup/);
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: "keep" }));
+    expect(g.cards[ids[0]!]!.zone).toBe("graveyard");
     expect(g.players.p1!.zones.library[0]).toBe(ids[1]);
     expect(g.cards[ranger]!.counters["+1/+1"]).toBe(2);
   });
@@ -62,6 +61,25 @@ describe("Explorer (701.44)", () => {
     expect(g.cards[ids[0]!]!.zone).toBe("hand");
   });
 
+  it("la révélation a lieu au moment de l'exploration, après la pioche écrite avant", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string;
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    let ids: string[];
+    [g, ids] = library(g, "p1", [land, creature("Loup", 3, 3)]);
+    let spell: string;
+    [g, spell] = inHand(g, "p1", fakeCard("Éclaireur", { typeLine: "Sorcery", manaCost: "{G}", manaValue: 1, colors: ["G"], oracleText: "Draw a card. Target creature you control explores." }));
+    expect(cardSupport(g.cardData[g.cards[spell]!.cardId]!).level).toBe("full");
+    g = mana(g, "p1", "G");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: bear }] }));
+    // La Forêt est piochée ; le Loup est révélé : marqueur, puis la question.
+    expect(g.replacementChoice?.what).toMatch(/Loup/);
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: "keep" }));
+    expect(g.cards[ids[0]!]!.zone).toBe("hand");
+    expect(g.cards[bear]!.counters["+1/+1"]).toBe(1);
+    expect(g.players.p1!.zones.library[0]).toBe(ids[1]);
+  });
+
   it("701.44a : la créature d'un autre joueur explore : son contrôleur choisit, avec sa propre bibliothèque", () => {
     const watcher = fakeCard("Guetteur", { typeLine: "Enchantment", oracleText: "Whenever another creature enters, it explores." });
     expect(cardSupport(watcher).level).toBe("full");
@@ -72,11 +90,9 @@ describe("Explorer (701.44)", () => {
     let bear: string;
     [g, bear] = put(g, "p2", creature("Loup", 3, 3));
     g = resolveAll(g);
-    const top = g.cards[pending(g)!]!;
-    expect(top.controllerId).toBe("p1");
-    expect(top.cardChoice).toMatchObject({ options: [ids[0]], playerId: "p2", confirm: true });
-    expect(() => act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [ids[0]!] })).toThrow();
-    g = resolveAll(act(g, "p2", { type: "chooseCards", cardId: top.instanceId, cardIds: [ids[0]!] }));
+    expect(g.replacementChoice).toMatchObject({ playerId: "p2" });
+    expect(() => act(g, "p1", { type: "chooseReplacement", optionId: "graveyard" })).toThrow();
+    g = resolveAll(act(g, "p2", { type: "chooseReplacement", optionId: "graveyard" }));
     expect(g.cards[ids[0]!]!.zone).toBe("graveyard");
     expect(g.cards[bear]!.counters["+1/+1"]).toBe(1);
   });

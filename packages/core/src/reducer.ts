@@ -4933,10 +4933,8 @@ function apnapRank(g: GameState, id: PlayerId): number {
   return (g.turnOrder.indexOf(id) - g.turnOrder.indexOf(g.turn.activePlayerId) + n) % n;
 }
 
-/** Explorer : marque l'exploration d'index `index` comme terminée (révélation faite, réponse appliquée). */
+/** Manifester la terreur : marque le choix d'index `index` comme appliqué. */
 const exploreKey = (index: number) => -(20000 + index);
-/** Explorer : le joueur qui contrôle la créature explorante (celui qui répond). */
-const exploreOwnerKey = (index: number) => -(51000 + index);
 /** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
 /** Hurkyl : les types de carte des sorts non-créature que le joueur a lancés ce tour (dans l'ordre où ils sont apparus). */
 export function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
@@ -5265,53 +5263,6 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       delete card.loopState;
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
-    }
-    // Explorer (701.44) : la révélation, la carte de terrain en main et le marqueur ont lieu ici ; la réponse (cimetière ou non) s'applique au retour.
-    if (effect.type === "explore") {
-      const done = exploreKey(index);
-      if (card.choices?.[done]) continue;
-      const answer = card.choices?.[index];
-      if (answer) {
-        // Le joueur qui a répondu : le contrôleur de la créature explorante (701.44a), pas forcément celui de la capacité.
-        const explorerController = g.players[card.choices?.[exploreOwnerKey(index)]?.[0] ?? ""] ?? controller;
-        const top = explorerController.zones.library[0];
-        if (top && answer.includes(top)) {
-          moveCardTo(g, top, "graveyard", "top");
-          log(g, null, `${explorerController.name} met ${cardName(g, g.cards[top]!)} dans son cimetière.`);
-        }
-        card.choices = { ...card.choices, [done]: [] };
-        continue;
-      }
-      const explorer = actingPermanent(g, card, effect.on, targets, legal);
-      const explorerName = explorer ? cardName(g, explorer) : "La créature";
-      const owner = explorer && explorer.zone === "battlefield" ? g.players[explorer.controllerId]! : controller;
-      const top = owner.zones.library[0];
-      const finish = () => {
-        card.choices = { ...(card.choices ?? {}), [index]: [], [done]: [] };
-      };
-      if (!top) {
-        log(g, null, `${explorerName} explore : la bibliothèque est vide.`);
-        if (explorer && explorer.zone === "battlefield") addCounters(g, explorer, "+1/+1", 1);
-        if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
-        finish();
-        continue;
-      }
-      const revealed = g.cards[top]!;
-      addRevealed(revealed, g.turnOrder);
-      if (/\bLand\b/.test(currentTypeLine(g, revealed))) {
-        moveCardTo(g, top, "hand", "top");
-        log(g, null, `${explorerName} explore : ${cardName(g, revealed)} (terrain) va dans la main de ${owner.name}.`);
-        if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: true });
-        finish();
-        continue;
-      }
-      if (explorer && explorer.zone === "battlefield") addCounters(g, explorer, "+1/+1", 1);
-      log(g, null, `${explorerName} explore : ${cardName(g, revealed)} est révélée${explorer && explorer.zone === "battlefield" ? `, ${explorerName} reçoit un marqueur +1/+1` : ""}.`);
-      if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
-      // 701.44a : le contrôleur de la créature explorante (parfois un autre joueur que celui de la capacité) choisit.
-      card.choices = { ...(card.choices ?? {}), [exploreOwnerKey(index)]: [owner.id] };
-      card.cardChoice = { index, options: [top], min: 0, max: 1, label: `Mettre ${cardName(g, revealed)} dans ton cimetière ? (sinon elle reste sur le dessus de ta bibliothèque)`, confirm: true, ...(owner.id !== controller.id ? { playerId: owner.id } : {}) };
-      return true;
     }
     // Manifester la terreur (701.62) : le choix et son application ont lieu ici, une terreur après l'autre.
     if (effect.type === "manifestDread") {
