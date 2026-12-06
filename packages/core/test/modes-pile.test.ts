@@ -30,10 +30,8 @@ describe("700.2b : modes d'une capacité déclenchée choisis en la mettant sur 
     g = act(g, "p1", { type: "moveCard", cardId: id, to: "battlefield", force: true });
     g.players.p1!.counters.energy = 2;
     g = act(g, "p1", { type: "nextStep", to: "beginCombat" });
-    const paying = () => g.stack.map((s) => g.cards[s]!).find((c) => c.cardChoice?.confirm);
-    for (let i = 0; i < 5 && !paying(); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
-    const pay = paying()!;
-    g = act(g, "p1", { type: "chooseCards", cardId: pay.instanceId, cardIds: pay.cardChoice!.options });
+    for (let i = 0; i < 5 && !g.replacementChoice; i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "pay" });
     const reflex = g.stack.map((s) => g.cards[s]!).find((c) => c.ability?.reflexive);
     expect(reflex).toBeDefined();
     expect(reflex!.modes).toEqual({ atStack: true });

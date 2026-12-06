@@ -5500,28 +5500,6 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.cardChoice = { index, options, min: 0, max: options.length, label: `Engager des permanents (${permanentLabel(effect.filter)}) : X = leur nombre ; aucun pour ne pas le faire`, playerId: controller.id };
       return true;
     }
-    // Énergie : « you may pay … {E} » se décide au début de la résolution ; le paiement a lieu à son tour (`payEnergy`), et rien n'est payé s'il manque des {E} à ce moment-là.
-    if (effect.type === "payEnergy") {
-      if (card.choices?.[index]) continue;
-      // Les {E} reçus plus tôt dans la même résolution (« You get {E}{E}{E}{E}, then you may pay … ») comptent.
-      const gained = effects.slice(0, index).reduce((n, e) => n + (e.type === "playerCounters" && e.kind === "energy" && e.who === "you" && typeof e.count === "number" ? e.count : 0), 0);
-      const have = (controller.counters.energy ?? 0) + gained;
-      if (effect.amount === "any") {
-        if (have <= 0) {
-          card.choices = { ...(card.choices ?? {}), [index]: [`${WORD_OPTION}0`] };
-          continue;
-        }
-        card.cardChoice = { index, options: Array.from({ length: Math.min(have, 99) + 1 }, (_, n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: `Combien de {E} payer ? (0 : ne rien payer ; tu en as ${have})`, playerId: controller.id };
-        return true;
-      }
-      const need = energyToPay(g, effect.amount, targets, legal, card);
-      if (need > have) {
-        card.choices = { ...(card.choices ?? {}), [index]: [] };
-        continue;
-      }
-      card.cardChoice = { index, options: [card.instanceId], min: 0, max: 1, label: `Payer ${need} {E} (${cardName(g, card)}) ? Tu en as ${have}.`, confirm: true, playerId: controller.id };
-      return true;
-    }
     // Sevinne's Reclamation : « you may copy this spell » (seulement s'il a été lancé depuis un cimetière).
     if (effect.type === "copyThisSpell") {
       if (card.choices?.[confirmKey(index)] || !effect.optional || card.ability || (effect.ifCastFromGraveyard && !card.castFromGraveyard)) continue;
