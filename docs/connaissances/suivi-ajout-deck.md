@@ -12,4 +12,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-05 | Masters of Evil / Davros (PR 369 et 370) | Opus | 2 | 8 h | 42 / 42 du deck (+90 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-05 | Blame Game / Nelly Borca (PR 371) | Opus | 1 | 9 h | 42 / 42 du deck (+94 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-05 | Creative Energy / Satya (PR 372) | Opus | 1 | 9 h | 41 / 41 du deck (+84 Commander full) | oui (avec `prompt-moteur`) |
-| 2026-12-06 | Planeswalker Party / Commodore Guff | Opus | 1 | 10 h | 38 / 38 du deck (+167 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-06 | Planeswalker Party / Commodore Guff (PR 375) | Opus | 1 | 10 h | 38 / 38 du deck (+167 Commander full) | oui (avec `prompt-moteur`) |

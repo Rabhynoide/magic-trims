@@ -81,8 +81,8 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Notion Thief : pioche déjà volée non revolée par le même voleur (garde-fou) (PR 263).
 - 701.19 Opposition Agent : seules les recherches de l'effet « search » détournées (PR 215).
 - 401.4 `graveyardCards` vers le dessous (plusieurs propriétaires) : pas rangé par le joueur (PR 353).
-- Jace, Architect of Thought −8 : les cartes exilées se lancent dans l'ordre du tour, sans choix de l'ordre (deck Planeswalker Party).
-- Guff Rewrites History : « for each player, choose target » permet de laisser un joueur sans cible même s'il a un permanent valide (deck Planeswalker Party).
+- Jace, Architect of Thought −8 : les cartes exilées se lancent dans l'ordre du tour, sans choix de l'ordre (PR 375).
+- Guff Rewrites History : « for each player, choose target » permet de laisser un joueur sans cible même s'il a un permanent valide (PR 375).
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 800.4h ordre des remplacements demandé à un joueur parti abandonné au lieu d'être confié au joueur suivant ; « each opponent's end step » se déclenche encore pendant le tour d'un joueur parti (800.4j) (PR 360).
@@ -103,7 +103,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 113 Umbral Mantle : capacité donnée portée par l'équipement et non la créature équipée (PR 249). 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 
 ## 7. Mana, coûts, réserve (d, S)
-- Norn's Annex : {W/P} de la taxe d'attaque payé automatiquement (mana s'il y en a, sinon 2 PV), sans choix du joueur (deck Planeswalker Party).
+- Norn's Annex : {W/P} de la taxe d'attaque payé automatiquement (mana s'il y en a, sinon 2 PV), sans choix du joueur (PR 375).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).
 - 122.1 Solemnity : ajustements manuels de marqueurs permis (contournement voulu) ; Reflecting Pool absente du paiement automatique sans autre terrain définissant un type (PR 224).
 - 605 City of Brass : mana de « Whenever ~ becomes tapped, it deals N damage to you » non couvert (PR 228).
@@ -117,7 +117,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
-- Sarkhan the Masterless : les blessures de chaque Dragon sont infligées l'une après l'autre au lieu de simultanément (deck Planeswalker Party).
-- Gideon Jura +2 : une créature qui ne peut attaquer Gideon qu'en payant une taxe n'est pas obligée d'attaquer (508.1d, conforme) ; pas de contrôle de « l'attaque la plus obligée » en cas de plusieurs obligations (deck Planeswalker Party).
+- Sarkhan the Masterless : les blessures de chaque Dragon sont infligées l'une après l'autre au lieu de simultanément (PR 375).
+- Gideon Jura +2 : une créature qui ne peut attaquer Gideon qu'en payant une taxe n'est pas obligée d'attaquer (508.1d, conforme) ; pas de contrôle de « l'attaque la plus obligée » en cas de plusieurs obligations (PR 375).
 - 701.23 Boseiju : recherche de l'adversaire facultative, peut ne rien prendre (conforme au « may », à vérifier avec l'équilibrage) (PR 244).
 - Les autres cas isolés sont rattachés à leur famille ci-dessus. Les mots-clés non lus (prowess, flashback…) relèvent des issues `effet`, pas de ce fichier.

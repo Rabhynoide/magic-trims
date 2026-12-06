@@ -397,7 +397,7 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | 701.23 « You may search your library … then shuffle » (Demolition Field) | P | `parseSpellEffects` (« you may search ») | le mélange a lieu même si le joueur ne cherche pas | #231 |
 | « Then if you cast it from your hand, … » (Amped Raptor) | P | `Effect.ifCastFromHand` (historique des sorts lancés ce tour) | lu dans l'historique du tour : un permanent arrivé d'un sort lancé un tour plus tôt ne compte pas | #231 |
 
-## Deck Planeswalker Party (Commodore Guff, PR à venir)
+## Deck Planeswalker Party (Commodore Guff, PR 375)
 
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|
