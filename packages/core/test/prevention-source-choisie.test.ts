@@ -90,6 +90,31 @@ describe("Prévention : une source de ton choix (609.7) et la prochaine fois (61
     expect(g.damagePreventions?.[0]).toMatchObject({ once: true, used: true });
   });
 
+  it("609.7a : la source d'une capacité sur la pile (sacrifiée) et un objet de la zone de commandement peuvent être choisis", () => {
+    let g = newTestGame(2);
+    let sapper: string, boss: string, circle: string;
+    [g, sapper] = put(g, "p1", fakeCard("Sapeur", { typeLine: "Creature — Goblin", power: "1", toughness: "1", colors: ["R"], oracleText: "Sacrifice this creature: It deals 2 damage to each opponent." }));
+    [g, boss] = inHand(g, "p1", fakeCard("Commandant rouge", { typeLine: "Legendary Creature — Goblin", power: "3", toughness: "3", colors: ["R"] }), 1);
+    g = act(g, "p1", { type: "moveCard", cardId: boss, to: "command", force: true });
+    expect(g.cards[boss]!.zone).toBe("command");
+    [g, circle] = put(g, "p2", CIRCLE);
+    g = act(g, "p1", { type: "activateAbility", cardId: sapper, index: 0 });
+    expect(g.cards[sapper]!.zone).toBe("graveyard");
+    // p2 répond : la capacité du Sapeur est sur la pile, sa source est au cimetière.
+    g = act(g, "p1", { type: "passPriority" });
+    g = mana(g, "p2", "C");
+    g = act(g, "p2", { type: "activateAbility", cardId: circle, index: 0 });
+    g = act(g, "p2", { type: "passPriority" });
+    g = act(g, "p1", { type: "passPriority" });
+    const pending = g.stack.find((id) => g.cards[id]!.cardChoice);
+    expect(pending).toBeDefined();
+    expect(g.cards[pending!]!.cardChoice!.options).toContain(sapper);
+    expect(g.cards[pending!]!.cardChoice!.options).toContain(boss);
+    g = act(g, "p2", { type: "chooseCards", cardId: pending!, cardIds: [sapper] });
+    g = resolveAll(g);
+    expect(g.players.p2!.life).toBe(40);
+  });
+
   it("Pay No Heed : toutes les blessures de la source choisie sont prévenues jusqu'à la fin du tour", () => {
     let g = newTestGame(2);
     let bear: string, heed: string;

@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **75 écarts ouverts** (26 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **74 écarts ouverts** (27 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -8,7 +8,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 
 | # | Famille | Écarts | Gravité | Coût | Priorité |
 |---|---|---|---|---|---|
-| 1 | Remplacements, prévention, redirections, dernière information | 6 | G | L | 1 |
+| 1 | Remplacements, prévention, redirections, dernière information | 5 | G | L | 1 |
 | 2 | Choix et cibles faits au mauvais moment | 12 | G/d | M | 2 |
 | 3 | Mots-clés et coûts alternatifs partiels | 16 | d (G pour kicker, morph) | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 10 | G/d | M | 2 |
@@ -27,7 +27,6 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 - 614 / 616.1 « If that creature would die this turn, exile it instead » (Puncturing Blow) : remplacement direct, seules les formes à cible unique lues (PR 285).
 - 614.9 / 616.1 redirections de blessures (Heroic Sacrifice, Pariah, en-Kor, Kor Chant, Beacon of Destiny) : appliquées avant remplacements et préventions, sans choix d'ordre ; « the next N » compte avant les autres modifications (PR 284, 343).
 - 615 prévention : reste « prevent the next N damage », « source / color of your choice », « for each 1 damage prevented », conditionnelles, sur permanents ciblés (PR 258).
-- 609.7a « a source of your choice » (Circle of Protection, Pay No Heed) : choix limité aux permanents et sorts sur la pile, pas commandants en zone de commandement ni objets cités par un objet de la pile (PR 336).
 - 603.10a départs simultanés : tous les départs d'un même lot vus comme simultanés (Sally Sparrow), même venant d'étapes successives d'une résolution (PR 367).
 - 613.1c Exchange of Words / New Blood : types proposés = ceux des cartes de la partie ; échange non terminé si un objet part ; texte échangé = texte imprimé (PR 208). 707.9d copie face cachée : seulement force et endurance, pas la couleur.
 
