@@ -74,6 +74,8 @@ export interface ActivationCost {
   discardX?: boolean;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
   loyalty?: number;
+  /** Chandra, Awakened Inferno : « −X » : X choisi à l'activation (`x` de l'action), retiré de la loyauté ; il devient le X de la capacité. */
+  loyaltyX?: boolean;
   /** « Remove a charge counter from this Vehicle » (Reckoner Bankbuster) : retirer des marqueurs de la source. */
   /** Stalking Leonin : « Reveal the player you chose ». */
   revealSecretPlayer?: boolean;
@@ -138,6 +140,7 @@ export interface ActivatedAbility {
 /** Lit un coût (« {2}, {T}, Sacrifice ~ », « Pay 1 life », « −2 ») ; `null` s'il n'est pas compris. */
 export function parseActivationCost(text: string): ActivationCost | null {
   const cost: ActivationCost = { mana: "", tap: false, life: 0, sacrificeSelf: false };
+  if (/^[−-]X$/.test(text.trim())) return { ...cost, loyalty: 0, loyaltyX: true };
   const loyalty = /^([+−-])?(\d+)$/.exec(text.trim());
   if (loyalty) {
     const n = parseInt(loyalty[2]!, 10);

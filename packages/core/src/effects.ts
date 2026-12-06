@@ -813,7 +813,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Immortus : « Spend this mana only to cast noncreature spells. » (la mana de l'effet précédent).
     if ((m = /^spend this mana only to cast (?:an? )?(\w+) spells?$/i.exec(s))) {
       const last = result.effects.at(-1);
-      if (last?.type === "manaPer") {
+      if (last?.type === "manaPer" || last?.type === "manaCombo") {
         last.restrict = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
         continue;
       }
@@ -954,6 +954,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         s = `${m[1]!}${m[2]!}${pX ? 0 : m[3]!}/${m[4]!}${tX ? 0 : m[5]!}${m[6]!}`;
       }
     }
+    // Narset of the Ancient Way : « When you discard a nonland card this way, ~ deals damage equal to that card's mana value to … » (603.12).
+    if ((m = /^when you discard an? ((?:non\w+ )*)card this way, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "discardChoose") {
+      const text = m[2]!.replace(/\bthat card's mana value\b/i, "the discarded card's mana value");
+      const body = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
+      const notTypes = [...m[1]!.matchAll(/non(\w+)/gi)].map((x) => x[1]!.toLowerCase());
+      result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ifDiscarded: { notTypes } });
+      result.unknown.push(...body.unknown);
+      continue;
+    }
     // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
     if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
       const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
@@ -964,8 +973,60 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // The Thing : « Double the number of each kind of counter on any number of target permanents you control. »
-    if (/^double the number of each kind of counter on any number of target permanents you control$/i.test(s)) {
-      const filter = parsePermanentFilter("permanent you control")!;
+    // Guff Rewrites History : « For each player, choose target nonenchantment, nonland permanent that player controls. » (une cible par joueur).
+    if ((m = /^for each player, choose (?:up to one )?target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const first = target({ label: permanentLabel(filter), permanent: filter, upTo: true, perPlayer: true });
+      const next = sentences.slice(sentences.indexOf(sentence) + 1).map((x) => x.replace(/\.$/, ""));
+      const shuffle = /^those permanents' owners shuffle them into their libraries$/i.test(next[0] ?? "");
+      const until = /^each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card$/i.test(next[1] ?? "");
+      const rest = /^(?:then )?puts? the rest on the bottom of their library in a random order$/i.test(next[2] ?? "");
+      const cast = /^each player may cast the nonland card they exiled without paying its mana cost$/i.test(next[3] ?? "");
+      if (shuffle && until && rest) {
+        result.effects.push({ type: "shuffleTargetsExileUntil", target: first, castFree: cast });
+        followUps.push(/^those permanents' owners shuffle them into their libraries$/i, /^each player who controlled one of those permanents exiles cards /i, /^(?:then )?puts? the rest on the bottom of their library in a random order$/i);
+        if (cast) followUps.push(/^each player may cast the nonland card they exiled without paying its mana cost$/i);
+        continue;
+      }
+    }
+    // Forge of Heroes : « Put a +1/+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker. » (la dernière cible).
+    if ((m = /^put an? ([a-z+\/\d-]+) counter on it if it's an? (\w+) and an? ([a-z+\/\d-]+) counter on it if it's an? (\w+)$/i.exec(s)) && result.targets.at(-1)?.permanent) {
+      const t = result.targets.length - 1;
+      result.effects.push(
+        { type: "counterTarget", target: t, kind: m[1]!.toLowerCase(), count: 1, ifTargetType: { target: t, type: m[2]!.toLowerCase() } },
+        { type: "counterTarget", target: t, kind: m[3]!.toLowerCase(), count: 1, ifTargetType: { target: t, type: m[4]!.toLowerCase() } },
+      );
+      continue;
+    }
+    // Teyo, Geometric Tactician : « Choose left or right. Until your next turn, each player may attack only the nearest opponent in the last chosen direction
+    // and planeswalkers controlled by that opponent. »
+    if (/^choose left or right$/i.test(s) && /^until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "chooseAttackDirection" });
+      followUps.push(/^until your next turn, each player may attack only the nearest opponent in the last chosen direction/i);
+      continue;
+    }
+    // Jace, Mirror Mage : « Draw a card and reveal it. Remove a number of loyalty counters equal to that card's mana value from Jace. »
+    if (/^draw a card and reveal it$/i.test(s)) {
+      result.effects.push({ type: "drawReveal" });
+      continue;
+    }
+    if ((m = /^remove a number of ([a-z+\/\d-]+) counters equal to that card's mana value from ~$/i.exec(s)) && result.effects.at(-1)?.type === "drawReveal") {
+      result.effects.push({ type: "counterSelf", kind: m[1]!.toLowerCase(), count: -1, times: { q: { revealedDrawnMv: true } } });
+      continue;
+    }
+    // Chandra, Legacy of Fire : « Remove a loyalty counter from each of any number of permanents you control. »
+    if ((m = /^remove an? ([a-z+\/\d-]+) counter from each of any number of (.+)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+      result.effects.push({ type: "removeCounterEach", kind: m[1]!.toLowerCase(), filter: parsePermanentFilter(m[2]!)! });
+      continue;
+    }
+    // « Exile that many cards from the top of your library » : autant que les marqueurs retirés par l'effet précédent.
+    if (/^exile that many cards from the top of your library$/i.test(s) && result.effects.at(-1)?.type === "removeCounterEach") {
+      result.effects.push({ type: "exileTop", who: "you", count: { q: { countersRemoved: true } } });
+      continue;
+    }
+    // Deepglow Skate : « … on any number of target permanents. » (n'importe quels permanents).
+    if ((m = /^double the number of each kind of counter on any number of target permanents( you control)?$/i.exec(s))) {
+      const filter = parsePermanentFilter(m[1] ? "permanent you control" : "permanent")!;
       result.effects.push({ type: "doubleCounters", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }) });
       continue;
     }
@@ -1150,7 +1211,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
-    if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX")) {
+    // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
+    if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "eventCardToHand")) {
       pendingPaid = result.effects.length;
       s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
@@ -1498,8 +1560,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Natural Order : « Search your library for a green creature card, put it onto the battlefield ».
-    if ((m = /^search your library for an? (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker) )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
-      const types = (m[2] ?? "").trim().toLowerCase().replace(/^basic /, "").split(" ").filter(Boolean);
+    if ((m = /^search your library for an? (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))? )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+      // Nahiri, the Harbinger : « an artifact or creature card » (l'un ou l'autre type).
+      const types = (m[2] ?? "").trim().toLowerCase().replace(/^basic /, "").split(/ or | /).filter(Boolean);
       result.effects.push({
         type: "search",
         types,
@@ -1620,6 +1683,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       });
       continue;
     }
+    // Oreskos Explorer : « Search your library for up to X Plains cards, where X is the number of players who control more lands than you.
+    // Reveal those cards, put them into your hand, then shuffle. »
+    if ((m = /^search your library for up to X ((?:basic )?(?:land|plains|island|swamp|mountain|forest)) cards, where X is (.+)$/i.exec(s))) {
+      const q = quantityOf(m[2]!, -1);
+      const next = /^reveal (?:those cards|them), (?:then )?put (?:them|those cards) (into your hand|onto the battlefield( tapped)?)(?:, then shuffle)?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+      if (q && next) {
+        const word = m[1]!.toLowerCase();
+        result.effects.push({ type: "search", types: [word.replace(/^basic /, "")], to: /hand/i.test(next[1]!) ? "hand" : "battlefield", reveal: true, countAmount: q, ...(/^basic /.test(word) ? { basic: true } : {}), ...(next[2] ? { tapped: true } : {}) });
+        followUps.push(/^reveal (?:those cards|them), (?:then )?put (?:them|those cards) (?:into your hand|onto the battlefield(?: tapped)?)$/i);
+        continue;
+      }
+    }
     // Circuitous Route : « Search your library for up to two basic land cards and/or Gate cards, put them onto the battlefield tapped ».
     if ((m = /^search your library for up to (two|three) basic land cards and\/or ([A-Z][a-z]+) cards, put them onto the battlefield( tapped)?$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
       result.effects.push({ type: "search", types: ["land"], basic: true, orTypes: [m[2]!.toLowerCase()], to: "battlefield", reveal: false, count: amount(m[1]!) as number, ...(m[3] ? { tapped: true } : {}) });
@@ -1676,7 +1751,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (/^shuffle$/i.test(s)) {
       const last = result.effects.at(-1);
-      result.effects.push({ type: "shuffle", ...(last?.type === "search" && last.who ? { who: last.who } : {}) });
+      result.effects.push({ type: "shuffle", ...(last?.type === "search" && last.who ? { who: last.who } : {}), ...(last?.type === "search" && last.ifPaid ? { ifPaid: true } : {}) });
       continue;
     }
     // Brokers Hideout et les terrains du même cycle : « …, then shuffle and you gain 1 life. »
@@ -1991,6 +2066,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Chandra, Torch of Defiance : « Exile the top card of your library. You may cast that card. If you don't, Chandra deals 2 damage to each opponent. »
+    // Lancée pendant la résolution (608.2g, en payant ses coûts) ; la phrase suivante s'applique si le joueur y renonce.
+    if (/^you may cast that card$/i.test(s) && result.effects.at(-1)?.type === "exileTop" && /^if you don't, (.+)$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim().replace(/\.$/, "") ?? "")) {
+      const rest = /^if you don't, (.+)$/i.exec(sentences[sentences.indexOf(sentence) + 1]!.trim().replace(/\.$/, ""))![1]!;
+      const alt = parseSpellEffects(`${rest.charAt(0).toUpperCase()}${rest.slice(1)}.`, "~");
+      if (alt.unknown.length === 0 && alt.targets.length === 0 && alt.effects.length > 0) {
+        result.effects.push({ type: "castThatExiledFree", paying: true, ifNotCast: alt.effects });
+        followUps.push(/^if you don't, .+$/i);
+        continue;
+      }
+    }
     if (/^(?:you may )?cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "revealUntil" && (result.effects.at(-1) as { to?: string }).to === "exile") {
       result.effects.push({ type: "castThatExiledFree" });
       continue;
@@ -2136,6 +2222,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = new RegExp(`^surveil ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
       const n = amount(m[1]!) as number;
       result.effects.push({ type: "scry", count: n, surveil: true, ...(result.effects.length > 0 ? { after: true } : {}) });
+      continue;
+    }
+    // Oath of Jace : « Scry X, where X is the number of planeswalkers you control. »
+    if ((m = /^scry X, where X is (.+)$/i.exec(s)) && result.effects.length === 0 && quantityOf(m[1]!, -1)) {
+      result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)! });
       continue;
     }
     if ((m = new RegExp(`^scry ${NUM}$`, "i").exec(s))) {
@@ -2416,6 +2507,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Saheeli, Sublime Artificer : « Target artifact you control becomes a copy of another target artifact or creature you control until end of turn, except … »
+    if ((m = /^target (.+?) becomes a copy of another target (.+?) until end of turn(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
+      const except = m[3] ? parseCopyExcept(m[3]) : undefined;
+      if (except !== null) {
+        const a = parsePermanentFilter(m[1]!)!;
+        const b = parsePermanentFilter(m[2]!)!;
+        const who = target({ label: permanentLabel(a), permanent: a, distinct: true });
+        const t = target({ label: permanentLabel(b), permanent: b, distinct: true });
+        result.effects.push({ type: "becomeCopy", target: t, who, ...(except ? { except } : {}) });
+        continue;
+      }
+    }
     // Twisted Image, Inside Out : « Switch target creature's power and toughness until end of turn. »
     if ((m = /^switch (?:~'s|target (.+?)'s) power and toughness until end of turn$/i.exec(s)) && m[1]) {
       const filter = parsePermanentFilter(m[1]);
@@ -2551,6 +2654,63 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Animations plus riches : Sarkhan the Masterless (« each planeswalker you control becomes a 4/4 red Dragon creature and gains flying »),
+    // Gideon Jura (« ~ becomes a 6/6 Human Soldier creature that's still a planeswalker »), Vronos (« … and gains vigilance, indestructible,
+    // and "This creature can't be blocked." »), Sparkshaper Visionary (« they become 3/3 blue Bird creatures with flying, hexproof, and "…" »).
+    {
+      const am = /^((?:[Uu]ntil end of turn, )?)(~|[Tt]hey|[Ee]ach (.+?)|(?:[Uu]p to one )?[Tt]arget (.+?)) becomes? (?:an? )?(\d+)\/(\d+) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creatures?( that's still an? (?:planeswalker|land))?(?: with (.+?))?(?: and gains? (.+?))?( until end of turn)?$/.exec(s);
+      const split = (t: string | undefined): { keywords: string[]; abilities: string[] } | null => {
+        if (!t) return { keywords: [], abilities: [] };
+        const abilities = [...t.matchAll(/"([^"]+)"/g)].map((q) => q[1]!.replace(/~/g, "this creature"));
+        const rest = t.replace(/,? (?:and )?"[^"]+"/g, "").replace(/,?\s*and\s*$/, "").trim();
+        const keywords = rest ? keywordList(rest) : [];
+        if (rest && (keywords.length === 0 || !keywords.every((k) => KEYWORD_HELP[k]))) return null;
+        return { keywords, abilities };
+      };
+      const withPart = am ? split(am[11]) : null;
+      const gainsPart = am ? split(am[12]) : null;
+      const who = am?.[2] ?? "";
+      const lastAny = result.targets.length > 0 && result.targets.at(-1)!.anyNumber;
+      const filter = am?.[3] ? parsePermanentFilter(am[3]) : am?.[4] ? parsePermanentFilter(am[4]) : null;
+      const timed = !!am && (!!am[1] || !!am[13]);
+      const okSubject = who === "~" ? timed : /^they$/i.test(who) ? lastAny : !!filter;
+      // Seulement les formes que la branche précédente ne lit pas (pluriel, « each », « that's still », « and gains », capacité entre guillemets).
+      const richer = !!am && (/^they$|^each /i.test(who) || !!am[10] || !!am[12] || /"/.test(am[11] ?? ""));
+      if (am && withPart && gainsPart && okSubject && richer) {
+        const colors = (am[7] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);
+        const subtypes = (am[8] ?? "").trim().split(" ").filter(Boolean);
+        const on =
+          who === "~"
+            ? { self: true }
+            : /^they$/i.test(who)
+              ? { target: result.targets.length - 1, each: true }
+              : /^each /i.test(who)
+                ? { filter: filter! }
+                : { target: target({ label: permanentLabel(filter!), permanent: filter!, ...(/^up to one/i.test(who) ? { upTo: true } : {}) }) };
+        const abilities = [...withPart.abilities, ...gainsPart.abilities];
+        result.effects.push({
+          type: "animate",
+          ...on,
+          power: parseInt(am[5]!, 10),
+          toughness: parseInt(am[6]!, 10),
+          keywords: [...withPart.keywords, ...gainsPart.keywords],
+          ...(am[9] ? { types: ["Artifact"] } : {}),
+          ...(subtypes.length > 0 ? { subtypes } : {}),
+          ...(colors.length > 0 ? { colors } : {}),
+          ...(abilities.length > 0 ? { abilities } : {}),
+          ...(timed ? {} : { forever: true }),
+        });
+        continue;
+      }
+    }
+    // Sparkshaper Visionary : « choose any number of target planeswalkers you control » (les cibles, que la phrase suivante reprend par « they »).
+    if ((m = /^choose any number of target (.+?)$/i.exec(s)) && /^(?:until end of turn, )?they /i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+      const filter = parsePermanentFilter(m[1]!.replace(/s( you control)?$/i, "$1").replace(/s$/i, ""));
+      if (filter) {
+        target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true });
+        continue;
+      }
+    }
     // Scale Up : « Until end of turn, target creature you control becomes a green Wurm with base power and toughness 6/4. » (surcharge : « each creature you control »).
     if ((m = /^[Uu]ntil end of turn, (?:target (.+?)|each (.+?)) becomes an? ((?:white|blue|black|red|green) )?([A-Z][a-z]+) with base power and toughness (\d+)\/(\d+)$/.exec(s))) {
       const filter = parsePermanentFilter(m[1] ?? m[2]!);
@@ -2608,12 +2768,36 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Greffe (702.58a).
-    if (/^move a \+1\/\+1 counter from ~ onto (?:that creature|it)$/i.test(s)) {
-      result.effects.push({ type: "moveCounterToEvent", kind: "+1/+1" });
+    // Gatewatch Beacon : « move a loyalty counter from this artifact onto that planeswalker ».
+    if ((m = /^move an? (\+1\/\+1|loyalty|[a-z]+) counter from ~ onto (?:that creature|that planeswalker|that permanent|it)$/i.exec(s))) {
+      result.effects.push({ type: "moveCounterToEvent", kind: m[1]!.toLowerCase() });
       continue;
     }
-    if (/^copy that ability$/i.test(s)) {
-      result.effects.push({ type: "copyEventAbility" });
+    if ((m = /^copy that ability( twice)?$/i.exec(s))) {
+      result.effects.push({ type: "copyEventAbility", ...(m[1] ? { times: 2 } : {}) });
+      continue;
+    }
+    // Jaya's Phoenix : « copy the next loyalty ability you activate this turn when you activate it ».
+    if (/^copy the next loyalty ability you activate this turn when you activate it$/i.test(s)) {
+      const fresh = /^you may choose (?:a )?new targets? for the copy\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+      result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you activate a loyalty ability, copy that ability.${fresh ? " You may choose new targets for the copy." : ""}`] });
+      if (fresh) followUps.push(/^you may choose (?:a )?new targets? for the copy$/i);
+      continue;
+    }
+    // Repeated Reverberation : « When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice. »
+    if (/^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice$/i.test(s)) {
+      const fresh = /^you may choose new targets for the copies\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+      const tail = fresh ? " You may choose new targets for the copies." : "";
+      result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you cast an instant or sorcery spell, copy that spell twice.${tail}`, `Whenever you activate a loyalty ability, copy that ability twice.${tail}`] });
+      if (fresh) followUps.push(/^you may choose new targets for the copies$/i);
+      continue;
+    }
+    // Leori : « choose a planeswalker type. Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability. »
+    if (/^choose a planeswalker type$/i.test(s) && /^until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      const fresh = /^you may choose new targets for the copies\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "");
+      result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you activate an ability of a {TYPE} planeswalker, copy that ability.${fresh ? " You may choose new targets for the copies." : ""}`], repeat: true, chooseType: true });
+      followUps.push(/^until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability$/i);
+      if (fresh) followUps.push(/^you may choose new targets for the copies$/i);
       continue;
     }
     // Lithoform Engine : « Copy target activated or triggered ability you control. » (707.10)
@@ -2643,6 +2827,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "delayedCopyCast") {
       prev.newTargets = true;
+      continue;
+    }
+    // Repeated Reverberation (capacité retardée) : « copy that spell twice ».
+    if (/^copy that spell twice$/i.test(s)) {
+      result.effects.push({ type: "copySpell", times: 2 });
       continue;
     }
     // Cosmic Crucible : « Do this only once each turn. »
@@ -2757,6 +2946,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Prévention jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn. », « Prevent the next 1 damage that would be dealt to any target this turn. »,
     // « Prevent all damage that would be dealt to creatures you control this turn. », « Prevent all combat damage that would be dealt to and dealt by target creature this turn. »
+    // Gideon Jura : « Prevent all damage that would be dealt to him this turn » (le pronom désigne la source qui vient de s'animer).
+    if (/^prevent all damage that would be dealt to (?:him|her) this turn$/i.test(s) && prev?.type === "animate" && prev.self) s = "Prevent all damage that would be dealt to ~ this turn";
     if ((m = new RegExp(`^prevent (all|the next ${NUM}) (combat |noncombat )?damage that would be dealt(.*)$`, "i").exec(s)) || (m = new RegExp(`^prevent all (combat |noncombat )?damage (target .+?) would deal this turn$`, "i").exec(s))) {
       const direct = /^prevent all (?:combat |noncombat )?damage target/i.test(s);
       const parsed = direct ? parsePreventionByTarget(m[2]!, m[1]) : parsePrevention(m[1]!, m[2], m[3], m[4]!);
@@ -2815,6 +3006,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       reanimated.haste = true;
       continue;
     }
+    // Nahiri, the Harbinger : la carte cherchée et mise sur le champ de bataille (puis mélange) « gains haste ».
+    if (/^it gains haste$/i.test(s)) {
+      const found = result.effects.filter((e) => e.type !== "shuffle").at(-1);
+      if (found?.type === "search" && found.to === "battlefield") {
+        found.haste = true;
+        continue;
+      }
+    }
     if (/^if it would leave the battlefield, exile it instead of putting it anywhere else$/i.test(s) && (reanimated || result.effects.at(-2)?.type === "returnSelfToBattlefield" || result.effects.at(-2)?.type === "fromGraveyard")) {
       const r = reanimated ?? (result.effects.at(-2) as Extract<Effect, { type: "returnSelfToBattlefield" | "fromGraveyard" }>);
       r.exileIfLeaves = true;
@@ -2822,15 +3021,39 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
     // « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
-    if ((m = /^(?:(at the beginning of the next end step), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand)?(?: (at the beginning of the next end step))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
+    if ((m = /^(?:(at the beginning of the next end step), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand| to your hand)?(?: (at the beginning of the next end step))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
       const verb = m[2]!.toLowerCase();
       const destination = m[4]?.toLowerCase() ?? "";
-      const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (its|their) owner's hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
-      const from = verb === "return" ? ["exile"] : ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"];
+      const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (?:(?:its|their) owner's|your) hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
+      const from = verb === "return" ? ["exile", "exileTargets"] : ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"];
+      // Nahiri, the Harbinger : « Return it to your hand at the beginning of the next end step » (la carte cherchée, mise sur le champ de bataille).
+      const found = result.effects.filter((e) => e.type !== "shuffle").at(-1);
+      if (action === "returnHand" && found?.type === "search" && found.to === "battlefield") {
+        result.effects.push({ type: "delayedAtEnd", action });
+        continue;
+      }
       if (action && prev && from.includes(prev.type)) {
         result.effects.push({ type: "delayedAtEnd", action, ...(m[5] ? { tapped: true } : {}) });
         continue;
       }
+    }
+    // Semester's End : « Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker. »
+    if (/^each of them enters with an additional \+1\/\+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker$/i.test(s) && prev?.type === "delayedAtEnd" && prev.action === "returnBattlefield") {
+      prev.extraCounters = true;
+      continue;
+    }
+    // Semester's End : « Exile any number of target creatures and/or planeswalkers you control. »
+    if ((m = /^exile any number of target (.+?)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), draw: false });
+      continue;
+    }
+    // Vronos, Masked Inquisitor : « Up to two other target planeswalkers you control phase out at the beginning of the next end step. »
+    if ((m = /^up to (two|three|four) (other )?target (.+?) phase out at the beginning of the next end step$/i.exec(s)) && parsePermanentFilter(m[3]!.replace(/s( you control)?$/i, "$1"))) {
+      const filter = parsePermanentFilter(m[3]!.replace(/s( you control)?$/i, "$1"))!;
+      const first = target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, max: NUMBER_WORDS[m[1]!.toLowerCase()]!, distinct: true, ...(m[2] ? { another: true } : {}) });
+      result.effects.push({ type: "delayedAtEnd", action: "phaseOut", of: { targetsFrom: first } });
+      continue;
     }
     // « It gains haste. Sacrifice it at the beginning of the next end step. » : « it » est le jeton créé juste avant (la pompe n'a pas d'objets propres).
     if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpTarget" && ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"].includes(result.effects.at(-2)?.type ?? "")) {
@@ -2882,6 +3105,24 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "sacrificeKeep", who: /^each player/i.test(m[1]!) ? "all" : /^each opponent/i.test(m[1]!) ? "opponents" : "event", ...keep });
         continue;
       }
+    }
+    if ((m = /^during (target opponent|target player)'s next turn, creatures that player controls attack ~ if able$/i.exec(s))) {
+      result.effects.push({ type: "forceAttackSelf", target: target(playerTarget(m[1]!)) });
+      continue;
+    }
+    if (/^for each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn$/i.test(s)) {
+      result.effects.push({ type: "extraLoyaltyEach" });
+      continue;
+    }
+    // Jace, Architect of Thought −8.
+    if ((m = /^for each player, search that player's library for an? (nonland|creature|artifact|instant|sorcery|enchantment|planeswalker) card and exile it(, then that player shuffles)?$/i.exec(s))) {
+      result.effects.push({ type: "searchEachExile", types: [m[1]!.toLowerCase()] });
+      if (!m[2]) followUps.push(/^(?:then )?that player shuffles$/i);
+      continue;
+    }
+    if (/^you may cast those cards without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "searchEachExile") {
+      (result.effects.at(-1) as Extract<Effect, { type: "searchEachExile" }>).castFree = true;
+      continue;
     }
     if (/^for each player, choose a creature that player controls$/i.test(s)) {
       keepOne = true;
@@ -3131,6 +3372,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         ...(m[3] ? { lesserPower: true } : {}),
         ...(m[4] ? { attacking: true } : {}),
       });
+    } else if ((m = new RegExp(`^each (.+? you control) deals ${NUM} damage to that creature$`, "i").exec(s)) && parsePermanentFilter(m[1]!) && typeof amount(m[2]!) === "number" && result.targets.length === 0) {
+      // Sarkhan the Masterless : chaque Dragon blesse la créature qui attaque.
+      result.effects.push({ type: "eachDealsDamage", filter: parsePermanentFilter(m[1]!)!, amount: amount(m[2]!) as number, to: "eventCreature" });
     } else if ((m = new RegExp(`^each (.+? you control) deals ${NUM} damage to (that opponent|that player|target opponent|target player)$`, "i").exec(s)) && parsePermanentFilter(m[1]!) && typeof amount(m[2]!) === "number") {
       // Missy : chaque créature inflige ses propres blessures (contact mortel, lien de vie, 120.3).
       const filter = parsePermanentFilter(m[1]!)!;
@@ -3476,7 +3720,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     ) {
       result.effects.push({ type: "pumpEvent", power: 0, toughness: 0, keywords: keywordList(m[1]!) });
     } else if ((m = /^(destroy|exile) (?:all|each) (.+)$/i.exec(s))) {
-      const filter = parsePermanentFilter(m[2]!.replace(/^(\w+) and (\w+)$/, "$1 or $2"));
+      // Nevinyrral's Disk : « all artifacts, creatures, and enchantments » (liste de types à virgules).
+      const filter = parsePermanentFilter(m[2]!.replace(/^(\w+) and (\w+)$/, "$1 or $2").replace(/^((?:\w+, )+)and (\w+)$/, "$1or $2"));
       if (!filter) {
         result.unknown.push(sentence);
         continue;
@@ -3495,6 +3740,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "bounceAll", filter, ...(m[1] ? { exceptSelf: true } : {}) });
     } else if ((m = /^return an? (.+?) you control to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
       result.effects.push({ type: "bounceOwnChoose", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
+    } else if ((m = /^for each opponent, return up to one target (.+?) that player controls to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      // Vronos, Masked Inquisitor −2 : une cible par adversaire.
+      const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+      result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true });
     } else if ((m = /^return up to one (other )?target (.+?) to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[2]!.replace(/ or /g, " or "))) {
       // Rescue : « return up to one other target artifact or creature you control to its owner's hand ».
       const filter = parsePermanentFilter(m[2]!)!;

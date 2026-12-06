@@ -185,6 +185,13 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "reflexive": {
       if (effect.afterCost && !state.paid) break;
+      // Narset of the Ancient Way : seulement si une carte défaussée a le bon type ; elle devient « that card ».
+      let discarded: string | undefined;
+      if (effect.ifDiscarded) {
+        const types = (id: string) => (g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").split("—")[0]!;
+        discarded = (state.discardedThisWay ?? []).find((id) => g.cards[id] && effect.ifDiscarded!.notTypes.every((t) => !new RegExp(`\\b${t}\\b`, "i").test(types(id))));
+        if (!discarded) break;
+      }
       // 603.12 : la capacité réflexe est mise sur la pile maintenant ; son contrôleur choisit ses cibles à ce moment-là.
       const origin = ability ? g.cards[ability.sourceId] : source;
       const reflex = newInstance(g, source.cardId, source.controllerId, "stack");
@@ -198,7 +205,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         index: -1,
         faceIndex: source.faceIndex,
         reflexive: effect.effects,
-        ...(ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
+        ...(discarded ? { eventCardId: discarded } : ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
         ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
         ...(ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
         ...(ability?.sacrificedStats ? { sacrificedStats: ability.sacrificedStats } : {}),

@@ -5,6 +5,11 @@ import { counterKind, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { type Amount, type Effect, type ExchangeRelation, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+/** Lecture d'une capacité déclenchée entière (installée par `triggers.ts`, pour éviter un import circulaire). */
+let triggerTextReadable: ((text: string) => boolean) | undefined;
+export function installTriggerTextCheck(check: (text: string) => boolean): void {
+  triggerTextReadable = check;
+}
 import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
 
 /**
@@ -357,6 +362,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Cosima (Omenkeel) : le joueur exile « that many » cartes ; le contrôleur peut jouer les terrains parmi elles tant qu'elles restent exilées.
   if (/^that player exiles that many cards from the top of their library$/i.test(s)) return [{ type: "exileTop", who: "event", count: "event" }];
   if (/^you may play lands from among those cards for as long as they remain exiled$/i.test(s)) return [{ type: "playExiledFree", lands: true, landsOnly: true }];
+  // Narset, Enlightened Master : « Until end of turn, you may cast noncreature spells from among those cards without paying their mana costs. »
+  if ((m = /^until end of turn, you may cast (non(creature|land|artifact|enchantment|instant|sorcery|planeswalker) )?spells from among (?:those cards|them|the exiled cards|cards exiled this way) without paying their mana costs?$/i.exec(s))) {
+    return [{ type: "playExiledFree", lands: false, thisTurn: true, ...(m[2] ? { notTypes: [m[2].toLowerCase()] } : {}) }];
+  }
   if ((m = /^you may (play lands and cast spells|cast spells) from among (?:the )?cards exiled this way without paying their mana costs?$/i.exec(s))) {
     return [{ type: "playExiledFree", lands: /lands/i.test(m[1]!) }];
   }
@@ -371,9 +380,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^sacrifice those objects unless you pay an amount of \{E\} equal to (?:its|their) mana value$/i.test(s)) {
     return [{ type: "payEnergy", amount: { q: { eventManaValue: true } } }, { type: "delayedBatch", action: "sacrifice", ifNotPaid: true }];
   }
-  if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?) those objects$/i.exec(s))) {
+  if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?|phase out) those objects(, each with an additional \+1\/\+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker)?$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
-    return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}) }];
+    return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : w === "phase out" ? "phaseOut" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}), ...(m[3] ? { extraCounters: true } : {}) }];
   }
   if (/^increase your speed by 1$/i.test(s)) return [{ type: "increaseSpeed" }];
   if (/^you resolve radiation$/i.test(s)) return [{ type: "radiation" }];
@@ -532,6 +541,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^you gain 1 life for each card in your hand$/i.test(s)) return [{ type: "life", who: "you", amount: "hand" }];
   if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.` }];
+  if ((m = /^each opponent gets an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, who: "opponents" }];
+  // Jace, Architect of Thought : « Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn. »
+  if ((m = /^until your next turn, (whenever .+)$/i.exec(s))) {
+    const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`;
+    if (triggerTextReadable?.(text)) return [{ type: "emblem", text, untilYourNextTurn: true }];
+  }
   // Reality Shift : manifester le dessus de sa bibliothèque.
   if ((m = /^(?:then )?manifest dread( twice)?$/i.exec(s))) return m[1] ? [{ type: "manifestDread" }, { type: "manifestDread" }] : [{ type: "manifestDread" }];
   if (/^manifest the top card of your library$/i.test(s)) return [{ type: "manifest", who: "you" }];

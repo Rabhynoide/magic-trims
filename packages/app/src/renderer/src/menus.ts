@@ -577,6 +577,13 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         if (n === null || n === undefined || n < 0 || n > have) return;
         removed = n;
       }
+      // Chandra, Awakened Inferno : « −X » : on choisit X (pas plus que la loyauté du planeswalker).
+      if (ability.cost.loyaltyX) {
+        const have = card.counters["loyalty"] ?? 0;
+        const n = await ui.askNumber(`Combien de marqueurs de loyauté retirer (X, de 0 à ${have}) ?`, have);
+        if (n === null || n === undefined || n < 0 || n > have) return;
+        removed = n;
+      }
       let crew: string[] | undefined;
       if (ability.cost.station) {
         // Station : une autre créature dégagée que l'on contrôle ; sa force donne les marqueurs de charge.

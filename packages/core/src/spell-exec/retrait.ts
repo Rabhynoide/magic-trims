@@ -80,7 +80,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         } else if (effect.action === "returnHand" && c.zone === "battlefield" && c.controllerId === caster.id) {
           moveCardTo(g, id, "hand", "top");
           log(g, null, `${name} retourne dans la main de son propriétaire.`);
+        } else if (effect.action === "phaseOut" && c.zone === "battlefield") {
+          phaseOut(g, [c]);
         } else if (effect.action === "returnBattlefield" && c.zone === "exile" && !c.isToken) {
+          // Semester's End : marqueurs en plus selon ce qu'il est en arrivant (614.1c).
+          if (effect.extraCounters) c.enterExtraCounters = [{ kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
           const back = moveCardTo(g, id, "battlefield", "top", { controllerId: c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
           log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
         }
@@ -193,6 +197,17 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "exile":
     case "bounce": {
+      if (effect.type === "bounce" && effect.fromIndex) {
+        // Une cible par adversaire : chacune encore légale retourne dans la main de son propriétaire.
+        for (let i = effect.target; i < targets.length; i++) {
+          const c = card(i);
+          if (!c || c.zone !== "battlefield") continue;
+          const name = cardName(g, c);
+          moveCardTo(g, c.instanceId, "hand", "top");
+          log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
+        }
+        break;
+      }
       const c = card(effect.target);
       if (!c) break;
       if (effect.type === "exile" && effect.ifSecretPlayer) {
@@ -230,12 +245,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "delayedAtEnd": {
       // 603.7 : une capacité retardée sur les objets de l'effet précédent (jetons créés, carte exilée), à la prochaine étape de fin.
-      const ofId = effect.of === "self" ? (ability?.sourceId ?? source.instanceId) : effect.of ? (legal[effect.of.target] ? card(effect.of.target)?.instanceId : undefined) : undefined;
-      const ids = effect.of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : [];
+      const of = effect.of;
+      const ofId = of === "self" ? (ability?.sourceId ?? source.instanceId) : of && "target" in of ? (legal[of.target] ? card(of.target)?.instanceId : undefined) : undefined;
+      // Vronos : « Up to two other target planeswalkers you control phase out at the beginning of the next end step » (toutes les cibles à partir de l'indice).
+      const fromTargets = of && typeof of === "object" && "targetsFrom" in of ? targets.map((_, i) => (i >= of.targetsFrom ? card(i)?.instanceId : undefined)).filter((id): id is string => !!id && g.cards[id]?.zone === "battlefield") : undefined;
+      const ids = fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
       if (ids.length === 0) break;
       // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
-      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}) });
-      const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main" }[effect.action];
+      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}) });
+      const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", phaseOut: "mis hors phase" }[effect.action];
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début de la prochaine étape de fin.`);
       break;
     }
@@ -655,7 +673,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           continue;
         }
         const controllerId = c.controllerId;
-        moveCardTo(g, c.instanceId, "exile", "top");
+        const moved = moveCardTo(g, c.instanceId, "exile", "top");
+        if (moved.zone === "exile") noteObject(moved.instanceId);
         log(g, null, `${name} est exilé(e).`);
         if (effect.draw) drawCards(g, g.players[controllerId]!, 1);
       }

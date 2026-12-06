@@ -78,6 +78,10 @@ export interface PermanentFacts {
 }
 
 export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter, casterId: PlayerId): boolean {
+  if (filter.anyOf) {
+    const { anyOf, types: _t, ...rest } = filter;
+    return anyOf.some((f) => permanentMatches(facts, { ...rest, ...f, controller: f.controller ?? rest.controller }, casterId));
+  }
   if (filter.orVehicle && /\bVehicle\b/.test(facts.typeLine) && permanentMatches(facts, { ...filter, orVehicle: false, types: [], alsoTypes: undefined }, casterId)) return true;
   if (!hasTypes(facts.typeLine, filter.types, filter.notTypes)) return false;
   if (filter.alsoTypes?.some((t) => !hasTypes(facts.typeLine, [t], []))) return false;
@@ -122,6 +126,10 @@ export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
 /** Le permanent correspond-il au filtre, du point de vue du lanceur ? */
 export function matchesPermanent(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
+  if (filter.anyOf) {
+    const { anyOf, types: _t, ...rest } = filter;
+    return anyOf.some((f) => matchesPermanent(g, card, { ...rest, ...f, controller: f.controller ?? rest.controller }, casterId));
+  }
   if (filter.withKeyword && !hasKeyword(g, card, (filter.withKeyword.charAt(0).toUpperCase() + filter.withKeyword.slice(1)) as CombatKeyword)) return false;
   const kwOf = (k: string) => (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword;
   if (filter.withAnyKeyword && !filter.withAnyKeyword.some((k) => hasKeyword(g, card, kwOf(k)))) return false;
@@ -135,6 +143,8 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
   if (filter.modified && !isModified(g, card)) return false;
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
+  if (filter.commander && !card.isCommander) return false;
+  if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
   if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;
   if (filter.enchanted !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bAura\b/.test(cardTypeLine(g, a))) !== filter.enchanted) return false;
   if (filter.attackingYou) {

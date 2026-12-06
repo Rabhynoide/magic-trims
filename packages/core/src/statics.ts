@@ -119,6 +119,8 @@ export type StaticAbility =
   | { kind: "maxHandSize"; who: "you" | "opponents"; delta?: number; set?: number }
   /** « Your opponents can't gain life. » */
   | { kind: "opponentsCantGainLife" }
+  /** Narset, Parter of Veils : « Each opponent can't draw more than one card each turn. » */
+  | { kind: "opponentsDrawOne" }
   /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
   | { kind: "noLoseAtZeroLife" }
   /** Trouble in Pairs : « If an opponent would begin an extra turn, that player skips that turn instead. » (614.10) */
@@ -163,6 +165,8 @@ export type StaticAbility =
    */
   /** Spider-Woman : « Artifacts and creatures your opponents control enter tapped » (l'un ou l'autre des filtres). */
   | { kind: "othersEnterTapped"; filters: PermFilter[] }
+  /** Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it » (614.1c, `others` : « Each other … »). */
+  | { kind: "othersEnterWithCounters"; filter: PermFilter; counter: string; count: number }
   | {
       kind: "cantBeBlocked";
       by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } | { stat: "power"; cmp: "gtSelf" | "ltSelf" } | { match: BlockerMatch; except?: boolean };
@@ -344,7 +348,11 @@ export type StaticAbility =
   /** « Untap all creatures you control during each other player's untap step » (Drumbellower, Unwinding Clock). */
   | { kind: "untapEachOtherTurn"; filter: PermFilter }
   /** « Creatures can't attack you unless their controller pays {2} for each creature… » (X : nombre d'enchantements). */
-  | { kind: "attackTax"; amount: number | "enchantments" }
+  /**
+   * Ghostly Prison, Propaganda : taxe par créature attaquante. `scope` : ce qui est protégé (`player` : « attack you », `both` : « you or planeswalkers
+   * you control », `planeswalkers` : Onakke Oathkeeper) ; `mana` : symboles payés par créature en plus du générique (Norn's Annex : « {W/P} »).
+   */
+  | { kind: "attackTax"; amount: number | "enchantments"; scope?: "player" | "both" | "planeswalkers"; mana?: string }
   /** « You can't cast creature spells. » */
   | { kind: "cantCast"; types: string[] }
   | { kind: "cantPlayLands" }
@@ -439,6 +447,8 @@ export type StaticAbility =
   | { kind: "chooseNameTypeOnAttach" }
   /** 502.3 : « You may choose not to untap ~ during your untap step » (The Pandorica, Rubinia Soulsinger). */
   | { kind: "mayStayTapped" }
+  /** Oath of Teferi : « You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once » (606.3). */
+  | { kind: "loyaltyTwice" }
   /**
    * « No more than one creature can attack ~ each combat. » : les attaques se déclarent contre des
    * joueurs dans ce moteur, la limite est donc toujours respectée.
@@ -626,7 +636,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn"; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn"; min?: number; max?: number }
   | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
@@ -1312,6 +1322,12 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       if (filters.every((f): f is PermFilter => !!f)) return { kind: "othersEnterTapped", filters };
     }
   }
+  // Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it. » ; « Each other creature you control enters with an additional +1/+1 counter on it. »
+  if ((m = /^each (.+?) you control enters? with (an|one|two|three) additional (\+1\/\+1|loyalty|[a-z]+) counters? on it$/i.exec(l))) {
+    const filter = parsePermanentGroup(m[1]!, "you");
+    const n = { an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
+    if (filter) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[3]!), count: n };
+  }
   if ((m = /^~ enters( tapped)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+\d+\/\+\d+|-\d+\/-\d+|first strike|double strike|[a-z]+) counters? on it$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const w = m[2]!.toLowerCase();
@@ -1484,14 +1500,17 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if ((m = /^you can't cast (creature|noncreature|artifact|enchantment|instant|sorcery) spells$/i.exec(l))) return { kind: "cantCast", types: [m[1]!.toLowerCase()] };
   if (
     (m =
-      /^creatures can't attack you(?: or planeswalkers you control)? unless their controller pays \{(\d+|X)\} for each (?:creature they control that's attacking you|of those creatures)(, where X is the number of enchantments you control)?$/i.exec(
+      /^creatures can't attack (you|you or planeswalkers you control|planeswalkers you control) unless their controller pays \{(\d+|X|[WUBRG]\/P)\} for each (?:creature they control that's attacking (?:you|a planeswalker you control)|of those creatures)(, where X is the number of enchantments you control)?$/i.exec(
         l,
       ))
   ) {
-    if (m[1]!.toUpperCase() === "X") return m[2] ? { kind: "attackTax", amount: "enchantments" } : null;
-    return { kind: "attackTax", amount: parseInt(m[1]!, 10) };
+    const scope = /^you$/i.test(m[1]!) ? "player" : /^you or/i.test(m[1]!) ? "both" : "planeswalkers";
+    if (m[2]!.toUpperCase() === "X") return m[3] ? { kind: "attackTax", amount: "enchantments", scope } : null;
+    if (/\/P$/i.test(m[2]!)) return { kind: "attackTax", amount: 0, scope, mana: `{${m[2]!.toUpperCase()}}` };
+    return { kind: "attackTax", amount: parseInt(m[2]!, 10), scope };
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
+  if (/^each opponent can't draw more than one card each turn$/i.test(l)) return { kind: "opponentsDrawOne" };
   if (/^players can't get counters$/i.test(l)) return { kind: "playersNoCounters" };
   if (/^you don't lose the game for having 0 or less life$/i.test(l)) return { kind: "noLoseAtZeroLife" };
   if (/^if an opponent would begin an extra turn, that player skips that turn instead$/i.test(l)) return { kind: "opponentsSkipExtraTurns" };
@@ -1651,6 +1670,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^creatures you control can't attack$/i.test(l)) return { kind: "creaturesCantAttack" };
   if (/^no more than one creature can attack you each combat$/i.test(l)) return { kind: "maxOneAttacksYou" };
   if (/^you may choose not to untap ~ during your untap step$/i.test(l)) return { kind: "mayStayTapped" };
+  if (/^you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once$/i.test(l)) return { kind: "loyaltyTwice" };
   if (/^as (?:~|this equipment) becomes attached to a creature, choose a creature card name and a creature type$/i.test(l)) return { kind: "chooseNameTypeOnAttach" };
   if ((m = /^equipped creature has ward (\{[^}]+\}), it can't be blocked, and its name and creature type are the last chosen name and creature type$/i.exec(l))) {
     return { kind: "attached", keywords: ["can't be blocked"], power: 0, toughness: 0, grantText: [`Ward ${m[1]!}`], chosenNameType: true };
@@ -2397,6 +2417,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     return { kind: "player", whose: "you", stat: m[1]!.toLowerCase() === "cast" ? "castThisTurn" : "drawnThisTurn", min: numberOf(m[2]!)! };
   }
   if (/^you haven't cast a spell this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "castThisTurn", max: 0 };
+  // The Chain Veil : « you didn't activate a loyalty ability of a planeswalker this turn ».
+  if (/^you didn't activate a loyalty ability of a planeswalker this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "loyaltyActivatedThisTurn", max: 0 };
   // Délire : « there are four or more card types among cards in your graveyard ».
   if ((m = /^there are (\w+) or more card types among cards in your graveyard$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
     return { kind: "count", count: { kind: "graveyardTypes" }, min: numberOf(m[1]!)! };
@@ -2506,6 +2528,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
+        if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
       if (cond.whose === "you") return within(value(source.controllerId));
@@ -2948,6 +2971,16 @@ export function doesntUntap(g: GameState, card: CardInstance): boolean {
 }
 
 /** Un permanent qui arrive : un effet statique d'un autre permanent le fait-il arriver engagé (Spider-Woman) ? */
+/** Marqueurs en plus donnés par les autres permanents à un permanent qui arrive (Oath of Gideon). */
+export function extraEnterCounters(g: GameState, card: CardInstance): { counter: string; count: number }[] {
+  const out: { counter: string; count: number }[] = [];
+  for (const other of battlefield(g)) {
+    if (other.instanceId === card.instanceId) continue;
+    for (const s of staticsOf(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.count });
+  }
+  return out;
+}
+
 export function entersTappedByOthers(g: GameState, card: CardInstance): boolean {
   return battlefield(g).some((other) => other.instanceId !== card.instanceId && staticsOf(g, other).some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
 }
@@ -2982,17 +3015,27 @@ function handTypeLine(g: GameState, id: string): string {
   return [data?.typeLine ?? "", ...(data?.faces ?? []).map((f) => f.typeLine)].join(" // ");
 }
 
-/** Taxe à payer pour chaque créature qui attaque ce joueur (Ghostly Prison, Propaganda…). */
-export function attackTaxPerCreature(g: GameState, defenderId: PlayerId): number {
-  let total = 0;
+/** Taxe à payer pour chaque créature qui attaque ce joueur (Ghostly Prison, Propaganda…) : générique et symboles en plus (`mana`). */
+export function attackTaxFor(g: GameState, defenderId: PlayerId, planeswalker = false): { generic: number; mana: string } {
+  let generic = 0;
+  let mana = "";
   const mine = g.players[defenderId]!.zones.battlefield.map((id) => g.cards[id]!);
   for (const card of mine) {
     for (const s of staticsOf(g, card)) {
       if (s.kind !== "attackTax") continue;
-      total += s.amount === "enchantments" ? mine.filter((c) => !c.faceDown && /\bEnchantment\b/.test(typeLineOf(g, c))).length : s.amount;
+      const scope = s.scope ?? "both";
+      if (planeswalker ? scope === "player" : scope === "planeswalkers") continue;
+      generic += s.amount === "enchantments" ? mine.filter((c) => !c.faceDown && /\bEnchantment\b/.test(typeLineOf(g, c))).length : s.amount;
+      mana += s.mana ?? "";
     }
   }
-  return total;
+  return { generic, mana };
+}
+
+/** Le montant total de la taxe par créature qui attaque ce joueur (0 : aucune taxe). */
+export function attackTaxPerCreature(g: GameState, defenderId: PlayerId, planeswalker = false): number {
+  const t = attackTaxFor(g, defenderId, planeswalker);
+  return t.generic + (t.mana.match(/\{/g) ?? []).length;
 }
 
 function typeLineOf(g: GameState, card: CardInstance): string {
@@ -3146,6 +3189,11 @@ export function countersForbiddenOn(g: GameState, card: CardInstance): boolean {
     }
   }
   return false;
+}
+
+/** Narset, Parter of Veils : un adversaire du joueur l'empêche-t-il de piocher plus d'une carte par tour ? */
+export function drawsLimitedToOne(g: GameState, playerId: PlayerId): boolean {
+  return g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsDrawOne"));
 }
 
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
@@ -3921,6 +3969,13 @@ export function maxOneCreature(g: GameState, attack: boolean): boolean {
 }
 
 /** 502.3 : le contrôleur peut choisir de ne pas dégager ce permanent (The Pandorica). */
+/** Nombre de capacités de loyauté que ce planeswalker peut activer ce tour (606.3 ; Oath of Teferi, The Chain Veil). */
+export function loyaltyActivationsAllowed(g: GameState, card: CardInstance): number {
+  const twice = battlefield(g).some((o) => o.controllerId === card.controllerId && staticsOf(g, o).some((s) => s.kind === "loyaltyTwice"));
+  const extra = card.extraLoyalty?.turn === g.turn.number ? card.extraLoyalty.count : 0;
+  return (twice ? 2 : 1) + extra;
+}
+
 export function mayStayTapped(g: GameState, card: CardInstance): boolean {
   return staticsOf(g, card).some((s) => s.kind === "mayStayTapped");
 }

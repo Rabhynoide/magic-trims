@@ -359,6 +359,17 @@ function controlsMoreCreatures(g: GameState, card: CardInstance, opponentId: Pla
  * Pourquoi la créature ne peut pas attaquer ce joueur, ou null : Queen Mother Ramonda (« As long as you're the
  * monarch, creatures with power 2 or less can't attack you »).
  */
+/** L'adversaire encore en jeu le plus proche à gauche (le suivant dans l'ordre du tour, 101.4) ou à droite (le précédent). */
+export function nearestOpponent(g: GameState, playerId: PlayerId, dir: "left" | "right"): PlayerId | undefined {
+  const n = g.turnOrder.length;
+  const start = g.turnOrder.indexOf(playerId);
+  for (let k = 1; k < n; k++) {
+    const id = g.turnOrder[(start + (dir === "left" ? k : n - k)) % n]!;
+    if (!g.players[id]!.hasConceded && !areTeammates(g, id, playerId)) return id;
+  }
+  return undefined;
+}
+
 export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: PlayerId): string | null {
   const defender = g.players[defenderId];
   if (!defender) return null;
@@ -377,6 +388,11 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   // Vow of Duty : « Enchanted creature … can't attack you or planeswalkers you control ».
   if (grantedTo(g, card).keywords.some((k) => k.startsWith(CANT_ATTACK_PLAYER) && k.slice(CANT_ATTACK_PLAYER.length) === defenderId.toLowerCase())) return `Cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers.`;
   // Orzhov Advokist : « creatures that player controls can't attack you or planeswalkers you control until your next turn ».
+  // Teyo, Geometric Tactician : seulement l'adversaire le plus proche dans la direction choisie (et ses planeswalkers).
+  if (g.attackDirection) {
+    const nearest = nearestOpponent(g, card.controllerId, g.attackDirection.dir);
+    if (nearest !== defenderId) return `${g.attackDirection.source} : tu ne peux attaquer que l'adversaire le plus proche à ${g.attackDirection.dir === "left" ? "gauche" : "droite"}${nearest ? ` (${g.players[nearest]!.name})` : ""}.`;
+  }
   const ban = g.attackBans?.find((b) => b.attacker === card.controllerId && b.protectedId === defenderId);
   if (ban) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses planeswalkers jusqu'à son prochain tour.`;
   // Promise of Loyalty, Immortal Obligation : tant que la créature a le marqueur.

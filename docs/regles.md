@@ -397,6 +397,22 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | 701.23 « You may search your library … then shuffle » (Demolition Field) | P | `parseSpellEffects` (« you may search ») | le mélange a lieu même si le joueur ne cherche pas | #231 |
 | « Then if you cast it from your hand, … » (Amped Raptor) | P | `Effect.ifCastFromHand` (historique des sorts lancés ce tour) | lu dans l'historique du tour : un permanent arrivé d'un sort lancé un tour plus tôt ne compte pas | #231 |
 
+## Deck Planeswalker Party (Commodore Guff, PR à venir)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 606.3 une capacité de loyauté par tour et par planeswalker ; « twice each turn » (Oath of Teferi, The Chain Veil) | R | `loyaltyActivationsAllowed`, `PlayerState.loyaltyActivated`, condition `loyaltyActivatedThisTurn` | | |
+| 606.4 coût « −X » (Chandra, Awakened Inferno) | R | `ActivationCost.loyaltyX`, menu (X demandé) | | |
+| 306.5b loyauté de départ : copie (« its starting loyalty is 1 »), jeton copie d'un planeswalker, marqueurs en plus à l'arrivée (Oath of Gideon, Spark Double, Semester's End) | R | `newInstance`, `CopyExcept.startingLoyalty` / `extraCounters`, `CardInstance.enterExtraCounters`, `extraEnterCounters` | | |
+| 508.1d / 508.1h taxe d'attaque par défenseur (Norn's Annex, {W/P}) et obligation d'attaquer un planeswalker (Gideon Jura +2) | P | `attackTaxFor` / `attackTaxPerCreature`, `GameState.forcedAttacks`, `attackDutyBreach` | {W/P} payé automatiquement (mana si possible, sinon 2 PV) ; une taxe d'attaque dispense de l'obligation | #231 |
+| 508.1c attaque limitée à l'adversaire le plus proche dans une direction (Teyo −2, gauche = joueur suivant dans l'ordre du tour, 101.4) | R | `GameState.attackDirection`, `nearestOpponent`, `cantAttackPlayer` | | |
+| 121 pioche limitée à une carte par tour (Narset, Parter of Veils) | R | statique `opponentsDrawOne`, `drawsLimitedToOne` dans `drawCards` | | |
+| 707.10 copies de capacités de loyauté (Jaya's Phoenix, Repeated Reverberation, Leori) | R | effet `delayedCopyTriggers` (déclencheurs retardés `event`, `group`), condition `activated.loyalty` / `planeswalkerType` | | |
+| 608.2g lancers gratuits pendant la résolution par plusieurs joueurs (Jace, Architect of Thought −8, Guff Rewrites History) | P | `searchEachExile`, `shuffleTargetsExileUntil`, `pendingCast.queue` + `castPermission.caster` | Jace −8 : les cartes de chaque joueur sont proposées dans l'ordre du tour ; Guff Rewrites History : « for each player, choose target » permet de ne pas choisir de cible pour un joueur qui en a une | #231 |
+| 701.12 jusqu'à la fin du tour, copie d'un autre permanent (Saheeli −2, « except it's an artifact ») | R | `becomeCopy.who` | | |
+| Blessures simultanées « each … deals N damage to that creature » (Sarkhan the Masterless) | P | `eachDealsDamage` vers `eventCreature` | blessures appliquées créature par créature (mêmes résultats sauf déclencheurs de blessures) | #231 |
+| 106.6 mana réservé (« Spend this mana only to cast planeswalker / noncreature spells ») avec choix des couleurs | R | `manaCombo.restrict` / `distinct`, `pendingMana`, `restrictedMana` | | |
+
 ## Écarts connus hors tableau
 
 | Écart | Règle | Où | Issue |

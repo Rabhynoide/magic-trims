@@ -27,6 +27,22 @@ export interface Synonym {
 
 export const LINE_SYNONYMS: Synonym[] = [
   {
+    // La composition de l'attaque ne change pas entre le déclenchement et la résolution : la condition « if » devient celle du déclencheur.
+    id: "attaque-deux-creatures-ou-plus",
+    example: "Whenever an opponent attacks with creatures, if two or more of those creatures are attacking you and/or planeswalkers you control, draw a card.",
+    from: /^Whenever (an opponent|a player) attacks with creatures, if (two|three|four|five) or more of those creatures are attacking (you and\/or planeswalkers you control|you), (.+)$/i,
+    to: "Whenever $1 attacks $3 with $2 or more creatures, $4",
+    force: true,
+  },
+  {
+    // « a player who controls more lands than you » : la condition porte sur le joueur blessé (603.4, revérifiée à la résolution).
+    id: "blesse-joueur-plus-de-terrains",
+    example: "When this creature deals combat damage to a player who controls more lands than you, return it to its owner's hand.",
+    from: /^(When(?:ever)? .+? deals combat damage to a player) who controls more (lands|creatures) than you, (.+)$/i,
+    to: "$1, if that player controls more $2 than you, $3",
+    force: true,
+  },
+  {
     id: "declencheur-deux-evenements",
     example: "When this creature enters or dies, surveil 1.",
     from: new RegExp(`^((?:When|Whenever) [^,]+?) (${EVENT}) or (${EVENT}), (.+)$`, "i"),
