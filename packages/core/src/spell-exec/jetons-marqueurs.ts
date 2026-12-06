@@ -493,9 +493,22 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "ascend":
       if (caster.zones.battlefield.length >= 10) grantCitysBlessing(g, caster);
       break;
-    case "manifestDread":
-      // Tout se joue au moment des choix (`startCardChoice`) : regard, choix, cimetière.
+    case "manifestDread": {
+      // 701.62a : regarder les deux cartes du dessus au moment où l'effet s'applique, en manifester une, l'autre au cimetière.
+      const top2 = caster.zones.library.slice(0, 2);
+      if (top2.length === 0) break;
+      const pick =
+        top2.length === 2
+          ? askReplacementChoice(caster.id, "Manifester la terreur : choisis la carte à manifester (l'autre va au cimetière)", top2.map((id, i) => ({ id: String(i), label: `${cardName(g, g.cards[id]!)} (${i === 0 ? "dessus" : "deuxième"})` })), "0", true)
+          : "0";
+      const chosen = top2[Number(pick)]!;
+      const moved = moveCardTo(g, chosen, "battlefield", "top", { controllerId: caster.id, faceDown: true });
+      moved.revealedTo = [caster.id];
+      moved.manifested = "manifest";
+      for (const id of top2) if (id !== chosen && g.cards[id]?.zone === "library") moveCardTo(g, id, "graveyard", "top");
+      log(g, null, `${caster.name} manifeste la terreur (créature 2/2 face cachée)${top2.length > 1 ? " et met l'autre carte au cimetière" : ""}.`);
       break;
+    }
     case "explore": {
       // 701.44a : révélation au moment où l'effet s'applique (après les effets écrits plus tôt) ; terrain en main, sinon marqueur +1/+1
       // et le contrôleur de la créature explorante choisit de laisser la carte ou de la mettre au cimetière.

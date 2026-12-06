@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
+import { viewFor } from "../src/view.js";
 import { act, creature, inHand, mana, pending, put, real, resolveAll, toMain } from "./argentum-helpers.js";
 
 function library(g: GameState, playerId: string, cards: CardData[]): [GameState, string[]] {
@@ -95,5 +96,28 @@ describe("Explorer (701.44)", () => {
     g = resolveAll(act(g, "p2", { type: "chooseReplacement", optionId: "graveyard" }));
     expect(g.cards[ids[0]!]!.zone).toBe("graveyard");
     expect(g.cards[bear]!.counters["+1/+1"]).toBe(1);
+  });
+});
+
+describe("Manifester la terreur (701.62)", () => {
+  it("les deux cartes sont regardées au moment de l'effet, après la pioche ; la question reste cachée aux autres", () => {
+    let g = toMain(newTestGame(2));
+    let ids: string[];
+    [g, ids] = library(g, "p1", [land, creature("Loup", 3, 3), creature("Ours", 2, 2)]);
+    let spell: string;
+    [g, spell] = inHand(g, "p1", fakeCard("Terreur", { typeLine: "Sorcery", manaCost: "{G}", manaValue: 1, colors: ["G"], oracleText: "Draw a card. Manifest dread." }));
+    expect(cardSupport(g.cardData[g.cards[spell]!.cardId]!).level).toBe("full");
+    g = mana(g, "p1", "G");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell }));
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    // La Forêt est piochée : le choix porte sur le Loup et l'Ours.
+    expect(g.replacementChoice!.options.map((o) => o.label).join(" ")).toMatch(/Loup.*Ours/);
+    const other = viewFor(g, "p2").replacementChoice!;
+    expect(JSON.stringify(other)).not.toMatch(/Loup|Ours/);
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: "1" }));
+    expect(g.cards[ids[0]!]!.zone).toBe("hand");
+    expect(g.cards[ids[1]!]!.zone).toBe("graveyard");
+    const manifested = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).find((c) => c.faceDown);
+    expect(manifested && g.cardData[manifested.cardId]!.name).toBe("Ours");
   });
 });

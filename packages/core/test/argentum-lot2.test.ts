@@ -86,9 +86,10 @@ describe("Lot 2 (argentum) : conniver, découvrir, suspecter", () => {
     [g, rat] = put(g, "p1", real("Innocuous Rat"));
     g = act(g, "p1", { type: "moveCard", cardId: rat, to: "graveyard", force: true });
     g = resolveAll(g);
-    const top = g.cards[pending(g)!]!;
-    expect(top.cardChoice!.options.sort()).toEqual([...ids].sort());
-    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [ids[1]!] }));
+    // Question posée au moment de l'effet (701.62a) : « 1 » = la deuxième carte (B).
+    expect(g.replacementChoice?.options.map((o) => o.id)).toEqual(["0", "1"]);
+    expect(ids).toHaveLength(2);
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: "1" }));
     const faceDown = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.faceDown);
     expect(faceDown).toHaveLength(1);
     expect(g.cardData[faceDown[0]!.cardId]?.name).toBe("B");

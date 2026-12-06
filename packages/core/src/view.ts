@@ -234,8 +234,16 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
   if (g.legendChoices?.length) view.legendChoices = structuredClone(g.legendChoices);
   if (g.pendingMana) view.pendingMana = structuredClone(g.pendingMana);
   if (g.replacementChoice) {
-    const { playerId, what, options, recommended, kind } = g.replacementChoice;
-    view.replacementChoice = { playerId, what, options: structuredClone(options), recommended, ...(kind ? { kind } : {}) };
+    const { playerId, what, options, recommended, kind, secret } = g.replacementChoice;
+    // Options privées (cartes regardées) : les autres joueurs savent seulement qu'un choix est en cours.
+    const hidden = secret && viewerId !== playerId;
+    view.replacementChoice = {
+      playerId,
+      what: hidden ? `${g.players[playerId]!.name} choisit parmi des cartes cachées.` : what,
+      options: hidden ? options.map((o, i) => ({ id: o.id, label: `Option ${i + 1}` })) : structuredClone(options),
+      recommended,
+      ...(kind ? { kind } : {}),
+    };
   }
   return view;
 }

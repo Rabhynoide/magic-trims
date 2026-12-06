@@ -1071,7 +1071,7 @@ export interface GameState {
    * Règle 616.1 : le joueur concerné choisit lequel de plusieurs effets de remplacement appliquer en premier. L'action qui a
    * déclenché la question (`envelope`) est rejouée avec les réponses (`answers`) quand il a choisi.
    */
-  replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; kind?: "order" | "choice"; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
+  replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; kind?: "order" | "choice"; /** Options privées : montrées seulement à `playerId`. */ secret?: boolean; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
   legendChoices?: { playerId: PlayerId; name: string; ids: CardInstanceId[] }[];
   /** « Add four mana in any combination of colors » : le joueur répartit les `count` mana entre les couleurs `allowed` (action `chooseMana`). */
   pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string; /** Tout le mana est de la même couleur (« any one color »). */ sameColor?: boolean; /** Le mana reste jusqu'à la fin du tour (Photon). */ persist?: boolean; /** Couleurs toutes différentes (Interplanar Beacon). */ distinct?: boolean; /** Mana réservé à ce type de sort (« Spend this mana only to cast … spells »). */ restrict?: string };
