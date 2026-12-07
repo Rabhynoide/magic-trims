@@ -8,6 +8,7 @@ Rapports complets dans `docs/etudes/` (à lire par section : `grep -n "^#"`). Id
 | `inventaire-effets.md` | Motifs manquants classés par famille et par nombre de cartes Commander (relance du 2026-12-01 ; une famille = une issue `effet`) |
 | `argentum-ecarts.md` | Effets d'argentum absents chez nous, en 9 lots (tous faits) |
 | `argentum-affichage-effets.md` | Interfaces de choix d'argentum comparées aux nôtres (faites en PR 270) |
+| `../ml-oracle.md` | Modèle local affiné (Unsloth) en filet de secours derrière les motifs : format, jeu de données (`scripts/ml-oracle/`), évaluation, intégration llama.cpp / Ollama (outillage seulement, non entraîné) |
 
 Les données brutes (`argentum-ecarts-donnees.json`, `inventaire-effets-familles.json`) et le script `inventaire-effets.ts` restent dans le dossier partagé du projet (`/mnt/project-files/etudes/`) ; relancer le script avec `npx tsx` depuis la racine pour rafraîchir l'inventaire.
 
