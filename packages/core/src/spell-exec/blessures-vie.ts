@@ -243,7 +243,11 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         // 614.1a : posé avant les actions d'état qui suivent la résolution, seulement si des blessures ont été infligées.
         if (effect.exileIfDies && dealt > 0 && c.zone === "battlefield") c.exileIfDiesTurn = g.turn.number;
       }
-      for (const p of players) state.dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
+      for (const p of players) {
+        const dealt = dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
+        state.dealt += dealt;
+        if (dealt > 0) (state.playersDealt ??= []).push(p.id);
+      }
       break;
     }
     case "damageEach": {

@@ -62,7 +62,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     case "castFromGraveyardTurn": {
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
-      c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, caster: caster.id };
+      c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, caster: caster.id, ...(effect.exileInstead ? { exileInstead: true } : {}) };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière ce tour-ci.`);
       break;
     }
@@ -346,10 +346,16 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "forceAttackSelf": {
-      const p = player(effect.target);
+      const creature = effect.creature ? card(effect.target) : undefined;
+      if (effect.creature && (!creature || creature.zone !== "battlefield")) break;
+      const p = creature ? g.players[creature.controllerId] : player(effect.target);
       const me = ability ? g.cards[ability.sourceId] : undefined;
       if (!p || p.hasConceded || !me || me.zone !== "battlefield") break;
-      g.forcedAttacks = [...(g.forcedAttacks ?? []), { playerId: p.id, permanentId: me.instanceId, created: g.turn.number }];
+      g.forcedAttacks = [...(g.forcedAttacks ?? []), { playerId: p.id, permanentId: me.instanceId, created: g.turn.number, ...(creature ? { creatureId: creature.instanceId } : {}) }];
+      if (creature) {
+        log(g, null, `Pendant le prochain tour de ${p.name}, ${cardName(g, creature)} attaque ${cardName(g, me)} si elle le peut.`);
+        break;
+      }
       log(g, null, `Pendant le prochain tour de ${p.name}, ses créatures attaquent ${cardName(g, me)} si elles le peuvent.`);
       break;
     }

@@ -447,6 +447,8 @@ export type StaticAbility =
   /** Emblème de Tibalt : « You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells. » */
   | { kind: "playExiledLinked"; anyColor: boolean }
   | { kind: "playerShroud" }
+  /** Dennick, Pious Apparition : « Cards in graveyards can't be the targets of spells or abilities. » */
+  | { kind: "graveyardUntargetable" }
   | { kind: "skipDraw" }
   /** « Creatures you control can't attack. » */
   | { kind: "creaturesCantAttack" }
@@ -561,6 +563,8 @@ export interface PermFilter {
   orSubtype?: string;
   /** « Nonbasic lands » : sans le supertype de base. */
   nonbasic?: boolean;
+  /** Hagra Mauling : « basic lands ». */
+  basic?: boolean;
   /** « Non-Archon creatures » : sans ce type de créature. */
   notSubtype?: string;
   /** « creature you control with a +1/+1 counter on it » (Hamza) : au moins un marqueur de ce genre. */
@@ -664,7 +668,9 @@ export type StaticCondition =
   /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
   | { kind: "targets"; filter: PermanentFilter }
   /** Verge Rangers : « an opponent controls more lands than you » (un adversaire suffit). */
-  | { kind: "opponentControlsMore"; filter: PermFilter };
+  | { kind: "opponentControlsMore"; filter: PermFilter }
+  /** Hagra Mauling : « an opponent controls no basic lands » (un adversaire suffit ; le filtre est lu « you control » et compté chez chaque adversaire). */
+  | { kind: "opponentControlsNo"; filter: PermFilter };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -720,6 +726,7 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
     else if (lw === "nonlegendary") filter.nonlegendary = true;
     else if (lw === "nontoken") filter.nontoken = true;
     else if (lw === "nonbasic") filter.nonbasic = true;
+    else if (lw === "basic") filter.basic = true;
     else if (/^non-[a-z]/i.test(w) && !filter.notSubtype) filter.notSubtype = capitalize(w.slice(4));
     else if (lw === "token") filter.token = true;
     else if (lw === "commander") filter.commander = true;
@@ -1629,6 +1636,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     if (Number.isFinite(n)) return { kind: "exileAtCounters", counter: m[2]!.toLowerCase(), count: n };
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
+  if (/^cards in graveyards can't be the targets of spells or abilities$/i.test(l)) return { kind: "graveyardUntargetable" };
   if (/^if ~ would be put into a graveyard from anywhere, exile it instead$/i.test(l)) return { kind: "exileInsteadOfGraveyard" };
   {
     const gr = /^if /i.test(l) ? parseGraveyardReplace(l) : null;
@@ -2180,6 +2188,11 @@ function battlefield(g: GameState): CardInstance[] {
   return g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => g.cards[id]!);
 }
 
+/** Les emblèmes (zone de commandement) : Arlinn, « jusqu'à ton prochain tour » (statiques lus comme ceux d'un permanent). */
+function emblems(g: GameState): CardInstance[] {
+  return g.turnOrder.flatMap((id) => g.players[id]!.zones.command).map((id) => g.cards[id]!).filter((c) => !!c && g.cardData[c.cardId]?.typeLine === "Emblem");
+}
+
 /** La ligne de type actuelle : la carte, puis les effets des couches 3 à 4 (613.1d). */
 export function cardTypeLine(g: GameState, card: CardInstance): string {
   const data = g.cardData[card.cardId];
@@ -2229,6 +2242,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (!filter.types.every(has) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;
   if (filter.notTypes?.some(has)) return false;
   if (filter.nonbasic && st.supertypes.includes("Basic")) return false;
+  if (filter.basic && !st.supertypes.includes("Basic")) return false;
   if (filter.notSubtype && stateHasCreatureType(st, filter.notSubtype)) return false;
   if (filter.legendary && !has("legendary")) return false;
   if (filter.nonlegendary && has("legendary")) return false;
@@ -2523,6 +2537,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
     return n === undefined ? null : { kind: "count", count, min: n };
   }
+  // Hagra Mauling : « an opponent controls no basic lands ».
+  if ((m = /^an opponent controls no (.+)$/i.exec(t))) {
+    const filter = parsePermanentSubject(`${pluralize(m[1]!)} you control`);
+    if (filter) return { kind: "opponentControlsNo", filter };
+  }
   // Verge Rangers : « an opponent controls more lands than you ».
   if ((m = /^an opponent controls more (.+) than you$/i.exec(t))) {
     const filter = parsePermanentSubject(`${m[1]!} you control`);
@@ -2570,7 +2589,7 @@ function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "all" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "all":
       return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
@@ -2610,6 +2629,10 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
       const mine = count(source.controllerId);
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) > mine);
+    }
+    case "opponentControlsNo": {
+      const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
+      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) === 0);
     }
     case "designation":
       if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;
@@ -3036,7 +3059,7 @@ export function doesntUntap(g: GameState, card: CardInstance): boolean {
 /** Marqueurs en plus donnés par les autres permanents à un permanent qui arrive (Oath of Gideon). */
 export function extraEnterCounters(g: GameState, card: CardInstance): { counter: string; count: number }[] {
   const out: { counter: string; count: number }[] = [];
-  for (const other of battlefield(g)) {
+  for (const other of [...battlefield(g), ...emblems(g)]) {
     if (other.instanceId === card.instanceId) continue;
     for (const s of staticsOf(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.count });
   }
@@ -3149,7 +3172,7 @@ export function flashAllowed(g: GameState, playerId: PlayerId, spell: { typeLine
   const type = typeLine.toLowerCase();
   const historic = /\b(artifact|legendary)\b|\bsaga\b/.test(type);
   for (const owner of g.turnOrder) {
-    for (const id of g.players[owner]!.zones.battlefield) {
+    for (const id of [...g.players[owner]!.zones.battlefield, ...emblems(g).filter((e) => e.controllerId === owner).map((e) => e.instanceId)]) {
       for (const s of staticsOf(g, g.cards[id]!)) {
         if (s.kind !== "flashFor") continue;
         if (owner !== playerId && !s.everyone) continue;
@@ -4030,6 +4053,11 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
 /** Le joueur a-t-il le linceul (Solitary Confinement) ? */
 export function playerHasShroud(g: GameState, playerId: PlayerId): boolean {
   return controls(g, playerId, "playerShroud") || playerKeywords(g, playerId).includes("shroud");
+}
+
+/** Dennick, Pious Apparition : les cartes des cimetières ne peuvent pas être ciblées (115.4). */
+export function graveyardsUntargetable(g: GameState): boolean {
+  return g.turnOrder.some((id) => controls(g, id, "graveyardUntargetable"));
 }
 
 /** Le joueur a-t-il la défense talismanique (Shalai, Leyline of Sanctity…) ? */

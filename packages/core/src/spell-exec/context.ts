@@ -9,6 +9,8 @@ import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zo
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
   dealt: number;
+  /** Chandra, Roaring Flame : les joueurs qui ont reçu des blessures pendant cette résolution (« each player dealt damage this way »). */
+  playersDealt?: PlayerId[];
   /** Spectacular Showdown, Agitator Ant : les permanents qui ont reçu des marqueurs pendant cette résolution (« that had counters put on it this way »), par genre. */
   counteredThisWay?: { id: CardInstanceId; kind: string; by?: PlayerId }[];
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */

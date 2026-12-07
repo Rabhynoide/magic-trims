@@ -5,7 +5,7 @@ import { parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
-import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 
@@ -272,6 +272,7 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     const src = g.cards[sourceId];
     if ((src?.ability ? src.ability.sourceId : sourceId) === card.instanceId) return false;
   }
+  if (card.zone === "graveyard" && !spec.choice && graveyardsUntargetable(g)) return false;
   if (card.zone === "battlefield") {
     if (!spec.permanent || !matchesPermanent(g, card, spec.permanent, casterId)) return false;
     if (spec.crewedIt) {
@@ -359,6 +360,7 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     if (f.subtypes && !f.subtypes.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
     if (f.maxManaValue !== undefined && (data?.manaValue ?? 0) > f.maxManaValue) return false;
     if (f.putThisTurn && card.graveyardTurn !== g.turn.number) return false;
+    if (f.manaValueX && (data?.manaValue ?? 0) !== ((sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0)) return false;
     if (f.maxManaValueSelfPower) {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;

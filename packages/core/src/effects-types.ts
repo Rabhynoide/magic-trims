@@ -114,6 +114,8 @@ export interface GraveyardFilter {
   maxToughness?: number;
   /** Winter Soldier : « mana value less than or equal to ~'s power » (la force de la source de la capacité). */
   maxManaValueSelfPower?: boolean;
+  /** Liliana, Defiant Necromancer : « with mana value X » (le X payé pour la capacité, 107.3m). */
+  manaValueX?: boolean;
   /** Night Nurse : « that was put there from anywhere this turn » (arrivée dans le cimetière ce tour-ci). */
   putThisTurn?: boolean;
   /** « permanent card » / « nonland permanent card » : seulement pour le libellé (les types sont déjà développés). */
@@ -128,7 +130,7 @@ export interface GraveyardFilter {
 export function graveyardLabel(f: GraveyardFilter): string {
   const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel", vehicle: "Véhicule" };
   const type = f.subtype ? ` ${f.subtype}` : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
-  const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : "";
+  const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
   return `carte${f.legendary ? " légendaire" : ""}${type}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}`;
 }
@@ -148,7 +150,7 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   text = text
     .replace(new RegExp(`\\b(${T})(?:, or|,| and/or) (?=(?:${T})\\b)`, "gi"), "$1 or ")
     .replace(/\bnon(creature|artifact|enchantment|planeswalker)(?:,|,? and)? /gi, (_, t: string) => (notTypes.push(t.toLowerCase()), ""));
-  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn)?$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -160,11 +162,12 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
     ...(notTypes.length > 0 ? { notTypes } : {}),
     ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
     ...(m[6] ? { maxManaValueSelfPower: true } : {}),
-    ...(m[11] ? { putThisTurn: true } : {}),
-    whose: m[10]!.toLowerCase() === "your" ? "you" : m[10]!.toLowerCase() === "a" ? "any" : "opponent",
+    ...(m[12] ? { putThisTurn: true } : {}),
+    whose: m[11]!.toLowerCase() === "your" ? "you" : m[11]!.toLowerCase() === "a" ? "any" : "opponent",
     ...(m[1] ? { another: true } : {}),
     ...(m[2] ? { [{ legendary: "legendary", nonlegendary: "notLegendary", multicolored: "multicolored", monocolored: "monocolored", colorless: "colorless" }[m[2].trim().toLowerCase()]!]: true } : {}),
-    ...(m[7] ? { [`${m[9] === "greater" ? "min" : "max"}${m[7]!.toLowerCase() === "power" ? "Power" : "Toughness"}`]: parseInt(m[8]!, 10) } : {}),
+    ...(m[7] ? { manaValueX: true } : {}),
+    ...(m[8] ? { [`${m[10] === "greater" ? "min" : "max"}${m[8]!.toLowerCase() === "power" ? "Power" : "Toughness"}`]: parseInt(m[9]!, 10) } : {}),
     ...(permanent ? { permanent: m[3] ? "nonland" : "any" } : {}),
   } as GraveyardFilter;
 }
@@ -547,7 +550,7 @@ type EffectBase =
   | { type: "damageAttacked"; amount: Amount }
   /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (702.133a). */
   | { type: "grantJumpStart"; target: number }
-  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean }
+  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   /** Spirit-Sister's Call : « Choose target permanent card in your graveyard. You may sacrifice a permanent that shares a card type with the chosen card. If you do, return the chosen card … to the battlefield » (`exileIfLeaves` : « it gains "If this permanent would leave the battlefield, exile it instead…" »). */
@@ -591,7 +594,7 @@ type EffectBase =
   /** Horde of Notions : la carte ciblée du cimetière se joue gratuitement ce tour-ci. */
   | { type: "playFromGraveyard"; target: number }
   /** Emry : « Choose target artifact card in your graveyard. You may cast that card this turn. » (en payant, aux timings normaux). */
-  | { type: "castFromGraveyardTurn"; target: number }
+  | { type: "castFromGraveyardTurn"; target: number; /** Jace, Telepath Unbound : « If that spell would be put into your graveyard, exile it instead. » */ exileInstead?: boolean }
   /** Conduit of Worlds : lancer la carte ciblée de son cimetière si aucun sort n'a été lancé ce tour ; plus aucun sort ensuite. */
   | { type: "castFromGraveyardAlone"; target: number }
   /**
@@ -647,7 +650,7 @@ type EffectBase =
    * `anyPlayer` : la prochaine étape de fin de n'importe quel joueur ; sinon celle de son contrôleur.
    */
   /** `of` : la source (Deathknell Kami) ou la cible d'un effet précédent (Krovikan Elementalist) ; sans `of`, les objets créés par l'effet précédent. */
-  | { type: "delayedAtEnd"; action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; tapped?: boolean; of?: "self" | { target: number } | { targetsFrom: number }; /** Semester's End : « Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker. » */ extraCounters?: boolean; /** Satya : « sacrifice that token unless you pay an amount of {E} equal to its mana value ». */ unlessEnergyMv?: boolean }
+  | { type: "delayedAtEnd"; action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; tapped?: boolean; of?: "self" | { target: number } | { targetsFrom: number }; /** Semester's End : « Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker. » */ extraCounters?: boolean; /** Lukka : « Exile it at the beginning of your next upkeep. » */ atUpkeep?: boolean; /** Satya : « sacrifice that token unless you pay an amount of {E} equal to its mana value ». */ unlessEnergyMv?: boolean }
   /** Mechtitan : le jeton rend les cartes exilées avec la Véhicule qui l'a créé (lien `exileLink`), sauf cette Véhicule, engagées. */
   | { type: "returnLinkedExile" }
   /** « return each other card exiled with ~ to the battlefield under its owner's control », seulement si l'exil précédent a eu lieu. */
@@ -746,7 +749,7 @@ type EffectBase =
    * `untilYourNextTurn` : Jace, Architect of Thought, « Until your next turn, whenever … » : capacité déclenchée retardée à durée (603.7),
    * portée par un objet de la zone de commandement qui disparaît au début du prochain tour du lanceur (`expiresTurnOf`).
    */
-  | { type: "emblem"; text: string; who?: "opponents"; untilYourNextTurn?: boolean }
+  | { type: "emblem"; text: string; /** `dealtThisWay` : Chandra, Roaring Flame, « Each player dealt damage this way gets an emblem with "…" ». */ who?: "opponents" | "dealtThisWay"; untilYourNextTurn?: boolean }
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
   /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
   | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; /** Soaring Lightbringer : « tapped and attacking that player » (le joueur de l'événement). */ attackingEvent?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean; /** Skyclave Apparition : « the exiled card's owner creates an X/X … token, where X is the mana value of the exiled card » (607.2a : cartes exilées par la source). */ exiledOwner?: boolean }
@@ -1347,7 +1350,7 @@ type EffectBase =
    * without paying their mana costs » (pendant la résolution, 608.2g, une carte à la fois).
    */
   /** Gideon Jura : « During target opponent's next turn, creatures that player controls attack ~ if able. » */
-  | { type: "forceAttackSelf"; target: number }
+  | { type: "forceAttackSelf"; target: number; /** Gideon, Battle-Forged : « Up to one target creature an opponent controls attacks ~ during its controller's next turn if able » (la cible est la créature). */ creature?: boolean }
   /** The Chain Veil : « For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none … had been activated » (606.3). */
   | { type: "extraLoyaltyEach" }
   | { type: "searchEachExile"; types: string[]; castFree?: boolean }
@@ -1371,6 +1374,10 @@ type EffectBase =
    * You may repeat this process any number of times. » Se joue pendant la résolution, avec une question « répéter ? » à chaque tour.
    */
   | { type: "revealTopLoseLifeRepeat" }
+  /** Nicol Bolas, the Arisen : « Exile all but the bottom card of target player's library. » */
+  | { type: "exileAllButBottom"; target: number }
+  /** Nissa, Sage Animist : « Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. » */
+  | { type: "revealTopSort"; types: string[]; match: "battlefield" | "hand" | "graveyard"; otherwise: "battlefield" | "hand" | "graveyard" | "libraryTop" }
   /**
    * Torment of Hailfire : « Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland
    * permanent of their choice or discards a card. » Chaque adversaire choisit à chaque tour (perdre les PV, sacrifier ou défausser).

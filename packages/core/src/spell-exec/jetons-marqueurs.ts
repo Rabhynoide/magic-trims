@@ -69,7 +69,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         collectorNumber: "0",
       };
       if (effect.untilYourNextTurn) g.cardData[dataId] = { ...g.cardData[dataId]!, name: `Effet de ${sourceName}` };
-      for (const owner of effect.who === "opponents" ? opponentsOf(g, caster.id) : [caster]) {
+      for (const owner of effect.who === "opponents" ? opponentsOf(g, caster.id) : effect.who === "dealtThisWay" ? (state.playersDealt ?? []).map((id) => g.players[id]!).filter((p) => !p.hasConceded) : [caster]) {
         const emblem = newInstance(g, dataId, owner.id, "command");
         owner.zones.command.push(emblem.instanceId);
         emblem.revealedTo = [...g.turnOrder];

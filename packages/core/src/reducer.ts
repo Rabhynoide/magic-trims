@@ -478,10 +478,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     // Gideon Jura (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
     if (g.settings.enforceRules) {
-      const forced = forcedAttackFor(g, actor.id);
-      if (forced) {
+      {
         for (const id of actor.zones.battlefield) {
           const c = g.cards[id]!;
+          const forced = forcedAttackFor(g, actor.id, id);
+          if (!forced) continue;
           if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
           if (!attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
         }
@@ -3617,7 +3618,7 @@ function flushTriggers(g: GameState): boolean {
             return;
           }
         }
-        const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves") && trigger.condition.batched) || trigger.condition.on === "massZone"));
+        const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves" || trigger.condition.on === "toGraveyard") && trigger.condition.batched) || trigger.condition.on === "massZone"));
         if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
         if (trigger.oncePerTurn) {
           const live = g.cards[card.instanceId];
@@ -6766,11 +6767,11 @@ export function grantAbilityText(g: GameState, card: CardInstance, text: string,
  * Une vraie capacité déclenchée, une par objet, qui passe par la pile à la prochaine étape de fin (ou celle de `player`).
  * Celle qui serait déclenchée pendant l'étape de fin elle-même attend la suivante (603.7b) ; elle disparaît avec son contrôleur (800.4a).
  */
-export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId; unlessEnergyMv?: boolean; extraCounters?: boolean }): void {
+export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId; unlessEnergyMv?: boolean; extraCounters?: boolean; /** Lukka : « at the beginning of your next upkeep » (l'entretien du contrôleur). */ atUpkeep?: boolean }): void {
   const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
   const next = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
-  const playerId = action.player === "any" ? (inEnd ? next : g.turn.activePlayerId) : action.player;
-  const text = `At the beginning of the end step, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", phaseOut: "phase out", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects${action.unlessEnergyMv ? " unless you pay an amount of {E} equal to its mana value" : ""}${action.extraCounters ? ", each with an additional +1/+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker" : ""}.`;
+  const playerId = action.atUpkeep ? action.controllerId : action.player === "any" ? (inEnd ? next : g.turn.activePlayerId) : action.player;
+  const text = `At the beginning of the ${action.atUpkeep ? "upkeep" : "end step"}, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", phaseOut: "phase out", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects${action.unlessEnergyMv ? " unless you pay an amount of {E} equal to its mana value" : ""}${action.extraCounters ? ", each with an additional +1/+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker" : ""}.`;
   if (action.cardIds.length === 0) return;
   (g.delayedTriggers ??= []).push({
     text,
@@ -6778,7 +6779,7 @@ export function addDelayedAction(g: GameState, action: { action: "exile" | "sacr
     controllerId: action.controllerId,
     cardId: action.cardIds[0]!,
     cardIds: [...action.cardIds],
-    step: "end",
+    step: action.atUpkeep ? "upkeep" : "end",
     playerId,
     zone: action.action === "returnBattlefield" ? "exile" : "battlefield",
   });
@@ -8619,10 +8620,12 @@ function openResponseWindow(g: GameState, request: PendingAdvance): boolean {
  * attaque a déjà lieu.
  */
 /** Gideon Jura : le planeswalker que les créatures de ce joueur doivent attaquer pendant ce tour, s'il est encore là. */
-function forcedAttackFor(g: GameState, playerId: PlayerId): CardInstance | undefined {
+function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: CardInstanceId): CardInstance | undefined {
   if (!isActivePlayer(g, playerId)) return undefined;
   for (const f of g.forcedAttacks ?? []) {
     if (f.playerId !== playerId || f.turn !== g.turn.number) continue;
+    // Gideon, Battle-Forged : seulement la créature visée (ou, sans créature précisée, toutes les créatures du joueur).
+    if (f.creatureId !== undefined && f.creatureId !== creatureId) continue;
     const pw = g.cards[f.permanentId];
     if (pw && pw.zone === "battlefield" && permanentDefender(g, pw) !== null && pw.controllerId !== playerId) return pw;
   }
@@ -8631,9 +8634,8 @@ function forcedAttackFor(g: GameState, playerId: PlayerId): CardInstance | undef
 
 function attackDutyBreach(g: GameState, actor: PlayerState, declared: CardInstanceId[]): CardInstance | null {
   if (declared.length > 0 && maxOneCreature(g, true)) return null;
-  const forced = forcedAttackFor(g, actor.id);
-  if (forced && declared.length === 0) {
-    const must = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => canAttack(g, c) && !cantAttackPlayer(g, c, forced.controllerId) && attackTaxPerCreature(g, forced.controllerId, true) === 0);
+  if (declared.length === 0) {
+    const must = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => { const forced = forcedAttackFor(g, actor.id, c.instanceId); return !!forced && canAttack(g, c) && !cantAttackPlayer(g, c, forced.controllerId) && attackTaxPerCreature(g, forced.controllerId, true) === 0; });
     if (must) return must;
   }
   const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));

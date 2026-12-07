@@ -14,7 +14,7 @@ import { resolvingStack } from "./lancer-jouer.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal, noteObject } = c;
+  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal, noteObject, player } = c;
   const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
@@ -82,6 +82,34 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         shuffleLibrary(g, g.players[id]!);
         log(g, null, `${g.players[id]!.name} mélange sa bibliothèque.`);
       }
+      break;
+    }
+    case "exileAllButBottom": {
+      const p = player(effect.target);
+      if (!p) break;
+      const ids = p.zones.library.slice(0, Math.max(0, p.zones.library.length - 1));
+      for (const id of ids) {
+        const moved = moveCardTo(g, id, "exile", "top");
+        if (ability) moved.exiledWith = ability.sourceId;
+      }
+      log(g, null, `${p.name} exile ${plural(ids.length, "carte")} de sa bibliothèque : il ne lui en reste qu'une.`);
+      break;
+    }
+    case "revealTopSort": {
+      const id = caster.zones.library[0];
+      const c = id ? g.cards[id] : undefined;
+      if (!c) break;
+      addRevealed(c, g.turnOrder);
+      const name = cardName(g, c);
+      const fits = typeLineMatches(faceTypeLine(g, c, 0), effect.types);
+      const to = fits ? effect.match : effect.otherwise;
+      if (to === "libraryTop") {
+        log(g, null, `${caster.name} révèle ${name} et la laisse sur sa bibliothèque.`);
+        break;
+      }
+      if (to === "battlefield") moveCardTo(g, id!, "battlefield", "top", { controllerId: caster.id });
+      else moveCardTo(g, id!, to, "top");
+      log(g, null, `${caster.name} révèle ${name} et la met ${to === "battlefield" ? "sur le champ de bataille" : to === "hand" ? "dans sa main" : "dans son cimetière"}.`);
       break;
     }
     case "revealLandRestGraveyard": {
@@ -203,7 +231,10 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       state.discardedThisWay = chosen;
       if (chosen.length > 0) state.paid = true;
       if (chosen.length > 0) log(g, null, `${caster.name} défausse ${plural(chosen.length, "carte")}.`);
-      if (effect.thenDraw && chosen.length > 0) drawCards(g, caster, effect.thenDraw);
+      if (effect.thenDraw && chosen.length > 0) {
+        const typed = effect.thenDrawIfType && chosen.some((id) => typeLineMatches(faceTypeLine(g, g.cards[id]!, 0), [effect.thenDrawIfType!.type]));
+        drawCards(g, caster, typed ? effect.thenDrawIfType!.count : effect.thenDraw);
+      }
       break;
     }
     case "handToTop": {

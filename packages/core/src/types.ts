@@ -1120,7 +1120,7 @@ export interface GameState {
    * Gideon Jura : « During target opponent's next turn, creatures that player controls attack Gideon Jura if able » (508.1d) : pendant le
    * prochain tour de `playerId` (`turn`, fixé quand ce tour commence), ses créatures qui le peuvent attaquent `permanentId`.
    */
-  forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number }[];
+  forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number; /** Gideon, Battle-Forged : seulement cette créature. */ creatureId?: CardInstanceId }[];
   combat: CombatState | null;
   planarDeck: CardInstanceId[];
   plane: CardInstanceId[];
