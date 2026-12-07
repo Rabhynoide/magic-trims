@@ -90,6 +90,10 @@ export type TriggerEvent =
   | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId> }
   /** 508.3e « Whenever you attack a player » : une fois par joueur attaqué (pas un planeswalker ni une bataille) ; `playerId` = le joueur attaqué. */
   | { type: "playerAttacked"; playerId: PlayerId; attackerId: PlayerId }
+  /** Un remplacement de mise au cimetière de ce permanent a exilé une carte (Valentin). */
+  | { type: "replacedExile"; sourceId: CardInstanceId; cardId: CardInstanceId }
+  /** Un joueur perd la partie (104.3). */
+  | { type: "playerLost"; playerId: PlayerId }
   /** Salles (709.5h-i) : une porte déverrouillée ; `full` : la Salle a maintenant ses deux portes déverrouillées. */
   | { type: "doorUnlocked"; playerId: PlayerId; cardId: CardInstanceId; door: 0 | 1; full: boolean }
   /** Les bloqueurs de `defender` sont déclarés et des créatures de `playerId` qui l'attaquent ne sont pas bloquées. */
@@ -230,7 +234,7 @@ type TriggerConditionBase =
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
   /** `cardType` : « you discard a land card », « a noncreature, nonland card » (la carte défaussée a ces types, mots séparés par « , ») ; `notSelf` : « cycle or discard another card » (pas la source). */
-  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; cardType?: string; notSelf?: boolean; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
+  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; cardType?: string; notSelf?: boolean; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Dennick : « one or more … cards are put into graveyards » (une fois par action). */ batched?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
   /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
   | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }
   /** « When ~ becomes monstrous » (701.37b). */
@@ -261,7 +265,7 @@ type TriggerConditionBase =
   /** Lurking Chupacabra : « Whenever a creature you control explores ». */
   | { on: "explored"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
-  | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
+  | { on: "step"; step: "upkeep" | "draw" | "main1" | "main2" | "beginCombat" | "endCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
   | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" | "conspire" } & CastFilter)
   /**
@@ -282,13 +286,17 @@ type TriggerConditionBase =
    */
   /** `commander` : « Whenever you attack with your commander » (W'Kabi) : un de vos commandants fait partie des attaquants. */
   /** Prodigy's Prototype : `vehicles` — « Whenever one or more Vehicles you control attack » (au moins un Véhicule parmi les attaquants). */
-  | { on: "attack"; whose: Whose; defender?: "you"; /** Frontier Warmonger : « one or more creatures attack one of your opponents or a planeswalker they control » : une capacité par adversaire attaqué, avec ses attaquants (`batch`). */ perOpponentDefender?: boolean; min?: number; commander?: boolean; vehicles?: boolean; /** Akki Battle Squad : « one or more modified creatures you control attack » (au moins un attaquant modifié). */ modified?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean }
+  | { on: "attack"; whose: Whose; defender?: "you"; /** Frontier Warmonger : « one or more creatures attack one of your opponents or a planeswalker they control » : une capacité par adversaire attaqué, avec ses attaquants (`batch`). */ perOpponentDefender?: boolean; min?: number; commander?: boolean; vehicles?: boolean; /** Akki Battle Squad : « one or more modified creatures you control attack » (au moins un attaquant modifié). */ modified?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean; /** Mila, Crafty Companion : « an opponent attacks one or more planeswalkers you control ». */ yourPlaneswalkers?: boolean }
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */
   | { on: "sacrificed"; whose: Whose; subtype?: string; nontoken: boolean; /** Astrid Peth : « a Clue or Food » (l'un ou l'autre). */ orSubtype?: string }
   /** Bronze Bombshell : « When a player other than ~'s owner controls it ». */
   | { on: "controlledByNonOwner" }
+  /** Valentin : « When you do » après « exile it instead » (le remplacement de ce permanent vient d'exiler une carte). */
+  | { on: "replacedExile" }
+  /** Withengar Unbound : « Whenever a player loses the game » (104.3a : concéder, c'est perdre). */
+  | { on: "playerLost"; whose: Whose }
   /** Khârn : « When you lose control of ~ » (contrôlée par le joueur qui l'a perdu). */
   | { on: "lostControl" }
   /** « When ~ exploits a creature ». */
@@ -688,7 +696,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Ancient Cellarspawn : le sort de l'événement a coûté moins de mana que sa valeur de mana. */ castUnderpaid?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
+  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Ancient Cellarspawn : le sort de l'événement a coûté moins de mana que sa valeur de mana. */ castUnderpaid?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string }; /** Kytheon : « if ~ and at least two other creatures attacked this combat » (créatures déclarées attaquantes, 508.1). */ selfAttackedWith?: number };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -902,6 +910,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const type = /^an? (\w+)$/.exec(head)?.[1];
     return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}) };
   }
+  // Dennick, Pious Apparition : « one or more creature cards are put into graveyards from anywhere » (avec « triggers only once each turn » : une fois par tour suffit).
+  if ((m = /^one or more (land|creature|artifact|enchantment|instant|sorcery|planeswalker) cards are put into graveyards from anywhere$/i.exec(t))) return { on: "toGraveyard", whose: "any", cardType: m[1]!.toLowerCase(), batched: true };
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
     return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
   }
@@ -974,6 +984,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
   if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
+  // Garruk Relentless : « When Garruk has two or fewer loyalty counters on him » (déclencheur d'état, 603.8).
+  if ((m = /^~ has (\w+ or (?:fewer|more)) ([^ ]+) counters on (?:him|her|it)$/i.exec(t))) {
+    const cond = parseStaticCondition(`it has ${m[1]!} ${m[2]!} counters on it`);
+    if (cond && cond.kind === "selfCounters") return { on: "stateHolds", condition: cond };
+  }
   // Merchant Ship, Drop of Honey : « you control no Islands », « there are no creatures on the battlefield » (déclencheur d'état, 603.8).
   if (/^(?:you control no |there are no )/i.test(t)) {
     const cond = parseStaticCondition(t);
@@ -1000,6 +1015,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
   if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
   if (/^you attack with your commander$/i.test(t)) return { on: "attack", whose: "you", commander: true };
+  if (/^an opponent attacks one or more planeswalkers you control$/i.test(t)) return { on: "attack", whose: "opponent", yourPlaneswalkers: true };
   if ((m = /^(an opponent|a player) attacks you(?: and\/or planeswalkers you control)? with (two|three|four|five) or more creatures$/i.exec(t))) {
     return { on: "attack", whose: whose(m[1]!)!, defender: "you", min: NUMBER_WORDS[m[2]!.toLowerCase()]! };
   }
@@ -1008,6 +1024,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if (/^a player other than ~'s owner controls it$/i.test(t)) return { on: "controlledByNonOwner" };
   if (/^you lose control of ~$/i.test(t)) return { on: "lostControl" };
+  if (/^~ exiles a card this way$/i.test(t)) return { on: "replacedExile" };
+  if ((m = /^(a player|an opponent) loses the game$/i.exec(t))) return { on: "playerLost", whose: whose(m[1]!)! };
   if ((m = /^you sacrifice an? (nontoken )?(\w+)(?: or (?:an? )?([A-Z]\w+))?$/i.exec(t))) {
     const what = m[2]!.toLowerCase();
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }), ...(m[3] ? { orSubtype: m[3] } : {}) };
@@ -1116,11 +1134,15 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const to: Zone[] = what.startsWith("leaves") ? [] : [...(what.includes("dies") ? (["graveyard"] as Zone[]) : []), ...(what.includes("exile") ? (["exile"] as Zone[]) : [])];
     return { on: "leaves", enchanted: true, ...(to.length > 0 ? { to } : {}) };
   }
+  // Sphinx of the Second Sun : « At the beginning of each of your postcombat main phases » (chaque phase principale après un combat).
+  if ((m = /^the beginning of (?:each of )?(your|each player's|each opponent's) postcombat main phases?$/i.exec(t))) return { on: "step", step: "main2", whose: whose(m[1]!)! };
   if ((m = /^the beginning of (your|each|each player's|each opponent's) (?:first|precombat) main phase$/i.exec(t))) {
     return { on: "step", step: "main1", whose: whose(m[1]!)! };
   }
   if (/^the beginning of combat on your turn$/i.test(t)) return { on: "step", step: "beginCombat", whose: "you" };
   if (/^the beginning of each combat$/i.test(t)) return { on: "step", step: "beginCombat", whose: "any" };
+  // Kytheon, Hero of Akros : « At end of combat, … » (l'étape de fin de combat de chaque tour, 511).
+  if (/^end of combat$/i.test(t)) return { on: "step", step: "endCombat", whose: "any" };
   if (/^the beginning of enchanted player's first upkeep each turn$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true, first: true };
   if (/^the beginning of enchanted player's upkeep$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true };
   // Unstable Mutation, Cursed Land : « the upkeep of enchanted creature's controller ».
@@ -1537,7 +1559,11 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
     .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|them)[^.]*\.?$/i, "")
     // Cartographer's Hawk : « If you do, you may search your library for a Plains card, … » (chercher peut ne rien trouver, 701.23b, comme Demolition Field).
-    .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, ""))) return null;
+    .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, "")
+    // Search for Azcanta : « Then if you have seven or more cards in your graveyard, you may transform ~ » (choix à la résolution, `transformSelf.optional`).
+    .replace(/\byou may transform (?:~|it)\.?$/i, "")
+    // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
+    .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 
@@ -2022,6 +2048,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true, castBoth: true };
         body = castBoth[1]!;
       }
+      const attackedWith = /^if ~ and at least (\w+) other creatures attacked this combat, (.+)$/i.exec(body);
+      if (attackedWith && NUMBER_WORDS_AND_DIGITS(attackedWith[1]!) !== undefined) {
+        ifState = { ...ifState, selfAttackedWith: NUMBER_WORDS_AND_DIGITS(attackedWith[1]!)! };
+        body = attackedWith[2]!;
+      }
       // Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn, … ».
       const heroTurn = /^if you attacked with an? ([A-Z][a-z]+) this turn or an? ([A-Z][a-z]+) entered the battlefield under your control this turn, (.+)$/.exec(body);
       if (heroTurn) {
@@ -2177,7 +2208,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(oncePerTurn ? { oncePerTurn } : {}),
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
-        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield") ? { fromGraveyard: true } : {}),
+        // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
+        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && !e.underYou) ? { fromGraveyard: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),
@@ -2189,6 +2221,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifCastAlt ? { ifCastAlt } : {}),
       });
       continue;
+    }
+    // Valentin, Dean of the Vein : « If a nontoken creature an opponent controls would die, exile it instead. When you do, you may pay {2}. If you do, … » :
+    // le remplacement (614.1a) et la capacité réflexe (603.12) qui se déclenche chaque fois qu'il exile ainsi une carte.
+    const replaceReflexive = /^(if .+? would die, exile it instead)\. When you do, (.+)$/i.exec(tilde);
+    if (replaceReflexive) {
+      const st = parseStaticLine(replaceReflexive[1]!);
+      const sub = parsePermanentAbilities(`Whenever ~ exiles a card this way, ${replaceReflexive[2]!}`, cardName, typeLine);
+      if (st?.kind === "graveyardReplace" && sub.triggers.length === 1 && sub.unknown.length === 0 && sub.statics.length === 0 && sub.triggers[0]!.effects.unknown.length === 0) {
+        result.statics.push(st);
+        result.triggers.push({ ...sub.triggers[0]!, text: line });
+        continue;
+      }
     }
     // Un « : » entre guillemets (Imprisoned in the Moon : « … land with "{T}: Add {C}" … ») n'est pas le coût d'une capacité activée.
     const quote = tilde.indexOf('"');
@@ -2534,10 +2578,15 @@ export function conditionMatches(
         const ids = Object.keys(event.attackers);
         if (ids.length !== 1 || g.cards[ids[0]!]?.controllerId !== source.controllerId) return false;
       }
+      if (c.yourPlaneswalkers && !Object.keys(event.attackers).some((id) => { const pw = g.combat?.attackTargets?.[id]; return !!pw && g.cards[pw]?.controllerId === source.controllerId && /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[pw]!)); })) return false;
       if (c.perOpponentDefender && !Object.values(event.attackers).some((d) => whoseMatches(g, "opponent", source.controllerId, d))) return false;
       const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
+    case "replacedExile":
+      return c.on === "replacedExile" && event.sourceId === source.instanceId;
+    case "playerLost":
+      return c.on === "playerLost" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "doorUnlocked":
       return c.on === "fullyUnlocked" && event.full && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "playerAttacked":
@@ -2819,6 +2868,10 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     if (!src || !staticConditionHolds(g, ifState.condition, src)) return false;
   }
   if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
+  if (ifState.selfAttackedWith !== undefined) {
+    const declared = g.combat?.declared ?? [];
+    if (!declared.includes(sourceId) || declared.filter((id) => id !== sourceId).length < ifState.selfAttackedWith) return false;
+  }
   if (ifState.castUnderpaid) {
     const record = eventCardId ? g.players[controllerId]?.castHistory?.spells.find((r) => r.cardId === eventCardId) : undefined;
     if (!record || (record.manaSpent ?? record.manaValue) >= record.manaValue) return false;
@@ -2925,4 +2978,8 @@ function sacrificedHasType(g: GameState, event: Extract<TriggerEvent, { type: "s
 installTriggerTextCheck((text) => {
   const read = parsePermanentAbilities(text, "~", "Emblem");
   return read.triggers.length === 1 && read.activated.length === 0 && read.statics.length === 0 && read.unknown.length === 0 && read.triggers[0]!.effects.unknown.length === 0;
+}, (text) => {
+  // Seuls les effets statiques que l'emblème applique depuis la zone de commandement (`flashAllowed`, `extraEnterCounters`).
+  const read = parsePermanentAbilities(text, "~", "Emblem");
+  return read.triggers.length === 0 && read.activated.length === 0 && read.unknown.length === 0 && read.statics.length === 1 && ["flashFor", "othersEnterWithCounters"].includes(read.statics[0]!.kind);
 });

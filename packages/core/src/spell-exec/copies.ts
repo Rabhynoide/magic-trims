@@ -8,7 +8,7 @@ import { askReplacementChoice } from "../replacement.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card, player, noteObject } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card, player, noteObject, allMatching } = c;
   switch (effect.type) {
     case "copyEventCard": {
       // Ashling : un jeton copie de l'Élémental sacrifié, avec la célérité, sacrifié à la fin du tour sauf paiement.
@@ -68,6 +68,23 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         emitEnters(g, instance);
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}${effect.attacking && g.combat ? ", engagé et attaquant" : ""}.`);
       }
+      break;
+    }
+    case "copyEach": {
+      // Rhys the Redeemed : les permanents comptés à la résolution (608.2h), un jeton copie pour chacun, créés en même temps.
+      const list = allMatching(effect.filter).filter((x) => x.zone === "battlefield" && !x.faceDown);
+      for (const c of list) {
+        for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+          const instance = newInstance(g, c.cardId, caster.id, "battlefield");
+          instance.faceIndex = c.faceIndex;
+          instance.isToken = true;
+          instance.summoningSick = true;
+          caster.zones.battlefield.push(instance.instanceId);
+          noteObject(instance.instanceId);
+          emitEnters(g, instance);
+        }
+      }
+      log(g, null, `${caster.name} crée ${list.length === 0 ? "aucun jeton" : `un jeton copie de ${list.map((x) => cardName(g, x)).join(", ")}`}.`);
       break;
     }
     case "copySelf": {
@@ -343,6 +360,30 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [t.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.landSubtype] } });
         log(g, null, `${cardName(g, t)} devient un(e) ${effect.landSubtype} en plus de ses autres types.`);
       }
+      break;
+    }
+    case "becomeCopyExiledWith": {
+      const holder = c.ability ? g.cards[c.ability.sourceId] : c.self;
+      if (!holder || holder.zone !== "battlefield") break;
+      const x = c.x;
+      const options = Object.values(g.cards).filter((o) => {
+        if (o.zone !== "exile" || o.exiledWith !== holder.instanceId || o.faceDown) return false;
+        const d = g.cardData[o.cardId];
+        const typeLine = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+        return effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)) && (!effect.mvX || (d?.manaValue ?? 0) === x);
+      });
+      if (options.length === 0) {
+        log(g, null, `${cardName(g, holder)} : aucune carte exilée ne convient (valeur de mana ${x}).`);
+        break;
+      }
+      const pickId = options.length === 1 ? options[0]!.instanceId : askReplacementChoice(c.caster.id, `${cardName(g, holder)} : de quelle carte exilée devenir une copie ?`, options.map((o) => ({ id: o.instanceId, label: cardName(g, o) })), options[0]!.instanceId);
+      const pick = g.cards[pickId]!;
+      const before = cardName(g, holder);
+      const copyId = copyDataWith(g, pick.cardId, 0, {});
+      holder.copyBaseId ??= holder.cardId;
+      holder.cardId = copyId;
+      holder.faceIndex = 0;
+      log(g, null, `${before} devient une copie de ${cardName(g, pick)}.`);
       break;
     }
     case "becomeCopy": {

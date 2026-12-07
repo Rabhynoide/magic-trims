@@ -6,6 +6,9 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+### Nouveautés
+- **Deck From Cute to Brute (Esika, God of the Tree) entièrement automatique (37 / 37 cartes)** : cartes transformables (exiler puis revenir transformé, Treasure Map, Azor's Gateway, Garruk Relentless, Kytheon, Ludevic → Olag, Search for Azcanta, Thaumatic Compass, Journey to Eternity), Valki / Tibalt et son emblème, The Prismatic Bridge, The World Tree, Kinnan, Plargg / Augusta, Valentin (exil puis paiement réflexe), Dennick, Sphinx of the Second Sun (phase de début supplémentaire), Diluvian Primordial, Rhys, Jolrael, Valakut Awakening et les capacités des planeswalkers transformés (Nissa, Gideon, Liliana, Lukka, Arlinn, Chandra, Jace, Nicol Bolas). Cartes Commander gérées : 18 079 → 18 162 (+83). (PR 400)
+
 ### Correctifs
 - **TARDIS** : le prochain sort a vraiment la cascade (The First Doctor et les autres « whenever you cast a spell with cascade » le voient). (PR 398)
 - **Arcane Denial** : les pioches se font à l'entretien du tour suivant même si c'est un tour supplémentaire. (PR 397)

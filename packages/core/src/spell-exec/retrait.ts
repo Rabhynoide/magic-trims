@@ -252,9 +252,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const ids = fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
       if (ids.length === 0) break;
       // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
-      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}) });
+      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}) });
       const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", phaseOut: "mis hors phase" }[effect.action];
-      log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début de la prochaine étape de fin.`);
+      log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début ${effect.atUpkeep ? "de ton prochain entretien" : "de la prochaine étape de fin"}.`);
       break;
     }
     case "delayReturnSelfAttached": {
@@ -461,7 +461,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "exileGraveyards":
       for (const id of g.turnOrder) {
         const p = g.players[id]!;
-        for (const cid of [...p.zones.graveyard]) moveCardTo(g, cid, "exile", "top");
+        for (const cid of [...p.zones.graveyard]) {
+          const moved = moveCardTo(g, cid, "exile", "top");
+          if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+        }
       }
       log(g, null, "Tous les cimetières sont exilés.");
       break;
@@ -707,8 +710,16 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const owner = self.ownerId;
       moveCardTo(g, self.instanceId, "exile", "top");
       const back = g.cards[self.instanceId];
-      if (back?.zone === "exile") moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId: owner });
-      log(g, null, `${name} est exilé(e) puis revient sur le champ de bataille.`);
+      // 712.14a : une carte qui n'est pas une carte double à transformer reste en exil.
+      const faces = back ? g.cardData[back.cardId]?.faces : undefined;
+      const canTransform = !!faces && faces.length === 2 && faces[1]!.manaCost === "";
+      if (effect.transformed) state.optionalDone = false;
+      if (back?.zone === "exile" && (!effect.transformed || canTransform)) {
+        if (effect.transformed) back.faceIndex = 1;
+        const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId: owner });
+        if (effect.transformed && returned.zone === "battlefield") state.optionalDone = true;
+      }
+      log(g, null, `${name} est exilé(e) puis revient sur le champ de bataille${effect.transformed ? " transformé(e)" : ""}.`);
       break;
     }
     case "exileUntilTotalMv": {
@@ -764,7 +775,13 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (!self || self.zone !== "graveyard") break;
       const name = cardName(g, self);
       const faceDown = effect.faceChoice && !!ability?.faceDown;
-      const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: self.ownerId, faceDown, ...(effect.tapped ? { tapped: true } : {}) });
+      if (effect.transformed) {
+        // 712.14a : seulement une carte double à transformer (sinon elle reste dans le cimetière).
+        const faces = g.cardData[self.cardId]?.faces;
+        if (!faces || faces.length !== 2 || faces[1]!.manaCost !== "") break;
+        self.faceIndex = 1;
+      }
+      const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: effect.underYou ? caster.id : self.ownerId, faceDown, ...(effect.tapped ? { tapped: true } : {}) });
       // Jocasta : arrive attaquante sans avoir été déclarée (pas de déclencheur « attacks »), contre le même joueur que les autres attaquants.
       if (effect.counters && back.zone === "battlefield") addCounters(g, back, effect.counters.kind, effect.counters.n);
       if (effect.attacking && back.zone === "battlefield" && g.combat) {

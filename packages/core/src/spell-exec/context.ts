@@ -3,12 +3,14 @@ import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
-import { type DamageSource, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
+import { type DamageSource, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
   dealt: number;
+  /** Chandra, Roaring Flame : les joueurs qui ont reçu des blessures pendant cette résolution (« each player dealt damage this way »). */
+  playersDealt?: PlayerId[];
   /** Spectacular Showdown, Agitator Ant : les permanents qui ont reçu des marqueurs pendant cette résolution (« that had counters put on it this way »), par genre. */
   counteredThisWay?: { id: CardInstanceId; kind: string; by?: PlayerId }[];
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
@@ -55,6 +57,8 @@ export interface EffectState {
   tappedThisWay?: number;
   /** Un coût facultatif (« you may pay … {E} », « you may tap X … ») a été payé : « If you do, … » (`ifPaid`). */
   optionalDone?: boolean;
+  /** Treasure Map : « Then if there are three or more landmark counters on it, remove those counters, … » (condition vérifiée une fois). */
+  selfCountersHeld?: boolean;
   /** L'indice de l'effet en cours de résolution. */
   current: number;
   /** Les cartes déplacées par chaque effet de la résolution (« … this way »), par indice d'effet. */
@@ -114,7 +118,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         const data = g.cardData[c.cardId];
         const cost = data?.faces?.[c.faceIndex]?.manaCost || data?.manaCost || "";
         return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").includes(color)).length;
-      }, 0);
+      }, devotionBonus(g, caster.id));
   const devotion = () => devotionTo("B");
   // `who` : le joueur touché, pour les quantités propres à chaque joueur (« for each creature they control »).
   const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster) =>

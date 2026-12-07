@@ -274,6 +274,8 @@ export interface CardInstance {
   lastDamagedTurn?: number;
   /** Joueurs blessés par ce permanent pendant le tour `turn` (`combat` : blessures de combat) : Otherworldly Escort, Steel Hellkite. */
   damagedPlayers?: { turn: number; players: PlayerId[]; combat: PlayerId[] };
+  /** Blessures infligées par cet objet pendant le tour `turn` (`moves` : le même objet, 400.7) : Chandra, Fire of Kaladesh (« if Chandra has dealt 3 or more damage this turn »). */
+  damageDealtTurn?: { turn: number; moves: number; amount: number };
   /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
   graveyardTurn?: number;
   /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */
@@ -478,6 +480,8 @@ export interface CardInstance {
   voyage?: number;
   /** Exilée « jusqu'à ce que la source quitte le champ de bataille » (Mysterious Limousine) : l'identifiant de la source. */
   exiledUntilLeaves?: CardInstanceId;
+  /** Valki : la carte venait de la main ; elle y retourne (610.3 : sa zone précédente). */
+  exiledUntilLeavesFrom?: "hand";
   /** Hors phase avec le permanent auquel elle est attachée (règle 702.26g) : revient avec lui, pas seule. */
   phasedOutIndirectly?: boolean;
   /**
@@ -1116,7 +1120,7 @@ export interface GameState {
    * Gideon Jura : « During target opponent's next turn, creatures that player controls attack Gideon Jura if able » (508.1d) : pendant le
    * prochain tour de `playerId` (`turn`, fixé quand ce tour commence), ses créatures qui le peuvent attaquent `permanentId`.
    */
-  forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number }[];
+  forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number; /** Gideon, Battle-Forged : seulement cette créature. */ creatureId?: CardInstanceId }[];
   combat: CombatState | null;
   planarDeck: CardInstanceId[];
   plane: CardInstanceId[];
@@ -1132,7 +1136,9 @@ export interface GameState {
     extraUpkeeps?: number;
     upkeeps?: number;
     /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */
-    extraPhases?: ("combat" | "main")[];
+    extraPhases?: ("combat" | "main" | "beginning")[];
+    /** Sphinx of the Second Sun : une phase de début supplémentaire est en cours (ce n'est pas le début d'un tour). */
+    extraBeginning?: boolean;
     /** Étape normale à reprendre quand les phases supplémentaires sont finies. */
     resumeStep?: TurnStep;
     /** Joueur dont c'est le tour « normal » (un tour supplémentaire ne change pas l'ordre du tour, 500.7). */

@@ -73,6 +73,19 @@ function slots(e: Effect): Slot[] {
     if (e.ptX && e.ptFrom === undefined) out.push({ value: "X", set: (a) => ((e.ptFrom = a), true) });
     return out;
   }
+  // Jolrael, Mwonvuli Recluse : « creatures you control have base power and toughness X/X until end of turn, where X is … ».
+  if (e.type === "setBasePT") {
+    if (e.power === "X" || e.toughness === "X")
+      out.push({
+        value: "X",
+        set: (a) => {
+          if (e.power === "X") e.power = a;
+          if (e.toughness === "X") e.toughness = a;
+          return true;
+        },
+      });
+    return out;
+  }
   if (e.type === "pumpTarget" || e.type === "pumpSelf") {
     if (e.x) out.push({ value: e.x.amount as number | string, set: (a) => ((e.x!.amount = a), true) });
     return out;

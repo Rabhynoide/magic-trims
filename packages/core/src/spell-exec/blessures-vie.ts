@@ -1,3 +1,4 @@
+import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers } from "../modes.js";
@@ -242,7 +243,11 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         // 614.1a : posé avant les actions d'état qui suivent la résolution, seulement si des blessures ont été infligées.
         if (effect.exileIfDies && dealt > 0 && c.zone === "battlefield") c.exileIfDiesTurn = g.turn.number;
       }
-      for (const p of players) state.dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
+      for (const p of players) {
+        const dealt = dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
+        state.dealt += dealt;
+        if (dealt > 0) (state.playersDealt ??= []).push(p.id);
+      }
       break;
     }
     case "damageEach": {
@@ -385,6 +390,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "transformSelf": {
       const src = ability ? g.cards[ability.sourceId] : self;
+      if (src && effect.optional && src.zone === "battlefield" && askReplacementChoice(caster.id, `${cardName(g, src)} : la transformer ?`, [{ id: "yes", label: "Transformer" }, { id: "no", label: "Ne pas transformer" }], "yes") !== "yes") break;
       if (src) transformPermanent(g, src);
       break;
     }
@@ -539,6 +545,15 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       let dealtTotal = creatureDamage(g, a, bt, toVictim);
       if (b && excess > 0 && !g.players[b.controllerId]?.hasConceded) dealtTotal += creatureDamage(g, a, { kind: "player", id: b.controllerId }, excess);
       lifelinkGain(g, a, dealtTotal);
+      break;
+    }
+    case "biteSelf": {
+      const a = legal[effect.a] ? card(effect.a) : undefined;
+      const victim = ability ? g.cards[ability.sourceId] : self;
+      if (!a || a.zone !== "battlefield" || !isCreature(g, a) || !victim || victim.zone !== "battlefield") break;
+      const power = Math.max(0, creatureStats(g, a).power);
+      log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (${power}) à ${cardName(g, victim)}.`);
+      lifelinkGain(g, a, creatureDamage(g, a, { kind: "card", id: victim.instanceId }, power));
       break;
     }
     case "eachDealsDamage": {

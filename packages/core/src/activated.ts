@@ -40,7 +40,9 @@ export interface ActivationCost {
   /** « Exile this card from your hand » (Elvish Spirit Guide) : la capacité s'active depuis la main. */
   fromHand?: boolean;
   /** Des cartes de son cimetière à exiler (Kethis : « Exile two legendary cards from your graveyard »), choisies à l'activation. */
-  exileFromGraveyard?: { count: number; filter: GraveyardFilter };
+  exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean };
+  /** Ludevic : « X can't be 0. » */
+  xMin?: number;
   /** Un autre permanent à sacrifier (« Sacrifice a creature »), choisi à l'activation. */
   sacrifice?: PermanentFilter;
   /** Combien de permanents du filtre `sacrifice` (« Sacrifice two artifacts », Metalwork Colossus) ; 1 si absent. */
@@ -197,6 +199,9 @@ export function parseActivationCost(text: string): ActivationCost | null {
       cost.fromHand = true;
     }
     // « Exile two legendary cards from your graveyard » (Kethis), « Exile another creature card from your graveyard » (Gallia), « Exile an instant or sorcery card … » (Postmortem Professor), « Exile seven other cards … » (Bone Dragon) : la source n'est jamais choisie.
+    else if ((m = /^exile X (creature|artifact|instant|sorcery|land|enchantment) cards from your graveyard$/i.exec(part))) {
+      cost.exileFromGraveyard = { count: 0, filter: { types: [m[1]!.toLowerCase()], whose: "you" }, countX: true };
+    }
     else if ((m = /^exile (?:(a|an|one|two|three|four|five|six|seven|eight|\d+) (?:other )?|another )(legendary )?((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?: or (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))* )?cards? from your graveyard$/i.exec(part))) {
       const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
       const count = m[1] ? (words[m[1].toLowerCase()] ?? parseInt(m[1], 10)) : 1;
@@ -260,11 +265,13 @@ export function parseActivationCost(text: string): ActivationCost | null {
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
       if (/^another$/i.test(m[1]!)) cost.sacrificeOther = true;
-    } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten) (.+)$/i.exec(part))) {
+    } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten) (other )?(.+)$/i.exec(part))) {
       // Metalwork Colossus : « Sacrifice two artifacts » ; Eldrazi Ravager : « Sacrifice two Eldrazi » (pluriel invariable) ; Falkenrath Forebear : « Sacrifice two Blood tokens ».
-      const filter = parsePermanentFilterText(m[2]!.replace(/s$/, "")) ?? parsePermanentFilterText(m[2]!);
+      // Voldaren Pariah : « Sacrifice three other creatures » (la source n'en fait pas partie).
+      const filter = parsePermanentFilterText(m[3]!.replace(/s$/, "")) ?? parsePermanentFilterText(m[3]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
+      if (m[2]) cost.sacrificeOther = true;
       cost.sacrificeCount = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1]!.toLowerCase()]!;
     } else return null;
   }
@@ -486,6 +493,10 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     sorcery = true;
     oncePerTurn = true;
     body = body.replace(/\s*Activate only as a sorcery and only once each turn\.?$/i, "");
+  }
+  if (/\s*X can't be 0\.(?=\s*Activate only as a sorcery\.?$)/i.test(body)) {
+    cost.xMin = 1;
+    body = body.replace(/\s*X can't be 0\./i, "");
   }
   if (/\s*Activate only as a sorcery\.?$/i.test(body)) {
     sorcery = true;

@@ -14,6 +14,8 @@ export interface CombatState {
   attackersDeclared: boolean;
   /** Attaquant → joueur attaqué. */
   attackers: Record<CardInstanceId, PlayerId>;
+  /** Créatures déclarées attaquantes pendant ce combat (508.1), même retirées ensuite (Kytheon : « attacked this combat »). */
+  declared?: CardInstanceId[];
   /** Attaquant → planeswalker ou bataille attaqué (le joueur dans `attackers` est alors son contrôleur ou son protecteur). */
   attackTargets?: Record<CardInstanceId, CardInstanceId>;
   /**

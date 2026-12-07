@@ -56,7 +56,7 @@ export function typeLineMatches(typeLine: string, types: string[]): boolean {
         w === "permanent"
           ? !/\b(?:instant|sorcery)\b/.test(line)
           : w.startsWith("non")
-            ? !new RegExp(`\\b${w.slice(3)}\\b`).test(line)
+            ? !new RegExp(`\\b${w.replace(/^non-?/, "")}\\b`).test(line)
             : new RegExp(`\\b${w}\\b`).test(line),
       ),
     )
@@ -70,7 +70,8 @@ export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * (« You may reveal an artifact card from among them and put it into your hand »), puis « Put the rest … ».
  */
 export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number; randomOrder?: boolean } | null {
-  const WORD = "(?:legendary |nonland |basic |noncreature )?[a-z-]+";
+  // Kinnan, Bonder Prodigy : « a non-Human creature card » (sous-type exclu).
+  const WORD = "(?:legendary |nonland |basic |noncreature |non-[a-z]+ )?[a-z-]+";
   const LIST = `(${WORD}(?:(?:,| or|, or) ${WORD})*)`;
   // Sylvan Messenger : « Put all Elf cards revealed this way into your hand and the rest on the bottom of your library in any order. »
   // Animist's Awakening : « Put all land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order. »
@@ -397,9 +398,10 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   // Forge of Heroes : « commander that entered this turn ».
   if (/^commander that entered (?:the battlefield )?this turn$/i.test(t)) return { types: [], notTypes: [], commander: true, enteredThisTurn: true };
   // Oran-Rief, the Vastwood : « green creature that entered this turn ».
-  const entered = /^(.+?) that entered (?:the battlefield )?this turn$/i.exec(t);
+  // Shaile, Dean of Radiance : « creature that entered the battlefield under your control this turn » (contrôlée par toi maintenant).
+  const entered = /^(.+?) that entered (?:the battlefield )?(under your control )?this turn$/i.exec(t);
   if (entered) {
-    const inner = parsePermanentFilter(entered[1]!);
+    const inner = parsePermanentFilter(entered[2] ? `${entered[1]!} you control` : entered[1]!);
     return inner && !inner.enteredThisTurn ? { ...inner, enteredThisTurn: true } : null;
   }
   // Fatal Blow : « creature (an opponent controls) that was dealt damage this turn ».

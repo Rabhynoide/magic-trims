@@ -7,9 +7,12 @@ import { KEYWORD_HELP } from "./effects-support.js";
 import { type Amount, type Effect, type ExchangeRelation, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 /** Lecture d'une capacité déclenchée entière (installée par `triggers.ts`, pour éviter un import circulaire). */
 let triggerTextReadable: ((text: string) => boolean) | undefined;
-export function installTriggerTextCheck(check: (text: string) => boolean): void {
+export function installTriggerTextCheck(check: (text: string) => boolean, statics?: (text: string) => boolean): void {
   triggerTextReadable = check;
+  staticTextReadable = statics;
 }
+/** Lecture d'effets statiques seuls (Arlinn : « Until your next turn, you may cast creature spells as though they had flash, and … »). */
+let staticTextReadable: ((text: string) => boolean) | undefined;
 import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
 
 /**
@@ -322,6 +325,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "discardChoose", count: amount(m[1]!) as number, unlessType: m[2]!.toLowerCase() }];
   }
   if ((m = new RegExp(`^discard ${NUM} cards?$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number }];
+  // Azor's Gateway : « Draw a card, then exile a card from your hand. » (la carte est exilée « avec » la source, 607.2a).
+  if (/^exile a card from your hand$/i.test(s)) return [{ type: "discardChoose", count: 1, exileLinked: true }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
   // Mardu Blazebringer : « When ~ attacks or blocks, sacrifice it at end of combat. »
   if (/^sacrifice ~ at end of combat$/i.test(s)) return [{ type: "sacrificeSelfAtEndOfCombat" }];
@@ -340,6 +345,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "exileTop", who: "you", count: amount(m[1]!) }];
   }
   if (/^exile the top card of your library$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1 }];
+  // Tibalt, Cosmic Impostor : « Exile the top card of each player's library. »
+  if (/^exile the top card of each player's library$/i.test(s)) return [{ type: "exileTop", who: "all", count: 1 }];
   // Daredevil : « If that card is a Hero card, ~ gets +2/+1 until end of turn » (la carte exilée par l'effet précédent).
   if ((m = /^if that card is an? ([a-z]+) card, ~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [], ifExiledSubtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() }];
@@ -374,7 +381,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
   if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
-  if (/^transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf" }];
+  if (/^transform (?:~|it|him|her)$/i.test(s)) return [{ type: "transformSelf" }];
+  if (/^you may transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf", optional: true }];
   if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];
   // Satya : « sacrifice those objects unless you pay an amount of {E} equal to its mana value » (texte de la capacité retardée).
   if (/^sacrifice those objects unless you pay an amount of \{E\} equal to (?:its|their) mana value$/i.test(s)) {
@@ -541,11 +549,20 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^you gain 1 life for each card in your hand$/i.test(s)) return [{ type: "life", who: "you", amount: "hand" }];
   if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.` }];
+  if ((m = /^each player dealt damage this way gets an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, who: "dealtThisWay" }];
   if ((m = /^each opponent gets an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, who: "opponents" }];
   // Jace, Architect of Thought : « Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn. »
   if ((m = /^until your next turn, (whenever .+)$/i.exec(s))) {
     const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`;
     if (triggerTextReadable?.(text)) return [{ type: "emblem", text, untilYourNextTurn: true }];
+  }
+  // Arlinn, the Pack's Hope : « Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with
+  // an additional +1/+1 counter on it. » : des effets statiques jusqu'au prochain tour, portés par un emblème temporaire (611.2a).
+  if ((m = /^until your next turn, (.+)$/i.exec(s))) {
+    const parts = m[1]!.split(/,? and (?=each |you |creatures |other )/i).map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
+    // Une capacité par ligne (comme le texte d'une carte).
+    const text = parts.join("\n");
+    if (parts.every((p) => staticTextReadable?.(p))) return [{ type: "emblem", text, untilYourNextTurn: true }];
   }
   // Reality Shift : manifester le dessus de sa bibliothèque.
   if ((m = /^(?:then )?manifest dread( twice)?$/i.exec(s))) return m[1] ? [{ type: "manifestDread" }, { type: "manifestDread" }] : [{ type: "manifestDread" }];
@@ -569,6 +586,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const n = m[3] ? (m[3].toLowerCase() === "a" || m[3].toLowerCase() === "an" ? 1 : NUMBER_WORDS[m[3].toLowerCase()]!) : 0;
     return [{ type: "returnSelfToBattlefield", faceChoice: !!m[2], ...(m[1] ? { tapped: true } : {}), ...(n ? { counters: { kind: counterKind(m[4]!), n } } : {}) }];
   }
+  // Journey to Eternity : « return this card to the battlefield transformed under your control » (la source, dans le cimetière).
+  if (/^return ~ to the battlefield transformed under your control$/i.test(s)) return [{ type: "returnSelfToBattlefield", faceChoice: false, transformed: true, underYou: true }];
   // Jocasta : « return it to the battlefield tapped and attacking » (de son cimetière, la source étant déjà dans le texte du déclencheur).
   if (/^return (?:~|it) to the battlefield tapped and attacking$/i.test(s)) return [{ type: "returnSelfToBattlefield", faceChoice: false, tapped: true, attacking: true }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
@@ -688,6 +707,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^(target opponent|target player) becomes the monarch$/i.exec(s))) return [{ type: "monarch", who: { target: target(playerTarget(m[1]!)) } }];
   if (/^untap ~$/i.test(s)) return [{ type: "untapSelf" }];
   if (/^untap (?:enchanted|equipped) (?:creature|permanent)$/i.test(s)) return [{ type: "untapAttached" }];
+  // Thaumatic Compass : « Untap target attacking creature … and remove it from combat » (la cible précédente).
+  if (/^remove it from combat$/i.test(s) && lastTarget() >= 0) return [{ type: "removeFromCombat", target: lastTarget() }];
   if ((m = /^remove target (.+) from combat$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const f = parsePermanentFilter(m[1]!)!;
     return [{ type: "removeFromCombat", target: target({ label: permanentLabel(f), permanent: f }) }];
@@ -712,6 +733,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const during = m[1]!.startsWith("main") ? "main" : m[1]!.startsWith("combat") ? "combat" : "any";
     return [{ type: "extraPhases", phases: [m[2]!.toLowerCase() as "combat" | "main", ...(m[3] ? [m[3].toLowerCase() as "combat" | "main"] : [])], during }];
   }
+  // Sphinx of the Second Sun : « there is an additional beginning phase after this phase » (500.8 ; dégagement, entretien, pioche).
+  if (/^there is an additional beginning phase after this phase$/i.test(s)) return [{ type: "extraPhases", phases: ["beginning"], during: "main" }];
   // Bronze Bombshell : « that player sacrifices it. »
   if (/^that player sacrifices (?:it|~)$/i.test(s)) return [{ type: "sacrificeSelf" }];
   return null;
