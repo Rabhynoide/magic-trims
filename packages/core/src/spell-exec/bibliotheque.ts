@@ -84,6 +84,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "handToBottomDraw": {
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand" && g.cards[id]!.ownerId === caster.id);
+      for (const id of chosen) moveCardTo(g, id, "library", "bottom");
+      log(g, null, `${caster.name} met ${plural(chosen.length, "carte")} de sa main au-dessous de sa bibliothèque, puis pioche ${plural(chosen.length + effect.plus, "carte")}.`);
+      drawCards(g, caster, chosen.length + effect.plus);
+      break;
+    }
     case "exileAllButBottom": {
       const p = player(effect.target);
       if (!p) break;

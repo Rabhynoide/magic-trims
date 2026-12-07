@@ -90,6 +90,10 @@ export type TriggerEvent =
   | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId> }
   /** 508.3e « Whenever you attack a player » : une fois par joueur attaqué (pas un planeswalker ni une bataille) ; `playerId` = le joueur attaqué. */
   | { type: "playerAttacked"; playerId: PlayerId; attackerId: PlayerId }
+  /** Un remplacement de mise au cimetière de ce permanent a exilé une carte (Valentin). */
+  | { type: "replacedExile"; sourceId: CardInstanceId; cardId: CardInstanceId }
+  /** Un joueur perd la partie (104.3). */
+  | { type: "playerLost"; playerId: PlayerId }
   /** Salles (709.5h-i) : une porte déverrouillée ; `full` : la Salle a maintenant ses deux portes déverrouillées. */
   | { type: "doorUnlocked"; playerId: PlayerId; cardId: CardInstanceId; door: 0 | 1; full: boolean }
   /** Les bloqueurs de `defender` sont déclarés et des créatures de `playerId` qui l'attaquent ne sont pas bloquées. */
@@ -261,7 +265,7 @@ type TriggerConditionBase =
   /** Lurking Chupacabra : « Whenever a creature you control explores ». */
   | { on: "explored"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
-  | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "endCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
+  | { on: "step"; step: "upkeep" | "draw" | "main1" | "main2" | "beginCombat" | "endCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
   | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" | "conspire" } & CastFilter)
   /**
@@ -289,6 +293,10 @@ type TriggerConditionBase =
   | { on: "sacrificed"; whose: Whose; subtype?: string; nontoken: boolean; /** Astrid Peth : « a Clue or Food » (l'un ou l'autre). */ orSubtype?: string }
   /** Bronze Bombshell : « When a player other than ~'s owner controls it ». */
   | { on: "controlledByNonOwner" }
+  /** Valentin : « When you do » après « exile it instead » (le remplacement de ce permanent vient d'exiler une carte). */
+  | { on: "replacedExile" }
+  /** Withengar Unbound : « Whenever a player loses the game » (104.3a : concéder, c'est perdre). */
+  | { on: "playerLost"; whose: Whose }
   /** Khârn : « When you lose control of ~ » (contrôlée par le joueur qui l'a perdu). */
   | { on: "lostControl" }
   /** « When ~ exploits a creature ». */
@@ -1016,6 +1024,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if (/^a player other than ~'s owner controls it$/i.test(t)) return { on: "controlledByNonOwner" };
   if (/^you lose control of ~$/i.test(t)) return { on: "lostControl" };
+  if (/^~ exiles a card this way$/i.test(t)) return { on: "replacedExile" };
+  if ((m = /^(a player|an opponent) loses the game$/i.exec(t))) return { on: "playerLost", whose: whose(m[1]!)! };
   if ((m = /^you sacrifice an? (nontoken )?(\w+)(?: or (?:an? )?([A-Z]\w+))?$/i.exec(t))) {
     const what = m[2]!.toLowerCase();
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }), ...(m[3] ? { orSubtype: m[3] } : {}) };
@@ -1124,6 +1134,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const to: Zone[] = what.startsWith("leaves") ? [] : [...(what.includes("dies") ? (["graveyard"] as Zone[]) : []), ...(what.includes("exile") ? (["exile"] as Zone[]) : [])];
     return { on: "leaves", enchanted: true, ...(to.length > 0 ? { to } : {}) };
   }
+  // Sphinx of the Second Sun : « At the beginning of each of your postcombat main phases » (chaque phase principale après un combat).
+  if ((m = /^the beginning of (?:each of )?(your|each player's|each opponent's) postcombat main phases?$/i.exec(t))) return { on: "step", step: "main2", whose: whose(m[1]!)! };
   if ((m = /^the beginning of (your|each|each player's|each opponent's) (?:first|precombat) main phase$/i.exec(t))) {
     return { on: "step", step: "main1", whose: whose(m[1]!)! };
   }
@@ -1549,7 +1561,9 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     // Cartographer's Hawk : « If you do, you may search your library for a Plains card, … » (chercher peut ne rien trouver, 701.23b, comme Demolition Field).
     .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, "")
     // Search for Azcanta : « Then if you have seven or more cards in your graveyard, you may transform ~ » (choix à la résolution, `transformSelf.optional`).
-    .replace(/\byou may transform (?:~|it)\.?$/i, ""))) return null;
+    .replace(/\byou may transform (?:~|it)\.?$/i, "")
+    // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
+    .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 
@@ -2208,6 +2222,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       });
       continue;
     }
+    // Valentin, Dean of the Vein : « If a nontoken creature an opponent controls would die, exile it instead. When you do, you may pay {2}. If you do, … » :
+    // le remplacement (614.1a) et la capacité réflexe (603.12) qui se déclenche chaque fois qu'il exile ainsi une carte.
+    const replaceReflexive = /^(if .+? would die, exile it instead)\. When you do, (.+)$/i.exec(tilde);
+    if (replaceReflexive) {
+      const st = parseStaticLine(replaceReflexive[1]!);
+      const sub = parsePermanentAbilities(`Whenever ~ exiles a card this way, ${replaceReflexive[2]!}`, cardName, typeLine);
+      if (st?.kind === "graveyardReplace" && sub.triggers.length === 1 && sub.unknown.length === 0 && sub.statics.length === 0 && sub.triggers[0]!.effects.unknown.length === 0) {
+        result.statics.push(st);
+        result.triggers.push({ ...sub.triggers[0]!, text: line });
+        continue;
+      }
+    }
     // Un « : » entre guillemets (Imprisoned in the Moon : « … land with "{T}: Add {C}" … ») n'est pas le coût d'une capacité activée.
     const quote = tilde.indexOf('"');
     const activated = quote >= 0 && tilde.indexOf(":") > quote ? null : parseActivatedLine(tilde, planeswalker);
@@ -2557,6 +2583,10 @@ export function conditionMatches(
       const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
+    case "replacedExile":
+      return c.on === "replacedExile" && event.sourceId === source.instanceId;
+    case "playerLost":
+      return c.on === "playerLost" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "doorUnlocked":
       return c.on === "fullyUnlocked" && event.full && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "playerAttacked":

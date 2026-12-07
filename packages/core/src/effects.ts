@@ -402,7 +402,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // « Scry 2, then draw two cards. »
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
     // « exile ~, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer) : une seule action.
-    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him|it|~) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? s.split(/,\s*then\s+/i)))
+    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$|, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him|it|~) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? s.split(/,\s*then\s+/i)))
     // Thaumatic Compass : « Untap target attacking creature an opponent controls and remove it from combat. » : deux phrases sur la même cible.
     .flatMap((s) => {
       const u = /^(untap target .+?) and (remove it from combat\.?)$/i.exec(s);
@@ -619,6 +619,26 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Mot de capacité (« Ferocious — », « Raid — ») : retiré comme pour les permanents (`stripAbilityWord`), la condition qui suit est lue normalement.
     let s = stripAbilityWord(sentence.replace(/\.$/, ""));
+    // Jolrael : « Until end of turn, creatures you control have base power and toughness X/X, where X is … » : l'ordre habituel.
+    {
+      const jm = /^until end of turn, ((?:target )?[a-z ]+?) (have|has) base power and toughness (\d+|X)\/(\d+|X)(, where X is .+)?$/i.exec(s);
+      if (jm) s = `${jm[1]!} ${jm[2]!} base power and toughness ${jm[3]!}/${jm[4]!} until end of turn${jm[5] ?? ""}`;
+    }
+    // Lisette, Dean of the Root : « put a +1/+1 counter on each creature you control and those creatures gain trample until end of turn » : deux effets
+    // sur le même groupe (fixé à la résolution, 611.2c).
+    {
+      const lm = /^((?:if you do, )?put an? (?:\+1\/\+1|[a-z]+) counter on each (.+?)) and those creatures gain ([a-z ,]+?) until end of turn$/i.exec(s);
+      if (lm && /creatures?/i.test(lm[2]!)) {
+        const kw = lm[3]!;
+        const group = lm[2]!.replace(/^creature\b/i, "creatures");
+        const sub = parseSpellEffects(`${lm[1]!.replace(/^if you do, /i, "")}. ${group.charAt(0).toUpperCase()}${group.slice(1)} gain ${kw} until end of turn.`, cardName);
+        if (sub.unknown.length === 0 && sub.targets.length === 0 && sub.effects.length === 2) {
+          const ifPaid = /^if you do, /i.test(lm[1]!) && result.effects.some((e) => e.type === "payEnergy");
+          for (const e of sub.effects) result.effects.push(ifPaid ? { ...e, ifPaid: true } : e);
+          continue;
+        }
+      }
+    }
     // Lukka, Wayward Bonder : « If a creature card was discarded this way, draw two cards instead. »
     const lukka = new RegExp(`^if an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker|nonland) card was discarded this way, draw ${NUM} cards instead$`, "i").exec(s);
     if (lukka && result.effects.at(-1)?.type === "discardChoose" && (result.effects.at(-1) as Extract<Effect, { type: "discardChoose" }>).thenDraw) {
@@ -1318,6 +1338,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`);
       if (filter) {
         result.effects.push({ type: "grantJumpStart", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+        continue;
+      }
+    }
+    // Augusta, Dean of Order : « then tap any number of (untapped) creatures you control » (même choix que Myr Battlesphere, sans suite « If you do »).
+    if ((m = /^(?:then )?tap any number of (?:untapped )?(.+?) you control$/i.exec(s))) {
+      const filter = parsePermanentFilter(`untapped ${m[1]!} you control`);
+      if (filter) {
+        result.effects.push({ type: "tapUntappedX", filter });
         continue;
       }
     }
@@ -2226,6 +2254,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "castFromGraveyardTurn", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
       continue;
     }
+    // Diluvian Primordial : « for each opponent, you may cast up to one target instant or sorcery card from that player's graveyard without paying its mana cost ».
+    if ((m = /^for each opponent, you may cast up to one target (.+? card) from that player's graveyard without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(`target ${m[1]!} from an opponent's graveyard`)) {
+      const filter = parseGraveyardTarget(`target ${m[1]!} from an opponent's graveyard`)!;
+      result.effects.push({ type: "castGraveyardFree", target: target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perOpponent: true }), each: true });
+      continue;
+    }
     // Torrential Gearhulk : « You may cast target instant card from your graveyard without paying its mana cost. » (lancé pendant la résolution).
     if ((m = /^(?:you may )?cast (target .+) without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
       const filter = parseGraveyardTarget(m[1]!)!;
@@ -2234,7 +2268,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
-    if (/^if that spell would be put into (?:your|a|their|its owner.s) graveyard, exile it instead$/i.test(s)) {
+    if (/^if (?:that spell|a spell cast this way) would be put into (?:your|a|their|its owner.s) graveyard, exile it instead$/i.test(s)) {
       const last = result.effects.at(-1);
       if (last?.type === "delayedCastExiled" || last?.type === "castEventCardFree" || last?.type === "castGraveyardFree" || last?.type === "castFromGraveyardTurn") {
         last.exileInstead = true;
@@ -3175,6 +3209,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (/^each player other than its controller creates a token that's a copy of it$/i.test(s) && prev?.type === "exile") {
       result.effects.push({ type: "copyExiledForOthers" });
+      continue;
+    }
+    // Valakut Awakening : « Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one. »
+    if ((m = new RegExp(`^put any number of cards from your hand on the bottom of your library, then draw that many cards plus ${NUM}$`, "i").exec(s))) {
+      result.effects.push({ type: "handToBottomDraw", plus: amount(m[1]!) as number });
+      continue;
+    }
+    // Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. »
+    if ((m = /^for each (.+?), create a token that's a copy of that (creature|permanent|artifact|enchantment|land)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      result.effects.push({ type: "copyEach", filter: parsePermanentFilter(m[1]!)! });
       continue;
     }
     // Council of Reeds : « create a token that's a copy of ~ ».
@@ -4139,6 +4183,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that creature$`, "i").exec(s)) && result.targets.length === 0) {
       // Somberwald Vigilante, Inferno Elemental : « ~ deals 1 damage to that creature » (la créature de l'événement).
       result.effects.push({ type: "damage", target: "eventCard", amount: amount(m[1]!) });
+    } else if ((m = new RegExp(`^(?:then )?~ deals ${NUM} damage to that creature$`, "i").exec(s)) && result.targets.at(-1)?.permanent && result.effects.length > 0) {
+      // Embrose, Dean of Shadow : « Put a +1/+1 counter on another target creature, then Embrose deals 2 damage to that creature » (la dernière cible).
+      result.effects.push({ type: "damage", target: result.targets.length - 1, amount: amount(m[1]!) });
     } else if ((m = /^(?:~|it) deals that much damage to (any target|target .+)$/i.exec(s)) && damageTarget(m[1]!)) {
       // Boros Reckoner : « it deals that much damage to any target » (autant que les blessures subies, `eventAmount`).
       result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: "event" });

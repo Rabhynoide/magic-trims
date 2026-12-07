@@ -2436,7 +2436,18 @@ export function moveCardTo(
     });
     for (const holder of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!))) {
       staticsOf(g, holder).forEach((s, i) => {
-        if (s.kind === "graveyardReplace" && !s.rep.self && fits(s.rep, holder.controllerId, holder)) push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}`, s.rep.to, false);
+        if (s.kind === "graveyardReplace" && !s.rep.self && fits(s.rep, holder.controllerId, holder)) {
+          push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}`, s.rep.to, false);
+          // Valentin : « When you do, … » (603.12) : la capacité réflexe de ce permanent, si ce remplacement s'applique.
+          if (s.rep.to === "exile") {
+            const last = reps.at(-1)!;
+            const commit = last.commit;
+            last.commit = (before) => {
+              commit?.call(last, before);
+              emit(g, { type: "replacedExile", sourceId: holder.instanceId, cardId: card.instanceId });
+            };
+          }
+        }
       });
     }
     (g.graveyardReplaces ?? []).forEach((r, i) => {
@@ -5469,7 +5480,11 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
     // Myr Battlesphere : les permanents à engager (X), choisis au début de la résolution ; aucun : rien n'est payé.
     if (effect.type === "tapUntappedX") {
       if (card.choices?.[index]) continue;
-      const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      // Augusta, Dean of Order : « untap each creature you control, then tap any number of creatures you control » : le choix porte sur
+      // l'état après le dégagement qui le précède dans la même résolution.
+      const untapFirst = effects.slice(0, index).find((e): e is Extract<Effect, { type: "untapAll" }> => e.type === "untapAll");
+      const { state: _state, ...loose } = effect.filter;
+      const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id) || (!!untapFirst && matchesPermanent(g, g.cards[id]!, loose, controller.id) && matchesPermanent(g, g.cards[id]!, untapFirst.filter, controller.id)));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
@@ -6003,6 +6018,16 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options, min: 0, max: options.length, label: `Choisis les permanents dont retirer un marqueur ${counterLabel(effect.kind)}` };
+      return true;
+    }
+    // Valakut Awakening : les cartes de la main à mettre au-dessous de la bibliothèque (autant qu'on veut, dans l'ordre choisi).
+    if (effect.type === "handToBottomDraw") {
+      const options = [...controller.zones.hand].filter((id) => id !== card.instanceId);
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 0, max: options.length, label: "Choisis les cartes de ta main à mettre au-dessous de ta bibliothèque (dans cet ordre) ; tu pioches ensuite autant de cartes plus une" };
       return true;
     }
     // Heart-Shaped Herb : la créature à sacrifier (facultatif).
@@ -8793,7 +8818,7 @@ function followingStep(g: GameState): TurnStep {
     const queue = g.turn.extraPhases ?? [];
     if (queue.length > 0) {
       g.turn.resumeStep ??= normal;
-      return queue[0] === "combat" ? "beginCombat" : "main2";
+      return queue[0] === "combat" ? "beginCombat" : queue[0] === "beginning" ? "untap" : "main2";
     }
     if (g.turn.resumeStep) return g.turn.resumeStep;
   }
@@ -9182,6 +9207,7 @@ export function gameLosers(g: GameState, losers: PlayerState[], winner?: PlayerS
 
 export function leaveGame(g: GameState, leaving: PlayerState[]): void {
   for (const p of leaving) p.hasConceded = true;
+  for (const p of leaving) emit(g, { type: "playerLost", playerId: p.id });
   // Dernière équipe en lice : la victoire est dite dans le journal (le joueur n'a pas à la deviner).
   const over = evaluateOutcomeOver(g);
   if (over) {
@@ -10092,12 +10118,15 @@ function enterStep(g: GameState, step: TurnStep): void {
   // Phases supplémentaires (500.8) : on consomme celle qui commence, ou le retour à la suite normale du tour.
   if (PHASE_END_STEPS.includes(g.turn.step)) {
     const queue = g.turn.extraPhases ?? [];
-    if (queue.length > 0 && step === (queue[0] === "combat" ? "beginCombat" : "main2")) {
+    if (queue.length > 0 && step === (queue[0] === "combat" ? "beginCombat" : queue[0] === "beginning" ? "untap" : "main2")) {
       const kind = queue.shift();
       if (queue.length === 0) delete g.turn.extraPhases;
-      log(g, null, kind === "combat" ? "Phase de combat supplémentaire." : "Phase principale supplémentaire.");
+      if (kind === "beginning") g.turn.extraBeginning = true;
+      else delete g.turn.extraBeginning;
+      log(g, null, kind === "combat" ? "Phase de combat supplémentaire." : kind === "beginning" ? "Phase de début supplémentaire." : "Phase principale supplémentaire.");
     } else if (queue.length === 0 && g.turn.resumeStep === step) {
       delete g.turn.resumeStep;
+      delete g.turn.extraBeginning;
     }
   }
   if (step === "upkeep") {
@@ -10111,12 +10140,14 @@ function enterStep(g: GameState, step: TurnStep): void {
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
   if (step === "untap") phaseIn(g, activePlayers(g));
   // Jour et nuit (726.3a) : le joueur actif du tour précédent n'a lancé aucun sort → la nuit ; deux ou plus → le jour.
-  if (step === "untap" && g.dayNight && g.lastTurnSpells?.turn === g.turn.number - 1) {
+  // Une phase de début supplémentaire (Sphinx of the Second Sun) n'est pas le début d'un tour : ni jour / nuit, ni fin des effets « until your next turn ».
+  const turnStart = step === "untap" && !g.turn.extraBeginning;
+  if (turnStart && g.dayNight && g.lastTurnSpells?.turn === g.turn.number - 1) {
     if (g.dayNight === "day" && g.lastTurnSpells.byActive === 0) setDayNight(g, "night");
     else if (g.dayNight === "night" && g.lastTurnSpells.byActive >= 2) setDayNight(g, "day");
   }
   // Provocation : elle dure jusqu'au prochain tour du joueur qui a provoqué.
-  if (step === "untap") {
+  if (turnStart) {
     const active = activePlayers(g).map((p) => p.id);
     if (g.attackBans) {
       g.attackBans = g.attackBans.filter((b) => !active.includes(b.protectedId));
@@ -10152,7 +10183,7 @@ function enterStep(g: GameState, step: TurnStep): void {
     delete g.endOfCombatExile;
   }
   // Actions retardées (603.7) : au début de la prochaine étape de fin (The Eternal Wanderer, Flickerwisp, Chandra…).
-  if (step === "upkeep" || step === "draw" || step === "main1" || step === "beginCombat" || step === "endCombat" || step === "end") {
+  if (step === "upkeep" || step === "draw" || step === "main1" || step === "main2" || step === "beginCombat" || step === "endCombat" || step === "end") {
     // 800.4j : le tour d'un joueur parti continue ; ses étapes déclenchent encore les capacités « each … step » des autres.
     const stepPlayers = activePlayers(g);
     for (const p of stepPlayers.length > 0 ? stepPlayers : [g.players[g.turn.activePlayerId]!]) emit(g, { type: "step", step, playerId: p.id });
@@ -10202,7 +10233,7 @@ function enterStep(g: GameState, step: TurnStep): void {
     }
   }
   // « Until your next turn » : les effets du joueur actif prennent fin au début de son tour.
-  if (step === "untap") {
+  if (turnStart) {
     const active = new Set(activePlayers(g).map((p) => p.id));
     for (const id of active) endEffectsUntilTurnOf(g, id);
     // Jace, Architect of Thought : les capacités « until your next turn » (objets de la zone de commandement) prennent fin.

@@ -601,7 +601,7 @@ type EffectBase =
    * Torrential Gearhulk, Goblin Dark-Dwellers : « you may cast target instant card from your graveyard without paying its mana cost » (lancé
    * pendant la résolution, 608.2g) ; `exileInstead` : « If that spell would be put into a graveyard, exile it instead » (614.1a).
    */
-  | { type: "castGraveyardFree"; target: number; exileInstead?: boolean }
+  | { type: "castGraveyardFree"; target: number; exileInstead?: boolean; /** Diluvian Primordial : « for each opponent, … up to one target … from that player's graveyard » : toutes les cibles à partir de `target`, lancées l'une après l'autre. */ each?: boolean }
   /** 614.1a jusqu'à la fin du tour : « If a creature an opponent controls would die this turn, exile it instead » (Malicious Eclipse, Malicious Malfunction). */
   | { type: "graveyardReplaceTurn"; rep: GraveyardReplace }
   /** Gather Specimens : « If a creature would enter the battlefield under an opponent's control this turn, it enters under your control instead. » (614.1c, 616.1b) */
@@ -1235,7 +1235,7 @@ type EffectBase =
   /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */
   | { type: "controlThenExtraTurn" }
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
-  | { type: "extraPhases"; phases: ("combat" | "main")[]; during: "main" | "combat" | "any" }
+  | { type: "extraPhases"; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any" }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
   /** Perplexing Chimera : « exchange control of ~ and that spell » (le sort de l'événement) ; `newTargets` : « you may choose new targets for the spell ». */
   | { type: "exchangeWithEventSpell"; newTargets?: boolean }
@@ -1407,6 +1407,10 @@ type EffectBase =
    */
   | { type: "roleToken"; role: string; host: { target: number } | "it" | { each: PermanentFilter }; /** The Rani : jeton Aura nommé (« named Mark of the Rani »), ses couleurs et son texte (pas un Rôle). */ custom?: { colors: string[]; text: string } }
   /** « Create a token that's a copy of target Elemental you control. » */
+  /** Valakut Awakening : « Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one. » */
+  | { type: "handToBottomDraw"; plus: number }
+  /** Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. » */
+  | { type: "copyEach"; filter: PermanentFilter }
   | { type: "copyTarget"; target: number; except?: CopyExcept; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
   | { type: "copySelf"; except?: CopyExcept }

@@ -81,7 +81,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       }
       // Les phases créées plus tard ont lieu avant celles créées plus tôt (500.8).
       g.turn.extraPhases = [...effect.phases, ...(g.turn.extraPhases ?? [])];
-      log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
+      log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : p === "beginning" ? "une phase de début supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
       break;
     }
     case "extraUpkeep":

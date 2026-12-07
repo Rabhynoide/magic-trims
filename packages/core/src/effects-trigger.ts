@@ -732,6 +732,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const during = m[1]!.startsWith("main") ? "main" : m[1]!.startsWith("combat") ? "combat" : "any";
     return [{ type: "extraPhases", phases: [m[2]!.toLowerCase() as "combat" | "main", ...(m[3] ? [m[3].toLowerCase() as "combat" | "main"] : [])], during }];
   }
+  // Sphinx of the Second Sun : « there is an additional beginning phase after this phase » (500.8 ; dégagement, entretien, pioche).
+  if (/^there is an additional beginning phase after this phase$/i.test(s)) return [{ type: "extraPhases", phases: ["beginning"], during: "main" }];
   // Bronze Bombshell : « that player sacrifices it. »
   if (/^that player sacrifices (?:it|~)$/i.test(s)) return [{ type: "sacrificeSelf" }];
   return null;

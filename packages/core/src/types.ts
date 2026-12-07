@@ -1136,7 +1136,9 @@ export interface GameState {
     extraUpkeeps?: number;
     upkeeps?: number;
     /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */
-    extraPhases?: ("combat" | "main")[];
+    extraPhases?: ("combat" | "main" | "beginning")[];
+    /** Sphinx of the Second Sun : une phase de début supplémentaire est en cours (ce n'est pas le début d'un tour). */
+    extraBeginning?: boolean;
     /** Étape normale à reprendre quand les phases supplémentaires sont finies. */
     resumeStep?: TurnStep;
     /** Joueur dont c'est le tour « normal » (un tour supplémentaire ne change pas l'ordre du tour, 500.7). */

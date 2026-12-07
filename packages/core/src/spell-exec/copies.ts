@@ -8,7 +8,7 @@ import { askReplacementChoice } from "../replacement.js";
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card, player, noteObject } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card, player, noteObject, allMatching } = c;
   switch (effect.type) {
     case "copyEventCard": {
       // Ashling : un jeton copie de l'Élémental sacrifié, avec la célérité, sacrifié à la fin du tour sauf paiement.
@@ -68,6 +68,23 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         emitEnters(g, instance);
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}${effect.attacking && g.combat ? ", engagé et attaquant" : ""}.`);
       }
+      break;
+    }
+    case "copyEach": {
+      // Rhys the Redeemed : les permanents comptés à la résolution (608.2h), un jeton copie pour chacun, créés en même temps.
+      const list = allMatching(effect.filter).filter((x) => x.zone === "battlefield" && !x.faceDown);
+      for (const c of list) {
+        for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+          const instance = newInstance(g, c.cardId, caster.id, "battlefield");
+          instance.faceIndex = c.faceIndex;
+          instance.isToken = true;
+          instance.summoningSick = true;
+          caster.zones.battlefield.push(instance.instanceId);
+          noteObject(instance.instanceId);
+          emitEnters(g, instance);
+        }
+      }
+      log(g, null, `${caster.name} crée ${list.length === 0 ? "aucun jeton" : `un jeton copie de ${list.map((x) => cardName(g, x)).join(", ")}`}.`);
       break;
     }
     case "copySelf": {

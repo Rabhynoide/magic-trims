@@ -398,9 +398,10 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   // Forge of Heroes : « commander that entered this turn ».
   if (/^commander that entered (?:the battlefield )?this turn$/i.test(t)) return { types: [], notTypes: [], commander: true, enteredThisTurn: true };
   // Oran-Rief, the Vastwood : « green creature that entered this turn ».
-  const entered = /^(.+?) that entered (?:the battlefield )?this turn$/i.exec(t);
+  // Shaile, Dean of Radiance : « creature that entered the battlefield under your control this turn » (contrôlée par toi maintenant).
+  const entered = /^(.+?) that entered (?:the battlefield )?(under your control )?this turn$/i.exec(t);
   if (entered) {
-    const inner = parsePermanentFilter(entered[1]!);
+    const inner = parsePermanentFilter(entered[2] ? `${entered[1]!} you control` : entered[1]!);
     return inner && !inner.enteredThisTurn ? { ...inner, enteredThisTurn: true } : null;
   }
   // Fatal Blow : « creature (an opponent controls) that was dealt damage this turn ».

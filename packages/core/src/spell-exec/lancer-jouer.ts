@@ -306,6 +306,18 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "castGraveyardFree": {
+      if (effect.each) {
+        // Diluvian Primordial : une carte par adversaire, proposées l'une après l'autre (608.2g).
+        for (let i = effect.target; i < targets.length; i++) {
+          const c = legal[i] ? card(i) : undefined;
+          if (!c || c.zone !== "graveyard") continue;
+          c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
+          if (g.pendingCast && g.pendingCast.playerId === caster.id) g.pendingCast.queue = [...(g.pendingCast.queue ?? []), c.instanceId];
+          else g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+          log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis le cimetière sans payer son coût de mana (${sourceName}).`);
+        }
+        break;
+      }
       // 608.2g : lancé pendant la résolution, sans tenir compte du moment ; refuser le laisse au cimetière.
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
