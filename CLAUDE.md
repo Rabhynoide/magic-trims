@@ -78,6 +78,10 @@ Repères qui restent ici : **étendre la normalisation** (`effects-subject.ts`, 
 - Une PR d'IA doit dire : ce qui change, les approximations connues par rapport aux règles, les tests ajoutés. Une issue `proposal` ou une idée non demandée ne s'implémente pas sans accord du user.
 - Ne pas modifier `.github/workflows/`, les versions, ni les fichiers générés (`precon-oracle.json`, `package-lock.json`) sans nécessité : régénérer par le script prévu.
 
+## Choix du modèle (pour toute IA, y compris le second compte)
+
+**Avant de lancer un travail** (notamment un « Prompt moteur »), conseiller le user sur le modèle à choisir : **Sonnet** pour les familles simples et répétitives (mots-clés, quantités, bonus, jetons, textes qui ressemblent à un motif existant) ; **Opus** pour les cartes délicates côté règles (remplacements et prévention, copies, déclenchements multiples, changement de cibles, couches). Si les cartes d'un lot ne demandent pas le même modèle, **proposer de répartir le lot en fils séparés** (un fil par modèle, une PR par famille) plutôt que tout traiter avec le plus coûteux. Le user tranche ; la recommandation tient en deux lignes.
+
 ## Optimiser les tokens (pour toute IA)
 
 - Ne jamais lire en entier `reducer.ts` (~6 700 lignes) ni `effects.ts` : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
