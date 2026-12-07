@@ -422,6 +422,6 @@ describe("Delina : Arena of Glory", () => {
     g = act(g, "p1", { type: "castSpell", cardId: dude, targets: [] });
     g = resolveAll(g);
     expect(g.cards[dude]!.zone).toBe("battlefield");
-    expect(hasKeyword(g, g.cards[dude]!, "haste")).toBe(true);
+    expect(hasKeyword(g, g.cards[dude]!, "Haste")).toBe(true);
   });
 });
