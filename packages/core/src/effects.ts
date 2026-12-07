@@ -402,7 +402,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // « Scry 2, then draw two cards. »
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
     // « exile ~, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer) : une seule action.
-    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$|, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him|it|~) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? s.split(/,\s*then\s+/i)))
+    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$|^put any number of cards from your hand on the bottom of your library, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? s.split(/,\s*then\s+/i)))
     // Thaumatic Compass : « Untap target attacking creature an opponent controls and remove it from combat. » : deux phrases sur la même cible.
     .flatMap((s) => {
       const u = /^(untap target .+?) and (remove it from combat\.?)$/i.exec(s);
@@ -4017,7 +4017,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const token = next ? parseToken(next[1]!.replace(/^an? /i, "")) : null;
       result.effects.push({ type: "exileTargets", first, draw: false, ...(token ? { tokenForController: token } : {}) });
       if (token) followUps.push(/^for each (?:creature|permanent) exiled this way, its controller creates /i);
-    } else if (/^exile (?:~|her|him), then return (?:her|him|it|~) to the battlefield transformed under (?:her|his|its) owner's control$/i.test(s)) {
+    } else if (/^exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control$/i.test(s)) {
       // Liliana, Heretical Healer, Jace, Vryn's Prodigy : la source s'exile et revient transformée (712.14a), un nouvel objet.
       result.effects.push({ type: "blinkSelf", transformed: true });
     } else if (/^exile ~$/i.test(s) && /^return it to the battlefield under its owner's control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {

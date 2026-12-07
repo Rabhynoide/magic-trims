@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **67 écarts ouverts** (41 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **70 écarts ouverts** (41 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -9,14 +9,14 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | # | Famille | Écarts | Gravité | Coût | Priorité |
 |---|---|---|---|---|---|
 | 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
-| 2 | Choix et cibles faits au mauvais moment | 6 | G/d | M | 2 |
+| 2 | Choix et cibles faits au mauvais moment | 7 | G/d | M | 2 |
 | 3 | Mots-clés et coûts alternatifs partiels | 16 | d (G pour kicker, morph) | L | 3 |
-| 4 | Déclencheurs retardés, conditions « si », marqueurs | 11 | G/d | M | 2 |
+| 4 | Déclencheurs retardés, conditions « si », marqueurs | 12 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 10 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 5 | d | S | 4 |
 | 8 | Interface et face cachée | 5 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 7 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 8 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -36,6 +36,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - 707.10c copie de capacité « choisir de nouvelles cibles » : le contrôleur choisit (peut reprendre les mêmes) ; pas d'échappée / rétrospective donnée par un effet (PR 219).
 - 701.25 surveillance non gérée au milieu d'un texte ; modes de sort surveillant sans être le premier : fait à la fin (PR 237) ; Enhanced Surveillance, Eye of Duskmantle, River Song, Dream Eater, B'Elanna Torres, Search for Azcanta non gérés.
 - 608.2 / 101.4 « that player » : reprend le dernier joueur ciblé, sinon le joueur de l'événement (PR 266, 268).
+- Augusta, Dean of Order : « then tap any number of creatures you control » choisi au début de la résolution, avant le dégagement (options calculées après celui-ci, même résultat) (PR 400).
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
 Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).
@@ -70,6 +71,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).
 - Ingenious Prodigy : « If you do » après le retrait facultatif d'un marqueur repose sur la condition revérifiée (PR 377).
 - 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).
+- 701.27f transformer : une capacité qui transforme un permanent déjà transformé depuis sa mise sur la pile le transforme quand même (PR 400).
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 800.4h ordre des remplacements demandé à un joueur parti abandonné au lieu d'être confié au joueur suivant ; « each opponent's end step » se déclenche encore pendant le tour d'un joueur parti (800.4j) (PR 360).
@@ -107,6 +109,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 
 ## 9. Divers (cartes isolées, d, S)
 - Sarkhan the Masterless : les blessures de chaque Dragon sont infligées l'une après l'autre au lieu de simultanément (PR 375).
+- Shaile, Dean of Radiance : « entered the battlefield under your control this turn » lu « arrivée ce tour et contrôlée par toi » (une créature arrivée chez un autre puis volée compte à tort) (PR 400).
 - Gideon Jura +2 : une créature qui ne peut attaquer Gideon qu'en payant une taxe n'est pas obligée d'attaquer (508.1d, conforme) ; pas de contrôle de « l'attaque la plus obligée » en cas de plusieurs obligations (PR 375).
 - 701.23 Boseiju : recherche de l'adversaire facultative, peut ne rien prendre (conforme au « may », à vérifier avec l'équilibrage) (PR 244).
 - Les autres cas isolés sont rattachés à leur famille ci-dessus. Les mots-clés non lus (prowess, flashback…) relèvent des issues `effet`, pas de ce fichier.

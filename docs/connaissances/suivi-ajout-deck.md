@@ -14,3 +14,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-05 | Creative Energy / Satya (PR 372) | Opus | 1 | 9 h | 41 / 41 du deck (+84 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-06 | Planeswalker Party / Commodore Guff (PR 375) | Opus | 1 | 10 h | 38 / 38 du deck (+167 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-06 | Quandrix Unlimited / Zimone (PR 377) | Opus | 1 | 9 h | 40 / 40 du deck (+172 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-07 | From Cute to Brute / Esika (PR 400) | Opus | 1 | 10 h | 37 / 37 du deck (+83 Commander full) | oui (avec `prompt-moteur`) |
