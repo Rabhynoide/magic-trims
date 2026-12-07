@@ -3181,7 +3181,11 @@ export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "lifeLoss") noteLifeLost(g, event.playerId, event.amount);
   if (event.type === "lifeLoss" && event.amount > 0) speedUp(g, event.playerId);
   // Soif de sang (702.54) : un joueur a reçu des blessures ce tour.
-  if (event.type === "playerDamaged" && event.amount > 0 && g.players[event.playerId]) g.players[event.playerId]!.damagedTurn = g.turn.number;
+  if (event.type === "playerDamaged" && event.amount > 0 && g.players[event.playerId]) {
+    const hit = g.players[event.playerId]!;
+    hit.damagedTurn = g.turn.number;
+    hit.damageTakenThisTurn = { turn: g.turn.number, total: (hit.damageTakenThisTurn?.turn === g.turn.number ? hit.damageTakenThisTurn.total : 0) + event.amount };
+  }
   if ((event.type === "attacks" || event.type === "enters") && g.cards[event.cardId]) noteTurnSeen(g, g.cards[event.cardId]!, event.type === "attacks" ? "attacked" : "entered");
   if (!g.settings.enforceRules) return;
   (g.events ??= []).push(event);
@@ -4650,6 +4654,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
   for (const effect of effects) {
     if (source.appliedBefore !== undefined && effects.indexOf(effect) < source.appliedBefore) continue;
     if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
+    if (effect.ifCond && !staticConditionHolds(g, effect.ifCond, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source)) continue;
     if (effect.ifDesignation) {
       const d = effect.ifDesignation;
       const has = d.which === "monarch" ? g.monarch === caster.id : d.which === "initiative" ? g.initiative === caster.id : (caster.completedDungeons?.length ?? 0) > 0;
@@ -6630,6 +6635,17 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         continue;
       }
       card.cardChoice = { index, options: armies, min: 1, max: 1, label: "Choisis l'Armée qui reçoit les marqueurs +1/+1 (amass)" };
+      return true;
+    }
+    // Hideaway (702.75a) : parmi les N cartes du dessus, on en choisit une à exiler face cachée.
+    if (effect.type === "hideaway") {
+      const options = controller.zones.library.slice(0, effect.count);
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      for (const id of options) addRevealed(g.cards[id]!, [controller.id]);
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Hideaway ${effect.count} : choisis la carte à exiler face cachée (les autres vont dessous dans un ordre aléatoire)` };
       return true;
     }
     // Cream of the Crop : une des X cartes du dessus reste dessus.

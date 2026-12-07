@@ -5,7 +5,7 @@ import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 import deckOracle from "./delina-oracle.json" with { type: "json" };
-import { act, place, real, resolveAll, toMain } from "./delina-helpers.js";
+import { abilityIndex, act, place, real, resolveAll, toMain } from "./delina-helpers.js";
 
 const bear = (name = "Ours", extra = {}) => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "", ...extra });
 const gain = "When this creature enters, you gain 1 life.";
@@ -136,5 +136,41 @@ describe("Delina : Mindclaw Shaman", () => {
     g = act(g, "p1", { type: "chooseCards", cardId: trigger, cardIds: [bolt!] });
     expect(g.pendingCast?.cardId).toBe(bolt);
     expect(g.pendingCast?.playerId).toBe("p1");
+  });
+});
+
+describe("Delina : Spinerock Knoll (hideaway)", () => {
+  it("cache une carte à l'arrivée, puis la joue gratuitement si un adversaire a reçu 7 blessures", () => {
+    let g: GameState = toMain(newTestGame(2));
+    g = structuredClone(g);
+    const top = g.players.p1!.zones.library.slice(0, 4);
+    top.forEach((id, i) => {
+      g.cardData[g.cards[id]!.cardId] = { ...fakeCard(`Haut ${i}`, { typeLine: i === 2 ? "Instant" : "Creature — Bear", power: "1", toughness: "1", manaCost: "{5}", oracleText: i === 2 ? "You gain 1 life." : "" }), id: g.cards[id]!.cardId };
+    });
+    let knoll: string;
+    [g, knoll] = place(g, real("Spinerock Knoll"), "battlefield");
+    g = resolveAll(g);
+    const trigger = g.stack.at(-1)!;
+    expect(g.cards[trigger]!.cardChoice!.options).toEqual(top);
+    g = act(g, "p1", { type: "chooseCards", cardId: trigger, cardIds: [top[2]!] });
+    g = resolveAll(g);
+    expect(g.cards[top[2]!]!.zone).toBe("exile");
+    expect(g.players.p1!.zones.library.slice(-3).sort()).toEqual([top[0]!, top[1]!, top[3]!].sort());
+    // Sans 7 blessures, l'activation ne fait rien.
+    g = structuredClone(g);
+    g.cards[knoll]!.tapped = false;
+    delete g.cards[knoll]!.summoningSick;
+    g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
+    const idx = abilityIndex(g, knoll, "play the exiled card");
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: knoll, index: idx }));
+    expect(g.cards[top[2]!]!.zone).toBe("exile");
+    expect(g.pendingCast).toBeUndefined();
+    // Avec 7 blessures reçues par un adversaire ce tour.
+    g = structuredClone(g);
+    g.players.p2!.damageTakenThisTurn = { turn: g.turn.number, total: 7 };
+    g.cards[knoll]!.tapped = false;
+    g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: knoll, index: idx }));
+    expect(g.pendingCast?.cardId).toBe(top[2]);
   });
 });

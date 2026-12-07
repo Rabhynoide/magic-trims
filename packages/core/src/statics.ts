@@ -657,7 +657,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn"; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "damageTakenThisTurn"; min?: number; max?: number }
   /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
   | { kind: "all"; conds: StaticCondition[] }
   | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
@@ -2460,6 +2460,8 @@ const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ 
 export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
+  // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
+  if ((m = /^an opponent was dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
   if (/^an? land entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "landsEnteredThisTurn", min: 1 };
@@ -2642,6 +2644,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
+        if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
         if (cond.stat === "landsEnteredThisTurn") return p.landsEnteredThisTurn?.turn === g.turn.number ? p.landsEnteredThisTurn.count : 0;
         if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;

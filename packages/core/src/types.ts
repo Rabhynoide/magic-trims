@@ -741,6 +741,8 @@ export interface PlayerState {
   miracleOffer?: { cardId: CardInstanceId; turn: number };
   /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
   damagedTurn?: number;
+  /** Total des blessures reçues pendant ce tour (Spinerock Knoll : « an opponent was dealt 7 or more damage this turn »). */
+  damageTakenThisTurn?: { turn: number; total: number };
   /** Cartes piochées ce tour (Gixian Puppeteer). */
   drawsThisTurn?: { turn: number; count: number };
   /** Terrains arrivés sous son contrôle ce tour (Smuggler's Share). */

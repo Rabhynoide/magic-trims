@@ -1560,6 +1560,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|them)[^.]*\.?$/i, "")
     // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).
     .replace(/\. You may cast an? [^.]+? spell from among those cards without paying its mana cost\.?$/i, "")
+    // Spinerock Knoll : « You may play the exiled card without paying its mana cost (if …) » (choix à la résolution).
+    .replace(/\byou may play the exiled card without paying its mana cost(?: if [^.]+)?\.?$/i, "")
     // Cartographer's Hawk : « If you do, you may search your library for a Plains card, … » (chercher peut ne rien trouver, 701.23b, comme Demolition Field).
     .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, "")
     // Search for Azcanta : « Then if you have seven or more cards in your graveyard, you may transform ~ » (choix à la résolution, `transformSelf.optional`).
@@ -1600,6 +1602,10 @@ export function simpleKeywordTriggers(part: string): TriggeredAbility[] | null {
   if (/^flanking$/i.test(p)) return make("Flanking", parseTriggerCondition("~ becomes blocked by a creature without flanking"), "the blocking creature gets -1/-1 until end of turn");
   if ((m = /^soulshift (\d+)$/i.exec(p))) {
     return make(`Soulshift ${m[1]}`, parseTriggerCondition("~ dies"), `you may return target Spirit card with mana value ${m[1]} or less from your graveyard to your hand`);
+  }
+  // Hideaway N (702.75a) : « When this permanent enters, look at the top N cards of your library. Exile one face down and put the rest on the bottom in a random order. »
+  if ((m = /^hideaway (\d+)$/i.exec(p))) {
+    return [{ text: `Hideaway ${m[1]}`, condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "hideaway", count: parseInt(m[1]!, 10) }], unknown: [] }, ifUntapped: false, optional: false }];
   }
   if (/^storm$/i.test(p)) {
     return [{ text: "Storm", condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true }, effects: { targets: [], effects: [{ type: "copySpell", perSpellCast: true }], unknown: [] }, ifUntapped: false, optional: false }];

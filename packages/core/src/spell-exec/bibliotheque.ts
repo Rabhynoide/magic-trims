@@ -953,6 +953,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "hideaway": {
+      const looked = caster.zones.library.slice(0, effect.count);
+      const hidden = (source.choices?.[effects.indexOf(effect)] ?? []).find((id) => looked.includes(id)) ?? looked[0];
+      const holder = ability?.sourceId ?? source.instanceId;
+      if (hidden) {
+        const exiled = moveCardTo(g, hidden, "exile", "top");
+        exiled.revealedTo = [caster.id];
+        exiled.exiledWith = holder;
+      }
+      for (const id of bottomOrder(g, source, effects.indexOf(effect), true, looked.filter((id) => id !== hidden))) moveCardTo(g, id, "library", "bottom");
+      log(g, null, hidden ? `${caster.name} regarde ${plural(looked.length, "carte")}, en exile une face cachée (hideaway) et met le reste dessous dans un ordre aléatoire.` : `${caster.name} n'a aucune carte à cacher (hideaway).`);
+      break;
+    }
     case "lookTopKeepOne": {
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
       const entered = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;

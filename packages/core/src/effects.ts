@@ -8,7 +8,7 @@
  * appliquer à la main, et le journal le rappelle.
  */
 import { counterLabel } from "./counters.js";
-import { parseFlashClasses, parseGraveyardReplace, parseStaticLine, isCreatureSubtype } from "./statics.js";
+import { parseFlashClasses, parseGraveyardReplace, parseStaticLine, isCreatureSubtype, parseStaticCondition } from "./statics.js";
 import { parseDamageModify } from "./damage-modify.js";
 import { chosenSourceOf, parseDamageRedirect, type RedirectBy, type RedirectDest, type RedirectVictims } from "./damage-redirect.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde, stripAbilityWord } from "./text.js";
@@ -1957,6 +1957,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = /^for each opponent, exile an? (creature|artifact|enchantment|land|planeswalker|nonland) card they revealed this way until ~ leaves the battlefield$/i.exec(s)) && result.effects.at(-1)?.type === "revealHand") {
       result.effects.push({ type: "exileRevealedEach", types: [m[1]!.toLowerCase()] });
       continue;
+    }
+    // Hideaway : « You may play the exiled card without paying its mana cost (if …). »
+    if ((m = /^you may play the exiled card without paying its mana cost(?: if (.+))?$/i.exec(s))) {
+      const cond = m[1] ? parseStaticCondition(m[1]) : undefined;
+      if (!m[1] || cond) {
+        result.effects.push({ type: "playHideaway", ...(cond ? { ifCond: cond } : {}) });
+        continue;
+      }
     }
     // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost. » (la main qui vient d'être révélée).
     if ((m = new RegExp(`^you may cast an? ${CARD_TYPE_LIST} spell from among those cards without paying its mana cost$`, "i").exec(s)) && result.effects.at(-1)?.type === "revealHand") {

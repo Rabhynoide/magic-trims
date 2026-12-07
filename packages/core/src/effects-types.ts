@@ -1,6 +1,6 @@
 import type { DamageRedirectSpec } from "./damage-redirect.js";
 /** Types des effets : cibles, filtres, quantités, `Effect` et `SpellEffects`. */
-import type { CountSpec, GraveyardReplace, SpellClass } from "./statics.js";
+import type { CountSpec, GraveyardReplace, SpellClass, StaticCondition } from "./statics.js";
 import { amount } from "./effects-filters.js";
 import type { PlayerId } from "./types.js";
 import type { DamageModify } from "./damage-modify.js";
@@ -479,6 +479,8 @@ export type Effect = EffectBase & {
   ifTargetIs?: { target: number; subtype?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number; /** Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it ». */ minCounters?: { kind: string; atLeast: number } };
   /** Cours (Court of Grace) : « If you're the monarch, … » (724), « if you have the initiative » (725), « if you've completed a dungeon » (309.7) ; `not` : « If you're not the monarch, … » et la phrase remplacée par un « … instead ». */
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
+  /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
+  ifCond?: StaticCondition;
 };
 
 type EffectBase =
@@ -504,6 +506,10 @@ type EffectBase =
   | { type: "delayedDestroyTarget"; target: number; ifAttacked: boolean }
   /** Serpent's Soul-Jar : jusqu'à la fin du tour, lancer un sort de ce type parmi les cartes exilées avec la source. */
   | { type: "castExiledWith"; types: string[] }
+  /** Hideaway N (702.75a) : regarder les N cartes du dessus, en exiler une face cachée (liée à la source), le reste dessous dans un ordre aléatoire. */
+  | { type: "hideaway"; count: number }
+  /** « You may play the exiled card without paying its mana cost » : la carte cachée par la source (702.75b). */
+  | { type: "playHideaway" }
   /** Cavalier of Gales : « shuffle it into its owner's library ». */
   | { type: "shuffleEventCard" }
   /** Cavalier of Gales : mettre N cartes de sa main sur le dessus de sa bibliothèque. */
