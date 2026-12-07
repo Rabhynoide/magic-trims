@@ -172,7 +172,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${sourceName} : les blessures ne peuvent pas être prévenues ce tour.`);
       break;
     case "damage": {
-      const damageFrom = effect.unpreventable ? { ...c.damageFrom, unpreventable: true } : c.damageFrom;
+      let damageFrom = effect.unpreventable ? { ...c.damageFrom, unpreventable: true } : c.damageFrom;
+      let sourceName = c.sourceName;
+      const evCreature = effect.fromEvent && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (evCreature) {
+        // La créature de l'événement inflige les blessures (contact mortel, lien de vie, protection) ; si elle est partie, sa dernière information connue.
+        damageFrom = { ...damageFrom, controllerId: evCreature.controllerId, spell: false, sourceId: evCreature.instanceId, colors: colorsOf(g, evCreature) };
+        sourceName = cardName(g, evCreature);
+      }
       if (effect.target === "event") {
         if (eventPlayer && !eventPlayer.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, amountOf(effect.amount), damageFrom);
       } else if (effect.target === "you") {

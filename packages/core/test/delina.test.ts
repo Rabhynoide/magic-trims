@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { creatureStats } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -55,5 +56,33 @@ describe("Delina : Sunspine Lynx", () => {
     [g] = place(g, bear("Ours", { oracleText: gain }), "battlefield", "p2", 0);
     g = resolveAll(g);
     expect(g.players.p2!.life).toBe(40);
+  });
+});
+
+describe("Delina : blessures égales à la force", () => {
+  it("Warstorm Surge : la créature qui arrive inflige des blessures égales à sa force", () => {
+    let g: GameState = toMain(newTestGame(2));
+    [g] = place(g, real("Warstorm Surge"), "battlefield");
+    let big: string;
+    [g, big] = place(g, bear("Géant", { power: "4", toughness: "4" }), "battlefield", "p1", 0);
+    // La capacité demande une cible : n'importe quel joueur.
+    const trigger = g.stack.at(-1)!;
+    g = act(g, "p1", { type: "chooseTargets", cardId: trigger, targets: [{ kind: "player", id: "p2" }] });
+    g = resolveAll(g);
+    expect(g.players.p2!.life).toBe(36);
+    expect(g.cards[big]!.zone).toBe("battlefield");
+  });
+
+  it("Pyrogoyf : force = types de cartes dans tous les cimetières, endurance + 1", () => {
+    let g: GameState = toMain(newTestGame(2));
+    let goyf: string;
+    [g, goyf] = place(g, real("Pyrogoyf"), "battlefield");
+    expect(creatureStats(g, g.cards[goyf]!)).toEqual({ power: 0, toughness: 1 });
+    for (const [pid, tl] of [["p1", "Creature — Bear"], ["p2", "Instant"], ["p2", "Land"]] as const) {
+      let id: string;
+      [g, id] = place(g, fakeCard(`C-${tl}`, { typeLine: tl }), "battlefield", pid, 0);
+      g = act(g, pid, { type: "moveCard", cardId: id, to: "graveyard", force: true });
+    }
+    expect(creatureStats(g, g.cards[goyf]!)).toEqual({ power: 3, toughness: 4 });
   });
 });

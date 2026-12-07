@@ -290,7 +290,7 @@ export type StaticAbility =
   | { kind: "crewBonus"; amount: number }
   /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
   /** `only` : seulement la force (Dragon Man : « ~'s power is equal to … »), sinon force et endurance. */
-  | { kind: "ptEquals"; count: CountSpec; /** « ~'s power is equal to … » (Sharpshooter Elf), « ~'s toughness is equal to … » (Treefolk Seedlings) : l'autre est imprimée. */ only?: "power" | "toughness" }
+  | { kind: "ptEquals"; count: CountSpec; /** « ~'s power is equal to … » (Sharpshooter Elf), « ~'s toughness is equal to … » (Treefolk Seedlings) : l'autre est imprimée. */ only?: "power" | "toughness"; /** Pyrogoyf : « … and its toughness is equal to that number plus 1 » (la force vaut le décompte, l'endurance le décompte + N). */ toughnessPlus?: number }
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
@@ -615,7 +615,7 @@ export type CountSpec =
   /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
   | { kind: "greatestManaValue"; permanents: PermFilter; graveyardNotTypes: string[] }
   /** Délire : « N or more card types among cards in your graveyard » : le nombre de types de cartes différents dans votre cimetière (205.2a). */
-  | { kind: "graveyardTypes" }
+  | { kind: "graveyardTypes"; /** Pyrogoyf, Tarmogoyf : « among cards in all graveyards ». */ all?: boolean }
   /** Door of Destinies : « for each charge counter on this artifact » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string }
   /** Groupe (700.8) : « creature in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien). */
@@ -1855,6 +1855,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const count = parseXValue(m[2]!);
     if (count) return { kind: "ptEquals", count, only: m[1]!.toLowerCase() as "power" | "toughness" };
   }
+  // Pyrogoyf, Tarmogoyf : « ~'s power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1 ».
+  if (/^~'s power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1$/i.test(l)) {
+    return { kind: "ptEquals", only: "power", toughnessPlus: 1, count: { kind: "graveyardTypes", all: true } };
+  }
   // Dragon Man : « ~'s power is equal to the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ».
   if ((m = /^~'s power is equal to the greatest mana value among (.+ permanents you control) and non(creature|land|artifact|enchantment) cards in your graveyard$/i.exec(l))) {
     const permanents = parsePermanentSubject(m[1]!);
@@ -2430,7 +2434,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     }
     case "graveyardTypes": {
       const types = new Set<string>();
-      for (const id of me.zones.graveyard) {
+      for (const id of spec.all ? g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard) : me.zones.graveyard) {
         const tl = g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
         for (const t of CARD_TYPES) if (new RegExp(`\\b${t}\\b`).test(tl)) types.add(t);
       }
