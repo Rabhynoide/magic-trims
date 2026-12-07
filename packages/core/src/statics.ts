@@ -1276,6 +1276,14 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
   const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
+  // Valentin, Dean of the Vein : « … would die, exile it instead. When you do, … » : le remplacement (la capacité réflexe est lue par `parsePermanentAbilities`).
+  {
+    const refl = /^(if .+? would die, exile it instead)\. When you do, /i.exec(l);
+    if (refl) {
+      const st = parseStaticLine(refl[1]!, opts);
+      if (st?.kind === "graveyardReplace") return st;
+    }
+  }
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
   if (/^if an opponent would face a villainous choice, they face that choice an additional time$/i.test(l)) return { kind: "villainExtra" };
   if (/^while voting, you may vote an additional time$/i.test(l)) return { kind: "extraVote" };
@@ -2193,6 +2201,11 @@ function emblems(g: GameState): CardInstance[] {
   return g.turnOrder.flatMap((id) => g.players[id]!.zones.command).map((id) => g.cards[id]!).filter((c) => !!c && g.cardData[c.cardId]?.typeLine === "Emblem");
 }
 
+/** Les statiques d'un permanent, ou ceux d'un emblème (zone de commandement). */
+function staticsOfOrEmblem(g: GameState, card: CardInstance): StaticAbility[] {
+  return card.zone === "command" ? staticsOfData(g.cardData[card.cardId]) : staticsOf(g, card);
+}
+
 /** La ligne de type actuelle : la carte, puis les effets des couches 3 à 4 (613.1d). */
 export function cardTypeLine(g: GameState, card: CardInstance): string {
   const data = g.cardData[card.cardId];
@@ -3061,7 +3074,7 @@ export function extraEnterCounters(g: GameState, card: CardInstance): { counter:
   const out: { counter: string; count: number }[] = [];
   for (const other of [...battlefield(g), ...emblems(g)]) {
     if (other.instanceId === card.instanceId) continue;
-    for (const s of staticsOf(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.count });
+    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.count });
   }
   return out;
 }
@@ -3173,7 +3186,7 @@ export function flashAllowed(g: GameState, playerId: PlayerId, spell: { typeLine
   const historic = /\b(artifact|legendary)\b|\bsaga\b/.test(type);
   for (const owner of g.turnOrder) {
     for (const id of [...g.players[owner]!.zones.battlefield, ...emblems(g).filter((e) => e.controllerId === owner).map((e) => e.instanceId)]) {
-      for (const s of staticsOf(g, g.cards[id]!)) {
+      for (const s of staticsOfOrEmblem(g, g.cards[id]!)) {
         if (s.kind !== "flashFor") continue;
         if (owner !== playerId && !s.everyone) continue;
         if (s.whileTapped && !g.cards[id]!.tapped) continue;

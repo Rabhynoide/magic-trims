@@ -560,7 +560,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // an additional +1/+1 counter on it. » : des effets statiques jusqu'au prochain tour, portés par un emblème temporaire (611.2a).
   if ((m = /^until your next turn, (.+)$/i.exec(s))) {
     const parts = m[1]!.split(/,? and (?=each |you |creatures |other )/i).map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
-    const text = parts.join(" ");
+    // Une capacité par ligne (comme le texte d'une carte).
+    const text = parts.join("\n");
     if (parts.every((p) => staticTextReadable?.(p))) return [{ type: "emblem", text, untilYourNextTurn: true }];
   }
   // Reality Shift : manifester le dessus de sa bibliothèque.

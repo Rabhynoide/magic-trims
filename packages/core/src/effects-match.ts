@@ -245,7 +245,7 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
   return null;
 }
 
-export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, casterId: PlayerId, sourceId?: string): boolean {
+export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, casterId: PlayerId, sourceId?: string, /** Le X choisi en activant une capacité (la source est encore le permanent, pas l'objet sur la pile). */ xValue?: number): boolean {
   if (target.kind === "player") {
     const p = g.players[target.id];
     if (!spec.player || !p || p.hasConceded) return false;
@@ -292,7 +292,7 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
       if (!perm || perm.zone !== "battlefield" || creatureStats(g, card).power > creatureStats(g, perm).power) return false;
     }
     if (spec.permanent.manaValueX) {
-      const x = (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0;
+      const x = xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0;
       const mv = card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0);
       if (spec.permanent.manaValueX === "max" ? mv > x : mv !== x) return false;
     }
@@ -360,7 +360,7 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     if (f.subtypes && !f.subtypes.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
     if (f.maxManaValue !== undefined && (data?.manaValue ?? 0) > f.maxManaValue) return false;
     if (f.putThisTurn && card.graveyardTurn !== g.turn.number) return false;
-    if (f.manaValueX && (data?.manaValue ?? 0) !== ((sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0)) return false;
+    if (f.manaValueX && (data?.manaValue ?? 0) !== (xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0)) return false;
     if (f.maxManaValueSelfPower) {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
