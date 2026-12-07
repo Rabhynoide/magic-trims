@@ -37,9 +37,9 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - 701.25 surveillance non gérée au milieu d'un texte ; modes de sort surveillant sans être le premier : fait à la fin (PR 237) ; Enhanced Surveillance, Eye of Duskmantle, River Song, Dream Eater, B'Elanna Torres, Search for Azcanta non gérés.
 - 608.2 / 101.4 « that player » : reprend le dernier joueur ciblé, sinon le joueur de l'événement (PR 266, 268).
 - Augusta, Dean of Order : « then tap any number of creatures you control » choisi au début de la résolution, avant le dégagement (options calculées après celui-ci, même résultat) (PR 400).
-- Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR Delina).
-- Radiant Performer : les autres cibles possibles sont évaluées du point de vue du contrôleur de l'original (« could target ») ; une cible « opponent » donnerait un autre ensemble vu par le contrôleur des copies (PR Delina).
-- Calamity, Galloping Inferno : seules les créatures qui l'ont sellée et sont encore sur le champ de bataille sont proposées ; à vérifier si une créature partie doit pouvoir être choisie (copie selon sa dernière information connue) (PR Delina).
+- Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR 407).
+- Radiant Performer : les autres cibles possibles sont évaluées du point de vue du contrôleur de l'original (« could target ») ; une cible « opponent » donnerait un autre ensemble vu par le contrôleur des copies (PR 407).
+- Calamity, Galloping Inferno : seules les créatures qui l'ont sellée et sont encore sur le champ de bataille sont proposées ; à vérifier si une créature partie doit pouvoir être choisie (copie selon sa dernière information connue) (PR 407).
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
 Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).
@@ -83,7 +83,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 800.4 / 801 portée d'influence : voir `regles.md`.
 
 ## 6. Mécaniques à moitié lues (d, M)
-- 706 dés : une instruction lance toujours un seul dé (pas de « roll two d6 ») ; « whenever you roll a die » est lu comme « one or more dice » (PR Delina).
+- 706 dés : une instruction lance toujours un seul dé (pas de « roll two d6 ») ; « whenever you roll a die » est lu comme « one or more dice » (PR 407).
 - 701.38 vote : seulement des options en mots (pas de vote d'objet ou de joueur, secret ou supplémentaire) (PR 263).
 - 701.54 l'Anneau : niveaux 2 à 4 donnés au porteur, pas portés par un emblème.
 - 309 donjons : salles non lues (Twisted Caverns, Runestone Caverns, Mad Wizard's Lair, Veils of Fear, Sandfall Cell, Oubliette, Throne of the Dead Three).
