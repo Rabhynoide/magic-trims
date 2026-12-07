@@ -204,19 +204,21 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "damageDivided": {
       // Chaque emplacement valide vaut 1 blessure, dans la limite du total ; les emplacements d'un même objet s'additionnent (une seule blessure par objet, 120.2).
       let left = amountOf(effect.amount);
+      // Shatterskull Smashing : X de 6 ou plus, chaque emplacement vaut 2 blessures (« twice X damage », division par paquets de 2).
+      const unit = effect.doubleIfXAtLeast !== undefined && c.x >= effect.doubleIfXAtLeast ? 2 : 1;
       const shares = new Map<string, { t: Target; n: number }>();
       for (let i = effect.from; i < targets.length && left > 0; i++) {
         if (!legal[i]) continue;
         const t = targets[i]!;
         const key = `${t.kind}:${t.id}`;
-        shares.set(key, { t, n: (shares.get(key)?.n ?? 0) + 1 });
+        shares.set(key, { t, n: (shares.get(key)?.n ?? 0) + unit });
         left--;
       }
       // 601.2d : tout le total est réparti ; les emplacements laissés vides (« up to eight targets ») reviennent à la première cible choisie
       // (une cible devenue illégale perd sa part, 608.2b).
       const unchosen = Math.max(0, amountOf(effect.amount) - (targets.length - effect.from));
       const first = targets[effect.from];
-      if (unchosen > 0 && first && legal[effect.from]) shares.get(`${first.kind}:${first.id}`)!.n += unchosen;
+      if (unchosen > 0 && first && legal[effect.from]) shares.get(`${first.kind}:${first.id}`)!.n += unchosen * unit;
       for (const { t, n } of shares.values()) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
       break;
     }

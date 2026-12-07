@@ -282,7 +282,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       // 603.7c : la capacité retardée ne vaut que ce tour ; « that creature » : la créature ciblée (si elle est encore une cible légale).
       const t = effect.target !== undefined ? targets[effect.target] : undefined;
       if (effect.target !== undefined && (t?.kind !== "card" || !legal[effect.target])) break;
+      const tp = effect.targetPlayer !== undefined ? targets[effect.targetPlayer] : undefined;
+      if (effect.targetPlayer !== undefined && (tp?.kind !== "player" || !legal[effect.targetPlayer])) break;
       (g.delayedTriggers ??= []).push({
+        ...(tp ? { onlyPlayer: tp.id } : {}),
         text: effect.text,
         sourceId: ability?.sourceId ?? source.instanceId,
         controllerId: caster.id,

@@ -281,3 +281,60 @@ describe("Delina : Aspiring Champion et Wild Magic Surge", () => {
     expect(g.cards[top[1]!]!.zone).toBe("library");
   });
 });
+
+describe("Delina : Headliner Scarlett, Shatterskull Smashing, Great Train Heist", () => {
+  it("Headliner Scarlett : à l'entretien, exile la carte du dessus face cachée et permet de la jouer ce tour", () => {
+    let g: GameState = toMain(newTestGame(2));
+    [g] = place(g, real("Headliner Scarlett"), "battlefield");
+    const etb = g.stack.at(-1);
+    if (etb && g.cards[etb]!.ability?.needsTargets) g = act(g, "p1", { type: "chooseTargets", cardId: etb, targets: [{ kind: "player", id: "p2" }] });
+    g = resolveAll(g);
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    g = resolveAll(g);
+    const exiled = Object.values(g.cards).filter((c) => c.zone === "exile" && c.ownerId === "p1");
+    expect(exiled.length).toBe(1);
+    expect(exiled[0]!.castPermission?.turn).toBe(g.turn.number);
+  });
+
+  it("Shatterskull Smashing : X blessures réparties entre au plus deux cibles, doublées si X vaut 6 ou plus", () => {
+    let g: GameState = toMain(newTestGame(2));
+    let a: string, b: string, spell: string;
+    [g, a] = place(g, bear("A", { power: "2", toughness: "9" }), "battlefield", "p2", 0);
+    [g, b] = place(g, bear("B", { power: "2", toughness: "9" }), "battlefield", "p2", 1);
+    [g, spell] = place(g, real("Shatterskull Smashing // Shatterskull, the Hammer Pass"), "hand", "p1", 0);
+    const ta = { kind: "card" as const, id: a };
+    const tb = { kind: "card" as const, id: b };
+    for (let i = 0; i < 20; i++) g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
+    // Trois cibles différentes : refusé.
+    let c: string;
+    [g, c] = place(g, bear("C", { power: "2", toughness: "9" }), "battlefield", "p2", 2);
+    expect(() => act(g, "p1", { type: "castSpell", cardId: spell, x: 3, targets: [ta, tb, { kind: "card", id: c }] })).toThrow();
+    // X = 3 : 2 blessures à A et 1 à B.
+    const g3 = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, x: 3, targets: [ta, ta, tb] }));
+    expect(g3.cards[a]!.damage).toBe(2);
+    expect(g3.cards[b]!.damage).toBe(1);
+    // X = 6 : chaque emplacement vaut 2 blessures.
+    const g6 = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, x: 6, targets: [ta, ta, ta, tb, tb, tb] }));
+    expect(g6.cards[a]!.damage).toBe(6);
+    expect(g6.cards[b]!.damage).toBe(6);
+  });
+
+  it("Great Train Heist : un Trésor engagé à chaque blessure de combat à l'adversaire ciblé ; phase de combat en plus seulement en combat", () => {
+    let g: GameState = toMain(newTestGame(3));
+    let guy: string, spell: string;
+    [g, guy] = place(g, bear("Brute", { power: "2", toughness: "2" }), "battlefield", "p1", 0);
+    [g, spell] = place(g, real("Great Train Heist"), "hand", "p1", 1);
+    for (let i = 0; i < 10; i++) g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
+    g = act(g, "p1", { type: "castSpell", cardId: spell, modes: [1, 2], targets: [{ kind: "player", id: "p2" }] });
+    g = resolveAll(g);
+    // Pas pendant une phase principale : aucune phase de combat supplémentaire.
+    expect(g.turn.extraPhases ?? []).toEqual([]);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: guy, defender: "p3" }] });
+    g = advanceUntil(g, (s) => s.turn.step === "combatDamage", 15);
+    g = resolveAll(g);
+    // Blessures au joueur p3 (pas p2) : pas de Trésor.
+    expect(Object.values(g.cards).filter((c) => c.isToken && c.controllerId === "p1" && /Treasure/.test(g.cardData[c.cardId]?.name ?? "")).length).toBe(0);
+  });
+});

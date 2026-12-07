@@ -126,7 +126,8 @@
    {
     "name": "Shatterskull Smashing",
     "typeLine": "Sorcery",
-    "oracleText": "Shatterskull Smashing deals X damage divided as you choose among up to two target creatures and/or planeswalkers. If X is 6 or more, Shatterskull Smashing deals twice X damage divided as you choose among them instead."
+    "oracleText": "Shatterskull Smashing deals X damage divided as you choose among up to two target creatures and/or planeswalkers. If X is 6 or more, Shatterskull Smashing deals twice X damage divided as you choose among them instead.",
+    "manaCost": "{X}{R}{R}"
    },
    {
     "name": "Shatterskull, the Hammer Pass",
@@ -193,12 +194,15 @@
    {
     "name": "Fable of the Mirror-Breaker",
     "typeLine": "Enchantment — Saga",
-    "oracleText": "(As this Saga enters and after your draw step, add a lore counter.)\nI — Create a 2/2 red Goblin Shaman creature token with \"Whenever this token attacks, create a Treasure token.\"\nII — You may discard up to two cards. If you do, draw that many cards.\nIII — Exile this Saga, then return it to the battlefield transformed under your control."
+    "oracleText": "(As this Saga enters and after your draw step, add a lore counter.)\nI — Create a 2/2 red Goblin Shaman creature token with \"Whenever this token attacks, create a Treasure token.\"\nII — You may discard up to two cards. If you do, draw that many cards.\nIII — Exile this Saga, then return it to the battlefield transformed under your control.",
+    "manaCost": "{2}{R}"
    },
    {
     "name": "Reflection of Kiki-Jiki",
     "typeLine": "Enchantment Creature — Goblin Shaman",
-    "oracleText": "{1}, {T}: Create a token that's a copy of another target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step."
+    "oracleText": "{1}, {T}: Create a token that's a copy of another target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step.",
+    "power": "2",
+    "toughness": "2"
    }
   ]
  },

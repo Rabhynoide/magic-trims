@@ -68,6 +68,8 @@ export interface TargetSpec {
   ofPlayer?: number;
   /** Avec `anyNumber` : le même objet peut revenir (blessures réparties, Fire Covenant : chaque emplacement vaut 1 blessure, 601.2d). */
   repeatable?: boolean;
+  /** Shatterskull Smashing : « divided as you choose among up to two target … » : au plus ce nombre d'objets différents parmi les emplacements. */
+  maxDistinct?: number;
   /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga). */
   eventPlayer?: boolean;
 }
@@ -79,7 +81,7 @@ export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlo
       ? Array.from({ length: Math.max(1, opponents + (s.perPlayer ? 1 : 0)) }, () => s)
       : s.anyNumber
         ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
-          Array.from({ length: Math.max(1, Math.min(s.max ?? anySlots, anySlots)) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
+          Array.from({ length: Math.max(1, s.repeatable && s.maxX ? Math.max(anySlots, 40) : Math.min(s.max ?? anySlots, anySlots)) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
         : [s],
   );
 }
@@ -724,7 +726,7 @@ type EffectBase =
    * Blessures réparties (601.2d) : Fire Covenant, Electrolyze : « ~ deals X damage divided as you choose among any number of target creatures ».
    * Chaque emplacement de cible à partir de `from` vaut 1 blessure (le même objet peut revenir) ; au plus `amount` blessures sont infligées.
    */
-  | { type: "damageDivided"; from: number; amount: Amount }
+  | { type: "damageDivided"; from: number; amount: Amount; /** Shatterskull Smashing : « If X is 6 or more, ~ deals twice X damage divided as you choose among them instead » (chaque emplacement vaut 2 blessures). */ doubleIfXAtLeast?: number }
   | { type: "damageControllerOf"; target: number; amount: Amount }
   /** Repentance, Solar Blaze : « target creature deals damage to itself equal to its power » (`target`), « each (tapped) creature deals damage to itself equal to its power » (`each`) ; la créature est la source (contact mortel, lien de vie). */
   | { type: "damageSelf"; target?: number; each?: PermanentFilter }
@@ -1249,7 +1251,7 @@ type EffectBase =
   /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */
   | { type: "controlThenExtraTurn" }
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
-  | { type: "extraPhases"; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any" }
+  | { type: "extraPhases"; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any"; /** Great Train Heist : « If it's your combat phase » : seulement pendant la phase de combat de son propre tour. */ yourTurn?: boolean }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
   /** Perplexing Chimera : « exchange control of ~ and that spell » (le sort de l'événement) ; `newTargets` : « you may choose new targets for the spell ». */
   | { type: "exchangeWithEventSpell"; newTargets?: boolean }
@@ -1322,7 +1324,7 @@ type EffectBase =
    * `target` = la créature ciblée, une seule fois), « Whenever a creature dies this turn, you gain 1 life » (Death Frenzy : à chaque fois).
    * `text` : la capacité lue comme une capacité déclenchée (« Whenever a creature dies, … »).
    */
-  | { type: "delayedTrigger"; text: string; target?: number; once: boolean }
+  | { type: "delayedTrigger"; text: string; target?: number; once: boolean; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */

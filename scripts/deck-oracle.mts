@@ -33,7 +33,7 @@ for (const l of readFileSync(await oracleCards(), "utf8").split("\n")) {
     ...(r.mana_cost ?? f0.mana_cost ? { manaCost: r.mana_cost ?? f0.mana_cost } : {}),
     ...(f0.power !== undefined ? { power: f0.power, toughness: f0.toughness } : {}),
     ...(f0.loyalty !== undefined ? { loyalty: f0.loyalty } : {}),
-    ...(faces.length > 1 ? { faces: faces.map((f: any) => ({ name: f.name, typeLine: f.type_line, oracleText: f.oracle_text })) } : {}),
+    ...(faces.length > 1 ? { faces: faces.map((f: any) => ({ name: f.name, typeLine: f.type_line, oracleText: f.oracle_text, ...(f.mana_cost ? { manaCost: f.mana_cost } : {}), ...(f.power !== undefined ? { power: f.power, toughness: f.toughness } : {}), ...(f.loyalty !== undefined ? { loyalty: f.loyalty } : {}) })) } : {}),
   });
 }
 const missing = [...wanted.keys()].filter((k) => !found.has(k));

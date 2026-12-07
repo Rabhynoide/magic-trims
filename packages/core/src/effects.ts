@@ -1133,7 +1133,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // Finale of Devastation : « If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn. »
-    if ((m = /^if X is (\d+) or more, (?!destroy |those |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
+    if ((m = /^if X is (\d+) or more, (?!destroy |those |~ deals twice X damage divided |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
       pendingXAtLeast = { from: result.effects.length, n: parseInt(m[1]!, 10) };
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
@@ -2255,6 +2255,21 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if ((!that || spec?.permanent) && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.condition.on === "dies") {
         result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when", ...(that ? { target: targetIndex } : {}) });
         continue;
+      }
+    }
+    // Great Train Heist : « Choose target opponent. Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token. »
+    if (/^choose target opponent$/i.test(s)) {
+      const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").trim();
+      const dm = /^(Whenever) (a creature you control) deals combat damage to that player this turn, (.+?)\.?$/i.exec(next);
+      if (dm) {
+        const text = `Whenever ${dm[2]!} deals combat damage to a player, ${dm[3]!}.`;
+        const ability = parsePermanentAbilities(text, cardName);
+        if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+          const t = target(playerTarget("target opponent"));
+          result.effects.push({ type: "delayedTrigger", text, once: false, targetPlayer: t });
+          followUps.push(/^whenever a creature you control deals combat damage to that player this turn, .+$/i);
+          continue;
+        }
       }
     }
     // 603.7c, forme générale : « Whenever a creature you control deals combat damage to a player this turn, time travel » (The Girl in the Fireplace).
@@ -4270,6 +4285,19 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const isX = amount(m[1]!) === "X";
       for (let i = 0; i < d.slots; i++) target(d.anyNumber ? { ...d.spec, anyNumber: true, repeatable: true, ...(isX ? { maxX: true } : {}) } : d.spec);
       result.effects.push({ type: "countersDivided", from, amount: amount(m[1]!), kind: m[2]! });
+    } else if (
+      (m = /^(?:~|it) deals X damage divided as you choose among up to (two|three) (target .+)$/i.exec(s)) &&
+      damageTarget(m[2]!.replace(/ and\/or /g, " or ").replace(/\b(creature|planeswalker|player|permanent)s\b/g, "$1"))
+    ) {
+      // Shatterskull Smashing : X blessures réparties entre au plus deux objets ; « If X is 6 or more, ~ deals twice X damage divided … instead ».
+      const spec = damageTarget(m[2]!.replace(/ and\/or /g, " or ").replace(/\b(creature|planeswalker|player|permanent)s\b/g, "$1"))!;
+      const from = result.targets.length;
+      target({ ...spec, anyNumber: true, repeatable: true, maxX: true, maxDistinct: NUMBER_WORDS[m[1]!.toLowerCase()] ?? 2 });
+      result.effects.push({ type: "damageDivided", from, amount: "X" });
+    } else if (/^if X is (\w+) or more, ~ deals twice X damage divided as you choose among them instead$/i.test(s) && result.effects.at(-1)?.type === "damageDivided") {
+      const n = amount(/^if X is (\w+)/i.exec(s)![1]!);
+      if (typeof n === "number") (result.effects.at(-1) as Extract<Effect, { type: "damageDivided" }>).doubleIfXAtLeast = n;
+      else result.unknown.push(sentence);
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage divided as you choose among (.+)$`, "i").exec(s)) && dividedTargets(amount(m[1]!), m[2]!)) {
       // Fire Covenant, Electrolyze, Arc Lightning : blessures réparties (601.2d), un emplacement de cible par blessure.
       const d = dividedTargets(amount(m[1]!), m[2]!)!;

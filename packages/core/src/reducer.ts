@@ -1030,6 +1030,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
 
       if (xSpec >= 0 && chosen.length - xSpec > xValue) throw new ActionError(`Au plus ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
       if (xSpec >= 0 && effects.targets[xSpec]!.exactX && chosen.length - xSpec !== xValue) throw new ActionError(`Choisis exactement ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
+      const distinctSpec = effects.targets.findIndex((s) => s.maxDistinct !== undefined);
+      if (distinctSpec >= 0 && new Set(chosen.slice(distinctSpec).map((t) => `${t.kind}:${t.id}`)).size > effects.targets[distinctSpec]!.maxDistinct!) {
+        throw new ActionError(`Au plus ${effects.targets[distinctSpec]!.maxDistinct} cibles différentes.`);
+      }
       if (x !== undefined) card.xValue = xValue;
       chosen.forEach((tgt, i) => {
         const spec = specAt(effects.targets, i)!;
@@ -3671,7 +3675,7 @@ function flushTriggers(g: GameState): boolean {
         const trigger = parsePermanentAbilities(d.text, src ? (g.cardData[src.cardId]?.name ?? "?") : "?").triggers[0];
         if (!src || !trigger) return;
         const owner = { instanceId: d.sourceId, controllerId: d.controllerId };
-        const hits = events.filter((e) => (!d.onlyCard || ("cardId" in e && e.cardId === d.cardId)) && conditionMatches(g, trigger.condition, e, owner));
+        const hits = events.filter((e) => (!d.onlyCard || ("cardId" in e && e.cardId === d.cardId)) && (!d.onlyPlayer || ("playerId" in e && e.playerId === d.onlyPlayer)) && conditionMatches(g, trigger.condition, e, owner));
         if (hits.length === 0) return;
         if (!d.repeat) fired.add(i);
         for (const e of d.repeat ? hits : hits.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: e, trigger, grantedText: d.text });
