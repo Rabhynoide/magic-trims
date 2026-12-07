@@ -1797,6 +1797,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       });
       continue;
     }
+    // The World Tree : « Search your library for any number of God cards, put them onto the battlefield, then shuffle. »
+    if ((m = /^search your library for any number of (creature|artifact|enchantment|planeswalker|[A-Z][a-z]+) cards, put them (into your hand|onto the battlefield)$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+      result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[2]!) ? "hand" : "battlefield", reveal: false, anyNumber: true });
+      continue;
+    }
     // Oreskos Explorer : « Search your library for up to X Plains cards, where X is the number of players who control more lands than you.
     // Reveal those cards, put them into your hand, then shuffle. »
     if ((m = /^search your library for up to X ((?:basic )?(?:land|plains|island|swamp|mountain|forest)) cards, where X is (.+)$/i.exec(s))) {
@@ -3865,11 +3870,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "bite", a, b: target({ ...bSpec, ...(m[4] ? { distinct: true } : {}) }), ...(times ? { times } : {}) });
     } else if (/^if the creature you control has trample, excess damage is dealt to that creature's controller instead$/i.test(s) && result.effects.at(-1)?.type === "bite") {
       (result.effects.at(-1) as Extract<Effect, { type: "bite" }>).trampleExcess = true;
-    } else if ((m = /^target (creature you control) fights (up to one )?target (creature .+)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+    } else if ((m = /^(another )?target ([^,]+? you control) fights (up to one )?target (creature .+)$/i.exec(s)) && parsePermanentFilter(m[2]!) && parsePermanentFilter(m[4]!)) {
       // Smell Fear : « Target creature you control fights up to one target creature you don't control. »
+      // Tovolar's Huntmaster : « Another target Wolf or Werewolf you control fights target creature you don't control. »
+      m = [m[0], m[2], m[3], m[4], m[1]] as unknown as RegExpExecArray;
       const fa = parsePermanentFilter(m[1]!)!;
       const fb = parsePermanentFilter(m[3]!)!;
-      const a = target({ label: permanentLabel(fa), permanent: fa });
+      const a = target({ label: permanentLabel(fa), permanent: fa, ...(m[4] ? { another: true } : {}) });
       result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, ...(m[2] ? { upTo: true } : {}) }) });
     } else if (
       (m = /^(?:target (.+?) (must be blocked) this turn if able|all creatures able to block target (.+?) this turn do so|target (.+?) (blocks) this turn if able)$/i.exec(s)) &&
@@ -4167,6 +4174,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Reckoner Bankbuster : « create a Treasure token and a 1/1 colorless Pilot creature token with "…" ».
       const name = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: 1, tapped: !!m[1] }, { type: "token", count: 1, token: parseToken(m[3]!)!, tapped: false });
+    } else if ((m = new RegExp(`^(?:you )?create (?:a|an) (${NAMED_TOKEN_RE}) token or (?:a|an) (${NAMED_TOKEN_RE}) token$`, "i").exec(s))) {
+      // Tireless Provisioner : « create a Food token or a Treasure token » (choix à la résolution).
+      const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+      result.effects.push({ type: "namedToken", name: cap(m[1]!), orName: cap(m[2]!), count: 1, tapped: false });
     } else if ((m = new RegExp(`^(?:you )?create ${NUM} (tapped )?(${NAMED_TOKEN_RE}) tokens?$`, "i").exec(s))) {
       const name = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2] });

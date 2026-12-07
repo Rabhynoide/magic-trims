@@ -1340,7 +1340,7 @@ type EffectBase =
    * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
    * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
    */
-  | { type: "search"; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[] }
+  | { type: "search"; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean }
   /**
    * Jace, Architect of Thought : « For each player, search that player's library for a nonland card and exile it, then that player shuffles. »
    * Le contrôleur cherche dans chaque bibliothèque (une carte au plus, 701.19b), dans l'ordre du tour. `castFree` : « You may cast those cards
@@ -1392,7 +1392,7 @@ type EffectBase =
   /** « Untap up to three lands. » (les terrains engagés du lanceur, choisis d'office) */
   | { type: "untapLands"; count: number }
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
-  | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who }
+  | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string }
   /**
    * Rôles (111.10j-r, 303.7) : « Create a Wicked Role token attached to up to one target creature you control » (Witch's Mark).
    * `host` : l'hôte du jeton Aura : une cible (indice), « it / that creature » (la créature de l'événement, sinon la source : Cursed Courtier),

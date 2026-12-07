@@ -442,6 +442,8 @@ export type StaticAbility =
   | { kind: "transformCopyExiled"; except: CopyExcept; counters?: string }
   /** Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c : sans pile ; l'emblème est lié à cet objet, `exileLink`). */
   | { kind: "enterEmblem"; text: string }
+  /** Altar of the Pantheon : « Your devotion to each color and each combination of colors is increased by one. » (700.5). */
+  | { kind: "devotionBonus"; amount: number }
   /** Emblème de Tibalt : « You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells. » */
   | { kind: "playExiledLinked"; anyColor: boolean }
   | { kind: "playerShroud" }
@@ -1612,6 +1614,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const when = cond ? parseStaticCondition(cond[1]!.replace(/^(?:~|this creature) is /i, "it is ")) : undefined;
     if (rd && !rd.turn && when !== null) return { kind: "damageRedirect", spec: rd.spec, ...(when ? { when } : {}) };
   }
+  if (/^your devotion to each color and each combination of colors is increased by one$/i.test(l)) return { kind: "devotionBonus", amount: 1 };
   if ((m = /^as ~ enters, you get an emblem with "(.+?)\.?"$/i.exec(l))) {
     const inner = m[1]!.replace(/\.$/, "");
     if (parseStaticLine(inner)) return { kind: "enterEmblem", text: `${inner}.` };
@@ -2161,6 +2164,13 @@ export function lostPrintedAbilities(g: GameState, card: CardInstance): boolean 
 }
 
 /** Effets statiques de la face visible d'un permanent : rien s'il a perdu ses capacités. */
+/** Altar of the Pantheon : ce qui s'ajoute à la dévotion de ce joueur, à toute couleur ou combinaison de couleurs (700.5). */
+export function devotionBonus(g: GameState, playerId: PlayerId): number {
+  return battlefield(g)
+    .filter((c) => c.controllerId === playerId && !c.faceDown)
+    .reduce((n, c) => n + staticsOf(g, c).reduce((k, s) => k + (s.kind === "devotionBonus" ? s.amount : 0), 0), 0);
+}
+
 export function staticsOf(g: GameState, card: CardInstance): StaticAbility[] {
   if (card.faceDown || card.zone !== "battlefield" || lostPrintedAbilities(g, card)) return [];
   return rawStaticsOf(g, card);
@@ -2351,7 +2361,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
           const data = g.cardData[c.cardId];
           const cost = data?.faces?.[c.faceIndex]?.manaCost || data?.manaCost || "";
           return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").some((s) => spec.colors.includes(s))).length;
-        }, 0);
+        }, devotionBonus(g, me.id));
     case "namedLands":
       return new Set(battlefield(g).filter((c) => c.controllerId === me.id && stateTypeLine(stateOf(g, c)).includes("Land")).map((c) => stateOf(g, c).name)).size;
     case "drawnThisTurn":

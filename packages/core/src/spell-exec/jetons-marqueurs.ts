@@ -83,7 +83,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "namedToken": {
       // Les quantités sont lues pour tous les joueurs avant de créer le moindre jeton.
-      for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) createNamedTokens(g, owner, effect.name, n, effect.tapped);
+      for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
+        const name = effect.orName ? askReplacementChoice(owner.id, `${sourceName} : quel jeton créer ?`, [{ id: effect.name, label: `Jeton ${effect.name}` }, { id: effect.orName, label: `Jeton ${effect.orName}` }], effect.orName) : effect.name;
+        createNamedTokens(g, owner, name, n, effect.tapped);
+      }
       break;
     }
     case "roleToken": {

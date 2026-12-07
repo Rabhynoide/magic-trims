@@ -3,7 +3,7 @@ import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
-import { type DamageSource, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
+import { type DamageSource, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
@@ -116,7 +116,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         const data = g.cardData[c.cardId];
         const cost = data?.faces?.[c.faceIndex]?.manaCost || data?.manaCost || "";
         return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").includes(color)).length;
-      }, 0);
+      }, devotionBonus(g, caster.id));
   const devotion = () => devotionTo("B");
   // `who` : le joueur touché, pour les quantités propres à chaque joueur (« for each creature they control »).
   const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster) =>
