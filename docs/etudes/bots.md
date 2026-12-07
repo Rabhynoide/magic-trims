@@ -34,6 +34,15 @@ Synthèse d'un fil de discussion avec le user. Aucun code n'est encore écrit ; 
 3. **Recherche bornée dans le temps** (MCTS déterminisé : plusieurs tirages plausibles des mains et bibliothèques adverses, moyenne des résultats), dans un thread séparé ; le temps alloué (1 à 5 s) donne les niveaux de difficulté. Le bot ne voit que ce que voit un joueur (`view.ts`).
 4. **Optionnel : apprentissage automatique** sur les milliers de parties de l'étape 1. D'abord régler automatiquement les poids de la fonction d'évaluation en faisant jouer les variantes entre elles, puis éventuellement un petit réseau de neurones (quelques centaines de milliers de paramètres, entraîné en minutes sur la RTX 2080 SUPER du user, livré en fichier, hors ligne) qui estime « qui gagne » à la place de la formule.
 
+## Stockage des parties (replays)
+
+- Ne pas stocker les journaux texte : stocker des **replays**. Le moteur est déterministe (graine `seed` de `rng.ts`), donc une partie = graine + decks (référence) + version du moteur + liste des actions. On en régénère après coup le journal lisible, l'état à chaque instant, ou les positions pour l'apprentissage. Quelques Ko par partie.
+- Où : en local sur le PC (dossier de l'appli), pas dans Git ni sur le serveur central. Les parties entre amis peuvent produire le même replay chez l'hôte (les plus précieuses : vrais choix humains).
+- Format : JSON Lines compressé (`.jsonl.gz`, une partie par ligne), lu directement par Python. Un format binaire (Parquet) ne se justifie qu'à des millions de parties ; conversion possible plus tard.
+- Piège : un replay ne se rejoue qu'avec la même version du moteur ; noter la version dans chaque fichier, et extraire les positions pour l'apprentissage tant que les replays sont valides.
+- Décision à appliquer dès l'étape 1 : le script de parties bot contre bot écrit directement ce format, et ne renvoie qu'un résumé court (pas de journaux complets) pour économiser les tokens quand un fil Claude le lance. Les parties de bots ne consomment aucun token en elles-mêmes.
+- Où lancer : dans le cloud (fils Claude qui débusquent des bugs, petite série d'une vingtaine de parties en CI comme garde-fou), sur le PC du user pour les longues séries et l'entraînement (RTX 2080). Même script partout ; un écran dans l'appli (choix des decks, statistiques, mode spectateur) pourra suivre.
+
 ## Risques et points ouverts
 
 - **Vitesse du moteur** : chaque coup simulé copie tout l'état. À mesurer à l'étape 1 avant de lancer l'étape 3 ; pistes si trop lent : copie partielle, annulation d'action, profondeur réduite.
