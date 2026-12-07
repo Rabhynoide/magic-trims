@@ -3343,10 +3343,21 @@ function extraTriggers(g: GameState, permanents: CardInstance[], source: CardIns
     if (doubler.controllerId !== source.controllerId) continue;
     for (const st of staticsOf(g, doubler)) {
       if (st.kind !== "triggerDoubler") continue;
-      if (st.entering && event.type === "enters") extra++;
+      if (st.entering && event.type === "enters") {
+        const entered = g.cards[event.cardId];
+        const tl = entered ? currentTypeLine(g, entered).toLowerCase() : "";
+        if (!st.enteringTypes || st.enteringTypes.some((t) => tl.includes(t))) extra++;
+      }
       // Un déclencheur « dies » / « leaves » se lit sur le permanent tel qu'il était sur le champ de bataille (603.10a) : il est déjà au cimetière.
       const wasOnBattlefield = source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId);
       if (st.legendaryCreature && wasOnBattlefield && isCreature(g, source) && /\bLegendary\b/.test(currentTypeLine(g, source))) extra++;
+      if (st.subtypes) {
+        const data = g.cardData[dataId];
+        const face = data?.faces?.[faceIndex];
+        const has = (sub: string) => typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", sub);
+        // Une seule fois de plus, même si le permanent est à la fois Shaman et Wizard.
+        if (st.subtypes.some((x) => has(x.subtype) && (!x.other || doubler.instanceId !== source.instanceId))) extra++;
+      }
       if (st.subtype && doubler.instanceId !== source.instanceId) {
         const data = g.cardData[dataId];
         const face = data?.faces?.[faceIndex];

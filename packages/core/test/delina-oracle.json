@@ -1,0 +1,243 @@
+[
+ {
+  "name": "Mindclaw Shaman",
+  "typeLine": "Creature — Lizard Shaman",
+  "oracleText": "When this creature enters, target opponent reveals their hand. You may cast an instant or sorcery spell from among those cards without paying its mana cost.",
+  "manaCost": "{4}{R}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Fear of Burning Alive",
+  "typeLine": "Enchantment Creature — Nightmare",
+  "oracleText": "When this creature enters, it deals 4 damage to each opponent.\nDelirium — Whenever a source you control deals noncombat damage to an opponent, if there are four or more card types among cards in your graveyard, this creature deals that amount of damage to target creature that player controls.",
+  "manaCost": "{4}{R}{R}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Harmonic Prodigy",
+  "typeLine": "Creature — Human Wizard",
+  "oracleText": "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nIf a triggered ability of a Shaman or another Wizard you control triggers, that ability triggers an additional time.",
+  "manaCost": "{1}{R}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Return the Favor",
+  "typeLine": "Instant",
+  "oracleText": "Spree (Choose one or more additional costs.)\n+ {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability. You may choose new targets for the copy.\n+ {1} — Change the target of target spell or ability with a single target.",
+  "manaCost": "{R}{R}"
+ },
+ {
+  "name": "Balefire Dragon",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, it deals that much damage to each creature that player controls.",
+  "manaCost": "{5}{R}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Wild Magic Surge",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target permanent an opponent controls. Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent. They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
+  "manaCost": "{R}{R}"
+ },
+ {
+  "name": "Warstorm Surge",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you control enters, it deals damage equal to its power to any target.",
+  "manaCost": "{5}{R}"
+ },
+ {
+  "name": "Sunspine Lynx",
+  "typeLine": "Creature — Elemental Cat",
+  "oracleText": "Players can't gain life.\nDamage can't be prevented.\nWhen this creature enters, it deals damage to each player equal to the number of nonbasic lands that player controls.",
+  "manaCost": "{2}{R}{R}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Cursed Mirror",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {R}.\nAs this artifact enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste.",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Imperial Recruiter",
+  "typeLine": "Creature — Human Advisor",
+  "oracleText": "When this creature enters, search your library for a creature card with power 2 or less, reveal it, put it into your hand, then shuffle.",
+  "manaCost": "{2}{R}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Wyll, Blade of Frontiers",
+  "typeLine": "Legendary Creature — Human Warlock",
+  "oracleText": "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.\nWhenever you roll one or more dice, put a +1/+1 counter on Wyll.\nChoose a Background (You can have a Background as a second commander.)",
+  "manaCost": "{1}{R}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Barbarian Class",
+  "typeLine": "Enchantment — Class",
+  "oracleText": "(Gain the next level as a sorcery to add its ability.)\nIf you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.\n{1}{R}: Level 2\nWhenever you roll one or more dice, target creature you control gets +2/+0 and gains menace until end of turn.\n{2}{R}: Level 3\nCreatures you control have haste.",
+  "manaCost": "{R}"
+ },
+ {
+  "name": "Arena of Glory",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Mountain.\n{T}: Add {R}.\n{R}, {T}, Exert this land: Add {R}{R}. If any of that mana is spent on a creature spell, it gains haste until end of turn. (An exerted permanent won't untap during your next untap step.)"
+ },
+ {
+  "name": "Port Razer",
+  "typeLine": "Creature — Orc Pirate",
+  "oracleText": "Whenever this creature deals combat damage to a player, untap each creature you control. After this phase, there is an additional combat phase.\nThis creature can't attack a player it has already attacked this turn.",
+  "manaCost": "{3}{R}{R}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Spinerock Knoll",
+  "typeLine": "Land",
+  "oracleText": "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nThis land enters tapped.\n{T}: Add {R}.\n{R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
+ },
+ {
+  "name": "Parapet Thrasher",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\nWhenever one or more Dragons you control deal combat damage to an opponent, choose one that hasn't been chosen this turn —\n• Destroy target artifact that opponent controls.\n• This creature deals 4 damage to each other opponent.\n• Exile the top card of your library. You may play it this turn.",
+  "manaCost": "{2}{R}{R}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Panharmonicon",
+  "typeLine": "Artifact",
+  "oracleText": "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Shatterskull Smashing // Shatterskull, the Hammer Pass",
+  "typeLine": "Sorcery // Land",
+  "oracleText": "Shatterskull Smashing deals X damage divided as you choose among up to two target creatures and/or planeswalkers. If X is 6 or more, Shatterskull Smashing deals twice X damage divided as you choose among them instead.\n//\nAs this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {R}.",
+  "manaCost": "{X}{R}{R}",
+  "faces": [
+   {
+    "name": "Shatterskull Smashing",
+    "typeLine": "Sorcery",
+    "oracleText": "Shatterskull Smashing deals X damage divided as you choose among up to two target creatures and/or planeswalkers. If X is 6 or more, Shatterskull Smashing deals twice X damage divided as you choose among them instead."
+   },
+   {
+    "name": "Shatterskull, the Hammer Pass",
+    "typeLine": "Land",
+    "oracleText": "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {R}."
+   }
+  ]
+ },
+ {
+  "name": "Pyrogoyf",
+  "typeLine": "Creature — Lhurgoyf",
+  "oracleText": "Pyrogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.\nWhenever this creature or another Lhurgoyf creature you control enters, that creature deals damage equal to its power to any target.",
+  "manaCost": "{3}{R}",
+  "power": "*",
+  "toughness": "1+*"
+ },
+ {
+  "name": "Diamond City",
+  "typeLine": "Land",
+  "oracleText": "This land enters with a shield counter on it. (If it would be dealt damage or destroyed, remove a shield counter from it instead.)\n{T}: Add {C}.\n{T}: Move a shield counter from this land onto target creature. Activate only if two or more creatures entered the battlefield under your control this turn."
+ },
+ {
+  "name": "Wyll's Reversal",
+  "typeLine": "Instant",
+  "oracleText": "Choose target spell or ability with one or more targets. Roll a d20 and add the greatest power among creatures you control.\n1—14 | You may choose new targets for that spell or ability.\n15+ | You may choose new targets for that spell or ability. Then copy it. You may choose new targets for the copy.",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Delina, Wild Mage",
+  "typeLine": "Legendary Creature — Elf Shaman",
+  "oracleText": "Whenever Delina attacks, choose target creature you control, then roll a d20.\n1—14 | Create a tapped and attacking token that's a copy of that creature, except it's not legendary and it has \"At end of combat, exile this token.\"\n15—20 | Create one of those tokens. You may roll again.",
+  "manaCost": "{3}{R}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Anticausal Vestige",
+  "typeLine": "Creature — Eldrazi",
+  "oracleText": "When this creature leaves the battlefield, draw a card, then you may put a permanent card with mana value less than or equal to the number of lands you control from your hand onto the battlefield tapped.\nWarp {4} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)",
+  "manaCost": "{6}",
+  "power": "7",
+  "toughness": "5"
+ },
+ {
+  "name": "Radiant Performer",
+  "typeLine": "Creature — Human Wizard",
+  "oracleText": "Flash\nWhen this creature enters, if you cast it from your hand, choose target spell or ability that targets only a single permanent or player. Copy that spell or ability for each other permanent or player the spell or ability could target. Each copy targets a different one of those permanents and players.",
+  "manaCost": "{3}{R}{R}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Great Train Heist",
+  "typeLine": "Instant",
+  "oracleText": "Spree (Choose one or more additional costs.)\n+ {2}{R} — Untap all creatures you control. If it's your combat phase, there is an additional combat phase after this phase.\n+ {2} — Creatures you control get +1/+0 and gain first strike until end of turn.\n+ {R} — Choose target opponent. Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token.",
+  "manaCost": "{R}"
+ },
+ {
+  "name": "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki",
+  "typeLine": "Enchantment — Saga // Enchantment Creature — Goblin Shaman",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter.)\nI — Create a 2/2 red Goblin Shaman creature token with \"Whenever this token attacks, create a Treasure token.\"\nII — You may discard up to two cards. If you do, draw that many cards.\nIII — Exile this Saga, then return it to the battlefield transformed under your control.\n//\n{1}, {T}: Create a token that's a copy of another target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step.",
+  "manaCost": "{2}{R}",
+  "faces": [
+   {
+    "name": "Fable of the Mirror-Breaker",
+    "typeLine": "Enchantment — Saga",
+    "oracleText": "(As this Saga enters and after your draw step, add a lore counter.)\nI — Create a 2/2 red Goblin Shaman creature token with \"Whenever this token attacks, create a Treasure token.\"\nII — You may discard up to two cards. If you do, draw that many cards.\nIII — Exile this Saga, then return it to the battlefield transformed under your control."
+   },
+   {
+    "name": "Reflection of Kiki-Jiki",
+    "typeLine": "Enchantment Creature — Goblin Shaman",
+    "oracleText": "{1}, {T}: Create a token that's a copy of another target nonlegendary creature you control, except it has haste. Sacrifice it at the beginning of the next end step."
+   }
+  ]
+ },
+ {
+  "name": "Bolt Bend",
+  "typeLine": "Instant",
+  "oracleText": "This spell costs {3} less to cast if you control a creature with power 4 or greater.\nChange the target of target spell or ability with a single target.",
+  "manaCost": "{3}{R}"
+ },
+ {
+  "name": "Aspiring Champion",
+  "typeLine": "Creature — Astartes Warrior",
+  "oracleText": "Menace\nRuinous Ascension — When this creature deals combat damage to a player, sacrifice it. If you do, reveal cards from the top of your library until you reveal a creature card. Put that card onto the battlefield, then shuffle the rest into your library. If that creature is a Demon, it deals damage equal to its power to each opponent.",
+  "manaCost": "{3}{R}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Calamity, Galloping Inferno",
+  "typeLine": "Legendary Creature — Horse Mount",
+  "oracleText": "Haste\nWhenever Calamity attacks while saddled, choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it. Sacrifice that token at the beginning of the next end step. Repeat this process once.\nSaddle 1",
+  "manaCost": "{4}{R}{R}",
+  "power": "4",
+  "toughness": "6"
+ },
+ {
+  "name": "Headliner Scarlett",
+  "typeLine": "Legendary Creature — Human Warlock",
+  "oracleText": "Haste\nWhen Headliner Scarlett enters, creatures target player controls can't block this turn.\nAt the beginning of your upkeep, exile the top card of your library face down. You may look at and play that card this turn.",
+  "manaCost": "{3}{R}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Star Athlete",
+  "typeLine": "Creature — Human Warrior",
+  "oracleText": "Menace\nWhenever this creature attacks, choose up to one target nonland permanent. Its controller may sacrifice it. If they don't, this creature deals 5 damage to that player.\nBlitz {3}{R} (If you cast this spell for its blitz cost, it gains haste and \"When this creature dies, draw a card.\" Sacrifice it at the beginning of the next end step.)",
+  "manaCost": "{1}{R}{R}",
+  "power": "3",
+  "toughness": "2"
+ }
+]

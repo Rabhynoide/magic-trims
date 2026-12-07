@@ -119,6 +119,10 @@ export type StaticAbility =
   | { kind: "maxHandSize"; who: "you" | "opponents"; delta?: number; set?: number }
   /** « Your opponents can't gain life. » */
   | { kind: "opponentsCantGainLife" }
+  /** Sunspine Lynx : « Players can't gain life. » (tous les joueurs, dont son contrôleur). */
+  | { kind: "playersCantGainLife" }
+  /** Sunspine Lynx : « Damage can't be prevented. » (615.12, toute blessure). */
+  | { kind: "allDamageUnpreventable" }
   /** Narset, Parter of Veils : « Each opponent can't draw more than one card each turn. » */
   | { kind: "opponentsDrawOne" }
   /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
@@ -290,7 +294,7 @@ export type StaticAbility =
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
-  | { kind: "triggerDoubler"; entering?: boolean; subtype?: string; legendaryCreature?: boolean }
+  | { kind: "triggerDoubler"; entering?: boolean; /** Panharmonicon : seuls les permanents de ces types qui arrivent comptent (« an artifact or creature entering »). */ enteringTypes?: string[]; subtype?: string; /** Harmonic Prodigy : « a Shaman or another Wizard » ; `other` exclut le permanent lui-même. */ subtypes?: { subtype: string; other: boolean }[]; legendaryCreature?: boolean }
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
@@ -1542,6 +1546,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return { kind: "attackTax", amount: parseInt(m[2]!, 10), scope };
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
+  if (/^players can't gain life$/i.test(l)) return { kind: "playersCantGainLife" };
+  if (/^damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable" };
   if (/^each opponent can't draw more than one card each turn$/i.test(l)) return { kind: "opponentsDrawOne" };
   if (/^players can't get counters$/i.test(l)) return { kind: "playersNoCounters" };
   if (/^you don't lose the game for having 0 or less life$/i.test(l)) return { kind: "noLoseAtZeroLife" };
@@ -1871,6 +1877,17 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if (/^if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", entering: true };
+  }
+  // Panharmonicon : « If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time. »
+  if ((m = /^if an? ([a-z]+(?: or [a-z]+)*) entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.exec(l))) {
+    return { kind: "triggerDoubler", entering: true, enteringTypes: m[1]!.toLowerCase().split(" or ") };
+  }
+  // Harmonic Prodigy : « If a triggered ability of a Shaman or another Wizard you control triggers, that ability triggers an additional time. »
+  if ((m = /^if a triggered ability of (an?|another) (\w+)(?: or (an?|another) (\w+))? you control triggers, that ability triggers an additional time$/i.exec(l))) {
+    const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    const subtypes = [{ subtype: cap(m[2]!), other: m[1]!.toLowerCase() === "another" }];
+    if (m[4]) subtypes.push({ subtype: cap(m[4]), other: m[3]!.toLowerCase() === "another" });
+    return { kind: "triggerDoubler", subtypes };
   }
   if (/^as ~ enters, choose two players$/i.test(l)) return { kind: "choosePlayers", count: 2 };
   if (/^as ~ enters, choose a creature type$/i.test(l)) return { kind: "chooseType", what: "creature" };
@@ -3296,7 +3313,10 @@ export function drawsLimitedToOne(g: GameState, playerId: PlayerId): boolean {
 
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
 export function cantGainLife(g: GameState, playerId: PlayerId): boolean {
-  return g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsCantGainLife"));
+  return (
+    g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsCantGainLife")) ||
+    g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "playersCantGainLife"))
+  );
 }
 
 /**
@@ -3822,7 +3842,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
     return !!perm && perm.zone === "battlefield" && !source.spell && staticsOf(g, perm).some((s) => s.kind === "selfDamageUnpreventable");
   })();
-  const unpreventable = (!!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable")) || !!g.damageUnpreventableTurn || !!source.unpreventable || unpreventableBy;
+  const unpreventable = (!!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable")) || !!g.damageUnpreventableTurn || !!source.unpreventable || unpreventableBy || g.turnOrder.some((id) => controls(g, id, "allDamageUnpreventable"));
   // Protection contre une couleur : les blessures de cette couleur sont prévenues (prévention complète : l'ordre ne change rien).
   if (target.card && !unpreventable) {
     const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
