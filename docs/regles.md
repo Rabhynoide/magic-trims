@@ -448,7 +448,7 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | Shaile : « each creature that entered the battlefield under your control this turn » | P | filtre `enteredThisTurn` + contrôlée par toi | une créature arrivée sous le contrôle d'un autre joueur puis volée compte | #231 |
 | Augusta : « untap each creature you control, then tap any number of creatures you control » | P | `tapUntappedX` (options après le dégagement qui précède) | le choix est demandé au début de la résolution (même résultat) | #231 |
 
-## Deck Delina, Wild Mage (cartes simples, PR 408)
+## Deck Delina, Wild Mage (cartes simples, PR 409)
 
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|
