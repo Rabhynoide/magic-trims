@@ -401,7 +401,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     .flatMap((line) => splitSentencesOutsideQuotes(line))
     // « Scry 2, then draw two cards. »
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
-    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$/i.test(s) ? [s] : villainSplit(s) ?? s.split(/,\s*then\s+/i)))
+    // « exile ~, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer) : une seule action.
+    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him|it|~) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? s.split(/,\s*then\s+/i)))
+    // Thaumatic Compass : « Untap target attacking creature an opponent controls and remove it from combat. » : deux phrases sur la même cible.
+    .flatMap((s) => {
+      const u = /^(untap target .+?) and (remove it from combat\.?)$/i.exec(s);
+      return u ? [u[1]!, u[2]!.charAt(0).toUpperCase() + u[2]!.slice(1)] : [s];
+    })
     // Lightning Runner : « untap all creatures you control, and after this phase, there is an additional combat phase » : deux phrases.
     .flatMap((s) => s.split(/, and (?=after this phase, there is )/i).map((p, i) => (i > 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p)))
     // Hercules : « put a +1/+1 counter on him. He gains indestructible until end of turn. » : « him » et « he » sont la source.
@@ -450,6 +456,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // Table de dé : la ligne en cours s'applique à toutes les phrases suivantes jusqu'à la ligne suivante.
   let rollRow: { from: number; min: number; max: number } | null = null;
   let pendingNoCounters: { from: number; kind: string } | null = null;
+  let pendingSelfCounters: { from: number; kind: string; atLeast: number } | null = null;
   let pendingXAtLeast: { from: number; n: number } | null = null;
   let pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null = null;
   // « If a land card was milled this way, … » : les cartes déplacées par un effet précédent.
@@ -473,6 +480,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (pendingMainPhase !== null) for (const e of result.effects.slice(pendingMainPhase)) e.ifMainPhase = true;
     if (pendingNoCounters) for (const e of result.effects.slice(pendingNoCounters.from)) e.ifSelfNoCounters = pendingNoCounters.kind;
     pendingNoCounters = null;
+    if (pendingSelfCounters) for (const e of result.effects.slice(pendingSelfCounters.from)) e.ifSelfCounters = { kind: pendingSelfCounters.kind, atLeast: pendingSelfCounters.atLeast };
+    pendingSelfCounters = null;
     if (pendingXAtLeast) for (const e of result.effects.slice(pendingXAtLeast.from)) e.ifXAtLeast = pendingXAtLeast.n;
     pendingXAtLeast = null;
     pendingIf = null;
@@ -546,7 +555,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     result.targets.splice(0, result.targets.length, ...structuredClone(snap.targets));
     followUps.splice(0, followUps.length, ...snap.followUps);
     result.unknown.length = snap.unknown;
-    pendingIf = pendingGraveyard = pendingTargetIs = pendingNoCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
+    pendingIf = pendingGraveyard = pendingTargetIs = pendingNoCounters = pendingSelfCounters = pendingXAtLeast = pendingCastAlt = pendingFlip = pendingClash = pendingVote = pendingPerVote = pendingThisWay = null;
     pendingPrevented = null;
     pendingMainPhase = pendingKicked = pendingDesignation = pendingGift = pendingPaid = pendingFromHand = null;
     pendingKickedWith = {};
@@ -1080,6 +1089,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, minPower: parseInt(m[1]!, 10) } };
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
+    // Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it, transform ~. » (la créature visée juste avant).
+    if ((m = new RegExp(`^then if that creature has ${NUM} or more ([\\w+/-]+) counters on it, (.+)$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && result.targets.length > 0 && result.targets[result.targets.length - 1]!.permanent) {
+      pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, minCounters: { kind: counterKind(m[2]!), atLeast: amount(m[1]!) as number } } };
+      s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+    }
     // 722.3a : « ~ becomes prepared ».
     if (/^(?:~|it) becomes prepared$/i.test(s)) {
       result.effects.push({ type: "becomePrepared" });
@@ -1109,6 +1123,39 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "doubleCounters", target: t, ...(m[2] ? {} : { single: true }), ...(kind ? { kind } : {}) });
       } else result.effects.push({ type: "doubleCounters", on: /~/.test(s) ? "self" : "event", ...(kind ? { kind } : {}) });
       continue;
+    }
+    // Chandra, Fire of Kaladesh : « If ~ has dealt 3 or more damage this turn, exile her, then return her … transformed … ».
+    if ((m = /^if ~ has dealt (\d+) or more damage this turn, (.+)$/i.exec(s))) {
+      const rest = parseSpellEffects(`${m[2]!.charAt(0).toUpperCase()}${m[2]!.slice(1)}.`, cardName);
+      if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+        for (const e of rest.effects) e.ifSelfDealtAtLeast = parseInt(m[1]!, 10);
+        result.effects.push(...rest.effects);
+        continue;
+      }
+    }
+    // Azor's Gateway : « If cards with five or more different mana values are exiled with ~, you gain 5 life, untap ~, and transform it. »
+    if ((m = new RegExp(`^if cards with ${NUM} or more different mana values are exiled with ~, (.+)$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+      const rest = parseSpellEffects(`${m[2]!.charAt(0).toUpperCase()}${m[2]!.slice(1)}.`, cardName);
+      if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+        for (const e of rest.effects) e.ifExiledWithDistinctMv = amount(m[1]!) as number;
+        result.effects.push(...rest.effects);
+        continue;
+      }
+    }
+    // Treasure Map : « Then if there are three or more landmark counters on it, remove those counters, transform ~, and create three Treasure tokens. »
+    if ((m = new RegExp(`^(?:then )?if (?:there are ${NUM} or more ([\\w+/-]+) counters on (?:it|~)|~ has ${NUM} or more ([\\w+/-]+) counters on it), (.+)$`, "i").exec(s)) && typeof amount((m[1] ?? m[3])!) === "number") {
+      const kind = counterKind((m[2] ?? m[4])!);
+      pendingSelfCounters = { from: result.effects.length, kind, atLeast: amount((m[1] ?? m[3])!) as number };
+      s = m[5]!.replace(/^remove those counters(?=,| and|$)/i, `remove all ${kind} counters from ~`);
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+      // Une suite d'actions sans cible (« remove …, transform ~, and create … ») : lue comme un texte à part.
+      if (/, /.test(s)) {
+        const rest = parseSpellEffects(`${s}.`, cardName);
+        if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+          result.effects.push(...rest.effects);
+          continue;
+        }
+      }
     }
     // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
     if ((m = /^(?:then )?if (?:there are no (\w+) counters on ~|~ has no (\w+) counters on it), (.+)$/i.exec(s))) {
@@ -1179,6 +1226,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Seuil (Far Wanderings) : « If there are seven or more cards in your graveyard, instead search … » : la phrase précédente n'a lieu que sans le seuil.
     // Maîtrise des sorts (Animist's Awakening) : « Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, … ».
     s = s.replace(/^spell mastery — (?=if there are )/i, "");
+    // Search for Azcanta : « Then if you have seven or more cards in your graveyard, … ».
+    s = s.replace(/^(?:then )?if you have (\w+) or more cards in your graveyard, /i, "If there are $1 or more cards in your graveyard, ");
     if ((m = /^if there are (\w+) or more (?:([a-z]+(?: and\/or [a-z]+)?) )?cards in your graveyard, (.+)$/i.exec(s)) && typeof amount(m[1]!) === "number") {
       const kinds = m[2] ? m[2].toLowerCase().split(" and/or ") : [];
       const cond = { types: kinds, atLeast: amount(m[1]!) as number, ...(kinds.length > 1 ? { anyOf: true } : {}) };
@@ -1274,7 +1323,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
     // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
-    if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "eventCardToHand")) {
+    if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
       pendingPaid = result.effects.length;
       s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
@@ -2111,6 +2160,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Archangel Avacyn : « transform ~ at the beginning of the next upkeep » (capacité retardée, 603.7 : au prochain entretien, quel qu'en soit le joueur actif).
+    if (/^transform ~ at the beginning of the next upkeep$/i.test(s)) {
+      result.effects.push({ type: "delayedNextUpkeep", who: "you", body: "transform ~" });
+      continue;
+    }
     // Arcane Denial : « Its controller may draw up to two cards at the beginning of the next turn's upkeep. » / « You draw a card at the beginning of … ».
     if ((m = /^(its controller|you) (.+) at the beginning of the next turn's upkeep$/i.exec(s)) && (/^you$/i.test(m[1]!) || result.targets.length > 0)) {
       const you = /^you$/i.test(m[1]!);
@@ -2928,7 +2982,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // Coveted Jewel : « … gains control of ~. Untap it. »
-    if (/^untap (?:it|~)$/i.test(s) && prev?.type === "gainControl" && prev.permanent === "self") {
+    // Westvale Abbey : « Transform this land, then untap it. » (le même objet, 712.18).
+    if (/^untap (?:it|~)$/i.test(s) && ((prev?.type === "gainControl" && prev.permanent === "self") || prev?.type === "transformSelf")) {
       result.effects.push({ type: "untapSelf" });
       continue;
     }
@@ -3847,6 +3902,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const token = next ? parseToken(next[1]!.replace(/^an? /i, "")) : null;
       result.effects.push({ type: "exileTargets", first, draw: false, ...(token ? { tokenForController: token } : {}) });
       if (token) followUps.push(/^for each (?:creature|permanent) exiled this way, its controller creates /i);
+    } else if (/^exile (?:~|her|him), then return (?:her|him|it|~) to the battlefield transformed under (?:her|his|its) owner's control$/i.test(s)) {
+      // Liliana, Heretical Healer, Jace, Vryn's Prodigy : la source s'exile et revient transformée (712.14a), un nouvel objet.
+      result.effects.push({ type: "blinkSelf", transformed: true });
     } else if (/^exile ~$/i.test(s) && /^return it to the battlefield under its owner's control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
       // Kimoyo Beads : la source s'exile puis revient (un nouvel objet).
       result.effects.push({ type: "blinkSelf" });

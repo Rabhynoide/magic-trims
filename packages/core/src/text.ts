@@ -10,6 +10,9 @@ export function selfToTilde(oracleText: string, cardName: string): string {
   const shortThe = /^([A-Z][A-Za-z'-]{2,}) (?:and )?the [A-Z]/.exec(cardName)?.[1];
   // « Kiora of Fire and Ashes » s'appelle « Kiora » (« Rosie Cotton of South Lane » : « Rosie Cotton ») : le nom avant « of », seulement pour une carte sans virgule.
   const shortOf = !cardName.includes(",") && !cardName.includes("//") ? /^([A-Z][A-Za-z'-]{2,}(?: [A-Z][A-Za-z'-]+)?) of (?:the )?[A-Z]/.exec(cardName)?.[1] : undefined;
+  // « Garruk Relentless » s'appelle « Garruk » dans son texte (planeswalkers à deux mots) : le premier mot, comme le nom court avant « of ».
+  const front = cardName.split(" // ")[0]!;
+  const shortTwo = !front.includes(",") ? /^([A-Z][a-z'-]{2,}) [A-Z][a-z'-]+$/.exec(front)?.[1] : undefined;
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : [])].filter(Boolean);
   let text = oracleText.replace(/\([^)]*\)/g, "");
   // Kher Keep : « token named Kobolds of Kher Keep » : le nom de la carte dans un nom plus long n'est pas la carte.
@@ -21,7 +24,7 @@ export function selfToTilde(oracleText: string, cardName: string): string {
   for (const n of names) text = text.split(n).join("~");
   text = text.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i]!);
   // Le nom court avant « of » (« Kiora » pour « Kiora of Fire and Ashes ») ne remplace que le nom propre : mot entier, suivi d'un verbe ou d'une ponctuation (pas « Plant Wall creature », « Heroic »).
-  if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then)\\b|[,.:'])`, "g"), "~");
+  for (const short of [shortOf, shortTwo]) if (short) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|non-?[a-z]*|nontoken) )\\b${short}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then)\\b|[,.:'])`, "g"), "~");
   return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Spacecraft|Mount|Class|emblem)\b/gi, "~");
 }
 

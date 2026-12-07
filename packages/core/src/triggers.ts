@@ -261,7 +261,7 @@ type TriggerConditionBase =
   /** Lurking Chupacabra : « Whenever a creature you control explores ». */
   | { on: "explored"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
-  | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
+  | { on: "step"; step: "upkeep" | "draw" | "main1" | "beginCombat" | "endCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
   | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" | "conspire" } & CastFilter)
   /**
@@ -688,7 +688,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Ancient Cellarspawn : le sort de l'événement a coûté moins de mana que sa valeur de mana. */ castUnderpaid?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string } };
+  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Ancient Cellarspawn : le sort de l'événement a coûté moins de mana que sa valeur de mana. */ castUnderpaid?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string }; /** Kytheon : « if ~ and at least two other creatures attacked this combat » (créatures déclarées attaquantes, 508.1). */ selfAttackedWith?: number };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -974,6 +974,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
   if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
+  // Garruk Relentless : « When Garruk has two or fewer loyalty counters on him » (déclencheur d'état, 603.8).
+  if ((m = /^~ has (\w+ or (?:fewer|more)) ([^ ]+) counters on (?:him|her|it)$/i.exec(t))) {
+    const cond = parseStaticCondition(`it has ${m[1]!} ${m[2]!} counters on it`);
+    if (cond && cond.kind === "selfCounters") return { on: "stateHolds", condition: cond };
+  }
   // Merchant Ship, Drop of Honey : « you control no Islands », « there are no creatures on the battlefield » (déclencheur d'état, 603.8).
   if (/^(?:you control no |there are no )/i.test(t)) {
     const cond = parseStaticCondition(t);
@@ -1121,6 +1126,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if (/^the beginning of combat on your turn$/i.test(t)) return { on: "step", step: "beginCombat", whose: "you" };
   if (/^the beginning of each combat$/i.test(t)) return { on: "step", step: "beginCombat", whose: "any" };
+  // Kytheon, Hero of Akros : « At end of combat, … » (l'étape de fin de combat de chaque tour, 511).
+  if (/^end of combat$/i.test(t)) return { on: "step", step: "endCombat", whose: "any" };
   if (/^the beginning of enchanted player's first upkeep each turn$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true, first: true };
   if (/^the beginning of enchanted player's upkeep$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true };
   // Unstable Mutation, Cursed Land : « the upkeep of enchanted creature's controller ».
@@ -1537,7 +1544,9 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
     .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|them)[^.]*\.?$/i, "")
     // Cartographer's Hawk : « If you do, you may search your library for a Plains card, … » (chercher peut ne rien trouver, 701.23b, comme Demolition Field).
-    .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, ""))) return null;
+    .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, "")
+    // Search for Azcanta : « Then if you have seven or more cards in your graveyard, you may transform ~ » (choix à la résolution, `transformSelf.optional`).
+    .replace(/\byou may transform (?:~|it)\.?$/i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 
@@ -2022,6 +2031,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true, castBoth: true };
         body = castBoth[1]!;
       }
+      const attackedWith = /^if ~ and at least (\w+) other creatures attacked this combat, (.+)$/i.exec(body);
+      if (attackedWith && NUMBER_WORDS_AND_DIGITS(attackedWith[1]!) !== undefined) {
+        ifState = { ...ifState, selfAttackedWith: NUMBER_WORDS_AND_DIGITS(attackedWith[1]!)! };
+        body = attackedWith[2]!;
+      }
       // Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn, … ».
       const heroTurn = /^if you attacked with an? ([A-Z][a-z]+) this turn or an? ([A-Z][a-z]+) entered the battlefield under your control this turn, (.+)$/.exec(body);
       if (heroTurn) {
@@ -2177,7 +2191,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(oncePerTurn ? { oncePerTurn } : {}),
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
-        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield") ? { fromGraveyard: true } : {}),
+        // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
+        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && !e.underYou) ? { fromGraveyard: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),
@@ -2819,6 +2834,10 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     if (!src || !staticConditionHolds(g, ifState.condition, src)) return false;
   }
   if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
+  if (ifState.selfAttackedWith !== undefined) {
+    const declared = g.combat?.declared ?? [];
+    if (!declared.includes(sourceId) || declared.filter((id) => id !== sourceId).length < ifState.selfAttackedWith) return false;
+  }
   if (ifState.castUnderpaid) {
     const record = eventCardId ? g.players[controllerId]?.castHistory?.spells.find((r) => r.cardId === eventCardId) : undefined;
     if (!record || (record.manaSpent ?? record.manaValue) >= record.manaValue) return false;

@@ -120,6 +120,9 @@ export function parseCopyExcept(text: string): CopyExcept | null {
     let m: RegExpExecArray | null;
     if (/^it(?:'s not| isn't) legendary$/i.test(part)) {
       out.nonLegendary = true;
+    } else if ((m = /^its name is (~|[A-Z][\w' ,-]+)$/.exec(part))) {
+      // Olag, Ludevic's Hubris : « its name is Olag, Ludevic's Hubris » (« ~ » : le nom de la face qui copie).
+      out.name = m[1]!;
     } else if ((m = /^its starting loyalty is (\d+)$/i.exec(part))) {
       out.startingLoyalty = m[1]!;
     } else if ((m = /^it's an? (legendary )?((?:[A-Z][a-z]+ )*[A-Z][a-z]+) named ([A-Z][\w' ,-]+)$/.exec(part))) {
@@ -157,7 +160,10 @@ export function parseCopyExcept(text: string): CopyExcept | null {
       out.toughness = m[2]!;
     } else if ((m = /^it (?:has|gains) ((?:flying|vigilance|lifelink|trample|reach|menace|deathtouch|first strike|double strike|indestructible|hexproof)(?:(?:, | and |, and )(?:flying|vigilance|lifelink|trample|reach|menace|deathtouch|first strike|double strike|indestructible|hexproof))*)$/i.exec(part))) {
       out.keywords = [...(out.keywords ?? []), ...m[1]!.toLowerCase().split(/, and |, | and /)];
-    } else if ((m = /^it's an? (?:(\d+)\/(\d+) )?((?:(?:white|blue|black|red|green)(?:,? and |, | ))*)((?:[A-Za-z]+ )*?[A-Za-z]+) in addition to its other (?:colors and types|types)$/i.exec(part))) {
+    } else if ((m = /^it's an? (?:(\d+)\/(\d+) )?(legendary )?((?:(?:white|blue|black|red|green)(?:,? and |, | ))*)((?:[A-Za-z]+ )*?[A-Za-z]+) in addition to its other (?:colors and types|types)$/i.exec(part))) {
+      // Olag : « it's a legendary blue and black Zombie in addition to its other colors and types ».
+      if (m[3]) out.legendary = true;
+      m.splice(3, 1);
       if (m[1]) {
         out.power = m[1];
         out.toughness = m[2]!;

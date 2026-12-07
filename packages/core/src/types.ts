@@ -274,6 +274,8 @@ export interface CardInstance {
   lastDamagedTurn?: number;
   /** Joueurs blessés par ce permanent pendant le tour `turn` (`combat` : blessures de combat) : Otherworldly Escort, Steel Hellkite. */
   damagedPlayers?: { turn: number; players: PlayerId[]; combat: PlayerId[] };
+  /** Blessures infligées par cet objet pendant le tour `turn` (`moves` : le même objet, 400.7) : Chandra, Fire of Kaladesh (« if Chandra has dealt 3 or more damage this turn »). */
+  damageDealtTurn?: { turn: number; moves: number; amount: number };
   /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
   graveyardTurn?: number;
   /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */

@@ -532,6 +532,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (attackers.length > 0) g.players[g.turn.activePlayerId]!.attackedTurn = g.turn.number;
     for (const { cardId, defender, permanent, exert } of attackers) {
       combat.attackers[cardId] = defender;
+      (combat.declared ??= []).push(cardId);
       if (permanent) combat.attackTargets[cardId] = permanent;
       const card = g.cards[cardId]!;
       card.attackedTurn = g.turn.number;
@@ -4227,6 +4228,11 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   }
   // Infection et flétrissure (120.3) valent aussi hors combat : marqueurs poison pour un joueur, marqueurs -1/-1 pour une créature.
   const dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
+  if (dealer) {
+    const prev = dealer.damageDealtTurn;
+    const same = prev && prev.turn === g.turn.number && prev.moves === (dealer.moves ?? 0);
+    dealer.damageDealtTurn = { turn: g.turn.number, moves: dealer.moves ?? 0, amount: (same ? prev.amount : 0) + amount };
+  }
   const onBattlefield = dealer?.zone === "battlefield" && !dealer.faceDown;
   const infect = onBattlefield && hasKeyword(g, dealer!, "Infect");
   const wither = infect || (onBattlefield && hasKeyword(g, dealer!, "Wither"));
@@ -4607,6 +4613,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       const back = card(effect.ifTargetIs.target);
       if (!back || (effect.ifTargetIs.subtype && !hasCreatureType(g, back, effect.ifTargetIs.subtype))) continue;
       if (effect.ifTargetIs.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < effect.ifTargetIs.minPower)) continue;
+      if (effect.ifTargetIs.minCounters && (back.zone !== "battlefield" || (back.counters[effect.ifTargetIs.minCounters.kind] ?? 0) < effect.ifTargetIs.minCounters.atLeast)) continue;
     }
     if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) continue;
     if (effect.ifGraveyard) {
@@ -4615,6 +4622,20 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       if (n < need.atLeast !== !!need.not) continue;
     }
     if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
+    if (effect.ifSelfDealtAtLeast !== undefined) {
+      const d = self?.damageDealtTurn;
+      if (!self || !d || d.turn !== g.turn.number || d.moves !== (self.moves ?? 0) || d.amount < effect.ifSelfDealtAtLeast) continue;
+    }
+    if (effect.ifExiledWithDistinctMv !== undefined) {
+      const holder = c.ability?.sourceId ?? source.instanceId;
+      const mvs = new Set(Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder).map((x) => g.cardData[x.cardId]?.manaValue ?? 0));
+      if (mvs.size < effect.ifExiledWithDistinctMv) continue;
+    }
+    // Treasure Map : la condition est vérifiée une fois, avant « remove those counters » (les effets suivants de la même phrase la gardent).
+    if (effect.ifSelfCounters) {
+      c.state.selfCountersHeld ??= self?.zone === "battlefield" && (self.counters[effect.ifSelfCounters.kind] ?? 0) >= effect.ifSelfCounters.atLeast;
+      if (!c.state.selfCountersHeld) continue;
+    }
     if (effect.ifTargetType) {
       const was = card(effect.ifTargetType.target);
       // Forge of Heroes : un permanent est vu avec ses types actuels (couches) ; une carte hors du champ, avec ses types imprimés.
@@ -5994,7 +6015,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         card.cardChoice = { index, options, min: 1, max: Math.min(effect.count, options.length), label: `Choisis ${plural(effect.count, "carte")} de ta main à défausser (une seule suffit si c'est une carte ${effect.unlessType === "artifact" ? "d'artefact" : effect.unlessType})`, lessIfType: effect.unlessType! };
         return true;
       }
-      card.cardChoice = { index, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "carte")} de ta main à défausser` };
+      card.cardChoice = { index, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "carte")} de ta main à ${effect.exileLinked ? "exiler" : "défausser"}` };
       return true;
     }
     // Cavalier of Gales : les cartes de la main à remettre sur le dessus.
@@ -7931,8 +7952,10 @@ function activateAbility(
   }
   // Kethis : les cartes du cimetière à exiler, toutes différentes et autres que la source.
   let toExile: CardInstance[] = [];
+  if (cost.xMin !== undefined && xPaid < cost.xMin) throw new ActionError(`X ne peut pas être inférieur à ${cost.xMin}.`);
   if (cost.exileFromGraveyard) {
-    const { count, filter } = cost.exileFromGraveyard;
+    const { filter } = cost.exileFromGraveyard;
+    const count = cost.exileFromGraveyard.countX ? xPaid : cost.exileFromGraveyard.count;
     const label = graveyardLabel(filter).replace(/^carte/, "cartes").replace(/ légendaire/, " légendaires");
     const spec = { label, graveyard: filter };
     const ids = [...new Set(exileIds)];
@@ -8161,7 +8184,11 @@ function activateAbility(
   }
   if (toExile.length > 0) {
     const names = toExile.map((c) => cardName(g, c));
-    for (const c of toExile) moveCardTo(g, c.instanceId, "exile", "top");
+    for (const c of toExile) {
+      const moved = moveCardTo(g, c.instanceId, "exile", "top");
+      // Ludevic : les cartes exilées par le coût sont « exiled with » la source (607.2a), pour sa capacité de transformation.
+      if (cost.exileFromGraveyard?.countX && moved.zone === "exile") moved.exiledWith = card.instanceId;
+    }
     costParts.push(`en exilant ${names.join(" et ")} de son cimetière`);
   }
   if (materials.length > 0) {
@@ -10079,7 +10106,7 @@ function enterStep(g: GameState, step: TurnStep): void {
     delete g.endOfCombatExile;
   }
   // Actions retardées (603.7) : au début de la prochaine étape de fin (The Eternal Wanderer, Flickerwisp, Chandra…).
-  if (step === "upkeep" || step === "draw" || step === "main1" || step === "beginCombat" || step === "end") {
+  if (step === "upkeep" || step === "draw" || step === "main1" || step === "beginCombat" || step === "endCombat" || step === "end") {
     // 800.4j : le tour d'un joueur parti continue ; ses étapes déclenchent encore les capacités « each … step » des autres.
     const stepPlayers = activePlayers(g);
     for (const p of stepPlayers.length > 0 ? stepPlayers : [g.players[g.turn.activePlayerId]!]) emit(g, { type: "step", step, playerId: p.id });
@@ -10431,6 +10458,23 @@ export function transformPermanent(g: GameState, card: CardInstance, dayNight = 
   const before = cardName(g, card);
   card.faceIndex = card.faceIndex === 0 ? 1 : 0;
   log(g, null, `${before} se transforme en ${cardName(g, card)}.`);
+  // Olag, Ludevic's Hubris : « As this creature transforms into ~, it becomes a copy of a creature card exiled with it, except … » (614.1c).
+  const asCopy = staticsOfData(g.cardData[card.cardId], card.faceIndex).find((s) => s.kind === "transformCopyExiled");
+  if (asCopy?.kind === "transformCopyExiled") {
+    const faceName = cardName(g, card);
+    const exiled = Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === card.instanceId && /\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""));
+    const pickId = exiled.length <= 1 ? exiled[0]?.instanceId : askReplacementChoice(card.controllerId, `${faceName} : de quelle carte exilée devenir une copie ?`, exiled.map((c) => ({ id: c.instanceId, label: cardName(g, c) })), exiled[0]!.instanceId);
+    const pick = pickId ? g.cards[pickId] : undefined;
+    if (pick) {
+      const except = { ...asCopy.except, ...(asCopy.except.name === "~" ? { name: faceName } : {}) };
+      const copyId = copyDataWith(g, pick.cardId, 0, except);
+      card.copyBaseId ??= card.cardId;
+      card.cardId = copyId;
+      card.faceIndex = 0;
+      log(g, null, `${faceName} devient une copie de ${cardName(g, pick)} (${except.name ?? faceName}).`);
+    }
+    if (asCopy.counters && exiled.length > 0) addCounters(g, card, asCopy.counters, exiled.length);
+  }
   emit(g, { type: "transformed", cardId: card.instanceId, controllerId: card.controllerId });
   return true;
 }

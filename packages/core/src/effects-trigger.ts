@@ -322,6 +322,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "discardChoose", count: amount(m[1]!) as number, unlessType: m[2]!.toLowerCase() }];
   }
   if ((m = new RegExp(`^discard ${NUM} cards?$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number }];
+  // Azor's Gateway : « Draw a card, then exile a card from your hand. » (la carte est exilée « avec » la source, 607.2a).
+  if (/^exile a card from your hand$/i.test(s)) return [{ type: "discardChoose", count: 1, exileLinked: true }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
   // Mardu Blazebringer : « When ~ attacks or blocks, sacrifice it at end of combat. »
   if (/^sacrifice ~ at end of combat$/i.test(s)) return [{ type: "sacrificeSelfAtEndOfCombat" }];
@@ -374,7 +376,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
   if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
-  if (/^transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf" }];
+  if (/^transform (?:~|it|him|her)$/i.test(s)) return [{ type: "transformSelf" }];
+  if (/^you may transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf", optional: true }];
   if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];
   // Satya : « sacrifice those objects unless you pay an amount of {E} equal to its mana value » (texte de la capacité retardée).
   if (/^sacrifice those objects unless you pay an amount of \{E\} equal to (?:its|their) mana value$/i.test(s)) {
@@ -569,6 +572,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const n = m[3] ? (m[3].toLowerCase() === "a" || m[3].toLowerCase() === "an" ? 1 : NUMBER_WORDS[m[3].toLowerCase()]!) : 0;
     return [{ type: "returnSelfToBattlefield", faceChoice: !!m[2], ...(m[1] ? { tapped: true } : {}), ...(n ? { counters: { kind: counterKind(m[4]!), n } } : {}) }];
   }
+  // Journey to Eternity : « return this card to the battlefield transformed under your control » (la source, dans le cimetière).
+  if (/^return ~ to the battlefield transformed under your control$/i.test(s)) return [{ type: "returnSelfToBattlefield", faceChoice: false, transformed: true, underYou: true }];
   // Jocasta : « return it to the battlefield tapped and attacking » (de son cimetière, la source étant déjà dans le texte du déclencheur).
   if (/^return (?:~|it) to the battlefield tapped and attacking$/i.test(s)) return [{ type: "returnSelfToBattlefield", faceChoice: false, tapped: true, attacking: true }];
   if ((m = /^~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
@@ -688,6 +693,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^(target opponent|target player) becomes the monarch$/i.exec(s))) return [{ type: "monarch", who: { target: target(playerTarget(m[1]!)) } }];
   if (/^untap ~$/i.test(s)) return [{ type: "untapSelf" }];
   if (/^untap (?:enchanted|equipped) (?:creature|permanent)$/i.test(s)) return [{ type: "untapAttached" }];
+  // Thaumatic Compass : « Untap target attacking creature … and remove it from combat » (la cible précédente).
+  if (/^remove it from combat$/i.test(s) && lastTarget() >= 0) return [{ type: "removeFromCombat", target: lastTarget() }];
   if ((m = /^remove target (.+) from combat$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const f = parsePermanentFilter(m[1]!)!;
     return [{ type: "removeFromCombat", target: target({ label: permanentLabel(f), permanent: f }) }];

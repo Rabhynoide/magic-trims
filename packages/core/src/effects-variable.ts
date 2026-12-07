@@ -173,6 +173,8 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (!filter || !q) return null;
     return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { upTo: true } : {}) }), kind: m[1]!, count: 0, x: q }];
   }
+  // Garruk Relentless : « That creature deals damage equal to its power to him. » (la créature ciblée juste avant blesse la source).
+  if (/^that creature deals damage equal to its power to (?:~|him|her|it)$/i.test(s) && lastTarget() >= 0) return [{ type: "biteSelf", a: lastTarget() }];
   // Nova Flame : « It deals damage equal to its power to each other creature. » (la créature ciblée par les marqueurs).
   if (/^it deals damage equal to its power to each other creature$/i.test(s) && lastTarget() >= 0) return [{ type: "biteAll", source: lastTarget() }];
   // First Family : « You draw X cards and gain X life, where X is … ».

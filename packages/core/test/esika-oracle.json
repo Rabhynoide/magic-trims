@@ -1,0 +1,618 @@
+[
+ {
+  "name": "Westvale Abbey // Ormendahl, Profane Prince",
+  "typeLine": "Land // Legendary Creature — Demon",
+  "oracleText": "{T}: Add {C}.\n{5}, {T}, Pay 1 life: Create a 1/1 white and black Human Cleric creature token.\n{5}, {T}, Sacrifice five creatures: Transform this land, then untap it.\n//\nFlying, lifelink, indestructible, haste",
+  "faces": [
+   {
+    "name": "Westvale Abbey",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {C}.\n{5}, {T}, Pay 1 life: Create a 1/1 white and black Human Cleric creature token.\n{5}, {T}, Sacrifice five creatures: Transform this land, then untap it."
+   },
+   {
+    "name": "Ormendahl, Profane Prince",
+    "typeLine": "Legendary Creature — Demon",
+    "oracleText": "Flying, lifelink, indestructible, haste"
+   }
+  ]
+ },
+ {
+  "name": "Treasure Map // Treasure Cove",
+  "typeLine": "Artifact // Land",
+  "oracleText": "{1}, {T}: Scry 1. Put a landmark counter on this artifact. Then if there are three or more landmark counters on it, remove those counters, transform this artifact, and create three Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")\n//\n(Transforms from Treasure Map.)\n{T}: Add {C}.\n{T}, Sacrifice a Treasure: Draw a card.",
+  "manaCost": "{2}",
+  "faces": [
+   {
+    "name": "Treasure Map",
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}: Scry 1. Put a landmark counter on this artifact. Then if there are three or more landmark counters on it, remove those counters, transform this artifact, and create three Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+   },
+   {
+    "name": "Treasure Cove",
+    "typeLine": "Land",
+    "oracleText": "(Transforms from Treasure Map.)\n{T}: Add {C}.\n{T}, Sacrifice a Treasure: Draw a card."
+   }
+  ]
+ },
+ {
+  "name": "Altar of the Pantheon",
+  "typeLine": "Artifact",
+  "oracleText": "Your devotion to each color and each combination of colors is increased by one.\n{T}: Add one mana of any color. If you control a God, a Demigod, or a legendary enchantment, you gain 1 life.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Tovolar's Huntmaster // Tovolar's Packleader",
+  "typeLine": "Creature — Human Werewolf // Creature — Werewolf",
+  "oracleText": "When this creature enters, create two 2/2 green Wolf creature tokens.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)\n//\nWhenever this creature enters or attacks, create two 2/2 green Wolf creature tokens.\n{2}{G}{G}: Another target Wolf or Werewolf you control fights target creature you don't control.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)",
+  "manaCost": "{4}{G}{G}",
+  "power": "6",
+  "toughness": "6",
+  "faces": [
+   {
+    "name": "Tovolar's Huntmaster",
+    "typeLine": "Creature — Human Werewolf",
+    "oracleText": "When this creature enters, create two 2/2 green Wolf creature tokens.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)"
+   },
+   {
+    "name": "Tovolar's Packleader",
+    "typeLine": "Creature — Werewolf",
+    "oracleText": "Whenever this creature enters or attacks, create two 2/2 green Wolf creature tokens.\n{2}{G}{G}: Another target Wolf or Werewolf you control fights target creature you don't control.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)"
+   }
+  ]
+ },
+ {
+  "name": "The World Tree",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {G}.\nAs long as you control six or more lands, lands you control have \"{T}: Add one mana of any color.\"\n{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}, {T}, Sacrifice this land: Search your library for any number of God cards, put them onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Nissa, Vastwood Seer // Nissa, Sage Animist",
+  "typeLine": "Legendary Creature — Elf Scout // Legendary Planeswalker — Nissa",
+  "oracleText": "When Nissa enters, you may search your library for a basic Forest card, reveal it, put it into your hand, then shuffle.\nWhenever a land you control enters, if you control seven or more lands, exile Nissa, then return her to the battlefield transformed under her owner's control.\n//\n+1: Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand.\n−2: Create Ashaya, the Awoken World, a legendary 4/4 green Elemental creature token.\n−7: Untap up to six target lands. They become 6/6 Elemental creatures. They're still lands.",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "2",
+  "faces": [
+   {
+    "name": "Nissa, Vastwood Seer",
+    "typeLine": "Legendary Creature — Elf Scout",
+    "oracleText": "When Nissa enters, you may search your library for a basic Forest card, reveal it, put it into your hand, then shuffle.\nWhenever a land you control enters, if you control seven or more lands, exile Nissa, then return her to the battlefield transformed under her owner's control."
+   },
+   {
+    "name": "Nissa, Sage Animist",
+    "typeLine": "Legendary Planeswalker — Nissa",
+    "oracleText": "+1: Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand.\n−2: Create Ashaya, the Awoken World, a legendary 4/4 green Elemental creature token.\n−7: Untap up to six target lands. They become 6/6 Elemental creatures. They're still lands."
+   }
+  ]
+ },
+ {
+  "name": "Hagra Mauling // Hagra Broodpit",
+  "typeLine": "Instant // Land",
+  "oracleText": "This spell costs {1} less to cast if an opponent controls no basic lands.\nDestroy target creature.\n//\nThis land enters tapped.\n{T}: Add {B}.",
+  "manaCost": "{2}{B}{B}",
+  "faces": [
+   {
+    "name": "Hagra Mauling",
+    "typeLine": "Instant",
+    "oracleText": "This spell costs {1} less to cast if an opponent controls no basic lands.\nDestroy target creature."
+   },
+   {
+    "name": "Hagra Broodpit",
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped.\n{T}: Add {B}."
+   }
+  ]
+ },
+ {
+  "name": "Archangel Avacyn // Avacyn, the Purifier",
+  "typeLine": "Legendary Creature — Angel // Legendary Creature — Angel",
+  "oracleText": "Flash\nFlying, vigilance\nWhen Archangel Avacyn enters, creatures you control gain indestructible until end of turn.\nWhen a non-Angel creature you control dies, transform Archangel Avacyn at the beginning of the next upkeep.\n//\nFlying\nWhen this creature transforms into Avacyn, the Purifier, it deals 3 damage to each other creature and each opponent.",
+  "manaCost": "{3}{W}{W}",
+  "power": "4",
+  "toughness": "4",
+  "faces": [
+   {
+    "name": "Archangel Avacyn",
+    "typeLine": "Legendary Creature — Angel",
+    "oracleText": "Flash\nFlying, vigilance\nWhen Archangel Avacyn enters, creatures you control gain indestructible until end of turn.\nWhen a non-Angel creature you control dies, transform Archangel Avacyn at the beginning of the next upkeep."
+   },
+   {
+    "name": "Avacyn, the Purifier",
+    "typeLine": "Legendary Creature — Angel",
+    "oracleText": "Flying\nWhen this creature transforms into Avacyn, the Purifier, it deals 3 damage to each other creature and each opponent."
+   }
+  ]
+ },
+ {
+  "name": "Voldaren Pariah // Abolisher of Bloodlines",
+  "typeLine": "Creature — Vampire Horror // Creature — Eldrazi Vampire",
+  "oracleText": "Flying\nSacrifice three other creatures: Transform this creature.\nMadness {B}{B}{B} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)\n//\nFlying\nWhen this creature transforms into Abolisher of Bloodlines, target opponent sacrifices three creatures of their choice.",
+  "manaCost": "{3}{B}{B}",
+  "power": "3",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Voldaren Pariah",
+    "typeLine": "Creature — Vampire Horror",
+    "oracleText": "Flying\nSacrifice three other creatures: Transform this creature.\nMadness {B}{B}{B} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)"
+   },
+   {
+    "name": "Abolisher of Bloodlines",
+    "typeLine": "Creature — Eldrazi Vampire",
+    "oracleText": "Flying\nWhen this creature transforms into Abolisher of Bloodlines, target opponent sacrifices three creatures of their choice."
+   }
+  ]
+ },
+ {
+  "name": "Dennick, Pious Apprentice // Dennick, Pious Apparition",
+  "typeLine": "Legendary Creature — Human Soldier // Legendary Creature — Spirit Soldier",
+  "oracleText": "Lifelink\nCards in graveyards can't be the targets of spells or abilities.\nDisturb {2}{W}{U} (You may cast this card from your graveyard transformed for its disturb cost.)\n//\nFlying\nWhenever one or more creature cards are put into graveyards from anywhere, investigate. This ability triggers only once each turn. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nIf Dennick would be put into a graveyard from anywhere, exile it instead.",
+  "manaCost": "{W}{U}",
+  "power": "2",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Dennick, Pious Apprentice",
+    "typeLine": "Legendary Creature — Human Soldier",
+    "oracleText": "Lifelink\nCards in graveyards can't be the targets of spells or abilities.\nDisturb {2}{W}{U} (You may cast this card from your graveyard transformed for its disturb cost.)"
+   },
+   {
+    "name": "Dennick, Pious Apparition",
+    "typeLine": "Legendary Creature — Spirit Soldier",
+    "oracleText": "Flying\nWhenever one or more creature cards are put into graveyards from anywhere, investigate. This ability triggers only once each turn. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nIf Dennick would be put into a graveyard from anywhere, exile it instead."
+   }
+  ]
+ },
+ {
+  "name": "Sphinx of the Second Sun",
+  "typeLine": "Creature — Sphinx",
+  "oracleText": "Flying\nAt the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase. (The beginning phase includes the untap, upkeep, and draw steps.)",
+  "manaCost": "{6}{U}{U}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Nicol Bolas, the Ravager // Nicol Bolas, the Arisen",
+  "typeLine": "Legendary Creature — Elder Dragon // Legendary Planeswalker — Bolas",
+  "oracleText": "Flying\nWhen Nicol Bolas enters, each opponent discards a card.\n{4}{U}{B}{R}: Exile Nicol Bolas, then return him to the battlefield transformed under his owner's control. Activate only as a sorcery.\n//\n+2: Draw two cards.\n−3: Nicol Bolas deals 10 damage to target creature or planeswalker.\n−4: Put target creature or planeswalker card from a graveyard onto the battlefield under your control.\n−12: Exile all but the bottom card of target player's library.",
+  "manaCost": "{1}{U}{B}{R}",
+  "power": "4",
+  "toughness": "4",
+  "faces": [
+   {
+    "name": "Nicol Bolas, the Ravager",
+    "typeLine": "Legendary Creature — Elder Dragon",
+    "oracleText": "Flying\nWhen Nicol Bolas enters, each opponent discards a card.\n{4}{U}{B}{R}: Exile Nicol Bolas, then return him to the battlefield transformed under his owner's control. Activate only as a sorcery."
+   },
+   {
+    "name": "Nicol Bolas, the Arisen",
+    "typeLine": "Legendary Planeswalker — Bolas",
+    "oracleText": "+2: Draw two cards.\n−3: Nicol Bolas deals 10 damage to target creature or planeswalker.\n−4: Put target creature or planeswalker card from a graveyard onto the battlefield under your control.\n−12: Exile all but the bottom card of target player's library."
+   }
+  ]
+ },
+ {
+  "name": "Jace, Vryn's Prodigy // Jace, Telepath Unbound",
+  "typeLine": "Legendary Creature — Human Wizard // Legendary Planeswalker — Jace",
+  "oracleText": "{T}: Draw a card, then discard a card. If there are five or more cards in your graveyard, exile Jace, then return him to the battlefield transformed under his owner's control.\n//\n+1: Up to one target creature gets -2/-0 until your next turn.\n−3: You may cast target instant or sorcery card from your graveyard this turn. If that spell would be put into your graveyard, exile it instead.\n−9: You get an emblem with \"Whenever you cast a spell, target opponent mills five cards.\"",
+  "manaCost": "{1}{U}",
+  "power": "0",
+  "toughness": "2",
+  "faces": [
+   {
+    "name": "Jace, Vryn's Prodigy",
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "{T}: Draw a card, then discard a card. If there are five or more cards in your graveyard, exile Jace, then return him to the battlefield transformed under his owner's control."
+   },
+   {
+    "name": "Jace, Telepath Unbound",
+    "typeLine": "Legendary Planeswalker — Jace",
+    "oracleText": "+1: Up to one target creature gets -2/-0 until your next turn.\n−3: You may cast target instant or sorcery card from your graveyard this turn. If that spell would be put into your graveyard, exile it instead.\n−9: You get an emblem with \"Whenever you cast a spell, target opponent mills five cards.\""
+   }
+  ]
+ },
+ {
+  "name": "Valentin, Dean of the Vein // Lisette, Dean of the Root",
+  "typeLine": "Legendary Creature — Vampire Warlock // Legendary Creature — Human Druid",
+  "oracleText": "Menace, lifelink\nIf a nontoken creature an opponent controls would die, exile it instead. When you do, you may pay {2}. If you do, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"\n//\nWhenever you gain life, you may pay {1}. If you do, put a +1/+1 counter on each creature you control and those creatures gain trample until end of turn.",
+  "manaCost": "{B}",
+  "power": "1",
+  "toughness": "1",
+  "faces": [
+   {
+    "name": "Valentin, Dean of the Vein",
+    "typeLine": "Legendary Creature — Vampire Warlock",
+    "oracleText": "Menace, lifelink\nIf a nontoken creature an opponent controls would die, exile it instead. When you do, you may pay {2}. If you do, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\""
+   },
+   {
+    "name": "Lisette, Dean of the Root",
+    "typeLine": "Legendary Creature — Human Druid",
+    "oracleText": "Whenever you gain life, you may pay {1}. If you do, put a +1/+1 counter on each creature you control and those creatures gain trample until end of turn."
+   }
+  ]
+ },
+ {
+  "name": "Chandra, Fire of Kaladesh // Chandra, Roaring Flame",
+  "typeLine": "Legendary Creature — Human Shaman // Legendary Planeswalker — Chandra",
+  "oracleText": "Whenever you cast a red spell, untap Chandra.\n{T}: Chandra deals 1 damage to target player or planeswalker. If Chandra has dealt 3 or more damage this turn, exile her, then return her to the battlefield transformed under her owner's control.\n//\n+1: Chandra deals 2 damage to target player or planeswalker.\n−2: Chandra deals 2 damage to target creature.\n−7: Chandra deals 6 damage to each opponent. Each player dealt damage this way gets an emblem with \"At the beginning of your upkeep, this emblem deals 3 damage to you.\"",
+  "manaCost": "{1}{R}{R}",
+  "power": "2",
+  "toughness": "2",
+  "faces": [
+   {
+    "name": "Chandra, Fire of Kaladesh",
+    "typeLine": "Legendary Creature — Human Shaman",
+    "oracleText": "Whenever you cast a red spell, untap Chandra.\n{T}: Chandra deals 1 damage to target player or planeswalker. If Chandra has dealt 3 or more damage this turn, exile her, then return her to the battlefield transformed under her owner's control."
+   },
+   {
+    "name": "Chandra, Roaring Flame",
+    "typeLine": "Legendary Planeswalker — Chandra",
+    "oracleText": "+1: Chandra deals 2 damage to target player or planeswalker.\n−2: Chandra deals 2 damage to target creature.\n−7: Chandra deals 6 damage to each opponent. Each player dealt damage this way gets an emblem with \"At the beginning of your upkeep, this emblem deals 3 damage to you.\""
+   }
+  ]
+ },
+ {
+  "name": "Garruk Relentless // Garruk, the Veil-Cursed",
+  "typeLine": "Legendary Planeswalker — Garruk // Legendary Planeswalker — Garruk",
+  "oracleText": "When Garruk has two or fewer loyalty counters on him, transform him.\n0: Garruk deals 3 damage to target creature. That creature deals damage equal to its power to him.\n0: Create a 2/2 green Wolf creature token.\n//\n+1: Create a 1/1 black Wolf creature token with deathtouch.\n−1: Sacrifice a creature. If you do, search your library for a creature card, reveal it, put it into your hand, then shuffle.\n−3: Creatures you control gain trample and get +X/+X until end of turn, where X is the number of creature cards in your graveyard.",
+  "manaCost": "{3}{G}",
+  "loyalty": "3",
+  "faces": [
+   {
+    "name": "Garruk Relentless",
+    "typeLine": "Legendary Planeswalker — Garruk",
+    "oracleText": "When Garruk has two or fewer loyalty counters on him, transform him.\n0: Garruk deals 3 damage to target creature. That creature deals damage equal to its power to him.\n0: Create a 2/2 green Wolf creature token."
+   },
+   {
+    "name": "Garruk, the Veil-Cursed",
+    "typeLine": "Legendary Planeswalker — Garruk",
+    "oracleText": "+1: Create a 1/1 black Wolf creature token with deathtouch.\n−1: Sacrifice a creature. If you do, search your library for a creature card, reveal it, put it into your hand, then shuffle.\n−3: Creatures you control gain trample and get +X/+X until end of turn, where X is the number of creature cards in your graveyard."
+   }
+  ]
+ },
+ {
+  "name": "Journey to Eternity // Atzal, Cave of Eternity",
+  "typeLine": "Legendary Enchantment — Aura // Legendary Land",
+  "oracleText": "Enchant creature you control\nWhen enchanted creature dies, return it to the battlefield under your control, then return this card to the battlefield transformed under your control.\n//\n(Transforms from Journey to Eternity.)\n{T}: Add one mana of any color.\n{3}{B}{G}, {T}: Return target creature card from your graveyard to the battlefield.",
+  "manaCost": "{1}{B}{G}",
+  "faces": [
+   {
+    "name": "Journey to Eternity",
+    "typeLine": "Legendary Enchantment — Aura",
+    "oracleText": "Enchant creature you control\nWhen enchanted creature dies, return it to the battlefield under your control, then return this card to the battlefield transformed under your control."
+   },
+   {
+    "name": "Atzal, Cave of Eternity",
+    "typeLine": "Legendary Land",
+    "oracleText": "(Transforms from Journey to Eternity.)\n{T}: Add one mana of any color.\n{3}{B}{G}, {T}: Return target creature card from your graveyard to the battlefield."
+   }
+  ]
+ },
+ {
+  "name": "Kinnan, Bonder Prodigy",
+  "typeLine": "Legendary Creature — Human Druid",
+  "oracleText": "Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced.\n{5}{G}{U}: Look at the top five cards of your library. You may put a non-Human creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+  "manaCost": "{G}{U}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Valki, God of Lies // Tibalt, Cosmic Impostor",
+  "typeLine": "Legendary Creature — God // Legendary Planeswalker — Tibalt",
+  "oracleText": "When Valki enters, each opponent reveals their hand. For each opponent, exile a creature card they revealed this way until Valki leaves the battlefield.\n{X}: Choose a creature card exiled with Valki with mana value X. Valki becomes a copy of that card.\n//\nAs Tibalt enters, you get an emblem with \"You may play cards exiled with Tibalt, Cosmic Impostor, and you may spend mana as though it were mana of any color to cast those spells.\"\n+2: Exile the top card of each player's library.\n−3: Exile target artifact or creature.\n−8: Exile all graveyards. Add {R}{R}{R}.",
+  "manaCost": "{1}{B}",
+  "power": "2",
+  "toughness": "1",
+  "faces": [
+   {
+    "name": "Valki, God of Lies",
+    "typeLine": "Legendary Creature — God",
+    "oracleText": "When Valki enters, each opponent reveals their hand. For each opponent, exile a creature card they revealed this way until Valki leaves the battlefield.\n{X}: Choose a creature card exiled with Valki with mana value X. Valki becomes a copy of that card."
+   },
+   {
+    "name": "Tibalt, Cosmic Impostor",
+    "typeLine": "Legendary Planeswalker — Tibalt",
+    "oracleText": "As Tibalt enters, you get an emblem with \"You may play cards exiled with Tibalt, Cosmic Impostor, and you may spend mana as though it were mana of any color to cast those spells.\"\n+2: Exile the top card of each player's library.\n−3: Exile target artifact or creature.\n−8: Exile all graveyards. Add {R}{R}{R}."
+   }
+  ]
+ },
+ {
+  "name": "Esika, God of the Tree // The Prismatic Bridge",
+  "typeLine": "Legendary Creature — God // Legendary Enchantment",
+  "oracleText": "Vigilance\n{T}: Add one mana of any color.\nOther legendary creatures you control have vigilance and \"{T}: Add one mana of any color.\"\n//\nAt the beginning of your upkeep, reveal cards from the top of your library until you reveal a creature or planeswalker card. Put that card onto the battlefield and the rest on the bottom of your library in a random order.",
+  "manaCost": "{1}{G}{G}",
+  "power": "1",
+  "toughness": "4",
+  "faces": [
+   {
+    "name": "Esika, God of the Tree",
+    "typeLine": "Legendary Creature — God",
+    "oracleText": "Vigilance\n{T}: Add one mana of any color.\nOther legendary creatures you control have vigilance and \"{T}: Add one mana of any color.\""
+   },
+   {
+    "name": "The Prismatic Bridge",
+    "typeLine": "Legendary Enchantment",
+    "oracleText": "At the beginning of your upkeep, reveal cards from the top of your library until you reveal a creature or planeswalker card. Put that card onto the battlefield and the rest on the bottom of your library in a random order."
+   }
+  ]
+ },
+ {
+  "name": "Hadana's Climb // Winged Temple of Orazca",
+  "typeLine": "Legendary Enchantment // Legendary Land",
+  "oracleText": "At the beginning of combat on your turn, put a +1/+1 counter on target creature you control. Then if that creature has three or more +1/+1 counters on it, transform Hadana's Climb.\n//\n(Transforms from Hadana's Climb.)\n{T}: Add one mana of any color.\n{1}{G}{U}, {T}: Target creature you control gains flying and gets +X/+X until end of turn, where X is its power.",
+  "manaCost": "{1}{G}{U}",
+  "faces": [
+   {
+    "name": "Hadana's Climb",
+    "typeLine": "Legendary Enchantment",
+    "oracleText": "At the beginning of combat on your turn, put a +1/+1 counter on target creature you control. Then if that creature has three or more +1/+1 counters on it, transform Hadana's Climb."
+   },
+   {
+    "name": "Winged Temple of Orazca",
+    "typeLine": "Legendary Land",
+    "oracleText": "(Transforms from Hadana's Climb.)\n{T}: Add one mana of any color.\n{1}{G}{U}, {T}: Target creature you control gains flying and gets +X/+X until end of turn, where X is its power."
+   }
+  ]
+ },
+ {
+  "name": "Plargg, Dean of Chaos // Augusta, Dean of Order",
+  "typeLine": "Legendary Creature — Orc Shaman // Legendary Creature — Human Cleric",
+  "oracleText": "{T}, Discard a card: Draw a card.\n{4}{R}, {T}: Reveal cards from the top of your library until you reveal a nonlegendary, nonland card with mana value 3 or less. You may cast that card without paying its mana cost. Put all revealed cards not cast this way on the bottom of your library in a random order.\n//\nOther tapped creatures you control get +1/+0.\nOther untapped creatures you control get +0/+1.\nWhenever you attack, untap each creature you control, then tap any number of creatures you control.",
+  "manaCost": "{1}{R}",
+  "power": "2",
+  "toughness": "2",
+  "faces": [
+   {
+    "name": "Plargg, Dean of Chaos",
+    "typeLine": "Legendary Creature — Orc Shaman",
+    "oracleText": "{T}, Discard a card: Draw a card.\n{4}{R}, {T}: Reveal cards from the top of your library until you reveal a nonlegendary, nonland card with mana value 3 or less. You may cast that card without paying its mana cost. Put all revealed cards not cast this way on the bottom of your library in a random order."
+   },
+   {
+    "name": "Augusta, Dean of Order",
+    "typeLine": "Legendary Creature — Human Cleric",
+    "oracleText": "Other tapped creatures you control get +1/+0.\nOther untapped creatures you control get +0/+1.\nWhenever you attack, untap each creature you control, then tap any number of creatures you control."
+   }
+  ]
+ },
+ {
+  "name": "Tireless Provisioner",
+  "typeLine": "Creature — Elf Scout",
+  "oracleText": "Landfall — Whenever a land you control enters, create a Food token or a Treasure token. (Food is an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\" Treasure is an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+  "manaCost": "{2}{G}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Shaile, Dean of Radiance // Embrose, Dean of Shadow",
+  "typeLine": "Legendary Creature — Bird Cleric // Legendary Creature — Human Warlock",
+  "oracleText": "Flying, vigilance\n{T}: Put a +1/+1 counter on each creature that entered the battlefield under your control this turn.\n//\n{T}: Put a +1/+1 counter on another target creature, then Embrose deals 2 damage to that creature.\nWhenever a creature you control with a +1/+1 counter on it dies, draw a card.",
+  "manaCost": "{1}{W}",
+  "power": "1",
+  "toughness": "1",
+  "faces": [
+   {
+    "name": "Shaile, Dean of Radiance",
+    "typeLine": "Legendary Creature — Bird Cleric",
+    "oracleText": "Flying, vigilance\n{T}: Put a +1/+1 counter on each creature that entered the battlefield under your control this turn."
+   },
+   {
+    "name": "Embrose, Dean of Shadow",
+    "typeLine": "Legendary Creature — Human Warlock",
+    "oracleText": "{T}: Put a +1/+1 counter on another target creature, then Embrose deals 2 damage to that creature.\nWhenever a creature you control with a +1/+1 counter on it dies, draw a card."
+   }
+  ]
+ },
+ {
+  "name": "Liliana, Heretical Healer // Liliana, Defiant Necromancer",
+  "typeLine": "Legendary Creature — Human Cleric // Legendary Planeswalker — Liliana",
+  "oracleText": "Lifelink\nWhenever another nontoken creature you control dies, exile Liliana, Heretical Healer, then return her to the battlefield transformed under her owner's control. If you do, create a 2/2 black Zombie creature token.\n//\n+2: Each player discards a card.\n−X: Return target nonlegendary creature card with mana value X from your graveyard to the battlefield.\n−8: You get an emblem with \"Whenever a creature dies, return it to the battlefield under your control at the beginning of the next end step.\"",
+  "manaCost": "{1}{B}{B}",
+  "power": "2",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Liliana, Heretical Healer",
+    "typeLine": "Legendary Creature — Human Cleric",
+    "oracleText": "Lifelink\nWhenever another nontoken creature you control dies, exile Liliana, Heretical Healer, then return her to the battlefield transformed under her owner's control. If you do, create a 2/2 black Zombie creature token."
+   },
+   {
+    "name": "Liliana, Defiant Necromancer",
+    "typeLine": "Legendary Planeswalker — Liliana",
+    "oracleText": "+2: Each player discards a card.\n−X: Return target nonlegendary creature card with mana value X from your graveyard to the battlefield.\n−8: You get an emblem with \"Whenever a creature dies, return it to the battlefield under your control at the beginning of the next end step.\""
+   }
+  ]
+ },
+ {
+  "name": "Azor's Gateway // Sanctum of the Sun",
+  "typeLine": "Legendary Artifact // Legendary Land",
+  "oracleText": "{1}, {T}: Draw a card, then exile a card from your hand. If cards with five or more different mana values are exiled with Azor's Gateway, you gain 5 life, untap Azor's Gateway, and transform it.\n//\n(Transforms from Azor's Gateway.)\n{T}: Add X mana of any one color, where X is your life total.",
+  "manaCost": "{2}",
+  "faces": [
+   {
+    "name": "Azor's Gateway",
+    "typeLine": "Legendary Artifact",
+    "oracleText": "{1}, {T}: Draw a card, then exile a card from your hand. If cards with five or more different mana values are exiled with Azor's Gateway, you gain 5 life, untap Azor's Gateway, and transform it."
+   },
+   {
+    "name": "Sanctum of the Sun",
+    "typeLine": "Legendary Land",
+    "oracleText": "(Transforms from Azor's Gateway.)\n{T}: Add X mana of any one color, where X is your life total."
+   }
+  ]
+ },
+ {
+  "name": "Elbrus, the Binding Blade // Withengar Unbound",
+  "typeLine": "Legendary Artifact — Equipment // Legendary Creature — Demon",
+  "oracleText": "Equipped creature gets +1/+0.\nWhen equipped creature deals combat damage to a player, unattach Elbrus, then transform it.\nEquip {1}\n//\nFlying, intimidate, trample (A creature with intimidate can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nWhenever a player loses the game, put thirteen +1/+1 counters on Withengar Unbound.",
+  "manaCost": "{7}",
+  "faces": [
+   {
+    "name": "Elbrus, the Binding Blade",
+    "typeLine": "Legendary Artifact — Equipment",
+    "oracleText": "Equipped creature gets +1/+0.\nWhen equipped creature deals combat damage to a player, unattach Elbrus, then transform it.\nEquip {1}"
+   },
+   {
+    "name": "Withengar Unbound",
+    "typeLine": "Legendary Creature — Demon",
+    "oracleText": "Flying, intimidate, trample (A creature with intimidate can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nWhenever a player loses the game, put thirteen +1/+1 counters on Withengar Unbound."
+   }
+  ]
+ },
+ {
+  "name": "Kytheon, Hero of Akros // Gideon, Battle-Forged",
+  "typeLine": "Legendary Creature — Human Soldier // Legendary Planeswalker — Gideon",
+  "oracleText": "At end of combat, if Kytheon and at least two other creatures attacked this combat, exile Kytheon, then return him to the battlefield transformed under his owner's control.\n{2}{W}: Kytheon gains indestructible until end of turn.\n//\n+2: Up to one target creature an opponent controls attacks Gideon during its controller's next turn if able.\n+1: Until your next turn, target creature gains indestructible. Untap that creature.\n0: Until end of turn, Gideon becomes a 4/4 Human Soldier creature with indestructible that's still a planeswalker. Prevent all damage that would be dealt to him this turn.",
+  "manaCost": "{W}",
+  "power": "2",
+  "toughness": "1",
+  "faces": [
+   {
+    "name": "Kytheon, Hero of Akros",
+    "typeLine": "Legendary Creature — Human Soldier",
+    "oracleText": "At end of combat, if Kytheon and at least two other creatures attacked this combat, exile Kytheon, then return him to the battlefield transformed under his owner's control.\n{2}{W}: Kytheon gains indestructible until end of turn."
+   },
+   {
+    "name": "Gideon, Battle-Forged",
+    "typeLine": "Legendary Planeswalker — Gideon",
+    "oracleText": "+2: Up to one target creature an opponent controls attacks Gideon during its controller's next turn if able.\n+1: Until your next turn, target creature gains indestructible. Untap that creature.\n0: Until end of turn, Gideon becomes a 4/4 Human Soldier creature with indestructible that's still a planeswalker. Prevent all damage that would be dealt to him this turn."
+   }
+  ]
+ },
+ {
+  "name": "Mila, Crafty Companion // Lukka, Wayward Bonder",
+  "typeLine": "Legendary Creature — Fox // Legendary Planeswalker — Lukka",
+  "oracleText": "Whenever an opponent attacks one or more planeswalkers you control, put a loyalty counter on each planeswalker you control.\nWhenever a permanent you control becomes the target of a spell or ability an opponent controls, you may draw a card.\n//\n+1: You may discard a card. If you do, draw a card. If a creature card was discarded this way, draw two cards instead.\n−2: Return target creature card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of your next upkeep.\n−7: You get an emblem with \"Whenever a creature you control enters, it deals damage equal to its power to any target.\"",
+  "manaCost": "{1}{W}{W}",
+  "power": "2",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Mila, Crafty Companion",
+    "typeLine": "Legendary Creature — Fox",
+    "oracleText": "Whenever an opponent attacks one or more planeswalkers you control, put a loyalty counter on each planeswalker you control.\nWhenever a permanent you control becomes the target of a spell or ability an opponent controls, you may draw a card."
+   },
+   {
+    "name": "Lukka, Wayward Bonder",
+    "typeLine": "Legendary Planeswalker — Lukka",
+    "oracleText": "+1: You may discard a card. If you do, draw a card. If a creature card was discarded this way, draw two cards instead.\n−2: Return target creature card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of your next upkeep.\n−7: You get an emblem with \"Whenever a creature you control enters, it deals damage equal to its power to any target.\""
+   }
+  ]
+ },
+ {
+  "name": "Diluvian Primordial",
+  "typeLine": "Creature — Avatar",
+  "oracleText": "Flying\nWhen this creature enters, for each opponent, you may cast up to one target instant or sorcery card from that player's graveyard without paying its mana cost. If a spell cast this way would be put into a graveyard, exile it instead.",
+  "manaCost": "{5}{U}{U}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Arlinn, the Pack's Hope // Arlinn, the Moon's Fury",
+  "typeLine": "Legendary Planeswalker — Arlinn // Legendary Planeswalker — Arlinn",
+  "oracleText": "Daybound (If a player casts no spells during their own turn, it becomes night next turn.)\n+1: Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with an additional +1/+1 counter on it.\n−3: Create two 2/2 green Wolf creature tokens.\n//\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)\n+2: Add {R}{G}.\n0: Until end of turn, Arlinn becomes a 5/5 Werewolf creature with trample, indestructible, and haste.",
+  "manaCost": "{2}{R}{G}",
+  "loyalty": "4",
+  "faces": [
+   {
+    "name": "Arlinn, the Pack's Hope",
+    "typeLine": "Legendary Planeswalker — Arlinn",
+    "oracleText": "Daybound (If a player casts no spells during their own turn, it becomes night next turn.)\n+1: Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with an additional +1/+1 counter on it.\n−3: Create two 2/2 green Wolf creature tokens."
+   },
+   {
+    "name": "Arlinn, the Moon's Fury",
+    "typeLine": "Legendary Planeswalker — Arlinn",
+    "oracleText": "Nightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)\n+2: Add {R}{G}.\n0: Until end of turn, Arlinn becomes a 5/5 Werewolf creature with trample, indestructible, and haste."
+   }
+  ]
+ },
+ {
+  "name": "Ludevic, Necrogenius // Olag, Ludevic's Hubris",
+  "typeLine": "Legendary Creature — Human Wizard // Legendary Creature — Zombie",
+  "oracleText": "Whenever Ludevic enters or attacks, mill a card.\n{X}{U}{U}{B}{B}, Exile X creature cards from your graveyard: Transform Ludevic. X can't be 0. Activate only as a sorcery.\n//\nAs this creature transforms into Olag, Ludevic's Hubris, it becomes a copy of a creature card exiled with it, except its name is Olag, Ludevic's Hubris, it's 4/4, and it's a legendary blue and black Zombie in addition to its other colors and types. Put a number of +1/+1 counters on Olag equal to the number of creature cards exiled with it.",
+  "manaCost": "{U}{B}",
+  "power": "2",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Ludevic, Necrogenius",
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "Whenever Ludevic enters or attacks, mill a card.\n{X}{U}{U}{B}{B}, Exile X creature cards from your graveyard: Transform Ludevic. X can't be 0. Activate only as a sorcery."
+   },
+   {
+    "name": "Olag, Ludevic's Hubris",
+    "typeLine": "Legendary Creature — Zombie",
+    "oracleText": "As this creature transforms into Olag, Ludevic's Hubris, it becomes a copy of a creature card exiled with it, except its name is Olag, Ludevic's Hubris, it's 4/4, and it's a legendary blue and black Zombie in addition to its other colors and types. Put a number of +1/+1 counters on Olag equal to the number of creature cards exiled with it."
+   }
+  ]
+ },
+ {
+  "name": "Rhys the Redeemed",
+  "typeLine": "Legendary Creature — Elf Warrior",
+  "oracleText": "{2}{G/W}, {T}: Create a 1/1 green and white Elf Warrior creature token.\n{4}{G/W}{G/W}, {T}: For each creature token you control, create a token that's a copy of that creature.",
+  "manaCost": "{G/W}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Search for Azcanta // Azcanta, the Sunken Ruin",
+  "typeLine": "Legendary Enchantment // Legendary Land",
+  "oracleText": "At the beginning of your upkeep, surveil 1. Then if you have seven or more cards in your graveyard, you may transform Search for Azcanta. (Look at the top card of your library. You may put that card into your graveyard.)\n//\n(Transforms from Search for Azcanta.)\n{T}: Add {U}.\n{2}{U}, {T}: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in any order.",
+  "manaCost": "{1}{U}",
+  "faces": [
+   {
+    "name": "Search for Azcanta",
+    "typeLine": "Legendary Enchantment",
+    "oracleText": "At the beginning of your upkeep, surveil 1. Then if you have seven or more cards in your graveyard, you may transform Search for Azcanta. (Look at the top card of your library. You may put that card into your graveyard.)"
+   },
+   {
+    "name": "Azcanta, the Sunken Ruin",
+    "typeLine": "Legendary Land",
+    "oracleText": "(Transforms from Search for Azcanta.)\n{T}: Add {U}.\n{2}{U}, {T}: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in any order."
+   }
+  ]
+ },
+ {
+  "name": "Jolrael, Mwonvuli Recluse",
+  "typeLine": "Legendary Creature — Human Druid",
+  "oracleText": "Whenever you draw your second card each turn, create a 2/2 green Cat creature token.\n{4}{G}{G}: Until end of turn, creatures you control have base power and toughness X/X, where X is the number of cards in your hand.",
+  "manaCost": "{1}{G}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Thaumatic Compass // Spires of Orazca",
+  "typeLine": "Artifact // Land",
+  "oracleText": "{3}, {T}: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.\nAt the beginning of your end step, if you control seven or more lands, transform this artifact.\n//\n(Transforms from Thaumatic Compass.)\n{T}: Add {C}.\n{T}: Untap target attacking creature an opponent controls and remove it from combat.",
+  "manaCost": "{2}",
+  "faces": [
+   {
+    "name": "Thaumatic Compass",
+    "typeLine": "Artifact",
+    "oracleText": "{3}, {T}: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.\nAt the beginning of your end step, if you control seven or more lands, transform this artifact."
+   },
+   {
+    "name": "Spires of Orazca",
+    "typeLine": "Land",
+    "oracleText": "(Transforms from Thaumatic Compass.)\n{T}: Add {C}.\n{T}: Untap target attacking creature an opponent controls and remove it from combat."
+   }
+  ]
+ },
+ {
+  "name": "Valakut Awakening // Valakut Stoneforge",
+  "typeLine": "Instant // Land",
+  "oracleText": "Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one.\n//\nThis land enters tapped.\n{T}: Add {R}.",
+  "manaCost": "{2}{R}",
+  "faces": [
+   {
+    "name": "Valakut Awakening",
+    "typeLine": "Instant",
+    "oracleText": "Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one."
+   },
+   {
+    "name": "Valakut Stoneforge",
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped.\n{T}: Add {R}."
+   }
+  ]
+ }
+]

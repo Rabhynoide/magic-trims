@@ -435,6 +435,11 @@ export type StaticAbility =
   | { kind: "damageRedirect"; spec: DamageRedirectSpec; when?: StaticCondition }
   /** « When there are nine or more incarnation counters on ~, exile it. » */
   | { kind: "exileAtCounters"; counter: string; count: number }
+  /**
+   * Olag, Ludevic's Hubris : « As this creature transforms into ~, it becomes a copy of a creature card exiled with it, except … » (614.1c,
+   * appliqué par `transformPermanent`) ; `counters` : « Put a number of +1/+1 counters on ~ equal to the number of creature cards exiled with it ».
+   */
+  | { kind: "transformCopyExiled"; except: CopyExcept; counters?: string }
   | { kind: "playerShroud" }
   | { kind: "skipDraw" }
   /** « Creatures you control can't attack. » */
@@ -1602,6 +1607,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const rd = /^all .+ instead$/i.test(body) ? parseDamageRedirect(body, { filter: parsePermanentFilter, target: null }) : null;
     const when = cond ? parseStaticCondition(cond[1]!.replace(/^(?:~|this creature) is /i, "it is ")) : undefined;
     if (rd && !rd.turn && when !== null) return { kind: "damageRedirect", spec: rd.spec, ...(when ? { when } : {}) };
+  }
+  if ((m = /^as ~ transforms into ~, it becomes a copy of a creature card exiled with it, except (.+?)\. Put a number of (\+1\/\+1) counters on ~ equal to the number of creature cards exiled with it$/i.exec(l))) {
+    const except = parseCopyExceptHook(m[1]!);
+    if (except) return { kind: "transformCopyExiled", except, counters: m[2]! };
   }
   if ((m = /^when there are (\w+) or more (\w+) counters on ~, exile it$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);

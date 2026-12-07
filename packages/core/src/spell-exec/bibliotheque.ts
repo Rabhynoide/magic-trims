@@ -189,6 +189,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "discardChoose": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
+      if (effect.exileLinked) {
+        const holder = ability?.sourceId ?? source.instanceId;
+        for (const id of chosen) {
+          const name = cardName(g, g.cards[id]!);
+          const moved = moveCardTo(g, id, "exile", "top");
+          if (moved.zone === "exile") moved.exiledWith = holder;
+          log(g, null, `${caster.name} exile ${name} de sa main.`);
+        }
+        break;
+      }
       for (const id of chosen) discardCard(g, id);
       state.discardedThisWay = chosen;
       if (chosen.length > 0) state.paid = true;
