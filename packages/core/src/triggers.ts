@@ -50,6 +50,8 @@ export type TriggerEvent =
   | { type: "investigated"; playerId: PlayerId }
   /** Affrontement terminé (Sylvan Echoes : « whenever you clash and win »). */
   | { type: "clashed"; playerId: PlayerId; won: boolean }
+  /** Dés lancés (706) : « whenever you roll one or more dice » ; aussi le dé planaire (706.7). Un seul événement par instruction de lancer. */
+  | { type: "diceRolled"; playerId: PlayerId }
   /** L'Anneau tente un joueur (701.54) ; `bearer` : la créature choisie comme porteur, s'il y en a une. */
   | { type: "ringTempted"; playerId: PlayerId; bearer?: CardInstanceId }
   /** Le marqueur d'aventure entre dans une salle de donjon (309.4c) : `cardId` est le donjon dans la zone de commandement. */
@@ -246,6 +248,7 @@ type TriggerConditionBase =
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
   | { on: "investigated"; whose: Whose }
   | { on: "clashed"; whose: Whose; won?: boolean }
+  | { on: "diceRolled"; whose: Whose }
   /** « Whenever the Ring tempts you » ; `chosen` : « Whenever you choose a creature as your Ring-bearer ». */
   | { on: "ringTempted"; whose: Whose; chosen?: boolean }
   /** Capacité de salle de donjon : « When you venture into this room ». */
@@ -890,6 +893,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^one or more creatures a player controls deal combat damage to you$/i.test(t)) return { on: "initiativeHit" };
   if (/^you complete a dungeon$/i.test(t)) return { on: "dungeonCompleted", whose: "you" };
   if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
+  // Wyll, Barbarian Class : « Whenever you roll one or more dice » ; « Whenever you roll a die » (un seul dé est lancé à la fois par le moteur).
+  if (/^you roll (?:one or more dice|a die)$/i.test(t)) return { on: "diceRolled", whose: "you" };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
@@ -1562,6 +1567,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, "")
     // Search for Azcanta : « Then if you have seven or more cards in your graveyard, you may transform ~ » (choix à la résolution, `transformSelf.optional`).
     .replace(/\byou may transform (?:~|it)\.?$/i, "")
+    // Delina : « … You may roll again » (706.3c) : choix fait à la résolution par l'effet `rollAgain`.
+    .replace(/\byou may roll again\.?$/i, "")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
     .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
@@ -2777,6 +2784,9 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "clashed":
       if (c.on !== "clashed" || (c.won && !event.won)) return false;
+      return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "diceRolled":
+      if (c.on !== "diceRolled") return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "explored":
       if (c.on !== "explored") return false;

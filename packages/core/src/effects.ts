@@ -24,7 +24,7 @@ import { rewriteSentence } from "./effects-synonyms.js";
 import { parseFactoredQuantity, parseFactoredSentence } from "./effects-quantities.js";
 import { parseElidedVerb, parsePlayerSentence } from "./effects-subject.js";
 import { parseTriggerSentence } from "./effects-trigger.js";
-import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type ChosenSource, type PreventBy, type PreventTo, type SpellEffects, type TargetSpec, type ThisWay, type Who, type VillainFacing, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { type Amount, type Effect, type GraveyardFilter, type AdditionalCost, type PermanentFilter, type ChosenSource, type PreventBy, type PreventTo, type SpellEffects, type SpellFilter, type TargetSpec, type ThisWay, type Who, type VillainFacing, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { countOf, negate, parseVariableSentence, quantityOf, thisWayOf } from "./effects-variable.js";
 
 export { selfToTilde };
@@ -54,8 +54,14 @@ function splitSentencesOutsideQuotes(line: string): string[] {
   let quotes = 0;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]!;
-    if (ch === '"') quotes++;
-    else if (ch === "." && quotes % 2 === 0 && /\s/.test(line[i + 1] ?? "")) {
+    if (ch === '"') {
+      quotes++;
+      // Delina : « … it has "At end of combat, exile this token." 15—20 | … » : la phrase finit avec la citation (avant une ligne de table de dé).
+      if (quotes % 2 === 0 && line[i - 1] === "." && /^\s+\d+(?:\s*[—–-]\s*\d+|\+)? \| /.test(line.slice(i + 1))) {
+        parts.push(line.slice(start, i + 1));
+        start = i + 1;
+      }
+    } else if (ch === "." && quotes % 2 === 0 && /\s/.test(line[i + 1] ?? "")) {
       parts.push(line.slice(start, i + 1));
       start = i + 1;
     }
@@ -155,6 +161,36 @@ function villainOptions(text: string, cardName: string): [{ text: string; effect
     if (ea && eb) return [{ text: a.trim(), effects: ea }, { text: b.trim().replace(/\.$/, ""), effects: eb }];
   }
   return null;
+}
+
+/**
+ * Un objet de la pile désigné par une liste : « spell or ability », « instant spell, sorcery spell, activated ability, or triggered ability ».
+ * `null` si un élément n'est ni un sort (éventuellement typé) ni une capacité.
+ */
+function stackObjectSpec(text: string): TargetSpec | null {
+  const spell: SpellFilter = { types: [], notTypes: [] };
+  let anySpell = false;
+  let typedSpell = false;
+  const stackAbility: { activated?: boolean; triggered?: boolean } = {};
+  for (const raw of text.split(/,? or |, /i)) {
+    const item = raw.trim().toLowerCase();
+    let m: RegExpExecArray | null;
+    if (item === "ability") Object.assign(stackAbility, { activated: true, triggered: true });
+    else if (item === "activated ability") stackAbility.activated = true;
+    else if (item === "triggered ability") stackAbility.triggered = true;
+    else if (item === "spell") anySpell = true;
+    else if ((m = /^(.+) spell$/.exec(item)) && parseSpellFilter(m[1]!)) {
+      const f = parseSpellFilter(m[1]!)!;
+      if (f.notTypes.length > 0 || f.legendary || f.colorless) return null;
+      spell.types.push(...f.types);
+      typedSpell = true;
+    } else return null;
+  }
+  if (anySpell && typedSpell) return null;
+  const hasSpell = anySpell || typedSpell;
+  const abilityLabel = stackAbility.activated && stackAbility.triggered ? "capacité" : stackAbility.activated ? "capacité activée" : stackAbility.triggered ? "capacité déclenchée" : "";
+  const label = [hasSpell ? spellLabel(spell) : "", abilityLabel].filter(Boolean).join(" ou ");
+  return { label, ...(hasSpell ? { spell } : {}), ...(abilityLabel ? { stackAbility } : {}) };
 }
 
 export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
@@ -825,10 +861,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       }
     }
     // Table de dé (706.2) : « 1—9 | Effet. » (tiret long ou court).
-    const row = /^(\d+)(?:\s*[—–-]\s*(\d+))? \| (.+)$/.exec(s);
+    // « 15+ | … » (706.3a) : le résultat N ou plus.
+    const row = /^(\d+)(?:\s*[—–-]\s*(\d+)|(\+))? \| (.+)$/.exec(s);
     if (row && result.effects.some((e) => e.type === "rollDie")) {
-      rollRow = { from: result.effects.length, min: parseInt(row[1]!, 10), max: parseInt(row[2] ?? row[1]!, 10) };
-      s = row[3]!;
+      rollRow = { from: result.effects.length, min: parseInt(row[1]!, 10), max: row[3] ? Number.MAX_SAFE_INTEGER : parseInt(row[2] ?? row[1]!, 10) };
+      s = row[4]!;
     } else if (rollRow) rollRow.from = result.effects.length;
     if (HARMLESS.some((re) => re.test(sentence))) continue;
     // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
@@ -2105,6 +2142,38 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "animate", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), colors: [letters[m[3]!]!], subtypes: [m[4]!], keywords: [], forever: true, setTypes: true, loseAbilities: true });
       continue;
     }
+    // Calamity, Galloping Inferno : « choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it.
+    // Sacrifice that token at the beginning of the next end step. Repeat this process once. »
+    if (/^choose a nonlegendary creature that saddled (?:it|~) this turn and create a tapped and attacking token that's a copy of it$/i.test(s) && /^sacrifice that token at the beginning of the next end step\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+      const repeat = /^repeat this process once\.?$/i.test(sentences[sentences.indexOf(sentence) + 2]?.trim() ?? "");
+      result.effects.push({ type: "copySaddler", times: repeat ? 2 : 1 });
+      followUps.push(/^sacrifice that token at the beginning of the next end step$/i);
+      if (repeat) followUps.push(/^repeat this process once$/i);
+      continue;
+    }
+    // Wyll's Reversal : « Choose target spell or ability with one or more targets » ; Radiant Performer : « … that targets only a single permanent or player ».
+    if ((m = /^choose target (.+? (?:spell|ability)) (with one or more targets|that targets only a single permanent or player)$/i.exec(s)) && stackObjectSpec(m[1]!)) {
+      const spec = stackObjectSpec(m[1]!)!;
+      target({ ...spec, ...(/^with/i.test(m[2]!) ? { withTargets: true } : { onlyPermanentOrPlayer: true }) });
+      continue;
+    }
+    // Wyll's Reversal : « You may choose new targets for that spell or ability » (la cible de la phrase « Choose target … », 115.7).
+    if (/^you may choose new targets for that spell or ability$/i.test(s) && result.targets.at(-1)?.stackAbility) {
+      result.effects.push({ type: "changeTargets", target: result.targets.length - 1 });
+      continue;
+    }
+    // Wyll's Reversal : « Then copy it. You may choose new targets for the copy. » (l'objet dont les cibles viennent de changer).
+    if (/^(?:then )?copy it$/i.test(s) && result.effects.at(-1)?.type === "changeTargets") {
+      result.effects.push({ type: "copyStackSpell", target: (result.effects.at(-1) as Extract<Effect, { type: "changeTargets" }>).target, times: 1 });
+      continue;
+    }
+    // Radiant Performer : « Copy that spell or ability for each other permanent or player the spell or ability could target.
+    // Each copy targets a different one of those permanents and players. »
+    if (/^copy that spell or ability for each other permanent or player the spell or ability could target$/i.test(s) && result.targets.at(-1)?.onlyPermanentOrPlayer) {
+      result.effects.push({ type: "copyForEachOtherTarget", target: result.targets.length - 1 });
+      followUps.push(/^each copy targets a different one of those permanents and players$/i);
+      continue;
+    }
     if ((m = /^choose target (.+)$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);
       if (filter) {
@@ -2443,7 +2512,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const n = amount(m[1]!);
       // En dernier (ou dans une table de dé dont toutes les lignes suivent) : la résolution s'arrête à la fin pour le regard.
       const rest = sentences.slice(sentences.indexOf(sentence) + 1);
-      const atEnd = rest.length === 0 || (rollRow !== null && rest.every((x) => /^\d+(?:\s*[—–-]\s*\d+)? \| /.test(x)));
+      const atEnd = rest.length === 0 || (rollRow !== null && rest.every((x) => /^\d+(?:\s*[—–-]\s*\d+|\+)? \| /.test(x)));
       if (result.effects.length === 0 && typeof n === "number") result.effects.push({ type: "scry", count: n });
       else if (atEnd && typeof n === "number") result.effects.push({ type: "scry", count: n, after: true });
       else if (result.effects.length === 1 && result.effects[0]!.type === "shuffleEventCard" && typeof n === "number") result.effects = [{ type: "scry", count: n, shuffleEventFirst: true }];
@@ -3141,6 +3210,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you activate an ability of a {TYPE} planeswalker, copy that ability.${fresh ? " You may choose new targets for the copies." : ""}`], repeat: true, chooseType: true });
       followUps.push(/^until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability$/i);
       if (fresh) followUps.push(/^you may choose new targets for the copies$/i);
+      continue;
+    }
+    // Return the Favor : « Copy target instant spell, sorcery spell, activated ability, or triggered ability. » (707.10)
+    if ((m = /^copy target (.+? (?:spell|ability)(?:,? (?:or )?.+? (?:spell|ability))+)$/i.exec(s)) && stackObjectSpec(m[1]!)?.stackAbility) {
+      result.effects.push({ type: "copyStackSpell", target: target(stackObjectSpec(m[1]!)!), times: 1 });
       continue;
     }
     // Lithoform Engine : « Copy target activated or triggered ability you control. » (707.10)
@@ -4256,6 +4330,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     } else if ((m = /^for each (creature .+?), create an? (Cursed|Monster|Royal|Sorcerer|Virtuous|Wicked|Young Hero) Role token attached to that creature$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
       // Asinine Antics : un jeton Rôle par créature adverse.
       result.effects.push({ type: "roleToken", role: m[2]!.replace(/\b\w/g, (ch) => ch.toUpperCase()), host: { each: parsePermanentFilter(m[1]!)! } });
+    } else if ((m = /^create a tapped and attacking token that's a copy of that creature(?:, except (.+))?$/i.exec(s)) && result.targets.at(-1)?.permanent && (!m[1] || parseCopyExcept(m[1]) !== null)) {
+      // Delina, Wild Mage : « choose target creature you control, then roll a d20. 1—14 | Create a tapped and attacking token that's a copy of that creature, except … ».
+      const except = m[1] ? parseCopyExcept(m[1]) : undefined;
+      result.effects.push({ type: "copyTarget", target: result.targets.length - 1, ...(except ? { except } : {}), attacking: true });
+    } else if (/^create one of those tokens$/i.test(s) && [...result.effects].reverse().find((e) => e.type === "copyTarget" || e.type === "token")?.type === "copyTarget") {
+      // Delina : « 15—20 | Create one of those tokens » : le même jeton copie que la ligne précédente de la table.
+      const last = [...result.effects].reverse().find((e) => e.type === "copyTarget")!;
+      const { ifRoll: _row, ...copy } = last;
+      result.effects.push(structuredClone(copy) as Effect);
     } else if ((m = /^create (a tapped and attacking )?(?:a )?token that's a copy of (up to one )?(another |other )?target (.+?)(?:, except (.+))?$/i.exec(s.replace(/^create a tapped and attacking token/i, "create a tapped and attacking a token"))) && parsePermanentFilter(m[4]!) && (!m[5] || parseCopyExcept(m[5]) !== null)) {
       // Quantum Misalignment : « …, except it isn't legendary » ; Extravagant Replication : « another target nonland permanent you control ».
       // Satya : « create a tapped and attacking token that's a copy of up to one other target nontoken creature you control ».

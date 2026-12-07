@@ -1,10 +1,32 @@
 import { isCreature } from "../combat.js";
-import { matchesPermanent } from "../effects-match.js";
+import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
-import { WORD_OPTION, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
+import { WORD_OPTION, addDelayedAction, stackTargetSpecs, targetName, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
+import type { Target } from "../effects-types.js";
+import type { CardInstance, GameState, PlayerId } from "../types.js";
+
+/** 707.10 : une copie d'une capacité sur la pile (pas activée : elle ne redéclenche pas « whenever you activate »), contrôlée par `controllerId`. */
+function copyAbilityOnStack(g: GameState, original: CardInstance, controllerId: PlayerId, newTargets?: boolean, targetsOverride?: Target[]): CardInstance {
+  const copy = newInstance(g, original.cardId, controllerId, "stack");
+  copy.faceIndex = original.faceIndex;
+  copy.ownerId = controllerId;
+  copy.isToken = true;
+  copy.revealedTo = [...g.turnOrder];
+  copy.ability = structuredClone(original.ability);
+  copy.targets = (targetsOverride ?? original.targets ?? []).map((t) => ({ ...t }));
+  if (original.modes) copy.modes = structuredClone(original.modes);
+  if (original.choices) copy.choices = structuredClone(original.choices);
+  // « You may choose new targets for the copies » : le contrôleur les choisit (il peut reprendre les mêmes).
+  if (newTargets && (original.targets ?? []).length > 0) {
+    copy.targets = [];
+    copy.ability!.needsTargets = true;
+  }
+  g.stack.push(copy.instanceId);
+  return copy;
+}
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
@@ -163,32 +185,74 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const original = effect.type === "copyTriggered" ? (legal[effect.target] ? card(effect.target) : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!original || original.zone !== "stack" || !original.ability) break;
       const times = effect.type === "copyTriggered" ? effect.times : (effect.times ?? 1);
-      for (let i = 0; i < times; i++) {
-        const copy = newInstance(g, original.cardId, caster.id, "stack");
-        copy.faceIndex = original.faceIndex;
-        copy.ownerId = caster.id;
-        copy.isToken = true;
-        copy.revealedTo = [...g.turnOrder];
-        copy.ability = structuredClone(original.ability);
-        copy.targets = original.targets ? original.targets.map((t) => ({ ...t })) : [];
-        if (original.modes) copy.modes = structuredClone(original.modes);
-        if (original.choices) copy.choices = structuredClone(original.choices);
-        // « You may choose new targets for the copies » : le contrôleur les choisit (il peut reprendre les mêmes).
-        if (effect.newTargets && (original.targets ?? []).length > 0) {
-          copy.targets = [];
-          copy.ability.needsTargets = true;
-        }
-        g.stack.push(copy.instanceId);
-      }
+      for (let i = 0; i < times; i++) copyAbilityOnStack(g, original, caster.id, effect.newTargets);
       log(g, null, `${caster.name} copie la capacité de ${original.ability.sourceName} ${plural(times, "fois", "fois")}.`);
       break;
     }
     case "copyStackSpell": {
       // 707.10 : la copie est mise sur la pile (pas lancée) ; une copie de sort de permanent devient un jeton.
+      // Return the Favor, Wyll's Reversal : la cible peut aussi être une capacité.
       const spell = legal[effect.target] ? card(effect.target) : undefined;
-      if (!spell || spell.zone !== "stack" || spell.ability) break;
+      if (!spell || spell.zone !== "stack") break;
+      if (spell.ability) {
+        for (let i = 0; i < effect.times; i++) copyAbilityOnStack(g, spell, caster.id, effect.newTargets);
+        log(g, null, `${caster.name} copie la capacité de ${spell.ability.sourceName}${effect.times > 1 ? ` ${effect.times} fois` : ""}.`);
+        break;
+      }
       for (let i = 0; i < effect.times; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
       log(g, null, `${caster.name} copie ${cardName(g, spell)}${effect.times > 1 ? ` ${effect.times} fois` : ""}.`);
+      break;
+    }
+    case "copyForEachOtherTarget": {
+      // Radiant Performer (707.10) : une copie par autre permanent ou joueur que l'original pourrait cibler (vu par son contrôleur),
+      // chacune ciblant l'un d'eux ; les copies sont mises sur la pile en même temps, contrôlées par le contrôleur de l'effet.
+      const original = legal[effect.target] ? card(effect.target) : undefined;
+      const only = original?.zone === "stack" && original.targets?.length === 1 ? original.targets[0]! : undefined;
+      if (!original || !only) break;
+      const spec = stackTargetSpecs(g, original)[0];
+      if (!spec) break;
+      const candidates: Target[] = [
+        ...g.turnOrder.filter((id) => !g.players[id]!.hasConceded).map((id) => ({ kind: "player" as const, id })),
+        ...g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield.map((id) => ({ kind: "card" as const, id }))),
+      ].filter((t) => !(t.kind === only.kind && t.id === only.id) && isLegalTarget(g, spec, t, original.controllerId, original.instanceId));
+      for (const t of candidates) {
+        if (original.ability) copyAbilityOnStack(g, original, caster.id, false, [t]);
+        else copySpellOnStack(g, original, caster.id, false, undefined, [t]);
+      }
+      const name = original.ability ? `la capacité de ${original.ability.sourceName}` : cardName(g, original);
+      log(g, null, candidates.length === 0 ? `${caster.name} ne peut copier ${name} pour aucune autre cible.` : `${caster.name} copie ${name} ${plural(candidates.length, "fois", "fois")} (${candidates.map((t) => targetName(g, t)).join(", ")}).`);
+      break;
+    }
+    case "copySaddler": {
+      // Calamity, Galloping Inferno : une créature non légendaire qui l'a sellée ce tour, choisie à la résolution (pas une cible) ;
+      // un jeton copie engagé et attaquant (508.4), sacrifié au début de la prochaine étape de fin (603.7). « Repeat this process once. »
+      const mount = ability ? g.cards[ability.sourceId] : self;
+      for (let round = 0; round < effect.times; round++) {
+        const options = (mount?.saddledBy ?? []).map((id) => g.cards[id]).filter((x): x is CardInstance => !!x && x.zone === "battlefield" && isCreature(g, x) && !/\bLegendary\b/.test(currentTypeLine(g, x)));
+        if (options.length === 0) {
+          log(g, null, `${sourceName} : aucune créature non légendaire ne l'a sellée ce tour.`);
+          break;
+        }
+        const pick = options.length === 1 ? options[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : quelle créature copier${effect.times > 1 ? ` (${round + 1} sur ${effect.times})` : ""} ?`, options.map((x) => ({ id: x.instanceId, label: cardName(g, x) })), options[0]!.instanceId);
+        const chosen = g.cards[pick]!;
+        const values = copiable(g, chosen);
+        const made: CardInstance[] = [];
+        for (let k = 0, n = tokenCount(g, caster.id, 1); k < n; k++) {
+          const instance = newInstance(g, values.dataId, caster.id, "battlefield");
+          instance.faceIndex = values.faceIndex;
+          instance.isToken = true;
+          instance.summoningSick = true;
+          instance.tapped = true;
+          caster.zones.battlefield.push(instance.instanceId);
+          const defender = attackDefender(g, mount?.instanceId, caster.id, cardName(g, instance));
+          if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
+          noteObject(instance.instanceId);
+          emitEnters(g, instance);
+          made.push(instance);
+        }
+        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, chosen)}${g.combat ? ", engagé et attaquant" : ""}.`);
+        addDelayedAction(g, { action: "sacrifice", cardIds: made.map((x) => x.instanceId), controllerId: caster.id, player: "any", ...(mount ? { sourceId: mount.instanceId } : {}) });
+      }
       break;
     }
     case "chooseAttackDirection": {

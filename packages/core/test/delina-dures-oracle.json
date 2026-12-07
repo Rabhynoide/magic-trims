@@ -1,0 +1,107 @@
+[
+  {
+    "name": "Barbarian Class",
+    "typeLine": "Enchantment — Class",
+    "oracleText": "(Gain the next level as a sorcery to add its ability.)\nIf you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.\n{1}{R}: Level 2\nWhenever you roll one or more dice, target creature you control gets +2/+0 and gains menace until end of turn.\n{2}{R}: Level 3\nCreatures you control have haste.",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Calamity, Galloping Inferno",
+    "typeLine": "Legendary Creature — Horse Mount",
+    "oracleText": "Haste\nWhenever Calamity attacks while saddled, choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it. Sacrifice that token at the beginning of the next end step. Repeat this process once.\nSaddle 1",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Saddle",
+      "Haste"
+    ],
+    "power": "4",
+    "toughness": "6"
+  },
+  {
+    "name": "Cursed Mirror",
+    "typeLine": "Artifact",
+    "oracleText": "{T}: Add {R}.\nAs this artifact enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste.",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Delina, Wild Mage",
+    "typeLine": "Legendary Creature — Elf Shaman",
+    "oracleText": "Whenever Delina attacks, choose target creature you control, then roll a d20.\n1—14 | Create a tapped and attacking token that's a copy of that creature, except it's not legendary and it has \"At end of combat, exile this token.\"\n15—20 | Create one of those tokens. You may roll again.",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "colors": [
+      "R"
+    ],
+    "keywords": [],
+    "power": "3",
+    "toughness": "2"
+  },
+  {
+    "name": "Radiant Performer",
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "Flash\nWhen this creature enters, if you cast it from your hand, choose target spell or ability that targets only a single permanent or player. Copy that spell or ability for each other permanent or player the spell or ability could target. Each copy targets a different one of those permanents and players.",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Flash"
+    ],
+    "power": "2",
+    "toughness": "2"
+  },
+  {
+    "name": "Return the Favor",
+    "typeLine": "Instant",
+    "oracleText": "Spree (Choose one or more additional costs.)\n+ {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability. You may choose new targets for the copy.\n+ {1} — Change the target of target spell or ability with a single target.",
+    "manaCost": "{R}{R}",
+    "manaValue": 2,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Spree"
+    ]
+  },
+  {
+    "name": "Wyll, Blade of Frontiers",
+    "typeLine": "Legendary Creature — Human Warlock",
+    "oracleText": "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.\nWhenever you roll one or more dice, put a +1/+1 counter on Wyll.\nChoose a Background (You can have a Background as a second commander.)",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "colors": [
+      "R"
+    ],
+    "keywords": [
+      "Choose a background"
+    ],
+    "power": "1",
+    "toughness": "1"
+  },
+  {
+    "name": "Wyll's Reversal",
+    "typeLine": "Instant",
+    "oracleText": "Choose target spell or ability with one or more targets. Roll a d20 and add the greatest power among creatures you control.\n1—14 | You may choose new targets for that spell or ability.\n15+ | You may choose new targets for that spell or ability. Then copy it. You may choose new targets for the copy.",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  }
+]

@@ -131,6 +131,8 @@ export type StaticAbility =
   | { kind: "noCountersOn"; types: string[] }
   /** Bloodletter of Aclazotz : « If an opponent would lose life during your turn, they lose twice that much life instead. » (614.1) */
   | { kind: "opponentsLoseDoubleLife" }
+  /** Wyll, Blade of Frontiers, Barbarian Class : « If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll » (614.1a). */
+  | { kind: "extraDie" }
   /** Opposition Agent : vous contrôlez vos adversaires pendant leurs recherches ; ils exilent les cartes trouvées (jouables par vous, mana de toute couleur). */
   | { kind: "searchHijack" }
   /**
@@ -507,7 +509,7 @@ export type StaticAbility =
    * `filter` : ce qui peut être copié (Phyrexian Metamorph : « any artifact or creature on the battlefield », Copy Artifact, Vesuva), évalué pour le contrôleur de la source ;
    * `except` : « except it's a Pirate in addition to its other types and it has "…" » ; `tapped` : « enter tapped as a copy » (Vesuva).
    */
-  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean; /** The Master, Formed Anew : « a creature card in exile with a takeover counter on it » (une carte exilée, pas un permanent). */ exileCounter?: string }
+  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; /** Cursed Mirror : « As ~ enters, you may have it become a copy of … until end of turn » : redevient elle-même au nettoyage (514.2). */ untilEndOfTurn?: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean; /** The Master, Formed Anew : « a creature card in exile with a takeover counter on it » (une carte exilée, pas un permanent). */ exileCounter?: string }
   /**
    * Essence of the Wild : « Creatures you control enter as a copy of this creature » ; Infinite Reflection : « Nontoken creatures you
    * control enter as a copy of enchanted creature » (614.1c, appliqué en premier parmi les remplacements d'arrivée hors contrôle : 616.1c).
@@ -1552,6 +1554,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
   if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
   if (/^if an opponent would lose life during your turn, they lose twice that much life instead$/i.test(l)) return { kind: "opponentsLoseDoubleLife" };
+  if (/^if you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll$/i.test(l)) return { kind: "extraDie" };
   if ((m = /^if another source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i.exec(l))) return { kind: "otherSourceDamageBonus", amount: parseInt(m[1]!, 10) };
   if (/^if a source would deal damage to you, it deals double that damage to you instead$/i.test(l)) return { kind: "doubleDamage", self: false };
   if (/^if a source would deal damage to ~, it deals double that damage to ~ instead$/i.test(l)) return { kind: "doubleDamage", self: true };
@@ -1690,6 +1693,15 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       ...(/opponent/i.test(m[1]!) ? { opponents: true } : {}),
       ...(m[3] ? { vehicleCrew: parseInt(m[3], 10) } : {}),
     };
+  }
+  // Cursed Mirror : « As this artifact enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste. » (614.1c)
+  if ((m = /^as ~ enters, you may have it become a copy of any creature on the battlefield until end of turn(?:, except (.+))?$/i.exec(l))) {
+    const except = m[1] ? parseCopyExceptHook(m[1]) : undefined;
+    if (except !== null) {
+      // La célérité fait partie des valeurs copiables (707.9b) : écrite dans les données de la copie.
+      const ex = except?.haste ? { ...except, haste: undefined, keywords: [...(except.keywords ?? []), "haste"] } : except;
+      return { kind: "enterAsCopy", yours: false, keepOthers: false, untilEndOfTurn: true, ...(ex ? { except: ex } : {}) };
+    }
   }
   if ((m = /^(nontoken )?creatures you control enter as a copy of (~|this creature|enchanted creature)$/i.exec(l))) {
     return { kind: "othersEnterAsCopy", of: /enchanted/i.test(m[2]!) ? "enchanted" : "self", nontoken: !!m[1] };
@@ -3310,6 +3322,16 @@ export function lifeLossMultiplier(g: GameState, playerId: PlayerId): number {
   for (const id of g.players[active]!.zones.battlefield) {
     for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "opponentsLoseDoubleLife") n *= 2;
   }
+  return n;
+}
+
+/**
+ * Wyll, Blade of Frontiers, Barbarian Class (614.1a) : nombre de dés en plus quand ce joueur lance des dés ; chaque effet ignore ensuite
+ * le plus faible (706.6). Appliqués l'un après l'autre (616.1), deux effets donnent deux dés de plus et les deux plus faibles ignorés.
+ */
+export function extraDiceFor(g: GameState, playerId: PlayerId): number {
+  let n = 0;
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraDie") n++;
   return n;
 }
 

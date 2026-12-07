@@ -36,6 +36,10 @@ export interface TargetSpec {
   stackAbility?: { activated?: boolean; triggered?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean };
   /** Misdirection : « target spell with a single target » (115.7). */
   singleTarget?: boolean;
+  /** Wyll's Reversal : « target spell or ability with one or more targets ». */
+  withTargets?: boolean;
+  /** Radiant Performer : « target spell or ability that targets only a single permanent or player » (une seule cible, permanent ou joueur). */
+  onlyPermanentOrPlayer?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
@@ -857,7 +861,19 @@ type EffectBase =
    */
   | { type: "twoPiles"; count: Amount; separator: "opponent" | "you"; rest: "graveyard" | "bottom" }
   /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
-  | { type: "rollDie"; sides: number }
+  | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount }
+  /** Delina : « You may roll again » (706.3c) : relancer le même dé, avec les mêmes modificateurs, et relire la table. */
+  | { type: "rollAgain"; optional?: boolean }
+  /**
+   * Calamity, Galloping Inferno : « choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it.
+   * Sacrifice that token at the beginning of the next end step. Repeat this process once. » (`times` : 2).
+   */
+  | { type: "copySaddler"; times: number }
+  /**
+   * Radiant Performer : « Copy that spell or ability for each other permanent or player the spell or ability could target.
+   * Each copy targets a different one of those permanents and players. »
+   */
+  | { type: "copyForEachOtherTarget"; target: number }
   /** Peupler (701.30) : créer un jeton copie d'un jeton de créature que l'on contrôle, choisi à la résolution (Rootborn Defenses). */
   | { type: "populate" }
   /** Renforcer N (701.39) : N marqueurs +1/+1 sur la créature d'endurance la plus faible que l'on contrôle (choix en cas d'égalité) (Cached Defenses). */
