@@ -208,6 +208,8 @@ export type StaticAbility =
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
    */
   | { kind: "cantAttackYou"; maxPower: number; monarch?: boolean }
+  /** Port Razer : « This creature can't attack a player it has already attacked this turn. » (508.1b). */
+  | { kind: "cantAttackAgain" }
   /** Rite of the Raging Storm : « Creatures named Lightning Rager can't attack you or planeswalkers you control ». */
   | { kind: "cantAttackYouNamed"; name: string }
   /** Champion of Lambholt : « Creatures with power less than this creature's power can't block creatures you control. » */
@@ -1822,6 +1824,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return m[1] ? { kind: "cantBeBlocked", by: { stat: m[1].toLowerCase() as "power" | "toughness", cmp: m[3]!.toLowerCase() === "less" ? "le" : "ge", n: parseInt(m[2]!, 10) } } : { kind: "cantBeBlocked" };
   }
   if (/^creatures with power less than (?:this creature's|~'s) power can't block creatures you control$/i.test(l)) return { kind: "cantBlockYoursWeaker" };
+  if (/^(?:~|this creature) can't attack a player it has already attacked this turn$/i.test(l)) return { kind: "cantAttackAgain" };
   if ((m = /^creatures named ([A-Z][\w' ,-]+) can't attack you or planeswalkers you control$/.exec(l.replace(/^Creatures/, "creatures")))) return { kind: "cantAttackYouNamed", name: m[1]! };
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
     return { kind: "cantAttackYou", maxPower: parseInt(m[2]!, 10), ...(m[1] ? { monarch: true } : {}) };

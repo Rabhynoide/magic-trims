@@ -287,6 +287,8 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   }
   // Blessures : « ~ deals damage equal to its power to target creature », « ~ deals 2 damage to each opponent for each … »
   // Human Torch : « ~ deals that much damage to each other opponent » (« each other opponent » : sauf le joueur de l'événement).
+  // Balefire Dragon : « ~ deals that much damage to each creature that player controls. »
+  if (/^(?:~|it) deals that much damage to each creature that player controls$/i.test(s)) return [{ type: "damageEventPlayerCreatures", amount: "event" }];
   if (/^~ deals that much damage to each other opponent$/i.test(s)) return [{ type: "damageEach", who: "otherOpponents", amount: "event" }];
   // Warstorm Surge, Pyrogoyf : « Whenever a creature you control enters, it deals damage equal to its power to any target. » (la créature de l'événement est la source).
   if ((m = /^(?:it|that creature) deals damage equal to its (power|toughness) to (any target|target (?:creature|player|opponent|planeswalker)(?: or (?:creature|player|planeswalker))*|each opponent)$/i.exec(s)) && lastTarget() < 0) {

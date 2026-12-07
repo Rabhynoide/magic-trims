@@ -191,6 +191,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
       break;
     }
+    case "damageEventPlayerCreatures": {
+      // Les blessures sont infligées en même temps (120.2) : on liste d'abord les créatures, puis on inflige.
+      const n = amountOf(effect.amount);
+      if (!eventPlayer || n <= 0) break;
+      const victims = eventPlayer.zones.battlefield.map((id) => g.cards[id]!).filter((cr) => isCreature(g, cr));
+      for (const cr of victims) state.dealt += dealDamage(g, sourceName, { kind: "card", id: cr.instanceId }, n, damageFrom);
+      break;
+    }
     case "damageAttacked": {
       // Myr Battlesphere : le joueur, le planeswalker ou la bataille qu'attaque la source.
       const attacker = ability?.sourceId ?? source.instanceId;

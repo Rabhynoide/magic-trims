@@ -582,6 +582,8 @@ export interface CardInstance {
   xValue?: number;
   /** Berserk : numéro du tour où ce permanent a été déclaré attaquant (« if it attacked this turn », 508.1). */
   attackedTurn?: number;
+  /** Port Razer : les joueurs que cette créature a attaqués ce tour (508.1b). */
+  attackedPlayers?: { turn: number; ids: PlayerId[] };
   /** Dernier tour où des marqueurs ont été mis sur ce permanent (Danny Pink : « for the first time each turn »). */
   countersPutTurn?: number;
   /** Sort lancé en sacrifiant une créature pour son coût supplémentaire : ses caractéristiques juste avant (Eldritch Evolution). */

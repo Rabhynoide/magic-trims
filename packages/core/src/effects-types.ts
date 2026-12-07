@@ -742,6 +742,8 @@ type EffectBase =
   | { type: "soulbondPair"; event?: boolean }
   /** Killer : « ~ deals 3 damage to target creature and each other creature that shares a creature type with it » (en même temps, 120.2). */
   | { type: "damageSharedType"; target: number; amount: Amount }
+  /** Balefire Dragon : « it deals that much damage to each creature that player controls » (les créatures du joueur de l'événement, une blessure chacune). */
+  | { type: "damageEventPlayerCreatures"; amount: Amount }
   | { type: "damageGroup"; amount: Amount; permanents: PermanentFilter[]; players?: "all" | "opponents"; other?: boolean; /** Anger of the Gods : « If a creature dealt damage this way would die this turn, exile it instead » (614.1a). */ exileIfDies?: boolean }
   | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }

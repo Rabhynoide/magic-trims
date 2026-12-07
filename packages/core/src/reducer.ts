@@ -537,6 +537,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (permanent) combat.attackTargets[cardId] = permanent;
       const card = g.cards[cardId]!;
       card.attackedTurn = g.turn.number;
+      card.attackedPlayers = { turn: g.turn.number, ids: [...(card.attackedPlayers?.turn === g.turn.number ? card.attackedPlayers.ids : []), defender] };
       if (!hasKeyword(g, card, "Vigilance")) tapCard(g, card);
       emit(g, { type: "attacks", cardId });
       // Épuiser (701.43a, 508.1g) : coût facultatif d'attaque ; la créature ne se dégage pas lors de la prochaine étape de dégagement
