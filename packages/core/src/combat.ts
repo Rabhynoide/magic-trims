@@ -396,6 +396,10 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
     const nearest = nearestOpponent(g, card.controllerId, g.attackDirection.dir);
     if (nearest !== defenderId) return `${g.attackDirection.source} : tu ne peux attaquer que l'adversaire le plus proche à ${g.attackDirection.dir === "left" ? "gauche" : "droite"}${nearest ? ` (${g.players[nearest]!.name})` : ""}.`;
   }
+  // Port Razer : un joueur déjà attaqué ce tour (par cette créature) ne peut plus l'être.
+  if (card.attackedPlayers?.turn === g.turn.number && card.attackedPlayers.ids.includes(defenderId) && staticsOf(g, card).some((s) => s.kind === "cantAttackAgain")) {
+    return `${g.cardData[card.cardId]?.name ?? "Cette créature"} ne peut pas attaquer un joueur qu'elle a déjà attaqué ce tour (${defender.name}).`;
+  }
   const ban = g.attackBans?.find((b) => b.attacker === card.controllerId && b.protectedId === defenderId);
   if (ban) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses planeswalkers jusqu'à son prochain tour.`;
   // Promise of Loyalty, Immortal Obligation : tant que la créature a le marqueur.

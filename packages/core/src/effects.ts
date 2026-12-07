@@ -8,7 +8,7 @@
  * appliquer à la main, et le journal le rappelle.
  */
 import { counterLabel } from "./counters.js";
-import { parseFlashClasses, parseGraveyardReplace, parseStaticLine, isCreatureSubtype } from "./statics.js";
+import { parseFlashClasses, parseGraveyardReplace, parseStaticLine, isCreatureSubtype, parseStaticCondition } from "./statics.js";
 import { parseDamageModify } from "./damage-modify.js";
 import { chosenSourceOf, parseDamageRedirect, type RedirectBy, type RedirectDest, type RedirectVictims } from "./damage-redirect.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BLOCK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, MUST_BE_BLOCKED, NUMBER_WORDS, OPPONENT_UNTARGETABLE, joinModes, keywordList, selfToTilde, stripAbilityWord } from "./text.js";
@@ -245,7 +245,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen(?: this turn)?| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
@@ -264,7 +264,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Doomsday Confluence : « Choose X. You may choose the same mode more than once. » : exactement X modes (X payé, `countX`).
     const max = kind === "x" ? 99 : kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
-    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
+    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}), ...(/choose one that hasn't been chosen this turn/i.test(oracleText) ? { exclusiveThisTurn: true } : {}) };
     return result;
   }
   const result: SpellEffects = { targets: [], effects: [], unknown: [] };
@@ -905,6 +905,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Arena of Glory : « If any of that mana is spent on a creature spell, it gains haste until end of turn. »
+    if (/^if any of that mana is spent on a creature spell, it gains haste until end of turn$/i.test(s) && result.effects.at(-1)?.type === "mana") {
+      result.effects.push({ type: "manaRider", rider: "creatureHaste" });
+      continue;
+    }
     // Immortus : « Spend this mana only to cast noncreature spells. » (la mana de l'effet précédent).
     if ((m = /^spend this mana only to cast (?:an? )?(\w+) spells?$/i.exec(s))) {
       const last = result.effects.at(-1);
@@ -1132,6 +1137,19 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "doubleCounters", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }) });
       continue;
     }
+    // Diamond City : « Move a shield counter from this land onto target creature. » (122.5)
+    if ((m = /^move an? ([a-z+\-\/0-9]+) counter from ~ onto target (.+?)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+      const filter = parsePermanentFilter(m[2]!)!;
+      result.effects.push({ type: "moveCounterSelfToTarget", kind: m[1]!.toLowerCase(), target: target({ label: permanentLabel(filter), permanent: filter }) });
+      continue;
+    }
+    // Star Athlete : « Choose up to one target nonland permanent. Its controller may sacrifice it. If they don't, ~ deals N damage to that player. »
+    if ((m = /^choose (up to one )?target (.+?)$/i.exec(s)) && /^its controller may sacrifice it\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") && (m[1] = /^if they don't, (?:~|this creature) deals (\d+) damage to that player\.?$/i.exec(sentences[sentences.indexOf(sentence) + 2] ?? "")?.[1] ?? "") && parsePermanentFilter(m[2]!)) {
+      const filter = parsePermanentFilter(m[2]!)!;
+      result.effects.push({ type: "sacrificeOrDamage", target: target({ label: permanentLabel(filter), permanent: filter, upTo: /up to one/i.test(s) }), damage: Number(m[1]) });
+      followUps.push(/^its controller may sacrifice it$/i, /^if they don't, (?:~|this creature) deals \d+ damage to that player$/i);
+      continue;
+    }
     // Lockjaw : « When you do, ~ and up to one other target creature you control can't be blocked this turn. » (réaction approchée : à la suite).
     if ((m = /^(?:when you do, )?~ and up to one other target (.+?) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
       const filter = parsePermanentFilter(m[1]!)!;
@@ -1170,7 +1188,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // Finale of Devastation : « If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn. »
-    if ((m = /^if X is (\d+) or more, (?!destroy |those |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
+    if ((m = /^if X is (\d+) or more, (?!destroy |those |~ deals twice X damage divided |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
       pendingXAtLeast = { from: result.effects.length, n: parseInt(m[1]!, 10) };
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
@@ -1493,6 +1511,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (!options.alternative) continue;
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
+    if ((m = /^if that creature is an? ([A-Z][a-z]+), it deals damage equal to its power to each opponent$/i.exec(s)) && result.effects.at(-1)?.type === "revealUntil") {
+      result.effects.push({ type: "revealedDamagesOpponents", subtype: m[1]! });
+      continue;
+    }
     // Springbloom Druid : « You may sacrifice a land. If you do, search … » (le « may » est porté par la capacité).
     // Ingenious Prodigy : « you may remove a +1/+1 counter from it. If you do, draw a card. » (la condition « if ~ has one or more +1/+1 counters »
     // du déclencheur, revérifiée à la résolution, garantit le retrait).
@@ -1511,6 +1533,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Vengeful Possession, Pursue the Past : « You may discard a card. If you do, draw two cards. » (sorts : le choix de défausser porte sur l'effet).
+    // Fable of the Mirror-Breaker : « You may discard up to two cards. If you do, draw that many cards. » (autant de cartes que défaussées).
+    if ((m = /^you may discard up to (one|two|three|four) cards?$/i.exec(s))) {
+      result.effects.push({ type: "discardChoose", count: { one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]!, optional: true });
+      continue;
+    }
+    if (/^if you do, draw that many cards$/i.test(s) && result.effects.at(-1)?.type === "discardChoose") {
+      (result.effects.at(-1) as { thenDrawThatMany?: boolean }).thenDrawThatMany = true;
+      continue;
+    }
     if ((m = /^(?:then )?you may discard (a|one|two|three) cards?$/i.exec(s))) {
       result.effects.push({ type: "discardChoose", count: { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, optional: true });
       continue;
@@ -1750,6 +1781,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Unstable Amulet : « Exile the top card of your library. You may play it until you exile another card with this artifact. »
+    // Parapet Thrasher : « Exile the top card of your library. You may play it this turn. »
+    if (/^you may play it this turn$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
+      result.effects.push({ type: "playExiledThisTurn" });
+      continue;
+    }
     if (/^you may play (?:it|that card) until you exile another card with ~$/i.test(s) && result.effects.some((e) => e.type === "exileTop" && e.who === "you" && e.count === 1 && !e.faceDown)) {
       result.effects.push({ type: "playExiledFree", lands: true, paid: true, untilNextExile: true });
       continue;
@@ -1863,6 +1899,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         });
         continue;
       }
+    }
+    // Imperial Recruiter : « Search your library for a creature card with power 2 or less, reveal it, put it into your hand » (force imprimée).
+    if ((m = /^search your library for an? (creature) card with (power|toughness) (\d+) or (less|greater),? (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+      result.effects.push({
+        type: "search",
+        types: [m[1]!.toLowerCase()],
+        to: /hand/i.test(m[6]!) ? "hand" : "battlefield",
+        reveal: !!m[5],
+        stat: { stat: m[2]!.toLowerCase() as "power" | "toughness", cmp: m[4]!.toLowerCase() === "less" ? "le" : "ge", n: parseInt(m[3]!, 10) },
+      });
+      continue;
     }
     // Fetchlands, Farseek, Rampant Growth, Cultivate, Land Tax : terrains par type ou sous-type.
     const LAND_WORDS = "(?:basic land|land|(?:basic )?(?:plains|island|swamp|mountain|forest))";
@@ -1982,6 +2029,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if ((m = /^for each opponent, exile an? (creature|artifact|enchantment|land|planeswalker|nonland) card they revealed this way until ~ leaves the battlefield$/i.exec(s)) && result.effects.at(-1)?.type === "revealHand") {
       result.effects.push({ type: "exileRevealedEach", types: [m[1]!.toLowerCase()] });
+      continue;
+    }
+    // Hideaway : « You may play the exiled card without paying its mana cost (if …). »
+    if ((m = /^you may play the exiled card without paying its mana cost(?: if (.+))?$/i.exec(s))) {
+      const cond = m[1] ? parseStaticCondition(m[1]) : undefined;
+      if (!m[1] || cond) {
+        result.effects.push({ type: "playHideaway", ...(cond ? { ifCond: cond } : {}) });
+        continue;
+      }
+    }
+    // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost. » (la main qui vient d'être révélée).
+    if ((m = new RegExp(`^you may cast an? ${CARD_TYPE_LIST} spell from among those cards without paying its mana cost$`, "i").exec(s)) && result.effects.at(-1)?.type === "revealHand") {
+      const reveal = result.effects.at(-1) as { type: "revealHand"; who: Who };
+      result.effects.push({ type: "castFromHandFree", revealedOf: reveal.who, types: m[1]!.toLowerCase().split(/,? or |, /) });
       continue;
     }
     if ((m = /^you choose an? ((?:nonland|creature|planeswalker|artifact|enchantment|instant|sorcery|land)(?: or (?:creature|planeswalker|artifact|enchantment|instant|sorcery|land))* )?card from it$/i.exec(s))) {
@@ -2286,6 +2347,21 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if ((!that || spec?.permanent) && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.condition.on === "dies") {
         result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when", ...(that ? { target: targetIndex } : {}) });
         continue;
+      }
+    }
+    // Great Train Heist : « Choose target opponent. Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token. »
+    if (/^choose target opponent$/i.test(s)) {
+      const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").trim();
+      const dm = /^(Whenever) (a creature you control) deals combat damage to that player this turn, (.+?)\.?$/i.exec(next);
+      if (dm) {
+        const text = `Whenever ${dm[2]!} deals combat damage to a player, ${dm[3]!}.`;
+        const ability = parsePermanentAbilities(text, cardName);
+        if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+          const t = target(playerTarget("target opponent"));
+          result.effects.push({ type: "delayedTrigger", text, once: false, targetPlayer: t });
+          followUps.push(/^whenever a creature you control deals combat damage to that player this turn, .+$/i);
+          continue;
+        }
       }
     }
     // 603.7c, forme générale : « Whenever a creature you control deals combat damage to a player this turn, time travel » (The Girl in the Fireplace).
@@ -2738,6 +2814,24 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (prev?.type === "revealUntil" && prev.to === "exile" && /^you may play that card for as long as (?:~|this saga) remains on the battlefield$/i.test(s)) {
       prev.playWhileSource = true;
+      continue;
+    }
+    // Aspiring Champion : « Put that card onto the battlefield, then shuffle the rest into your library. »
+    if (/^put that card onto the battlefield$/i.test(s) && prev?.type === "revealUntil" && /^shuffle the rest into your library\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      prev.to = "battlefield";
+      prev.shuffleRest = true;
+      followUps.push(/^shuffle the rest into your library$/i);
+      continue;
+    }
+    // Wild Magic Surge : « Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent.
+    // They put that card onto the battlefield and the rest on the bottom of their library in a random order. »
+    if (
+      /^its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent$/i.test(s) &&
+      /^they put that card onto the battlefield and the rest on the bottom of their library in a random order\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+      (prev?.type === "destroy" || prev?.type === "exile")
+    ) {
+      result.effects.push({ type: "revealUntil", types: [], to: "battlefield", sharesTypeWith: prev.target, libraryOf: { controllerOf: prev.target } });
+      followUps.push(/^they put that card onto the battlefield and the rest on the bottom of their library in a random order$/i);
       continue;
     }
     if ((m = /^put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in a random order$/i.exec(s)) && prev?.type === "revealUntil") {
@@ -3715,8 +3809,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Mysterious Limousine : « exile up to one other target creature until ~ leaves the battlefield ».
       const untilLeaves = /^exile/i.test(m[1]!) && / until ~ leaves the battlefield$/i.test(m[4]!);
       // The Spear of Bashenga : « destroy target tapped nonland permanent that player controls » (le joueur attaqué).
-      const eventPlayer = / that player controls$/i.test(m[4]!);
-      const filter = parsePermanentFilter(m[4]!.replace(/ until an opponent becomes the monarch$/i, "").replace(/ until ~ leaves the battlefield$/i, "").replace(/ that player controls$/i, ""));
+      const eventPlayer = / that (?:player|opponent) controls$/i.test(m[4]!);
+      const filter = parsePermanentFilter(m[4]!.replace(/ until an opponent becomes the monarch$/i, "").replace(/ until ~ leaves the battlefield$/i, "").replace(/ that (?:player|opponent) controls$/i, ""));
       if (!filter) {
         result.unknown.push(sentence);
         continue;
@@ -4288,6 +4382,19 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const isX = amount(m[1]!) === "X";
       for (let i = 0; i < d.slots; i++) target(d.anyNumber ? { ...d.spec, anyNumber: true, repeatable: true, ...(isX ? { maxX: true } : {}) } : d.spec);
       result.effects.push({ type: "countersDivided", from, amount: amount(m[1]!), kind: m[2]! });
+    } else if (
+      (m = /^(?:~|it) deals X damage divided as you choose among up to (two|three) (target .+)$/i.exec(s)) &&
+      damageTarget(m[2]!.replace(/ and\/or /g, " or ").replace(/\b(creature|planeswalker|player|permanent)s\b/g, "$1"))
+    ) {
+      // Shatterskull Smashing : X blessures réparties entre au plus deux objets ; « If X is 6 or more, ~ deals twice X damage divided … instead ».
+      const spec = damageTarget(m[2]!.replace(/ and\/or /g, " or ").replace(/\b(creature|planeswalker|player|permanent)s\b/g, "$1"))!;
+      const from = result.targets.length;
+      target({ ...spec, anyNumber: true, repeatable: true, maxX: true, maxDistinct: NUMBER_WORDS[m[1]!.toLowerCase()] ?? 2 });
+      result.effects.push({ type: "damageDivided", from, amount: "X" });
+    } else if (/^if X is (\w+) or more, ~ deals twice X damage divided as you choose among them instead$/i.test(s) && result.effects.at(-1)?.type === "damageDivided") {
+      const n = amount(/^if X is (\w+)/i.exec(s)![1]!);
+      if (typeof n === "number") (result.effects.at(-1) as Extract<Effect, { type: "damageDivided" }>).doubleIfXAtLeast = n;
+      else result.unknown.push(sentence);
     } else if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage divided as you choose among (.+)$`, "i").exec(s)) && dividedTargets(amount(m[1]!), m[2]!)) {
       // Fire Covenant, Electrolyze, Arc Lightning : blessures réparties (601.2d), un emplacement de cible par blessure.
       const d = dividedTargets(amount(m[1]!), m[2]!)!;

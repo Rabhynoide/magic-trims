@@ -119,6 +119,10 @@ export type StaticAbility =
   | { kind: "maxHandSize"; who: "you" | "opponents"; delta?: number; set?: number }
   /** « Your opponents can't gain life. » */
   | { kind: "opponentsCantGainLife" }
+  /** Sunspine Lynx : « Players can't gain life. » (tous les joueurs, dont son contrôleur). */
+  | { kind: "playersCantGainLife" }
+  /** Sunspine Lynx : « Damage can't be prevented. » (615.12, toute blessure). */
+  | { kind: "allDamageUnpreventable" }
   /** Narset, Parter of Veils : « Each opponent can't draw more than one card each turn. » */
   | { kind: "opponentsDrawOne" }
   /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
@@ -206,6 +210,8 @@ export type StaticAbility =
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
    */
   | { kind: "cantAttackYou"; maxPower: number; monarch?: boolean }
+  /** Port Razer : « This creature can't attack a player it has already attacked this turn. » (508.1b). */
+  | { kind: "cantAttackAgain" }
   /** Rite of the Raging Storm : « Creatures named Lightning Rager can't attack you or planeswalkers you control ». */
   | { kind: "cantAttackYouNamed"; name: string }
   /** Champion of Lambholt : « Creatures with power less than this creature's power can't block creatures you control. » */
@@ -288,11 +294,11 @@ export type StaticAbility =
   | { kind: "crewBonus"; amount: number }
   /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
   /** `only` : seulement la force (Dragon Man : « ~'s power is equal to … »), sinon force et endurance. */
-  | { kind: "ptEquals"; count: CountSpec; /** « ~'s power is equal to … » (Sharpshooter Elf), « ~'s toughness is equal to … » (Treefolk Seedlings) : l'autre est imprimée. */ only?: "power" | "toughness" }
+  | { kind: "ptEquals"; count: CountSpec; /** « ~'s power is equal to … » (Sharpshooter Elf), « ~'s toughness is equal to … » (Treefolk Seedlings) : l'autre est imprimée. */ only?: "power" | "toughness"; /** Pyrogoyf : « … and its toughness is equal to that number plus 1 » (la force vaut le décompte, l'endurance le décompte + N). */ toughnessPlus?: number }
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
-  | { kind: "triggerDoubler"; entering?: boolean; subtype?: string; legendaryCreature?: boolean }
+  | { kind: "triggerDoubler"; entering?: boolean; /** Panharmonicon : seuls les permanents de ces types qui arrivent comptent (« an artifact or creature entering »). */ enteringTypes?: string[]; subtype?: string; /** Harmonic Prodigy : « a Shaman or another Wizard » ; `other` exclut le permanent lui-même. */ subtypes?: { subtype: string; other: boolean }[]; legendaryCreature?: boolean }
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
@@ -613,7 +619,7 @@ export type CountSpec =
   /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
   | { kind: "greatestManaValue"; permanents: PermFilter; graveyardNotTypes: string[] }
   /** Délire : « N or more card types among cards in your graveyard » : le nombre de types de cartes différents dans votre cimetière (205.2a). */
-  | { kind: "graveyardTypes" }
+  | { kind: "graveyardTypes"; /** Pyrogoyf, Tarmogoyf : « among cards in all graveyards ». */ all?: boolean }
   /** Door of Destinies : « for each charge counter on this artifact » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string }
   /** Groupe (700.8) : « creature in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien). */
@@ -655,7 +661,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn"; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "damageTakenThisTurn"; min?: number; max?: number }
   /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
   | { kind: "all"; conds: StaticCondition[] }
   | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
@@ -1544,6 +1550,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return { kind: "attackTax", amount: parseInt(m[2]!, 10), scope };
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
+  if (/^players can't gain life$/i.test(l)) return { kind: "playersCantGainLife" };
+  if (/^damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable" };
   if (/^each opponent can't draw more than one card each turn$/i.test(l)) return { kind: "opponentsDrawOne" };
   if (/^players can't get counters$/i.test(l)) return { kind: "playersNoCounters" };
   if (/^you don't lose the game for having 0 or less life$/i.test(l)) return { kind: "noLoseAtZeroLife" };
@@ -1828,6 +1836,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return m[1] ? { kind: "cantBeBlocked", by: { stat: m[1].toLowerCase() as "power" | "toughness", cmp: m[3]!.toLowerCase() === "less" ? "le" : "ge", n: parseInt(m[2]!, 10) } } : { kind: "cantBeBlocked" };
   }
   if (/^creatures with power less than (?:this creature's|~'s) power can't block creatures you control$/i.test(l)) return { kind: "cantBlockYoursWeaker" };
+  if (/^(?:~|this creature) can't attack a player it has already attacked this turn$/i.test(l)) return { kind: "cantAttackAgain" };
   if ((m = /^creatures named ([A-Z][\w' ,-]+) can't attack you or planeswalkers you control$/.exec(l.replace(/^Creatures/, "creatures")))) return { kind: "cantAttackYouNamed", name: m[1]! };
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
     return { kind: "cantAttackYou", maxPower: parseInt(m[2]!, 10), ...(m[1] ? { monarch: true } : {}) };
@@ -1861,6 +1870,10 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const count = parseXValue(m[2]!);
     if (count) return { kind: "ptEquals", count, only: m[1]!.toLowerCase() as "power" | "toughness" };
   }
+  // Pyrogoyf, Tarmogoyf : « ~'s power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1 ».
+  if (/^~'s power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1$/i.test(l)) {
+    return { kind: "ptEquals", only: "power", toughnessPlus: 1, count: { kind: "graveyardTypes", all: true } };
+  }
   // Dragon Man : « ~'s power is equal to the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ».
   if ((m = /^~'s power is equal to the greatest mana value among (.+ permanents you control) and non(creature|land|artifact|enchantment) cards in your graveyard$/i.exec(l))) {
     const permanents = parsePermanentSubject(m[1]!);
@@ -1883,6 +1896,17 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if (/^if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", entering: true };
+  }
+  // Panharmonicon : « If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time. »
+  if ((m = /^if an? ([a-z]+(?: or [a-z]+)*) entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.exec(l))) {
+    return { kind: "triggerDoubler", entering: true, enteringTypes: m[1]!.toLowerCase().split(" or ") };
+  }
+  // Harmonic Prodigy : « If a triggered ability of a Shaman or another Wizard you control triggers, that ability triggers an additional time. »
+  if ((m = /^if a triggered ability of (an?|another) (\w+)(?: or (an?|another) (\w+))? you control triggers, that ability triggers an additional time$/i.exec(l))) {
+    const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    const subtypes = [{ subtype: cap(m[2]!), other: m[1]!.toLowerCase() === "another" }];
+    if (m[4]) subtypes.push({ subtype: cap(m[4]), other: m[3]!.toLowerCase() === "another" });
+    return { kind: "triggerDoubler", subtypes };
   }
   if (/^as ~ enters, choose two players$/i.test(l)) return { kind: "choosePlayers", count: 2 };
   if (/^as ~ enters, choose a creature type$/i.test(l)) return { kind: "chooseType", what: "creature" };
@@ -2425,7 +2449,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     }
     case "graveyardTypes": {
       const types = new Set<string>();
-      for (const id of me.zones.graveyard) {
+      for (const id of spec.all ? g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard) : me.zones.graveyard) {
         const tl = g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
         for (const t of CARD_TYPES) if (new RegExp(`\\b${t}\\b`).test(tl)) types.add(t);
       }
@@ -2442,7 +2466,7 @@ const CARD_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", 
 
 const COUNT_WORDS: Record<string, number> = { ...NUMBER_WORDS, a: 1, an: 1, twenty: 20, thirty: 30 };
 const numberOf = (w: string): number | undefined => (/^\d+$/.test(w) ? parseInt(w, 10) : COUNT_WORDS[w.toLowerCase()]);
-const pluralize = (np: string) => np.replace(/(\S+)$/, (w) => (/y$/.test(w) && !/[aeiou]y$/.test(w) ? w.replace(/y$/, "ies") : /s$/.test(w) ? w : `${w}s`));
+const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ or (?:greater|less))$/i.test(np) ? np.replace(/^(.+?)( with .+)$/i, (_, n, rest) => `${pluralize(n)}${rest}`) : np.replace(/(\S+)$/, (w) => (/y$/.test(w) && !/[aeiou]y$/.test(w) ? w.replace(/y$/, "ies") : /s$/.test(w) ? w : `${w}s`));
 
 /**
  * « there are seven or more cards in your graveyard », « you control a Swamp », « you control three or more artifacts »,
@@ -2451,8 +2475,11 @@ const pluralize = (np: string) => np.replace(/(\S+)$/, (w) => (/y$/.test(w) && !
 export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
+  // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
+  if ((m = /^an opponent was dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
+  { const ce = /^(?:two|three) or more creatures entered the battlefield under your control this turn$/i.exec(t); if (ce) return { kind: "player", whose: "you", stat: "creaturesEnteredThisTurn", min: /^two/i.test(t) ? 2 : 3 }; }
   if (/^an? land entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "landsEnteredThisTurn", min: 1 };
   if ((m = /^you control a prime number of (.+)$/i.exec(t))) {
     const count = parseCount(`${m[1]!} you control`);
@@ -2633,6 +2660,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
+        if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
+        if (cond.stat === "creaturesEnteredThisTurn") return p.creaturesEnteredThisTurn?.turn === g.turn.number ? p.creaturesEnteredThisTurn.count : 0;
         if (cond.stat === "landsEnteredThisTurn") return p.landsEnteredThisTurn?.turn === g.turn.number ? p.landsEnteredThisTurn.count : 0;
         if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
@@ -3308,7 +3337,10 @@ export function drawsLimitedToOne(g: GameState, playerId: PlayerId): boolean {
 
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
 export function cantGainLife(g: GameState, playerId: PlayerId): boolean {
-  return g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsCantGainLife"));
+  return (
+    g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsCantGainLife")) ||
+    g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "playersCantGainLife"))
+  );
 }
 
 /**
@@ -3538,10 +3570,10 @@ export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string
  * Coûts alternatifs de mot-clé (« Dash {2}{B} », « Blitz {2}{R}{R} », « Spectacle {R} », « Surge {1}{R} ») :
  * le coût de mana à payer à la place du coût de mana du sort (702.109, 702.152, 702.137, 702.117).
  */
-export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow"): string | null {
+export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp"): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   if (kind === "prototype") return prototypeInfo(data)?.cost ?? null;
-  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl", bestow: "Bestow" }[kind];
+  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl", bestow: "Bestow", warp: "Warp" }[kind];
   return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
 }
 
@@ -3844,7 +3876,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
     return !!perm && perm.zone === "battlefield" && !source.spell && staticsOf(g, perm).some((s) => s.kind === "selfDamageUnpreventable");
   })();
-  const unpreventable = (!!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable")) || !!g.damageUnpreventableTurn || !!source.unpreventable || unpreventableBy;
+  const unpreventable = (!!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable")) || !!g.damageUnpreventableTurn || !!source.unpreventable || unpreventableBy || g.turnOrder.some((id) => controls(g, id, "allDamageUnpreventable"));
   // Protection contre une couleur : les blessures de cette couleur sont prévenues (prévention complète : l'ordre ne change rien).
   if (target.card && !unpreventable) {
     const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);

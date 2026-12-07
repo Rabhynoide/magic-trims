@@ -187,6 +187,10 @@ export function matchesCardInHand(g: GameState, card: CardInstance, filter: Perm
   if (!d) return false;
   const face = d.faces?.[card.faceIndex] ?? d.faces?.[0];
   const typeLine = face?.typeLine ?? d.typeLine;
+  if (filter.maxManaValueLands) {
+    const lands = g.players[casterId]!.zones.battlefield.filter((id) => /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")).length;
+    if (d.manaValue > lands) return false;
+  }
   return permanentMatches(
     {
       typeLine,

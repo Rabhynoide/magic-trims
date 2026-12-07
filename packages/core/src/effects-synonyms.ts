@@ -74,6 +74,7 @@ export const LINE_SYNONYMS: Synonym[] = [
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "un-ou-deux", example: "Tap one or two target creatures.", from: /\bone or two\b/gi, to: "up to two" },
+  { id: "ce-montant", example: "Whenever a source you control deals noncombat damage to an opponent, this creature deals that amount of damage to target creature that player controls.", from: /\bthat amount of damage\b/gi, to: "that much damage" },
   { id: "cette-carte", example: "When enchanted creature dies, return that card to its owner's hand.", from: /\bthat card\b/gi, to: "it" },
   { id: "ces-cartes", example: "Exile the top two cards of your library. You may play those cards this turn.", from: /\bthose cards\b/gi, to: "them" },
   { id: "cette-creature", example: "Put a +1/+1 counter on target creature you control. Then that creature fights target creature you don't control.", from: /\bthat creature\b/gi, to: "it" },

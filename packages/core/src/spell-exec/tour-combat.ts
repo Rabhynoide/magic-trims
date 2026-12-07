@@ -74,7 +74,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const step = g.turn.step;
       const inMain = step === "main1" || step === "main2";
       const inCombat = COMBAT_STEPS.includes(step);
-      const ok = effect.during === "main" ? inMain : effect.during === "combat" ? inCombat : inMain || inCombat || step === "untap" || step === "upkeep" || step === "draw";
+      const ok = (effect.during === "main" ? inMain : effect.during === "combat" ? inCombat : inMain || inCombat || step === "untap" || step === "upkeep" || step === "draw") && (!effect.yourTurn || g.turn.activePlayerId === caster.id);
       if (!ok) {
         log(g, null, "Les phases supplémentaires n'ont pas lieu : l'effet doit se résoudre pendant la phase indiquée.");
         break;

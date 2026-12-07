@@ -225,6 +225,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     filter.controller = "notYou";
     filter.defendingPlayer = true;
   }
+  const mvLands = / with mana value less than or equal to the number of lands you control$/.exec(t);
+  if (mvLands) {
+    filter.maxManaValueLands = true;
+    t = t.slice(0, mvLands.index);
+  }
   const suffixes: [RegExp, PermanentFilter["controller"]][] = [
     [/ (an opponent controls|your opponents control|each opponent controls|you don't control)$/, "notYou"],
     [/ you control$/, "you"],

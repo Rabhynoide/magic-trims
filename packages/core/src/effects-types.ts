@@ -1,6 +1,6 @@
 import type { DamageRedirectSpec } from "./damage-redirect.js";
 /** Types des effets : cibles, filtres, quantités, `Effect` et `SpellEffects`. */
-import type { CountSpec, GraveyardReplace, SpellClass } from "./statics.js";
+import type { CountSpec, GraveyardReplace, SpellClass, StaticCondition } from "./statics.js";
 import { amount } from "./effects-filters.js";
 import type { PlayerId } from "./types.js";
 import type { DamageModify } from "./damage-modify.js";
@@ -72,6 +72,8 @@ export interface TargetSpec {
   ofPlayer?: number;
   /** Avec `anyNumber` : le même objet peut revenir (blessures réparties, Fire Covenant : chaque emplacement vaut 1 blessure, 601.2d). */
   repeatable?: boolean;
+  /** Shatterskull Smashing : « divided as you choose among up to two target … » : au plus ce nombre d'objets différents parmi les emplacements. */
+  maxDistinct?: number;
   /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga). */
   eventPlayer?: boolean;
 }
@@ -83,7 +85,7 @@ export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlo
       ? Array.from({ length: Math.max(1, opponents + (s.perPlayer ? 1 : 0)) }, () => s)
       : s.anyNumber
         ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
-          Array.from({ length: Math.max(1, Math.min(s.max ?? anySlots, anySlots)) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
+          Array.from({ length: Math.max(1, s.repeatable && s.maxX ? Math.max(anySlots, 40) : Math.min(s.max ?? anySlots, anySlots)) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
         : [s],
   );
 }
@@ -208,6 +210,8 @@ export interface PermanentFilter {
   colors?: string[];
   /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
   minManaValue?: number;
+  /** Anticausal Vestige : « mana value less than or equal to the number of lands you control » (compté à la résolution). */
+  maxManaValueLands?: boolean;
   maxManaValue?: number;
   /** Kinetic Ooze : « with mana value X or less » (`max`) ; Entrancing Melody : « with mana value X » (`eq`) : le X du sort ou de la capacité (vérifié pour une cible). */
   manaValueX?: "max" | "eq";
@@ -483,6 +487,8 @@ export type Effect = EffectBase & {
   ifTargetIs?: { target: number; subtype?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number; /** Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it ». */ minCounters?: { kind: string; atLeast: number } };
   /** Cours (Court of Grace) : « If you're the monarch, … » (724), « if you have the initiative » (725), « if you've completed a dungeon » (309.7) ; `not` : « If you're not the monarch, … » et la phrase remplacée par un « … instead ». */
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
+  /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
+  ifCond?: StaticCondition;
 };
 
 type EffectBase =
@@ -508,6 +514,10 @@ type EffectBase =
   | { type: "delayedDestroyTarget"; target: number; ifAttacked: boolean }
   /** Serpent's Soul-Jar : jusqu'à la fin du tour, lancer un sort de ce type parmi les cartes exilées avec la source. */
   | { type: "castExiledWith"; types: string[] }
+  /** Hideaway N (702.75a) : regarder les N cartes du dessus, en exiler une face cachée (liée à la source), le reste dessous dans un ordre aléatoire. */
+  | { type: "hideaway"; count: number }
+  /** « You may play the exiled card without paying its mana cost » : la carte cachée par la source (702.75b). */
+  | { type: "playHideaway" }
   /** Cavalier of Gales : « shuffle it into its owner's library ». */
   | { type: "shuffleEventCard" }
   /** Cavalier of Gales : mettre N cartes de sa main sur le dessus de sa bibliothèque. */
@@ -554,7 +564,7 @@ type EffectBase =
   | { type: "damageAttacked"; amount: Amount }
   /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (702.133a). */
   | { type: "grantJumpStart"; target: number }
-  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
+  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; /** Fable of the Mirror-Breaker : « draw that many cards » (autant que de cartes défaussées). */ thenDrawThatMany?: boolean; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   /** Spirit-Sister's Call : « Choose target permanent card in your graveyard. You may sacrifice a permanent that shares a card type with the chosen card. If you do, return the chosen card … to the battlefield » (`exileIfLeaves` : « it gains "If this permanent would leave the battlefield, exile it instead…" »). */
@@ -634,6 +644,8 @@ type EffectBase =
   /** `returnAtEnd` : revient sous le contrôle de son propriétaire au début de sa prochaine étape de fin. */
   /** `untilMonarch` : Palace Jailer, l'exil dure jusqu'à ce qu'un adversaire du lanceur devienne le monarque. */
   /** `untilLeaves` : « until ~ leaves the battlefield » (Mysterious Limousine) : la carte revient quand la source part. */
+  | { type: "moveCounterSelfToTarget"; kind: string; target: number }
+  | { type: "sacrificeOrDamage"; target: number; damage: number }
   | { type: "exile"; target: number; /** Stalking Leonin : « if it's controlled by the chosen player » (l'adversaire choisi en secret par la source). */ ifSecretPlayer?: boolean; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
   /**
    * Prévention de blessures jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn » (Darkness),
@@ -712,7 +724,7 @@ type EffectBase =
   | { type: "bounceOwnChoose"; filter: PermanentFilter }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   /** `unpreventable` (615.12) : « The damage can't be prevented » (Combust). */
-  | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount; unpreventable?: boolean }
+  | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount; unpreventable?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean }
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain, Unstable Footing). */
   | { type: "damageUnpreventableTurn" }
   /** Chandra's Outrage, Melt Terrain : « ~ deals 2 damage to that creature's controller » (le contrôleur de la cible `target`, même si elle a quitté le champ de bataille). */
@@ -720,7 +732,7 @@ type EffectBase =
    * Blessures réparties (601.2d) : Fire Covenant, Electrolyze : « ~ deals X damage divided as you choose among any number of target creatures ».
    * Chaque emplacement de cible à partir de `from` vaut 1 blessure (le même objet peut revenir) ; au plus `amount` blessures sont infligées.
    */
-  | { type: "damageDivided"; from: number; amount: Amount }
+  | { type: "damageDivided"; from: number; amount: Amount; /** Shatterskull Smashing : « If X is 6 or more, ~ deals twice X damage divided as you choose among them instead » (chaque emplacement vaut 2 blessures). */ doubleIfXAtLeast?: number }
   | { type: "damageControllerOf"; target: number; amount: Amount }
   /** Repentance, Solar Blaze : « target creature deals damage to itself equal to its power » (`target`), « each (tapped) creature deals damage to itself equal to its power » (`each`) ; la créature est la source (contact mortel, lien de vie). */
   | { type: "damageSelf"; target?: number; each?: PermanentFilter }
@@ -736,6 +748,8 @@ type EffectBase =
   | { type: "soulbondPair"; event?: boolean }
   /** Killer : « ~ deals 3 damage to target creature and each other creature that shares a creature type with it » (en même temps, 120.2). */
   | { type: "damageSharedType"; target: number; amount: Amount }
+  /** Balefire Dragon : « it deals that much damage to each creature that player controls » (les créatures du joueur de l'événement, une blessure chacune). */
+  | { type: "damageEventPlayerCreatures"; amount: Amount }
   | { type: "damageGroup"; amount: Amount; permanents: PermanentFilter[]; players?: "all" | "opponents"; other?: boolean; /** Anger of the Gods : « If a creature dealt damage this way would die this turn, exile it instead » (614.1a). */ exileIfDies?: boolean }
   | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }
@@ -786,7 +800,7 @@ type EffectBase =
    */
   /** Everybody Lives! : « Players gain hexproof until end of turn », « Players can't lose life this turn and players can't lose the game or win the game this turn ». */
   | { type: "playersTurnShield"; hexproof?: boolean; cantLoseLife?: boolean; cantLoseGame?: boolean; cantWinGame?: boolean }
-  | { type: "castFromHandFree"; maxMv?: number; subtype?: string; ifX?: number; drawFirst?: Amount; /** The Face of Boe : un sort avec la suspension, pour son coût de suspension (au lieu de gratuit). */ suspendCost?: boolean }
+  | { type: "castFromHandFree"; /** Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (la main révélée de ce joueur ; `types` : types acceptés). */ revealedOf?: Who; types?: string[]; maxMv?: number; subtype?: string; ifX?: number; drawFirst?: Amount; /** The Face of Boe : un sort avec la suspension, pour son coût de suspension (au lieu de gratuit). */ suspendCost?: boolean }
   /** Beseech the Mirror : « put the exiled card into your hand if it wasn't cast this way ». */
   | { type: "exiledToHandUnlessCast" }
   /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
@@ -889,7 +903,7 @@ type EffectBase =
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
   | { type: "manaAny"; count: number | "greatestPower"; /** Opal Palace : « any color in your commander's color identity » (903.4). */ identity?: boolean }
   /** Opal Palace, Study Hall : « If/When you spend this mana to cast your commander, … » : le mana ajouté porte cet effet. */
-  | { type: "manaRider"; rider: "commanderCounters" | "commanderScry" }
+  | { type: "manaRider"; rider: "commanderCounters" | "commanderScry" | "creatureHaste" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
   /** `restrict` : « Spend this mana only to cast noncreature spells » (Immortus) : mot de type, éventuellement « Noncreature ». */
   | { type: "manaPer"; mana: string; amount: Amount; restrict?: string; /** Elementalist's Palette : « Spend this mana only on costs that contain {X} ». */ xOnly?: boolean }
@@ -1150,13 +1164,19 @@ type EffectBase =
       /** The Day of the Doctor : « You may play that card for as long as this Saga remains on the battlefield. » */
       playWhileSource?: boolean;
       /** Ensnared by the Mara : « They exile cards from the top of their library until they exile a nonland card » (la bibliothèque du joueur de l'événement). */
-      libraryOf?: "event";
+      libraryOf?: "event" | { controllerOf: number };
+      /** Wild Magic Surge : « a permanent card that shares a card type with that permanent » (le permanent ciblé `sharesTypeWith`, au moment de la résolution ; `types` ignoré). */
+      sharesTypeWith?: number;
+      /** Aspiring Champion : « then shuffle the rest into your library » (au lieu de les mettre dessous dans un ordre aléatoire). */
+      shuffleRest?: boolean;
       /** Open the Way : « until you reveal X land cards. Put those land cards onto the battlefield tapped » (nombre de cartes à trouver ; arrivée engagée). */
       count?: Amount;
       tapped?: boolean;
     }
   /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
   | { type: "attachAllEquipment"; target: number }
+  /** Aspiring Champion : « If that creature is a Demon, it deals damage equal to its power to each opponent. » (la créature mise sur le champ de bataille par `revealUntil`). */
+  | { type: "revealedDamagesOpponents"; subtype: string }
   /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
   | { type: "classLevel"; level: number }
   /** Nanogene Conversion : « Each other creature becomes a copy of that creature until end of turn, except it isn't legendary. » */
@@ -1251,7 +1271,7 @@ type EffectBase =
   /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */
   | { type: "controlThenExtraTurn" }
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
-  | { type: "extraPhases"; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any" }
+  | { type: "extraPhases"; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any"; /** Great Train Heist : « If it's your combat phase » : seulement pendant la phase de combat de son propre tour. */ yourTurn?: boolean }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
   /** Perplexing Chimera : « exchange control of ~ and that spell » (le sort de l'événement) ; `newTargets` : « you may choose new targets for the spell ». */
   | { type: "exchangeWithEventSpell"; newTargets?: boolean }
@@ -1324,7 +1344,7 @@ type EffectBase =
    * `target` = la créature ciblée, une seule fois), « Whenever a creature dies this turn, you gain 1 life » (Death Frenzy : à chaque fois).
    * `text` : la capacité lue comme une capacité déclenchée (« Whenever a creature dies, … »).
    */
-  | { type: "delayedTrigger"; text: string; target?: number; once: boolean }
+  | { type: "delayedTrigger"; text: string; target?: number; once: boolean; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */
@@ -1359,7 +1379,7 @@ type EffectBase =
    * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
    * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
    */
-  | { type: "search"; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean }
+  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean }
   /**
    * Jace, Architect of Thought : « For each player, search that player's library for a nonland card and exile it, then that player shuffles. »
    * Le contrôleur cherche dans chaque bibliothèque (une carte au plus, 701.19b), dans l'ordre du tour. `castFree` : « You may cast those cards
@@ -1659,7 +1679,7 @@ export interface SpellEffects {
   /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
   /** Escalade (702.120) : coût payé pour chaque mode choisi au-delà du premier ; `mana` (« Escalate {1} ») ou `tap` (« Escalate—Tap an untapped creature you control »). */
   escalate?: { mana?: string; tap?: PermanentFilter };
-  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; /** Doomsday Confluence : « Choose X » (exactement X modes, X payé en lançant le sort). */ countX?: boolean; /** Cult of Skaro : « choose one at random » (le mode est tiré au hasard). */ random?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
+  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Parapet Thrasher : « that hasn't been chosen this turn » (la liste des modes pris repart à zéro chaque tour). */ exclusiveThisTurn?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; /** Doomsday Confluence : « Choose X » (exactement X modes, X payé en lançant le sort). */ countX?: boolean; /** Cult of Skaro : « choose one at random » (le mode est tiré au hasard). */ random?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
   /** Paradigme (Improvisation Capstone) : le sort est exilé en se résolvant ; la première fois, on pourra en lancer une copie au début de chacune de ses premières phases principales. */
   paradigm?: boolean;

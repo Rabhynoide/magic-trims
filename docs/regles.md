@@ -284,7 +284,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 ## Mots-clés (702) : lus ou non (sondage du 2026-11-29)
 
 Sondage : une ligne seule passée à `cardSupport`. **Lus** : vol, initiative de frappe (première frappe, double), contact mortel, célérité, défense, vigilance, piétinement, lien de vie, menace, portée, protection, épreuve (ward), hexproof, shroud, indestructible, flash, intimidation, peur, ombre, cavalerie, marche, infect, wither, partenaire, changelin, évocation, kicker, suspension, morph, cascade, rebond, présage, improvisation, annihilateur, équipage, fabrication, exploitation, extorsion, persistance, résurrection, surveillance, myriade, lecture anticipée, cyclage, équipement, enchantement (aura), rétrospective (flashback), convocation (convoke), perturbation (disturb), échappée (escape, seulement celle que donne Underworld Breach).
-**Non lus (carte « non gérée » ou partielle, backlog = issues `effet`)** : prowess, exalted, flanking, bushido, banding, storm, dredge, daybound/nightbound, mutate, backup, squad, soulbond, cleave, echo, phasing (mot-clé), decayed, reconfigure, companion, hideaway, entwine, adventure, haunt, cipher, devour, craft, disguise, cloak, saddle, offspring, impending, bargain, collect evidence, freerunning, harmonize, mobilize, tiered, spree (modes), specialize, melee, fuse, recover, epic, forecast, level up, multikicker, strive, tribute, enlist (les mots-clés lus depuis la PR #263, et les mécaniques rares de la PR suivante, sont dans la section argentum ci-dessous). Ce ne sont pas des écarts aux règles (la carte est signalée non gérée et se joue à la main) mais des cartes sans automatisme.
+**Non lus (carte « non gérée » ou partielle, backlog = issues `effet`)** : prowess, exalted, flanking, bushido, banding, storm, dredge, daybound/nightbound, mutate, backup, squad, soulbond, cleave, echo, phasing (mot-clé), decayed, reconfigure, companion, entwine, adventure, haunt, cipher, devour, craft, disguise, cloak, saddle, offspring, impending, bargain, collect evidence, freerunning, harmonize, mobilize, tiered, spree (modes), specialize, melee, fuse, recover, epic, forecast, level up, multikicker, strive, tribute, enlist (les mots-clés lus depuis la PR #263, et les mécaniques rares de la PR suivante, sont dans la section argentum ci-dessous). Ce ne sont pas des écarts aux règles (la carte est signalée non gérée et se joue à la main) mais des cartes sans automatisme.
 
 ## Effets repris d'argentum-engine (PR #263)
 
@@ -447,6 +447,22 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | 107.3m X d'une capacité de loyauté « −X » et cible « with mana value X » | R | `GraveyardFilter.manaValueX`, `isLegalTarget(…, xValue)` | | |
 | Shaile : « each creature that entered the battlefield under your control this turn » | P | filtre `enteredThisTurn` + contrôlée par toi | une créature arrivée sous le contrôle d'un autre joueur puis volée compte | #231 |
 | Augusta : « untap each creature you control, then tap any number of creatures you control » | P | `tapUntappedX` (options après le dégagement qui précède) | le choix est demandé au début de la résolution (même résultat) | #231 |
+
+## Deck Delina, Wild Mage (cartes simples, PR 409)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 603.2d doubleurs de déclencheurs d'arrivée (Panharmonicon : artefact ou créature ; Harmonic Prodigy : Mage / Shaman, une fois de plus) | R | `triggerDoubler.enteringTypes` / `subtypes`, `extraTriggers` (reducer.ts) | | |
+| 119.7 « Players can't gain life » (Sunspine Lynx) ; « Damage can't be prevented » | R | statiques `playersCantGainLife`, `allDamageUnpreventable` | | |
+| 702.75 hideaway : regarder les N cartes du dessus, en cacher une face cachée, le reste dessous | R | `hideaway` / `playHideaway` (bibliotheque.ts, lancer-jouer.ts), déclencheur de mot-clé (triggers.ts) | jouer le terrain caché exige d'être le joueur actif avec une action de terrain libre (305.2) | |
+| 702.185 distorsion (warp) : lancer pour le coût de distorsion, exil à la fin du tour, relançable ensuite | R | `castAlt "warp"`, `entered.warped`, exil retardé (retrait.ts), `castPermission.warped` | | |
+| 701.20 « reveal cards until … that shares a type » (Wild Magic Surge), jetons, blessures aux adversaires selon la carte (Aspiring Champion) | R | `revealUntil.sharesTypeWith`, `revealedDamagesOpponents` | l'auto-sacrifice « If you do » est approché si la créature a déjà quitté le champ | |
+| 601.2 « cast … from among those cards » (Mindclaw), Imperial Recruiter (cherche une créature de force ≤ 2) | R | `castFromHandFree.revealedOf`, `search.stat` | | |
+| 107.1b blessures réparties « twice X » (Shatterskull Smashing) | P | `damageDivided.doubleIfXAtLeast` | les blessures doublées sont réparties par paquets de 2 | |
+| 122.5 déplacer un marqueur de la source vers une cible (Diamond City) ; condition « two or more creatures entered this turn » | R | `moveCounterSelfToTarget`, `creaturesEnteredThisTurn` | | |
+| 701.43 épuiser comme coût d'une capacité de mana (Arena of Glory), mana qui donne la célérité à la créature lancée | R | `ActivationCost.exert`, `manaRider "creatureHaste"`, `enterHaste` | le joueur ne choisit pas quel mana il dépense : celui qui donne la célérité sert d'abord pour un sort de créature | |
+| 700.2 « choose one that hasn't been chosen this turn » (Parapet Thrasher) | R | `modes.exclusiveThisTurn`, `modesChosenTurn` | | |
+| 508.1b / 508.4 Port Razer : « can't attack the same player again this turn » ; Star Athlete : le contrôleur de la cible choisit (sacrifice ou blessures) | R | `cantAttackAgain`, `attackedPlayers` ; `sacrificeOrDamage` (`askReplacementChoice`) | Port Razer : repose sur l'identifiant du défenseur | |
 
 ## Écarts connus hors tableau
 

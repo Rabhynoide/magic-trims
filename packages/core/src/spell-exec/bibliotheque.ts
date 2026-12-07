@@ -4,7 +4,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { hasCreatureType, hasSuspend, searchHijacker } from "../statics.js";
@@ -238,6 +238,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       state.discardedThisWay = chosen;
       if (chosen.length > 0) state.paid = true;
       if (chosen.length > 0) log(g, null, `${caster.name} défausse ${plural(chosen.length, "carte")}.`);
+      if (effect.thenDrawThatMany && chosen.length > 0) drawCards(g, caster, chosen.length);
       if (effect.thenDraw && chosen.length > 0) {
         const typed = effect.thenDrawIfType && chosen.some((id) => typeLineMatches(faceTypeLine(g, g.cards[id]!, 0), [effect.thenDrawIfType!.type]));
         drawCards(g, caster, typed ? effect.thenDrawIfType!.count : effect.thenDraw);
@@ -305,7 +306,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       let hit: CardInstanceId | undefined;
       // Ensnared by the Mara : la bibliothèque du joueur de l'événement (celui qui a pris l'option du choix scélérat), qui exile lui-même.
-      const owner = effect.libraryOf === "event" ? eventPlayer : caster;
+      const owner = effect.libraryOf === "event" ? eventPlayer : effect.libraryOf ? (c.controllers[effect.libraryOf.controllerOf] ? g.players[c.controllers[effect.libraryOf.controllerOf]!] : undefined) : caster;
+      // Wild Magic Surge : les types du permanent détruit, relus sur sa carte (information connue en dernier).
+      const sharedTypes = effect.sharesTypeWith !== undefined ? (() => {
+        const t = targets[effect.sharesTypeWith!];
+        const tc = t?.kind === "card" ? g.cards[t.id] : undefined;
+        const tl = tc ? (g.cardData[tc.cardId]?.faces?.[tc.faceIndex]?.typeLine ?? g.cardData[tc.cardId]?.typeLine ?? "") : "";
+        return ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"].filter((x) => new RegExp(`\\b${x}\\b`).test(tl));
+      })() : undefined;
       if (!owner || owner.hasConceded) break;
       // « Exile cards from the top … until » : les autres cartes restent en exil (`restExile`), sauf « Put the rest … on the bottom ».
       for (const libId of [...owner.zones.library]) {
@@ -313,7 +321,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         addRevealed(g.cards[libId]!, g.turnOrder);
         const d = g.cardData[g.cards[libId]!.cardId];
         const f = d?.faces?.[0] ?? d;
-        const has = f ? (effect.notTypes ? !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine))) : false;
+        const has = sharedTypes ? !!f && !/\b(Instant|Sorcery)\b/.test(f.typeLine) && sharedTypes.some((t) => new RegExp(`\\b${t}\\b`).test(f.typeLine)) : f ? (effect.notTypes ? !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine))) : false;
         const mvOk = (effect.minMv === undefined || (d?.manaValue ?? 0) >= effect.minMv) && (effect.maxMv === undefined || (d?.manaValue ?? 0) <= effect.maxMv);
         if ((effect.not ? !has : has) && mvOk) {
           hit = libId;
@@ -335,6 +343,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       if (hit) {
         const taken = moveCardTo(g, hit, effect.to === "cast" ? "hand" : effect.to, "top", { controllerId: owner.id });
+        if (effect.to === "battlefield" && taken.zone === "battlefield") state.revealHits = [...(state.revealHits ?? []), taken.instanceId];
         log(g, null, `${owner.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${what}${effect.minMv !== undefined ? ` de valeur de mana ${effect.minMv} ou plus` : ""} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : effect.to === "exile" ? "est exilée" : "arrive sur le champ de bataille"}.`);
         if (effect.to === "exile" && taken.zone === "exile") {
           if (ability?.sourceId) taken.exiledWith = ability.sourceId;
@@ -360,8 +369,20 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         for (const x of rest) moveCardTo(g, x, "exile", "top");
         break;
       }
+      if (effect.shuffleRest) {
+        shuffleLibrary(g, owner);
+        log(g, null, `${owner.name} mélange sa bibliothèque.`);
+        break;
+      }
       g.rngState = shuffleInPlace(rest, g.rngState);
       for (const x of rest) moveCardTo(g, x, "library", "bottom");
+      break;
+    }
+    case "revealedDamagesOpponents": {
+      const hit = (state.revealHits ?? []).map((id) => g.cards[id]).find((x) => x?.zone === "battlefield");
+      if (!hit || !hasCreatureType(g, hit, effect.subtype)) break;
+      const power = Math.max(0, creatureStats(g, hit).power);
+      for (const p of opponentsOf(g, caster.id)) dealDamage(g, cardName(g, hit), { kind: "player", id: p.id }, power, { ...c.damageFrom, controllerId: hit.controllerId, spell: false, sourceId: hit.instanceId, colors: [] });
       break;
     }
     case "putFromHand": {
@@ -951,6 +972,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         moveCardTo(g, top, "hand", "top");
         log(g, null, `${caster.name} met la carte du dessus de sa bibliothèque dans sa main.`);
       }
+      break;
+    }
+    case "hideaway": {
+      const looked = caster.zones.library.slice(0, effect.count);
+      const hidden = (source.choices?.[effects.indexOf(effect)] ?? []).find((id) => looked.includes(id)) ?? looked[0];
+      const holder = ability?.sourceId ?? source.instanceId;
+      if (hidden) {
+        const exiled = moveCardTo(g, hidden, "exile", "top");
+        exiled.revealedTo = [caster.id];
+        exiled.exiledWith = holder;
+      }
+      for (const id of bottomOrder(g, source, effects.indexOf(effect), true, looked.filter((id) => id !== hidden))) moveCardTo(g, id, "library", "bottom");
+      log(g, null, hidden ? `${caster.name} regarde ${plural(looked.length, "carte")}, en exile une face cachée (hideaway) et met le reste dessous dans un ordre aléatoire.` : `${caster.name} n'a aucune carte à cacher (hideaway).`);
       break;
     }
     case "lookTopKeepOne": {

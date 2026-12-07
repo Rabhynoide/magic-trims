@@ -172,7 +172,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${sourceName} : les blessures ne peuvent pas être prévenues ce tour.`);
       break;
     case "damage": {
-      const damageFrom = effect.unpreventable ? { ...c.damageFrom, unpreventable: true } : c.damageFrom;
+      let damageFrom = effect.unpreventable ? { ...c.damageFrom, unpreventable: true } : c.damageFrom;
+      let sourceName = c.sourceName;
+      const evCreature = effect.fromEvent && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (evCreature) {
+        // La créature de l'événement inflige les blessures (contact mortel, lien de vie, protection) ; si elle est partie, sa dernière information connue.
+        damageFrom = { ...damageFrom, controllerId: evCreature.controllerId, spell: false, sourceId: evCreature.instanceId, colors: colorsOf(g, evCreature) };
+        sourceName = cardName(g, evCreature);
+      }
       if (effect.target === "event") {
         if (eventPlayer && !eventPlayer.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, amountOf(effect.amount), damageFrom);
       } else if (effect.target === "you") {
@@ -182,6 +189,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const victim = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (victim?.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
       } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
+      break;
+    }
+    case "damageEventPlayerCreatures": {
+      // Les blessures sont infligées en même temps (120.2) : on liste d'abord les créatures, puis on inflige.
+      const n = amountOf(effect.amount);
+      if (!eventPlayer || n <= 0) break;
+      const victims = eventPlayer.zones.battlefield.map((id) => g.cards[id]!).filter((cr) => isCreature(g, cr));
+      for (const cr of victims) state.dealt += dealDamage(g, sourceName, { kind: "card", id: cr.instanceId }, n, damageFrom);
       break;
     }
     case "damageAttacked": {
@@ -197,19 +212,21 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "damageDivided": {
       // Chaque emplacement valide vaut 1 blessure, dans la limite du total ; les emplacements d'un même objet s'additionnent (une seule blessure par objet, 120.2).
       let left = amountOf(effect.amount);
+      // Shatterskull Smashing : X de 6 ou plus, chaque emplacement vaut 2 blessures (« twice X damage », division par paquets de 2).
+      const unit = effect.doubleIfXAtLeast !== undefined && c.x >= effect.doubleIfXAtLeast ? 2 : 1;
       const shares = new Map<string, { t: Target; n: number }>();
       for (let i = effect.from; i < targets.length && left > 0; i++) {
         if (!legal[i]) continue;
         const t = targets[i]!;
         const key = `${t.kind}:${t.id}`;
-        shares.set(key, { t, n: (shares.get(key)?.n ?? 0) + 1 });
+        shares.set(key, { t, n: (shares.get(key)?.n ?? 0) + unit });
         left--;
       }
       // 601.2d : tout le total est réparti ; les emplacements laissés vides (« up to eight targets ») reviennent à la première cible choisie
       // (une cible devenue illégale perd sa part, 608.2b).
       const unchosen = Math.max(0, amountOf(effect.amount) - (targets.length - effect.from));
       const first = targets[effect.from];
-      if (unchosen > 0 && first && legal[effect.from]) shares.get(`${first.kind}:${first.id}`)!.n += unchosen;
+      if (unchosen > 0 && first && legal[effect.from]) shares.get(`${first.kind}:${first.id}`)!.n += unchosen * unit;
       for (const { t, n } of shares.values()) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
       break;
     }

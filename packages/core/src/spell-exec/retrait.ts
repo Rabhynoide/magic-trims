@@ -1,3 +1,4 @@
+import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
@@ -72,7 +73,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (!c) continue;
         const name = cardName(g, c);
         if (effect.action === "exile" && c.zone === "battlefield") {
+          const warpedTurn = c.warped;
           moveCardTo(g, id, "exile", "top");
+          if (warpedTurn !== undefined && !c.isToken && g.cards[id]?.zone === "exile") {
+            g.cards[id]!.castPermission = { free: false, turn: warpedTurn, warped: true, reason: "distorsion (warp)", caster: c.ownerId };
+            delete g.cards[id]!.warped;
+          }
           log(g, null, `${name} est exilé(e).`);
         } else if (effect.action === "sacrifice" && c.zone === "battlefield" && c.controllerId === caster.id) {
           sacrificePermanent(g, c);
@@ -193,6 +199,17 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         names.push(cardName(g, entered));
       }
       log(g, null, names.length > 0 ? `${caster.name} remet ${names.join(", ")} de son cimetière sur le champ de bataille.` : `${caster.name} ne remet aucune créature sur le champ de bataille.`);
+      break;
+    }
+    case "sacrificeOrDamage": {
+      // Star Athlete : le contrôleur de la cible choisit (sacrifier, sinon la source lui inflige les blessures).
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      const owner = g.players[c.controllerId]!;
+      const name = cardName(g, c);
+      const choice = askReplacementChoice(owner.id, `${sourceName} : sacrifier ${name} ? (sinon ${effect.damage} blessures)`, [{ id: "sacrifice", label: `Sacrifier ${name}` }, { id: "damage", label: `Subir ${effect.damage} blessures` }], effect.damage >= 5 ? "damage" : "sacrifice");
+      if (choice === "sacrifice") sacrificePermanent(g, c);
+      else if (!owner.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: owner.id }, effect.damage, damageFrom);
       break;
     }
     case "exile":

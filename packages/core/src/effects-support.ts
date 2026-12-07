@@ -112,8 +112,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (repTap && parsePermanentFilter(repTap[1]!)) return { title: "Réplique", status: "auto" };
   // Conspiration (702.78a) : deux créatures de sa couleur engagées en lançant le sort ; le sort est copié.
   if (/^Conspire\.?(?:\s*\(|$)/i.test(line)) return { title: "Conspiration", status: "auto" };
-  const m0 = /^(Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow) (?:\{[^}]+\})+$/i.exec(line);
-  if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement", mutate: "Mutation", emerge: "Émergence", prowl: "Rôder", bestow: "Grâce" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
+  const m0 = /^(Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp) (?:\{[^}]+\})+$/i.exec(line);
+  if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement", mutate: "Mutation", emerge: "Émergence", prowl: "Rôder", bestow: "Grâce", warp: "Distorsion" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
   if (/^Prototype (?:\{[^}]+\})+\s*[—–-]\s*\d+\/\d+$/i.test(line)) return { title: "Prototype", status: "auto" };
   if (/^Plot (?:\{[^}]+\})+$/i.test(line)) return { title: "Complot", status: "auto" };
   if (/^Aftermath$/i.test(line)) return { title: "Après-coup", status: "auto" };
@@ -342,7 +342,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
         items.push({ title: keywordHelp.name, text: keywordHelp.help, status: "auto" });
         continue;
       }
-      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape|Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Prototype|Plot|Casualty|Replicate|Conspire)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
+      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape|Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp|Prototype|Plot|Casualty|Replicate|Conspire)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
       if (keywordLine && keywordLine.status !== "manual") {
         items.push({ title: keywordLine.title, text: line, status: keywordLine.status });
         continue;
