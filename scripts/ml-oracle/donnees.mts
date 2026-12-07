@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { parseSpellEffects } from "../../packages/core/src/effects.ts";
 import { parsePermanentAbilities } from "../../packages/core/src/triggers.ts";
-import { FORMAT_VERSION, TASKS, type Tache } from "./format.mts";
+import { FORMAT_VERSION, TASKS, invite, type Tache } from "./format.mts";
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : undefined; };
 const sortie = arg("--sortie") ?? "ml-data";
@@ -108,6 +108,10 @@ const part = (nom: string) => (parseInt(createHash("sha1").update(nom).digest("h
 mkdirSync(sortie, { recursive: true });
 const out = { train: [] as string[], eval: [] as string[] };
 for (const e of exemples) out[part(e.carte)].push(JSON.stringify({ task: e.task, input: e.input, output: e.output }));
+// Version « conversation » pour Unsloth Studio (colonne `messages`) : à téléverser telle quelle.
+const chat = (e: { task: Tache; input: string; output: string }) => JSON.stringify({ messages: [{ role: "user", content: invite(e.task, e.input) }, { role: "assistant", content: e.output }] });
+writeFileSync(`${sortie}/train-studio.jsonl`, exemples.filter((e) => part(e.carte) === "train").map(chat).join("\n") + "\n");
+writeFileSync(`${sortie}/eval-studio.jsonl`, exemples.filter((e) => part(e.carte) === "eval").map(chat).join("\n") + "\n");
 writeFileSync(`${sortie}/train.jsonl`, out.train.join("\n") + "\n");
 writeFileSync(`${sortie}/eval.jsonl`, out.eval.join("\n") + "\n");
 
