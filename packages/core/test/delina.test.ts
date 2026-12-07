@@ -101,3 +101,22 @@ describe("Delina : Bolt Bend", () => {
     expect(reduction(g)).toBe(3);
   });
 });
+
+describe("Delina : Imperial Recruiter", () => {
+  it("cherche une créature de force 2 ou moins : les plus grosses ne sont pas proposées", () => {
+    let g: GameState = toMain(newTestGame(2));
+    g = structuredClone(g);
+    const [small, big] = g.players.p1!.zones.library;
+    g.cardData[g.cards[small!]!.cardId] = { ...fakeCard("Petite", { typeLine: "Creature — Elf", power: "2", toughness: "2" }), id: g.cards[small!]!.cardId };
+    g.cardData[g.cards[big!]!.cardId] = { ...fakeCard("Grosse", { typeLine: "Creature — Giant", power: "5", toughness: "5" }), id: g.cards[big!]!.cardId };
+    [g] = place(g, real("Imperial Recruiter"), "battlefield");
+    g = resolveAll(g);
+    const trigger = g.stack.at(-1)!;
+    const choice = g.cards[trigger]!.cardChoice!;
+    expect(choice.options).toContain(small);
+    expect(choice.options).not.toContain(big);
+    g = act(g, "p1", { type: "chooseCards", cardId: trigger, cardIds: [small!] });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand).toContain(small);
+  });
+});

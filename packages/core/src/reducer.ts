@@ -6700,7 +6700,15 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       const colorOk = (id: CardInstanceId) => !effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c));
       const nameOk = (id: CardInstanceId) => !effect.names || (g.cardData[g.cards[id]!.cardId]?.name ?? "").split(" // ").some((n) => effect.names!.includes(n));
       // Circuitous Route : « basic land cards and/or Gate cards » : `orTypes` (sans la restriction « de base »).
-      const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id))) || (!!effect.orTypes && typeOk(id, effect.orTypes))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && mvOk(id) && colorOk(id);
+      // Imperial Recruiter : force ou endurance imprimée (un « * » vaut 0 dans la bibliothèque, 208.3).
+      const statOk = (id: CardInstanceId) => {
+        if (!effect.stat) return true;
+        const d = g.cardData[g.cards[id]!.cardId];
+        const printed = d?.faces?.[0]?.[effect.stat.stat] ?? d?.[effect.stat.stat];
+        const v = parseInt(String(printed ?? "0"), 10) || 0;
+        return effect.stat.cmp === "le" ? v <= effect.stat.n : v >= effect.stat.n;
+      };
+      const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id))) || (!!effect.orTypes && typeOk(id, effect.orTypes))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && mvOk(id) && colorOk(id) && statOk(id);
       // Finale of Devastation : « Search your library and/or graveyard » : le joueur dit d'abord où il cherche (701.19 : seule une bibliothèque fouillée est mélangée).
       const zones = effect.alsoGraveyard && !libraryOwner ? searchZones(card, index) : "library";
       if (!zones) {
@@ -6711,6 +6719,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (zones !== "library") options.push(...searcher.zones.graveyard.filter(fits));
       const what = [
         effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
+        effect.stat ? `${effect.stat.stat === "power" ? "force" : "endurance"} ${effect.stat.n} ou ${effect.stat.cmp === "le" ? "moins" : "plus"}` : "",
         mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : "au plus"} ${bound}` : "",
       ]
         .filter(Boolean)

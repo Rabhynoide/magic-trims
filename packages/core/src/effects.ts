@@ -1827,6 +1827,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Imperial Recruiter : « Search your library for a creature card with power 2 or less, reveal it, put it into your hand » (force imprimée).
+    if ((m = /^search your library for an? (creature) card with (power|toughness) (\d+) or (less|greater),? (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+      result.effects.push({
+        type: "search",
+        types: [m[1]!.toLowerCase()],
+        to: /hand/i.test(m[6]!) ? "hand" : "battlefield",
+        reveal: !!m[5],
+        stat: { stat: m[2]!.toLowerCase() as "power" | "toughness", cmp: m[4]!.toLowerCase() === "less" ? "le" : "ge", n: parseInt(m[3]!, 10) },
+      });
+      continue;
+    }
     // Fetchlands, Farseek, Rampant Growth, Cultivate, Land Tax : terrains par type ou sous-type.
     const LAND_WORDS = "(?:basic land|land|(?:basic )?(?:plains|island|swamp|mountain|forest))";
     if (
