@@ -3,6 +3,7 @@ import { COUNTER_KIND_WORDS, NUM, amount, neg, parsePermanentFilter, permanentLa
 import { parseGraveyardReturn } from "./effects-graveyard.js";
 import { counterKind, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
+import { quantityOf } from "./effects-variable.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { type Amount, type Effect, type ExchangeRelation, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 /** Lecture d'une capacité déclenchée entière (installée par `triggers.ts`, pour éviter un import circulaire). */
@@ -102,6 +103,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if ((m = /^(you may )?clash with an opponent$/i.exec(s))) return [{ type: "clash", ...(m[1] ? { optional: true } : {}) }];
   if ((m = /^roll a d(\d+)$/i.exec(s))) return [{ type: "rollDie", sides: parseInt(m[1]!, 10) }];
+  // Wyll's Reversal : « Roll a d20 and add the greatest power among creatures you control » (modificateur, 706.2).
+  if ((m = /^roll a d(\d+) and add (.+)$/i.exec(s)) && quantityOf(m[2]!, -1)) return [{ type: "rollDie", sides: parseInt(m[1]!, 10), add: quantityOf(m[2]!, -1)! }];
+  // Delina : « You may roll again » (706.3c).
+  if ((m = /^(you may )?roll again$/i.exec(s))) return [{ type: "rollAgain", ...(m[1] ? { optional: true } : {}) }];
   // Peupler (701.30) : Rootborn Defenses.
   if (/^(?:then )?populate$/i.test(s)) return [{ type: "populate" }];
   // Renforcer N (701.39) : Cached Defenses.

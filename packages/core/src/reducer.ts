@@ -2187,6 +2187,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     g.rngState = r.state;
     // Dé planaire : une face planeswalk, une face chaos, quatre faces vierges.
     const face = Math.floor(r.value * 6);
+    // 706.7 : « whenever a player rolls one or more dice » se déclenche aussi (les effets qui lisent un nombre, comme « ignore the lowest roll », l'ignorent).
+    emit(g, { type: "diceRolled", playerId: actor.id });
     const costText = cost > 0 ? ` (coût : {${cost}})` : "";
     if (face === 0) {
       log(g, actor.id, `${actor.name} lance le dé planaire${costText} : planeswalk !`);
@@ -4636,8 +4638,10 @@ function zoneBatchOf(g: GameState): number {
 function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
   const c = makeEffectContext(g, source, effects, targets, legal);
   const { x, caster, self, card, controlledMatching } = c;
-  for (const effect of effects) {
-    if (source.appliedBefore !== undefined && effects.indexOf(effect) < source.appliedBefore) continue;
+  let rerolls = 0;
+  for (let at = 0; at < effects.length; at++) {
+    const effect = effects[at]!;
+    if (rerolls === 0 && source.appliedBefore !== undefined && effects.indexOf(effect) < source.appliedBefore) continue;
     if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
     if (effect.ifDesignation) {
       const d = effect.ifDesignation;
@@ -4717,6 +4721,16 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
     c.state.current = effects.indexOf(effect);
     if (effect.type === "villainousChoice") continue;
+    // 706.3c : « You may roll again » : le même dé (mêmes modificateurs), puis la table est relue.
+    if (effect.type === "rollAgain") {
+      const roll = effects.slice(0, at).map((e) => e.type).lastIndexOf("rollDie");
+      if (roll < 0) continue;
+      const again = !effect.optional || askReplacementChoice(caster.id, `${c.sourceName} : relancer le dé ?${rerolls > 0 ? ` (relance ${rerolls + 1})` : ""}`, [{ id: "yes", label: "Relancer" }, { id: "no", label: "Ne pas relancer" }], "yes") === "yes";
+      if (!again) continue;
+      rerolls++;
+      at = roll - 1;
+      continue;
+    }
     const chosen = withChosenProtection(g, effect, caster.id, source);
     const run = () => {
       const outer = moveJournal;
@@ -7324,6 +7338,8 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     // Blitz (702.152a) : « When this creature dies, draw a card » tant qu'elle reste sur le champ de bataille.
     const granted = [...(evoked ? [EVOKE_TRIGGER] : []), ...(castAlt === "blitz" ? [BLITZ_TRIGGER] : [])];
     const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: card.controllerId, copyDataId, ...(asCopy?.tapped && copyDataId ? { tapped: true } : {}), ...(granted.length > 0 ? { grantAbilities: granted } : {}), ...(card.faceDown ? { faceDown: true } : {}) });
+    // Cursed Mirror : la copie dure jusqu'à la fin du tour (redevient elle-même au nettoyage, comme `becomeCopy`).
+    if (asCopy?.untilEndOfTurn && copyDataId && entered.zone === "battlefield" && entered.copyBaseId) entered.tempCopyRevert ??= entered.copyBaseId;
     // Précipitation (702.109a) et blitz (702.152a) : célérité, puis renvoyée en main (ou sacrifiée) au début de la prochaine étape de fin.
     if ((castAlt === "dash" || castAlt === "blitz") && entered.zone === "battlefield") {
       addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });

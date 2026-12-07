@@ -63,7 +63,7 @@ export function splitPropositions(s: string): string[] | null {
  * est alors lue comme d'habitude et porte sur toutes les propositions du découpage.
  */
 export function splitSentence(sentence: string): string[] | null {
-  const m = /^((?:[A-Z][\w' ]*? — )?(?:\d+(?:\s*[—–-]\s*\d+)? \| )?(?:(?:if|otherwise)\b[^,]*, )?)(.+?)\.?$/i.exec(sentence.trim());
+  const m = /^((?:[A-Z][\w' ]*? — )?(?:\d+(?:\s*[—–-]\s*\d+|\+)? \| )?(?:(?:if|otherwise)\b[^,]*, )?)(.+?)\.?$/i.exec(sentence.trim());
   if (!m) return null;
   const pieces = splitPropositions(m[2]!);
   if (!pieces) return null;

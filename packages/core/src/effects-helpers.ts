@@ -152,7 +152,8 @@ export function parseCopyExcept(text: string): CopyExcept | null {
       out.haste = true;
     } else if ((m = /^it has "(.+)"$/i.exec(part))) {
       // Mercurial Pretender : une capacité entre guillemets, ajoutée au texte de la copie.
-      (out.abilities ??= []).push(m[1]!.replace(/\.?$/, "."));
+      // Delina : « it has "At end of combat, exile this token." » (« ~ » : la copie elle-même, relue sous son propre nom).
+      (out.abilities ??= []).push(m[1]!.replace(/~|\bthis token\b/g, "this creature").replace(/\.?$/, "."));
     } else if ((m = /^it (?:has|gains) ((?:haste|changeling|dethrone|myriad|defender|shadow|wither|infect|intimidate|fear|flash)(?:(?:, | and |, and )(?:changeling|dethrone|myriad|defender|shadow|wither|infect|intimidate|fear|flash|haste))*)$/i.exec(part))) {
       out.keywords = [...(out.keywords ?? []), ...m[1]!.toLowerCase().split(/, and |, | and /)];
     } else if ((m = /^it's (\d+)\/(\d+)$/i.exec(part))) {
