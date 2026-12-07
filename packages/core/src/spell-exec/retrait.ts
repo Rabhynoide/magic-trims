@@ -72,7 +72,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (!c) continue;
         const name = cardName(g, c);
         if (effect.action === "exile" && c.zone === "battlefield") {
+          const warpedTurn = c.warped;
           moveCardTo(g, id, "exile", "top");
+          if (warpedTurn !== undefined && !c.isToken && g.cards[id]?.zone === "exile") {
+            g.cards[id]!.castPermission = { free: false, turn: warpedTurn, warped: true, reason: "distorsion (warp)", caster: c.ownerId };
+            delete g.cards[id]!.warped;
+          }
           log(g, null, `${name} est exilé(e).`);
         } else if (effect.action === "sacrifice" && c.zone === "battlefield" && c.controllerId === caster.id) {
           sacrificePermanent(g, c);

@@ -204,6 +204,8 @@ export interface PermanentFilter {
   colors?: string[];
   /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
   minManaValue?: number;
+  /** Anticausal Vestige : « mana value less than or equal to the number of lands you control » (compté à la résolution). */
+  maxManaValueLands?: boolean;
   maxManaValue?: number;
   /** Kinetic Ooze : « with mana value X or less » (`max`) ; Entrancing Melody : « with mana value X » (`eq`) : le X du sort ou de la capacité (vérifié pour une cible). */
   manaValueX?: "max" | "eq";

@@ -415,7 +415,7 @@ export interface CardInstance {
   startingLoyalty?: number;
   /** Renommée (702.112b) : la créature est renommée (jusqu'à ce qu'elle quitte le champ de bataille). */
   renowned?: boolean;
-  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow";
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp";
   /**
    * Mutation (702.140) : les cartes d'un permanent fusionné, de celle du dessus à celle du dessous. `self` : la carte (ou le jeton)
    * qui était déjà ce permanent ; les autres n'ont plus d'objet à elles tant qu'elles sont fusionnées.
@@ -427,6 +427,8 @@ export interface CardInstance {
    * Peut être lancée depuis l'exil (rebond, cascade) : sans payer son coût si `free`,
    * pendant ce tour (et cette étape si `step`).
    */
+  /** Distorsion (702.185) : le tour où ce permanent est arrivé pour son coût de warp (il sera exilé à la prochaine étape de fin). */
+  warped?: number;
   castPermission?: {
     free: boolean;
     turn: number;
@@ -447,6 +449,8 @@ export interface CardInstance {
     altCost?: string;
     /** Présage : à lancer pour ce coût à un tour ultérieur à `turn` (sans limite de durée). */
     foretell?: string;
+    /** Distorsion (702.185a) : carte exilée par sa capacité retardée, à lancer pour son coût de mana après la fin de ce tour, tant qu'elle reste exilée. */
+    warped?: boolean;
     /** Complot (702.170d) : gratuit, à un tour ultérieur à `turn`, en rythme de rituel pendant son propre tour. */
     plotted?: boolean;
     /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */

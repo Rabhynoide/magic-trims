@@ -889,7 +889,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (castAlt) {
       // Prototype (702.160) : d'autres caractéristiques, pas un coût alternatif ; il se combine avec « sans payer son coût ».
       if ((permission && !(castAlt === "prototype" && permission.free)) || gyCast || evoke || alternative) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
-      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)" } as const;
+      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)" } as const;
       altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
       // Grâce (702.103b) : lancée comme une Aura avec « Enchant creature », sans être une créature (même coût de mana).
@@ -6909,7 +6909,7 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   const p = card.castPermission;
   if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand) && !(card.zone === "library" && p.fromLibrary))) return false;
   if (p.foretell) return g.turn.number > p.turn;
-  if (p.plotted) return card.zone === "exile" && g.turn.number > p.turn;
+  if (p.plotted || p.warped) return card.zone === "exile" && g.turn.number > p.turn;
   if (p.lasting) return card.zone === "exile";
   if (p.whileOnBattlefield) return card.zone === "exile" && g.cards[p.whileOnBattlefield]?.zone === "battlefield";
   if (p.turn !== g.turn.number) return false;
@@ -7378,6 +7378,11 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     const granted = [...(evoked ? [EVOKE_TRIGGER] : []), ...(castAlt === "blitz" ? [BLITZ_TRIGGER] : [])];
     const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: card.controllerId, copyDataId, ...(asCopy?.tapped && copyDataId ? { tapped: true } : {}), ...(granted.length > 0 ? { grantAbilities: granted } : {}), ...(card.faceDown ? { faceDown: true } : {}) });
     // Précipitation (702.109a) et blitz (702.152a) : célérité, puis renvoyée en main (ou sacrifiée) au début de la prochaine étape de fin.
+    // Distorsion (702.185a) : exilé à la prochaine étape de fin ; son propriétaire peut le lancer plus tard, pour son coût normal.
+    if (castAlt === "warp" && entered.zone === "battlefield") {
+      entered.warped = g.turn.number;
+      addDelayedAction(g, { action: "exile", cardIds: [entered.instanceId], controllerId: entered.controllerId, player: "any" });
+    } else delete entered.warped;
     if ((castAlt === "dash" || castAlt === "blitz") && entered.zone === "battlefield") {
       addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
       addDelayedAction(g, { action: castAlt === "dash" ? "returnHand" : "sacrifice", cardIds: [entered.instanceId], controllerId: entered.controllerId, player: "any" });

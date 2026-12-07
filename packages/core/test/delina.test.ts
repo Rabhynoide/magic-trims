@@ -3,7 +3,7 @@ import { creatureStats } from "../src/combat.js";
 import { selfCostReduction } from "../src/statics.js";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
-import { fakeCard, newTestGame } from "./helpers.js";
+import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import deckOracle from "./delina-oracle.json" with { type: "json" };
 import { abilityIndex, act, place, real, resolveAll, toMain } from "./delina-helpers.js";
 
@@ -172,5 +172,53 @@ describe("Delina : Spinerock Knoll (hideaway)", () => {
     g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
     g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: knoll, index: idx }));
     expect(g.pendingCast?.cardId).toBe(top[2]);
+  });
+});
+
+describe("Delina : Anticausal Vestige (distorsion)", () => {
+  it("lancée avec distorsion {4} : exilée à la fin du tour, puis relançable aux tours suivants pour son coût normal", () => {
+    let g: GameState = toMain(newTestGame(2));
+    let vestige: string;
+    [g, vestige] = place(g, real("Anticausal Vestige"), "hand", "p1", 0);
+    for (let i = 0; i < 4; i++) g = act(g, "p1", { type: "adjustMana", mana: "C", delta: 1 });
+    g = act(g, "p1", { type: "castSpell", cardId: vestige, castAlt: "warp" });
+    g = resolveAll(g);
+    expect(g.cards[vestige]!.zone).toBe("battlefield");
+    g = act(g, "p1", { type: "nextStep", to: "end" });
+    g = resolveAll(g);
+    expect(g.cards[vestige]!.zone).toBe("exile");
+    expect(g.cards[vestige]!.castPermission?.warped).toBe(true);
+    // Pas le même tour…
+    expect(() => act(g, "p1", { type: "castSpell", cardId: vestige })).toThrow();
+    // … mais plus tard, pour son coût de mana.
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    g = act(g, "p1", { type: "nextStep", to: "main1" });
+    expect(g.cards[vestige]!.zone).toBe("exile");
+    for (let i = 0; i < 10; i++) g = act(g, "p1", { type: "adjustMana", mana: "C", delta: 1 });
+    g = act(g, "p1", { type: "castSpell", cardId: vestige });
+    g = resolveAll(g);
+    expect(g.cards[vestige]!.zone).toBe("battlefield");
+  });
+
+  it("quand elle quitte le champ de bataille : pioche, puis met une carte de la main de valeur de mana au plus égale à mes terrains", () => {
+    let g: GameState = toMain(newTestGame(2));
+    g = structuredClone(g);
+    const [small, big] = g.players.p1!.zones.hand;
+    g.cardData[g.cards[small!]!.cardId] = { ...fakeCard("Petit", { typeLine: "Creature — Bear", power: "1", toughness: "1", manaCost: "{1}", manaValue: 1 }), id: g.cards[small!]!.cardId };
+    g.cardData[g.cards[big!]!.cardId] = { ...fakeCard("Gros", { typeLine: "Creature — Giant", power: "5", toughness: "5", manaCost: "{6}", manaValue: 6 }), id: g.cards[big!]!.cardId };
+    let vestige: string;
+    [g, vestige] = place(g, real("Anticausal Vestige"), "battlefield", "p1", 2);
+    for (let i = 3; i < 5; i++) [g] = place(g, fakeCard(`Terrain ${i}`, { typeLine: "Basic Land — Forest" }), "battlefield", "p1", i);
+    g = act(g, "p1", { type: "moveCard", cardId: vestige, to: "graveyard", force: true });
+    g = resolveAll(g);
+    const trigger = g.stack.at(-1)!;
+    const options = g.cards[trigger]!.cardChoice!.options;
+    expect(options).toContain(small);
+    expect(options).not.toContain(big);
+    g = act(g, "p1", { type: "chooseCards", cardId: trigger, cardIds: [small!] });
+    g = resolveAll(g);
+    expect(g.cards[small!]!.zone).toBe("battlefield");
+    expect(g.cards[small!]!.tapped).toBe(true);
   });
 });
