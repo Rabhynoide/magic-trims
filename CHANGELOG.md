@@ -7,6 +7,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 ## Non publié
 
 ### Nouveautés
+- **Consigne pour les IA : conseiller le modèle avant un lot** (Sonnet pour les familles simples, Opus pour les cartes délicates côté règles) et proposer des fils séparés si le lot ne demande pas le même modèle (`CLAUDE.md`). Aucun changement de jeu.
 - **Outillage pour un petit modèle local (étude, rien n'est branché)** : génération d'un jeu de données « texte Oracle → structure du moteur » à partir des lignes déjà lues, validateur de sorties, notebook Unsloth (Colab ou PC NVIDIA 8 Go) avec export GGUF, et note d'intégration llama.cpp / Ollama (`docs/ml-oracle.md`). Aucun changement de jeu. (PR 401)
 - **Deck From Cute to Brute (Esika, God of the Tree) entièrement automatique (37 / 37 cartes)** : cartes transformables (exiler puis revenir transformé, Treasure Map, Azor's Gateway, Garruk Relentless, Kytheon, Ludevic → Olag, Search for Azcanta, Thaumatic Compass, Journey to Eternity), Valki / Tibalt et son emblème, The Prismatic Bridge, The World Tree, Kinnan, Plargg / Augusta, Valentin (exil puis paiement réflexe), Dennick, Sphinx of the Second Sun (phase de début supplémentaire), Diluvian Primordial, Rhys, Jolrael, Valakut Awakening et les capacités des planeswalkers transformés (Nissa, Gideon, Liliana, Lukka, Arlinn, Chandra, Jace, Nicol Bolas). Cartes Commander gérées : 18 079 → 18 162 (+83). (PR 400)
 
