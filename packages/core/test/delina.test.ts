@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { creatureStats } from "../src/combat.js";
+import { selfCostReduction } from "../src/statics.js";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -84,5 +85,19 @@ describe("Delina : blessures égales à la force", () => {
       g = act(g, pid, { type: "moveCard", cardId: id, to: "graveyard", force: true });
     }
     expect(creatureStats(g, g.cards[goyf]!)).toEqual({ power: 3, toughness: 4 });
+  });
+});
+
+describe("Delina : Bolt Bend", () => {
+  it("coûte {3} de moins si je contrôle une créature de force 4 ou plus", () => {
+    let g: GameState = toMain(newTestGame(2));
+    let spell: string;
+    [g, spell] = place(g, real("Bolt Bend"), "hand", "p1", 0);
+    const reduction = (gg: GameState) => selfCostReduction(gg, "p1", gg.cards[spell]!, 0);
+    expect(reduction(g)).toBe(0);
+    [g] = place(g, bear("Petit", { power: "3", toughness: "3" }), "battlefield", "p1", 1);
+    expect(reduction(g)).toBe(0);
+    [g] = place(g, bear("Géant", { power: "4", toughness: "4" }), "battlefield", "p1", 2);
+    expect(reduction(g)).toBe(3);
   });
 });

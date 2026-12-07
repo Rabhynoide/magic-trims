@@ -2451,7 +2451,7 @@ const CARD_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", 
 
 const COUNT_WORDS: Record<string, number> = { ...NUMBER_WORDS, a: 1, an: 1, twenty: 20, thirty: 30 };
 const numberOf = (w: string): number | undefined => (/^\d+$/.test(w) ? parseInt(w, 10) : COUNT_WORDS[w.toLowerCase()]);
-const pluralize = (np: string) => np.replace(/(\S+)$/, (w) => (/y$/.test(w) && !/[aeiou]y$/.test(w) ? w.replace(/y$/, "ies") : /s$/.test(w) ? w : `${w}s`));
+const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ or (?:greater|less))$/i.test(np) ? np.replace(/^(.+?)( with .+)$/i, (_, n, rest) => `${pluralize(n)}${rest}`) : np.replace(/(\S+)$/, (w) => (/y$/.test(w) && !/[aeiou]y$/.test(w) ? w.replace(/y$/, "ies") : /s$/.test(w) ? w : `${w}s`));
 
 /**
  * « there are seven or more cards in your graveyard », « you control a Swamp », « you control three or more artifacts »,
