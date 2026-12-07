@@ -362,6 +362,15 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       break;
     }
+    case "moveCounterSelfToTarget": {
+      // 122.5 : le marqueur est retiré de la source et mis sur la cible (qui doit encore être là).
+      const to = card(effect.target);
+      if (!self || self.zone !== "battlefield" || !to || to.zone !== "battlefield" || (self.counters[effect.kind] ?? 0) <= 0) break;
+      self.counters[effect.kind] = (self.counters[effect.kind] ?? 0) - 1;
+      if (self.counters[effect.kind] === 0) delete self.counters[effect.kind];
+      if (addCounters(g, to, effect.kind, 1) > 0) log(g, null, `${cardName(g, self)} déplace un marqueur ${counterLabel(effect.kind)} sur ${cardName(g, to)}.`);
+      break;
+    }
     case "moveCountersFromSelf": {
       // 122.5 : chaque marqueur est retiré de la source et mis sur la créature choisie (qui doit encore être là).
       if (!self || self.zone !== "battlefield") break;

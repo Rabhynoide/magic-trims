@@ -209,7 +209,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen(?: this turn)?| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
@@ -228,7 +228,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Doomsday Confluence : « Choose X. You may choose the same mode more than once. » : exactement X modes (X payé, `countX`).
     const max = kind === "x" ? 99 : kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
-    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}) };
+    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}), ...(/choose one that hasn't been chosen this turn/i.test(oracleText) ? { exclusiveThisTurn: true } : {}) };
     return result;
   }
   const result: SpellEffects = { targets: [], effects: [], unknown: [] };
@@ -1095,6 +1095,19 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "doubleCounters", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }) });
       continue;
     }
+    // Diamond City : « Move a shield counter from this land onto target creature. » (122.5)
+    if ((m = /^move an? ([a-z+\-\/0-9]+) counter from ~ onto target (.+?)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+      const filter = parsePermanentFilter(m[2]!)!;
+      result.effects.push({ type: "moveCounterSelfToTarget", kind: m[1]!.toLowerCase(), target: target({ label: permanentLabel(filter), permanent: filter }) });
+      continue;
+    }
+    // Star Athlete : « Choose up to one target nonland permanent. Its controller may sacrifice it. If they don't, ~ deals N damage to that player. »
+    if ((m = /^choose (up to one )?target (.+?)$/i.exec(s)) && /^its controller may sacrifice it\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") && (m[1] = /^if they don't, (?:~|this creature) deals (\d+) damage to that player\.?$/i.exec(sentences[sentences.indexOf(sentence) + 2] ?? "")?.[1] ?? "") && parsePermanentFilter(m[2]!)) {
+      const filter = parsePermanentFilter(m[2]!)!;
+      result.effects.push({ type: "sacrificeOrDamage", target: target({ label: permanentLabel(filter), permanent: filter, upTo: /up to one/i.test(s) }), damage: Number(m[1]) });
+      followUps.push(/^its controller may sacrifice it$/i, /^if they don't, (?:~|this creature) deals \d+ damage to that player$/i);
+      continue;
+    }
     // Lockjaw : « When you do, ~ and up to one other target creature you control can't be blocked this turn. » (réaction approchée : à la suite).
     if ((m = /^(?:when you do, )?~ and up to one other target (.+?) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
       const filter = parsePermanentFilter(m[1]!)!;
@@ -1726,6 +1739,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Unstable Amulet : « Exile the top card of your library. You may play it until you exile another card with this artifact. »
+    // Parapet Thrasher : « Exile the top card of your library. You may play it this turn. »
+    if (/^you may play it this turn$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
+      result.effects.push({ type: "playExiledThisTurn" });
+      continue;
+    }
     if (/^you may play (?:it|that card) until you exile another card with ~$/i.test(s) && result.effects.some((e) => e.type === "exileTop" && e.who === "you" && e.count === 1 && !e.faceDown)) {
       result.effects.push({ type: "playExiledFree", lands: true, paid: true, untilNextExile: true });
       continue;
@@ -3712,8 +3730,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Mysterious Limousine : « exile up to one other target creature until ~ leaves the battlefield ».
       const untilLeaves = /^exile/i.test(m[1]!) && / until ~ leaves the battlefield$/i.test(m[4]!);
       // The Spear of Bashenga : « destroy target tapped nonland permanent that player controls » (le joueur attaqué).
-      const eventPlayer = / that player controls$/i.test(m[4]!);
-      const filter = parsePermanentFilter(m[4]!.replace(/ until an opponent becomes the monarch$/i, "").replace(/ until ~ leaves the battlefield$/i, "").replace(/ that player controls$/i, ""));
+      const eventPlayer = / that (?:player|opponent) controls$/i.test(m[4]!);
+      const filter = parsePermanentFilter(m[4]!.replace(/ until an opponent becomes the monarch$/i, "").replace(/ until ~ leaves the battlefield$/i, "").replace(/ that (?:player|opponent) controls$/i, ""));
       if (!filter) {
         result.unknown.push(sentence);
         continue;

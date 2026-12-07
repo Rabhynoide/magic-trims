@@ -2069,8 +2069,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander, card.xValue ?? 0);
     if (spec.exclusive && card.ability) {
       const source = g.cards[card.ability.sourceId];
-      if (source?.modesChosen && chosen.some((i) => source.modesChosen!.includes(i))) throw new ActionError("Ce mode a déjà été choisi.");
-      if (source?.zone === "battlefield") source.modesChosen = [...(source.modesChosen ?? []), ...chosen];
+      if (source && chosen.some((i) => modesAlreadyChosen(g, source, spec).includes(i))) throw new ActionError("Ce mode a déjà été choisi.");
+      if (source?.zone === "battlefield") {
+        source.modesChosen = [...modesAlreadyChosen(g, source, spec), ...chosen];
+        source.modesChosenTurn = g.turn.number;
+      }
     }
     card.modes.chosen = chosen;
     log(g, actor.id, `${actor.name} choisit : ${chosen.map((i) => `« ${spec.list[i]!.label} »`).join(", ")}.`);
@@ -2580,6 +2583,10 @@ export function moveCardTo(
     if (enteringPlayer && !card.faceDown && /\bLand\b/.test(enteringData?.typeLine ?? "")) {
       const n = enteringPlayer.landsEnteredThisTurn?.turn === g.turn.number ? enteringPlayer.landsEnteredThisTurn.count : 0;
       enteringPlayer.landsEnteredThisTurn = { turn: g.turn.number, count: n + 1 };
+    }
+    if (enteringPlayer && (card.faceDown || /\bCreature\b/.test(enteringData?.typeLine ?? ""))) {
+      const n = enteringPlayer.creaturesEnteredThisTurn?.turn === g.turn.number ? enteringPlayer.creaturesEnteredThisTurn.count : 0;
+      enteringPlayer.creaturesEnteredThisTurn = { turn: g.turn.number, count: n + 1 };
     }
     card.echoDue = true;
     delete card.powerUpUsed;
@@ -6868,6 +6875,12 @@ export function addDelayedAction(g: GameState, action: { action: "exile" | "sacr
   });
 }
 
+/** Modes déjà pris par la source (Kimoyo Beads : pour toute la partie ; Parapet Thrasher : pour ce tour seulement). */
+function modesAlreadyChosen(g: GameState, source: CardInstance | undefined, modes: { exclusiveThisTurn?: boolean }): number[] {
+  if (!source?.modesChosen) return [];
+  return modes.exclusiveThisTurn && source.modesChosenTurn !== g.turn.number ? [] : source.modesChosen;
+}
+
 /**
  * 700.2b : une capacité déclenchée modale attend le choix de ses modes dès sa mise sur la pile. Pas pour un mode tiré au
  * hasard (700.2) ni quand tous les modes « that hasn't been chosen » sont déjà pris (Kimoyo Beads) : la résolution s'en charge.
@@ -6875,7 +6888,7 @@ export function addDelayedAction(g: GameState, action: { action: "exile" | "sacr
 export function modalAtStack(g: GameState, instance: CardInstance, effects: SpellEffects): boolean {
   const modes = effects.modes;
   if (!modes || modes.random) return false;
-  if (modes.exclusive && instance.ability && (g.cards[instance.ability.sourceId]?.modesChosen ?? []).length >= modes.list.length) return false;
+  if (modes.exclusive && instance.ability && modesAlreadyChosen(g, g.cards[instance.ability.sourceId], modes).length >= modes.list.length) return false;
   return true;
 }
 
@@ -6883,7 +6896,7 @@ export function modalAtStack(g: GameState, instance: CardInstance, effects: Spel
 function startModes(g: GameState, card: CardInstance, effects: SpellEffects): boolean {
   if (!effects.modes || card.modes?.chosen) return false;
   // Kimoyo Beads : tous les modes ont déjà été choisis, rien à faire.
-  const done = effects.modes.exclusive && card.ability ? (g.cards[card.ability.sourceId]?.modesChosen ?? []) : [];
+  const done = effects.modes.exclusive && card.ability ? modesAlreadyChosen(g, g.cards[card.ability.sourceId], effects.modes) : [];
   if (effects.modes.exclusive && done.length >= effects.modes.list.length) {
     card.modes = { chosen: [] };
     return false;

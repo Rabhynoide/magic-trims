@@ -510,6 +510,8 @@ export interface CardInstance {
   untapHold?: { source: CardInstanceId; controllerId: PlayerId; mode: "control" | "tapped" }[];
   /** Kimoyo Beads : les modes déjà choisis par cette capacité (« choose one that hasn't been chosen »). */
   modesChosen?: number[];
+  /** Tour (numéro) des `modesChosen` pour « that hasn't been chosen this turn ». */
+  modesChosenTurn?: number;
   /** Fight for the Throne : si cette créature meurt ce tour (numéro `turn`), ce joueur devient le monarque. */
   monarchOnDeath?: { playerId: PlayerId; turn: number; ifCommander: boolean };
   /** Suspecté (701.60) : a la menace et ne peut pas bloquer, jusqu'à ce qu'il quitte le champ de bataille ou cesse d'être suspecté. */
@@ -753,6 +755,8 @@ export interface PlayerState {
   drawsThisTurn?: { turn: number; count: number };
   /** Terrains arrivés sous son contrôle ce tour (Smuggler's Share). */
   landsEnteredThisTurn?: { turn: number; count: number };
+  /** Créatures arrivées sous son contrôle ce tour (Diamond City). */
+  creaturesEnteredThisTurn?: { turn: number; count: number };
   /** Cartes piochées pendant l'étape de pioche de ce tour (Orcish Bowmasters). */
   drawStepDraws?: { turn: number; count: number };
   /** Reed Richards : remplacements « the first time you would draw a card each turn » déjà appliqués ce tour (identifiants). */
