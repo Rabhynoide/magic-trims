@@ -1471,6 +1471,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const keywords = [share[1]!.toLowerCase(), ...keywordList(share[2]!)];
     if (keywords.every((k) => KEYWORD_HELP[k])) return fixed({ type: "shareKeywords", keywords });
   }
+  // Fable of the Mirror-Breaker : « You may discard up to two cards. If you do, draw that many cards. » (le choix de défausser porte sur l'effet).
+  if (/^you may discard up to \w+ cards?\. If you do, draw that many cards\.?$/i.test(text)) return { effects: parseSpellEffects(text, "~"), optional: false };
   // Smuggler's Copter : « you may draw a card. If you do, discard a card. » (filtrer : piocher puis défausser, au choix).
   if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
   // Duelist's Heritage : « you may have target attacking creature gain double strike until end of turn » (accepter = l'effet a lieu).

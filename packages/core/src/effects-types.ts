@@ -558,7 +558,7 @@ type EffectBase =
   | { type: "damageAttacked"; amount: Amount }
   /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (702.133a). */
   | { type: "grantJumpStart"; target: number }
-  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
+  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; /** Fable of the Mirror-Breaker : « draw that many cards » (autant que de cartes défaussées). */ thenDrawThatMany?: boolean; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   /** Spirit-Sister's Call : « Choose target permanent card in your graveyard. You may sacrifice a permanent that shares a card type with the chosen card. If you do, return the chosen card … to the battlefield » (`exileIfLeaves` : « it gains "If this permanent would leave the battlefield, exile it instead…" »). */

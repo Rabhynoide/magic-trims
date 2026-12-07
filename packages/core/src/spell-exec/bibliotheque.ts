@@ -238,6 +238,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       state.discardedThisWay = chosen;
       if (chosen.length > 0) state.paid = true;
       if (chosen.length > 0) log(g, null, `${caster.name} défausse ${plural(chosen.length, "carte")}.`);
+      if (effect.thenDrawThatMany && chosen.length > 0) drawCards(g, caster, chosen.length);
       if (effect.thenDraw && chosen.length > 0) {
         const typed = effect.thenDrawIfType && chosen.some((id) => typeLineMatches(faceTypeLine(g, g.cards[id]!, 0), [effect.thenDrawIfType!.type]));
         drawCards(g, caster, typed ? effect.thenDrawIfType!.count : effect.thenDraw);

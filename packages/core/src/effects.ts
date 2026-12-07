@@ -1474,6 +1474,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // Vengeful Possession, Pursue the Past : « You may discard a card. If you do, draw two cards. » (sorts : le choix de défausser porte sur l'effet).
+    // Fable of the Mirror-Breaker : « You may discard up to two cards. If you do, draw that many cards. » (autant de cartes que défaussées).
+    if ((m = /^you may discard up to (one|two|three|four) cards?$/i.exec(s))) {
+      result.effects.push({ type: "discardChoose", count: { one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]!, optional: true });
+      continue;
+    }
+    if (/^if you do, draw that many cards$/i.test(s) && result.effects.at(-1)?.type === "discardChoose") {
+      (result.effects.at(-1) as { thenDrawThatMany?: boolean }).thenDrawThatMany = true;
+      continue;
+    }
     if ((m = /^(?:then )?you may discard (a|one|two|three) cards?$/i.exec(s))) {
       result.effects.push({ type: "discardChoose", count: { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, optional: true });
       continue;

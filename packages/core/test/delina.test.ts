@@ -222,3 +222,22 @@ describe("Delina : Anticausal Vestige (distorsion)", () => {
     expect(g.cards[small!]!.tapped).toBe(true);
   });
 });
+
+describe("Delina : Fable of the Mirror-Breaker, chapitre II", () => {
+  it("défausse jusqu'à deux cartes, puis pioche autant", () => {
+    let g: GameState = toMain(newTestGame(2));
+    [g] = place(g, real("Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"), "battlefield");
+    g = resolveAll(g);
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    g = act(g, "p1", { type: "nextStep", to: "main1" });
+    g = resolveAll(g);
+    const trigger = g.stack.at(-1)!;
+    const hand = [...g.players.p1!.zones.hand];
+    expect(g.cards[trigger]!.cardChoice).toBeDefined();
+    g = act(g, "p1", { type: "chooseCards", cardId: trigger, cardIds: hand.slice(0, 2) });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.graveyard).toEqual(expect.arrayContaining(hand.slice(0, 2)));
+    expect(g.players.p1!.zones.hand.length).toBe(hand.length);
+  });
+});
