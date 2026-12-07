@@ -26,6 +26,8 @@ export interface ActivationCost {
   /** War Room : « Pay life equal to the number of colors in your commanders' color identity » (903.4). */
   lifeCommanderColors?: boolean;
   sacrificeSelf: boolean;
+  /** Arena of Glory : « Exert this land » (la source ne se dégage pas à la prochaine étape de dégagement de son contrôleur, 701.43). */
+  exert?: boolean;
   /** Défausser la carte (recyclage). */
   discardSelf?: boolean;
   /** Exiler la carte, de son cimetière (encore) ou du champ de bataille (Plaza of Heroes). */
@@ -163,6 +165,7 @@ export function parseActivationCost(text: string): ActivationCost | null {
     else if ((m = /^pay (\d+) life$/i.exec(part))) cost.life += parseInt(m[1]!, 10);
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
+    else if (/^exert ~$/i.test(part)) cost.exert = true;
     // Stalking Leonin : « Reveal the player you chose » (le joueur choisi en secret ; une seule fois).
     else if (/^reveal the player you chose$/i.test(part)) cost.revealSecretPlayer = true;
     // Plaza of Heroes : « {3}, {T}, Exile this land: … ».

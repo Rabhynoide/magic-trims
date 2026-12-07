@@ -903,7 +903,7 @@ type EffectBase =
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
   | { type: "manaAny"; count: number | "greatestPower"; /** Opal Palace : « any color in your commander's color identity » (903.4). */ identity?: boolean }
   /** Opal Palace, Study Hall : « If/When you spend this mana to cast your commander, … » : le mana ajouté porte cet effet. */
-  | { type: "manaRider"; rider: "commanderCounters" | "commanderScry" }
+  | { type: "manaRider"; rider: "commanderCounters" | "commanderScry" | "creatureHaste" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
   /** `restrict` : « Spend this mana only to cast noncreature spells » (Immortus) : mot de type, éventuellement « Noncreature ». */
   | { type: "manaPer"; mana: string; amount: Amount; restrict?: string; /** Elementalist's Palette : « Spend this mana only on costs that contain {X} ». */ xOnly?: boolean }

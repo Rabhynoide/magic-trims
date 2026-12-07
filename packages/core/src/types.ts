@@ -410,6 +410,8 @@ export interface CardInstance {
   extraLoyalty?: { turn: number; count: number };
   /** Jace, Architect of Thought : objet de la zone de commandement qui porte une capacité « until your next turn » : retiré au début du tour de ce joueur. */
   expiresTurnOf?: PlayerId;
+  /** Arena of Glory : le mana dépensé pour ce sort de créature donne la célérité jusqu'à la fin du tour à son arrivée. */
+  enterHaste?: boolean;
   enterExtraCounters?: { kind: string; n: number; ifType?: string }[];
   /** Jace, Mirror Mage : « its starting loyalty is 1 » (copie à l'arrivée, 707.9b) : loyauté de départ remplacée. */
   startingLoyalty?: number;
@@ -821,7 +823,7 @@ export interface PlayerState {
   /** Opal Palace, Study Hall : mana de la réserve qui porte un effet s'il sert à lancer le commandant (une entrée par mana). */
   /** Channel : jusqu'à la fin de ce tour, le joueur peut payer 1 PV pour ajouter {C} (le numéro du tour). */
   lifeForMana?: number;
-  manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry"; sourceId: CardInstanceId; sourceName: string }[];
+  manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry" | "creatureHaste"; sourceId: CardInstanceId; sourceName: string }[];
   /** Arrêts pour répondre pendant le tour des autres (toutes les étapes clés par défaut). */
   priorityStops?: PriorityStops;
   hasConceded: boolean;

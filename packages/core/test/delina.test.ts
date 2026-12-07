@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creatureStats } from "../src/combat.js";
+import { creatureStats, hasKeyword } from "../src/combat.js";
 import { selfCostReduction } from "../src/statics.js";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
@@ -12,12 +12,9 @@ const bear = (name = "Ours", extra = {}) => fakeCard(name, { typeLine: "Creature
 const abilitiesOfCard = (name: string) => abilitiesOf(real(name), 0);
 const gain = "When this creature enters, you gain 1 life.";
 
-/** Cartes délicates encore à traiter (dés, copie de sort, changement de cibles, exil à l'épuisement…) : à retirer de la liste dès qu'elles sont gérées. */
-const RESTE = ["Return the Favor", "Cursed Mirror", "Wyll, Blade of Frontiers", "Barbarian Class", "Arena of Glory", "Wyll's Reversal", "Delina, Wild Mage", "Radiant Performer", "Calamity, Galloping Inferno"];
-
 describe("Deck Delina : tout le deck est géré", () => {
-  it("chaque carte du deck est entièrement gérée, sauf la liste des restes", () => {
-    for (const c of deckOracle as { name: string }[]) if (!RESTE.includes(c.name)) expect(cardSupport(real(c.name)).level, c.name).toBe("full");
+  it("chaque carte du deck est entièrement gérée", () => {
+    for (const c of deckOracle as { name: string }[]) expect(cardSupport(real(c.name)).level, c.name).toBe("full");
   });
 });
 
@@ -406,5 +403,25 @@ describe("Delina : Balefire Dragon, Port Razer, Fear of Burning Alive", () => {
     g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: razer, defender: "p2" }] });
     expect(g.cards[razer]!.attackedPlayers?.ids).toContain("p2");
+  });
+});
+
+describe("Delina : Arena of Glory", () => {
+  it("épuisée : {R}{R} ; le mana dépensé pour une créature lui donne la célérité ; ne se dégage pas au prochain dégagement", () => {
+    let g: GameState = toMain(newTestGame(2));
+    let arena: string, dude: string;
+    [g, arena] = place(g, real("Arena of Glory"), "battlefield");
+    [g, dude] = place(g, bear("Recrue", { manaCost: "{R}{R}", manaValue: 2, colors: ["R"] }), "hand", "p1", 1);
+    g = structuredClone(g);
+    g.cards[arena]!.tapped = false;
+    g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
+    const idx = abilityIndex(g, arena, "Exert");
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: arena, index: idx }));
+    expect(g.cards[arena]!.tapped).toBe(true);
+    expect(g.cards[arena]!.skipUntap?.steps).toBe(1);
+    g = act(g, "p1", { type: "castSpell", cardId: dude, targets: [] });
+    g = resolveAll(g);
+    expect(g.cards[dude]!.zone).toBe("battlefield");
+    expect(hasKeyword(g, g.cards[dude]!, "haste")).toBe(true);
   });
 });

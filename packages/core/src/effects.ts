@@ -905,6 +905,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Arena of Glory : « If any of that mana is spent on a creature spell, it gains haste until end of turn. »
+    if (/^if any of that mana is spent on a creature spell, it gains haste until end of turn$/i.test(s) && result.effects.at(-1)?.type === "mana") {
+      result.effects.push({ type: "manaRider", rider: "creatureHaste" });
+      continue;
+    }
     // Immortus : « Spend this mana only to cast noncreature spells. » (la mana de l'effet précédent).
     if ((m = /^spend this mana only to cast (?:an? )?(\w+) spells?$/i.exec(s))) {
       const last = result.effects.at(-1);

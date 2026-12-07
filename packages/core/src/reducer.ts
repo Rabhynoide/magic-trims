@@ -2615,6 +2615,11 @@ export function moveCardTo(
       }
     }
     delete card.enterExtraCounters;
+    // Arena of Glory : le mana dépensé pour ce sort de créature lui donne la célérité jusqu'à la fin du tour.
+    if (card.enterHaste) {
+      addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
+      delete card.enterHaste;
+    }
     // Une bataille arrive avec ses marqueurs de défense ; son contrôleur lui donne pour protecteur l'adversaire suivant dans l'ordre du tour.
     const defense = parseInt(data?.faces?.[card.faceIndex]?.defense ?? data?.defense ?? "", 10);
     if (!card.faceDown && Number.isFinite(defense) && /\bBattle\b/.test(currentTypeLine(g, card))) {
@@ -7503,9 +7508,16 @@ function payMana(
     // le joueur garde ce mana-là tant qu'il en a d'autre de la même couleur.
     if (actor.manaRiders?.some((r) => r.mana === m)) {
       const mine = actor.manaRiders.filter((r) => r.mana === m);
+      const creatureSpell = !!spell && !spell.ability && /\bCreature\b/.test(spell.typeLine);
       const spentRiders = spell?.commander ? Math.min(used - fromReserved, mine.length) : Math.max(0, mine.length - newPool[m]);
       const gone = mine.slice(0, spentRiders);
-      if (spell?.commander) riders.push(...gone);
+      if (spell?.commander) riders.push(...gone.filter((r) => r.rider !== "creatureHaste"));
+      // Arena of Glory : le mana qui donne la célérité sert d'abord pour un sort de créature (approximation : le joueur ne choisit pas quel mana il dépense).
+      const hasty = creatureSpell ? mine.filter((r) => r.rider === "creatureHaste").slice(0, Math.max(0, used - fromReserved)) : [];
+      if (hasty.length > 0) {
+        riders.push(...hasty);
+        actor.manaRiders = actor.manaRiders.filter((r) => !hasty.includes(r));
+      }
       actor.manaRiders = actor.manaRiders.filter((r) => !gone.includes(r));
     }
     let left = fromReserved;
@@ -8232,6 +8244,8 @@ function activateAbility(
     actor.activatedTypes = { turn: g.turn.number, types: [...new Set([...seen, ...types])] };
   }
   if (cost.tap) tapCard(g, card);
+  // Arena of Glory : la source épuisée ne se dégage pas à la prochaine étape de dégagement de son contrôleur.
+  if (cost.exert) card.skipUntap = { player: actor.id, steps: (card.skipUntap?.player === actor.id ? card.skipUntap.steps : 0) + 1 };
   for (const c of crew) tapCard(g, c);
   for (const c of tapped) tapCard(g, c);
   spendEnergy(g, actor, energyCost);
@@ -11064,6 +11078,11 @@ export function unprepare(g: GameState, card: CardInstance): void {
 function applyCommanderManaRiders(g: GameState, actor: PlayerState, cast: CardInstance, riders: NonNullable<PlayerState["manaRiders"]>): void {
   const casts = actor.commanderCasts[cast.instanceId] ?? 0;
   for (const r of riders) {
+    if (r.rider === "creatureHaste") {
+      cast.enterHaste = true;
+      log(g, actor.id, `${r.sourceName} : ${cardName(g, cast)} aura la célérité jusqu'à la fin du tour à son arrivée.`);
+      continue;
+    }
     if (r.rider === "commanderCounters") {
       if (casts > 0) cast.enterExtraCounters = [...(cast.enterExtraCounters ?? []), { kind: "+1/+1", n: casts }];
       log(g, actor.id, `${r.sourceName} : ${cardName(g, cast)} arrivera avec ${casts} marqueur${casts > 1 ? "s" : ""} +1/+1 de plus.`);
