@@ -1558,6 +1558,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to your hand\.?$/i, "")
     // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
     .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|them)[^.]*\.?$/i, "")
+    // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).
+    .replace(/\. You may cast an? [^.]+? spell from among those cards without paying its mana cost\.?$/i, "")
     // Cartographer's Hawk : « If you do, you may search your library for a Plains card, … » (chercher peut ne rien trouver, 701.23b, comme Demolition Field).
     .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, "")
     // Search for Azcanta : « Then if you have seven or more cards in your graveyard, you may transform ~ » (choix à la résolution, `transformSelf.optional`).

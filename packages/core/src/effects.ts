@@ -1958,6 +1958,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "exileRevealedEach", types: [m[1]!.toLowerCase()] });
       continue;
     }
+    // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost. » (la main qui vient d'être révélée).
+    if ((m = new RegExp(`^you may cast an? ${CARD_TYPE_LIST} spell from among those cards without paying its mana cost$`, "i").exec(s)) && result.effects.at(-1)?.type === "revealHand") {
+      const reveal = result.effects.at(-1) as { type: "revealHand"; who: Who };
+      result.effects.push({ type: "castFromHandFree", revealedOf: reveal.who, types: m[1]!.toLowerCase().split(/,? or |, /) });
+      continue;
+    }
     if ((m = /^you choose an? ((?:nonland|creature|planeswalker|artifact|enchantment|instant|sorcery|land)(?: or (?:creature|planeswalker|artifact|enchantment|instant|sorcery|land))* )?card from it$/i.exec(s))) {
       const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");
       if (reveal && reveal.type === "revealHand") {

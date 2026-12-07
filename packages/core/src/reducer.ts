@@ -6211,6 +6211,23 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card.xValue ?? 0));
         card.drewFirst = true;
       }
+      // Mindclaw Shaman : les cartes de la main révélée du joueur ciblé (instants et rêves).
+      if (effect.revealedOf) {
+        const w = effect.revealedOf;
+        const victimId = typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? targets[w.target]!.id : undefined;
+        const victim = victimId ? g.players[victimId] : undefined;
+        const among = (victim?.zones.hand ?? []).filter((id) => {
+          const d = g.cardData[g.cards[id]!.cardId];
+          const t = (d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "").toLowerCase();
+          return !!d && (effect.types ?? []).some((ty) => new RegExp(`\\b${ty}\\b`).test(t));
+        });
+        if (among.length === 0) {
+          card.choices = { ...(card.choices ?? {}), [index]: [] };
+          continue;
+        }
+        card.cardChoice = { index, options: among, min: 0, max: 1, label: `Tu peux choisir ${(effect.types ?? []).join(" ou ")} parmi la main révélée de ${victim!.name} à lancer sans payer son coût de mana` };
+        return true;
+      }
       const options = effect.ifX !== undefined && (card.xValue ?? 0) < effect.ifX ? [] : controller.zones.hand.filter((id) => {
         const d = g.cardData[g.cards[id]!.cardId];
         const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";

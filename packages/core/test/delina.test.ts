@@ -120,3 +120,21 @@ describe("Delina : Imperial Recruiter", () => {
     expect(g.players.p1!.zones.hand).toContain(small);
   });
 });
+
+describe("Delina : Mindclaw Shaman", () => {
+  it("lance gratuitement un instantané ou un rituel de la main révélée de l'adversaire", () => {
+    let g: GameState = toMain(newTestGame(2));
+    g = structuredClone(g);
+    const [bolt, dude] = g.players.p2!.zones.hand;
+    g.cardData[g.cards[bolt!]!.cardId] = { ...fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", colors: ["R"], oracleText: "Éclair deals 3 damage to any target." }), id: g.cards[bolt!]!.cardId };
+    g.cardData[g.cards[dude!]!.cardId] = { ...fakeCard("Gobelin", { typeLine: "Creature — Goblin", power: "1", toughness: "1", manaCost: "{R}" }), id: g.cards[dude!]!.cardId };
+    [g] = place(g, real("Mindclaw Shaman"), "battlefield");
+    g = resolveAll(g);
+    const trigger = g.stack.at(-1)!;
+    const choice = g.cards[trigger]!.cardChoice!;
+    expect(choice.options).toEqual([bolt]);
+    g = act(g, "p1", { type: "chooseCards", cardId: trigger, cardIds: [bolt!] });
+    expect(g.pendingCast?.cardId).toBe(bolt);
+    expect(g.pendingCast?.playerId).toBe("p1");
+  });
+});

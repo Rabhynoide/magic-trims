@@ -41,7 +41,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "castFromHandFree": {
       const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
-      if (!c || c.zone !== "hand" || c.ownerId !== caster.id) {
+      if (!c || c.zone !== "hand" || (c.ownerId !== caster.id && !effect.revealedOf)) {
         log(g, null, `${caster.name} ne lance aucun sort de sa main (${sourceName}).`);
         break;
       }
