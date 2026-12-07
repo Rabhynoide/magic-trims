@@ -1456,6 +1456,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (!options.alternative) continue;
       s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
+    if ((m = /^if that creature is an? ([A-Z][a-z]+), it deals damage equal to its power to each opponent$/i.exec(s)) && result.effects.at(-1)?.type === "revealUntil") {
+      result.effects.push({ type: "revealedDamagesOpponents", subtype: m[1]! });
+      continue;
+    }
     // Springbloom Druid : « You may sacrifice a land. If you do, search … » (le « may » est porté par la capacité).
     // Ingenious Prodigy : « you may remove a +1/+1 counter from it. If you do, draw a card. » (la condition « if ~ has one or more +1/+1 counters »
     // du déclencheur, revérifiée à la résolution, garantit le retrait).
@@ -2703,6 +2707,24 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     if (prev?.type === "revealUntil" && prev.to === "exile" && /^you may play that card for as long as (?:~|this saga) remains on the battlefield$/i.test(s)) {
       prev.playWhileSource = true;
+      continue;
+    }
+    // Aspiring Champion : « Put that card onto the battlefield, then shuffle the rest into your library. »
+    if (/^put that card onto the battlefield$/i.test(s) && prev?.type === "revealUntil" && /^shuffle the rest into your library\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      prev.to = "battlefield";
+      prev.shuffleRest = true;
+      followUps.push(/^shuffle the rest into your library$/i);
+      continue;
+    }
+    // Wild Magic Surge : « Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent.
+    // They put that card onto the battlefield and the rest on the bottom of their library in a random order. »
+    if (
+      /^its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent$/i.test(s) &&
+      /^they put that card onto the battlefield and the rest on the bottom of their library in a random order\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+      (prev?.type === "destroy" || prev?.type === "exile")
+    ) {
+      result.effects.push({ type: "revealUntil", types: [], to: "battlefield", sharesTypeWith: prev.target, libraryOf: { controllerOf: prev.target } });
+      followUps.push(/^they put that card onto the battlefield and the rest on the bottom of their library in a random order$/i);
       continue;
     }
     if ((m = /^put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in a random order$/i.exec(s)) && prev?.type === "revealUntil") {

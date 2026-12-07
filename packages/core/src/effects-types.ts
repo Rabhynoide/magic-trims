@@ -1142,13 +1142,19 @@ type EffectBase =
       /** The Day of the Doctor : « You may play that card for as long as this Saga remains on the battlefield. » */
       playWhileSource?: boolean;
       /** Ensnared by the Mara : « They exile cards from the top of their library until they exile a nonland card » (la bibliothèque du joueur de l'événement). */
-      libraryOf?: "event";
+      libraryOf?: "event" | { controllerOf: number };
+      /** Wild Magic Surge : « a permanent card that shares a card type with that permanent » (le permanent ciblé `sharesTypeWith`, au moment de la résolution ; `types` ignoré). */
+      sharesTypeWith?: number;
+      /** Aspiring Champion : « then shuffle the rest into your library » (au lieu de les mettre dessous dans un ordre aléatoire). */
+      shuffleRest?: boolean;
       /** Open the Way : « until you reveal X land cards. Put those land cards onto the battlefield tapped » (nombre de cartes à trouver ; arrivée engagée). */
       count?: Amount;
       tapped?: boolean;
     }
   /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
   | { type: "attachAllEquipment"; target: number }
+  /** Aspiring Champion : « If that creature is a Demon, it deals damage equal to its power to each opponent. » (la créature mise sur le champ de bataille par `revealUntil`). */
+  | { type: "revealedDamagesOpponents"; subtype: string }
   /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
   | { type: "classLevel"; level: number }
   /** Nanogene Conversion : « Each other creature becomes a copy of that creature until end of turn, except it isn't legendary. » */

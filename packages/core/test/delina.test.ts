@@ -3,7 +3,7 @@ import { creatureStats } from "../src/combat.js";
 import { selfCostReduction } from "../src/statics.js";
 import { cardSupport } from "../src/effects.js";
 import type { GameState } from "../src/types.js";
-import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
 import deckOracle from "./delina-oracle.json" with { type: "json" };
 import { abilityIndex, act, place, real, resolveAll, toMain } from "./delina-helpers.js";
 
@@ -239,5 +239,45 @@ describe("Delina : Fable of the Mirror-Breaker, chapitre II", () => {
     g = resolveAll(g);
     expect(g.players.p1!.zones.graveyard).toEqual(expect.arrayContaining(hand.slice(0, 2)));
     expect(g.players.p1!.zones.hand.length).toBe(hand.length);
+  });
+});
+
+describe("Delina : Aspiring Champion et Wild Magic Surge", () => {
+  it("Aspiring Champion : sacrifiée, elle révèle jusqu'à une créature, la met en jeu ; un Démon blesse les adversaires", () => {
+    let g: GameState = toMain(newTestGame(2));
+    g = structuredClone(g);
+    const top = g.players.p1!.zones.library.slice(0, 3);
+    g.cardData[g.cards[top[0]!]!.cardId] = { ...fakeCard("Terrain", { typeLine: "Basic Land — Forest" }), id: g.cards[top[0]!]!.cardId };
+    g.cardData[g.cards[top[1]!]!.cardId] = { ...fakeCard("Diablotin", { typeLine: "Creature — Demon", power: "5", toughness: "5" }), id: g.cards[top[1]!]!.cardId };
+    let champion: string;
+    [g, champion] = place(g, { ...real("Aspiring Champion") }, "battlefield");
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: champion, defender: "p2" }] });
+    g = advanceUntil(g, (s) => s.cards[top[1]!]!.zone === "battlefield", 30);
+    expect(g.cards[champion]!.zone).toBe("graveyard");
+    // Le terrain révélé retourne dans la bibliothèque (mélangée).
+    expect(g.players.p1!.zones.library.some((id) => g.cardData[g.cards[id]!.cardId]?.name === "Terrain")).toBe(true);
+    // 3 de combat + 5 du Démon.
+    expect(g.players.p2!.life).toBe(40 - 3 - 5);
+  });
+
+  it("Wild Magic Surge : le contrôleur du permanent détruit révèle jusqu'à un permanent de même type et le met en jeu", () => {
+    let g: GameState = toMain(newTestGame(2));
+    g = structuredClone(g);
+    const top = g.players.p2!.zones.library.slice(0, 3);
+    g.cardData[g.cards[top[0]!]!.cardId] = { ...fakeCard("Éclair", { typeLine: "Instant" }), id: g.cards[top[0]!]!.cardId };
+    g.cardData[g.cards[top[1]!]!.cardId] = { ...fakeCard("Terrain", { typeLine: "Basic Land — Forest" }), id: g.cards[top[1]!]!.cardId };
+    g.cardData[g.cards[top[2]!]!.cardId] = { ...fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2" }), id: g.cards[top[2]!]!.cardId };
+    let victim: string, spell: string;
+    [g, victim] = place(g, bear("Cible"), "battlefield", "p2", 5);
+    [g, spell] = place(g, real("Wild Magic Surge"), "hand", "p1", 0);
+    for (let i = 0; i < 3; i++) g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: victim }] });
+    g = resolveAll(g);
+    expect(g.cards[victim]!.zone).toBe("graveyard");
+    expect(g.cards[top[2]!]!.zone).toBe("battlefield");
+    expect(g.cards[top[2]!]!.controllerId).toBe("p2");
+    expect(g.cards[top[0]!]!.zone).toBe("library");
+    expect(g.cards[top[1]!]!.zone).toBe("library");
   });
 });

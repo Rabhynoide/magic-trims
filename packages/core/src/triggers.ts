@@ -1273,7 +1273,7 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const bare = text.replace(/\.$/, "");
   // 603.12 : « [You may] sacrifice X. When you do, … » : la capacité réflexe n'existe que si le sacrifice a eu lieu (Ace, Grist, Heart-Piercer Manticore, terrains à cycle).
-  const sacReflexive = /^(you may )?sacrifice (~|it|this (?:land|creature|artifact|permanent|enchantment)|another (.+?)|an? (.+?))\. When you do, (.+)$/i.exec(bare);
+  const sacReflexive = /^(you may )?sacrifice (~|it|this (?:land|creature|artifact|permanent|enchantment)|another (.+?)|an? (.+?))\. (?:When|If) you do, (.+)$/i.exec(bare);
   if (sacReflexive) {
     const self = /^(~|it|this )/i.test(sacReflexive[2]!);
     const filterText = (sacReflexive[3] ?? sacReflexive[4])?.trim();
