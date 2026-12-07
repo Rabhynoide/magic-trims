@@ -31,6 +31,7 @@ Gains estimés des chantiers Opus (inventaire `docs/etudes/inventaire-effets.md`
 - Gros chantier moteur : photo `cardSupport` avant/après sur tout le bulk Oracle, **0 carte en baisse** (compétence `moteur-mesure` : `node scripts/photo-moteur/mesure.mjs`).
 
 ## Outils et accès
+- **GitHub CLI (`gh`) installé localement** (2026-12-07, machine du user) : binaire dans `tools/gh.exe` (hors git, `.gitignore`) ; le terminal isolé des fils n'a pas le PATH ni l'environnement du user, donc appeler `set GH_CONFIG_DIR=tools\gh&& tools\gh.exe ...` (le jeton est dans `tools/gh/hosts.yml`, jamais affiché). Ne pas réinstaller ni committer `tools/`. Push et création/fusion de PR fonctionnent ainsi.
 - Cartes Oracle en cache dans `/mnt/project-files/donnees/oracle-cards-*.jsonl` (hors dépôt, dossier partagé du projet) ; à rafraîchir après chaque extension (`ORACLE_REFRESH=1`).
 - Accès web limité : pour lire les dépôts Forge/XMage/argentum, `git clone --depth 1 --filter=blob:none --sparse <url>` puis `git sparse-checkout set <dossiers>` fonctionne (via le proxy). Forks du user : `Rabhynoide/forge`, `Rabhynoide/mage` (non utilisés).
 - Licence : Forge et XMage sont en GPL, **jamais de code copié** ; argentum-engine est en MIT (© Vincent Bons), à créditer si une implémentation s'en inspire.
