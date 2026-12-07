@@ -2504,6 +2504,7 @@ export function moveCardTo(
   if (from === "exile") {
     delete card.exiledUntilMonarch;
     delete card.exiledUntilLeaves;
+    delete card.exiledUntilLeavesFrom;
   }
   // Une capacité qui quitte la pile (résolue, contrée, retirée) disparaît.
   if (card.ability) {
@@ -2666,6 +2667,12 @@ export function moveCardTo(
     // Mysterious Limousine : les cartes exilées « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
     for (const other of Object.values(g.cards)) {
       if (other.zone !== "exile" || other.exiledUntilLeaves !== card.instanceId) continue;
+      // 610.3 : l'objet retourne dans sa zone précédente (Valki : la main de son propriétaire).
+      if (other.exiledUntilLeavesFrom === "hand") {
+        const back = moveCardTo(g, other.instanceId, "hand", "top");
+        log(g, null, `${cardName(g, back)} retourne dans la main de ${g.players[back.ownerId]!.name}.`);
+        continue;
+      }
       const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
       log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
     }
@@ -2908,6 +2915,22 @@ export function moveCardTo(
       log(g, null, `${cardName(g, entered)} : joueurs choisis : ${picked.map((pid) => g.players[pid]!.name).join(", ")}.`);
     }
     if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${entered.chosenType} ».`);
+    // Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c) : l'emblème parle de cet objet (`exileLink`).
+    if (!entered.faceDown && g.settings.enforceRules) {
+      for (const st of staticsOfData(g.cardData[entered.cardId], entered.faceIndex)) {
+        if (st.kind !== "enterEmblem") continue;
+        const owner = g.players[entered.controllerId]!;
+        const sourceName = cardName(g, entered);
+        const dataId = `emblem-${sourceName}-${st.text.length}`;
+        const text = st.text.replace(/~/g, sourceName);
+        g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: `Emblème de ${sourceName}`, manaCost: "", manaValue: 0, typeLine: "Emblem", oracleText: text, colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "emb", collectorNumber: "0" } as unknown as CardData;
+        const emblem = newInstance(g, dataId, owner.id, "command");
+        owner.zones.command.push(emblem.instanceId);
+        emblem.revealedTo = [...g.turnOrder];
+        emblem.exileLink = entered.instanceId;
+        log(g, null, `${owner.name} obtient un emblème : « ${text} »`);
+      }
+    }
     emitEnters(g, entered, from === "stack", spellX, true);
   }
   const result = g.cards[id]!;
@@ -9356,6 +9379,26 @@ function runPreventionFollowUps(g: GameState): void {
   }
 }
 
+/**
+ * Emblème de Tibalt, Cosmic Impostor : « You may play cards exiled with Tibalt » : chaque carte exilée avec l'objet lié à l'emblème (`exileLink`)
+ * reçoit la permission de son propriétaire d'emblème (jouer, terrains compris ; mana de n'importe quelle couleur), tant qu'elle reste exilée.
+ */
+function emblemExilePermissions(g: GameState): void {
+  for (const p of Object.values(g.players)) {
+    if (p.hasConceded) continue;
+    for (const id of p.zones.command) {
+      const emblem = g.cards[id];
+      if (!emblem?.exileLink) continue;
+      const st = staticsOfData(g.cardData[emblem.cardId], 0).find((s) => s.kind === "playExiledLinked");
+      if (st?.kind !== "playExiledLinked") continue;
+      for (const c of Object.values(g.cards)) {
+        if (c.zone !== "exile" || c.exiledWith !== emblem.exileLink || c.faceDown || c.castPermission) continue;
+        c.castPermission = { free: false, turn: g.turn.number, reason: cardName(g, emblem), lands: true, lasting: true, caster: p.id, ...(st.anyColor ? { anyColor: true } : {}) };
+      }
+    }
+  }
+}
+
 function checkStateBasedActions(g: GameState): void {
   const outerBatch = g.zoneBatch;
   try {
@@ -9368,6 +9411,7 @@ function checkStateBasedActions(g: GameState): void {
 
 function checkStateBasedActionsInner(g: GameState): void {
   if (g.settings.enforceRules) startEngines(g);
+  if (g.settings.enforceRules) emblemExilePermissions(g);
   // 704.5t : un donjon dont le marqueur est sur la dernière salle est terminé, une fois la capacité de cette salle partie de la pile.
   for (const p of Object.values(g.players)) {
     const d = p.dungeon;

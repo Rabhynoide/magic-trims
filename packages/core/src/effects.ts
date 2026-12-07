@@ -1879,6 +1879,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "revealHand", who });
       continue;
     }
+    if ((m = /^choose an? (creature|artifact) card exiled with ~ with mana value X$/i.exec(s)) && /^~ becomes a copy of that card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "becomeCopyExiledWith", types: [m[1]!.toLowerCase()], mvX: true });
+      followUps.push(/^~ becomes a copy of that card$/i);
+      continue;
+    }
+    if ((m = /^for each opponent, exile an? (creature|artifact|enchantment|land|planeswalker|nonland) card they revealed this way until ~ leaves the battlefield$/i.exec(s)) && result.effects.at(-1)?.type === "revealHand") {
+      result.effects.push({ type: "exileRevealedEach", types: [m[1]!.toLowerCase()] });
+      continue;
+    }
     if ((m = /^you choose an? ((?:nonland|creature|planeswalker|artifact|enchantment|instant|sorcery|land)(?: or (?:creature|planeswalker|artifact|enchantment|instant|sorcery|land))* )?card from it$/i.exec(s))) {
       const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");
       if (reveal && reveal.type === "revealHand") {
@@ -2558,9 +2567,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // The Tenth Doctor : « Exile cards from the top of your library until you exile a nonland card » (les autres restent exilées) ;
     // Sibylline Soothsayer : « … until you reveal a nonland card with mana value 3 or greater » ; The Day of the Doctor : « … a legendary card ».
-    if ((m = /^(?:(they|that player) )?(reveal|exile)s? cards from the top of (your|their) library until (?:you|they) (?:reveal|exile) an? (non)?(artifact|creature|land|enchantment|planeswalker|instant|sorcery|legendary) card(?: with mana value (\d+) or greater)?$/i.exec(s)) && !m[1] === (m[3]!.toLowerCase() === "your")) {
+    if ((m = /^(?:(they|that player) )?(reveal|exile)s? cards from the top of (your|their) library until (?:you|they) (?:reveal|exile) an? (non)?((?:artifact|creature|land|enchantment|planeswalker|instant|sorcery|legendary)(?: or (?:artifact|creature|land|enchantment|planeswalker|instant|sorcery))?) card(?: with mana value (\d+) or greater)?$/i.exec(s)) && !m[1] === (m[3]!.toLowerCase() === "your") && !(m[4] && / or /i.test(m[5]!))) {
       const exile = m[2]!.toLowerCase() === "exile";
-      result.effects.push({ type: "revealUntil", types: [m[5]!.toLowerCase()], ...(m[4] ? { not: true } : {}), to: exile ? "exile" : "hand", ...(exile ? { restExile: true } : {}), ...(m[6] ? { minMv: parseInt(m[6], 10) } : {}), ...(m[1] ? { libraryOf: "event" as const } : {}) });
+      // Esika, God of the Tree : « until you reveal a creature or planeswalker card » (l'un ou l'autre type).
+      result.effects.push({ type: "revealUntil", types: m[5]!.toLowerCase().split(" or "), ...(m[4] ? { not: true } : {}), to: exile ? "exile" : "hand", ...(exile ? { restExile: true } : {}), ...(m[6] ? { minMv: parseInt(m[6], 10) } : {}), ...(m[1] ? { libraryOf: "event" as const } : {}) });
+      continue;
+    }
+    // Plargg, Dean of Chaos : « Reveal cards from the top of your library until you reveal a nonlegendary, nonland card with mana value 3 or less.
+    // You may cast that card without paying its mana cost. Put all revealed cards not cast this way on the bottom of your library in a random order. »
+    if ((m = /^reveal cards from the top of your library until you reveal an? ((?:non[a-z]+, )*non[a-z]+) card with mana value (\d+) or less$/i.exec(s)) && /^you may cast that card without paying its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") && /^put all revealed cards not cast this way on the bottom of your library in a random order\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+      result.effects.push({ type: "revealUntil", types: [], notTypes: m[1]!.split(/,\s*/).map((w) => w.slice(3).toLowerCase()), maxMv: parseInt(m[2]!, 10), to: "cast" });
+      followUps.push(/^you may cast that card without paying its mana cost$/i, /^put all revealed cards not cast this way on the bottom of your library in a random order$/i);
       continue;
     }
     if (prev?.type === "revealUntil" && (m = /^(?:put (\w+) time counters on it|exile that card with (\w+) time counters on it)$/i.exec(s))) {

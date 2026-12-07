@@ -345,6 +345,30 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "becomeCopyExiledWith": {
+      const holder = c.ability ? g.cards[c.ability.sourceId] : c.self;
+      if (!holder || holder.zone !== "battlefield") break;
+      const x = c.x;
+      const options = Object.values(g.cards).filter((o) => {
+        if (o.zone !== "exile" || o.exiledWith !== holder.instanceId || o.faceDown) return false;
+        const d = g.cardData[o.cardId];
+        const typeLine = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+        return effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)) && (!effect.mvX || (d?.manaValue ?? 0) === x);
+      });
+      if (options.length === 0) {
+        log(g, null, `${cardName(g, holder)} : aucune carte exilée ne convient (valeur de mana ${x}).`);
+        break;
+      }
+      const pickId = options.length === 1 ? options[0]!.instanceId : askReplacementChoice(c.caster.id, `${cardName(g, holder)} : de quelle carte exilée devenir une copie ?`, options.map((o) => ({ id: o.instanceId, label: cardName(g, o) })), options[0]!.instanceId);
+      const pick = g.cards[pickId]!;
+      const before = cardName(g, holder);
+      const copyId = copyDataWith(g, pick.cardId, 0, {});
+      holder.copyBaseId ??= holder.cardId;
+      holder.cardId = copyId;
+      holder.faceIndex = 0;
+      log(g, null, `${before} devient une copie de ${cardName(g, pick)}.`);
+      break;
+    }
     case "becomeCopy": {
       // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
       const src = card(effect.target);

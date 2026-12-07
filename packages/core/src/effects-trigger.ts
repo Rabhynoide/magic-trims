@@ -342,6 +342,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "exileTop", who: "you", count: amount(m[1]!) }];
   }
   if (/^exile the top card of your library$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1 }];
+  // Tibalt, Cosmic Impostor : « Exile the top card of each player's library. »
+  if (/^exile the top card of each player's library$/i.test(s)) return [{ type: "exileTop", who: "all", count: 1 }];
   // Daredevil : « If that card is a Hero card, ~ gets +2/+1 until end of turn » (la carte exilée par l'effet précédent).
   if ((m = /^if that card is an? ([a-z]+) card, ~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [], ifExiledSubtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() }];

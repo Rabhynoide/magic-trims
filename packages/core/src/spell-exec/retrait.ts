@@ -461,7 +461,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "exileGraveyards":
       for (const id of g.turnOrder) {
         const p = g.players[id]!;
-        for (const cid of [...p.zones.graveyard]) moveCardTo(g, cid, "exile", "top");
+        for (const cid of [...p.zones.graveyard]) {
+          const moved = moveCardTo(g, cid, "exile", "top");
+          if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+        }
       }
       log(g, null, "Tous les cimetières sont exilés.");
       break;

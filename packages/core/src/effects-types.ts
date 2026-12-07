@@ -1115,9 +1115,13 @@ type EffectBase =
       type: "revealUntil";
       types: string[];
       not?: boolean;
-      to: "hand" | "battlefield" | "exile";
+      /** `cast` : Plargg, Dean of Chaos, « You may cast that card without paying its mana cost » (depuis la bibliothèque, 608.2g ; sinon dessous avec le reste). */
+      to: "hand" | "battlefield" | "exile" | "cast";
       /** « a nonland card with mana value 3 or greater » (Sibylline Soothsayer). */
       minMv?: number;
+      /** Plargg : « a nonlegendary, nonland card with mana value 3 or less » (`types` vide : toute carte qui n'a aucun de ces types). */
+      maxMv?: number;
+      notTypes?: string[];
       /** « Exile cards from the top of your library until … » : les autres cartes exilées y restent (The Tenth Doctor). */
       restExile?: boolean;
       /** « Put three time counters on it » / « Exile that card with three time counters on it ». */
@@ -1148,6 +1152,8 @@ type EffectBase =
       /** Sans « until end of turn » : la copie dure (611.2). */
       forever?: boolean;
     }
+  /** Valki, God of Lies : « Choose a creature card exiled with ~ with mana value X. ~ becomes a copy of that card. » (choix à la résolution, pour toujours). */
+  | { type: "becomeCopyExiledWith"; types: string[]; mvX?: boolean }
   | { type: "becomeCopy"; target: number; /** Saheeli, Sublime Artificer : « Target artifact you control becomes a copy of another target … » : la cible qui devient la copie (sinon la source). */ who?: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean; /** Zygon Infiltrator : « for as long as that creature remains tapped ». */ whileTapped?: boolean }
   /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
   | { type: "switchPT"; target: number }
@@ -1349,6 +1355,11 @@ type EffectBase =
   | { type: "shuffle"; who?: Who; ifLibrarySearched?: boolean }
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who }
+  /**
+   * Valki, God of Lies : « For each opponent, exile a creature card they revealed this way until ~ leaves the battlefield. » (après `revealHand` ;
+   * le contrôleur choisit une carte par adversaire, liée à la source, qui retourne dans la main quand la source part, 610.3).
+   */
+  | { type: "exileRevealedEach"; types: string[] }
   /** « You choose a creature or planeswalker card from it. That player discards that card. » */
   /** `filter` : « You choose a noncreature, nonland card from it » (Duress), « a nonland card from it with mana value 3 or less » (Inquisition of Kozilek). */
   | { type: "chooseDiscard"; who: Who; types: string[]; filter?: PermanentFilter }

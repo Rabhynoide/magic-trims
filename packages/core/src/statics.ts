@@ -440,6 +440,10 @@ export type StaticAbility =
    * appliqué par `transformPermanent`) ; `counters` : « Put a number of +1/+1 counters on ~ equal to the number of creature cards exiled with it ».
    */
   | { kind: "transformCopyExiled"; except: CopyExcept; counters?: string }
+  /** Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c : sans pile ; l'emblème est lié à cet objet, `exileLink`). */
+  | { kind: "enterEmblem"; text: string }
+  /** Emblème de Tibalt : « You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells. » */
+  | { kind: "playExiledLinked"; anyColor: boolean }
   | { kind: "playerShroud" }
   | { kind: "skipDraw" }
   /** « Creatures you control can't attack. » */
@@ -1608,6 +1612,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const when = cond ? parseStaticCondition(cond[1]!.replace(/^(?:~|this creature) is /i, "it is ")) : undefined;
     if (rd && !rd.turn && when !== null) return { kind: "damageRedirect", spec: rd.spec, ...(when ? { when } : {}) };
   }
+  if ((m = /^as ~ enters, you get an emblem with "(.+?)\.?"$/i.exec(l))) {
+    const inner = m[1]!.replace(/\.$/, "");
+    if (parseStaticLine(inner)) return { kind: "enterEmblem", text: `${inner}.` };
+  }
+  if ((m = /^you may play cards exiled with (?:~|.+?)(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "playExiledLinked", anyColor: !!m[1] };
   if ((m = /^as ~ transforms into ~, it becomes a copy of a creature card exiled with it, except (.+?)\. Put a number of (\+1\/\+1) counters on ~ equal to the number of creature cards exiled with it$/i.exec(l))) {
     const except = parseCopyExceptHook(m[1]!);
     if (except) return { kind: "transformCopyExiled", except, counters: m[2]! };

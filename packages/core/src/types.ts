@@ -480,6 +480,8 @@ export interface CardInstance {
   voyage?: number;
   /** Exilée « jusqu'à ce que la source quitte le champ de bataille » (Mysterious Limousine) : l'identifiant de la source. */
   exiledUntilLeaves?: CardInstanceId;
+  /** Valki : la carte venait de la main ; elle y retourne (610.3 : sa zone précédente). */
+  exiledUntilLeavesFrom?: "hand";
   /** Hors phase avec le permanent auquel elle est attachée (règle 702.26g) : revient avec lui, pas seule. */
   phasedOutIndirectly?: boolean;
   /**

@@ -193,9 +193,10 @@ export function manaTapEffect(line: string): ManaTapEffect | null {
   const text = line.trim();
   const source = (word: string) => {
     const w = word.toLowerCase();
-    return w === "land" || w === "creature" || w === "artifact" ? w.charAt(0).toUpperCase() + w.slice(1) : w === "permanent" ? "permanent" : word;
+    return w === "land" || w === "creature" || w === "artifact" ? w.charAt(0).toUpperCase() + w.slice(1) : w === "permanent" ? "permanent" : w === "nonland permanent" ? "nonland" : word;
   };
-  let m = /^Whenever (you|a player) taps? an? (\w+) for mana, (?:that player )?adds? (?:one|an additional one) (?:additional )?mana of any type that \w+ produced\.$/i.exec(text);
+  // Kinnan, Bonder Prodigy : « Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced. »
+  let m = /^Whenever (you|a player) taps? an? (\w+|nonland permanent) for mana, (?:that player )?adds? (?:one|an additional one) (?:additional )?mana of any type that \w+ produced\.$/i.exec(text);
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "sameType" } };
   m = /^Whenever (you|a player) taps? an? (\w+) for mana, (?:that player )?adds? (?:an|one) additional \{([WUBRGC])\}\.$/i.exec(text);
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "mana", mana: m[3] as ManaType } };
@@ -207,6 +208,7 @@ export function manaTapEffect(line: string): ManaTapEffect | null {
 /** Le permanent engagé (sa ligne de type) est-il concerné par cet effet ? */
 export function manaTapSourceFits(effect: ManaTapEffect, typeLine: string): boolean {
   if (effect.source === "permanent") return true;
+  if (effect.source === "nonland") return !/\bLand\b/i.test(typeLine);
   return new RegExp(`\\b${effect.source}\\b`, "i").test(typeLine);
 }
 

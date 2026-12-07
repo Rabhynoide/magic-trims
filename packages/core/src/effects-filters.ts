@@ -56,7 +56,7 @@ export function typeLineMatches(typeLine: string, types: string[]): boolean {
         w === "permanent"
           ? !/\b(?:instant|sorcery)\b/.test(line)
           : w.startsWith("non")
-            ? !new RegExp(`\\b${w.slice(3)}\\b`).test(line)
+            ? !new RegExp(`\\b${w.replace(/^non-?/, "")}\\b`).test(line)
             : new RegExp(`\\b${w}\\b`).test(line),
       ),
     )
@@ -70,7 +70,8 @@ export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * (« You may reveal an artifact card from among them and put it into your hand »), puis « Put the rest … ».
  */
 export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number; randomOrder?: boolean } | null {
-  const WORD = "(?:legendary |nonland |basic |noncreature )?[a-z-]+";
+  // Kinnan, Bonder Prodigy : « a non-Human creature card » (sous-type exclu).
+  const WORD = "(?:legendary |nonland |basic |noncreature |non-[a-z]+ )?[a-z-]+";
   const LIST = `(${WORD}(?:(?:,| or|, or) ${WORD})*)`;
   // Sylvan Messenger : « Put all Elf cards revealed this way into your hand and the rest on the bottom of your library in any order. »
   // Animist's Awakening : « Put all land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order. »
