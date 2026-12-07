@@ -330,6 +330,12 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
   if (card.zone === "stack") {
     // Mister Fantastic : une capacité déclenchée (pas activée) que l'on contrôle.
     if (spec.triggeredAbility) return !!card.ability && !card.ability.activated && card.controllerId === casterId;
+    // Wyll's Reversal : « with one or more targets » ; Radiant Performer : « that targets only a single permanent or player ».
+    if (spec.withTargets && !(card.targets?.length)) return false;
+    if (spec.onlyPermanentOrPlayer) {
+      const only = card.targets?.length === 1 ? card.targets[0]! : undefined;
+      if (!only || (only.kind === "card" && g.cards[only.id]?.zone !== "battlefield")) return false;
+    }
     // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
     if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.youControl && card.controllerId !== casterId);
     if (!spec.spell) return false;

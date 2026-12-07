@@ -4,7 +4,7 @@ import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers } from "../modes.js";
 import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
-import { sharesCreatureType } from "../statics.js";
+import { extraDiceFor, sharesCreatureType } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
 import type { CardInstance, DamagePrevention, DamageRedirect } from "../types.js";
@@ -480,10 +480,21 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "rollDie": {
-      const r = nextRandom(g.rngState);
-      g.rngState = r.state;
-      state.dieRoll = 1 + Math.floor(r.value * effect.sides);
-      log(g, null, `${caster.name} lance un d${effect.sides} : ${state.dieRoll}.`);
+      // 614.1a (Wyll, Barbarian Class) : un dé de plus par effet, le plus faible ignoré à chaque fois (706.6 : un dé ignoré n'a jamais été lancé).
+      const extra = extraDiceFor(g, caster.id);
+      const rolls: number[] = [];
+      for (let i = 0; i <= extra; i++) {
+        const r = nextRandom(g.rngState);
+        g.rngState = r.state;
+        rolls.push(1 + Math.floor(r.value * effect.sides));
+      }
+      const natural = Math.max(...rolls);
+      // 706.2 : le modificateur s'ajoute au résultat naturel.
+      const bonus = effect.add !== undefined ? amountOf(effect.add) : 0;
+      state.dieRoll = natural + bonus;
+      const kept = extra > 0 ? ` (${rolls.join(", ")} : ${plural(extra, "plus faible ignoré", "plus faibles ignorés")})` : "";
+      log(g, null, `${caster.name} lance un d${effect.sides} : ${natural}${kept}${bonus ? ` + ${bonus} = ${state.dieRoll}` : ""}.`);
+      emit(g, { type: "diceRolled", playerId: caster.id });
       break;
     }
     case "coinFlipDamage": {
