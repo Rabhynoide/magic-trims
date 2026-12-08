@@ -230,12 +230,18 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
       if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue);
     }
     if (!draft.pendingCast) offerRebound(draft);
+    pruneDamagePending(draft);
     checkStateBasedActions(draft);
+    // Un joueur qui vient de perdre retire ses attaquants du combat (800.4a) : la répartition qui les attendait tombe.
+    while (pruneDamagePending(draft)) checkStateBasedActions(draft);
     settleLeftChoices(draft);
     flushTriggers(draft);
     if (envelope.action.type !== "passPriority") updatePriority(state, draft, actor);
     // Des capacités déclenchées à la résolution : le joueur actif reçoit la priorité.
     else if (draft.stack.length > 0 && !draft.priority) draft.priority = { playerId: turnDriverId(draft), passed: [] };
+    // La pile s'est vidée sans résolution (800.4a : les sorts et capacités d'un joueur qui vient de perdre cessent d'exister) : plus
+    // rien à passer, le tour reprend (sinon la priorité suivante « résolvait » une pile vide).
+    else if (draft.stack.length === 0 && draft.priority && !draft.priority.pending) draft.priority = null;
     draft.version += 1;
     return { ok: true, state: draft };
   } catch (err) {
@@ -557,7 +563,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
           if (allowed.length === 0) continue;
           const declared = attackers.find((a) => a.cardId === id);
           const name = cardName(g, c);
-          if (!declared) throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
+          if (!declared) {
+            // 508.1d : si une seule créature peut attaquer, une autre créature obligée d'attaquer remplit déjà l'obligation maximale.
+            if (maxOneCreature(g, true) && attackers.some((a) => { const o = g.cards[a.cardId]!; return goadersOf(g, o).length > 0 || combatDuties(g, o).has(ATTACKS_EACH_COMBAT); })) continue;
+            throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
+          }
           const others = allowed.filter((f) => !goaders.includes(f));
           if (others.length > 0 && goaders.includes(declared.defender)) {
             throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
@@ -916,7 +926,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -990,6 +1000,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const data = g.cardData[card.cardId]!;
     const faceData = data.faces?.[faceIndex];
     if ((face !== undefined || permission?.castFace !== undefined) && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
+    // Aventure (715.3d), sort préparé (722.3c) : la permission ne vaut que pour une face ; depuis l'exil, une Aventure ne se relance pas comme Aventure.
+    if (permission?.castFace !== undefined && face !== undefined && face !== permission.castFace) {
+      throw new ActionError(`Depuis l'exil (${permission.reason}), seule ${data.faces?.[permission.castFace]?.name ?? cardName(g, card)} peut être lancé(e).`);
+    }
     // Secret Arcade : les sorts de permanent du joueur ont les types que ses permanents leur donnent (couche 4, sur la pile).
     const typeLine = spellTypeLineFor(g, actor.id, faceData?.typeLine ?? data.typeLine);
     if (/\bLand\b/.test(typeLine)) throw new ActionError("Un terrain se joue, il ne se lance pas.");
@@ -1188,6 +1202,20 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const kickSacrifice = kickInfo?.sacrifice ? parsePermanentFilter(kickInfo.sacrifice) : null;
     const kickTap = kickInfo?.tap && !kickInfo.replicate ? parsePermanentFilter(kickInfo.tap) : null;
     if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickInfo.replicate && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
+    // Escouade (702.157a) : Thrill-Kill Disciple défausse une carte par paiement, Ruthless Radrat exile quatre cartes de son cimetière par paiement.
+    const squadPaid: CardInstance[] = [];
+    if (kickInfo?.squad && (kickInfo.discard || kickInfo.exileGraveyard)) {
+      const per = kickInfo.discard ?? kickInfo.exileGraveyard!;
+      const zone = kickInfo.discard ? "hand" : "graveyard";
+      const ids = [...new Set(squadCards ?? [])];
+      const what = kickInfo.discard ? "carte(s) de ta main à défausser" : "carte(s) de ton cimetière à exiler";
+      if (ids.length !== per * kicks || (squadCards ?? []).length !== ids.length) throw new ActionError(`Escouade : choisis ${per * kicks} ${what} (${per} par paiement).`);
+      for (const id of ids) {
+        const c = getCard(g, id);
+        if (c.zone !== zone || c.ownerId !== actor.id || c.instanceId === card.instanceId) throw new ActionError(`Escouade : il faut des ${what}.`);
+        squadPaid.push(c);
+      }
+    } else if (squadCards?.length) throw new ActionError("Ce sort n'a pas d'escouade à payer avec des cartes.");
     // Exterminate! (« Replicate—Tap an untapped Dalek you control ») : un permanent dégagé différent engagé par paiement.
     const replicateTapped: CardInstance[] = [];
     if (kickInfo?.replicate && kickInfo.tap) {
@@ -1513,6 +1541,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       log(g, actor.id, `${actor.name} fait gagner ${effects.alternativeOpponentLife} PV à ${lifeFoe.name} (coût alternatif de ${name}).`);
       changeLife(g, lifeFoe.id, effects.alternativeOpponentLife);
     }
+    if (squadPaid.length > 0) {
+      log(g, actor.id, `${actor.name} ${kickInfo?.discard ? "défausse" : "exile de son cimetière"} ${squadPaid.map((c) => cardName(g, c)).join(", ")} (escouade de ${name}).`);
+      for (const c of squadPaid) {
+        if (kickInfo?.discard) discardCard(g, c.instanceId);
+        else moveCardTo(g, c.instanceId, "exile", "top");
+      }
+    }
     if (escaped.length > 0) {
       for (const c of escaped) moveCardTo(g, c.instanceId, "exile", "top");
       log(g, actor.id, `${actor.name} exile ${escaped.map((c) => cardName(g, c)).join(", ")} de son cimetière (échappée).`);
@@ -1619,7 +1654,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       x !== undefined ? `X = ${xValue}` : "",
       alternative ? (effects?.overload ? "surcharge" : effects?.awaken ? "éveil" : "coût alternatif") : "",
       evokeCost ? "évocation" : "",
-      kicks > 0 ? (kickedWith.length ? `kicker ${kickedWith.map((i) => kickOptions![i]!).join(" et ")}` : kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
+      kicks > 0 ? (kickedWith.length ? `kicker ${kickedWith.map((i) => kickOptions![i]!).join(" et ")}` : kickInfo?.squad ? `escouade${kickInfo.mana ? ` ${kickInfo.mana}` : ""} × ${kicks}` : kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
       fromCommand ? "depuis la zone de commandement" : "",
       permission ? `${permission.reason}${permission.free ? ", sans payer son coût" : permission.foretell ? ` pour ${permission.foretell}` : ""}` : "",
       tax > 0 ? `taxe de commandant {${tax}}` : "",
@@ -2147,6 +2182,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (!spec) throw new ActionError("Ce sort n'a pas de modes.");
     // Akroma's Will : « if you control a commander as you cast this spell » (noté en lançant le sort).
     const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander, card.xValue ?? 0);
+    // 700.2b : un mode dont une cible obligatoire n'a aucun choix légal ne peut pas être choisi.
+    if (card.ability && card.modes.atStack) {
+      const possible = legalModes(g, card);
+      if (chosen.some((i) => !possible.includes(i) && !modesAlreadyChosen(g, g.cards[card.ability!.sourceId], spec).includes(i))) throw new ActionError("Ce mode n'a aucune cible légale : il ne peut pas être choisi.");
+    }
     if (spec.exclusive && card.ability) {
       const source = g.cards[card.ability.sourceId];
       if (source && chosen.some((i) => modesAlreadyChosen(g, source, spec).includes(i))) throw new ActionError("Ce mode a déjà été choisi.");
@@ -3948,6 +3988,13 @@ function flushTriggers(g: GameState): boolean {
     if (modalAtStack(g, instance, trigger.effects)) {
       instance.modes = { atStack: true };
       instance.targets = [];
+      // 603.3c / 700.2b : un mode sans cible légale ne peut pas être choisi ; sans assez de modes possibles, la capacité est retirée.
+      const spec = trigger.effects.modes!;
+      if (!spec.countX && legalModes(g, instance).length < modesMin(spec)) {
+        delete g.cards[instance.instanceId];
+        log(g, null, `La capacité de ${sourceName} n'a aucun mode possible (pas de cible légale) : elle est retirée.`);
+        continue;
+      }
       pushTrigger(instance);
       added++;
       log(g, null, `Capacité de ${sourceName} : « ${trigger.text} » (${g.players[p.controllerId]!.name} choisit les modes).`);
@@ -4006,8 +4053,36 @@ function legalTargets(g: GameState, spec: Parameters<typeof isLegalTarget>[1], c
   return candidates.filter((t) => isLegalTarget(g, spec, t, casterId, sourceId));
 }
 
+/**
+ * 700.2b / 603.3c : les modes d'une capacité déclenchée sur la pile qui peuvent être choisis : ceux dont chaque cible
+ * obligatoire a au moins un choix légal (« Goad target creature that player controls » sans créature : impossible), hors
+ * ceux déjà pris (« choose one that hasn't been chosen »). Sert au moteur (refus d'un mode illégal, retrait de la capacité
+ * quand aucun mode n'est possible) et aux bots.
+ */
+export function legalModes(g: GameState, card: CardInstance): number[] {
+  const ability = card.ability;
+  if (!ability) return [];
+  const base = stackAbilityEffects(g.cardData[card.cardId], ability);
+  const spec = base?.modes;
+  if (!base || !spec) return [];
+  const taken = spec.exclusive ? modesAlreadyChosen(g, g.cards[ability.sourceId], spec) : [];
+  const opponents = opponentsOf(g, card.controllerId).length;
+  return spec.list.flatMap((mode, i) => {
+    if (taken.includes(i)) return [];
+    const specs = expandTargetSpecs(mode.targets ?? [], opponents, anyNumberSlots(g));
+    const required = requiredTargets(specs);
+    const ok = specs.slice(0, required).every((t) => legalTargets(g, t, card.controllerId, card.instanceId).length > 0);
+    return ok ? [i] : [];
+  });
+}
+
+/** Le nombre minimal de modes à choisir pour cette capacité (« Choose two — » : 2). */
+function modesMin(spec: NonNullable<SpellEffects["modes"]>): number {
+  return Math.max(1, spec.min);
+}
+
 /** Effets de la capacité déclenchée sur la pile, relus depuis le texte de sa source. */
-function abilityEffects(g: GameState, card: CardInstance): SpellEffects | undefined {
+export function abilityEffects(g: GameState, card: CardInstance): SpellEffects | undefined {
   const ability = card.ability;
   if (!ability) return undefined;
   const effects = stackAbilityEffects(g.cardData[card.cardId], ability);
@@ -6975,7 +7050,13 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
     }
-    card.cardChoice = { index, options, min, max: effect.type === "search" ? Math.min(effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1), options.length) : 1, label, ...(effect.type === "search" && effect.sameLandType ? { sameLandType: true } : {}), ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
+    const maxPick = effect.type === "search" ? Math.min(effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1), options.length) : 1;
+    // « Jusqu'à 0 » (Oreskos Explorer, X = 0) : rien à choisir, la recherche se fait quand même (le mélange suit).
+    if (maxPick === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
+    }
+    card.cardChoice = { index, options, min, max: maxPick, label, ...(effect.type === "search" && effect.sameLandType ? { sameLandType: true } : {}), ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
     // Le choix se fait pendant la résolution (608.2) : la résolution est annoncée d'abord, une seule fois.
     if (!card.resolveAnnounced) {
       log(g, null, card.ability ? `La capacité de ${card.ability.sourceName} se résout.` : `${cardName(g, card)} se résout.`);
@@ -7201,8 +7282,29 @@ function registerParadigm(g: GameState, card: CardInstance): void {
   log(g, null, `${owner.name} met ${name} en paradigme : il pourra en lancer une copie gratuitement au début de chacune de ses premières phases principales.`);
 }
 
-/** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond. */
+/**
+ * 715.3d : un sort lancé comme une Aventure qui se résout est exilé par son contrôleur au lieu d'aller au cimetière ;
+ * tant que la carte reste exilée, ce joueur peut la lancer, mais pas comme une Aventure (seulement sa face normale).
+ * Une copie (715.3c) n'est pas une carte : elle cesse d'exister comme toute copie, sans permission.
+ * Un sort contrecarré ou qui quitte la pile sans se résoudre (608.2b) ne passe pas par ici : il va au cimetière.
+ */
+function exileResolvedAdventure(g: GameState, card: CardInstance, before?: string): boolean {
+  if (card.ability || card.spellCopy || card.isToken) return false;
+  if (!/\bAdventure\b/.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? "")) return false;
+  if (before) log(g, null, before);
+  const controller = card.controllerId;
+  const name = cardName(g, card);
+  const exiled = moveCardTo(g, card.instanceId, "exile", "top");
+  // Un remplacement (commandant renvoyé dans la zone de commandement, 903.9a) peut l'avoir mise ailleurs : pas de permission alors.
+  if (exiled.zone !== "exile") return true;
+  exiled.castPermission = { free: false, turn: g.turn.number, lasting: true, castFace: 0, reason: "aventure", caster: controller };
+  log(g, null, `${name} est exilé(e) (aventure) : ${g.players[controller]!.name} pourra lancer ${cardName(g, exiled)} depuis l'exil.`);
+  return true;
+}
+
+/** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond ou l'aventure. */
 function finishSpell(g: GameState, card: CardInstance): void {
+  if (exileResolvedAdventure(g, card)) return;
   const data = g.cardData[card.cardId];
   if (card.castFromHand && g.settings.enforceRules && (card.gainsRebound || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""))) {
     const owner = card.ownerId;
@@ -7511,6 +7613,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
   if (/\b(Instant|Sorcery)\b/.test(typeLine)) {
     const effects = card.targets ? spellEffectsOf(g, card) : null;
     if (!effects || (effects.effects.length === 0 && !effects.modes)) {
+      if (exileResolvedAdventure(g, card, `${name} se résout (appliquez son effet à la main).`)) return;
       moveCardTo(g, id, "graveyard", "top");
       log(g, null, `${name} se résout et va au cimetière (appliquez son effet à la main).`);
       return;
@@ -8803,7 +8906,11 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
   const oracleText = textOverride ?? (lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data.oracleText));
   const typeLine = cardTypeLine(g, card);
   let options: ManaOption[] = manaOptionsDetailed(typeLine, oracleText, commanderColors(g, card.controllerId)).map((o) => ({
-    mana: o.mana,
+    // 605.3b / 608.2e : « If you control a creature with power N or greater, add … instead » se juge à l'activation (Raucous Audience).
+    mana: o.insteadIfPower && g.players[card.controllerId]!.zones.battlefield.some((id) => {
+      const c = g.cards[id]!;
+      return /\bCreature\b/.test(cardTypeLine(g, c)) && creatureStats(g, c).power >= o.insteadIfPower!.minPower;
+    }) ? o.insteadIfPower.mana : o.mana,
     ...(o.damage ? { damage: o.damage } : {}),
     ...(o.life ? { life: o.life } : {}),
     ...(o.noUntapNext ? { noUntapNext: true } : {}),
@@ -9106,6 +9213,7 @@ function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, 
       logWaitingBlockers(g);
       return;
     }
+    if (g.turn.step === "combatDamage") pruneDamagePending(g);
     if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
       if (first) throw new ActionError("En attente de la répartition des blessures de combat.");
       log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
@@ -9202,6 +9310,7 @@ function advanceTo(g: GameState, target: TurnStep): TurnStep {
       }
       break;
     }
+    if (g.turn.step === "combatDamage") pruneDamagePending(g);
     if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
       if (start === "combatDamage") throw new ActionError("En attente de la répartition des blessures de combat.");
       break;
@@ -9386,6 +9495,28 @@ function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "
   if (creatureStats(g, g.cards[attackerId]!).power <= 0) return false;
   const live = blockersOfAttacker(g, attackerId).length;
   return live > 1 || (live > 0 && hasKeyword(g, g.cards[attackerId]!, "Trample"));
+}
+
+/**
+ * 506.4 / 800.4a : un attaquant qui attend la répartition de ses blessures mais a quitté le combat entre-temps (il a quitté le
+ * champ de bataille, ou le joueur qu'il attaquait a quitté la partie) n'a plus rien à répartir. Si plus personne n'attend,
+ * les blessures reprennent.
+ */
+function pruneDamagePending(g: GameState): boolean {
+  const combat = g.combat;
+  if (!combat?.damagePending || !combat.damagePasses?.length) return false;
+  const pass = combat.damagePasses[0]!;
+  const total = combat.damagePassTotal ?? 1;
+  const still = combat.damagePending.filter((a) => a in combat.attackers && onBattlefield(g, a) && needsDamageAssignment(g, a, pass, total));
+  if (still.length === combat.damagePending.length) return false;
+  for (const a of combat.damagePending) if (!still.includes(a)) delete combat.damageSplit?.[a];
+  if (still.length > 0) {
+    combat.damagePending = still;
+    return true;
+  }
+  delete combat.damagePending;
+  continueCombatDamage(g);
+  return true;
 }
 
 /**
@@ -9641,6 +9772,8 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
   if (g.settings.enforceRules) {
     const ids = new Set(leaving.map((p) => p.id));
     for (const card of Object.values(g.cards)) {
+      // Un objet peut cesser d'exister en route (un jeton, une copie ou une capacité liée à une carte déjà partie) : on ne le revoit pas.
+      if (g.cards[card.instanceId] !== card) continue;
       if (card.zone === "exile" || card.zone === "planarDeck" || card.zone === "plane") continue;
       if (ids.has(card.ownerId)) {
         // Ses capacités et copies sur la pile cessent d'exister plus bas (dites dans le journal).
@@ -9660,6 +9793,7 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     const gone: string[] = [];
     const exiled: string[] = [];
     for (const card of Object.values(g.cards)) {
+      if (g.cards[card.instanceId] !== card) continue;
       if ((card.zone !== "stack" && card.zone !== "battlefield") || !ids.has(card.controllerId)) continue;
       (card.ability || card.spellCopy ? gone : exiled).push(cardName(g, card));
       moveCardTo(g, card.instanceId, "exile", "top");

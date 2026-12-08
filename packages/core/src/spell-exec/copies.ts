@@ -30,7 +30,7 @@ function copyAbilityOnStack(g: GameState, original: CardInstance, controllerId: 
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card, player, noteObject, allMatching } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, self, card, player, noteObject, allMatching, amountOf } = c;
   switch (effect.type) {
     case "copyEventCard": {
       // Ashling : un jeton copie de l'Élémental sacrifié, avec la célérité, sacrifié à la fin du tour sauf paiement.
@@ -114,7 +114,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const src = ability ? g.cards[ability.sourceId] : self;
       if (!src || src.faceDown) break;
       const copyId = effect.except ? copyDataWith(g, src.cardId, src.faceIndex, effect.except) : src.cardId;
-      for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+      for (let k = 0, made = tokenCount(g, caster.id, effect.count === undefined ? 1 : amountOf(effect.count)); k < made; k++) {
         const instance = newInstance(g, copyId, caster.id, "battlefield");
         instance.faceIndex = copyId === src.cardId ? src.faceIndex : 0;
         instance.isToken = true;

@@ -4,6 +4,8 @@ But : faire jouer **chaque deck des dizaines de fois** contre des adversaires va
 
 Elle tourne mieux sur le PC du user : une partie par cœur en parallèle (≈ 75 parties par minute sur une machine de 4 cœurs en bots simples ; plus de cœurs, plus vite), et elle peut tourner toute une nuit.
 
+> **Règle pour les Claude (décision du user, 2026-12-08)** : Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 : elle est ≈ 4x plus rapide sur son PC). Il ne fait que des tests ciblés (rejouer les graines des issues avec `--refaire`, quelques parties sur les decks touchés) et écrit dans sa PR et son message final la commande de campagne que le user relancera sur son PC après la fusion. Exemple de ligne à écrire : « À relancer sur le PC après fusion : `npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 40` ».
+
 ## Ce qui est détecté
 
 | Famille | Ce que ça veut dire | Gravité |
@@ -32,25 +34,29 @@ Pas d'espaces dans les chemins, et les listes séparées par des virgules entre 
    ```powershell
    npx tsx scripts/bots/campagne.mts --sortie E:/campagne-essai --parties 1 --decks "Federation,Klingon,Borg,Landing"
    ```
-3. **La campagne** : 179 préconstruits × 12 parties ≈ 2 150 parties (≈ 30 min sur 4 cœurs ; compter 1 h à 2 h selon le PC) :
+3. **La campagne** : chaque deck à 100 % auto × 40 parties. Au 2026-12-08 il n'y en a que **11 sur 179 préconstruits** (lancer `--lister` d'abord pour la liste à jour et les motifs d'écart) : ≈ 440 parties, soit une dizaine de minutes sur 4 cœurs (≈ 70 parties par minute) :
    ```powershell
-   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 12
+   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 40
    ```
-   Pour la nuit : `--parties 40`. Pour s'arrêter proprement après un temps donné : `--duree-max 120` (minutes).
+   Pour la nuit : `--parties 300`. Pour s'arrêter proprement après un temps donné : `--duree-max 120` (minutes).
    - **Interrompre** : `Ctrl+C` (les parties en cours se terminent, le rapport est écrit).
    - **Reprendre** : relancer **exactement la même commande** (même dossier `--sortie`) : les parties déjà jouées sont sautées. On peut aussi ajouter des parties en relançant avec un `--parties` plus grand.
+   - **Seuls les decks à 100 % auto sont testés** (règle du projet : on ne joue que des decks que le moteur gère entièrement). Les autres, préconstruits ou listes `.txt`, sont écartés ; `--lister` donne pour chacun le pourcentage et les cartes en cause. Le nombre de decks de la campagne est donc inférieur à 179 et grandira avec le moteur.
+   - **Choisir les decks** : `--decks "Borg,Rohan,Sheoldred"` ne garde que les préconstruits dont le nom **ou le commandant** contient l'un de ces mots (sans tenir compte des accents ni de la casse) ; `--exclure "Klingon"` retire ceux qui correspondent ; `--lister` affiche les decks retenus sans rien jouer (à lancer d'abord pour vérifier la sélection). Il faut au moins `--joueurs` decks (4 par défaut). Exemple : `npx tsx scripts/bots/campagne.mts --sortie E:/campagne-elfes --parties 20 --decks "Elven,Rohan,Elf,Wakanda" --lister`, puis la même commande sans `--lister`. Un dossier `--sortie` correspond à une sélection : changer de decks demande un autre dossier.
+   - **Sources de decks** : sans option, la campagne prend **tous les decks à 100 % auto** des trois sources : préconstruits, **decks importés dans l'appli** et **decks partagés du groupe** (onglet Communauté). `--sources precons,importes,communaute` restreint la liste (ex. `--sources "importes,communaute"`) ; `--lister` indique la source de chaque deck (`[préconstruit]`, `[importé]`, `[communauté]`). Les decks de la communauté s'affichent sous la forme « Nom (joueur) » ; un deck dont la liste de cartes est identique à un autre déjà retenu (importé puis partagé, copie d'un préconstruit) n'est joué qu'une fois ; un deck de moins de 100 cartes est écarté.
+   - **Comment le script lit tes decks importés et le groupe** : l'appli (version qui contient cette fonction : `git pull`, puis la mise à jour de l'appli) écrit à chaque modification, dans son dossier de données, un fichier `miroir-campagne.json` (`%APPDATA%\Magic Trims\` pour l'appli installée) avec tes decks importés et ta connexion au groupe (adresse du serveur et jeton de ton appareil : **ne partage pas ce fichier**). Lance l'appli une fois pour qu'il existe. Le script le cherche tout seul ; `--miroir CHEMIN` en désigne un autre. Aucun secret ne passe en argument de commande. À la place du fichier, on peut définir les variables d'environnement `MAGIC_TRIMS_CENTRAL_URL` et `MAGIC_TRIMS_CENTRAL_TOKEN`. Si le fichier est absent ou le serveur central injoignable, le script le signale et continue avec les autres sources.
    - Decks en plus : `--listes E:/mes-listes` ajoute chaque fichier `.txt` (liste Moxfield / Archidekt) du dossier ; `--decks "Sheoldred,Zedruu"` ne joue que les decks dont le nom ou le commandant contient ces mots.
-   - Les decks de test du dépôt (`packages/core/test/*-oracle.json`) ne sont pas jouables tels quels (pas de terrains de base ni de quantités) : les passer en listes `.txt` via l'appli, ou s'en passer.
+   - Les listes `.txt` sont filtrées comme les préconstruits (100 % auto seulement). Les decks de test du dépôt (`packages/core/test/*-oracle.json`) ne sont pas jouables tels quels (pas de terrains de base ni de quantités) : les passer en listes `.txt` via l'appli, ou s'en passer.
 4. **Lire le rapport** : `E:\campagne\rapport.md` (résumé par famille, cartes jamais jouées, tableau des decks). Pour trier : ouvrir `problemes.csv` (Excel, séparateur `;`, colonne « gravité »), `decks.csv`, `cartes.csv`.
 5. **Renvoyer les résultats** : zipper le dossier `E:\campagne` entier (rapport.md, les trois CSV, `campagne.jsonl`, `replays\`) et le donner à Claude. Les replays pèsent quelques centaines de Ko chacun ; si le dossier dépasse 50 Mo, zipper sans `replays\` (les cas se rejouent avec `--refaire`).
 6. **Revoir un cas** (mêmes graine et decks : la partie se rejoue à l'identique, avec la même version du moteur) :
    ```powershell
-   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 12 --refaire "Federation Fleet#3" --lignes 40
+   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 40 --refaire "Blame Game#3" --lignes 40
    ```
    Affiche la cause (pile d'appels pour un plantage) et la fin du journal. Les parties fautives ont aussi un replay dans `replays\`, rejouable avec `npx tsx scripts/bots/parties.mts --rejouer E:/campagne/replays/<fichier>.jsonl.gz`.
 7. **Régénérer le rapport sans rejouer** (après avoir fusionné plusieurs dossiers ou changé le rapport) : `npx tsx scripts/bots/campagne.mts --sortie E:/campagne --rapport-seul`.
 
-Réglages utiles : `--joueurs 2` (duels), `--ia evalue` ou `--ia recherche --temps-ia 300` (bots plus forts : parties plus lentes, à réserver à un second passage), `--max-tours`, `--max-actions`, `--delai` (secondes de silence avant « gel »), `--fils` (nombre de parties en parallèle, un par cœur par défaut), `--graine`.
+Réglages utiles : `--ia test` (**défaut** : le bot simple qui lance aussi, au hasard, des éphémères, rituels et capacités activées avec des cibles légales ; `packages/core/src/ia/bot-test.ts` ; parties ≈ 1,7× plus lentes, nécessaire pour exercer Swords to Plowshares, Harmonize, Blasphemous Act… que `--ia simple` ne lance jamais ; `--ia simple` = campagne rapide, sans ces cartes), `--joueurs 2` (duels), `--ia evalue` ou `--ia recherche --temps-ia 300` (bots plus forts : parties plus lentes, à réserver à un second passage), `--max-tours`, `--max-actions`, `--delai` (secondes de silence avant « gel »), `--fils` (nombre de parties en parallèle, un par cœur par défaut), `--graine`.
 
 Chaque deck est joué `--parties` fois, à une place différente (la place tourne), contre `joueurs - 1` decks tirés au hasard (graine fixée : le plan est reproductible). Chaque partie enregistre une ligne dans `campagne.jsonl` ; un dossier = une campagne (changer les decks, les joueurs ou les bots demande un autre dossier).
 
@@ -60,7 +66,7 @@ Méthode (à suivre par Claude à la réception du zip) :
 
 1. Lire `problemes.csv` par gravité croissante. **Une issue par famille de bug**, pas par partie : une même signature touche souvent plusieurs decks (colonnes « parties touchées » et « decks distincts » : plus c'est large, plus la cause est générale).
 2. Pour chaque signature grave (gravité 1 à 3), rejouer le cas d'exemple (`--refaire`), repérer la carte ou la règle en cause dans la fin du journal, puis regrouper les signatures qui ont la même cause. Les actions refusées (4) se classent d'abord : **défaut du bot** (il tente un coup illégal : issue `area: engine`, libellé « bot : … ») ou **défaut du moteur** (il refuse un coup légal ou n'en propose pas).
-3. Chaque issue : titre en français « <famille> : <cause en une phrase> », labels `bug` + `area: engine`, corps = signature exacte, nombre de parties et de decks touchés, clé d'un cas (`deck#n`) avec la graine, ligne du journal utile, version du moteur (`campagne.json`). Le replay reste hors dépôt (trop gros) : la clé suffit à le refaire.
+3. Chaque issue : titre en français « <famille> : <cause en une phrase> », labels `bug` + `area: engine`, corps = signature exacte, nombre de parties et de decks touchés, clé d'un cas (`deck#n`) avec la graine, ligne du journal utile, version du moteur (en tête de `rapport.md`, aussi dans `campagne.json`) : un bug n'existe que pour une version du moteur, et un correctif la fait monter. Le replay reste hors dépôt (trop gros) : la clé suffit à le refaire.
 4. Les « effets laissés à la main » ne donnent pas d'issues : ce sont les familles `effet` déjà suivies (les croiser avec `docs/connaissances/etat-chantiers.md`) ; seuls les plus fréquents en jeu réel (colonne « parties touchées ») servent à ordonner la file.
 5. Les « cartes jamais jouées » : vérifier d'abord si la carte est gérée (`cardSupport`) et si le bot sait la lancer (`legalActions`) avant d'ouvrir une issue.
 6. Ordre des corrections : plantages et gels, puis états impossibles et blocages, puis parties sans fin. **Corrections en fils séparés** (Opus pour les règles délicates : remplacements, copies, couches ; Sonnet pour les défauts du bot et les cas simples), puis nouvelle campagne sur le même dossier de graine pour vérifier qu'il ne reste rien.

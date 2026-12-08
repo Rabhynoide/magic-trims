@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
-import { badges, cadeau, dissimule, citadelle, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, cadeau, dissimule, citadelle, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -102,4 +102,13 @@ test("bouton « 1 PV → {C} » de Channel (Yavimaya Bloomsage)", async () => {
   await bouton.click();
   await expect(appli.page.getByLabel("Mana incolore : 1")).toBeVisible();
   await appli.page.screenshot({ path: "e2e-captures/bouton-pv-mana.png" });
+});
+
+test("menu « Lancer Beanstalk Giant (aventure) » depuis l'exil, sans relancer l'Aventure (715.3d)", async () => {
+  appli = await lancer(aventureExilee());
+  await appli.page.getByTitle("Exil : clic pour voir").filter({ hasText: "Exil 1" }).click();
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.some((e) => /Lancer Beanstalk Giant .*\(aventure\)/.test(e))).toBe(true);
+  expect(entrees.some((e) => /Fertile Footsteps/.test(e))).toBe(false);
+  await appli.page.screenshot({ path: "e2e-captures/menu-aventure.png" });
 });

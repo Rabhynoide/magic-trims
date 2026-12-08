@@ -24,6 +24,7 @@ import {
   type SyncLocalDeck,
   type SyncLocalDeletion,
   syncAccountDecks,
+  ENGINE_VERSION,
 } from "@magic-trims/core";
 import { loadSnapshot, packGameLog, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
 import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo } from "../shared/api.js";
@@ -90,7 +91,7 @@ ipcMain.handle("host:start", async (e, options: { resume: boolean; central?: Cen
     savePath,
     botThinker: (botPool ??= createBotPool()).think,
     onBotGame: (report: GameReport) => void saveBotGameLog(report).catch((err: unknown) => console.warn("Journal de partie contre des bots :", err)),
-    app: { version: app.getVersion(), ...(__APP_COMMIT__ ? { commit: __APP_COMMIT__ } : {}) },
+    app: { version: app.getVersion(), ...(__APP_COMMIT__ ? { commit: __APP_COMMIT__ } : {}), engine: ENGINE_VERSION },
     // Historique du groupe : seulement si l'hôte est connecté au serveur central.
     ...(conn
       ? {
@@ -110,6 +111,12 @@ ipcMain.handle("host:start", async (e, options: { resume: boolean; central?: Cen
 ipcMain.handle("logs:openBotFolder", async () => {
   await mkdir(botLogsDir, { recursive: true });
   await shell.openPath(botLogsDir);
+});
+
+/** Copie lisible hors de l'appli (decks importés + connexion au groupe) pour `scripts/bots/campagne.mts` : le stockage de l'interface (localStorage) n'est pas lisible par un script. */
+ipcMain.handle("campagne:miroir", async (_e, contenu: string) => {
+  if (typeof contenu !== "string" || contenu.length > 200_000_000) return;
+  await writeFile(join(userData, "miroir-campagne.json"), contenu);
 });
 
 ipcMain.handle("host:stop", async () => {
@@ -288,6 +295,7 @@ ipcMain.handle(
   (): AppInfo => ({
     version: app.getVersion(),
     ...(__APP_COMMIT__ ? { commit: __APP_COMMIT__ } : {}),
+    engine: ENGINE_VERSION,
     packaged: app.isPackaged,
   }),
 );

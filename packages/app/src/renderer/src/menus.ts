@@ -267,7 +267,8 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
     if (instance && (instance.castPermission?.caster ?? instance.ownerId) === me && exilePermissionHolds(state, instance)) {
       const permission = instance.castPermission!;
       const how = permission.free ? "gratuit" : permission.energyForMv ? "en payant sa valeur de mana en {E}" : permission.foretell ? `pour ${permission.foretell}` : "";
-      const play = playItems(view, card).map((item) =>
+      // Aventure (715.3d), sort préparé : la permission ne vaut que pour une face (depuis l'exil, la créature seulement).
+      const play = playItems(view, card, undefined, permission.castFace).map((item) =>
         item.separator ? item : { ...item, label: permission.foretell ? `Lancer ${cardName(view, card)} présagé ${permission.foretell}` : `${item.label} (${permission.reason}${how ? `, ${how}` : ""})` },
       );
       // Les variantes (kicker, victime, conspiration donnée par Rassilon…) restent proposées, sauf pour un sort présagé (un seul coût).
@@ -337,6 +338,19 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
 }
 
 /** Menu de la bibliothèque d'un joueur (le sien seulement). */
+/**
+ * Menu de la pile « Bibliothèque » : quand la carte du dessus est visible de son propriétaire (Realmwalker, Bolas's Citadel,
+ * Verge Rangers…) et jouable depuis le dessus, on propose de la jouer ou de la lancer, puis les actions de la bibliothèque.
+ */
+export function libraryTopItems(view: GameView, ownerId: PlayerId): MenuItem[] {
+  const library = libraryMenu(view, ownerId);
+  if (ownerId !== view.viewerId) return library;
+  const top = view.players[ownerId]?.zones.library[0];
+  if (!top || top.hidden) return library;
+  const play = cardMenu(view, top).filter((item) => item.label.includes("dessus de la bibliothèque"));
+  return play.length > 0 ? [...play, { separator: true, label: "" }, ...library] : library;
+}
+
 export function libraryMenu(view: GameView, ownerId: PlayerId): MenuItem[] {
   if (ownerId !== view.viewerId) return [];
   const manual = !view.settings.autoOnly;
@@ -736,14 +750,15 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
  * Jouer la carte avec les règles : « Jouer » pour un terrain, « Lancer » pour
  * un sort (une entrée par face jouable d'une carte scindée ou modale).
  */
-export function playItems(view: GameView, card: CardView, topPayLife?: boolean): MenuItem[] {
+export function playItems(view: GameView, card: CardView, topPayLife?: boolean, onlyFace?: number): MenuItem[] {
   const id = card.instanceId;
   const data = cardData(view, card);
   if (!id || !data) return [];
   const faces = data.faces && data.faces.length > 1 ? data.faces : null;
+  // Nom affiché dans la langue du client si la traduction est connue (anglais en repli).
   const entries: { face: number | undefined; name: string; typeLine: string; manaCost: string; fuse?: true }[] = (faces ?? [{ name: data.name, typeLine: data.typeLine, manaCost: data.manaCost }]).map((f, i) => ({
     face: faces ? i : undefined,
-    name: f.name,
+    name: (faces ? data.localized?.faces?.[i]?.name : data.localized?.name) ?? f.name,
     typeLine: f.typeLine ?? data.typeLine,
     manaCost: f.manaCost || (faces ? "" : data.manaCost),
   }));
@@ -755,6 +770,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
   // Les dos des cartes à transformer ne se lancent pas : seulement les faces avec un coût, ou des terrains.
   return entries
     .filter((f, i) => i === 0 || f.manaCost || /\bLand\b/.test(f.typeLine))
+    .filter((f) => onlyFace === undefined || (f.face ?? 0) === onlyFace)
     .flatMap((f): MenuItem[] => {
       const face = f.fuse ? { fuse: true as const } : f.face !== undefined ? { face: f.face } : {};
       // « As ~ enters, choose a creature type » : demandé en jouant la carte.
@@ -876,7 +892,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
           }
           let kickCount: number | undefined;
           if (kicked === "multi") {
-            const value = await ui.ask("Combien de fois payer le multikicker ?", "1", "number");
+            const value = await ui.ask(kickInfo?.squad ? "Combien de fois payer l'escouade ?" : "Combien de fois payer le multikicker ?", "1", "number");
             if (value === null) return;
             kickCount = Math.max(1, Math.floor(Number(value) || 1));
           }
@@ -899,6 +915,15 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
               if (!chosen) return;
               if (!replicateTap.includes(chosen[0]!.id)) replicateTap.push(chosen[0]!.id);
             }
+          }
+          // Escouade à coût en cartes (702.157a) : les cartes de la main à défausser ou du cimetière à exiler, pour chaque paiement.
+          const squadCards: string[] = [];
+          const squadPer = kickInfo?.squad ? (kickInfo.discard ?? kickInfo.exileGraveyard ?? 0) : 0;
+          while (squadCards.length < squadPer * (kickCount ?? 1)) {
+            const total = squadPer * (kickCount ?? 1);
+            const chosen = await ui.chooseTargets(cardName(view, card), id, [kickInfo?.discard ? { label: `carte de ta main à défausser (escouade, ${squadCards.length + 1}/${total})`, hand: true, choice: true } : { label: `carte de ton cimetière à exiler (escouade, ${squadCards.length + 1}/${total})`, graveyard: { types: [], whose: "you" }, choice: true }]);
+            if (!chosen) return;
+            if (chosen[0]!.id !== id && !squadCards.includes(chosen[0]!.id)) squadCards.push(chosen[0]!.id);
           }
           // Conspiration (702.78a) : deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
           const conspire: string[] = [];
@@ -1087,6 +1112,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
             ...(evoke ? { evoke } : {}),
             ...(kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? { kicked: true } : {}),
             ...(replicateTap.length > 0 ? { replicateTap } : {}),
+            ...(squadCards.length > 0 ? { squadCards } : {}),
             ...(conspire.length > 0 ? { conspire } : {}),
             ...(Array.isArray(kicked) ? { kickers: kicked } : {}),
             ...(casualty ? { casualty } : {}),
@@ -1144,6 +1170,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
         items.push({ label: `Lancer ${f.name} avec conspiration (engager deux créatures de sa couleur pour le copier)`, onClick: cast(false, undefined, undefined, "conspire") });
       }
       if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana ?? `(engager un ${kicker.tap ?? "permanent"} par paiement)`} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.squad) items.push({ label: `Lancer ${f.name} avec escouade ${[kicker.mana, kicker.discard ? `défausser ${kicker.discard} carte(s)` : "", kicker.exileGraveyard ? `exiler ${kicker.exileGraveyard} cartes de ton cimetière` : ""].filter(Boolean).join(", ")} (un jeton copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       // Plusieurs kickers (702.33b) : l'un, l'autre ou les deux.

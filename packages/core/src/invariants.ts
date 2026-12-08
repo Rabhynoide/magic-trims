@@ -48,7 +48,8 @@ export function checkInvariants(g: GameState, baseline?: DeckBaseline): string[]
       if (!Number.isFinite(v) || !Number.isInteger(v) || v < 0) out.push(`Marqueur invalide : ${label(g, c.instanceId)} a ${v} marqueur ${k}`);
     }
     if (c.attachedTo && !g.cards[c.attachedTo]) out.push(`Attachement orphelin : ${label(g, c.instanceId)} attachée à (${c.attachedTo}), absente de l'état`);
-    if (c.attachedTo && c.zone !== "battlefield") out.push(`Attachement hors du champ de bataille : ${label(g, c.instanceId)} en ${c.zone} reste attachée`);
+    // Un permanent mis hors phase reste attaché (702.26 : les attachements changent de phase avec leur hôte).
+    if (c.attachedTo && c.zone !== "battlefield" && c.zone !== "phasedOut") out.push(`Attachement hors du champ de bataille : ${label(g, c.instanceId)} en ${c.zone} reste attachée`);
     if (c.zone === "library" && c.tapped) out.push(`Carte engagée en bibliothèque : ${label(g, c.instanceId)}`);
   }
   for (const p of Object.values(g.players)) {
@@ -75,11 +76,11 @@ export function checkInvariants(g: GameState, baseline?: DeckBaseline): string[]
 /** Nombre de cartes du deck de chaque joueur au début de la partie (les identifiants d'instance changent à chaque mélange, pas les données). */
 export interface DeckBaseline { dataIds: string[]; counts: Record<string, number> }
 
-// Hors jetons, capacités sur la pile et objets sans carte de deck (Radiation, vitesse, initiative, donjons).
+// Une copie (Clone, Spark Double, Aurora Shifter) compte pour sa vraie carte (`copyBaseId`). Hors jetons, capacités sur la pile et objets sans carte de deck (Radiation, vitesse, initiative, donjons).
 function countDeckCards(g: GameState, dataIds: string[]): Record<string, number> {
   const known = new Set(dataIds);
   const counts: Record<string, number> = {};
-  for (const c of Object.values(g.cards)) if (!c.isToken && !c.ability && known.has(c.cardId)) counts[c.ownerId] = (counts[c.ownerId] ?? 0) + 1;
+  for (const c of Object.values(g.cards)) if (!c.isToken && !c.ability && known.has(c.copyBaseId ?? c.cardId)) counts[c.ownerId] = (counts[c.ownerId] ?? 0) + 1;
   return counts;
 }
 

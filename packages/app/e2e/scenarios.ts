@@ -43,6 +43,17 @@ export const CARTES = {
   clockworkDroid: oracle("Clockwork Droid", "Artifact Creature — Robot", "{2}", "You may exert this creature as it attacks. When you do, it can't be blocked this turn and you scry 1. (An exerted creature won't untap during your next untap step. To scry 1, look at the top card of your library. You may put that card on the bottom.)", { power: "3", toughness: "1", manaValue: 2 }),
   rassilon: oracle("Rassilon, the War President", "Legendary Creature — Time Lord Noble", "{3}{U}{B}", "At the beginning of your upkeep, you lose 2 life and exile the top card of your library. You may play that card for as long as it remains exiled.\nEach noncreature spell you cast from exile has conspire. (As you cast that spell, you may tap two untapped creatures you control that share a color with it. When you do, copy it and you may choose new targets for the copy.)", { power: "3", toughness: "4", manaValue: 5, colors: ["U", "B"] }),
   exterminate: oracle("Exterminate!", "Sorcery", "{2}{B}", "Replicate—Tap an untapped Dalek you control. (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)\nDestroy target creature. Its controller loses 3 life.", { manaValue: 3, colors: ["B"] }),
+  beanstalk: fakeCard("Beanstalk Giant // Fertile Footsteps", {
+    typeLine: "Creature — Giant // Sorcery — Adventure",
+    manaCost: "{6}{G}",
+    manaValue: 7,
+    colors: ["G"],
+    oracleText: "Beanstalk Giant's power and toughness are each equal to the number of lands you control.\n//\nSearch your library for a basic land card, put it onto the battlefield, then shuffle. (Then exile this card. You may cast the creature later from exile.)",
+    faces: [
+      { name: "Beanstalk Giant", typeLine: "Creature — Giant", manaCost: "{6}{G}", oracleText: "Beanstalk Giant's power and toughness are each equal to the number of lands you control." },
+      { name: "Fertile Footsteps", typeLine: "Sorcery — Adventure", manaCost: "{2}{G}", oracleText: "Search your library for a basic land card, put it onto the battlefield, then shuffle. (Then exile this card. You may cast the creature later from exile.)" },
+    ],
+  }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
 } as const;
 
@@ -170,6 +181,21 @@ export function conspiration(): Scenario {
   g.cards[sort]!.castPermission = { free: false, turn: g.turn.number, lasting: true, reason: "Rassilon, the War President", caster: "p1", lands: true };
   g = mana(g, "p1", "BB");
   return { game: g, ids: { sort } };
+}
+
+/** Fertile Footsteps vient de se résoudre (715.3d) : Beanstalk Giant exilé, menu « Lancer Beanstalk Giant (aventure) » seulement. */
+export function aventureExilee(): Scenario {
+  let g = base(2);
+  const carte = enMain(g, "p1", CARTES.beanstalk);
+  g = mana(g, "p1", "CCG");
+  g = act(g, "p1", { type: "castSpell", cardId: carte, face: 1 });
+  for (let i = 0; i < 20 && g.cards[carte]!.zone === "stack"; i++) {
+    const choix = Object.values(g.cards).find((c) => c.cardChoice);
+    if (choix) g = act(g, "p1", { type: "chooseCards", cardId: choix.instanceId, cardIds: [] });
+    else g = act(g, g.priority!.playerId, { type: "passPriority" });
+  }
+  g = mana(g, "p1", "CCCCCCG");
+  return { game: g, ids: { sort: carte } };
 }
 
 /** Exterminate! en main : menu « avec réplique » (engager un Dalek par paiement). */

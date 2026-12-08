@@ -122,3 +122,31 @@ describe("Capacités de mana : sans la pile (605.1a, 605.3b)", () => {
     expect(plus.sorcery).toBe(true);
   });
 });
+
+describe("« add … instead » conditionnel (Raucous Audience)", () => {
+  const audience = fakeCard("Raucous Audience", {
+    typeLine: "Creature — Elf Citizen",
+    oracleText: "{T}: Add {G}. If you control a creature with power 4 or greater, add {G}{G} instead.",
+    manaCost: "{2}{G}", power: "1", toughness: "3",
+  });
+  const brute = fakeCard("Brute", { typeLine: "Creature — Ogre", manaCost: "{3}", power: "4", toughness: "4" });
+
+  it("lit la condition", () => {
+    expect(manaOptionsDetailed("Creature", audience.oracleText)).toEqual([{ mana: ["G"], insteadIfPower: { minPower: 4, mana: ["G", "G"] } }]);
+  });
+
+  it("produit {G} seul, puis {G}{G} avec une créature de force 4", () => {
+    let g = act(newTestGame(2), "p1", { type: "nextStep", to: "main1" });
+    let a: string, b: string;
+    [g, a] = put(g, "p1", audience, "battlefield");
+    g = structuredClone(g);
+    g.cards[a]!.summoningSick = false as never;
+    g = act(g, "p1", { type: "tapForMana", cardId: a, force: true } as never);
+    expect(g.players.p1!.manaPool.G).toBe(1);
+    g = structuredClone(g);
+    g.cards[a]!.tapped = false;
+    [g, b] = put(g, "p1", brute, "battlefield");
+    g = act(g, "p1", { type: "tapForMana", cardId: a, force: true } as never);
+    expect(g.players.p1!.manaPool.G).toBe(3);
+  });
+});

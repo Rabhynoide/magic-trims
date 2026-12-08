@@ -79,6 +79,7 @@ jobs:
             --target "${{ github.sha }}" \
             --title "Magic Trims $VERSION" \
             --generate-notes \
+            --notes "Version du moteur de règles : $(grep -oE 'ENGINE_VERSION = [0-9]+' ../../core/src/engine-version.ts | grep -oE '[0-9]+')" \
             "MagicTrims-Setup-$VERSION.exe" \
             "MagicTrims-Setup-$VERSION.exe.blockmap" \
             latest.yml
@@ -108,7 +109,15 @@ jobs:
           VERSION: 0.1.${{ github.run_number }}
         run: |
           if [ -z "$WEBHOOK" ]; then echo "Pas de webhook Discord : annonce ignorée."; exit 0; fi
-          NOTES=$(gh release view "v$VERSION" --repo "${{ github.repository }}" --json body --jq .body | head -c 1500)
+          # Notes auto de GitHub : on ne garde que la liste des changements
+          # (sans « by @auteur in <lien PR> », sans « Full Changelog » ni
+          # « New Contributors »), le seul lien est celui de la release.
+          NOTES=$(gh release view "v$VERSION" --repo "${{ github.repository }}" --json body --jq .body \
+            | tr -d '\r' \
+            | sed -E 's/ by @[A-Za-z0-9_-]+( in https?:\/\/[^ ]+)?$//' \
+            | grep -v -i -E '^\*\*Full Changelog|^## New Contributors|^\* @.* made their first contribution|https?://' \
+            | sed -E 's/^## What.s Changed$/**Changements**/' \
+            | cat -s | head -c 1500)
           URL="https://github.com/${{ github.repository }}/releases/tag/v$VERSION"
           jq -n --arg v "$VERSION" --arg notes "$NOTES" --arg url "$URL" \
             '{username: "Magic Trims", allowed_mentions: {parse: []},

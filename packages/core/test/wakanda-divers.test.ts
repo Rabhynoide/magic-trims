@@ -1,3 +1,4 @@
+import { chooseBotAction } from "../src/bot.js";
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
 import { cardSupport } from "../src/effects.js";
@@ -281,6 +282,8 @@ describe("Monstruosité, perles, clones, exil et combat", () => {
     g = resolveAll(act(g, "p1", { type: "nextStep", to: "end" }));
     const c2 = g.stack.map((id) => g.cards[id]!).find((x) => x.modes && !x.modes.chosen)!;
     expect(refuse(g, "p1", { type: "chooseModes", cardId: c2.instanceId, modes: [0] })).toMatch(/déjà/);
+    // #436 : le bot ne propose que les modes pas encore pris (`legalModes`), au lieu de rechoisir le mode 0 sans fin.
+    expect(chooseBotAction(g, "p1")).toEqual({ type: "chooseModes", cardId: c2.instanceId, modes: [1] });
     const life = g.players.p1!.life;
     g = resolveAll(act(g, "p1", { type: "chooseModes", cardId: c2.instanceId, modes: [2] }));
     expect(g.players.p1!.life).toBe(life + 3);

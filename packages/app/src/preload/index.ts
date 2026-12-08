@@ -8,6 +8,7 @@ const api: MagicApi = {
     ipcRenderer.on("history:reported", handler);
     return () => ipcRenderer.off("history:reported", handler);
   },
+  writeCampaignMirror: (contenu) => ipcRenderer.invoke("campagne:miroir", contenu),
   openBotLogsFolder: () => ipcRenderer.invoke("logs:openBotFolder"),
   stopHost: () => ipcRenderer.invoke("host:stop"),
   hasSavedGame: () => ipcRenderer.invoke("host:hasSavedGame"),

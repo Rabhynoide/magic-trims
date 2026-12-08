@@ -43,7 +43,7 @@ function signaturePlantage(crash: string): string {
   return `${norm(msg)}${lieu ? ` @ ${lieu}` : ""}`;
 }
 
-export function construireRapport(recs: Enregistrement[]): { markdown: string; problemesCsv: string; decksCsv: string; cartesCsv: string; resume: string } {
+export function construireRapport(recs: Enregistrement[], moteur?: { version: string; commit?: string }): { markdown: string; problemesCsv: string; decksCsv: string; cartesCsv: string; resume: string } {
   const groupes = new Map<string, Groupe>();
   const ajouter = (famille: Famille, signature: string, r: Enregistrement, occurrences = 1) => {
     const cle = `${famille}|${signature}`;
@@ -109,6 +109,7 @@ export function construireRapport(recs: Enregistrement[]): { markdown: string; p
   const L: string[] = [];
   const total = recs.length;
   L.push("# Rapport de campagne de bugs", "");
+  if (moteur) L.push(`Version du moteur : **${moteur.version}**${moteur.commit ? ` (code ${moteur.commit})` : ""}. À citer dans chaque issue : un bug n'existe que pour cette version du moteur.`, "");
   L.push(`${total} parties, ${parDeck.size} decks. Fins : ${Object.entries(fins).map(([k, v]) => `${k} ${v}`).join(" · ")}.`, "");
   L.push("Pour revoir un cas : `npx tsx scripts/bots/campagne.mts --sortie <dossier> --refaire \"<clé>\"` (mêmes graine et decks : mêmes actions). Les parties fautives ont aussi un fichier dans `replays/` (`parties.mts --rejouer`).", "");
   for (const f of Object.keys(FAMILLES) as Famille[]) {
@@ -125,6 +126,8 @@ export function construireRapport(recs: Enregistrement[]): { markdown: string; p
   }
   L.push("## Cartes jamais jouées malgré plusieurs apparitions", "");
   L.push("Une carte sortie de la bibliothèque au moins 10 parties sans jamais être lancée, posée ou activée : le bot ne sait pas la jouer, ou le moteur la refuse. Voir `cartes.csv` pour toutes les cartes.", "");
+  const nonJouees = [...cartes.values()].filter((c) => c.jouee === 0).length;
+  L.push(`${cartes.size} cartes différentes sorties, dont ${nonJouees} jamais jouées (${jamais.length} avec au moins 10 apparitions). Avec le bot « test » (\`--ia test\`, défaut) les éphémères, rituels et capacités activées sont lancés au hasard ; une carte qui reste ici est donc refusée par le moteur ou sans coup légal (voir les actions refusées plus haut).`, "");
   L.push(jamais.length ? jamais.slice(0, 60).map(([n, c]) => `${n} (${c.vue})`).join(", ") + (jamais.length > 60 ? `… (+${jamais.length - 60})` : "") : "Aucune.", "");
   L.push("## Decks", "", "| Deck | Parties | Victoires | Tours | Plantages | Gels | Blocages | Incohérences | Sans fin |", "|---|---|---|---|---|---|---|---|---|");
   for (const d of decksLignes) L.push(`| ${d.deck} | ${d.parties} | ${d.victoires} | ${d.tours.toFixed(1)} | ${d.plantages} | ${d.gels} | ${d.blocages} | ${d.incoherences} | ${d.sansFin} |`);

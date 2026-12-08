@@ -44,15 +44,24 @@ Les procédures détaillées ne sont plus ici (économie de tokens) : invoquer l
 | `relire-pr` | Relire / valider / fusionner la PR du second Claude ou d'un contributeur externe |
 | `copie-capacite-retardee` | Copie retardée « la prochaine fois que tu lances / actives …, copie-le » (`delayedCopyTriggers`, déclencheurs retardés liés) |
 | `choix-resolution` | Faire choisir le joueur pendant la résolution (`askReplacementChoice`, rejeu de l'action, option `secret`) au lieu d'un choix automatique ou anticipé |
+| `analyser-campagne` | Un dossier de campagne de bugs bots (`campagne*.zip`) : comparer, écarter les fausses alertes, une issue par famille, modèle conseillé (sans rien corriger) |
 
 **Proposer une compétence** : en fin de fil, si une procédure de plusieurs étapes a été refaite à la main (déjà vue dans un fil précédent, ou appelée à revenir), ou si une compétence existante a égaré le fil (étape fausse, chemin absent, oubli), le dire au user **en une ligne** : nom proposé et ce qu'elle couvrirait, ou correction proposée. Ne la créer ou la modifier qu'avec son accord (comme une `proposal`), sauf correction d'une erreur factuelle évidente (chemin, nom de commande) faite dans la PR du lot. Une procédure répétée va dans une compétence, jamais dans un paragraphe de plus de `CLAUDE.md`.
 
 Repères qui restent ici : **étendre la normalisation** (`effects-subject.ts`, `effects-clauses.ts`, `effects-synonyms.ts`) plutôt qu'ajouter une regex ad hoc ; **réutiliser les briques** (`parsePermanentFilter`, `quantityOf` / `countOf`, conditions de `triggers.ts`) ; un motif plus spécifique se place **avant** les motifs généraux ; **mesurer sur tout le bulk** avant chaque PR du moteur (0 baisse, gain « Commander full » avant → après dans la PR). Objectif long terme : une grammaire sujet / verbe / objet / quantité / durée.
 
+## Campagnes de bots : tests ciblés seulement
+
+Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 : elle est ≈ 4x plus rapide sur son PC). Il ne fait que des tests ciblés (rejouer les graines des issues avec `--refaire`, quelques parties sur les decks touchés) et écrit dans sa PR et son message final la commande de campagne que le user relancera sur son PC après la fusion. Détails : `docs/campagne-bugs.md`.
+
 ## Suivi des effets manquants
 
 - Backlog = issues GitHub. Labels : `enhancement` / `bug`, `effet` (identifiant `effet:<slug>`, table dans `/mnt/project-files/inventaire/effets-ids.csv` si le dossier est monté), `proposal` (idée à étudier : **ne pas implémenter sans demande du user**), `area: engine|client|server`.
 - **Refs / Closes** : une PR partielle dit « Refs #N ». « Closes #N » seulement quand plus aucune carte des préconstruits n'est concernée par l'issue `effet`.
+
+## Version du moteur (à tenir à la main, pour toute IA)
+
+`ENGINE_VERSION` (`packages/core/src/engine-version.ts`) est un entier, **distinct du numéro de l'appli** `0.1.<n>` (qui monte à chaque fusion et sert aux mises à jour). Il compare deux joueurs au salon (compatibilité), deux replays ou campagnes de bots, et figure dans les notes de release et le rapport de campagne. **L'augmenter de 1 dans la PR** quand le comportement des règles change : carte ou phrase Oracle jouée autrement, correctif de règle, nouvelle famille d'effets, changement du jeu du bot ou de l'ordre des tirages aléatoires. **Ne pas l'augmenter** pour de l'interface, des textes, de la doc, des tests ou de l'outillage. En cas de doute sur un changement du moteur : l'augmenter. Deux PR qui l'augmentent en même temps : garder le plus haut après résolution du conflit.
 
 ## Conventions et pièges
 

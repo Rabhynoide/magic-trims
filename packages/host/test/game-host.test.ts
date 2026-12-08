@@ -43,13 +43,13 @@ describe("salon", () => {
     const b = new Conn(host, "b");
     const c = new Conn(host, "c");
     a.hello("Alice", { hostKey: "secret", app: { version: "0.1.40", commit: "abcdef1234" } });
-    b.hello("Bruno", { app: { version: "0.1.39" } });
+    b.hello("Bruno", { app: { version: "0.1.39", engine: 4 } });
     // Version mal formée (ou appli ancienne) : on ne garde rien.
     c.hello("Chloé", { app: { version: "<script>" } as never });
     const players = c.last("lobby").lobby.players;
     expect(players.map((p) => p.app)).toEqual([
       { version: "0.1.40", commit: "abcdef1234" },
-      { version: "0.1.39" },
+      { version: "0.1.39", engine: 4 },
       undefined,
     ]);
   });
@@ -175,6 +175,17 @@ describe("partie", () => {
     conns[0]!.send({ type: "action", requestId: "r3", action: { type: "forceKeep", playerId: welcomes[1]!.playerId } });
     expect(conns[0]!.last("actionResult").ok).toBe(true);
     expect(host.state!.players[welcomes[1]!.playerId]!.handKept).toBe(true);
+  });
+
+  it("refuse un deck dont une carte n'est pas gérée à 100 %", () => {
+    const { conns } = setup(1);
+    const deck = fakeDeck("Alice");
+    deck.cards[0]!.card = { ...deck.cards[0]!.card, oracleText: "Zorglub the frobnicate of the unknown realm." };
+    conns[0]!.send({ type: "setDeck", deck });
+    expect(conns[0]!.last("error").message).toMatch(/100 %/);
+    expect(conns[0]!.last("lobby").lobby.players[0]!.deck).toBeFalsy();
+    conns[0]!.send({ type: "addBot", deck });
+    expect(conns[0]!.received.filter((m) => m.type === "error")).toHaveLength(2);
   });
 
   it("désactive le jeu manuel quand tous les decks sont gérés à 100 %", () => {

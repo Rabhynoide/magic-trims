@@ -15,7 +15,7 @@ import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
-import { goadersOf, handGrantedAbilities, cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
+import { squadCost, goadersOf, handGrantedAbilities, cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { basePT, characteristics, characteristicsBeforePT, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
@@ -1782,6 +1782,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     }
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);
+      continue;
+    }
+    // Escouade (702.157a) : « When this creature enters, if its squad cost was paid, create a token that's a copy of it for each time its squad cost was paid. »
+    // Les paiements sont comptés comme ceux d'un multikicker (`kickCount`) ; un jeton copie n'a rien payé et ne déclenche pas (603.4).
+    if (squadCost(line)) {
+      result.triggers.push({ text: line, condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "copySelf", count: { q: { kicks: true } } }], unknown: [] }, ifUntapped: false, optional: false, ifKicked: true });
       continue;
     }
     // Âme liée (702.95a) : « When this creature enters, if it's unpaired, you may pair it with another unpaired creature you control » et

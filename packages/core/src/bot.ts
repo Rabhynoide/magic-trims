@@ -13,7 +13,7 @@ import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
-import { forcedAttackFor, tryAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
+import { abilityEffects, forcedAttackFor, tryAction, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
@@ -73,15 +73,15 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
   if (g.pendingMana) return null;
 
-  // Règle des légendes : le bot garde le plus récent.
-  const legend = g.legendChoices?.find((c) => c.playerId === botId);
-  if (legend) return { type: "keepLegend", cardId: legend.ids[legend.ids.length - 1]! };
-  if (g.legendChoices?.length) return null;
-
   // Capacités déclenchées simultanées : le bot garde l'ordre actuel ; les autres actions attendent.
   const order = g.triggerOrder?.find((o) => o.playerId === botId);
   if (order) return { type: "orderTriggers", ids: [...order.ids] };
   if (g.triggerOrder?.length) return null;
+
+  // Règle des légendes : le bot garde le plus récent.
+  const legend = g.legendChoices?.find((c) => c.playerId === botId);
+  if (legend) return { type: "keepLegend", cardId: legend.ids[legend.ids.length - 1]! };
+  if (g.legendChoices?.length) return null;
 
   // Après un mulligan : les cartes les plus chères au-dessous.
   if (me.mulliganBottom > 0) {
@@ -122,7 +122,11 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   const pendingDamage = g.combat?.damagePending?.[0];
   if (pendingDamage && g.turn.step === "combatDamage") {
     const split = g.combat!.damageSplit?.[pendingDamage];
-    if (split) return { type: "assignCombatDamage", attackerId: pendingDamage, blockers: split.blockers, defender: split.defender };
+    if (split) {
+      const assign: GameAction = { type: "assignCombatDamage", attackerId: pendingDamage, blockers: split.blockers, defender: split.defender };
+      // Une répartition périmée (un bloqueur est parti du combat) est refusée : on laisse le moteur retirer ce qui n'est plus à répartir.
+      return accepted(g, botId, assign) ? assign : { type: "nextStep" };
+    }
   }
 
   // Tant que d'autres joueurs doivent finir leur mulligan ou bloquer, on attend.
@@ -171,7 +175,8 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   // Ses capacités déclenchées qui attendent des cibles : un adversaire de préférence.
   const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && c.controllerId === botId);
   if (waiting) {
-    const specs = stackTrigger(g.cardData[waiting.cardId], waiting.ability!)?.effects.targets ?? [];
+    // Les cibles des modes choisis comptent aussi (Retreat to Kazandu : « choose one — Put a +1/+1 counter on target creature »).
+    const specs = abilityEffects(g, waiting)?.targets ?? [];
     const players = [...g.turnOrder].sort((a, b) => Number(areTeammates(g, a, botId) || a === botId) - Number(areTeammates(g, b, botId) || b === botId));
     const candidates = [
       ...players.map((id) => ({ kind: "player", id }) as Target),
@@ -234,7 +239,7 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
     const ids = choice.perPlayer
       ? choice.options.filter((id, i) => choice.options.findIndex((o) => g.cards[o]!.controllerId === g.cards[id]!.controllerId) === i)
-      : choice.options.slice(0, Math.max(1, choice.min));
+      : choice.options.slice(0, Math.min(choice.max, Math.max(1, choice.min)));
     return { type: "chooseCards", cardId: picking.instanceId, cardIds: ids };
   }
 
@@ -243,7 +248,9 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   if (choosing) {
     const effects = choosing.ability ? stackTrigger(g.cardData[choosing.cardId], choosing.ability)?.effects : spellEffectsOf(g, choosing);
     const n = Math.max(1, effects?.modes?.min ?? 1);
-    return { type: "chooseModes", cardId: choosing.instanceId, modes: Array.from({ length: n }, (_, i) => i) };
+    // 700.2b : seulement des modes possibles (une cible légale pour chacun) ; le moteur refuse les autres.
+    const possible = choosing.ability && choosing.modes?.atStack ? legalModes(g, choosing) : Array.from({ length: effects?.modes?.list.length ?? n }, (_, i) => i);
+    return { type: "chooseModes", cardId: choosing.instanceId, modes: (possible.length >= n ? possible : Array.from({ length: n }, (_, i) => i)).slice(0, n) };
   }
 
   // Son regard : il garde tout au-dessus.
@@ -369,10 +376,18 @@ function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { c
   const defender = [...foes].sort((a, b) => g.players[a]!.life - g.players[b]!.life)[0]!;
   const blockers = untappedCreatures(g, defender);
   const ready = attackersOf(g, botId);
+  // Sans fin de partie en vue (campagne de bots : 13 parties sur 440 à 60 tours, deux bots prudents face à face) : quand les
+  // blocages ne peuvent plus empêcher les dégâts mortels, ou très tard dans la partie, il attaque avec tout ce qu'il peut sans se mettre en danger.
+  const powers = ready.filter((c) => !cantAttackPlayer(g, c, defender)).map((c) => creatureStats(g, c).power).filter((p) => p > 0).sort((a, b) => b - a);
+  const unblocked = powers.slice(blockers.length).reduce((a, b) => a + b, 0);
+  const lethal = unblocked >= g.players[defender]!.life;
+  const foePower = foes.reduce((sum, f) => sum + untappedCreatures(g, f).reduce((a, c) => a + Math.max(0, creatureStats(g, c).power), 0), 0);
+  const late = g.turn.number >= 30 && foePower < g.players[botId]!.life;
   return ready
     .filter((card) => {
       const { power, toughness } = creatureStats(g, card);
       if (power <= 0 || cantAttackPlayer(g, card, defender)) return false;
+      if (lethal || late) return true;
       if (blockers.length === 0) return true;
       const able = blockers.filter((b) => canBlockAttacker(g, b, card));
       // Un bloqueur capable de tuer l'attaquant en survivant rend l'attaque risquée.

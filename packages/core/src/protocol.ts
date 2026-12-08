@@ -21,21 +21,26 @@ export interface AppVersion {
   version: string;
   /** Commit du code, quand il est connu (identifie exactement le code joué). */
   commit?: string;
+  /** Version du moteur de règles (`ENGINE_VERSION`) ; absente d'une appli ancienne. */
+  engine?: number;
 }
 
 /**
- * Deux joueurs ont-ils le même code ? On compare le commit quand les deux le
- * connaissent (une appli lancée avec `npm run app` garde le numéro de version
- * du dépôt), sinon le numéro de version.
+ * Deux joueurs peuvent-ils jouer ensemble ? On compare la version du moteur de règles quand les
+ * deux la connaissent (deux applis différentes avec le même moteur sont compatibles). Sinon, appli
+ * ancienne : on compare le commit quand les deux le connaissent (une appli lancée avec
+ * `npm run app` garde le numéro de version du dépôt), sinon le numéro de version.
  */
 export function sameAppVersion(a: AppVersion, b: AppVersion): boolean {
+  if (a.engine !== undefined && b.engine !== undefined) return a.engine === b.engine;
   if (a.commit && b.commit) return a.commit === b.commit;
   return a.version === b.version;
 }
 
 /** Texte court d'une version, ex. `0.1.212 (3fa9c2e)`. */
 export function formatAppVersion(v: AppVersion): string {
-  return v.commit ? `${v.version} (${v.commit.slice(0, 7)})` : v.version;
+  const base = v.commit ? `${v.version} (${v.commit.slice(0, 7)})` : v.version;
+  return v.engine !== undefined ? `${base}, moteur ${v.engine}` : base;
 }
 
 export interface LobbyPlayer {

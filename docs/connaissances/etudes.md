@@ -9,6 +9,7 @@ Rapports complets dans `docs/etudes/` (à lire par section : `grep -n "^#"`). Id
 | `argentum-ecarts.md` | Effets d'argentum absents chez nous, en 9 lots (tous faits) |
 | `argentum-affichage-effets.md` | Interfaces de choix d'argentum comparées aux nôtres (faites en PR 270) |
 | `bots.md` | Avenir des bots (2026-12-08) : objectifs du user (entraînement seul, test des decks, niveau « piquant », hors ligne, quelques secondes), approches comparées, feuille de route en 4 étapes (bot contre bot, évaluation, MCTS, apprentissage optionnel) |
+| `../audit/2026-12-audit.md` | Audit du code (2026-12-08) : gros fichiers à découper (`parseSpellEffects` 4 735 lignes, `reducer.ts` 11 665), profil CPU du moteur, code mort du jeu manuel, poids des consignes, sécurité, typecheck 4 min 24, lots proposés par modèle (issues `proposal`) |
 | `../ml-oracle.md` | Modèle local affiné (Unsloth) en filet de secours derrière les motifs : format, jeu de données (`scripts/ml-oracle/`), évaluation, intégration llama.cpp / Ollama (outillage seulement, non entraîné) |
 
 Les données brutes (`argentum-ecarts-donnees.json`, `inventaire-effets-familles.json`) et le script `inventaire-effets.ts` restent dans le dossier partagé du projet (`/mnt/project-files/etudes/`) ; relancer le script avec `npx tsx` depuis la racine pour rafraîchir l'inventaire.
