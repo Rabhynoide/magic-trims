@@ -9,7 +9,7 @@ Carte des fichiers du moteur et des aides de test : [`reference.md`](reference.m
 
 ## 0. Avant de coder
 
-1. Ligne concernée de `docs/regles.md` (où est le code, écart connu à ne pas aggraver) et, si besoin, la section officielle seule : `grep -rn "^616.1" docs/cr/`.
+1. Ligne concernée du fichier de section de `docs/regles/` (index : `docs/regles.md`) (où est le code, écart connu à ne pas aggraver) et, si besoin, la section officielle seule : `grep -rn "^616.1" docs/cr/`.
 2. Section de la famille dans `docs/connaissances/etat-chantiers.md` (fait, restes, où reprendre).
 3. Phrases non lues de la carte : `cardSupport(carte).unknown` ou `abilityReport` (plus rapide que relire les motifs).
 

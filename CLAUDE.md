@@ -15,7 +15,7 @@ Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core`
 
 ## Règles officielles : exigence du user
 
-**Texte officiel en local : `docs/cr/`** (une section par fichier, `INDEX.md`, `glossaire.md`) ; lire seulement la section utile (`docs/cr/603.md`, ou `grep -rn "^616.1" docs/cr/`), sans passer par le web ni la mémoire. Mise à jour à chaque extension : `node scripts/regles-cr.mjs`. Tout ce qui est implémenté doit respecter les Comprehensive Rules actuelles. **Lire `docs/regles.md`** (tableau règle / statut / où dans le code / écart / issue) avant de toucher une section du moteur ; mettre à jour la ligne concernée dans la même PR quand un écart est comblé. Ne pas copier un automatisme existant qui remplace un choix du joueur.
+**Texte officiel en local : `docs/cr/`** (une section par fichier, `INDEX.md`, `glossaire.md`) ; lire seulement la section utile (`docs/cr/603.md`, ou `grep -rn "^616.1" docs/cr/`), sans passer par le web ni la mémoire. Mise à jour à chaque extension : `node scripts/regles-cr.mjs`. Tout ce qui est implémenté doit respecter les Comprehensive Rules actuelles. **Lire `docs/regles.md`** (index court) puis **seulement le fichier de la section touchée dans `docs/regles/`** (tableau règle / statut / où dans le code / écart / issue) avant de toucher une section du moteur ; mettre à jour la ligne concernée dans la même PR quand un écart est comblé. Ne pas copier un automatisme existant qui remplace un choix du joueur.
 
 **Connaissances du projet** : `docs/connaissances/README.md` (index) regroupe l'état chiffré des chantiers et leurs restes (`etat-chantiers.md`), les préférences du user et la file de travail (`preferences-et-workflow.md`), l'index des études (`etudes.md`). **À lire avant de commencer un lot, et à mettre à jour dans la même PR dès qu'une PR change l'état** (famille d'effets traitée, restes, total « Commander full », nouvelle préférence ou étude). Pas d'informations personnelles dedans. **Mise à jour en continu, pas seulement en fin de chantier** : consigner dans `docs/connaissances/` au fil du développement (après chaque lot terminé, chaque décision du user, chaque reste découvert, chaque nouvelle préférence), et commiter ces docs avec le code, pour qu'un autre Claude puisse reprendre à tout moment, même si le fil s'arrête brutalement (plus de tokens). Avant de clore un fil : état chiffré, restes, prochaine étape proposée à jour. Ne pas répéter ce qui est déjà dans le dépôt.
 
@@ -68,7 +68,7 @@ Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 :
 - **Respect des règles officielles (exigence ferme du user)** : tout ce qui est implémenté suit les règles complètes actuelles de Magic (Comprehensive Rules, Foundations 2024 comprises : pas d'ordre des bloqueurs, le joueur attaquant répartit ses blessures, etc.). En cas de doute, appliquer la règle officielle, pas une simplification ; une approximation connue doit être dite dans la PR.
 - **Vérifier qu'une PR n'est pas déjà fusionnée avant d'y pousser** : le user fusionne vite. Si elle l'est, repartir de `main` et ouvrir une nouvelle PR.
 - Ne jamais changer la hauteur des lignes du tableau des decks (`DeckBrowser`) : exigence du user.
-- Le moteur bloque les actions hors timing (avec contournement possible). Jamais de passage de priorité automatique selon la main d'un joueur (ne pas révéler l'absence d'éphémère).
+- Le moteur bloque les actions hors timing (le contournement manuel n'est plus utilisé en partie, issue #468). Jamais de passage de priorité automatique selon la main d'un joueur (ne pas révéler l'absence d'éphémère).
 - Interface, journal, libellés : français. **Tout texte de carte affiché suit la langue choisie côté client si disponible (anglais en repli)** : passer par `packages/app/src/renderer/src/localization.ts`, ne jamais afficher l'Oracle anglais en dur. Côté moteur, l'Oracle anglais de Scryfall reste la seule source de lecture.
 - Pas de carte codée en dur, pas de test sauté ou désactivé pour passer au vert.
 - Un fil par lot de travail (économie de tokens) : ne pas relire tout le moteur ; partir de `.claude/skills/moteur-motif/reference.md` et de `grep` sur le nom de l'effet.
@@ -94,9 +94,9 @@ Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 :
 
 ## Optimiser les tokens (pour toute IA)
 
-- Ne jamais lire en entier `reducer.ts` (~6 700 lignes) ni `effects.ts` : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
+- Ne jamais lire en entier `reducer.ts` (~11 500 lignes) ni `effects.ts` (~4 900 lignes), ni `docs/connaissances/archives/`, `docs/archives/` ni `CHANGELOG.md` (on y ajoute une ligne en tête, sans le relire) : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
 - Lancer le test ciblé (`cd packages/core && npx vitest run test/<fichier>.test.ts`), puis `npm run typecheck` une fois à la fin. La suite complète (`npm test`) seulement avant de pousser ; relancer uniquement les tests en échec pendant les corrections.
 - Si le support d'une carte est incertain : `cardSupport(carte)` ou `abilityReport` donne les phrases non reconnues, plus rapide que de relire les motifs.
-- Avant de toucher une section du moteur, lire sa ligne dans `docs/regles.md`, et la mettre à jour dans la même PR.
+- Avant de toucher une section du moteur, lire sa ligne dans le fichier de la section (`docs/regles.md` = index court, une section par fichier dans `docs/regles/`), et la mettre à jour dans la même PR.
 - Inventaire des effets manquants : issues `effet`, jamais re-scanner les 186 préconstruits à la main.
 

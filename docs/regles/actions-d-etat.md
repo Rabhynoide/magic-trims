@@ -1,0 +1,22 @@
+# Actions d'état (704)
+
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`.
+
+Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle jusqu'à stabilité (704.3). Chaque passage repère toutes les actions d'état applicables sur le même état, dans une seule portée des couches (`scanStateBasedActions`), puis les fait ensemble, avec un seul lot de départs simultanés (603.10a) ; le choix de la règle des légendes fait partie du passage (rien ne part avant que chaque joueur ait choisi, `legendKept`). PR 416.
+
+| Règle | St. | Écart | Issue |
+|---|---|---|---|
+| 704.5a/b/c PV ≤ 0, pioche vide, 10 marqueurs poison | R | « You don't lose the game for having 0 or less life » (Transcendence) : statique `noLoseAtZeroLife`, `eliminationReason(…, lifeIgnored)` | |
+| 704.5f/g/h endurance ≤ 0, blessures létales, tueur au contact | R | `lethalActions` (toutes repérées avant la première destruction) ; endurance inconnue (`*`) ignorée volontairement ; entre le passage de blessures de l'initiative et le passage normal, seules ces actions d'état-là sont faites (`destroyLethal`), pas les défaites ni les autres | |
+| 704.5j règle des légendes | R | `scanStateBasedActions`, `keepLegend` (noté dans `legendKept`), `legendChoices` (choix encore attendus) | le joueur choisit laquelle garder ; le bot et le chrono gardent la plus récente ; `noLegendRule.creaturesOnly` (Council of Reeds : seulement les créatures légendaires) | |
+| 303.7 Rôles | R | `roleRuleActions` (reducer, avec `illegalAttachmentActions`), `createRoleTokens` | Un seul Rôle par contrôleur et par hôte : les plus anciens vont au cimetière ; « le plus récent » = dernier arrivé sur le champ de bataille (approximation de l'horodatage). |
+| 704.5m aura sans hôte / hôte illégal | R | `illegalAttachmentActions` (reducer) | hôte quitte le jeu, ne correspond plus à « Enchant … », est protégé de l'aura, ou joueur hôte parti / non conforme (« Enchant opponent ») | |
+| 704.5n équipement / fortification mal attaché | R | `illegalAttachmentActions` | Équipement attaché à un non-créature, Fortification à un non-terrain, ou hôte protégé (toute qualité) : se détache | |
+| 704.5q marqueurs +1/+1 et −1/−1 | R | | |
+| 704.5i planeswalker sans loyauté | R | | |
+| 704.5s saga au dernier chapitre | R | | |
+| 704.5d jeton hors du champ de bataille | R | supprimé à la sortie (`moveCardTo`) | |
+| 704.5v / 704.5w batailles (défense 0, protecteur illégal), 310 | R | `checkStateBasedActions` (l. « Bataille sans marqueur de défense »), `castSpell` (choix du protecteur) | | |
+| 800.4 joueur qui quitte la partie | P | `leaveGame` (800.4a : cartes possédées exilées ; effets de contrôle donnés au joueur retirés puis `syncControl` ; capacités et copies qu'il contrôle sur la pile retirées ; sorts d'autres propriétaires et permanents encore sous son contrôle exilés ; capacités retardées retirées), `syncControl` (800.4c : contrôleur par défaut parti à la fin d'un effet de contrôle, exil), `startTurn` (800.4m : effets « jusqu'au prochain tour » d'un joueur parti finis quand son tour aurait commencé, `endEffectsUntilTurnOf`), `applyAction` (choix en attente du joueur parti abandonnés), `flushTriggers` (800.4d), `turnDriverId` (`modes.ts`, 800.4j : le tour du joueur parti continue, le suivant en lice reçoit la priorité et fait avancer les étapes, `assertTurnDriver` ; événements d'étape émis pour le joueur parti), `pruneDamagePending` (attaquants retirés du combat avec le joueur attaqué : plus de répartition attendue, PR 450), `applyAction` (pile vidée par le départ : plus de priorité sur une pile vide, PR 450), `settleLeftChoices` (800.4g : choix confié par le contrôleur de l'objet à un autre joueur, un autre adversaire si possible, `cardChoice.reassign` ; choix portant seulement sur les objets du joueur parti abandonné), `moveCardTo` / `emitEnters` / `makeTokens` / `giveControl` / `controlLayerEffects` (800.4b, 800.4d) ; 800.4i : `lastTurnSpells` compte les sorts d'un joueur parti | 800.4h (choix demandé par une règle : ordre des remplacements abandonné au lieu d'aller au joueur suivant) ; 800.4i : aucun effet « during their last turn » lu (Avenge, O-Kagachi, Weathered Sentinels) ; 800.4j : « each opponent's end step » se déclenche encore pendant le tour du joueur parti ; PR 357, PR 360 | #231 |
+| 104.3 défaites simultanées = match nul | R | `checkStateBasedActions` | |
+

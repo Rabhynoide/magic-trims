@@ -23,7 +23,7 @@ Avec `seed`, les decks et `actions`, la partie peut se rejouer : utile pour retr
 
 | Catégorie | Signe | Où |
 |---|---|---|
-| Règle officielle | Comportement ≠ CR (lire la section dans `docs/cr/`, puis la ligne de `docs/regles.md`) | moteur, compétence **moteur-motif** si une lecture est en cause |
+| Règle officielle | Comportement ≠ CR (lire la section dans `docs/cr/`, puis la ligne du fichier de section de `docs/regles/`) | moteur, compétence **moteur-motif** si une lecture est en cause |
 | Carte mal lue | Effet absent, partiel ou différent du texte Oracle (`oracle` du journal) | `cardSupport` / `abilityReport` sur la carte |
 | Journal | Ligne fausse, mal ordonnée, en anglais, « 0 carte » | `log(...)` dans `spell-exec/` ou `reducer.ts` ; tests `journal-partie.test.ts`, `journal-affichage.test.ts` |
 | Interface | Action proposée mais illégale, info manquante, main révélée | compétence **interface** |
