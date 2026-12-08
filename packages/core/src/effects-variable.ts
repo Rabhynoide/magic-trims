@@ -309,6 +309,13 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (!spec) return null;
     return [{ type: "damage", target: target(spec), amount, fromEvent: true }];
   }
+  // Craig Boone : « … to up to one target creature unless that creature's controller has ~ deal that much damage to them » : le contrôleur choisit (à la résolution) qui subit les blessures.
+  const punisher = /^(~ deals damage equal to .+? to (?:up to one )?target creature) unless that creature's controller has ~ deal that much damage to them$/i.exec(s);
+  if (punisher) {
+    const inner = parseVariableSentence(punisher[1]!, target, lastTarget);
+    const d = inner?.length === 1 && inner[0]!.type === "damage" ? inner[0]! : null;
+    return d && d.type === "damage" && typeof d.target === "number" ? [{ ...d, orController: true }] : null;
+  }
   if ((m = /^~ deals damage equal to (.+?) to (.+)$/i.exec(s)) || (m = /^~ deals damage to (.+?) equal to (.+)$/i.exec(s))) {
     const [qText, who] = /^~ deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
     // « This creature deals damage equal to its power » : « its » est la source.

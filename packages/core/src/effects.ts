@@ -675,6 +675,17 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         }
       }
     }
+    // Aradesh, the Founder : « If that creature's power is 4 or greater, draw a card. » (la créature de l'événement, sans cible).
+    {
+      const ep = /^if that creature's power is (\d+) or greater, (.+)$/i.exec(s);
+      if (ep && result.targets.length === 0) {
+        const sub = parseSpellEffects(`${ep[2]!.charAt(0).toUpperCase()}${ep[2]!.slice(1)}.`, cardName);
+        if (sub.unknown.length === 0 && sub.targets.length === 0 && sub.effects.length > 0) {
+          for (const e of sub.effects) result.effects.push({ ...e, ifEventPower: parseInt(ep[1]!, 10) });
+          continue;
+        }
+      }
+    }
     // Lukka, Wayward Bonder : « If a creature card was discarded this way, draw two cards instead. »
     const lukka = new RegExp(`^if an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker|nonland) card was discarded this way, draw ${NUM} cards instead$`, "i").exec(s);
     if (lukka && result.effects.at(-1)?.type === "discardChoose" && (result.effects.at(-1) as Extract<Effect, { type: "discardChoose" }>).thenDraw) {
@@ -4189,6 +4200,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const drawFirst = prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number" ? prev.count : undefined;
       if (drawFirst !== undefined) result.effects.pop();
       result.effects.push({ type: "putFromHand", land: true, ...(drawFirst !== undefined ? { drawFirst } : {}), haste: false, sacrificeAtEnd: false });
+    } else if ((m = /^(?:you may )?put an? (.+?) card with mana value X or less from your hand onto the battlefield( tapped and attacking| tapped)?, where X is ~'s power$/i.exec(s)) && putHandFilter(m[1]!)) {
+      // Paladin Elizabeth Taggerdy : « … a creature card with mana value X or less … tapped and attacking, where X is ~'s power » (force de la source au moment du choix).
+      const prev = result.effects.at(-1);
+      const drawFirst = prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number" ? prev.count : undefined;
+      if (drawFirst !== undefined) result.effects.pop();
+      result.effects.push({
+        type: "putFromHand",
+        filter: putHandFilter(m[1]!)!,
+        maxMvSelfPower: true,
+        ...(/attacking/i.test(m[2] ?? "") ? { attacking: true } : m[2] ? { tapped: true } : {}),
+        ...(drawFirst !== undefined ? { drawFirst } : {}),
+        haste: false,
+        sacrificeAtEnd: false,
+      });
     } else if (
       (m = /^(?:you may )?put an? (.+?) card(?: (with .+?))? from your hand onto the battlefield( tapped)?$/i.exec(s)) &&
       (putHandFilter(m[1]!, m[2]) ?? null)

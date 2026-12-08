@@ -627,7 +627,7 @@ export type CountSpec =
   /** Domaine : « basic land type among lands you control ». */
   | { kind: "domain" }
   /** Avatar of Growth : « opponent you have » (adversaires encore dans la partie). */
-  | { kind: "opponents"; /** Anya : « opponent whose life total is less than half their starting life total ». */ belowHalfStarting?: boolean; /** Smuggler's Share : « opponent who drew two or more cards this turn ». */ drewAtLeast?: number; /** « … who had two or more lands enter the battlefield under their control this turn ». */ landsAtLeast?: number }
+  | { kind: "opponents"; /** Rose, Cutthroat Raider : « opponent you attacked » (ce tour, attaqué lui-même et non un de ses planeswalkers). */ attacked?: boolean; /** Anya : « opponent whose life total is less than half their starting life total ». */ belowHalfStarting?: boolean; /** Smuggler's Share : « opponent who drew two or more cards this turn ». */ drewAtLeast?: number; /** « … who had two or more lands enter the battlefield under their control this turn ». */ landsAtLeast?: number }
   /** « the number of Elves you control plus the number of Elf cards in your graveyard » (Abomination of Llanowar) */
   | { kind: "sum"; parts: CountSpec[] }
   /** « the greatest power among creatures you control », « the total power of creatures you control » */
@@ -681,7 +681,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "damageTakenThisTurn"; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "attackersThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "damageTakenThisTurn"; min?: number; max?: number }
   /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
   | { kind: "all"; conds: StaticCondition[] }
   | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" }
@@ -700,7 +700,9 @@ export type StaticCondition =
   /** Verge Rangers : « an opponent controls more lands than you » (un adversaire suffit). */
   | { kind: "opponentControlsMore"; filter: PermFilter }
   /** Hagra Mauling : « an opponent controls no basic lands » (un adversaire suffit ; le filtre est lu « you control » et compté chez chaque adversaire). */
-  | { kind: "opponentControlsNo"; filter: PermFilter };
+  | { kind: "opponentControlsNo"; filter: PermFilter }
+  /** ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ». */
+  | { kind: "compare"; a: CountSpec; b: CountSpec };
 
 const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
@@ -866,7 +868,8 @@ export function parseCount(text: string): CountSpec | null {
   }
   if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
-  if ((m = /^([a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
+  // Butch DeLoria : « for each other Rogue and/or Snake you control ».
+  if ((m = /^((?:other )?[a-z]+|(?:other )?[A-Z][a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
     const f = parsePermanentSubject(`${m[1]!} you control`);
     return f ? { kind: "permanents", filter: { ...f, orSubtype: m[2]! } } : null;
   }
@@ -916,6 +919,7 @@ export function parseCount(text: string): CountSpec | null {
   if ((m = /^opponents? who (lost life|(?:was|were) dealt damage) this turn$/i.exec(t))) return { kind: "opponentsHurt", how: /^lost/i.test(m[1]!) ? "lostLife" : "dealtDamage" };
   if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
   if (/^opponents? you have$/i.test(t)) return { kind: "opponents" };
+  if (/^opponents? you attacked(?: this turn)?$/i.test(t)) return { kind: "opponents", attacked: true };
   if ((m = /^opponents? who (drew (\w+) or more cards|had (\w+) or more lands enter the battlefield under their control) this turn$/i.exec(t))) {
     const n = numberOf((m[2] ?? m[3])!);
     if (n !== undefined) return m[2] ? { kind: "opponents", drewAtLeast: n } : { kind: "opponents", landsAtLeast: n };
@@ -2481,7 +2485,8 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
   if (filter.tapped && !card.tapped) return false;
   if (filter.untapped && card.tapped) return false;
-  if (filter.subtype && !stateHasCreatureType(st, filter.subtype)) return false;
+  // Butch DeLoria : « Rogue and/or Snake » : l'un ou l'autre sous-type.
+  if (filter.subtype && !stateHasCreatureType(st, filter.subtype) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;
   if (filter.chosenType && (!source.chosenType || !stateHasCreatureType(st, source.chosenType))) return false;
   if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
@@ -2591,7 +2596,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return basics.filter((t) => battlefield(g).some((c) => c.controllerId === source.controllerId && stateTypeLine(stateOf(g, c)).includes("Land") && stateOf(g, c).subtypes.includes(t))).length;
     }
     case "opponents":
-      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && (!spec.belowHalfStarting || belowHalfStartingLife(g, id)) && thisTurn(g, g.players[id]!.drawsThisTurn) >= (spec.drewAtLeast ?? 0) && thisTurn(g, g.players[id]!.landsEnteredThisTurn) >= (spec.landsAtLeast ?? 0)).length;
+      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && (!spec.belowHalfStarting || belowHalfStartingLife(g, id)) && (!spec.attacked || (g.players[source.controllerId]!.attackedPlayersTurn?.turn === g.turn.number && g.players[source.controllerId]!.attackedPlayersTurn!.ids.includes(id))) && thisTurn(g, g.players[id]!.drawsThisTurn) >= (spec.drewAtLeast ?? 0) && thisTurn(g, g.players[id]!.landsEnteredThisTurn) >= (spec.landsAtLeast ?? 0)).length;
     case "party":
       return partySize(g, source.controllerId);
     case "playersLost":
@@ -2665,6 +2670,12 @@ const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ 
 export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
+  // ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ».
+  if ((m = /^the number of (.+?) is greater than the number of (.+)$/i.exec(t))) {
+    const a = parseCount(m[1]!);
+    const b = parseCount(m[2]!);
+    if (a && b) return { kind: "compare", a, b };
+  }
   // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
   if ((m = /^an opponent was dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
@@ -2697,6 +2708,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^you(?:'ve| have)? gained life this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 };
   // Raid (Nightsquad Commando) : « you attacked this turn ».
   if (/^you(?:'ve| have)? attacked this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "attackedThisTurn", min: 1 };
+  // Windbrisk Heights : « you attacked with three or more creatures this turn » (créatures déclarées attaquantes ce tour, tous combats confondus).
+  if ((m = /^you(?:'ve| have)? attacked with (two|three|four|five|\d+) or more creatures this turn$/i.exec(t))) return { kind: "player", whose: "you", stat: "attackersThisTurn", min: NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
   // Sanguine Indulgence : « you've gained 3 or more life this turn ».
   if ((m = /^you(?:'ve| have)? gained (\w+) or more life this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: numberOf(m[1]!)! };
   // Izzet Generatorium : « you've paid or lost four or more {E} this turn ».
@@ -2836,10 +2849,12 @@ function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "all":
       return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
+    case "compare":
+      return countValue(g, cond.a, source) > countValue(g, cond.b, source);
     case "count": {
       const n = countValue(g, cond.count, source);
       if (cond.prime && !isPrime(n)) return false;
@@ -2852,6 +2867,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "drawnThisTurn") return p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
         if (cond.stat === "speed") return p.speed ?? 0;
         if (cond.stat === "attackedThisTurn") return p.attackedTurn === g.turn.number ? 1 : 0;
+        if (cond.stat === "attackersThisTurn") return p.attackedPlayersTurn?.turn === g.turn.number ? (p.attackedPlayersTurn.creatures ?? 0) : 0;
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
@@ -3225,6 +3241,12 @@ export function handGrantedAbilities(g: GameState, card: CardInstance): string[]
 export function mayExert(data: CardData | undefined, faceIndex = 0): boolean {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   return /^You may exert [^.]+? as (?:it|he|she) attacks\b/m.test(text);
+}
+
+/** Enrôlement (702.154a) : « Enlist » imprimé sur la créature. */
+export function hasEnlist(data: CardData | undefined, faceIndex = 0): boolean {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Enlist\b/m.test(text);
 }
 
 /** Victime (casualty N, 702.153a) : la force minimale de la créature à sacrifier, ou `null`. */
