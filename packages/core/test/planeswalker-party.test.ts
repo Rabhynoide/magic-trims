@@ -633,6 +633,17 @@ describe("Rattrapage de terrains", () => {
     g = settle(g);
     expect(found.slice(0, 2).every((id) => g.cards[id]!.zone === "hand")).toBe(true);
   });
+  it("Oreskos Explorer : X = 0, aucun choix n'est posé et la recherche se termine", () => {
+    let g = toMain(newTestGame(3));
+    let found: string[];
+    [g, found] = plains(g, "p1", 3);
+    [g] = castFree(g, "p1", real("Oreskos Explorer"));
+    g = settle(g);
+    expect(pending(g)?.cardChoice).toBeUndefined();
+    expect(g.stack.length).toBe(0);
+    expect(found.some((id) => g.cards[id]?.zone === "hand")).toBe(false);
+    expect(g.log.some((e) => /ne prend aucune carte|mélange/.test(e.message))).toBe(true);
+  });
   it("Cartographer's Hawk : blesse un joueur qui a plus de terrains, revient en main, puis une Plaine engagée", () => {
     let g = toMain(newTestGame(2));
     let hawk: string, found: string[];
