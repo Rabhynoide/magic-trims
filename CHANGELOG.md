@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Annonce Discord des releases simplifiée** : seulement la liste des changements, la version du moteur et un seul lien vers la page de la release (plus de liens de PR, « by @… » ni « Full Changelog »). Rien ne change en jeu.
+
 - **Campagne de bugs : decks importés et de la communauté (outil de développement, aucun changement en jeu)** : sans option, la campagne joue tous les decks à 100 % auto des préconstruits, de tes decks importés dans l'appli et des decks partagés du groupe ; `--sources precons,importes,communaute` restreint, `--lister` montre la source de chaque deck. L'appli écrit pour cela `miroir-campagne.json` dans son dossier de données (decks importés + connexion au groupe, aucun secret en argument) ; serveur injoignable ou fichier absent : signalé, la campagne continue. Procédure dans `docs/campagne-bugs.md`.
 
 - **Version du moteur séparée de la version de l'appli** : le moteur de règles a son propre numéro (`ENGINE_VERSION`, 1 pour l'instant), augmenté seulement quand le comportement des règles change, pas pour une retouche d'interface. Le salon compare désormais ce numéro : deux amis avec une appli différente mais le même moteur peuvent jouer ensemble (sans le numéro, ancienne comparaison de l'appli). Il s'affiche à côté de la version de l'appli, dans les notes de release et l'annonce Discord, dans le rapport et les replays de la campagne de bugs, et dans le Prompt moteur. Règle d'augmentation dans `CLAUDE.md`. Rien ne change en jeu.
