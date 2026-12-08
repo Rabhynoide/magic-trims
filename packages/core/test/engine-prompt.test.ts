@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyGap, enginePrompt, transverseNotions, type GapCard } from "../src/index.js";
+import { classifyGap, enginePrompt, isDelicateGap, transverseNotions, type GapCard } from "../src/index.js";
 
 describe("prompt moteur", () => {
   it("classe les phrases par famille et issue", () => {
@@ -45,11 +45,35 @@ describe("prompt moteur : sections utiles à l'IA", () => {
     // Une phrase manquante n'apparaît qu'une fois (pas de seconde section Oracle).
     expect(text.split("Those permanents phase out").length - 1).toBe(1);
     expect(text).toContain("## À laisser de côté");
-    expect(text.indexOf("## À laisser de côté")).toBeLessThan(text.indexOf("Odd Spell") + 1);
+    expect(text.indexOf("## À laisser de côté")).toBeLessThan(text.lastIndexOf("Odd Spell") + 1);
   });
 
   it("ne mentionne pas le moteur quand il est inconnu", () => {
     expect(enginePrompt({ name: "Test", commanders: "", entries })).not.toContain("Analyse faite avec le moteur");
+  });
+});
+
+describe("prompt moteur : modèle, vérification, règles", () => {
+  const entries = [
+    { card: { name: "Simple One", typeLine: "Creature — Bear", oracleText: "Whenever Simple One attacks, the permanents phase out." }, quantity: 1 },
+    { card: { name: "Tricky One", typeLine: "Enchantment", oracleText: "If a creature would phase out, you may exile it instead." }, quantity: 1 },
+  ];
+
+  it("classe délicat / simple", () => {
+    expect(isDelicateGap("If a creature would phase out, you may exile it instead.")).toBe(true);
+    expect(isDelicateGap("Gain control of target creature.")).toBe(true);
+    expect(isDelicateGap("Ward {2}")).toBe(false);
+  });
+
+  it("propose la répartition par modèle, la campagne, la version et les règles", () => {
+    const text = enginePrompt({ name: "Mon Deck", commanders: "", entries });
+    expect(text).toContain("## Modèle conseillé");
+    expect(text).toContain("Opus");
+    expect(text).toContain("deux fils séparés");
+    expect(text).toContain('--decks "Mon Deck"');
+    expect(text).toContain("ENGINE_VERSION");
+    expect(text).toContain("je prends");
+    expect(text).toContain("règles officielles");
   });
 });
 

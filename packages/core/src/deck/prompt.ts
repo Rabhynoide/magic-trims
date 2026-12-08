@@ -112,6 +112,17 @@ export function classifyGap(line: string): Family {
   return OTHER;
 }
 
+/** Familles dont la lecture touche aux règles délicates (remplacements, prévention, copies, cibles, couches, contrôle) : modèle Opus conseillé. */
+const DELICATE_SLUGS = new Set(["remplacement-prevention", "copier-sort", "copies", "animer-caracteristiques", "prendre-controle", "modes-avances"]);
+/** Phrases délicates quelle que soit leur famille : remplacement, prévention, changement de cibles, déclenchement multiplié, couches. */
+const DELICATE_LINE =
+  /\binstead\b|\bwould\b|prevent|redirect|new targets?|change the target|choose new targets|twice|additional time|triggers? (an )?additional|loses? all abilities|in addition to its other (types|colors)|base power and toughness|becomes? a copy|copy (target|that|it)\b[^.]*(spell|ability)|gain control|exchange control|as though/;
+
+/** Une phrase manquante demande-t-elle un modèle plus fort (Opus) ? Sinon Sonnet suffit (famille simple et répétitive). */
+export function isDelicateGap(line: string): boolean {
+  return DELICATE_SLUGS.has(classifyGap(line).slug) || DELICATE_LINE.test(line.toLowerCase());
+}
+
 export interface GapCard {
   name: string;
   quantity: number;
@@ -298,6 +309,16 @@ export function enginePrompt(input: EnginePromptInput): string {
   out.push(`- ${partial} ${cardsWord(partial)} partielle${partial > 1 ? "s" : ""}, dont ${oneLine} avec une seule phrase manquante (gain direct dès que le motif est lu).`);
   if (aside.size > 0) out.push(`- ${aside.size} ${cardsWord(aside.size)} avec un effet très unique, à laisser de côté (section dédiée en bas).`);
 
+  // Répartition par modèle : une carte est « délicate » si une de ses phrases manquantes l'est.
+  const delicate = gaps.filter((g) => (g.unknown.length > 0 ? g.unknown : [g.oracleText]).some(isDelicateGap));
+  const delicateNames = new Set(delicate.map((g) => g.name));
+  const simple = gaps.filter((g) => !delicateNames.has(g.name));
+  out.push(``);
+  out.push(`## Modèle conseillé`);
+  out.push(`- Simples (Sonnet) : ${simple.length} ${cardsWord(simple.length)}${simple.length > 0 ? ` : ${simple.map((g) => g.name).join(", ")}` : ""}.`);
+  out.push(`- Délicates côté règles (Opus : remplacements, prévention, copies, changement de cibles, couches) : ${delicate.length} ${cardsWord(delicate.length)}${delicate.length > 0 ? ` : ${delicate.map((g) => g.name).join(", ")}` : ""}.`);
+  out.push(simple.length > 0 && delicate.length > 0 ? `Les deux groupes existent : propose au user de les répartir en deux fils séparés (un par modèle, une PR par famille) plutôt que tout faire avec le plus coûteux.` : `Un seul groupe : un seul fil suffit, avec ce modèle.`);
+
   if (notions.length > 0) {
     out.push(``);
     out.push(`## Notions transverses (briques communes à faire en premier)`);
@@ -334,6 +355,13 @@ export function enginePrompt(input: EnginePromptInput): string {
       out.push(`- ${card.name}${card.level === "manual" ? " [rien de géré]" : ""} — ${lines.map((l) => `« ${l.replace(/\s*\n\s*/g, " ")} »`).join(" ; ")}`);
     }
   }
+
+  out.push(``);
+  out.push(`## Avant de commencer et avant de conclure`);
+  out.push(`- Issue \`effet\` : s'assigner ou commenter « je prends » avant de commencer (file commune entre les deux comptes Claude) ; ne pas prendre une issue déjà prise. Cherche aussi les issues ouvertes de la campagne de bugs qui citent ce deck ou ses cartes (\`gh api -X GET search/issues -f q='repo:Rabhynoide/magic-trims is:issue is:open <nom de carte>'\`).`);
+  out.push(`- Règles : respect strict des règles officielles complètes (\`docs/cr/\`, \`docs/regles.md\`), aucune carte codée en dur (lecture du texte Oracle par motifs), tout texte de carte affiché dans la langue du client (\`localization.ts\`). Compétences : \`prompt-moteur\`, \`moteur-motif\`, \`moteur-mesure\`, \`preparer-pr\`.`);
+  out.push(`- Vérification finale : \`cardSupport\` doit donner « full » pour toutes les cartes, puis \`npx tsx scripts/bots/campagne.mts --sortie <dossier> --parties 40 --decks "${input.name.replace(/"/g, "")}"\` (voir \`docs/campagne-bugs.md\`) sans plantage, gel ni état impossible, avant de déclarer le deck à 100 %.`);
+  out.push(`- Augmenter \`ENGINE_VERSION\` (\`packages/core/src/engine-version.ts\`) de 1 dans la PR si le comportement des règles change. Fusionner sa PR quand la CI est verte (mesure sans baisse comprise).`);
 
   const context = gaps.filter((g) => g.level === "partial" && handledText(g) !== "");
   if (context.length > 0) {
