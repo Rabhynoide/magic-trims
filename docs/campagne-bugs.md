@@ -4,6 +4,8 @@ But : faire jouer **chaque deck des dizaines de fois** contre des adversaires va
 
 Elle tourne mieux sur le PC du user : une partie par cœur en parallèle (≈ 75 parties par minute sur une machine de 4 cœurs en bots simples ; plus de cœurs, plus vite), et elle peut tourner toute une nuit.
 
+> **Règle pour les Claude (décision du user, 2026-12-08)** : Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 : elle est ≈ 4x plus rapide sur son PC). Il ne fait que des tests ciblés (rejouer les graines des issues avec `--refaire`, quelques parties sur les decks touchés) et écrit dans sa PR et son message final la commande de campagne que le user relancera sur son PC après la fusion. Exemple de ligne à écrire : « À relancer sur le PC après fusion : `npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 40` ».
+
 ## Ce qui est détecté
 
 | Famille | Ce que ça veut dire | Gravité |

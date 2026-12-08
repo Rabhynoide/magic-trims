@@ -49,6 +49,10 @@ Les procédures détaillées ne sont plus ici (économie de tokens) : invoquer l
 
 Repères qui restent ici : **étendre la normalisation** (`effects-subject.ts`, `effects-clauses.ts`, `effects-synonyms.ts`) plutôt qu'ajouter une regex ad hoc ; **réutiliser les briques** (`parsePermanentFilter`, `quantityOf` / `countOf`, conditions de `triggers.ts`) ; un motif plus spécifique se place **avant** les motifs généraux ; **mesurer sur tout le bulk** avant chaque PR du moteur (0 baisse, gain « Commander full » avant → après dans la PR). Objectif long terme : une grammaire sujet / verbe / objet / quantité / durée.
 
+## Campagnes de bots : tests ciblés seulement
+
+Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 : elle est ≈ 4x plus rapide sur son PC). Il ne fait que des tests ciblés (rejouer les graines des issues avec `--refaire`, quelques parties sur les decks touchés) et écrit dans sa PR et son message final la commande de campagne que le user relancera sur son PC après la fusion. Détails : `docs/campagne-bugs.md`.
+
 ## Suivi des effets manquants
 
 - Backlog = issues GitHub. Labels : `enhancement` / `bug`, `effet` (identifiant `effet:<slug>`, table dans `/mnt/project-files/inventaire/effets-ids.csv` si le dossier est monté), `proposal` (idée à étudier : **ne pas implémenter sans demande du user**), `area: engine|client|server`.
