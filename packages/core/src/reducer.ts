@@ -926,7 +926,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
   },
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCard(g, cardId);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
@@ -1202,6 +1202,20 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const kickSacrifice = kickInfo?.sacrifice ? parsePermanentFilter(kickInfo.sacrifice) : null;
     const kickTap = kickInfo?.tap && !kickInfo.replicate ? parsePermanentFilter(kickInfo.tap) : null;
     if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickInfo.replicate && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
+    // Escouade (702.157a) : Thrill-Kill Disciple défausse une carte par paiement, Ruthless Radrat exile quatre cartes de son cimetière par paiement.
+    const squadPaid: CardInstance[] = [];
+    if (kickInfo?.squad && (kickInfo.discard || kickInfo.exileGraveyard)) {
+      const per = kickInfo.discard ?? kickInfo.exileGraveyard!;
+      const zone = kickInfo.discard ? "hand" : "graveyard";
+      const ids = [...new Set(squadCards ?? [])];
+      const what = kickInfo.discard ? "carte(s) de ta main à défausser" : "carte(s) de ton cimetière à exiler";
+      if (ids.length !== per * kicks || (squadCards ?? []).length !== ids.length) throw new ActionError(`Escouade : choisis ${per * kicks} ${what} (${per} par paiement).`);
+      for (const id of ids) {
+        const c = getCard(g, id);
+        if (c.zone !== zone || c.ownerId !== actor.id || c.instanceId === card.instanceId) throw new ActionError(`Escouade : il faut des ${what}.`);
+        squadPaid.push(c);
+      }
+    } else if (squadCards?.length) throw new ActionError("Ce sort n'a pas d'escouade à payer avec des cartes.");
     // Exterminate! (« Replicate—Tap an untapped Dalek you control ») : un permanent dégagé différent engagé par paiement.
     const replicateTapped: CardInstance[] = [];
     if (kickInfo?.replicate && kickInfo.tap) {
@@ -1527,6 +1541,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       log(g, actor.id, `${actor.name} fait gagner ${effects.alternativeOpponentLife} PV à ${lifeFoe.name} (coût alternatif de ${name}).`);
       changeLife(g, lifeFoe.id, effects.alternativeOpponentLife);
     }
+    if (squadPaid.length > 0) {
+      log(g, actor.id, `${actor.name} ${kickInfo?.discard ? "défausse" : "exile de son cimetière"} ${squadPaid.map((c) => cardName(g, c)).join(", ")} (escouade de ${name}).`);
+      for (const c of squadPaid) {
+        if (kickInfo?.discard) discardCard(g, c.instanceId);
+        else moveCardTo(g, c.instanceId, "exile", "top");
+      }
+    }
     if (escaped.length > 0) {
       for (const c of escaped) moveCardTo(g, c.instanceId, "exile", "top");
       log(g, actor.id, `${actor.name} exile ${escaped.map((c) => cardName(g, c)).join(", ")} de son cimetière (échappée).`);
@@ -1633,7 +1654,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       x !== undefined ? `X = ${xValue}` : "",
       alternative ? (effects?.overload ? "surcharge" : effects?.awaken ? "éveil" : "coût alternatif") : "",
       evokeCost ? "évocation" : "",
-      kicks > 0 ? (kickedWith.length ? `kicker ${kickedWith.map((i) => kickOptions![i]!).join(" et ")}` : kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
+      kicks > 0 ? (kickedWith.length ? `kicker ${kickedWith.map((i) => kickOptions![i]!).join(" et ")}` : kickInfo?.squad ? `escouade${kickInfo.mana ? ` ${kickInfo.mana}` : ""} × ${kicks}` : kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
       fromCommand ? "depuis la zone de commandement" : "",
       permission ? `${permission.reason}${permission.free ? ", sans payer son coût" : permission.foretell ? ` pour ${permission.foretell}` : ""}` : "",
       tax > 0 ? `taxe de commandant {${tax}}` : "",

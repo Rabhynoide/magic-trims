@@ -1516,7 +1516,7 @@ type EffectBase =
   | { type: "copyEach"; filter: PermanentFilter }
   | { type: "copyTarget"; target: number; except?: CopyExcept; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
-  | { type: "copySelf"; except?: CopyExcept }
+  | { type: "copySelf"; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
   | { type: "fight"; a: number; b: number }
   /** Brash Taunter : « ~ fights another target creature » : la source (permanent de la capacité, ou le sort lui-même s'il est sur le champ) se bat. */
