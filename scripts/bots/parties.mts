@@ -6,7 +6,8 @@
 // Options : --parties N (10) · --graine S (aléatoire ; la partie i prend S+i) · --sortie DOSSIER (défaut : <tmp>/magic-trims-parties, hors dépôt)
 //           --max-actions N (20000) · --max-tours N (60) · --tourner (tourne les decks d'une partie à l'autre : place de départ équilibrée)
 //           --fils N (un par cœur) : parties jouées en même temps, chacune dans un thread
-//           --ia evalue,simple : le bot de chaque deck (simple par défaut ; evalue = recherche à un coup, packages/core/src/ia/)
+//           --ia evalue,simple : le bot de chaque deck (simple par défaut ; evalue = recherche à un coup ; recherche = manches jouées
+//           quelques tours plus loin, packages/core/src/ia/) · --temps-ia MS : temps de réflexion par décision de ces bots
 //           --ia-alterner : les bots tournent d'une partie à l'autre (mêmes decks, bots échangés) ; le résumé compte alors les victoires par bot
 // Sortie : un résumé court sur la sortie standard ; replays dans <sortie>/parties-<date>.jsonl.gz (ligne 1 : en-tête avec decks et version,
 // puis une ligne par partie : graine, résultat, actions). Code de sortie 1 s'il y a un plantage ou un gel. --delai S (60) = silence maximal d'une partie avant de la déclarer gelée.
@@ -121,7 +122,8 @@ const maxTurns = num("max-tours", 60);
 const timeoutMs = num("delai", 60) * 1000;
 const rotate = args.includes("--tourner");
 const iaArg = (opt("ia") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-if (iaArg.some((k) => k !== "simple" && k !== "evalue")) throw new Error("--ia attend une liste de « simple » ou « evalue ».");
+if (iaArg.some((k) => k !== "simple" && k !== "evalue" && k !== "recherche")) throw new Error("--ia attend une liste de « simple », « evalue » ou « recherche ».");
+const botTimeMs = opt("temps-ia") === undefined ? undefined : num("temps-ia", 0);
 const ia: BotKind[] = decks.map((_, k) => (iaArg[k] as BotKind | undefined) ?? "simple");
 const rotateIa = args.includes("--ia-alterner");
 /** Le bot de chaque place pour la partie i (les bots suivent les decks, ou tournent avec --ia-alterner). */
@@ -168,7 +170,7 @@ async function runGame(slot: Slot, gameDecks: SimDeck[], seed: number, bots: Bot
     const onError = (e: Error) => { cleanup(); rej(e); };
     worker.on("message", onMessage);
     worker.on("error", onError);
-    worker.postMessage({ decks: gameDecks, seed, maxActions, maxTurns, bots });
+    worker.postMessage({ decks: gameDecks, seed, maxActions, maxTurns, bots, botTimeMs });
   });
 }
 const threads = Math.max(1, Math.min(num("fils", availableParallelism()), parties));

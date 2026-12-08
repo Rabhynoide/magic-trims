@@ -293,6 +293,55 @@ describe("bots", () => {
     expect(alice.last("state").view.turn.activePlayerId).toBe(aliceId);
   });
 
+  it("le niveau du bot est gardé et un niveau inconnu est refusé", () => {
+    const host = new GameHost({ hostKey: "secret", seed: 3, botDelayMs: null });
+    const alice = new Conn(host, "a");
+    alice.hello("Alice", { hostKey: "secret" });
+    alice.send({ type: "addBot", deck: fakeDeck("Bot"), level: "difficile" });
+    alice.send({ type: "addBot", deck: fakeDeck("Bot") });
+    expect(alice.last("lobby").lobby.players.map((p) => p.botLevel)).toEqual([undefined, "difficile", "moyen"]);
+    alice.send({ type: "addBot", deck: fakeDeck("Bot"), level: "dieu" } as unknown as ClientMessage);
+    expect(alice.last("error").message).toMatch(/Niveau de bot inconnu/);
+  });
+
+  it("avec un thread de réflexion, le coup est joué s'il arrive sur la même partie, sinon le bot recommence", async () => {
+    vi.useFakeTimers();
+    try {
+      const calls: number[] = [];
+      let release: (() => void) | null = null;
+      const host = new GameHost({
+        hostKey: "secret",
+        seed: 3,
+        botDelayMs: 10,
+        botThinker: async (game, botId) => {
+          calls.push(game.version);
+          // La première réflexion attend : pendant ce temps, Alice garde sa main (la partie change).
+          if (calls.length === 1) await new Promise<void>((r) => (release = r));
+          return { type: "keepHand" } as const;
+        },
+      });
+      const alice = new Conn(host, "a");
+      alice.hello("Alice", { hostKey: "secret" });
+      alice.send({ type: "setDeck", deck: fakeDeck("Alice") });
+      alice.send({ type: "addBot", deck: fakeDeck("Bot"), level: "difficile" });
+      alice.send({ type: "start" });
+      const botId = alice.last("lobby").lobby.players[1]!.id;
+      await vi.advanceTimersByTimeAsync(20);
+      expect(calls).toHaveLength(1);
+      alice.send({ type: "action", action: { type: "keepHand" } });
+      release!();
+      await vi.advanceTimersByTimeAsync(0);
+      // Coup oublié : la partie a changé pendant la réflexion.
+      expect(host.state!.players[botId]!.handKept).toBe(false);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(calls).toHaveLength(2);
+      expect(host.state!.players[botId]!.handKept).toBe(true);
+      host.stopBots();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("un joueur qui n'est pas l'hôte ne peut pas ajouter de bot", () => {
     const { conns } = setup(2);
     conns[1]!.send({ type: "addBot", deck: fakeDeck("Bot") });

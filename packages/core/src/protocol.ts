@@ -1,3 +1,4 @@
+import type { BotLevel } from "./ia/niveaux.js";
 import type { GameAction } from "./actions.js";
 import type { ClockState } from "./clock.js";
 import type { DeckIssue } from "./deck/validate.js";
@@ -44,6 +45,8 @@ export interface LobbyPlayer {
   connected: boolean;
   /** Joueur tenu par l'ordinateur. */
   isBot?: boolean;
+  /** Niveau du bot (absent d'un hôte d'avant les niveaux). */
+  botLevel?: BotLevel;
   /** Résumé du deck choisi, ou `null` s'il n'a pas encore été envoyé. */
   deck: {
     commanders: string[];
@@ -102,7 +105,7 @@ export type ClientMessage =
   /** Hôte seulement, avant le début de la partie. */
   | { type: "kick"; playerId: PlayerId }
   /** Hôte seulement, avant le début de la partie : ajoute un adversaire joué par l'ordinateur. */
-  | { type: "addBot"; deck: ResolvedDeck }
+  | { type: "addBot"; deck: ResolvedDeck; level?: BotLevel }
   | { type: "action"; action: GameAction; requestId?: string }
   | { type: "chat"; text: string }
   | { type: "ping" };

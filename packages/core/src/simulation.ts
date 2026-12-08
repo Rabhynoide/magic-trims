@@ -8,6 +8,7 @@
 import type { GameAction } from "./actions.js";
 import { chooseBotAction } from "./bot.js";
 import { chooseEvaluatedAction } from "./ia/bot-evalue.js";
+import { chooseSearchAction } from "./ia/recherche.js";
 import { evaluateOutcome } from "./modes.js";
 import { applyAction } from "./reducer.js";
 import { createGame } from "./setup.js";
@@ -30,13 +31,18 @@ export interface SimOptions {
   maxActions?: number;
   /** Arrêt de sécurité : numéro de tour (par défaut 60). */
   maxTurns?: number;
-  /** Le bot de chaque joueur (même ordre que `decks`) : `simple` (défaut) ou `evalue` (recherche à un coup, `ia/bot-evalue.ts`). */
+  /**
+   * Le bot de chaque joueur (même ordre que `decks`) : `simple` (défaut), `evalue` (recherche à un coup, `ia/bot-evalue.ts`)
+   * ou `recherche` (manches jouées jusqu'à quelques tours plus loin, `ia/recherche.ts`).
+   */
   bots?: BotKind[];
+  /** Temps de réflexion par décision des bots `evalue` et `recherche`, en millisecondes (défaut : celui de chaque bot). */
+  botTimeMs?: number;
   /** Appelé toutes les 25 actions (pour repérer où une partie se fige). */
   onProgress?: (actions: number, turn: number) => void;
 }
 
-export type BotKind = "simple" | "evalue";
+export type BotKind = "simple" | "evalue" | "recherche";
 
 export type SimEnd = "victoire" | "nul" | "limite" | "blocage" | "plantage" | "gel";
 
@@ -118,7 +124,12 @@ export function playBotGame(options: SimOptions): SimGame {
       if (refusedAt.get(id) === g.version) continue;
       let action: GameAction | null;
       try {
-        action = options.bots?.[ids.indexOf(id)] === "evalue" ? chooseEvaluatedAction(g, id) : chooseBotAction(g, id);
+        const kind = options.bots?.[ids.indexOf(id)] ?? "simple";
+        const timeMs = options.botTimeMs;
+        action =
+          kind === "evalue" ? chooseEvaluatedAction(g, id, { timeMs })
+          : kind === "recherche" ? chooseSearchAction(g, id, { timeMs })
+          : chooseBotAction(g, id);
       } catch (err) {
         result.end = "plantage";
         result.crash = `chooseBotAction(${id}) : ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`;

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  BOT_LEVELS,
+  type BotLevel,
   formatAppVersion,
   GAME_MODES,
   sameAppVersion,
@@ -28,6 +30,7 @@ export function Lobby() {
   const [selected, setSelected] = useState<string | null>(storage.getSelectedDeck());
   const [importing, setImporting] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [botLevel, setBotLevel] = useState<BotLevel>("moyen");
   const selectedDeck = decks.find((d) => d.id === selected);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const config = lobby.config;
@@ -148,7 +151,11 @@ export function Lobby() {
                 <div className="player-line">
                   <strong>{p.name}</strong>
                   {p.isHost && <span className="badge">hôte</span>}
-                  {p.isBot && <span className="badge">bot</span>}
+                  {p.isBot && (
+                    <span className="badge" title={p.botLevel ? BOT_LEVELS[p.botLevel].description : undefined}>
+                      {p.botLevel ? `bot ${BOT_LEVELS[p.botLevel].label.toLowerCase()}` : "bot"}
+                    </span>
+                  )}
                   {p.id === s.playerId && <span className="badge badge-me">toi</span>}
                   {!p.connected && <span className="badge badge-warn">déconnecté</span>}
                   {versionDiffers(p) && (
@@ -204,11 +211,23 @@ export function Lobby() {
           {s.isHost && lobby.players.length < lobby.maxPlayers && (
             <div className="row">
               <select
+                value={botLevel}
+                aria-label="Niveau du bot"
+                title={BOT_LEVELS[botLevel].description}
+                onChange={(e) => setBotLevel(e.target.value as BotLevel)}
+              >
+                {(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => (
+                  <option key={l} value={l}>
+                    Bot {BOT_LEVELS[l].label.toLowerCase()}
+                  </option>
+                ))}
+              </select>
+              <select
                 value=""
                 aria-label="Ajouter un bot"
                 onChange={(e) => {
                   const deck = decks.find((d) => d.id === e.target.value);
-                  if (deck) session.client?.addBot(deck.deck);
+                  if (deck) session.client?.addBot(deck.deck, botLevel);
                 }}
               >
                 <option value="" disabled>

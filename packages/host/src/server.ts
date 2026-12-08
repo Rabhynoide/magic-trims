@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { DEFAULT_PORT, encodeJoinCode, type AppVersion } from "@magic-trims/core";
 import { WebSocketServer, type WebSocket } from "ws";
-import { GameHost, type GameReport, type HostSnapshot } from "./game-host.js";
+import { GameHost, type BotThinker, type GameReport, type HostSnapshot } from "./game-host.js";
 import { describeAddress, lanAddresses } from "./network.js";
 import { debouncedSaver } from "./persistence.js";
 import { openPort, type PortMapping } from "./upnp.js";
@@ -24,6 +24,8 @@ export interface HostServerOptions {
   onGameOver?: (report: GameReport) => void;
   /** Appelé à la fin (ou à l'interruption) d'une partie contre des bots : journal complet, à garder en local. */
   onBotGame?: (report: GameReport) => void;
+  /** Réflexion des bots hors du fil principal (l'appli : threads). */
+  botThinker?: BotThinker;
 }
 
 export interface JoinAddress {
@@ -61,6 +63,7 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
     ...(options.app ? { app: options.app } : {}),
     ...(options.onGameOver ? { onGameOver: options.onGameOver } : {}),
     ...(options.onBotGame ? { onBotGame: options.onBotGame } : {}),
+    ...(options.botThinker ? { botThinker: options.botThinker } : {}),
     ...(saver ? { onChange: (s: HostSnapshot) => saver.save(s) } : {}),
   };
   const host = options.restore ? GameHost.restore(options.restore, hostOptions) : new GameHost(hostOptions);
