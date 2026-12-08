@@ -46,3 +46,7 @@ export * from "./central.js";
 export * from "./history.js";
 export * from "./dungeons.js";
 export * from "./table-events.js";
+export * from "./ia/evaluation.js";
+export * from "./ia/coups.js";
+export * from "./ia/determinisation.js";
+export * from "./ia/bot-evalue.js";
