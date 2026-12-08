@@ -77,6 +77,26 @@ const sameDeck = (a: SavedDeck, b: SavedDeck) =>
 /** Date de dernière modification d'un deck (celle d'import pour les decks d'avant la synchro). */
 export const deckTime = (d: SavedDeck) => d.updatedAt ?? d.importedAt;
 
+/**
+ * Copie des decks importés et de la connexion au groupe dans un fichier du dossier de données (voir `campagne:miroir`),
+ * pour que `scripts/bots/campagne.mts` joue aussi les decks importés et ceux de la communauté. Sans effet hors Electron.
+ */
+let miroirTimer: ReturnType<typeof setTimeout> | undefined;
+export function mirrorForCampaign(): void {
+  if (!window.magic?.writeCampaignMirror) return;
+  clearTimeout(miroirTimer);
+  miroirTimer = setTimeout(() => {
+    const central = read<CentralSettings | null>(KEYS.central, null);
+    const contenu = JSON.stringify({
+      version: 1,
+      decks: read<SavedDeck[]>(KEYS.decks, []),
+      central: central ? { url: central.url, token: central.token, groupe: central.group.name } : null,
+    });
+    void window.magic?.writeCampaignMirror(contenu).catch(() => undefined);
+  }, 2000);
+}
+if (typeof window !== "undefined") window.addEventListener("load", mirrorForCampaign);
+
 export const storage = {
   getName: () => read<string>(KEYS.name, ""),
   setName: (name: string) => write(KEYS.name, name),
@@ -99,6 +119,7 @@ export const storage = {
     write(KEYS.decks, next);
     write(KEYS.deletedDecks, deletions.slice(-500));
     window.dispatchEvent(new Event(DECKS_CHANGED));
+    mirrorForCampaign();
   },
   getDeckDeletions: () => read<DeckDeletion[]>(KEYS.deletedDecks, []),
   /** Écriture venue de la synchronisation : garde les dates reçues et ne crée pas de suppression. */
@@ -107,6 +128,7 @@ export const storage = {
     const settled = new Set(settledDeletions);
     write(KEYS.deletedDecks, read<DeckDeletion[]>(KEYS.deletedDecks, []).filter((x) => !settled.has(x.id)));
     window.dispatchEvent(new Event(DECKS_SYNCED));
+    mirrorForCampaign();
   },
   getLastCode: () => read<string>(KEYS.lastCode, ""),
   setLastCode: (code: string) => write(KEYS.lastCode, code),
@@ -124,5 +146,8 @@ export const storage = {
   getOpenRoom: () => read<boolean>(KEYS.openRoom, false),
   setOpenRoom: (on: boolean) => write(KEYS.openRoom, on),
   getCentral: () => read<CentralSettings | null>(KEYS.central, null),
-  setCentral: (central: CentralSettings | null) => write(KEYS.central, central),
+  setCentral: (central: CentralSettings | null) => {
+    write(KEYS.central, central);
+    mirrorForCampaign();
+  },
 };

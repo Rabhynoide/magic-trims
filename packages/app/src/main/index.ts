@@ -113,6 +113,12 @@ ipcMain.handle("logs:openBotFolder", async () => {
   await shell.openPath(botLogsDir);
 });
 
+/** Copie lisible hors de l'appli (decks importés + connexion au groupe) pour `scripts/bots/campagne.mts` : le stockage de l'interface (localStorage) n'est pas lisible par un script. */
+ipcMain.handle("campagne:miroir", async (_e, contenu: string) => {
+  if (typeof contenu !== "string" || contenu.length > 200_000_000) return;
+  await writeFile(join(userData, "miroir-campagne.json"), contenu);
+});
+
 ipcMain.handle("host:stop", async () => {
   await server?.close();
   server = null;
