@@ -1,0 +1,53 @@
+/**
+ * Bot « test » des campagnes de bugs : le bot simple, plus des lancers d'éphémères et de rituels et des activations de
+ * capacités à des moments et avec des cibles variés (choisis au hasard parmi les coups que le moteur accepte). Le bot
+ * simple ne lance que des permanents ; sans ce mode, Swords to Plowshares, Harmonize, Blasphemous Act… ne sont jamais
+ * exercés par les campagnes. Ce n'est pas un bot pour jouer : il ne sert qu'à faire passer les cartes dans le moteur.
+ * Le bot simple et les autres bots ne sont pas touchés (le coût n'existe qu'avec `--ia test`).
+ */
+import type { GameAction } from "../actions.js";
+import { chooseBotAction } from "../bot.js";
+import { isActivePlayer } from "../modes.js";
+import { withLayerScope } from "../layers.js";
+import { tryAction } from "../reducer.js";
+import { activeTurnControl } from "../clock.js";
+import type { GameState, PlayerId } from "../types.js";
+import { testBotExtras } from "./coups.js";
+
+/** Coups supplémentaires par joueur et par tour (borne aussi les boucles de capacités qui se dégèlent elles-mêmes). */
+const EXTRAS_PAR_TOUR = 8;
+const budget = new Map<string, { turn: number; used: number }>();
+
+/** Hasard déterministe (partie rejouable) : dépend de la partie, du tour, de la version de l'état et du joueur. */
+function hasard(g: GameState, botId: PlayerId, salt: number): number {
+  let h = 2166136261;
+  for (const c of `${g.id}|${g.turn.number}|${g.version}|${botId}|${salt}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h ^= h >>> 15;
+  h = Math.imul(h, 2246822507);
+  h ^= h >>> 13;
+  return (h >>> 0) / 2 ** 32;
+}
+
+export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | null {
+  const base = chooseBotAction(g, botId);
+  if (g.priority || g.turn.step !== "main1" && g.turn.step !== "main2") return base;
+  if (!isActivePlayer(g, botId) || activeTurnControl(g)?.controlledId === botId) return base;
+  // Un terrain d'abord (comme le bot simple) ; sinon, une fois sur deux avant les permanents, sinon quand il n'a plus rien d'autre.
+  if (base?.type === "playLand") return base;
+  const passe = base?.type === "nextStep";
+  if (!passe && hasard(g, botId, 1) < 0.5) return base;
+  const b = budget.get(g.id) ?? { turn: -1, used: 0 };
+  if (b.turn !== g.turn.number) { b.turn = g.turn.number; b.used = 0; }
+  budget.set(g.id, b);
+  if (b.used >= EXTRAS_PAR_TOUR) return base;
+  const extra = withLayerScope(g, () => {
+    const { spells, abilities } = testBotExtras(g, botId);
+    // Les sorts d'abord (plus rares), les capacités ensuite ; un choix au hasard dans chaque liste.
+    const pick = (list: GameAction[]) => list[Math.floor(hasard(g, botId, 2) * list.length)];
+    const choisi = hasard(g, botId, 3) < 0.6 ? (pick(spells) ?? pick(abilities)) : (pick(abilities) ?? pick(spells));
+    return choisi && tryAction(g, { actorId: botId, action: choisi }).ok ? choisi : null;
+  });
+  if (!extra) return base;
+  b.used++;
+  return extra;
+}

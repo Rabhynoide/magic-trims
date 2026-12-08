@@ -48,7 +48,8 @@ export function checkInvariants(g: GameState, baseline?: DeckBaseline): string[]
       if (!Number.isFinite(v) || !Number.isInteger(v) || v < 0) out.push(`Marqueur invalide : ${label(g, c.instanceId)} a ${v} marqueur ${k}`);
     }
     if (c.attachedTo && !g.cards[c.attachedTo]) out.push(`Attachement orphelin : ${label(g, c.instanceId)} attachée à (${c.attachedTo}), absente de l'état`);
-    if (c.attachedTo && c.zone !== "battlefield") out.push(`Attachement hors du champ de bataille : ${label(g, c.instanceId)} en ${c.zone} reste attachée`);
+    // Un permanent mis hors phase reste attaché (702.26 : les attachements changent de phase avec leur hôte).
+    if (c.attachedTo && c.zone !== "battlefield" && c.zone !== "phasedOut") out.push(`Attachement hors du champ de bataille : ${label(g, c.instanceId)} en ${c.zone} reste attachée`);
     if (c.zone === "library" && c.tapped) out.push(`Carte engagée en bibliothèque : ${label(g, c.instanceId)}`);
   }
   for (const p of Object.values(g.players)) {

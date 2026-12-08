@@ -63,7 +63,7 @@ const maxTurns = num("max-tours", 60);
 const timeoutMs = num("delai", 60) * 1000;
 const rotate = args.includes("--tourner");
 const iaArg = (opt("ia") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-if (iaArg.some((k) => k !== "simple" && k !== "evalue" && k !== "recherche")) throw new Error("--ia attend une liste de « simple », « evalue » ou « recherche ».");
+if (iaArg.some((k) => k !== "simple" && k !== "evalue" && k !== "recherche" && k !== "test")) throw new Error("--ia attend une liste de « simple », « evalue », « recherche » ou « test ».");
 const botTimeMs = opt("temps-ia") === undefined ? undefined : num("temps-ia", 0);
 const ia: BotKind[] = decks.map((_, k) => (iaArg[k] as BotKind | undefined) ?? "simple");
 const rotateIa = args.includes("--ia-alterner");
