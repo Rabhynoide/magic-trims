@@ -70,6 +70,8 @@ export interface ManaOption {
   life?: number;
   /** Mogg Hollows, Thalakos Lowlands : « This land doesn't untap during your next untap step » (502.3). */
   noUntapNext?: boolean;
+  /** Raucous Audience : « If you control a creature with power 4 or greater, add {G}{G} instead » : remplace `mana` si la condition est vraie à l'activation. */
+  insteadIfPower?: { minPower: number; mana: ManaType[] };
 }
 
 /**
@@ -84,9 +86,10 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
   let damage = 0;
   let life = 0;
   let noUntapNext = false;
+  let insteadIfPower: ManaOption["insteadIfPower"];
   const add = (mana: ManaType[]) => {
-    if (mana.length > 0 && !options.some((o) => o.mana.join() === mana.join() && !!o.only === !!only && (o.damage ?? 0) === damage && (o.life ?? 0) === life && !!o.noUntapNext === noUntapNext)) {
-      options.push({ mana, ...(only ? { only } : {}), ...(damage > 0 ? { damage } : {}), ...(life > 0 ? { life } : {}), ...(noUntapNext ? { noUntapNext } : {}) });
+    if (mana.length > 0 && !options.some((o) => o.mana.join() === mana.join() && !!o.only === !!only && (o.damage ?? 0) === damage && (o.life ?? 0) === life && !!o.noUntapNext === noUntapNext && o.insteadIfPower?.mana.join() === insteadIfPower?.mana.join())) {
+      options.push({ mana, ...(only ? { only } : {}), ...(damage > 0 ? { damage } : {}), ...(life > 0 ? { life } : {}), ...(noUntapNext ? { noUntapNext } : {}), ...(insteadIfPower ? { insteadIfPower } : {}) });
     }
   };
 
@@ -109,6 +112,8 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     life = (match[1] ? Number(match[1]) : 0) + (lost ? Number(lost[1]) : 0);
     noUntapNext = /\b(?:this land|~) doesn't untap during your next untap step\b/i.test(rest);
     only = manaRestriction(line);
+    const instead = /If you control an? creature with power (\d+) or greater, add ((?:\{[WUBRGC]\})+) instead\./i.exec(rest);
+    insteadIfPower = instead ? { minPower: Number(instead[1]), mana: [...instead[2]!.matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1] as ManaType) } : undefined;
     if (/^two mana in any combination of colors$/i.test(effect)) {
       const colors = ["W", "U", "B", "R", "G"] as const;
       colors.forEach((a, i) => colors.slice(i).forEach((b) => add([a, b])));
