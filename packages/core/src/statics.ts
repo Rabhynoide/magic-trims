@@ -2233,7 +2233,7 @@ function stripFlags(statics: StaticAbility[]): { becomes: boolean; strip: boolea
 
 /** Les capacités imprimées du permanent sont-elles perdues (613.1f, « loses all abilities ») ? */
 export function lostPrintedAbilities(g: GameState, card: CardInstance): boolean {
-  return card.zone === "battlefield" && !card.faceDown && maybeStripped(g, card) && characteristics(g, card).noPrinted;
+  return card.zone === "battlefield" && !card.faceDown && maybeStripped(g, card) && characteristicsBeforePT(g, card).noPrinted;
 }
 
 /** Effets statiques de la face visible d'un permanent : rien s'il a perdu ses capacités. */
@@ -2245,8 +2245,22 @@ export function devotionBonus(g: GameState, playerId: PlayerId): number {
 }
 
 export function staticsOf(g: GameState, card: CardInstance): StaticAbility[] {
-  if (card.faceDown || card.zone !== "battlefield" || lostPrintedAbilities(g, card)) return [];
-  return rawStaticsOf(g, card);
+  if (card.faceDown || card.zone !== "battlefield") return [];
+  const raw = rawStaticsOf(g, card);
+  // Sans statique imprimé, rien à perdre : pas besoin de chercher qui retire des capacités (coûteux hors d'une portée).
+  if (raw.length === 0 || lostPrintedAbilities(g, card)) return [];
+  return raw;
+}
+
+/**
+ * Les statiques d'une sorte (`staticsOf` filtré) : la perte des capacités (coûteuse à vérifier hors d'une portée) n'est
+ * cherchée que si le permanent a un statique imprimé de cette sorte.
+ */
+export function staticsOfKind<K extends StaticAbility["kind"]>(g: GameState, card: CardInstance, kind: K): Extract<StaticAbility, { kind: K }>[] {
+  if (card.faceDown || card.zone !== "battlefield") return [];
+  const raw = rawStaticsOf(g, card);
+  if (!raw.some((s) => s.kind === kind)) return [];
+  return staticsOf(g, card).filter((s): s is Extract<StaticAbility, { kind: K }> => s.kind === kind);
 }
 
 function battlefield(g: GameState): CardInstance[] {
@@ -2268,7 +2282,8 @@ export function cardTypeLine(g: GameState, card: CardInstance): string {
   const data = g.cardData[card.cardId];
   const printed = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
   if (card.zone !== "battlefield" || card.faceDown) return printed;
-  const st = characteristics(g, card);
+  // Les types : couches 1 à 4 ; la couche 7 ne les change pas (613.4).
+  const st = characteristicsBeforePT(g, card);
   const now = stateTypeLine(st);
   const base = parseTypeLine(printed);
   return sameStrings(base.types, st.types) && sameStrings(base.subtypes, st.subtypes) && sameStrings(base.supertypes, st.supertypes) ? printed : now;
@@ -2383,6 +2398,15 @@ export function stateHasCreatureType(st: CardState, subtype: string): boolean {
 /** Les permanents qui correspondent au filtre, vus depuis la source. */
 function permanentsMatching(g: GameState, filter: PermFilter, source: CardInstance): CardInstance[] {
   return battlefield(g).filter((c) => matchesFilter(g, c, filter, source));
+}
+
+/** Le décompte atteint-il `min` ? Les permanents sont parcourus dans le même ordre que `countValue`, jusqu'à `min`. */
+export function countAtLeast(g: GameState, spec: CountSpec, source: CardInstance, min: number): boolean {
+  if (spec.kind !== "permanents" || !g.players[source.controllerId]) return countValue(g, spec, source) >= min;
+  if (min <= 0) return true;
+  let n = 0;
+  for (const c of battlefield(g)) if (matchesFilter(g, c, spec.filter, source) && ++n >= min) return true;
+  return false;
 }
 
 /** La valeur d'un nombre lu dans le texte (« for each … ») pour ce permanent. */
@@ -2762,7 +2786,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
 
 /** Les mots-clés (minuscules) que les effets (couche 6) donnent à ce permanent : seigneurs, Auras, Équipements, sorts, marqueurs. */
 export function grantedTo(g: GameState, card: CardInstance): { keywords: string[] } {
-  return { keywords: card.zone === "battlefield" ? characteristics(g, card).keywords : [] };
+  return { keywords: card.zone === "battlefield" ? characteristicsBeforePT(g, card).keywords : [] };
 }
 
 /** Les obligations de blocage (509.1c) qui pèsent sur cette créature : imprimées (statique) ou données (aura, équipement, effet). */
@@ -2832,7 +2856,7 @@ export function playerKeywords(g: GameState, playerId: PlayerId): string[] {
 
 /** Un permanent de ce joueur a-t-il cet effet ? */
 function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"]): boolean {
-  return g.players[playerId]!.zones.battlefield.some((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === kind));
+  return g.players[playerId]!.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, kind).length > 0);
 }
 
 /** Un sort sur la pile ne peut pas être contré : son propre texte, un permanent de son contrôleur (Benevolent Geist) ou un effet du tour (Veil of Summer). */

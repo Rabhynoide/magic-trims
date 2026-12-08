@@ -10,9 +10,9 @@ import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, m
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown } from "./statics.js";
+import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown , rawStaticsOf } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
-import { addContinuousEffect, withEffectSource, withLayerScope, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
+import { addContinuousEffect, withEffectSource, withLayerScope, parseTypeLine, characteristics, characteristicsBeforePT, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { hasUmbraArmor, blockRestriction, cantAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, defenderBlocksAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -56,10 +56,30 @@ export class ActionError extends Error {}
 const PERSONAL_ACTIONS = new Set<GameAction["type"]>(["concede", "setPriorityStops", "stayTapped"]);
 
 /**
+ * Le dernier essai à blanc réussi sur un état (`tryAction`, le bot essaie ses coups avant de jouer) : quand l'action
+ * essayée est ensuite jouée pour de bon sur le même état, son résultat sert tel quel au lieu d'être recalculé. Le
+ * réducteur est une fonction pure de l'état et de l'action : le résultat est le même. Il ne sert qu'une fois
+ * (l'appelant peut ensuite modifier l'état reçu).
+ */
+const lastTry = new WeakMap<GameState, { key: string; result: ActionResult }>();
+
+/** Comme `applyAction`, mais un succès est gardé pour l'application suivante de la même action au même état. */
+export function tryAction(state: GameState, envelope: ActionEnvelope): ActionResult {
+  const result = applyAction(state, envelope);
+  if (result.ok) lastTry.set(state, { key: JSON.stringify(envelope), result });
+  return result;
+}
+
+/**
  * Applique une action à la partie. Ne modifie jamais `state` : retourne un
  * nouvel état, ou une erreur si l'action est refusée.
  */
 export function applyAction(state: GameState, original: ActionEnvelope): ActionResult {
+  const tried = lastTry.get(state);
+  if (tried) {
+    lastTry.delete(state);
+    if (tried.key === JSON.stringify(original)) return tried.result;
+  }
   // 722 : pendant un tour contrôlé, le joueur contrôlé ne décide plus de rien ; son contrôleur agit pour lui quand c'est à lui de jouer.
   const control = activeTurnControl(state);
   if (control && original.actorId === control.controlledId && !PERSONAL_ACTIONS.has(original.action.type)) {
@@ -3302,6 +3322,8 @@ function entryEffects(g: GameState, card: CardInstance): Replacement<EntryEvent>
     for (const id of p.zones.battlefield) {
       const source = g.cards[id];
       if (!source || id === card.instanceId) continue;
+      // `staticsOf` ne garde que des statiques imprimés : sans « othersEnterAsCopy » imprimé, inutile de chercher plus loin.
+      if (!rawStaticsOf(g, source).some((s) => s.kind === "othersEnterAsCopy")) continue;
       staticsOf(g, source).forEach((s, i) => {
         if (s.kind !== "othersEnterAsCopy" || (s.nontoken && card.isToken)) return;
         const model = s.of === "self" ? source : source.attachedTo ? g.cards[source.attachedTo] : undefined;
@@ -8606,7 +8628,7 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
 /** Les capacités de mana que d'autres permanents donnent à celui-ci (« Lands you control have "…" », « Enchanted land has "…" »). */
 function grantedManaAbilities(g: GameState, card: CardInstance, typeLine: string): string[] {
   // Capacités de mana gagnées par les couches (Imprisoned in the Moon : « {T}: Add {C} »).
-  const abilities: string[] = card.zone === "battlefield" && !card.faceDown ? characteristics(g, card).abilities.filter((t) => /^\{T\}: Add /.test(t)).map((t) => t.replace(/\.?$/, ".")) : [];
+  const abilities: string[] = card.zone === "battlefield" && !card.faceDown ? characteristicsBeforePT(g, card).abilities.filter((t) => /^\{T\}: Add /.test(t)).map((t) => t.replace(/\.?$/, ".")) : [];
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]?.zones.battlefield ?? []) {
       const other = g.cards[id]!;
@@ -9631,6 +9653,9 @@ function checkStateBasedActionsInner(g: GameState): void {
       withLayerScope(g, () => {
         for (const card of Object.values(g.cards)) {
           if (card.zone !== "battlefield" || card.faceDown) continue;
+          // Les capacités déclenchées vues à travers les couches sont au plus les imprimées (`abilitiesWithLayers`) :
+          // sans déclencheur d'état imprimé, inutile de calculer les couches du permanent.
+          if (!abilitiesOf(g.cardData[card.cardId], card.faceIndex).triggers.some((t) => t.condition.on === "stateHolds" || t.condition.on === "lifeAtLeast")) continue;
           for (const t of abilitiesOfCard(g, card).triggers) {
             if (t.condition.on === "stateHolds") {
               if (!staticConditionHolds(g, t.condition.condition, card)) continue;
@@ -11042,7 +11067,7 @@ export function cardName(g: GameState, card: CardInstance): string {
   if (!data) return "une carte";
   // Un effet qui donne un nom (Witness Protection) joue dans les couches.
   if (card.zone === "battlefield" && !card.faceDown) {
-    const named = characteristics(g, card).name;
+    const named = characteristicsBeforePT(g, card).name;
     if (named) return named;
   }
   return data.faces?.[card.faceIndex]?.name ?? data.name;

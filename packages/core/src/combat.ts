@@ -2,7 +2,7 @@
  * Combat : caractéristiques des créatures et mots-clés reconnus par le moteur.
  * Fonctions pures, sans modification de la partie.
  */
-import { characteristics, computePT, textBoxOf } from "./layers.js";
+import { characteristics, characteristicsBeforePT, computePT, textBoxOf } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_PLAYER } from "./text.js";
 import { CANT_BE_BLOCKED, type BlockerMatch, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
 import { CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
@@ -94,7 +94,8 @@ export function protectionColors(g: GameState, card: CardInstance): string[] {
 /** Couleurs d'un permanent (ou d'une carte). */
 export function colorsOf(g: GameState, card: CardInstance): string[] {
   if (card.faceDown) return [];
-  return stateOf(g, card).colors;
+  // Couches 1 à 6 seulement : la couche 7 ne change que la force et l'endurance (613.4).
+  return (card.zone === "battlefield" ? characteristicsBeforePT(g, card) : stateOf(g, card)).colors;
 }
 
 /**
@@ -169,7 +170,7 @@ function faceOf(g: GameState, card: CardInstance) {
 
 export function isCreature(g: GameState, card: CardInstance): boolean {
   if (card.faceDown) return true;
-  return stateOf(g, card).types.includes("Creature");
+  return (card.zone === "battlefield" ? characteristicsBeforePT(g, card) : stateOf(g, card)).types.includes("Creature");
 }
 
 /**
@@ -182,7 +183,7 @@ export function hasKeyword(g: GameState, card: CardInstance, keyword: CombatKeyw
   if (card.faceDown) return false;
   if (grantedTo(g, card).keywords.includes(keyword.toLowerCase())) return true;
   // « loses flying » (couche 6) : le mot-clé imprimé est perdu, sauf si un effet plus récent le redonne (traité ci-dessus).
-  if (card.zone === "battlefield" && characteristics(g, card).lost?.includes(keyword.toLowerCase())) return false;
+  if (card.zone === "battlefield" && characteristicsBeforePT(g, card).lost?.includes(keyword.toLowerCase())) return false;
   // Les capacités imprimées sont perdues (Darksteel Mutation) : il ne reste que celles qu'on lui a données.
   if (lostPrintedAbilities(g, card)) return false;
   // Un effet de texte a remplacé la zone de texte (Exchange of Words) : ses lignes remplacent aussi la liste de mots-clés de la carte.

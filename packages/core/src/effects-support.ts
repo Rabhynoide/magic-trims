@@ -185,7 +185,17 @@ export type SupportCardData = Pick<CardData, "name" | "typeLine" | "oracleText">
   faces?: Pick<CardFace, "name" | "typeLine" | "oracleText">[];
 };
 
+/** Supports déjà calculés, pour les données de carte gelées (celles d'une partie : `cloneState` les gèle, elles ne changent plus). */
+const frozenSupport = new WeakMap<object, CardSupport>();
+
 export function cardSupport(data: SupportCardData): CardSupport {
+  if (!Object.isFrozen(data)) return computeCardSupport(data);
+  let known = frozenSupport.get(data);
+  if (!known) frozenSupport.set(data, (known = computeCardSupport(data)));
+  return { level: known.level, unknown: [...known.unknown] };
+}
+
+function computeCardSupport(data: SupportCardData): CardSupport {
   const faces = data.faces && data.faces.length > 0 ? data.faces : [data];
   let known = 0;
   const unknown: string[] = [];
