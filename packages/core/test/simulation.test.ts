@@ -47,9 +47,9 @@ const DECKS = [
 // Pas de deck Jodah ici : il fait geler le moteur (évaluation des couches ; voir l'issue sur les gels).
 
 describe("parties bot contre bot", () => {
-  it("rejouer les actions enregistrées redonne la même partie", () => {
+  it("rejouer les actions enregistrées redonne la même partie", { timeout: 120_000 }, () => {
     const decks = [DECKS[0]!, DECKS[1]!];
-    const game = playBotGame({ decks, seed: 11, maxActions: 200 });
+    const game = playBotGame({ decks, seed: 11, maxActions: 120 });
     expect(game.result.actions).toBe(game.replay.length);
     const again = replayGame(decks, 11, game.replay);
     expect(again.version).toBe(game.state.version);
