@@ -40,6 +40,7 @@ Les procédures détaillées ne sont plus ici (économie de tokens) : invoquer l
 | `steward` | Suivi d'une PR ouverte par le fil (CI, conflits, relectures, fusion) ; lue automatiquement à chaque événement de PR |
 | `ajout-deck` | Nouveau deck : seulement via l'appli (Prompt moteur collé ou issue du bouton 🐙) ; fichier Oracle par `scripts/deck-oracle.mts`, test de support, puis `prompt-moteur` |
 | `lot-chantier` | Début d'un fil « lot N » : choisir dans `etat-chantiers.md`, implémenter, mesurer, mettre à jour la reprise, PR brouillon |
+| `oracle-reconstitue` | Fichier Oracle de test d'un deck sans Scryfall (bulk inaccessible) quand des cartes du prompt manquent dans les préconstruits : `scripts/deck-oracle-hors-ligne.mts` |
 | `relire-pr` | Relire / valider / fusionner la PR du second Claude ou d'un contributeur externe |
 | `copie-capacite-retardee` | Copie retardée « la prochaine fois que tu lances / actives …, copie-le » (`delayedCopyTriggers`, déclencheurs retardés liés) |
 | `choix-resolution` | Faire choisir le joueur pendant la résolution (`askReplacementChoice`, rejeu de l'action, option `secret`) au lieu d'un choix automatique ou anticipé |
