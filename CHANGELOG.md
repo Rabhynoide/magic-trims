@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Vérifications plus rapides (outil de développement, aucun changement en jeu)** : le typecheck passe de 4 min 24 à 43 s (références de projet TypeScript : le moteur n'est vérifié qu'une fois) et les tests du moteur de 83 s à 36 s (modules partagés entre fichiers de test). Même nombre de tests, tous verts. (Refs #463)
+
 - **Campagne de recherche de bugs (outil de développement, aucun changement en jeu)** : `scripts/bots/campagne.mts` fait jouer chaque préconstruit des dizaines de fois en bots contre bots et écrit un rapport trié (plantages, gels, blocages, parties sans fin, états impossibles, effets laissés à la main, cartes jamais jouées), avec reprise après interruption. Procédure pas à pas pour Windows : `docs/campagne-bugs.md`. Le moteur gagne `checkInvariants` (cohérence de l'état), utilisé seulement par cet outil. (PR 430)
 
 - **Annonces Discord de la vie du groupe (facultatives)** : le serveur central peut poster dans des salons dédiés le résultat de chaque partie enregistrée (vainqueur, commandants, tours, durée) et chaque nouveau deck partagé dans Communauté (avec l'image du commandant) ; la CI annonce chaque nouvelle version avec ses notes. Un webhook par salon, aucun message ne mentionne personne, et sans webhook ou si Discord est injoignable rien ne change. Pas-à-pas dans `docs/serveur-central.md` ; à redéployer : `npm run central:deploy`. (PR 428)
