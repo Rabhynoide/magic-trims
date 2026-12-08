@@ -112,6 +112,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- Initiative (702.7) : entre le passage de blessures de l'initiative et le passage normal, seules les créatures mortellement blessées sont traitées (`destroyLethal`) ; les autres actions d'état (défaite d'un joueur, planeswalker sans loyauté…) attendent la fin des blessures de combat, au lieu d'avoir lieu avant le second passage (510.4) (PR 416, écart existant relevé).
 - Sarkhan the Masterless : les blessures de chaque Dragon sont infligées l'une après l'autre au lieu de simultanément (PR 375).
 - Shaile, Dean of Radiance : « entered the battlefield under your control this turn » lu « arrivée ce tour et contrôlée par toi » (une créature arrivée chez un autre puis volée compte à tort) (PR 400).
 - Gideon Jura +2 : une créature qui ne peut attaquer Gideon qu'en payant une taxe n'est pas obligée d'attaquer (508.1d, conforme) ; pas de contrôle de « l'attaque la plus obligée » en cas de plusieurs obligations (PR 375).
