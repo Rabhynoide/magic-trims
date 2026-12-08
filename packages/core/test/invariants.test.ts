@@ -33,6 +33,17 @@ describe("invariants de l'état (campagne de bugs)", () => {
     expect(checkInvariants(g, base).join("\n")).toContain("Cartes perdues ou créées");
   });
 
+  it("une copie (Clone) n'est pas une carte perdue", () => {
+    const g = structuredClone(newTestGame(2, 5));
+    const base = deckBaseline(g);
+    const id = g.players.p1!.zones.hand[0]!;
+    const other = g.players.p2!.zones.hand[0]!;
+    // La carte arrive en copie d'une autre : son cardId change, sa vraie carte reste dans copyBaseId.
+    g.cards[id]!.copyBaseId = g.cards[id]!.cardId;
+    g.cards[id]!.cardId = g.cards[other]!.cardId;
+    expect(checkInvariants(g, base)).toEqual([]);
+  });
+
   it("playBotGame vérifie les invariants et relève les statistiques", () => {
     const decks = [{ name: "A", deck: fakeDeck("A") }, { name: "B", deck: fakeDeck("B") }];
     const { result } = playBotGame({ decks, seed: 3, maxActions: 150, checkInvariants: true, collectStats: true });
