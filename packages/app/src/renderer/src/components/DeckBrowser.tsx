@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   deckColorIdentity,
   deckLegalityByMode,
+  deckFullySupported,
   deckSupport,
   deckSupportPercent,
   GAME_MODES,
@@ -94,6 +95,8 @@ interface Props {
   onPrecon?: (deck: SavedDeck) => void;
   /** Intitulé du bouton des préconstruits (« Ajouter à mes decks », « Jouer ce deck »…). */
   preconLabel?: string;
+  /** Seuls les decks gérés à 100 % se jouent : les autres sont grisés et ne se choisissent pas. */
+  playableOnly?: boolean;
 }
 
 export function DeckBrowser(props: Props) {
@@ -174,6 +177,7 @@ export function DeckBrowser(props: Props) {
         <PreconTable
           {...(props.currentMode ? { currentMode: props.currentMode } : {})}
           actionLabel={props.preconLabel ?? "Ajouter à mes decks"}
+          {...(props.playableOnly ? { playableOnly: true } : {})}
           onAdded={(deck) => props.onPrecon?.(deck)}
           autoSort={autoSort}
           onAutoSort={setAutoSort}
@@ -214,7 +218,8 @@ export function DeckBrowser(props: Props) {
                   subtitle={r.subtitle}
                   actions={r.actions}
                   hasActions={hasActions}
-                  onSelect={r.onSelect}
+                  onSelect={props.playableOnly && !deckFullySupported(r.deck.deck) ? undefined : r.onSelect}
+                  locked={Boolean(props.playableOnly) && !deckFullySupported(r.deck.deck)}
                   onView={() => setViewing({ deck: r.deck, ...(r.onSelect ? { onSelect: r.onSelect } : {}) })}
                   currentMode={props.currentMode}
                   selected={category === "imported" && r.deck.id === props.selectedId}
@@ -258,17 +263,21 @@ function DeckRow(props: {
   onView: () => void;
   currentMode?: GameModeType | undefined;
   selected: boolean;
+  /** Deck non géré à 100 % dans un choix de deck à jouer : ligne grisée. */
+  locked?: boolean;
 }) {
   const { deck, onSelect } = props;
   const legality = useMemo(() => deckLegalityByMode(deck.deck, MODES), [deck.deck]);
   const support = useMemo(() => deckSupport(deck.deck), [deck.deck]);
+  const complete = deckFullySupported(deck.deck);
   const colors = deckColorIdentity(deck.deck);
   const commanders = deck.deck.commanders.map((c) => c.name).join(" & ");
   const cardCount = deck.deck.commanders.length + deck.deck.cards.reduce((n, c) => n + c.quantity, 0);
 
   return (
     <tr
-      className={`${props.selected ? "selected" : ""} ${onSelect ? "selectable" : ""}`}
+      className={`${props.selected ? "selected" : ""} ${onSelect ? "selectable" : ""} ${props.locked ? "locked" : ""}`}
+      title={props.locked ? "Deck non géré à 100 % par le moteur : il ne peut pas être joué" : undefined}
       onClick={onSelect}
     >
       <td
@@ -295,8 +304,12 @@ function DeckRow(props: {
         <SupportMark support={support} />
       </td>
       <td className="deck-prompt-col" onClick={(e) => e.stopPropagation()}>
-        <PromptButton onClick={() => void copyEnginePrompt(deck.name, commanders, deckEntries(deck.deck))} />
-        <IssueButton onClick={() => void openEnginePromptIssue(deck.name, commanders, deckEntries(deck.deck))} />
+        {!complete && (
+          <>
+            <PromptButton onClick={() => void copyEnginePrompt(deck.name, commanders, deckEntries(deck.deck))} />
+            <IssueButton onClick={() => void openEnginePromptIssue(deck.name, commanders, deckEntries(deck.deck))} />
+          </>
+        )}
       </td>
       {MODES.map((m) => (
         <td key={m} className={`deck-mode-col ${m === props.currentMode ? "current" : ""}`}>

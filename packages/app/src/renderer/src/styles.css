@@ -1730,6 +1730,9 @@ textarea:focus {
 .deck-table tr.selectable {
   cursor: pointer;
 }
+.deck-table tr.locked {
+  opacity: 0.5;
+}
 .deck-table tbody tr:hover {
   background: rgba(255, 255, 255, 0.03);
 }

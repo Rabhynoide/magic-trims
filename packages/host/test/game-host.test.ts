@@ -177,6 +177,17 @@ describe("partie", () => {
     expect(host.state!.players[welcomes[1]!.playerId]!.handKept).toBe(true);
   });
 
+  it("refuse un deck dont une carte n'est pas gérée à 100 %", () => {
+    const { conns } = setup(1);
+    const deck = fakeDeck("Alice");
+    deck.cards[0]!.card = { ...deck.cards[0]!.card, oracleText: "Zorglub the frobnicate of the unknown realm." };
+    conns[0]!.send({ type: "setDeck", deck });
+    expect(conns[0]!.last("error").message).toMatch(/100 %/);
+    expect(conns[0]!.last("lobby").lobby.players[0]!.deck).toBeFalsy();
+    conns[0]!.send({ type: "addBot", deck });
+    expect(conns[0]!.received.filter((m) => m.type === "error")).toHaveLength(2);
+  });
+
   it("désactive le jeu manuel quand tous les decks sont gérés à 100 %", () => {
     const { host, conns } = kept();
     expect(host.state!.settings.autoOnly).toBe(true);
