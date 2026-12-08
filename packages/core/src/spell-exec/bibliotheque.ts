@@ -236,7 +236,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       for (const id of chosen) discardCard(g, id);
       state.discardedThisWay = chosen;
-      if (chosen.length > 0) state.paid = true;
+      if (chosen.length > 0) state.paid = state.optionalDone = true;
       if (chosen.length > 0) log(g, null, `${caster.name} défausse ${plural(chosen.length, "carte")}.`);
       if (effect.thenDrawThatMany && chosen.length > 0) drawCards(g, caster, chosen.length);
       if (effect.thenDraw && chosen.length > 0) {
@@ -428,12 +428,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "manifest": {
       for (const p of whoOf(effect.who)) {
-        const top = p.zones.library[0];
+        // 701.40a / 701.58a : une carte de la main, choisie quand l'effet s'applique (choix caché aux autres joueurs).
+        const hand = p.zones.hand;
+        const top = effect.fromHand
+          ? hand.length > 1
+            ? hand[Number(askReplacementChoice(p.id, `${effect.cloak ? "Masquer" : "Manifester"} : choisis une carte de ta main`, hand.map((id, i) => ({ id: String(i), label: cardName(g, g.cards[id]!) })), "0", true))]
+            : hand[0]
+          : p.zones.library[0];
         if (!top) continue;
         const moved = moveCardTo(g, top, "battlefield", "top", { controllerId: p.id, faceDown: true });
         moved.revealedTo = [p.id];
         moved.manifested = effect.cloak ? "cloak" : "manifest";
-        log(g, null, effect.cloak ? `${p.name} masque la carte du dessus de sa bibliothèque (créature 2/2 face cachée avec la garde {2}).` : `${p.name} manifeste la carte du dessus de sa bibliothèque (créature 2/2 face cachée).`);
+        const what = effect.fromHand ? "une carte de sa main" : "la carte du dessus de sa bibliothèque";
+        log(g, null, effect.cloak ? `${p.name} masque ${what} (créature 2/2 face cachée avec la garde {2}).` : `${p.name} manifeste ${what} (créature 2/2 face cachée).`);
       }
       break;
     }
@@ -495,9 +502,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           exiled.revealedTo = [caster.id];
           state.exiledThisWay.push(id);
           exiled.exiledWith = ability?.sourceId ?? source.instanceId;
-        } else if (effect.to === "hand" || (effect.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
+        } else if ((effect.to === "hand" && !(effect.landToBattlefieldTapped && /\bLand\b/.test(faceTypeLine(g, c, 0)))) || (effect.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
         else {
-          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: effect.tapped ?? false });
+          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: effect.tapped ?? !!effect.landToBattlefieldTapped });
           if (entered.zone === "battlefield") {
             // Nahiri, the Harbinger : « It gains haste. Return it to your hand at the beginning of the next end step. »
             c_noteObject(entered.instanceId);

@@ -2,15 +2,15 @@ import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../co
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
-import { noteAttached, CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
-import { CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
+import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, faceTypeLine, turnFaceUpByEffect, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
+import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { EffectContext } from "./context.js";
 
 /** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyModificationsEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, amountOf, self, card, player, allMatching, state } = c;
+  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, amountOf, self, card, player, allMatching, state, whoOf } = c;
   switch (effect.type) {
     case "noMaxHandSize":
       if (effect.duration === "game") caster.noMaxHandSizeGame = true;
@@ -37,6 +37,12 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         .slice(0, effect.count);
       for (const c of lands) untap(g, c);
       if (lands.length > 0) log(g, null, `${caster.name} dégage ${lands.map((c) => cardName(g, c)).join(", ")}.`);
+      break;
+    }
+    case "grantTriggerAll": {
+      const all = allMatching(effect.filter);
+      for (const c of all) grantAbilityText(g, c, effect.text);
+      if (all.length > 0) log(g, null, `${all.map((c) => cardName(g, c)).join(", ")} gagne(nt) « ${effect.text} » jusqu'à la fin du tour.`);
       break;
     }
     case "grantTrigger": {
@@ -509,6 +515,38 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       });
       for (const { p, to } of moves) giveControl(g, p, to);
       log(g, null, `${caster.name} choisit ${dir === "left" ? "la gauche" : "la droite"} : chaque joueur prend le contrôle des permanents du joueur suivant dans ce sens (${moves.length} permanent(s)).`);
+      break;
+    }
+    case "turnFaceUpChoose": {
+      const options = caster.zones.battlefield.filter((id) => g.cards[id]?.faceDown);
+      if (options.length === 0) break;
+      const none = "aucun";
+      const pick = askReplacementChoice(caster.id, `${sourceName} : retourner face visible un de tes permanents face cachée ?`, [...(effect.optional ? [{ id: none, label: "Aucun" }] : []), ...options.map((id) => ({ id, label: cardName(g, g.cards[id]!) }))], effect.optional ? none : options[0]!, true);
+      if (pick !== none && g.cards[pick]) turnFaceUpByEffect(g, g.cards[pick]!);
+      break;
+    }
+    case "revealFaceDown": {
+      const t = card(effect.target);
+      if (!t || t.zone !== "battlefield" || !t.faceDown) break;
+      addRevealed(t, g.turnOrder);
+      const name = cardName(g, t);
+      log(g, null, `${caster.name} révèle ${name} (face cachée).`);
+      if (!effect.mayTurnUpIfCreature || !/\bCreature\b/.test(faceTypeLine(g, t, 0))) break;
+      const answer = askReplacementChoice(caster.id, `${sourceName} : retourner ${name} face visible ?`, [{ id: "oui", label: "Retourner face visible" }, { id: "non", label: "Laisser face cachée" }], "oui");
+      if (answer === "oui") turnFaceUpByEffect(g, t);
+      break;
+    }
+    case "skipNextUntap":
+      for (const p of whoOf(effect.who)) {
+        p.skipUntapSteps = (p.skipUntapSteps ?? 0) + 1;
+        log(g, null, `${p.name} passera sa prochaine étape de dégagement.`);
+      }
+      break;
+    case "noActivationsTurn": {
+      const t = card(effect.target);
+      if (!t || t.zone !== "battlefield") break;
+      grantKeywords(g, t, [CANT_ACTIVATE]);
+      log(g, null, `Les capacités activées de ${cardName(g, t)} ne peuvent pas être activées ce tour-ci.`);
       break;
     }
     case "detain": {

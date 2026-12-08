@@ -20,6 +20,8 @@ export function selfToTilde(oracleText: string, cardName: string): string {
   for (const n of names) {
     const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     text = text.replace(new RegExp(`named (?:[A-Z][\\w'-]* (?:(?:of|the|and) )*)+${esc}`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
+    // Koma, Cosmos Serpent : « token named Koma's Coil » : le nom de la carte au début d'un nom plus long.
+    text = text.replace(new RegExp(`named ${esc}(?:'s)?(?: [A-Z][\\w'-]*)+`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
   }
   for (const n of names) text = text.split(n).join("~");
   text = text.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i]!);

@@ -36,6 +36,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - 707.10c copie de capacité « choisir de nouvelles cibles » : le contrôleur choisit (peut reprendre les mêmes) ; pas d'échappée / rétrospective donnée par un effet (PR 219).
 - 701.25 surveillance non gérée au milieu d'un texte ; modes de sort surveillant sans être le premier : fait à la fin (PR 237) ; Enhanced Surveillance, Eye of Duskmantle, River Song, Dream Eater, B'Elanna Torres, Search for Azcanta non gérés.
 - 608.2 / 101.4 « that player » : reprend le dernier joueur ciblé, sinon le joueur de l'événement (PR 266, 268).
+- Field of Ruin, Formidable Speaker : la carte cherchée est choisie au début de la résolution (avant la destruction ou la défausse), même résultat sauf si l'effet précédent change la bibliothèque (PR 423).
 - Augusta, Dean of Order : « then tap any number of creatures you control » choisi au début de la résolution, avant le dégagement (options calculées après celui-ci, même résultat) (PR 400).
 - Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR 407).
 - Radiant Performer : les autres cibles possibles sont évaluées du point de vue du contrôleur de l'original (« could target ») ; une cible « opponent » donnerait un autre ensemble vu par le contrôleur des copies (PR 407).
@@ -45,6 +46,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).
 - 702.33 kicker : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), « Spend only colored mana on X » (Emblazoned Golem).
 - 702.37 morph : coût « sacrifier » ou à plusieurs cartes ; révélation des cartes face cachée en fin de partie.
+- 702.176 imminence : à ton étape de fin, le marqueur temps est retiré même quand il n'en reste plus (sans effet) (PR 423).
 - 702.27 rachat, 702.177 épuisement, 702.129 éternisation : seulement les coûts en mana (PR 263).
 - 702.160 prototype : combiné seulement avec « sans payer son coût », pas avec un autre coût alternatif (PR 265).
 - 702.119 émergence : refusée si le sort demande déjà un sacrifice en coût supplémentaire.
@@ -107,6 +109,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 
 ## 8. Interface et face cachée (d, S)
 - 708 face cachée : pas de zoom au survol d'une créature adverse face cachée ; morph sans parade garde le dos de carte mais affiche 2/2 (PR 230).
+- 708 face cachée : Yedora annonce au journal le nom de la carte remise face cachée (elle était déjà publique au cimetière) ; « can't attack you or planeswalkers you control » (Sandwurm Convergence) ne protège pas les batailles (PR 423).
 - 508.1d « une seule créature peut attaquer » : obligation non vérifiée dès qu'une autre attaque ; un joueur qui passe l'étape sans rien déclarer n'est pas bloqué par la provocation (PR 225).
 - 510.2 Khârn : changement de contrôle aux actions d'état suivant les blessures, pas à la prévention (PR 225).
 - 106 / 401 : voir `regles.md` pour les affichages liés.

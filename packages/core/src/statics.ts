@@ -214,6 +214,8 @@ export type StaticAbility =
   | { kind: "cantAttackAgain" }
   /** Rite of the Raging Storm : « Creatures named Lightning Rager can't attack you or planeswalkers you control ». */
   | { kind: "cantAttackYouNamed"; name: string }
+  /** Sandwurm Convergence : « Creatures with flying can't attack you or planeswalkers you control ». */
+  | { kind: "cantAttackYouWith"; keyword: string }
   /** Champion of Lambholt : « Creatures with power less than this creature's power can't block creatures you control. » */
   | { kind: "cantBlockYoursWeaker" }
   /** « Black creature spells you cast cost {1} less to cast. » */
@@ -277,13 +279,13 @@ export type StaticAbility =
    * permanents qui correspondent à l'un des `filters` ; `player` : mots-clés donnés au contrôleur
    * (Shalai : « You, planeswalkers you control, and other creatures you control have hexproof. »).
    */
-  | { kind: "anthem"; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; /** Matt Murdock (ward), Danny Pink (capacité déclenchée donnée) : capacités données, en texte (couche 6). */ grantText?: string[]; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition }
+  | { kind: "anthem"; /** Wonder : « As long as this card is in your graveyard and … » (ne fonctionne que depuis le cimetière de son propriétaire). */ fromGraveyard?: boolean; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; /** Matt Murdock (ward), Danny Pink (capacité déclenchée donnée) : capacités données, en texte (couche 6). */ grantText?: string[]; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition }
   /** Krosan Beast, Mire Kavu : « ~ gets +7/+7 as long as there are seven or more cards in your graveyard », « ~ has first strike as long as it's attacking ». */
   /** Inquisitive Glimmer : « Unlock costs you pay cost {1} less. » (709.5e, réduction du générique). */
   | { kind: "unlockReduction"; amount: number }
   /** Fear of Sleep Paralysis : « Stun counters can't be removed from permanents your opponents control. » */
   | { kind: "countersLocked"; counter: string; whose: "opponents" | "you" | "all" }
-  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean }
+  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean; /** Arixmethes : « As long as ~ has a slumber counter on it, it's a land. » (couche 4 : un terrain, plus une créature). */ asLand?: boolean }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
   | { kind: "abilityCostReduction"; type: string; amount: number }
@@ -298,7 +300,7 @@ export type StaticAbility =
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
-  | { kind: "triggerDoubler"; entering?: boolean; /** Panharmonicon : seuls les permanents de ces types qui arrivent comptent (« an artifact or creature entering »). */ enteringTypes?: string[]; subtype?: string; /** Harmonic Prodigy : « a Shaman or another Wizard » ; `other` exclut le permanent lui-même. */ subtypes?: { subtype: string; other: boolean }[]; legendaryCreature?: boolean }
+  | { kind: "triggerDoubler"; entering?: boolean; /** Panharmonicon : seuls les permanents de ces types qui arrivent comptent (« an artifact or creature entering »). */ enteringTypes?: string[]; /** Traveling Chocobo : « a land or Bird you control entering ». */ enteringYours?: boolean; subtype?: string; /** Harmonic Prodigy : « a Shaman or another Wizard » ; `other` exclut le permanent lui-même. */ subtypes?: { subtype: string; other: boolean }[]; legendaryCreature?: boolean }
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
@@ -490,6 +492,8 @@ export type StaticAbility =
   | { kind: "abilitiesAsHaste" }
   /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */
   | { kind: "lookTop" }
+  /** Oracle of Mul Daya : « Play with the top card of your library revealed. » (visible de tous les joueurs). */
+  | { kind: "topRevealed" }
   /** Bohn, Beguiling Balladeer : « Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. » */
   | { kind: "grantForetell"; reduction: number }
   /**
@@ -498,7 +502,7 @@ export type StaticAbility =
    * from the top of your library. » (`chosenType`, sans terrains).
    */
   /** One with the Multiverse : « You may play lands and cast spells … » ; Verge Rangers : terrains seulement (`noSpells`), sous condition (`when`) ; « cast creature spells » : `spellTypes`. */
-  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition }
+  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition }
   /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
   | { kind: "exileInsteadOfGraveyard" }
   /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
@@ -581,6 +585,10 @@ export interface PermFilter {
   withKeyword?: { keywords: string[]; without?: boolean };
   /** Maze Glider : « multicolored creatures you control » (105.2) : au moins deux couleurs. */
   multicolored?: boolean;
+  /** Vannifar, Evolved Enigma : « colorless creature you control » (105.2c) : aucune couleur. */
+  colorless?: boolean;
+  /** Secret Plans : « Face-down creatures you control » (`true`) ; Whisperwood Elemental : « face-up » (`false`). */
+  faceDown?: boolean;
   /** Goblin Mutant : « creature with power 3 or greater » : force (ou endurance) actuelle au moins / au plus N. */
   stat?: { stat: "power" | "toughness"; cmp: "ge" | "le"; n: number };
   /** Wave Goodbye, Damning Verdict : sans marqueur (`none`), avec un marqueur quelconque (`any`). */
@@ -664,13 +672,15 @@ export type StaticCondition =
   | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "damageTakenThisTurn"; min?: number; max?: number }
   /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
   | { kind: "all"; conds: StaticCondition[] }
-  | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" }
+  | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
   | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" | "opponentMonarch" }
   /** « a creature died this turn » (Purple Worm, Diregraf Rebirth) : une créature est morte pendant le tour en cours. */
   | { kind: "creatureDied" }
+  /** Coven (Augur of Autumn) : « you control three or more creatures with different powers ». */
+  | { kind: "coven" }
   /** « you've cast another spell this turn », « another green spell » (Illusory Angel, Talara's Battalion) : un autre sort lancé ce tour par ce joueur (de cette couleur). */
   | { kind: "castOther"; color?: string }
   /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
@@ -740,6 +750,9 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
     else if (lw === "commander") filter.commander = true;
     else if (lw === "modified") filter.modified = true;
     else if (lw === "multicolored") filter.multicolored = true;
+    else if (lw === "colorless") filter.colorless = true;
+    else if (lw === "face-down") filter.faceDown = true;
+    else if (lw === "face-up") filter.faceDown = false;
     else if (lw === "attacking") filter.attacking = true;
     else if (lw === "tapped") filter.tapped = true;
     else if (lw === "untapped") filter.untapped = true;
@@ -1260,9 +1273,20 @@ function parseCastWhen(rest: string): StaticAbility | null {
 export function parseStaticPair(line: string): StaticAbility[] | null {
   const l = line.replace(/\.$/, "").trim();
   let m: RegExpExecArray | null;
+  // Incarnations (Wonder) : « As long as this card is in your graveyard and you control an Island, creatures you control have flying. »
+  if ((m = /^as long as ~ is in your graveyard(?: and (.+?))?, (creatures you control (?:have|get) .+)$/i.exec(l))) {
+    const st = parseStaticLine(m[1] ? `As long as ${m[1]}, ${m[2]!}` : m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1));
+    if (st?.kind === "anthem") return [{ ...st, fromGraveyard: true }];
+  }
   // Terrains « Thriving » : « This land enters tapped. As it enters, choose a color other than red. »
   if ((m = /^~ enters tapped\. as it enters, choose a color other than (white|blue|black|red|green)$/i.exec(l))) return [{ kind: "entersTapped" }, { kind: "chooseType", what: "color", options: colorsOtherThan(m[1]!) }];
   if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
+  // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. »
+  if ((m = /^(?:[A-Z][a-z]+ — )?as long as (.+?), ~ (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) and ((?:other )?[a-z ]+? you control gets? [+-]\d+\/[+-]\d+(?: and ha(?:s|ve) [a-z ]+)?)$/i.exec(l))) {
+    const a = parseStaticLine(`As long as ${m[1]!}, ~ ${m[2]!}`);
+    const b = parseStaticLine(`As long as ${m[1]!}, ${m[3]!}`);
+    if (a && b) return [a, b];
+  }
   if ((m = /^~ can't block or be blocked by creatures with power (\d+) or (greater|less)$/i.exec(l))) {
     const greater = m[2]!.toLowerCase() === "greater";
     const n = parseInt(m[1]!, 10);
@@ -1361,7 +1385,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     }
   }
   // Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it. » ; « Each other creature you control enters with an additional +1/+1 counter on it. »
-  if ((m = /^each (.+?) you control enters? with (an|one|two|three) additional (\+1\/\+1|loyalty|[a-z]+) counters? on it$/i.exec(l))) {
+  // Curator Beastie : « Colorless creatures you control enter with two additional +1/+1 counters on them. »
+  if ((m = /^(?:each )?(.+?) you control enters? with (an|one|two|three) additional (\+1\/\+1|loyalty|[a-z]+) counters? on (?:it|them)$/i.exec(l))) {
     const filter = parsePermanentGroup(m[1]!, "you");
     const n = { an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
     if (filter) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[3]!), count: n };
@@ -1668,6 +1693,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   }
   if (/^you may activate abilities of creatures you control as though those creatures had haste$/i.test(l)) return { kind: "abilitiesAsHaste" };
   if (/^you may look at the top card of your library any time$/i.test(l)) return { kind: "lookTop" };
+  if (/^play with the top card of your library revealed$/i.test(l)) return { kind: "topRevealed" };
   if ((m = /^each nonland card in your hand without foretell has foretell\. its foretell cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) return { kind: "grantForetell", reduction: parseInt(m[1]!, 10) };
   if (/^you may play lands and cast spells from the top of your library\. if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i.test(l)) {
     return { kind: "playFromTop", lands: true, lifeForMv: true };
@@ -1685,6 +1711,9 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       if (/^you may cast spells from the top of your library$/i.test(body)) return { kind: "playFromTop", lands: false, ...w };
       const typed = /^you may cast ((?:artifact|creature|enchantment|instant|sorcery|planeswalker|noncreature)(?: and (?:artifact|creature|enchantment|instant|sorcery|planeswalker))?) spells from the top of your library$/i.exec(body);
       if (typed) return { kind: "playFromTop", lands: false, spellTypes: typed[1]!.toLowerCase().split(" and "), ...w };
+      // Traveling Chocobo : « You may play lands and cast Bird spells from the top of your library. »
+      const sub = /^you may (play lands and )?cast ([A-Z][a-z]+) spells from the top of your library$/.exec(body.charAt(0).toLowerCase() + body.slice(1));
+      if (sub && isCreatureSubtype(sub[2]!)) return { kind: "playFromTop", lands: !!sub[1], spellSubtype: sub[2]!, ...w };
     }
   }
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
@@ -1838,6 +1867,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (/^creatures with power less than (?:this creature's|~'s) power can't block creatures you control$/i.test(l)) return { kind: "cantBlockYoursWeaker" };
   if (/^(?:~|this creature) can't attack a player it has already attacked this turn$/i.test(l)) return { kind: "cantAttackAgain" };
   if ((m = /^creatures named ([A-Z][\w' ,-]+) can't attack you or planeswalkers you control$/.exec(l.replace(/^Creatures/, "creatures")))) return { kind: "cantAttackYouNamed", name: m[1]! };
+  if ((m = /^creatures with (flying|trample|menace|haste|deathtouch|reach) can't attack you or planeswalkers you control$/i.exec(l))) return { kind: "cantAttackYouWith", keyword: m[1]!.toLowerCase() };
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
     return { kind: "cantAttackYou", maxPower: parseInt(m[2]!, 10), ...(m[1] ? { monarch: true } : {}) };
   }
@@ -1847,6 +1877,15 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     if (gr && !gr.perCount && !gr.addTypes) {
       return { kind: "conditionalSelf", condition: { kind: "self", state: /^your/i.test(m[1]!) ? "yourTurn" : "opponentTurn" }, power: gr.power, toughness: gr.toughness, keywords: gr.keywords };
     }
+  }
+  // Imminence (702.176a) : « As long as this permanent's impending cost was paid and it has a time counter on it, it's not a creature. »
+  if (/^impending \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(l)) {
+    return { kind: "conditionalSelf", condition: { kind: "all", conds: [{ kind: "self", state: "impendingPaid" }, { kind: "selfCounters", counter: "time", min: 1 }] }, power: 0, toughness: 0, keywords: [], notCreature: true };
+  }
+  // Arixmethes, Slumbering Isle : « As long as ~ has a slumber counter on it, it's a land. » (le rappel « It's not a creature » est retiré).
+  if ((m = /^as long as ([^,]+), it's a land$/i.exec(l))) {
+    const condition = parseStaticCondition(m[1]!.replace(/^~ has\b/i, "it has"));
+    return condition ? { kind: "conditionalSelf", condition, power: 0, toughness: 0, keywords: [], notCreature: true, asLand: true } : null;
   }
   // Dieux de Theros : « As long as your devotion to white and black is less than seven, ~ isn't a creature. »
   if ((m = /^as long as ([^,]+), ~ isn't a creature$/i.exec(l)) || (m = /^~ isn't a creature as long as (.+)$/i.exec(l))) {
@@ -1898,8 +1937,9 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return { kind: "triggerDoubler", entering: true };
   }
   // Panharmonicon : « If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time. »
-  if ((m = /^if an? ([a-z]+(?: or [a-z]+)*) entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.exec(l))) {
-    return { kind: "triggerDoubler", entering: true, enteringTypes: m[1]!.toLowerCase().split(" or ") };
+  // Traveling Chocobo : « If a land or Bird you control entering the battlefield causes … » (seulement les permanents de son contrôleur).
+  if ((m = /^if an? ([a-z]+(?: or [a-z]+)*)( you control)? entering(?: the battlefield)? causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.exec(l))) {
+    return { kind: "triggerDoubler", entering: true, enteringTypes: m[1]!.toLowerCase().split(" or "), ...(m[2] ? { enteringYours: true } : {}) };
   }
   // Harmonic Prodigy : « If a triggered ability of a Shaman or another Wizard you control triggers, that ability triggers an additional time. »
   if ((m = /^if a triggered ability of (an?|another) (\w+)(?: or (an?|another) (\w+))? you control triggers, that ability triggers an additional time$/i.exec(l))) {
@@ -2187,13 +2227,29 @@ export function staticsOfData(data: CardData | undefined, faceIndex = 0): Static
   })());
 }
 
+const graveyardStaticsCache = new WeakMap<StaticAbility[], StaticAbility[]>();
+const battlefieldStaticsCache = new WeakMap<StaticAbility[], StaticAbility[]>();
+/** Wonder : les statiques qui ne fonctionnent que depuis le cimetière (liste partagée, calculée une fois). */
+export function graveyardStaticsOf(g: GameState, card: CardInstance): StaticAbility[] {
+  if (card.zone !== "graveyard") return [];
+  const all = staticsOfData(g.cardData[card.cardId], 0);
+  let v = graveyardStaticsCache.get(all);
+  if (!v) graveyardStaticsCache.set(all, (v = all.filter((s) => s.kind === "anthem" && s.fromGraveyard)));
+  return v;
+}
+
 /** Les statiques imprimés de la face visible d'un permanent, avant les couches (le moteur de couches les lit ici). */
 export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] {
+  if (card.zone === "graveyard") return graveyardStaticsOf(g, card);
   if (card.faceDown || card.zone !== "battlefield") return [];
   // Un effet de texte (Exchange of Words, New Blood) a changé sa zone de texte : ce sont ses statiques qui comptent (612).
   const box = textBoxOf(g, card);
   if (box) return parseStatics(box.join("\n"), g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? "");
-  return staticsOfData(g.cardData[card.cardId], card.faceIndex);
+  const all = staticsOfData(g.cardData[card.cardId], card.faceIndex);
+  if (!all.some((s) => s.kind === "anthem" && s.fromGraveyard)) return all;
+  let v = battlefieldStaticsCache.get(all);
+  if (!v) battlefieldStaticsCache.set(all, (v = all.filter((s) => !(s.kind === "anthem" && s.fromGraveyard))));
+  return v;
 }
 
 /** Une Aura retire-t-elle les capacités de ce permanent (couche 6) ? Test rapide avant de calculer les couches. */
@@ -2361,6 +2417,8 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
   if (filter.modified && !isModified(g, card)) return false;
   if (filter.multicolored && st.colors.length < 2) return false;
+  if (filter.colorless && st.colors.length > 0) return false;
+  if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.stat) {
     const v = st[filter.stat.stat];
     if (filter.stat.cmp === "ge" ? v < filter.stat.n : v > filter.stat.n) return false;
@@ -2539,6 +2597,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
   if ((m = /^an opponent was dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
+  // Lieutenant (Thunderfoot Baloth) : « you control your commander » (un commandant dont vous êtes le propriétaire, 903.3).
+  if (/^you control your commander$/i.test(t)) return { kind: "count", count: { kind: "permanents", filter: { types: [], whose: "you", commander: true, owned: true } }, min: 1 };
   // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
   { const ce = /^(?:two|three) or more creatures entered the battlefield under your control this turn$/i.exec(t); if (ce) return { kind: "player", whose: "you", stat: "creaturesEnteredThisTurn", min: /^two/i.test(t) ? 2 : 3 }; }
   if (/^an? land entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "landsEnteredThisTurn", min: 1 };
@@ -2552,6 +2612,9 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     if (a && b) return { kind: "all", conds: [a, b] };
   }
   if (/^an? creature died this turn$/i.test(t)) return { kind: "creatureDied" };
+  if (/^you control three or more creatures with different powers$/i.test(t)) return { kind: "coven" };
+  // Mosswort Bridge, Ferocity : « creatures you control have total power 10 or greater ».
+  if ((m = /^creatures you control have total power (\d+) or greater$/i.exec(t))) return { kind: "count", count: { kind: "power", filter: { types: ["creature"], whose: "you" }, total: true }, min: parseInt(m[1]!, 10) };
   if (/^you(?:'ve| have) cast another spell this turn$/i.test(t)) return { kind: "castOther" };
   if ((m = /^you(?:'ve| have) cast another (white|blue|black|red|green) spell this turn$/i.exec(t))) return { kind: "castOther", color: COLOR_WORDS[m[1]!.toLowerCase()] };
   // Hour of Revelation : « there are ten or more nonland permanents on the battlefield ».
@@ -2702,7 +2765,7 @@ function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "all":
       return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
@@ -2732,6 +2795,11 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "creatureDied":
       return g.creatureDiedTurn === g.turn.number;
+    case "coven": {
+      // Coven : trois créatures ou plus aux forces toutes différentes (trois valeurs distinctes suffisent).
+      const powers = new Set(g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c).power));
+      return powers.size >= 3;
+    }
     case "castOther": {
       const history = g.players[source.controllerId]?.castHistory;
       return history?.turn === g.turn.number && history.spells.some((r) => !cond.color || r.colors.includes(cond.color));
@@ -2759,6 +2827,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       switch (cond.state) {
         case "ringBearer":
           return isRingBearer(g, source);
+        case "impendingPaid":
+          return !!source.impending;
         case "attacking":
           return !!g.combat?.attackers[source.instanceId];
         case "attackingAlone":
@@ -3564,6 +3634,11 @@ export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolea
   return false;
 }
 
+/** Oracle of Mul Daya : la carte du dessus de la bibliothèque de ce joueur est révélée à tous. */
+export function playsTopRevealed(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "topRevealed");
+}
+
 /** Le joueur peut-il regarder la carte du dessus de sa bibliothèque à tout moment (Realmwalker, Bolas's Citadel) ? */
 export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
   return controls(g, playerId, "lookTop");
@@ -3592,6 +3667,7 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
       if (!land && s.noSpells) continue;
       if (!land && s.spellTypes && !s.spellTypes.some((t) => (t === "noncreature" ? !/\bCreature\b/.test(typeLine) : new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
       if (s.when && !staticConditionHolds(g, s.when, source)) continue;
+      if (s.spellSubtype && !land && !typeLineHasCreatureType(typeLine, oracle, s.spellSubtype)) continue;
       if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
       // Un terrain se joue sans coût : seul compte le fait qu'un effet le permette.
       if (s.lifeForMv && !land) lifeForMv = true;
@@ -3631,11 +3707,26 @@ export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string
  * Coûts alternatifs de mot-clé (« Dash {2}{B} », « Blitz {2}{R}{R} », « Spectacle {R} », « Surge {1}{R} ») :
  * le coût de mana à payer à la place du coût de mana du sort (702.109, 702.152, 702.137, 702.117).
  */
-export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp"): string | null {
+export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending"): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   if (kind === "prototype") return prototypeInfo(data)?.cost ?? null;
+  // Imminence (702.176a) : « Impending 4—{1}{G}{G} ».
+  if (kind === "impending") return impendingInfo(data, faceIndex)?.cost ?? null;
   const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl", bestow: "Bestow", warp: "Warp" }[kind];
   return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
+}
+
+/** Imminence (702.176a) : « Impending N—[coût] » : le nombre de marqueurs de temps et le coût, ou `null`. */
+export function impendingInfo(data: CardData | undefined, faceIndex = 0): { count: number; cost: string } | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Impending (\d+)\s*[—–-]\s*((?:\{[^}]+\})+)/m.exec(text);
+  return m ? { count: parseInt(m[1]!, 10), cost: m[2]! } : null;
+}
+
+/** Quilled Greatwurm : le nombre de marqueurs à retirer parmi ses créatures pour lancer la carte depuis le cimetière, ou `null`. */
+export function graveyardCounterCost(data: CardData | undefined): number | null {
+  const m = /^You may cast this card from your graveyard by removing (\w+) counters from among creatures you control in addition to paying its other costs\.?$/im.exec(data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "");
+  return m ? (NUMBER_WORDS[m[1]!.toLowerCase()] ?? (parseInt(m[1]!, 10) || null)) : null;
 }
 
 /** La cible d'un sort qui mute (702.140a) : vue du propriétaire du sort. */

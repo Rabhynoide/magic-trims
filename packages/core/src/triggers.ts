@@ -70,6 +70,8 @@ export type TriggerEvent =
   | { type: "discovered"; playerId: PlayerId }
   /** Une créature a exploré (701.44) ; `land` : la carte révélée était un terrain. */
   | { type: "explored"; cardId: CardInstanceId; controllerId: PlayerId; land: boolean }
+  /** `playerId` a manifesté la terreur (701.62) ; `cardId` : la carte mise dans son cimetière de cette façon (Paranormal Analyst). */
+  | { type: "manifestedDread"; playerId: PlayerId; cardId?: CardInstanceId }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
   /** Le joueur paie le coût d'un sort : le mana dépensé ce tour pour lancer des sorts passe de `before` à `after` (dépenser N, 700.14). */
@@ -217,6 +219,8 @@ type TriggerConditionBase =
       legendary?: boolean;
       nontoken?: boolean;
       token?: boolean;
+      /** Threats Around Every Corner : « a face-down permanent you control enters » (708). */
+      faceDown?: boolean;
       types?: string[];
       /** Nakia : « Whenever your commander enters » (un commandant dont vous êtes le propriétaire). */
       commander?: boolean;
@@ -236,7 +240,7 @@ type TriggerConditionBase =
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
   /** `cardType` : « you discard a land card », « a noncreature, nonland card » (la carte défaussée a ces types, mots séparés par « , ») ; `notSelf` : « cycle or discard another card » (pas la source). */
-  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; cardType?: string; notSelf?: boolean; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Dennick : « one or more … cards are put into graveyards » (une fois par action). */ batched?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean }
+  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; cardType?: string; notSelf?: boolean; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Dennick : « one or more … cards are put into graveyards » (une fois par action). */ batched?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean; /** Worldspine Wurm : « When ~ is put into a graveyard from anywhere » (la carte elle-même, capacité qui fonctionne depuis le cimetière). */ selfOnly?: boolean }
   /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
   | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }
   /** « When ~ becomes monstrous » (701.37b). */
@@ -267,6 +271,8 @@ type TriggerConditionBase =
   | { on: "discovered"; whose: Whose }
   /** Lurking Chupacabra : « Whenever a creature you control explores ». */
   | { on: "explored"; whose: Whose }
+  /** Paranormal Analyst : « Whenever you manifest dread ». */
+  | { on: "manifestedDread"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "main2" | "beginCombat" | "endCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
@@ -384,6 +390,10 @@ type TriggerConditionBase =
       combat?: boolean;
       noncombat?: boolean;
       to?: "creature" | "opponent" | "playerOrPlaneswalker" | "playerOrBattle";
+      /** Quilled Greatwurm : « a creature you control deals combat damage » (une créature, pas toute source). */
+      creature?: boolean;
+      /** Quilled Greatwurm : « … during your turn ». */
+      yourTurn?: boolean;
       /** Overclocked Electromancer : « if that creature was dealt excess damage this turn » (120.4a) ; la quantité de l'événement devient ce surplus. */
       excess?: boolean;
     }
@@ -768,7 +778,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ enters(?: the battlefield)?$/i.test(t)) {
     return { on: "enters", self: true, another: false, creature: false, whose: "you" };
   }
-  if ((m = /^(an?|another|~ or another) ((?:(?:nontoken|token|legendary|artifact|enchantment) )*)(creature|permanent|land|artifact|enchantment|planeswalker|[A-Z][a-z]+)( token)?( you control| an opponent controls)?(?: with power (\d+) or greater)? enters(?: the battlefield)?(?: under your control)?$/.exec(t))) {
+  if ((m = /^(an?|another|~ or another) ((?:(?:nontoken|token|legendary|artifact|enchantment|face-down) )*)(creature|permanent|land|artifact|enchantment|planeswalker|[A-Z][a-z]+)( token)?( you control| an opponent controls)?(?: with power (\d+) or greater)? enters(?: the battlefield)?(?: under your control)?$/.exec(t))) {
     const controls = (m[5] ?? "").trim().toLowerCase();
     const kind = m[3]!;
     const landType = /^(Plains|Island|Swamp|Mountain|Forest)$/.test(kind) ? kind : undefined;
@@ -792,6 +802,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(m[1] === "~ or another" ? { orSelf: true } : {}),
       ...(adj.includes("legendary") ? { legendary: true } : {}),
       ...(adj.includes("nontoken") ? { nontoken: true } : {}),
+      ...(adj.includes("face-down") ? { faceDown: true } : {}),
       ...(token ? { token: true } : {}),
       ...(types.length > 0 ? { types } : {}),
       whose: controls === "you control" || /under your control/i.test(t) ? "you" : controls ? "opponent" : "any",
@@ -885,6 +896,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^a creature (you control|an opponent controls) connives$/i.exec(t))) return { on: "connived", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
   if ((m = /^(you|a player|an opponent) discovers?$/i.exec(t))) return { on: "discovered", whose: whose(m[1]!)! };
   if ((m = /^a creature (you control|an opponent controls) explores$/i.exec(t))) return { on: "explored", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
+  if ((m = /^(you|a player|an opponent) manifests? dread$/i.exec(t))) return { on: "manifestedDread", whose: whose(m[1]!)! };
   if ((m = /^(you|a player|an opponent) investigates?$/i.exec(t))) return { on: "investigated", whose: whose(m[1]!)! };
   if (/^the ring tempts you$/i.test(t)) return { on: "ringTempted", whose: "you" };
   if (/^you venture into this room$/i.test(t)) return { on: "roomEntered" };
@@ -917,6 +929,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   // Dennick, Pious Apparition : « one or more creature cards are put into graveyards from anywhere » (avec « triggers only once each turn » : une fois par tour suffit).
   if ((m = /^one or more (land|creature|artifact|enchantment|instant|sorcery|planeswalker) cards are put into graveyards from anywhere$/i.exec(t))) return { on: "toGraveyard", whose: "any", cardType: m[1]!.toLowerCase(), batched: true };
+  if (/^~ is put into a graveyard from anywhere$/i.test(t)) return { on: "toGraveyard", whose: "any", selfOnly: true };
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
     return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
   }
@@ -1112,6 +1125,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(kind === "combat" ? { combat: true } : kind === "noncombat" ? { noncombat: true } : {}),
       ...(to === "a creature" ? { to: "creature" as const } : to === "an opponent" ? { to: "opponent" as const } : to === "a player or planeswalker" ? { to: "playerOrPlaneswalker" as const } : to === "a player or battle" ? { to: "playerOrBattle" as const } : {}),
     };
+  }
+  // Quilled Greatwurm : « a creature you control deals combat damage during your turn » (à n'importe quel destinataire, une fois par créature, 603.2c).
+  if ((m = /^a creature you control deals (combat )?damage( during your turn)?$/i.exec(t))) {
+    return { on: "dealsDamage", by: "yours", creature: true, ...(m[1] ? { combat: true } : {}), ...(m[2] ? { yourTurn: true } : {}) };
   }
   // Chandra's Spitfire : « an opponent is dealt noncombat damage » (une fois par adversaire blessé).
   if ((m = /^an opponent is dealt (combat |noncombat )?damage$/i.exec(t))) {
@@ -1515,6 +1532,9 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "villainousChoice" && e.notVillainous)) return { effects: parsed, optional: false };
   }
+  // Zimone, Mystery Unraveler : « … if this is the first time this ability has resolved this turn. Otherwise, you may turn a permanent you control face up. »
+  // (le « may » est porté par l'effet, choisi à la résolution).
+  if (/ if this is the first time this ability has resolved this turn\. Otherwise, you may turn a permanent you control face up\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Brudiclad : « Then you may choose a token you control. If you do, … » : le choix facultatif est fait à la résolution par l'effet.
   if (/\byou may choose an? [^.]+\. If you do, each other /i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");
@@ -2228,7 +2248,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
         // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
-        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && !e.underYou) ? { fromGraveyard: true } : {}),
+        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && !e.underYou) || (condition?.on === "toGraveyard" && condition.selfOnly) ? { fromGraveyard: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),
@@ -2452,9 +2472,10 @@ export function conditionMatches(
         if (!permanentMatches(g, entered, c) && !hasCreatureType(g, entered, c.orSubtype)) return false;
         return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
       }
-      if (c.subtype || c.landType || c.minPower !== undefined || c.legendary || c.nontoken || c.token || c.types) {
+      if (c.subtype || c.landType || c.minPower !== undefined || c.legendary || c.nontoken || c.token || c.types || c.faceDown) {
         const entered = g.cards[event.cardId];
         if (!entered || entered.zone !== "battlefield") return false;
+        if (c.faceDown && !entered.faceDown) return false;
         if (c.landType && !new RegExp(`\\b${c.landType}\\b`).test(cardTypeLine(g, entered))) return false;
         if (c.subtype && !hasCreatureType(g, entered, c.subtype)) return false;
         if (c.minPower !== undefined && creatureStats(g, entered).power < c.minPower) return false;
@@ -2673,6 +2694,7 @@ export function conditionMatches(
     }
     case "toGraveyard": {
       if (c.on !== "toGraveyard" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
+      if (c.selfOnly) return event.cardId === source.instanceId;
       if (c.notSelf && event.cardId === source.instanceId) return false;
       if (c.cardType) {
         const card = g.cards[event.cardId];
@@ -2691,6 +2713,12 @@ export function conditionMatches(
       if (c.excess && !((event.excess ?? 0) > 0)) return false;
       if (c.by === "attached" && !(event.attachments ?? []).some((a) => a.cardId === source.instanceId)) return false;
       if (c.by === "yours" && event.controllerId !== source.controllerId) return false;
+      if (c.yourTurn && g.turn.activePlayerId !== source.controllerId) return false;
+      if (c.creature) {
+        const dealer = g.cards[event.cardId];
+        const tl = dealer?.zone === "battlefield" ? cardTypeLine(g, dealer) : event.was ? (g.cardData[event.was.dataId]?.faces?.[event.was.faceIndex]?.typeLine ?? g.cardData[event.was.dataId]?.typeLine ?? "") : "";
+        if (!/\bCreature\b/.test(tl)) return false;
+      }
       if (c.noncreature) {
         const dealer = g.cards[event.cardId];
         if (!dealer || /\bCreature\b/.test(cardTypeLine(g, dealer))) return false;
@@ -2813,6 +2841,8 @@ export function conditionMatches(
     case "explored":
       if (c.on !== "explored") return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
+    case "manifestedDread":
+      return c.on === "manifestedDread" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "surveilled":
       if (c.on !== "surveilled") return false;
       if (c.first && event.nth !== 1) return false;

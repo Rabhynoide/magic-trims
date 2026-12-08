@@ -263,6 +263,8 @@ export interface PermanentFilter {
   dealtDamageToYou?: boolean;
   /** « with no counters on them » (Damning Verdict) : `none` ; « with a counter on it » : `any`. */
   counters?: "none" | "any";
+  /** Hauntwoods Shrieker : « target face-down permanent » (`true`) ; Whisperwood Elemental : « face-up » (`false`). */
+  faceDown?: boolean;
   /** « without a +1/+1 counter on it » (Wave Goodbye) : pas de marqueur de ce genre. */
   withoutCounter?: string;
   /** « with a +1/+1 counter on it » : au moins un marqueur de ce genre. */
@@ -420,7 +422,7 @@ export interface ThisWay {
 export type Who = "you" | "opponents" | "all" | "event" | "defending" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
 /** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
 /** « It's a 2/2 Cyberman artifact creature » : ce qu'est le permanent face cachée (708.2a). */
-export type FaceDownAs = { types: string[]; subtypes: string[]; power: number; toughness: number };
+export type FaceDownAs = { types: string[]; subtypes: string[]; power: number; toughness: number; /** Yedora : « It's a Forest land » (pas une créature). */ notCreature?: boolean };
 export type VillainWho = { villain: number; option: number };
 /** Qui fait face à un choix scélérat : un `Who`, le propriétaire d'une cible (This Is How It Ends), les adversaires qui ont perdu au moins N PV ce tour (Davros), l'adversaire qui a le plus de PV (The Master, Gallifrey's End), ou le contrôleur de chaque cible (Hunted by The Family). */
 export type VillainFacing = Who | { ownerOf: number } | { lostLifeAtLeast: number } | "mostLife" | { controllersOf: number[] };
@@ -469,6 +471,8 @@ export type Effect = EffectBase & {
   ifGift?: boolean;
   /** « If you do, … » / « If you pay, … » après « you may pay … {E} » (effet `payEnergy`) : seulement s'il a payé. */
   ifPaid?: boolean;
+  /** Zimone, Mystery Unraveler : « if this is the first time this ability has resolved this turn » (`true`) ; « Otherwise, … » (`false`). */
+  ifFirstResolution?: boolean;
   /** Satya : « sacrifice that token unless you pay … {E} » : seulement s'il n'a pas payé (`payEnergy` qui précède). */
   ifNotPaid?: boolean;
   /** Amped Raptor : « if you cast it from your hand, … » (la source, permanent ou sort, a été lancée depuis la main). */
@@ -754,7 +758,7 @@ type EffectBase =
   | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
-  | { type: "manifest"; who: Who; /** Masquer (701.58) : comme manifester, avec la garde {2}. */ cloak?: boolean }
+  | { type: "manifest"; who: Who; /** Masquer (701.58) : comme manifester, avec la garde {2}. */ cloak?: boolean; /** Scroll of Fate : « a card from your hand » (au lieu du dessus de la bibliothèque). */ fromHand?: boolean }
   /** Manifester la terreur (701.62) : regarder les deux cartes du dessus, en manifester une, l'autre au cimetière (Twist Reality). */
   | { type: "manifestDread" }
   /** Cosima : s'exiler pour voyager (`voyage` à 0). */
@@ -818,6 +822,14 @@ type EffectBase =
   | { type: "ascend" }
   /** Détenir (701.35) : jusqu'au prochain tour du contrôleur, le permanent ne peut ni attaquer, ni bloquer, ni activer ses capacités (Azorius Arrester). */
   | { type: "detain"; target: number }
+  /** Koma, Cosmos Serpent : « Its activated abilities can't be activated this turn » (capacités de mana comprises, jusqu'à la fin du tour). */
+  | { type: "noActivationsTurn"; target: number }
+  /** Zimone, Mystery Unraveler : « you may turn a permanent you control face up » (choisi à la résolution, 701.40g pour un éphémère / rituel). */
+  | { type: "turnFaceUpChoose"; optional: boolean }
+  /** Hauntwoods Shrieker : « Reveal target face-down permanent. If it's a creature card, you may turn it face up. » */
+  | { type: "revealFaceDown"; target: number; mayTurnUpIfCreature: boolean }
+  /** Brine Elemental : « each opponent skips their next untap step ». */
+  | { type: "skipNextUntap"; who: Who }
   /** Conniver (701.50) : piocher, défausser ; si la carte défaussée n'est pas un terrain, marqueur +1/+1 sur la créature (Raffine's Silencer). */
   | { type: "connive"; on: "self" | "event" | { target: number } }
   /** Découvrir N (701.57) : exiler jusqu'à une carte non-terrain de valeur de mana N ou moins, la lancer gratuitement ou la prendre en main (Hit the Mother Lode). `who` : « that player discovers ». */
@@ -1304,7 +1316,7 @@ type EffectBase =
   | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
   /** `counters` : « with a +1/+1 counter on it » (Résurrection : Vorapede ; persistance : Glen Elendra Archmage). */
-  | { type: "returnEventCard"; tapped: boolean; owner: boolean; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[]; /** Otherworldly Escort : « It's a Spirit Detective. » (types de créature remplacés, pour toujours). */ setCreatureTypes?: string[] }
+  | { type: "returnEventCard"; tapped: boolean; owner: boolean; /** Yedora : « face down » ; `faceDownAs` : « It's a Forest land. » (708.2a). */ faceDown?: boolean; faceDownAs?: FaceDownAs; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[]; /** Otherworldly Escort : « It's a Spirit Detective. » (types de créature remplacés, pour toujours). */ setCreatureTypes?: string[] }
   /** Ojer Pakpatiq : « Whenever you cast an instant spell from your hand, it gains rebound » : le sort de l'événement a le rebond (702.88). */
   | { type: "grantReboundEvent" }
   /**
@@ -1317,6 +1329,10 @@ type EffectBase =
   | { type: "returnSelfAttached" }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }
+  /** Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ». */
+  | { type: "landToken"; name: string; subtypes: string[]; tapped: boolean; count: number }
+  /** Whisperwood Elemental : « Until end of turn, face-up nontoken creatures you control gain "When this creature dies, …" » (groupe fixé à la résolution, 611.2c). */
+  | { type: "grantTriggerAll"; filter: PermanentFilter; text: string }
   /** Heroic Sacrifice : « Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead » (`target` : la créature choisie). */
   | { type: "redirectDamageTo"; target: number; /** Gideon's Sacrifice : « you and permanents you control » (au lieu des créatures). */ permanents?: boolean }
   /** 614.9 : redirection jusqu'à la fin du tour (en-Kor, Kor Chant, Beacon of Destiny, Harm's Way…) : `damage-redirect.ts`, appliquée par `routeDamage`. */
@@ -1379,7 +1395,7 @@ type EffectBase =
    * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
    * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
    */
-  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean }
+  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean; /** Archdruid's Charm : « Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. » (un terrain trouvé arrive engagé). */ landToBattlefieldTapped?: boolean }
   /**
    * Jace, Architect of Thought : « For each player, search that player's library for a nonland card and exile it, then that player shuffles. »
    * Le contrôleur cherche dans chaque bibliothèque (une carte au plus, 701.19b), dans l'ordre du tour. `castFree` : « You may cast those cards
@@ -1390,6 +1406,8 @@ type EffectBase =
   /** The Chain Veil : « For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none … had been activated » (606.3). */
   | { type: "extraLoyaltyEach" }
   | { type: "searchEachExile"; types: string[]; castFree?: boolean }
+  /** Field of Ruin : « Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles. » (chacun choisit dans sa bibliothèque). */
+  | { type: "searchEachBasic"; tapped?: boolean }
   /** `ifLibrarySearched` : Finale of Devastation, « If you search your library this way, shuffle » (pas de mélange si la carte vient du cimetière). */
   | { type: "shuffle"; who?: Who; ifLibrarySearched?: boolean }
   /** « Target opponent reveals their hand. » */

@@ -85,6 +85,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Flashback (?:\{[^}]+\})+$/i.test(line)) return { title: "Rétrospective", status: "auto" };
   if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };
   if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en défaussant une carte", status: "auto" };
+  if (/^You may cast this card from your graveyard by removing (?:two|three|four|five|six|seven|eight|nine|ten|\d+) counters from among creatures you control in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en retirant des marqueurs", status: "auto" };
   // « Partner with X » : la paire est vérifiée, mais la recherche du partenaire à l'arrivée reste à faire.
   // « Partner with X » : la paire est vérifiée au deck ; à l'arrivée, un joueur ciblé peut chercher le partenaire (capacité déclenchée, triggers.ts).
   if (/^Partner with [^.]+$/i.test(line)) return { title: "Partenaire avec", status: "auto" };
@@ -112,6 +113,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (repTap && parsePermanentFilter(repTap[1]!)) return { title: "Réplique", status: "auto" };
   // Conspiration (702.78a) : deux créatures de sa couleur engagées en lançant le sort ; le sort est copié.
   if (/^Conspire\.?(?:\s*\(|$)/i.test(line)) return { title: "Conspiration", status: "auto" };
+  if (/^Impending \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Imminence", status: "auto" };
   const m0 = /^(Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp) (?:\{[^}]+\})+$/i.exec(line);
   if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement", mutate: "Mutation", emerge: "Émergence", prowl: "Rôder", bestow: "Grâce", warp: "Distorsion" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
   if (/^Prototype (?:\{[^}]+\})+\s*[—–-]\s*\d+\/\d+$/i.test(line)) return { title: "Prototype", status: "auto" };

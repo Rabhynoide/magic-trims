@@ -179,6 +179,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "imprint", notTypes: m[1]!.split(/,\s*/).map((w) => w.slice(3).toLowerCase()) }];
   }
   if (/^put that card into your hand$/i.test(s)) return [{ type: "eventCardToHand" }];
+  // Paranormal Analyst : « put a card you put into your graveyard this way into your hand » (manifester la terreur n'en met qu'une).
+  if (/^put a card you put into your graveyard this way into your hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Rancor : « return it to its owner's hand » (la carte de l'événement, là où l'événement l'a mise).
   if (/^return it to its owner's hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Necropotence : « Whenever you discard a card, exile that card from your graveyard. »
@@ -205,6 +207,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const upTo = !!m[2];
     const type = m[1]!.toLowerCase() as "destroy" | "exile";
     if (filter) return Array.from({ length: n }, () => ({ type, target: target({ label: permanentLabel(filter), permanent: filter, ...(upTo ? { upTo: true } : {}), distinct: true }) }));
+  }
+  // Aether Gale : « Return six target nonland permanents to their owners' hands. » ; « Return up to two target creatures … » (cibles distinctes, 115.3).
+  if ((m = /^return (up to )?(two|three|four|five|six) target (.+?)s to their owners' hands$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[3]!);
+    const n = { two: 2, three: 3, four: 4, five: 5, six: 6 }[m[2]!.toLowerCase()]!;
+    if (filter) return Array.from({ length: n }, () => ({ type: "bounce" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(m![1] ? { upTo: true } : {}), distinct: true }) }));
   }
   // Bow of Nylea : « Put up to four target cards from your graveyard on the bottom of your library in any order. »
   if ((m = /^put up to (one|two|three|four|five) target (.+?) from your graveyard on the bottom of your library(?: in any order)?$/i.exec(s))) {
@@ -324,6 +332,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (typeof n === "number") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: n }];
     if (n === "X") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: 1, times: "X" }];
   }
+  // Quilled Greatwurm : « put that many +1/+1 counters on it » (autant que les blessures de l'événement, sur la créature de l'événement).
+  if ((m = /^put that many ([+-]1\/[+-]1|\w+) counters on (?:it|that creature)$/i.exec(s)) && lastTarget() < 0) return [{ type: "counterEvent", kind: counterKind(m[1]!), count: 1, times: "event" }];
   if (/^(?:you )?draw an additional card$/i.test(s)) return [{ type: "draw", who: "you", count: 1 }];
   if (/^discard your hand$/i.test(s)) return [{ type: "discardHand", who: "you" }];
   if ((m = new RegExp(`^(?:then )?discard ${NUM} cards unless you discard an? (artifact|creature|land|enchantment|instant|sorcery) card$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
@@ -453,6 +463,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put (?:the same number and kind of|its) counters on ~$/i.test(s)) return [{ type: "counterSelfEvent" }];
   if (/^return ~ to the battlefield attached to that creature at the beginning of the next end step$/i.test(s)) return [{ type: "delayReturnSelfAttached" }];
   if (/^return ~ to the battlefield attached to that creature$/i.test(s)) return [{ type: "returnSelfAttached" }];
+  // Yedora, Grave Gardener : « return it to the battlefield face down under its owner's control » (« It's a Forest land. » suit).
+  if ((m = /^return (?:it|that card) to the battlefield face down under (your|its owner's) control$/i.exec(s))) return [{ type: "returnEventCard", tapped: false, owner: /owner/i.test(m[1]!), faceDown: true }];
   // Ojer Pakpatiq : « return it to the battlefield tapped and transformed under its owner's control with three time counters on it ».
   if ((m = /^return (?:it|that card) to the battlefield( tapped)?( and transformed| transformed)? under (your|its owner's) control(?: with (an?|one|two|three|four|five) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it)?$/i.exec(s))) {
     const count = m[4] ? (/^an?$/i.test(m[4]) ? 1 : NUMBER_WORDS[m[4].toLowerCase()]!) : 0;
@@ -573,6 +585,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^(?:then )?manifest dread( twice)?$/i.exec(s))) return m[1] ? [{ type: "manifestDread" }, { type: "manifestDread" }] : [{ type: "manifestDread" }];
   if (/^manifest the top card of your library$/i.test(s)) return [{ type: "manifest", who: "you" }];
   if (/^cloak the top card of your library$/i.test(s)) return [{ type: "manifest", who: "you", cloak: true }];
+  // Scroll of Fate, Vannifar, Evolved Enigma : « Manifest / Cloak a card from your hand » (choisie à la résolution).
+  if ((m = /^(manifest|cloak) a card from your hand$/i.exec(s))) return [{ type: "manifest", who: "you", fromHand: true, ...(/cloak/i.test(m[1]!) ? { cloak: true } : {}) }];
   if ((m = /^(its controller|you) manifests? the top card of (?:their|your) library$/i.exec(s))) {
     if (/^its controller$/i.test(m[1]!)) return lastTarget() >= 0 ? [{ type: "manifest", who: { controllerOf: lastTarget() } }] : null;
     return [{ type: "manifest", who: "you" }];
