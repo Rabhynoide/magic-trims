@@ -8859,7 +8859,11 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
   const oracleText = textOverride ?? (lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data.oracleText));
   const typeLine = cardTypeLine(g, card);
   let options: ManaOption[] = manaOptionsDetailed(typeLine, oracleText, commanderColors(g, card.controllerId)).map((o) => ({
-    mana: o.mana,
+    // 605.3b / 608.2e : « If you control a creature with power N or greater, add … instead » se juge à l'activation (Raucous Audience).
+    mana: o.insteadIfPower && g.players[card.controllerId]!.zones.battlefield.some((id) => {
+      const c = g.cards[id]!;
+      return /\bCreature\b/.test(cardTypeLine(g, c)) && creatureStats(g, c).power >= o.insteadIfPower!.minPower;
+    }) ? o.insteadIfPower.mana : o.mana,
     ...(o.damage ? { damage: o.damage } : {}),
     ...(o.life ? { life: o.life } : {}),
     ...(o.noUntapNext ? { noUntapNext: true } : {}),
