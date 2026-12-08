@@ -425,7 +425,8 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     return inner && !inner.enteredThisTurn ? { ...inner, enteredThisTurn: true } : null;
   }
   // The Curse of Fenric : « creature named Fenric ».
-  const named = /^(.+?) named ([A-Z][\w' ,-]*)$/.exec(t);
+  // Gary Clone : « creature you control named ~ » (le nom de la source, résolu à l'exécution).
+  const named = /^(.+?) named ([A-Z][\w' ,-]*|~)$/.exec(t);
   if (named) {
     const inner = parsePermanentFilter(named[1]!);
     return inner && !inner.named ? { ...inner, named: named[2]! } : null;

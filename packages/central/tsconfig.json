@@ -15,5 +15,6 @@
   ],
   "exclude": [
     "src/worker.ts"
-  ]
+  ],
+  "references": [{ "path": "../core" }]
 }

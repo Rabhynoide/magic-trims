@@ -1,0 +1,12 @@
+# Zones (400 à 404, 110, 111, 400.7)
+
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`.
+
+| Règle | St. | Où | Écart |
+|---|---|---|---|
+| 400.7 nouvel objet à chaque changement de zone | R | `moveCardTo`, `renameInstance` (zones cachées) | |
+| 401 bibliothèque cachée, 402 main, 403 champ | R | `view.ts`, `canSee` | |
+| 111 jetons | R | `createNamedTokens`, `tokenReplacement`, `parseToken` / `tokenGrant` (`effects-helpers.ts`) | Prédéfinis (111.10) créés : Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard. Jetons « legendary », « named X », « It has / They have … » (mots-clés et capacités ajoutés au jeton créé). Rôles (111.10j-r : Cursed, Monster, Royal, Sorcerer, Virtuous, Wicked, Young Hero) créés attachés à une créature (`createRoleTokens`, effet `roleToken`), avec la règle 303.7a (`roleRule`). « That creature's controller / target opponent creates … », jetons créature-enchantement. Pas créés : Walker, Incubator, jetons terrain (« land creature token », « Planet land token »), « its owner creates » |
+| 702.26 hors phase | R | `phaseOut`, `phaseIn` | |
+| 712 faces doubles | P | `faceIndex` | |
+

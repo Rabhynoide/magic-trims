@@ -11,7 +11,7 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "dist": "electron-vite build && electron-builder --win --publish never",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "tsc -b tsconfig.node.json tsconfig.web.json",
     "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {

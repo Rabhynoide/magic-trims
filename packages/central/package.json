@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.worker.json",
+    "typecheck": "tsc -b . tsconfig.worker.json",
     "central": "tsx src/cli.ts",
     "deploy": "npx --yes wrangler@4 deploy",
     "dev:worker": "npx --yes wrangler@4 dev"
