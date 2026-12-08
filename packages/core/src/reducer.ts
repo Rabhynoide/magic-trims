@@ -11,7 +11,7 @@ import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
 import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
-import { addContinuousEffect, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
+import { addContinuousEffect, withLayerScope, withEffectSource, parseTypeLine, characteristics, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
 import { askReplacementChoice, ReplacementChoiceNeeded, resolveReplacements, runWithReplacementAnswers, type Replacement } from "./replacement.js";
 import { hasUmbraArmor, blockRestriction, cantAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, protectedFromObject, canAttack, defenderBlocksAttack, canBlock, cantAttack, cantAttackPlayer, cantBlock, colorsOf, creatureStats, hasKeyword, hasLethalDamage, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -434,84 +434,87 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     if (g.combat.attackersDeclared) throw new ActionError("Les attaquants sont déjà déclarés.");
     assertStackEmpty(g);
-    const seen = new Set<CardInstanceId>();
-    for (const { cardId, defender, permanent, exert } of attackers) {
-      const card = getCard(g, cardId);
-      const name = cardName(g, card);
-      if (seen.has(cardId)) throw new ActionError(`${name} est déclaré deux fois.`);
-      if (exert && !mayExert(g.cardData[card.cardId], card.faceIndex)) throw new ActionError(`${name} ne peut pas être épuisé en attaquant.`);
-      seen.add(cardId);
-      if (card.zone !== "battlefield" || !isActivePlayer(g, card.controllerId)) {
-        throw new ActionError(`${name} n'est pas une de tes créatures sur le champ de bataille.`);
+    // Vérifications en lecture seule : une portée de couches pour toutes (chaque créature est relue par chaque règle).
+    withLayerScope(g, () => {
+      const seen = new Set<CardInstanceId>();
+      for (const { cardId, defender, permanent, exert } of attackers) {
+        const card = getCard(g, cardId);
+        const name = cardName(g, card);
+        if (seen.has(cardId)) throw new ActionError(`${name} est déclaré deux fois.`);
+        if (exert && !mayExert(g.cardData[card.cardId], card.faceIndex)) throw new ActionError(`${name} ne peut pas être épuisé en attaquant.`);
+        seen.add(cardId);
+        if (card.zone !== "battlefield" || !isActivePlayer(g, card.controllerId)) {
+          throw new ActionError(`${name} n'est pas une de tes créatures sur le champ de bataille.`);
+        }
+        if (!isCreature(g, card)) throw new ActionError(`${name} n'est pas une créature.`);
+        if (card.tapped) throw new ActionError(`${name} est engagé.`);
+        if (card.summoningSick && !hasKeyword(g, card, "Haste") && !canAttackAsThoughHaste(g, card)) {
+          throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
+        }
+        if (defenderBlocksAttack(g, card)) throw new ActionError(`${name} a le défenseur et ne peut pas attaquer.`);
+        if (cantAttack(g, card)) throw new ActionError(`${name} ne peut pas attaquer.`);
+        const target = getPlayer(g, defender);
+        if (target.hasConceded) throw new ActionError(`${target.name} a abandonné.`);
+        if (isActivePlayer(g, defender)) throw new ActionError("On n'attaque pas son propre camp.");
+        if (permanent) {
+          const pw = g.cards[permanent];
+          if (!pw || pw.zone !== "battlefield") throw new ActionError("Cette cible d'attaque n'est plus sur le champ de bataille.");
+          const owner = permanentDefender(g, pw);
+          if (owner === null) throw new ActionError(`${cardName(g, pw)} n'est ni un planeswalker ni une bataille : on ne peut pas l'attaquer.`);
+          if (owner !== defender) throw new ActionError(`${cardName(g, pw)} est défendu(e) par ${getPlayer(g, owner).name}.`);
+        }
+        const forbidden = cantAttackPlayer(g, card, defender);
+        if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
       }
-      if (!isCreature(g, card)) throw new ActionError(`${name} n'est pas une créature.`);
-      if (card.tapped) throw new ActionError(`${name} est engagé.`);
-      if (card.summoningSick && !hasKeyword(g, card, "Haste") && !canAttackAsThoughHaste(g, card)) {
-        throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
+      // « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer.
+      if (g.settings.enforceRules && attackers.length === 1) {
+        const solo = g.cards[attackers[0]!.cardId];
+        if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
       }
-      if (defenderBlocksAttack(g, card)) throw new ActionError(`${name} a le défenseur et ne peut pas attaquer.`);
-      if (cantAttack(g, card)) throw new ActionError(`${name} ne peut pas attaquer.`);
-      const target = getPlayer(g, defender);
-      if (target.hasConceded) throw new ActionError(`${target.name} a abandonné.`);
-      if (isActivePlayer(g, defender)) throw new ActionError("On n'attaque pas son propre camp.");
-      if (permanent) {
-        const pw = g.cards[permanent];
-        if (!pw || pw.zone !== "battlefield") throw new ActionError("Cette cible d'attaque n'est plus sur le champ de bataille.");
-        const owner = permanentDefender(g, pw);
-        if (owner === null) throw new ActionError(`${cardName(g, pw)} n'est ni un planeswalker ni une bataille : on ne peut pas l'attaquer.`);
-        if (owner !== defender) throw new ActionError(`${cardName(g, pw)} est défendu(e) par ${getPlayer(g, owner).name}.`);
+      if (g.settings.enforceRules && attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
+      // Judoon Enforcers (508.1c) : au plus une créature attaque ce joueur (ses planeswalkers et batailles ne comptent pas).
+      if (g.settings.enforceRules) {
+        for (const id of new Set(attackers.map((a) => a.defender))) {
+          if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
+        }
       }
-      const forbidden = cantAttackPlayer(g, card, defender);
-      if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
-    }
-    // « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer.
-    if (g.settings.enforceRules && attackers.length === 1) {
-      const solo = g.cards[attackers[0]!.cardId];
-      if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
-    }
-    if (g.settings.enforceRules && attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
-    // Judoon Enforcers (508.1c) : au plus une créature attaque ce joueur (ses planeswalkers et batailles ne comptent pas).
-    if (g.settings.enforceRules) {
-      for (const id of new Set(attackers.map((a) => a.defender))) {
-        if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
+      // Gideon Jura (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
+      if (g.settings.enforceRules) {
+        {
+          for (const id of actor.zones.battlefield) {
+            const c = g.cards[id]!;
+            const forced = forcedAttackFor(g, actor.id, id);
+            if (!forced) continue;
+            if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
+            if (!attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
+          }
+        }
       }
-    }
-    // Gideon Jura (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
-    if (g.settings.enforceRules) {
-      {
+      // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
+      if (g.settings.enforceRules) {
+        const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
         for (const id of actor.zones.battlefield) {
           const c = g.cards[id]!;
-          const forced = forcedAttackFor(g, actor.id, id);
-          if (!forced) continue;
-          if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
-          if (!attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
+          const goaders = goadersOf(g, c);
+          if (!goaders.length || !canAttack(g, c)) continue;
+          // Queen Mother Ramonda : seulement les joueurs que la créature a le droit d'attaquer.
+          const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f));
+          if (allowed.length === 0) continue;
+          const declared = attackers.find((a) => a.cardId === id);
+          const name = cardName(g, c);
+          if (!declared) throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
+          const others = allowed.filter((f) => !goaders.includes(f));
+          if (others.length > 0 && goaders.includes(declared.defender)) {
+            throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
+          }
         }
       }
-    }
-    // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
-    if (g.settings.enforceRules) {
-      const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
-      for (const id of actor.zones.battlefield) {
-        const c = g.cards[id]!;
-        const goaders = goadersOf(g, c);
-        if (!goaders.length || !canAttack(g, c)) continue;
-        // Queen Mother Ramonda : seulement les joueurs que la créature a le droit d'attaquer.
-        const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f));
-        if (allowed.length === 0) continue;
-        const declared = attackers.find((a) => a.cardId === id);
-        const name = cardName(g, c);
-        if (!declared) throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
-        const others = allowed.filter((f) => !goaders.includes(f));
-        if (others.length > 0 && goaders.includes(declared.defender)) {
-          throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
-        }
+      // « Attacks each combat if able » (508.1d) : la créature attaque si elle le peut ; une taxe d'attaque n'est jamais obligatoire.
+      if (g.settings.enforceRules) {
+        const breach = attackDutyBreach(g, actor, attackers.map((a) => a.cardId));
+        if (breach) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut.`);
       }
-    }
-    // « Attacks each combat if able » (508.1d) : la créature attaque si elle le peut ; une taxe d'attaque n'est jamais obligatoire.
-    if (g.settings.enforceRules) {
-      const breach = attackDutyBreach(g, actor, attackers.map((a) => a.cardId));
-      if (breach) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut.`);
-    }
+    });
     // Taxes d'attaque (Ghostly Prison, Propaganda…) : payées d'office, en engageant des terrains au besoin.
     if (g.settings.enforceRules) {
       let tax = 0;
@@ -3464,18 +3467,24 @@ function flushTriggers(g: GameState): boolean {
     ])
     .map((id) => g.cards[id]!)
     .filter((c) => !c.faceDown);
-  for (const event of events) {
-    type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean };
-    const sources: Source[] = permanents.map((c) => ({
-      card: c,
-      dataId: c.cardId,
-      faceIndex: c.faceIndex,
-      ...(() => {
+  // Les capacités données à chaque permanent (couches 3 et 6) : calculées une fois pour tous les événements (la boucle
+  // ne change pas les caractéristiques), dans une seule portée de couches (sinon, avec un effet qui compte des
+  // permanents comme Jodah, chaque événement recalcule tout le champ de bataille).
+  const grantedOf = withLayerScope(g, () =>
+    new Map(
+      permanents.map((c) => {
         const st = characteristics(g, c);
         const lines = layeredAbilityLines(st);
-        return lines.length > 0 || st.keywords.includes("myriad") ? { granted: [...lines, ...(st.keywords.includes("myriad") ? ["Myriad"] : [])] } : {};
-      })(),
-    }));
+        return [c.instanceId, lines.length > 0 || st.keywords.includes("myriad") ? [...lines, ...(st.keywords.includes("myriad") ? ["Myriad"] : [])] : undefined] as const;
+      }),
+    ),
+  );
+  for (const event of events) {
+    type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean };
+    const sources: Source[] = permanents.map((c) => {
+      const granted = grantedOf.get(c.instanceId);
+      return { card: c, dataId: c.cardId, faceIndex: c.faceIndex, ...(granted ? { granted: [...granted] } : {}) };
+    });
     // « Quand ~ meurt » : la carte regarde en arrière, depuis le cimetière (ou disparue si c'est un jeton).
     if (event.type === "dies" || event.type === "leaves") {
       const dead = g.cards[event.cardId] ?? ({ instanceId: event.cardId, controllerId: event.controllerId } as CardInstance);
@@ -4117,6 +4126,11 @@ function requirementObeyed(blockers: Record<CardInstanceId, CardInstanceId>, r: 
  * « must be blocked if able »). Une exigence qui ne peut pas être respectée sans enfreindre une restriction n'existe pas (« if able »).
  */
 function blockRequirementsOf(g: GameState, playerId: PlayerId): BlockRequirement[] {
+  // Lecture seule : chaque paire bloqueur / attaquant relit les mêmes caractéristiques, calculées une fois dans la portée.
+  return withLayerScope(g, () => blockRequirementsIn(g, playerId));
+}
+
+function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement[] {
   const combat = g.combat;
   if (!combat) return [];
   const out: BlockRequirement[] = [];
@@ -8436,6 +8450,18 @@ function findManaSource(
   spell?: { typeLine: string; oracleText: string; ability?: boolean },
   xCost = false,
 ): { card: CardInstance; choice: number } | null {
+  // Lecture seule : une portée de couches pour toutes les sources de mana du joueur.
+  return withLayerScope(g, () => findManaSourceIn(g, actor, need, exclude, spell, xCost));
+}
+
+function findManaSourceIn(
+  g: GameState,
+  actor: PlayerState,
+  need: ManaNeed,
+  exclude: CardInstanceId,
+  spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined,
+  xCost: boolean,
+): { card: CardInstance; choice: number } | null {
   let best: { card: CardInstance; choice: number; score: number } | null = null;
   for (const id of actor.zones.battlefield) {
     const card = g.cards[id]!;
@@ -9646,17 +9672,20 @@ function checkStateBasedActionsInner(g: GameState): void {
       }
       // Déclencheurs d'état (603.8) : « When you have 20 or more life » (Transcendence) ; pas de nouveau déclenchement
       // tant que la capacité est encore sur la pile (ou en attente d'y être mise).
-      for (const card of Object.values(g.cards)) {
-        if (card.zone !== "battlefield" || card.faceDown) continue;
-        for (const t of abilitiesOfCard(g, card).triggers) {
-          if (t.condition.on === "stateHolds") {
-            if (!staticConditionHolds(g, t.condition.condition, card)) continue;
-          } else if (t.condition.on !== "lifeAtLeast" || (g.players[card.controllerId]?.life ?? 0) < t.condition.amount) continue;
-          if ((g.events ?? []).some((e) => e.type === "lifeState" && e.cardId === card.instanceId)) continue;
-          if (g.stack.some((id) => g.cards[id]!.ability?.sourceId === card.instanceId && g.cards[id]!.ability?.text === t.text)) continue;
-          if (g.triggerOrder?.some((o) => o.ids.some((id) => g.cards[id]?.ability?.sourceId === card.instanceId))) continue;
-          emit(g, { type: "lifeState", cardId: card.instanceId });
-        }
+      // Repérage en lecture seule (une portée de couches pour tous les permanents), puis déclenchement.
+      const stateTriggered = withLayerScope(g, () =>
+        Object.values(g.cards).flatMap((card) => {
+          if (card.zone !== "battlefield" || card.faceDown) return [];
+          return abilitiesOfCard(g, card)
+            .triggers.filter((t) => (t.condition.on === "stateHolds" ? staticConditionHolds(g, t.condition.condition, card) : t.condition.on === "lifeAtLeast" && (g.players[card.controllerId]?.life ?? 0) >= t.condition.amount))
+            .map((t) => ({ card, t }));
+        }),
+      );
+      for (const { card, t } of stateTriggered) {
+        if ((g.events ?? []).some((e) => e.type === "lifeState" && e.cardId === card.instanceId)) continue;
+        if (g.stack.some((id) => g.cards[id]!.ability?.sourceId === card.instanceId && g.cards[id]!.ability?.text === t.text)) continue;
+        if (g.triggerOrder?.some((o) => o.ids.some((id) => g.cards[id]?.ability?.sourceId === card.instanceId))) continue;
+        emit(g, { type: "lifeState", cardId: card.instanceId });
       }
       // Une saga à son dernier chapitre est sacrifiée une fois ce chapitre parti de la pile (règle 714.4).
       for (const card of Object.values(g.cards)) {
@@ -10043,6 +10072,13 @@ export function grantCitysBlessing(g: GameState, p: PlayerState): void {
  * recalculé à chaque vérification (`legendChoices`).
  */
 function legendRule(g: GameState): void {
+  // Lecture seule jusqu'au choix : une seule portée de couches pour tous les permanents.
+  const groups = withLayerScope(g, () => legendGroups(g));
+  if (groups.length > 0) g.legendChoices = groups;
+  else delete g.legendChoices;
+}
+
+function legendGroups(g: GameState): NonNullable<GameState["legendChoices"]> {
   const groups: NonNullable<GameState["legendChoices"]> = [];
   for (const player of Object.values(g.players)) {
     const byName = new Map<string, CardInstanceId[]>();
@@ -10059,8 +10095,7 @@ function legendRule(g: GameState): void {
       groups.push({ playerId: player.id, name, ids });
     }
   }
-  if (groups.length > 0) g.legendChoices = groups;
-  else delete g.legendChoices;
+  return groups;
 }
 
 /**
@@ -10138,12 +10173,23 @@ function roleRule(g: GameState): void {
 
 /** Les créatures blessées mortellement (ou d'endurance nulle) vont au cimetière. */
 function destroyLethal(g: GameState): void {
-  for (const id of Object.values(g.players).flatMap((p) => [...p.zones.battlefield])) {
+  // 704.3 : les créatures concernées sont toutes repérées d'abord, sur le même état (lecture seule, dans une portée de
+  // couches : avec un effet qui compte des permanents, comme Jodah, chaque créature relue coûtait tout le champ de
+  // bataille), puis mises au cimetière ensemble.
+  const lethal = withLayerScope(g, () =>
+    Object.values(g.players)
+      .flatMap((p) => [...p.zones.battlefield])
+      .flatMap((id) => {
+        const card = g.cards[id];
+        if (!card || card.zone !== "battlefield" || !isCreature(g, card) || !hasLethalDamage(g, card)) return [];
+        return [{ id, destroyed: creatureStats(g, card).toughness > 0 }];
+      }),
+  );
+  for (const { id, destroyed } of lethal) {
     const card = g.cards[id];
-    if (!card || card.zone !== "battlefield" || !isCreature(g, card)) continue;
-    if (!hasLethalDamage(g, card)) continue;
+    if (!card || card.zone !== "battlefield") continue;
     // Des blessures mortelles détruisent la créature (704.5g) ; une endurance nulle ou négative ne la détruit pas (704.5f) : aucun remplacement de destruction.
-    if (creatureStats(g, card).toughness > 0 && replaceDestruction(g, card)) continue;
+    if (destroyed && replaceDestruction(g, card)) continue;
     const name = cardName(g, card);
     moveCardTo(g, id, "graveyard", "top");
     log(g, null, `${name} meurt.`);

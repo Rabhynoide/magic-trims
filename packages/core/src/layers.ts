@@ -12,7 +12,7 @@
  */
 import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
 import { CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
-import { countValue, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
+import { countValue, type CountSpec, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
 /** Attribue un nouvel horodatage (613.7). */
@@ -184,13 +184,6 @@ const MAX_STAMP = Number.MAX_SAFE_INTEGER;
 
 /** Évite les boucles : un permanent dont l'évaluation redemande ses propres caractéristiques les voit imprimées. */
 const evaluating = new Set<string>();
-/**
- * Résultats des évaluations imbriquées, valables le temps de l'évaluation la plus externe. Sans cela, un effet qui
- * compte des permanents (« +X/+X, où X est le nombre de créatures légendaires que vous contrôlez », Jodah) réévalue
- * tous les autres permanents à chaque niveau de récursion : le coût devient factoriel et le jeu se fige.
- */
-const nestedCache = new Map<string, CardState>();
-
 type Eff = LayerEffect<CardState>;
 
 /** « is goaded » : le mot-clé devient « goaded by <contrôleur de la source> » (701.15). */
@@ -209,13 +202,24 @@ const addPt = (power: number, toughness: number) => (o: CardState): CardState =>
 const addCreature = (o: CardState): CardState => (o.types.includes("Creature") ? o : { ...o, types: [...o.types, "Creature"] });
 
 /** Tous les effets des couches 3 à 7 qui jouent sur ce permanent. */
-function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[]): Eff[] {
+function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[], w: LayerWorld, readsPT: { value: boolean } = { value: false }): Eff[] {
   const out: Eff[] = [];
   const self = card.instanceId;
   const target = [self];
   const inWorld = new Set([self, ...sources.map((c) => c.instanceId)]);
+  // Un décompte (« for each legendary creature you control ») ne dépend que de la partie, pas de l'état d'essai du
+  // monde : il est calculé une fois par monde (évaluation externe ou portée), même si les dépendances (613.8) rejouent l'effet et que
+  // chaque permanent compté, évalué à son tour, porte le même effet (Jodah : sinon le coût est quadratique).
+  const count = (spec: CountSpec, src: CardInstance): number => {
+    let bySrc = w.counts.get(spec);
+    if (!bySrc) w.counts.set(spec, (bySrc = new Map()));
+    let n = bySrc.get(src.instanceId);
+    if (n === undefined) bySrc.set(src.instanceId, (n = countValue(g, spec, src)));
+    return n;
+  };
   /** Les objets du monde qui correspondent à l'un des filtres, dans l'état où les couches précédentes les ont laissés. */
   const matching = (w: ReadonlyMap<string, CardState>, filters: Parameters<typeof matchesFilterState>[3][], src: CardInstance): string[] => {
+    if (filters.some((f) => f.stat)) readsPT.value = true;
     const ids: string[] = [];
     for (const [oid, st] of w) {
       const real = g.cards[oid];
@@ -271,7 +275,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
             exists,
             affects: (w) => ((!s.ifCreature || w.get(host)?.types.includes("Creature")) && hostOk(w) ? hostIds : []),
             apply: (o) => {
-              const times = s.perCount ? countValue(g, s.perCount, src) : 1;
+              const times = s.perCount ? count(s.perCount, src) : 1;
               return addPt(s.power * times, s.toughness * times)(o);
             },
           });
@@ -295,7 +299,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
         }
       } else if (s.kind === "anthem") {
         const applies = (w: ReadonlyMap<string, CardState>) => {
-          if (s.condition && countValue(g, s.condition.count, src) < s.condition.min) return [];
+          if (s.condition && count(s.condition.count, src) < s.condition.min) return [];
           if (s.when && !staticConditionHolds(g, s.when, src)) return [];
           return matching(w, s.filters, src);
         };
@@ -313,7 +317,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
             exists,
             affects: applies,
             apply: (o) => {
-              const times = s.perCount ? countValue(g, s.perCount, src) : 1;
+              const times = s.perCount ? count(s.perCount, src) : 1;
               return addPt(s.power * times, s.toughness * times)(o);
             },
           });
@@ -386,7 +390,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
       } else if (s.kind === "monstrousKeywords") {
         if (src.instanceId === self && src.monstrous) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => target, apply: addKeywords(sourceKeywords(s.keywords, src)) });
       } else if (s.kind === "ptEquals") {
-        if (src.instanceId === self) out.push({ id: `${id}:cda`, layer: "7a", timestamp, cda: true, exists, affects: () => target, apply: (o) => ({ ...o, ...(s.only === "toughness" ? {} : { power: countValue(g, s.count, src) }), ...(s.only === "power" && s.toughnessPlus === undefined ? {} : { toughness: countValue(g, s.count, src) + (s.toughnessPlus ?? 0) }) }) });
+        if (src.instanceId === self) out.push({ id: `${id}:cda`, layer: "7a", timestamp, cda: true, exists, affects: () => target, apply: (o) => ({ ...o, ...(s.only === "toughness" ? {} : { power: count(s.count, src) }), ...(s.only === "power" && s.toughnessPlus === undefined ? {} : { toughness: count(s.count, src) + (s.toughnessPlus ?? 0) }) }) });
       } else if (s.kind === "conditionalSelf") {
         if (src.instanceId === self) {
           const applies = () => (staticConditionHolds(g, s.condition, src) ? target : []);
@@ -403,7 +407,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[])
             exists,
             affects: () => target,
             apply: (o) => {
-              const n = countValue(g, s.count, src);
+              const n = count(s.count, src);
               return addPt(s.power * n, s.toughness * n)(o);
             },
           });
@@ -534,6 +538,14 @@ interface LayerWorld {
   printed: Map<string, CardState>;
   /** Résultats des évaluations les plus externes, seulement dans une portée (l'état ne change pas le temps de la portée). */
   results?: Map<string, CardState>;
+  /**
+   * Résultats des évaluations imbriquées : sans eux, un effet qui compte des permanents (« +1/+1 for each legendary
+   * creature you control », Jodah) réévalue tous les autres permanents à chaque niveau de récursion et le jeu se fige.
+   * Ils vivent avec le monde : le temps de l'évaluation la plus externe, ou de toute la portée (`withLayerScope`).
+   */
+  nested: Map<string, CardState>;
+  /** Les décomptes des effets de couches (`countValue`), valables comme `nested`. */
+  counts: Map<CountSpec, Map<string, number>>;
 }
 
 let scope: LayerWorld | null = null;
@@ -544,7 +556,7 @@ function buildWorld(g: GameState, keepResults: boolean): LayerWorld {
     if (other.zone !== "battlefield" || other.faceDown) continue;
     if (rawStaticsOf(g, other).some(isLayerStatic)) sources.push(other);
   }
-  return { g, sources, sourceIds: new Set(sources.map((c) => c.instanceId)), anySource: sources.length > 0, printed: new Map(), ...(keepResults ? { results: new Map() } : {}) };
+  return { g, sources, sourceIds: new Set(sources.map((c) => c.instanceId)), anySource: sources.length > 0, printed: new Map(), nested: new Map(), counts: new Map(), ...(keepResults ? { results: new Map() } : {}) };
 }
 
 /**
@@ -590,7 +602,7 @@ function layerActive(w: LayerWorld, card: CardInstance): boolean {
  * Les caractéristiques d'un permanent après toutes les couches. Hors du champ de bataille, ce sont les valeurs
  * imprimées. Fonction pure.
  */
-export function evaluateCard(g: GameState, card: CardInstance, printed?: CardState): CardState {
+export function evaluateCard(g: GameState, card: CardInstance, printed?: CardState, upToAbilities = false): CardState {
   const inScope = scope !== null && scope.g === g;
   const base = printed ?? (inScope ? printedIn(scope!, card) : printedState(g, card));
   if (card.zone !== "battlefield" || evaluating.has(card.instanceId)) return base;
@@ -599,29 +611,39 @@ export function evaluateCard(g: GameState, card: CardInstance, printed?: CardSta
   // Évaluation imbriquée avec les caractéristiques imprimées par défaut : on réutilise un résultat déjà calculé.
   const outermost = evaluating.size === 0;
   const cacheable = printed === undefined && !outermost;
+  const nestedKey = upToAbilities ? `${card.instanceId}|6` : card.instanceId;
   if (cacheable) {
-    const hit = nestedCache.get(card.instanceId);
+    // Dans une portée, le résultat complet d'une évaluation externe déjà faite vaut mieux qu'une évaluation imbriquée
+    // (il contient aussi les couches 1 à 6).
+    const hit = w.results?.get(`${card.instanceId}|`) ?? (upToAbilities ? w.results?.get(`${card.instanceId}||6`) : undefined) ?? w.nested.get(nestedKey);
     if (hit) return hit;
   }
   // Dans une portée, une évaluation externe est mémorisée (clé : le permanent et la force/endurance imprimées imposées).
-  const resultKey = outermost && w.results ? `${card.instanceId}|${printed ? `${printed.power},${printed.toughness}` : ""}` : undefined;
+  const resultKey = outermost && w.results ? `${card.instanceId}|${printed ? `${printed.power},${printed.toughness}` : ""}${upToAbilities ? "|6" : ""}` : undefined;
   if (resultKey !== undefined) {
     const hit = w.results!.get(resultKey);
     if (hit) return hit;
   }
   evaluating.add(card.instanceId);
+  // Hors portée, le monde de l'évaluation externe sert aussi aux évaluations imbriquées (même partie, lecture seule) :
+  // sans cela, chaque permanent compté par un effet (Jodah, Odric) reconstruit les sources de couches.
+  const outerScope = scope;
+  if (!inScope) scope = w;
   try {
     const sources = w.sourceIds.has(card.instanceId) ? w.sources : [card, ...w.sources];
     const world = new Map<string, CardState>();
     for (const s of sources) world.set(s.instanceId, printedIn(w, s));
     world.set(card.instanceId, base);
-    const result = evaluateLayers(world, layerEffects(g, card, sources)).get(card.instanceId) ?? base;
-    if (cacheable) nestedCache.set(card.instanceId, result);
+    // Un filtre qui lit la force ou l'endurance (« creatures with power 4 or greater ») interdit d'écarter des effets de la couche 7.
+    const readsPT = { value: false };
+    const effects = layerEffects(g, card, sources, w, readsPT);
+    const result = (upToAbilities ? evaluateLayers(world, effects.filter((e) => typeof e.layer === "number")) : evaluateLayers(world, effects, { id: card.instanceId, ptOnly: () => !readsPT.value })).get(card.instanceId) ?? base;
+    if (cacheable) w.nested.set(nestedKey, result);
     if (resultKey !== undefined) w.results!.set(resultKey, result);
     return result;
   } finally {
+    scope = outerScope;
     evaluating.delete(card.instanceId);
-    if (evaluating.size === 0) nestedCache.clear();
   }
 }
 
@@ -629,24 +651,37 @@ export function evaluateCard(g: GameState, card: CardInstance, printed?: CardSta
 export function basePT(g: GameState, card: CardInstance): { power: number; toughness: number } {
   const base = printedState(g, card);
   if (card.zone !== "battlefield" || evaluating.has(card.instanceId)) return { power: base.power, toughness: base.toughness };
-  const w = buildWorld(g, false);
+  const inScope = scope !== null && scope.g === g;
+  const w = inScope ? scope! : buildWorld(g, false);
   evaluating.add(card.instanceId);
+  const outerScope = scope;
+  if (!inScope) scope = w;
   try {
     const sources = w.sourceIds.has(card.instanceId) ? w.sources : [card, ...w.sources];
     const world = new Map<string, CardState>();
     for (const s of sources) world.set(s.instanceId, printedIn(w, s));
     world.set(card.instanceId, base);
-    const st = evaluateLayers(world, layerEffects(g, card, sources).filter((e) => e.layer !== "7c" && e.layer !== "7d")).get(card.instanceId) ?? base;
+    const st = evaluateLayers(world, layerEffects(g, card, sources, w).filter((e) => e.layer !== "7c" && e.layer !== "7d")).get(card.instanceId) ?? base;
     return { power: st.power, toughness: st.toughness };
   } finally {
+    scope = outerScope;
     evaluating.delete(card.instanceId);
-    if (evaluating.size === 0) nestedCache.clear();
   }
 }
 
 /** Les types, couleurs et capacités gagnées d'un permanent (couches 1 à 6). */
 export function characteristics(g: GameState, card: CardInstance): CardState {
   return evaluateCard(g, card);
+}
+
+/**
+ * Les couches 1 à 6 seulement (copie, contrôle, texte, types, couleurs, capacités) : la force et l'endurance restent
+ * celles imprimées. Assez pour un filtre qui ne regarde ni la force ni l'endurance (« legendary creatures you
+ * control ») : les couches 7 ne changent rien d'autre (613.4). Un effet qui compte des permanents (Jodah, Sisay) n'a
+ * alors pas à évaluer leur couche 7, qui recompterait à son tour : c'est ce qui figeait le jeu (#411).
+ */
+export function characteristicsBeforePT(g: GameState, card: CardInstance): CardState {
+  return evaluateCard(g, card, undefined, true);
 }
 
 /** Force et endurance : on part des valeurs imprimées, puis le moteur de couches applique les effets (7a à 7d, 613.4). */
