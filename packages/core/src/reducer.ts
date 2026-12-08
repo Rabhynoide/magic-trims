@@ -2074,11 +2074,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   keepLegend(g, actor, { cardId }) {
     const choice = g.legendChoices?.find((c) => c.playerId === actor.id && c.ids.includes(cardId));
     if (!choice) throw new ActionError("Ce permanent n'est pas à choisir pour la règle des légendes.");
-    // Les autres vont au cimetière en même temps (règle 704.5j).
-    for (const id of choice.ids) {
-      if (id !== cardId) moveCardTo(g, id, "graveyard", "top");
-    }
-    log(g, actor.id, `Règle des légendes : ${actor.name} garde ${choice.name} ; les autres vont au cimetière.`);
+    // Les autres partent avec les autres actions d'état du passage, quand chacun a choisi (704.3, 704.5j : `scanStateBasedActions`).
+    (g.legendKept ??= []).push(cardId);
     g.legendChoices = g.legendChoices!.filter((c) => c !== choice);
     if (g.legendChoices.length === 0) delete g.legendChoices;
   },
@@ -9637,60 +9634,19 @@ function checkStateBasedActionsInner(g: GameState): void {
       log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
     }
     runPreventionFollowUps(g);
-    destroyLethal(g);
+    // 704.3 : toutes les actions d'état applicables sont repérées sur le même état (une seule portée des couches), puis faites
+    // ensemble : une créature qui meurt ne change pas ce que voient les autres vérifications du même passage (son effet
+    // statique compte encore) ; ce qui devient applicable après coup l'est au passage suivant.
+    const sba = withLayerScope(g, () => scanStateBasedActions(g));
+    if (sba.legendPending) {
+      // 704.5j : le choix de la règle des légendes fait partie du passage : rien n'a lieu avant que chacun ait choisi.
+      g.legendChoices = sba.legendPending;
+      return;
+    }
+    delete g.legendChoices;
+    delete g.legendKept;
+    for (const run of sba.actions) run();
     if (g.settings.enforceRules) {
-      // Défaites : points de vie, poison, blessures de commandant, pioche dans une bibliothèque vide.
-      const losers = g.turnOrder
-        .map((id) => g.players[id]!)
-        .filter((p) => !p.hasConceded)
-        .map((p) => [p, eliminationReason(g, p, noLoseAtZeroLife(g, p.id))] as const)
-        .filter(([p, reason]) => reason !== null && p.cantLoseGameTurn !== g.turn.number);
-      if (losers.length > 0 && !evaluateOutcomeOver(g)) {
-        for (const [p, reason] of losers) {
-          p.lostReason = reason!;
-          log(g, null, `${p.name} perd la partie (${reason}).`);
-        }
-        leaveGame(g, losers.map(([p]) => p));
-      }
-      for (const card of Object.values(g.cards)) {
-        if (card.zone !== "battlefield") continue;
-        // Marqueurs +1/+1 et -1/-1 : ils s'annulent.
-        const plus = card.counters["+1/+1"] ?? 0;
-        const minus = card.counters["-1/-1"] ?? 0;
-        if (plus > 0 && minus > 0) {
-          const n = Math.min(plus, minus);
-          setCounter(card, "+1/+1", plus - n);
-          setCounter(card, "-1/-1", minus - n);
-        }
-        // Planeswalker sans loyauté.
-        if (card.hasLoyalty && (card.counters["loyalty"] ?? 0) <= 0 && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
-          const name = cardName(g, card);
-          moveCardTo(g, card.instanceId, "graveyard", "top");
-          log(g, null, `${name} n'a plus de loyauté et va au cimetière.`);
-        }
-      }
-      // Bataille sans marqueur de défense (704.5v, 704.5w). Un Siège dont la capacité inhérente s'est déclenchée
-      // (310.12b) reste jusqu'à ce qu'elle ait quitté la pile ; sinon il va au cimetière de son propriétaire.
-      for (const card of Object.values(g.cards)) {
-        if (card.zone !== "battlefield" || !card.hasDefense || !/\bBattle\b/.test(currentTypeLine(g, card))) continue;
-        if ((card.counters["défense"] ?? 0) > 0) {
-          delete card.defeatTriggered;
-          continue;
-        }
-        const name = cardName(g, card);
-        if (/\bSiege\b/.test(currentTypeLine(g, card))) {
-          if (!card.defeatTriggered) {
-            card.defeatTriggered = true;
-            emit(g, { type: "defeated", cardId: card.instanceId });
-            log(g, null, `${name} n'a plus de marqueurs de défense : sa capacité « vaincu » se déclenche.`);
-            continue;
-          }
-          const pending = (g.events ?? []).some((e) => e.type === "defeated" && e.cardId === card.instanceId);
-          if (pending || g.stack.some((id) => g.cards[id]?.ability?.sourceId === card.instanceId)) continue;
-        }
-        moveCardTo(g, card.instanceId, "graveyard", "top");
-        log(g, null, `${name} n'a plus de marqueurs de défense : elle est vaincue.`);
-      }
       // Déclencheurs d'état (603.8) : « When you have 20 or more life » (Transcendence) ; pas de nouveau déclenchement
       // tant que la capacité est encore sur la pile (ou en attente d'y être mise).
       // Seulement des événements ajoutés (rien que les couches lisent) : une seule évaluation des couches par permanent.
@@ -9711,36 +9667,7 @@ function checkStateBasedActionsInner(g: GameState): void {
           }
         }
       });
-      // Une saga à son dernier chapitre est sacrifiée une fois ce chapitre parti de la pile (règle 714.4).
-      for (const card of Object.values(g.cards)) {
-        if (card.zone !== "battlefield" || card.faceDown) continue;
-        const last = sagaChapters(g.cardData[card.cardId], card.faceIndex);
-        if (last === 0 || (card.counters["lore"] ?? 0) < last) continue;
-        if ((g.events ?? []).some((e) => e.type === "lore" && e.cardId === card.instanceId)) continue;
-        if (g.stack.some((id) => g.cards[id]!.ability?.sourceId === card.instanceId)) continue;
-        const name = cardName(g, card);
-        sacrificePermanent(g, card);
-        log(g, null, `${name} a fini son dernier chapitre : elle est sacrifiée.`);
-      }
-      // Nine Lives : exilée à neuf marqueurs.
-      scanThenAct(
-        g,
-        Object.values(g.cards),
-        (card) => {
-          if (card.zone !== "battlefield" || card.faceDown) return null;
-          const rule = staticsOf(g, card).find((s) => s.kind === "exileAtCounters");
-          return rule && rule.kind === "exileAtCounters" && (card.counters[rule.counter] ?? 0) >= rule.count ? rule : null;
-        },
-        (card, rule) => {
-          const name = cardName(g, card);
-          moveCardTo(g, card.instanceId, "exile", "top");
-          log(g, null, `${name} a ${rule.count} marqueurs ${rule.counter} : elle est exilée.`);
-        },
-      );
       ascendCheck(g);
-      legendRule(g);
-      illegalAttachments(g);
-      roleRule(g);
       // Un commandant au cimetière ou en exil retourne dans la zone de commandement (règle 903.9a).
       for (const card of Object.values(g.cards)) {
         if (card.isCommander && (card.zone === "graveyard" || card.zone === "exile") && !card.faceDown) {
@@ -10095,17 +10022,129 @@ export function grantCitysBlessing(g: GameState, p: PlayerState): void {
   log(g, null, `${p.name} obtient la bénédiction de la cité.`);
 }
 
+type StateBasedScan = {
+  /** Les actions d'état repérées, à faire ensemble (704.3). */
+  actions: (() => void)[];
+  /** 704.5j : des joueurs doivent encore choisir la légende qu'ils gardent : le passage attend leur choix. */
+  legendPending?: NonNullable<GameState["legendChoices"]>;
+};
+
 /**
- * Règle des légendes (704.5j) : un joueur qui contrôle plusieurs permanents légendaires de même nom
- * en garde un de son choix (`keepLegend`) ; les autres vont au cimetière. Le choix attendu est
- * recalculé à chaque vérification (`legendChoices`).
+ * 704.3 : repère, sans rien modifier, toutes les actions d'état applicables au même état ; elles sont faites ensuite, ensemble.
+ * À appeler dans une portée des couches (`withLayerScope`).
  */
-function legendRule(g: GameState): void {
+function scanStateBasedActions(g: GameState): StateBasedScan {
+  const actions: (() => void)[] = [];
+  const present = (id: CardInstanceId) => g.cards[id]?.zone === "battlefield";
+  actions.push(...lethalActions(g));
+  if (!g.settings.enforceRules) return { actions };
+  // 704.5a/b/c, 903.10a : défaites (points de vie, bibliothèque vide, poison, blessures de commandant).
+  const losers = g.turnOrder
+    .map((id) => g.players[id]!)
+    .filter((p) => !p.hasConceded)
+    .map((p) => [p, eliminationReason(g, p, noLoseAtZeroLife(g, p.id))] as const)
+    .filter(([p, reason]) => reason !== null && p.cantLoseGameTurn !== g.turn.number);
+  if (losers.length > 0 && !evaluateOutcomeOver(g)) {
+    actions.push(() => {
+      const still = losers.filter(([p]) => !p.hasConceded);
+      if (still.length === 0) return;
+      for (const [p, reason] of still) {
+        p.lostReason = reason!;
+        log(g, null, `${p.name} perd la partie (${reason}).`);
+      }
+      leaveGame(g, still.map(([p]) => p));
+    });
+  }
+  for (const card of Object.values(g.cards)) {
+    if (card.zone !== "battlefield") continue;
+    const id = card.instanceId;
+    // 704.5q : marqueurs +1/+1 et -1/-1 : ils s'annulent.
+    const plus = card.counters["+1/+1"] ?? 0;
+    const minus = card.counters["-1/-1"] ?? 0;
+    if (plus > 0 && minus > 0) {
+      actions.push(() => {
+        const c = g.cards[id]!;
+        const n = Math.min(c.counters["+1/+1"] ?? 0, c.counters["-1/-1"] ?? 0);
+        if (n <= 0) return;
+        setCounter(c, "+1/+1", (c.counters["+1/+1"] ?? 0) - n);
+        setCounter(c, "-1/-1", (c.counters["-1/-1"] ?? 0) - n);
+      });
+    }
+    // 704.5i : planeswalker sans loyauté.
+    if (card.hasLoyalty && (card.counters["loyalty"] ?? 0) <= 0 && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
+      const name = cardName(g, card);
+      actions.push(() => {
+        if (!present(id)) return;
+        moveCardTo(g, id, "graveyard", "top");
+        log(g, null, `${name} n'a plus de loyauté et va au cimetière.`);
+      });
+    }
+    // Bataille sans marqueur de défense (704.5v, 704.5w). Un Siège dont la capacité inhérente s'est déclenchée
+    // (310.12b) reste jusqu'à ce qu'elle ait quitté la pile ; sinon il va au cimetière de son propriétaire.
+    if (card.hasDefense && /\bBattle\b/.test(currentTypeLine(g, card))) {
+      if ((card.counters["défense"] ?? 0) > 0) {
+        if (card.defeatTriggered) actions.push(() => void delete g.cards[id]!.defeatTriggered);
+      } else {
+        const name = cardName(g, card);
+        const siege = /\bSiege\b/.test(currentTypeLine(g, card));
+        if (siege && !card.defeatTriggered) {
+          actions.push(() => {
+            if (!present(id)) return;
+            g.cards[id]!.defeatTriggered = true;
+            emit(g, { type: "defeated", cardId: id });
+            log(g, null, `${name} n'a plus de marqueurs de défense : sa capacité « vaincu » se déclenche.`);
+          });
+        } else if (!siege || !((g.events ?? []).some((e) => e.type === "defeated" && e.cardId === id) || g.stack.some((sid) => g.cards[sid]?.ability?.sourceId === id))) {
+          actions.push(() => {
+            if (!present(id)) return;
+            moveCardTo(g, id, "graveyard", "top");
+            log(g, null, `${name} n'a plus de marqueurs de défense : elle est vaincue.`);
+          });
+        }
+      }
+    }
+    if (card.faceDown) continue;
+    // Une saga à son dernier chapitre est sacrifiée une fois ce chapitre parti de la pile (règle 714.4).
+    const last = sagaChapters(g.cardData[card.cardId], card.faceIndex);
+    if (last > 0 && (card.counters["lore"] ?? 0) >= last && !(g.events ?? []).some((e) => e.type === "lore" && e.cardId === id) && !g.stack.some((sid) => g.cards[sid]!.ability?.sourceId === id)) {
+      const name = cardName(g, card);
+      actions.push(() => {
+        if (!present(id)) return;
+        sacrificePermanent(g, g.cards[id]!);
+        log(g, null, `${name} a fini son dernier chapitre : elle est sacrifiée.`);
+      });
+    }
+    // Nine Lives : exilée à neuf marqueurs.
+    const rule = staticsOf(g, card).find((st) => st.kind === "exileAtCounters");
+    if (rule && rule.kind === "exileAtCounters" && (card.counters[rule.counter] ?? 0) >= rule.count) {
+      const name = cardName(g, card);
+      actions.push(() => {
+        if (!present(id)) return;
+        moveCardTo(g, id, "exile", "top");
+        log(g, null, `${name} a ${rule.count} marqueurs ${rule.counter} : elle est exilée.`);
+      });
+    }
+  }
+  // 704.5j : règle des légendes ; le choix de chaque joueur (`keepLegend`, noté dans `legendKept`) est appliqué avec les autres actions d'état.
   const groups: NonNullable<GameState["legendChoices"]> = [];
-  // Lecture seule jusqu'au choix final : une seule évaluation des couches par permanent.
-  withLayerScope(g, () => legendGroups(g, groups));
-  if (groups.length > 0) g.legendChoices = groups;
-  else delete g.legendChoices;
+  legendGroups(g, groups);
+  const pending: NonNullable<GameState["legendChoices"]> = [];
+  for (const group of groups) {
+    const kept = group.ids.find((id) => g.legendKept?.includes(id));
+    if (!kept) {
+      pending.push(group);
+      continue;
+    }
+    const player = g.players[group.playerId]!;
+    actions.push(() => {
+      for (const id of group.ids) if (id !== kept && present(id)) moveCardTo(g, id, "graveyard", "top");
+      log(g, player.id, `Règle des légendes : ${player.name} garde ${group.name} ; les autres vont au cimetière.`);
+    });
+  }
+  if (pending.length > 0) return { actions: [], legendPending: pending };
+  illegalAttachmentActions(g, actions);
+  roleRuleActions(g, actions);
+  return { actions };
 }
 
 function legendGroups(g: GameState, groups: NonNullable<GameState["legendChoices"]>): void {
@@ -10131,8 +10170,9 @@ function legendGroups(g: GameState, groups: NonNullable<GameState["legendChoices
  * contre la couleur de l'aura) → cimetière ; Équipement attaché à un permanent qui n'est plus une
  * créature ou qui en est protégé (704.5n) → il se détache et reste sur le champ de bataille.
  */
-function illegalAttachments(g: GameState): void {
+function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
   for (const card of Object.values(g.cards)) {
+    const id = card.instanceId;
     // Aura attachée à un joueur (704.5m) : « Enchant player / opponent ». Elle va au cimetière si le joueur
     // a quitté la partie ou ne correspond plus à la restriction (« Enchant opponent » dont le contrôleur change).
     if (card.zone === "battlefield" && !card.faceDown && card.attachedPlayer && /\bAura\b/.test(currentTypeLine(g, card))) {
@@ -10141,16 +10181,23 @@ function illegalAttachments(g: GameState): void {
       const spec = auraTarget(currentTypeLine(g, card), data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "");
       const illegal = !hostPlayer || hostPlayer.hasConceded || !spec?.player || (spec.opponent && (hostPlayer.id === card.controllerId || areTeammates(g, hostPlayer.id, card.controllerId)));
       if (illegal) {
-        moveCardTo(g, card.instanceId, "graveyard", "top");
-        log(g, null, `${cardName(g, card)} est attachée à un joueur illégal et va au cimetière.`);
+        const name = cardName(g, card);
+        actions.push(() => {
+          if (g.cards[id]?.zone !== "battlefield") return;
+          moveCardTo(g, id, "graveyard", "top");
+          log(g, null, `${name} est attachée à un joueur illégal et va au cimetière.`);
+        });
       }
       continue;
     }
     if (card.zone !== "battlefield" || card.faceDown || !card.attachedTo) continue;
     const host = g.cards[card.attachedTo];
     if (!host || host.zone !== "battlefield") continue;
+    const hostId = host.instanceId;
     const typeLine = currentTypeLine(g, card);
     const name = cardName(g, card);
+    // L'objet est encore sur le champ de bataille, attaché au même hôte, au moment d'agir.
+    const unchanged = () => g.cards[id]?.zone === "battlefield" && g.cards[id]!.attachedTo === hostId;
     if (/\bAura\b/.test(typeLine)) {
       const data = g.cardData[card.cardId];
       const oracle = data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "";
@@ -10158,20 +10205,30 @@ function illegalAttachments(g: GameState): void {
       const illegal = (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || protectedFromObject(g, host, card);
       if (illegal && card.bestowed) {
         // Grâce (702.103f) : elle se détache et reste sur le champ de bataille, comme une créature.
-        delete card.attachedTo;
-        emitUnattached(g, card, host.instanceId);
-        unbestow(g, card);
+        actions.push(() => {
+          if (!unchanged()) return;
+          const c = g.cards[id]!;
+          delete c.attachedTo;
+          emitUnattached(g, c, hostId);
+          unbestow(g, c);
+        });
       } else if (illegal) {
-        moveCardTo(g, card.instanceId, "graveyard", "top");
-        log(g, null, `${name} est attachée à un objet illégal et va au cimetière.`);
+        actions.push(() => {
+          if (g.cards[id]?.zone !== "battlefield") return;
+          moveCardTo(g, id, "graveyard", "top");
+          log(g, null, `${name} est attachée à un objet illégal et va au cimetière.`);
+        });
       }
     } else if (/\bEquipment\b/.test(typeLine) || /\bFortification\b/.test(typeLine)) {
       // Équipement : créature ; Fortification : terrain.
       const legalHost = /\bFortification\b/.test(typeLine) ? /\bLand\b/.test(currentTypeLine(g, host)) : isCreature(g, host);
       if (!legalHost || protectedFromObject(g, host, card)) {
-        delete card.attachedTo;
-        emitUnattached(g, card, host.instanceId);
-        log(g, null, `${name} n'est plus attaché à un permanent légal : il se détache.`);
+        actions.push(() => {
+          if (!unchanged()) return;
+          delete g.cards[id]!.attachedTo;
+          emitUnattached(g, g.cards[id]!, hostId);
+          log(g, null, `${name} n'est plus attaché à un permanent légal : il se détache.`);
+        });
       }
     }
   }
@@ -10181,7 +10238,7 @@ function illegalAttachments(g: GameState): void {
  * Rôles (303.7a) : si plusieurs Rôles du même contrôleur sont attachés à un même permanent, tous sauf le plus récent
  * (le dernier arrivé sur le champ de bataille) vont au cimetière de leur propriétaire.
  */
-function roleRule(g: GameState): void {
+function roleRuleActions(g: GameState, actions: (() => void)[]): void {
   for (const player of Object.values(g.players)) {
     const byHost = new Map<CardInstanceId, CardInstance[]>();
     for (const id of player.zones.battlefield) {
@@ -10192,54 +10249,56 @@ function roleRule(g: GameState): void {
     }
     for (const roles of byHost.values()) {
       for (const old of roles.slice(0, -1)) {
-        moveCardTo(g, old.instanceId, "graveyard", "top");
-        log(g, null, `${cardName(g, old)} (Rôle) va au cimetière : un Rôle plus récent est attaché au même permanent.`);
+        const id = old.instanceId;
+        const name = cardName(g, old);
+        actions.push(() => {
+          if (g.cards[id]?.zone !== "battlefield") return;
+          moveCardTo(g, id, "graveyard", "top");
+          log(g, null, `${name} (Rôle) va au cimetière : un Rôle plus récent est attaché au même permanent.`);
+        });
       }
     }
   }
 }
 
-/** Les créatures blessées mortellement (ou d'endurance nulle) vont au cimetière. */
 /**
- * Parcourt `items` dans l'ordre : `find` (lecture seule, sans rien modifier) est évalué dans une portée des couches
- * jusqu'au premier élément retenu, puis `act` le traite et peut modifier la partie ; la recherche reprend après lui
- * dans une nouvelle portée. Même résultat qu'une boucle simple, mais les caractéristiques de chaque permanent ne sont
- * calculées qu'une fois entre deux modifications.
+ * 704.5f/g/h : les créatures d'endurance nulle ou négative vont au cimetière, celles qui ont des blessures mortelles (ou
+ * infligées par une source avec le contact mortel) sont détruites. Toutes sont repérées avant que la première parte.
  */
-function scanThenAct<T, R>(g: GameState, items: T[], find: (item: T) => R | null, act: (item: T, found: R) => void): void {
-  let i = 0;
-  for (;;) {
-    const hit = withLayerScope(g, () => {
-      for (; i < items.length; i++) {
-        const found = find(items[i]!);
-        if (found !== null) return { item: items[i]!, found };
-      }
-      return null;
-    });
-    if (!hit) return;
-    i++;
-    act(hit.item, hit.found);
+function lethalActions(g: GameState): (() => void)[] {
+  const actions: (() => void)[] = [];
+  for (const p of Object.values(g.players)) {
+    for (const id of p.zones.battlefield) {
+      const card = g.cards[id];
+      if (!card || card.zone !== "battlefield" || !isCreature(g, card) || !hasLethalDamage(g, card)) continue;
+      const positive = creatureStats(g, card).toughness > 0;
+      const name = cardName(g, card);
+      actions.push(() => {
+        const c = g.cards[id];
+        if (c?.zone !== "battlefield") return;
+        // Des blessures mortelles détruisent la créature (704.5g) ; une endurance nulle ou négative ne la détruit pas (704.5f) : aucun remplacement de destruction.
+        if (positive && replaceDestruction(g, c)) return;
+        moveCardTo(g, id, "graveyard", "top");
+        log(g, null, `${name} meurt.`);
+      });
+    }
   }
+  return actions;
 }
 
+/** Les créatures blessées mortellement (ou d'endurance nulle) vont au cimetière, toutes en même temps (704.3, 603.10a). */
 function destroyLethal(g: GameState): void {
-  const ids = Object.values(g.players).flatMap((p) => [...p.zones.battlefield]);
-  scanThenAct(
-    g,
-    ids,
-    (id) => {
-      const card = g.cards[id];
-      if (!card || card.zone !== "battlefield" || !isCreature(g, card) || !hasLethalDamage(g, card)) return null;
-      return { card, positive: creatureStats(g, card).toughness > 0 };
-    },
-    (id, { card, positive }) => {
-      // Des blessures mortelles détruisent la créature (704.5g) ; une endurance nulle ou négative ne la détruit pas (704.5f) : aucun remplacement de destruction.
-      if (positive && replaceDestruction(g, card)) return;
-      const name = cardName(g, card);
-      moveCardTo(g, id, "graveyard", "top");
-      log(g, null, `${name} meurt.`);
-    },
-  );
+  const actions = withLayerScope(g, () => lethalActions(g));
+  if (actions.length === 0) return;
+  const outer = g.zoneBatch;
+  g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
+  g.zoneBatch ??= g.damageEventSeq;
+  try {
+    for (const run of actions) run();
+  } finally {
+    if (outer === undefined) delete g.zoneBatch;
+    else g.zoneBatch = outer;
+  }
 }
 
 /** Joueurs actifs encore en lice (plusieurs en tours partagés). */

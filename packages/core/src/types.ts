@@ -1093,6 +1093,8 @@ export interface GameState {
    */
   replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; kind?: "order" | "choice"; /** Options privées : montrées seulement à `playerId`. */ secret?: boolean; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
   legendChoices?: { playerId: PlayerId; name: string; ids: CardInstanceId[] }[];
+  /** 704.5j : les légendes gardées par les joueurs qui ont déjà choisi ; les autres partent avec les autres actions d'état du passage, une fois que chacun a choisi (704.3). */
+  legendKept?: CardInstanceId[];
   /** « Add four mana in any combination of colors » : le joueur répartit les `count` mana entre les couleurs `allowed` (action `chooseMana`). */
   pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string; /** Tout le mana est de la même couleur (« any one color »). */ sameColor?: boolean; /** Le mana reste jusqu'à la fin du tour (Photon). */ persist?: boolean; /** Couleurs toutes différentes (Interplanar Beacon). */ distinct?: boolean; /** Mana réservé à ce type de sort (« Spend this mana only to cast … spells »). */ restrict?: string };
   /**
