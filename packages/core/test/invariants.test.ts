@@ -44,6 +44,16 @@ describe("invariants de l'état (campagne de bugs)", () => {
     expect(checkInvariants(g, base)).toEqual([]);
   });
 
+  it("un attachement mis hors phase reste attaché sans violation", () => {
+    const g = structuredClone(newTestGame(2, 5));
+    const [host, aura] = [g.players.p1!.zones.hand[0]!, g.players.p1!.zones.hand[1]!];
+    g.cards[aura]!.attachedTo = host;
+    g.cards[aura]!.zone = "phasedOut";
+    g.players.p1!.zones.hand = g.players.p1!.zones.hand.filter((id) => id !== aura);
+    g.players.p1!.zones.phasedOut.push(aura);
+    expect(checkInvariants(g).filter((m) => m.startsWith("Attachement"))).toEqual([]);
+  });
+
   it("playBotGame vérifie les invariants et relève les statistiques", () => {
     const decks = [{ name: "A", deck: fakeDeck("A") }, { name: "B", deck: fakeDeck("B") }];
     const { result } = playBotGame({ decks, seed: 3, maxActions: 150, checkInvariants: true, collectStats: true });
