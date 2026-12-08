@@ -478,6 +478,7 @@ const ALT_KEYWORDS: Record<NonNullable<Extract<GameAction, { type: "castSpell" }
   prowl: /^Prowl\b/m,
   bestow: /^Bestow\b/m,
   warp: /^Warp\b/m,
+  impending: /^Impending\b/m,
 };
 
 function oracleOf(g: GameState, card: CardInstance): string {
