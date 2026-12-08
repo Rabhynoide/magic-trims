@@ -30,9 +30,13 @@ function chooseBotActionIn(g: GameState, botId: PlayerId): GameAction | null {
   // Tour contrôlé (722) : un bot contrôlé ne décide plus ; un bot qui contrôle joue le tour de l'autre (le moteur transmet l'action au joueur contrôlé).
   const control = activeTurnControl(g);
   if (control?.controlledId === botId) return null;
-  const own = botActionFor(g, botId);
-  if (own || control?.controllerId !== botId || !controlledToAct(g)) return own;
-  return botActionFor(g, control.controlledId);
+  // Le bot ne fait que lire la partie (ses essais passent par `applyAction`, sur une copie) : les caractéristiques de
+  // chaque permanent sont calculées une seule fois pour tout le choix (sinon, avec Jodah, un blocage coûte des secondes).
+  return withLayerScope(g, () => {
+    const own = botActionFor(g, botId);
+    if (own || control?.controllerId !== botId || !controlledToAct(g)) return own;
+    return botActionFor(g, control.controlledId);
+  });
 }
 
 /** L'action serait-elle acceptée ? Pour un joueur dont un autre contrôle le tour, c'est le contrôleur qui la soumet (722). */
