@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Bots : moins de blocages en campagne (#438, #440, #441, #442)** : un choix « jusqu'à 0 carte » (Oreskos Explorer sans retard de terrains) ne bloque plus la partie ; le bot ordonne ses capacités déclenchées avant de choisir quelle légende garder ; deux créatures provoquées alors qu'une seule peut attaquer (Silent Arbiter) n'exigent plus l'impossible (508.1d) ; une répartition de blessures de combat périmée (un attaquant ou un bloqueur est parti du combat) ne fige plus la partie ; le bot attaque davantage en fin de partie (coup létal assuré malgré les blocages, ou après le tour 30 quand ses créatures ne le mettent pas en danger). Version du moteur 2.
+
 - **Compétence `prompt-moteur` complétée (aucun changement en jeu)** : méthode complète en 11 étapes (cadrer, coder par motifs, tester, mesurer, campagne bots, version du moteur, PR, fusion, clôture), lue par les deux comptes Claude.
 
 - **Prompt moteur plus utile (aucun changement en jeu)** : le texte généré conseille le modèle (cartes simples → Sonnet, cartes délicates côté règles → Opus, avec proposition de deux fils séparés), rappelle de s'assigner l'issue, de chercher les issues de campagne du deck, de respecter les règles officielles, de lancer la campagne de bugs sur le deck avant de le déclarer à 100 %, d'augmenter `ENGINE_VERSION` et de fusionner quand la CI est verte.

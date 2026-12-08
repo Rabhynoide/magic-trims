@@ -557,7 +557,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
           if (allowed.length === 0) continue;
           const declared = attackers.find((a) => a.cardId === id);
           const name = cardName(g, c);
-          if (!declared) throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
+          if (!declared) {
+            // 508.1d : si une seule créature peut attaquer, une autre créature obligée d'attaquer remplit déjà l'obligation maximale.
+            if (maxOneCreature(g, true) && attackers.some((a) => { const o = g.cards[a.cardId]!; return goadersOf(g, o).length > 0 || combatDuties(g, o).has(ATTACKS_EACH_COMBAT); })) continue;
+            throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
+          }
           const others = allowed.filter((f) => !goaders.includes(f));
           if (others.length > 0 && goaders.includes(declared.defender)) {
             throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
@@ -6975,7 +6979,13 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
     }
-    card.cardChoice = { index, options, min, max: effect.type === "search" ? Math.min(effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1), options.length) : 1, label, ...(effect.type === "search" && effect.sameLandType ? { sameLandType: true } : {}), ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
+    const maxPick = effect.type === "search" ? Math.min(effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1), options.length) : 1;
+    // « Jusqu'à 0 » (Oreskos Explorer, X = 0) : rien à choisir, la recherche se fait quand même (le mélange suit).
+    if (maxPick === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
+    }
+    card.cardChoice = { index, options, min, max: maxPick, label, ...(effect.type === "search" && effect.sameLandType ? { sameLandType: true } : {}), ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
     // Le choix se fait pendant la résolution (608.2) : la résolution est annoncée d'abord, une seule fois.
     if (!card.resolveAnnounced) {
       log(g, null, card.ability ? `La capacité de ${card.ability.sourceName} se résout.` : `${cardName(g, card)} se résout.`);
@@ -9106,6 +9116,7 @@ function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, 
       logWaitingBlockers(g);
       return;
     }
+    if (g.turn.step === "combatDamage") prunePendingDamage(g);
     if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
       if (first) throw new ActionError("En attente de la répartition des blessures de combat.");
       log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
@@ -9202,6 +9213,7 @@ function advanceTo(g: GameState, target: TurnStep): TurnStep {
       }
       break;
     }
+    if (g.turn.step === "combatDamage") prunePendingDamage(g);
     if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
       if (start === "combatDamage") throw new ActionError("En attente de la répartition des blessures de combat.");
       break;
@@ -9310,6 +9322,23 @@ function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInsta
   return Object.entries(g.combat?.blockers ?? {})
     .filter(([blocker, attacker]) => attacker === attackerId && onBattlefield(g, blocker))
     .map(([blocker]) => blocker);
+}
+
+/**
+ * Retire des répartitions de blessures en attente les attaquants qui ne sont plus au combat (retirés du combat ou partis du
+ * champ de bataille depuis) : rien à répartir pour eux, sans quoi la partie attend une répartition impossible.
+ */
+function prunePendingDamage(g: GameState): void {
+  const combat = g.combat;
+  if (!combat?.damagePending) return;
+  const live = combat.damagePending.filter((a) => a in combat.attackers && onBattlefield(g, a));
+  if (live.length === combat.damagePending.length) return;
+  if (live.length > 0) {
+    combat.damagePending = live;
+    return;
+  }
+  delete combat.damagePending;
+  continueCombatDamage(g);
 }
 
 /** Répartition proposée : le létal à chaque bloqueur dans l'ordre de déclaration, le reste au dernier (ou au joueur attaqué avec le piétinement). */
