@@ -25,7 +25,7 @@ Exécution : `case "delayedCopyTriggers"` dans `spell-exec/copies.ts`.
    - effet : `copyEventAbility` (`times`), `copySpell` (`times`), « You may choose new targets for the copies » est déjà accepté (liste blanche du « may » de `parseTriggerBody`).
 2. **Lire la phrase de la carte** dans `parseSpellEffects` (`effects.ts`, près de « copy that ability »), avec la phrase suivante « You may choose new targets … » consommée par `followUps`, et pousser `{ type: "delayedCopyTriggers", texts: [...] }`.
 3. **Test** : activer / lancer l'événement visé deux fois dans le tour et vérifier une copie la première fois seulement (ou à chaque fois avec `repeat`), et, pour un groupe, que l'autre événement n'est plus copié. Modèle : `describe("Copies de capacités de loyauté")` dans `packages/core/test/planeswalker-party.test.ts`.
-4. **Règles** : la copie n'est pas « activée » ni « lancée » (707.10) : elle ne doit pas redéclencher la capacité. Mettre à jour la ligne 707.10 de la section du deck dans `docs/regles.md`.
+4. **Règles** : la copie n'est pas « activée » ni « lancée » (707.10) : elle ne doit pas redéclencher la capacité. Mettre à jour la ligne 707.10 de la section du deck dans `docs/regles/deck-*.md`.
 
 ## Pièges
 
