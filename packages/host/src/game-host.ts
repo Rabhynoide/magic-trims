@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
-  allDecksFullySupported,
+  deckFullySupported,
   cardSupport,
   applyAction,
   BOT_LEVELS,
@@ -326,6 +326,7 @@ export class GameHost {
     if (schemes !== undefined && (!Array.isArray(schemes) || schemes.length > 100)) {
       throw new HostError("Pioche de machinations invalide.");
     }
+    assertPlayable(deck);
     player.deck = deck;
     player.schemes = schemes ?? [];
     this.broadcastLobby();
@@ -379,11 +380,9 @@ export class GameHost {
       };
       if (this.config.teams) options.teams = this.config.teams;
       if (this.config.archenemyId) options.archenemyId = this.config.archenemyId;
-      // Jeu manuel désactivé si les règles sont imposées et que tous les decks sont à 100 % en auto.
-      // Calculé ici, une fois, pour que tous les clients voient le même état.
-      const autoOnly =
-        this.config.settings?.enforceRules !== false && allDecksFullySupported(this.players.map((p) => p.deck!));
-      if (this.config.settings || autoOnly) options.settings = { ...this.config.settings, ...(autoOnly ? { autoOnly } : {}) };
+      // Seuls les decks gérés à 100 % sont jouables (vérifié à l'arrivée de chaque deck) :
+      // plus aucune action manuelle en partie, pour tous les clients.
+      options.settings = { ...this.config.settings, autoOnly: true, enforceRules: true, autoTurnActions: true };
       if (this.planarDeck.length > 0 && this.config.settings?.planechase !== false) {
         options.planarDeck = this.planarDeck;
       }
@@ -405,6 +404,7 @@ export class GameHost {
     this.assertHost(player);
     this.assertLobby();
     if (!isDeck(deck)) throw new HostError("Deck invalide.");
+    assertPlayable(deck);
     if (level !== undefined && !isBotLevel(level)) throw new HostError("Niveau de bot inconnu.");
     if (this.players.length >= MAX_PLAYERS) throw new HostError(`La table est pleine (${MAX_PLAYERS} joueurs).`);
     this.players.push({
@@ -958,6 +958,13 @@ function parseMessage(raw: unknown): ClientMessage {
   const known = ["hello", "setDeck", "configure", "start", "kick", "addBot", "action", "chat", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
+}
+
+/** Règle du projet : un deck dont une carte n'est pas gérée à 100 % ne se joue pas. */
+function assertPlayable(deck: ResolvedDeck): void {
+  if (!deckFullySupported(deck)) {
+    throw new HostError("Ce deck contient des cartes que le moteur ne gère pas encore à 100 % : seuls les decks entièrement automatiques peuvent être joués.");
+  }
 }
 
 function isDeck(deck: unknown): deck is ResolvedDeck {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  deckFullySupported,
   BOT_LEVELS,
   type BotLevel,
   formatAppVersion,
@@ -72,6 +73,10 @@ export function Lobby() {
   const chooseDeck = (id: string) => {
     const deck = storage.getDecks().find((d) => d.id === id);
     if (!deck) return;
+    if (!deckFullySupported(deck.deck)) {
+      session.toast("Ce deck n'est pas géré à 100 % par le moteur : il ne peut pas être joué.");
+      return;
+    }
     setSelected(id);
     storage.setSelectedDeck(id);
     session.client?.setDeck(deck.deck);
@@ -79,7 +84,8 @@ export function Lobby() {
 
   // Renvoie automatiquement le dernier deck choisi en arrivant dans le salon.
   useEffect(() => {
-    if (selected && me && !me.deck) chooseDeck(selected);
+    const saved = decks.find((d) => d.id === selected);
+    if (selected && me && !me.deck && saved && deckFullySupported(saved.deck)) chooseDeck(selected);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.id]);
 
@@ -277,7 +283,7 @@ export function Lobby() {
                 <option value="" disabled>
                   Ajouter un bot avec le deck…
                 </option>
-                {decks.map((d) => (
+                {decks.filter((d) => deckFullySupported(d.deck)).map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
                   </option>
@@ -438,26 +444,6 @@ export function Lobby() {
           <label className="check">
             <input
               type="checkbox"
-              checked={config.settings?.autoTurnActions !== false}
-              disabled={!s.isHost}
-              onChange={(e) => configure({ settings: { ...config.settings, autoTurnActions: e.target.checked } })}
-            />
-            Dégagement et pioche automatiques
-          </label>
-
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={config.settings?.enforceRules !== false}
-              disabled={!s.isHost}
-              onChange={(e) => configure({ settings: { ...config.settings, enforceRules: e.target.checked } })}
-            />
-            Faire respecter les règles pour jouer les cartes (moment, coût, un terrain par tour)
-          </label>
-
-          <label className="check">
-            <input
-              type="checkbox"
               checked={Boolean(config.settings?.planechase) && lobby.planeCount > 0}
               disabled={!s.isHost || loadingExtras}
               onChange={(e) => {
@@ -498,6 +484,7 @@ export function Lobby() {
               setPicking(false);
             }}
             preconLabel="Jouer ce deck"
+            playableOnly
             onPrecon={(d) => {
               setDecks(storage.getDecks());
               chooseDeck(d.id);

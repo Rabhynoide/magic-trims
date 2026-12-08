@@ -29,6 +29,8 @@ export function PreconTable(props: {
   currentMode?: GameModeType;
   /** Intitulé du bouton de chaque ligne. */
   actionLabel: string;
+  /** Choix d'un deck à jouer : un préconstruit non géré à 100 % ne se choisit pas. */
+  playableOnly?: boolean;
   onAdded: (deck: SavedDeck) => void;
   /** Tri de la colonne « Auto » (état gardé par DeckBrowser). */
   autoSort: SortDir;
@@ -90,6 +92,11 @@ export function PreconTable(props: {
     },
     props.autoSort,
   );
+
+  const fullyAuto = (p: Precon) => {
+    const s = supports.get(p.id);
+    return s !== undefined && s.total > 0 && s.full === s.total;
+  };
 
   const add = async (p: Precon) => {
     if (busy) return;
@@ -208,8 +215,12 @@ export function PreconTable(props: {
                       )}
                     </td>
                     <td className="deck-prompt-col">
-                      <PromptButton onClick={() => void copyPrompt(p)} />
-                      <IssueButton onClick={() => void issuePrompt(p)} />
+                      {!fullyAuto(p) && (
+                        <>
+                          <PromptButton onClick={() => void copyPrompt(p)} />
+                          <IssueButton onClick={() => void issuePrompt(p)} />
+                        </>
+                      )}
                     </td>
                     {MODES.map((m) => (
                       <td key={m} className={`deck-mode-col ${m === props.currentMode ? "current" : ""}`}>
@@ -217,7 +228,7 @@ export function PreconTable(props: {
                       </td>
                     ))}
                     <td className="deck-actions">
-                      <button className="link" disabled={busy !== null} onClick={() => void add(p)}>
+                      <button className="link" disabled={busy !== null || (props.playableOnly === true && !fullyAuto(p))} title={props.playableOnly === true && !fullyAuto(p) ? "Deck non géré à 100 % par le moteur : il ne peut pas être joué" : undefined} onClick={() => void add(p)}>
                         {busy === p.id ? "Recherche des cartes…" : saved ? `${props.actionLabel} (déjà ajouté)` : props.actionLabel}
                       </button>
                     </td>
