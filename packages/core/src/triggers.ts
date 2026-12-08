@@ -15,7 +15,7 @@ import { parseActivatedLine, type ActivatedAbility } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
-import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
+import { goadersOf, handGrantedAbilities, cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
 import { basePT, characteristics, characteristicsBeforePT, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
@@ -295,7 +295,7 @@ type TriggerConditionBase =
    */
   /** `commander` : « Whenever you attack with your commander » (W'Kabi) : un de vos commandants fait partie des attaquants. */
   /** Prodigy's Prototype : `vehicles` — « Whenever one or more Vehicles you control attack » (au moins un Véhicule parmi les attaquants). */
-  | { on: "attack"; whose: Whose; defender?: "you"; /** Frontier Warmonger : « one or more creatures attack one of your opponents or a planeswalker they control » : une capacité par adversaire attaqué, avec ses attaquants (`batch`). */ perOpponentDefender?: boolean; min?: number; commander?: boolean; vehicles?: boolean; /** Akki Battle Squad : « one or more modified creatures you control attack » (au moins un attaquant modifié). */ modified?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean; /** Mila, Crafty Companion : « an opponent attacks one or more planeswalkers you control ». */ yourPlaneswalkers?: boolean }
+  | { on: "attack"; whose: Whose; defender?: "you"; /** Frontier Warmonger : « one or more creatures attack one of your opponents or a planeswalker they control » : une capacité par adversaire attaqué, avec ses attaquants (`batch`). */ perOpponentDefender?: boolean; min?: number; commander?: boolean; vehicles?: boolean; /** Akki Battle Squad : « one or more modified creatures you control attack » (au moins un attaquant modifié). */ modified?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean; /** Mila, Crafty Companion : « an opponent attacks one or more planeswalkers you control ». */ yourPlaneswalkers?: boolean; /** Vrestin, Menoptra Leader : « Whenever you attack with one or more Insects » : au moins un de vos attaquants correspond ; ceux-là forment le lot (`ability.batch`). */ attackersWith?: PermanentFilter }
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */
@@ -1033,6 +1033,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
   if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
   if (/^you attack with your commander$/i.test(t)) return { on: "attack", whose: "you", commander: true };
+  if ((m = /^you attack with one or more (.+)$/i.exec(t)) && !/commander/i.test(m[1]!)) {
+    const f = parsePermanentFilterText(m[1]!);
+    if (f) return { on: "attack", whose: "you", attackersWith: f };
+  }
   if (/^an opponent attacks one or more planeswalkers you control$/i.test(t)) return { on: "attack", whose: "opponent", yourPlaneswalkers: true };
   if ((m = /^(an opponent|a player) attacks you(?: and\/or planeswalkers you control)? with (two|three|four|five) or more creatures$/i.exec(t))) {
     return { on: "attack", whose: whose(m[1]!)!, defender: "you", min: NUMBER_WORDS[m[2]!.toLowerCase()]! };
@@ -1576,6 +1580,11 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "eachPutCounter") return { effects: parsed, optional: false };
   }
+  // The Second Doctor : « each player may draw a card » : chaque joueur choisit à la résolution (`drawUpTo`).
+  if (/^each player may draw a card\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "drawUpTo") return { effects: parsed, optional: false };
+  }
   // Spirit-Sister's Call : le « may » porte sur le sacrifice (choix facultatif de `sacrificeSharedReturn`).
   if (/^choose target .+? card in your graveyard\. You may sacrifice a permanent that shares a card type with the chosen card\. If you do, /i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");
@@ -1797,7 +1806,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Victime et réplique (702.153a, 702.56a) : « When you cast this spell, if a casualty / replicate cost was paid for it, copy it
     // [for each time its replicate cost was paid]. If the spell has any targets, you may choose new targets for the copies. »
     // Conspiration (702.78a) : « When you cast this spell, if its conspire cost was paid, copy it. »
-    if (/^(?:casualty (?:\d+|x)|replicate(?: (?:\{[^}]+\})+|\s*[—–-]\s*tap an untapped [^.]+\.?)|conspire)$/i.test(line)) {
+    // Ian Chesterton : « Replicate » seul, donné au sort (`spellGrants`, coût égal au coût de mana).
+    if (/^(?:casualty (?:\d+|x)|replicate(?: (?:\{[^}]+\})+|\s*[—–-]\s*tap an untapped [^.]+\.?)?|conspire)$/i.test(line)) {
       const paid = /^casualty/i.test(line) ? ("casualty" as const) : /^conspire/i.test(line) ? ("conspire" as const) : ("replicate" as const);
       result.triggers.push({
         text: paid === "casualty" ? "Casualty" : paid === "conspire" ? "Conspire" : "Replicate",
@@ -2397,6 +2407,11 @@ export function abilitiesWithLayers(data: CardData | undefined, faceIndex = 0, l
 
 /** Les capacités d'un permanent après les couches (voir `abilitiesWithLayers`). */
 export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbilities {
+  // Jo Grant : une carte en main peut gagner une capacité (recyclage) d'un permanent de son propriétaire.
+  if (card.zone === "hand") {
+    const given = handGrantedAbilities(g, card);
+    if (given.length > 0) return abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, { noPrinted: false, abilities: given });
+  }
   const st = card.zone === "battlefield" && !card.faceDown ? characteristicsBeforePT(g, card) : undefined;
   return abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, st && { noPrinted: st.noPrinted, abilities: st.abilities, ...(st.textBox ? { textBox: st.textBox } : {}) });
 }
@@ -2629,6 +2644,7 @@ export function conditionMatches(
         if (ids.length !== 1 || g.cards[ids[0]!]?.controllerId !== source.controllerId) return false;
       }
       if (c.yourPlaneswalkers && !Object.keys(event.attackers).some((id) => { const pw = g.combat?.attackTargets?.[id]; return !!pw && g.cards[pw]?.controllerId === source.controllerId && /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[pw]!)); })) return false;
+      if (c.attackersWith && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;
       if (c.perOpponentDefender && !Object.values(event.attackers).some((d) => whoseMatches(g, "opponent", source.controllerId, d))) return false;
       const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);

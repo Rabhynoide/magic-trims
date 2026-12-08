@@ -312,6 +312,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           const st = w.get(host);
           if (s.ifHost?.supertype && !st?.supertypes.includes(s.ifHost.supertype)) return false;
           if (s.ifHost?.subtype && !st?.subtypes.includes(s.ifHost.subtype)) return false;
+          if (s.ifHost?.attacking && !g.combat?.attackers[host]) return false;
           return true;
         };
         if (s.addTypes && s.addTypes.length > 0) {

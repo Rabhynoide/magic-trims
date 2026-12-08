@@ -925,6 +925,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         last.untap = true;
         continue;
       }
+      // The Fifth Doctor : « put a +1/+1 counter on each creature you control that didn't attack or enter this turn. Untap those creatures. » (le même filtre, qui tient encore).
+      if (last?.type === "counterAll" && last.player === undefined && !last.other) {
+        result.effects.push({ type: "untapAll", filter: last.filter });
+        continue;
+      }
     }
     // « Target creature gets +3/+3 until end of turn. Untap that creature. » (Seedcradle Witch), « … Untap it. » : le même objet.
     if (/^untap (?:that creature|it)$/i.test(s)) {
@@ -954,6 +959,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Frontier Warmonger : « those creatures gain menace until end of turn » en tête de l'effet : les créatures de l'événement (déclencheur « one or more creatures attack … »).
     if ((m = /^those creatures gain ([a-z ,]+?) until end of turn$/i.exec(s)) && result.effects.length === 0 && result.targets.length === 0 && keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
       result.effects.push({ type: "pumpBatch", power: 0, toughness: 0, keywords: keywordList(m[1]!) });
+      continue;
+    }
+    // Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » en tête de l'effet d'un déclencheur à lot (« you attack with one or more Insects »).
+    if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on each of them$`, "i").exec(s)) && result.effects.length === 0 && result.targets.length === 0 && typeof amount(m[1]!) === "number") {
+      result.effects.push({ type: "counterBatch", kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number });
       continue;
     }
     // « Creatures you control get +1/+0 until end of turn. They gain haste until end of turn. » : mots-clés ajoutés à l'effet précédent (mêmes objets, même durée).
@@ -1068,6 +1078,25 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const notTypes = [...m[1]!.matchAll(/non(\w+)/gi)].map((x) => x[1]!.toLowerCase());
       result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ifDiscarded: { notTypes } });
       result.unknown.push(...body.unknown);
+      continue;
+    }
+    // Nyssa of Traken : « sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, tap up to that many target creatures and draw that many cards. »
+    if ((m = /^sacrifice any number of (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
+      continue;
+    }
+    if ((m = /^when you sacrifice one or more (.+?) this way, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "sacrificeAny") {
+      const body = parseSpellEffects(m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), "~");
+      result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, sacrificedThisWay: true });
+      result.unknown.push(...body.unknown);
+      continue;
+    }
+    // « tap up to that many target creatures » (le nombre de l'événement, fixé par la capacité réflexe de Nyssa of Traken).
+    if ((m = /^tap up to that many target (.+?)(?: and (draw that many cards))?$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const t = target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxEvent: true });
+      result.effects.push({ type: "tap", target: t, each: true });
+      if (m[2]) result.effects.push({ type: "draw", who: "you", count: "event" });
       continue;
     }
     // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
@@ -2981,6 +3010,21 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Reverse the Polarity : « Counter all other spells. »
+    if (/^counter all other spells$/i.test(s)) {
+      result.effects.push({ type: "counterAllSpells" });
+      continue;
+    }
+    // Reverse the Polarity : « Switch each creature's power and toughness until end of turn. »
+    if ((m = /^switch each (.+?)'s power and toughness until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
+      result.effects.push({ type: "switchPT", filter: parsePermanentFilter(m[1]!)! });
+      continue;
+    }
+    // Reverse the Polarity : « Creatures can't be blocked this turn. » (toutes les créatures, sans cible).
+    if ((m = /^(creatures(?: you control| your opponents control)?|(?:nontoken |attacking )?creatures you control) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      result.effects.push({ type: "grantAll", filter: parsePermanentFilter(m[1]!)!, keywords: [CANT_BE_BLOCKED] });
+      continue;
+    }
     // Twisted Image, Inside Out : « Switch target creature's power and toughness until end of turn. »
     if ((m = /^switch (?:~'s|target (.+?)'s) power and toughness until end of turn$/i.exec(s)) && m[1]) {
       const filter = parsePermanentFilter(m[1]);
@@ -3684,6 +3728,16 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // The Second Doctor : « each player may draw a card. Each opponent who does can't attack you or permanents you control during their next turn. »
+    // Approximation : l'interdiction dure jusqu'au prochain tour du contrôleur (le prochain tour de l'adversaire vient avant, sauf tour supplémentaire).
+    if (/^each player may draw a card$/i.test(s)) {
+      result.effects.push({ type: "drawUpTo", who: "all", max: 1 });
+      continue;
+    }
+    if (/^each opponent who does can't attack you or permanents you control during their next turn$/i.test(s) && result.effects.at(-1)?.type === "drawUpTo") {
+      result.effects.push({ type: "banAttackThisWay", fromDrew: true });
+      continue;
+    }
     if (/^if a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn$/i.test(s) && result.effects.some((e) => e.type === "eachPutCounter")) {
       result.effects.push({ type: "banAttackThisWay" });
       continue;
@@ -3866,10 +3920,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       else last.persist = true;
     } else if ((m = new RegExp(`^(?:you )?draw ${NUM} cards?$`, "i").exec(s))) {
       result.effects.push({ type: "draw", who: "you", count: amount(m[1]!) });
-    } else if ((m = new RegExp(`^you and (target opponent|target player|the controller of those creatures|that player) each draw ${NUM} cards?$`, "i").exec(s))) {
-      // Loran of the Third Path : « You and target opponent each draw a card » ; Nelly Borca : « you and the controller of those creatures ».
+    } else if ((m = new RegExp(`^you and (target opponent|target player|the controller of those creatures|that player) each draw (${NUM.slice(1, -1)}|that many) cards?$`, "i").exec(s))) {
+      // Loran of the Third Path : « You and target opponent each draw a card » ; Nelly Borca : « you and the controller of those creatures » ;
+      // Sergeant John Benton : « you and that player each draw that many cards » (les blessures de l'événement).
       const other: Who = /^target/i.test(m[1]!) ? { target: target(playerTarget(m[1]!)) } : "event";
-      result.effects.push({ type: "draw", who: "you", count: amount(m[2]!) }, { type: "draw", who: other, count: amount(m[2]!) });
+      const n: Amount = /^that many$/i.test(m[2]!) ? "event" : amount(m[2]!);
+      result.effects.push({ type: "draw", who: "you", count: n }, { type: "draw", who: other, count: n });
     } else if ((m = new RegExp(`^two target players each draw ${NUM} cards?$`, "i").exec(s))) {
       // Huddle Up : deux joueurs ciblés différents (115.3) piochent chacun.
       for (let i = 0; i < 2; i++) result.effects.push({ type: "draw", who: { target: target({ label: `joueur (${i + 1}/2)`, player: true }) }, count: amount(m[1]!) });
@@ -4232,10 +4288,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Tangle Angler : une exigence de blocage (509.1c).
       const f = parsePermanentFilter(m[1]!)!;
       result.effects.push({ type: "forceBlock", target: target({ label: permanentLabel(f), permanent: f }) });
-    } else if ((m = /^~ fights (another )?target (creature.*)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    } else if ((m = /^~ fights (another |up to one )?target (creature.*)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
       // Brash Taunter : « This creature fights another target creature » (la source de la capacité, 701.12).
       const filter = parsePermanentFilter(m[2]!)!;
-      result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) });
+      result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] === "another " ? { another: true } : m[1] ? { upTo: true } : {}) }) });
+    } else if ((m = /^(?:then )?it fights (up to one )?target (creature.*)$/i.exec(s)) && lastFightable() < 0 && result.effects.at(-1)?.type === "counterSelf" && parsePermanentFilter(m[2]!)) {
+      // Ace, Fearless Rebel : « put a +1/+1 counter on ~, then it fights up to one target creature defending player controls » (« it » : la source).
+      const filter = parsePermanentFilter(m[2]!)!;
+      result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
     } else if ((m = /^(?:then )?it fights (up to one )?target (creature.*)$/i.exec(s)) && lastFightable() >= 0 && parsePermanentFilter(m[2]!)) {
       // Primal Might : « Then it fights up to one target creature you don't control. » (cible facultative).
       const filter = parsePermanentFilter(m[2]!)!;
@@ -4540,6 +4600,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Reckoner Bankbuster : « create a Treasure token and a 1/1 colorless Pilot creature token with "…" ».
       const name = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase();
       result.effects.push({ type: "namedToken", name, count: 1, tapped: !!m[1] }, { type: "token", count: 1, token: parseToken(m[3]!)!, tapped: false });
+    } else if ((m = new RegExp(`^(?:you )?create your choice of (?:a|an) (${NAMED_TOKEN_RE}) token, (?:a|an) (${NAMED_TOKEN_RE}) token,? or (?:a|an) (${NAMED_TOKEN_RE}) token$`, "i").exec(s))) {
+      // The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token » (choix à la résolution).
+      const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+      result.effects.push({ type: "namedToken", name: cap(m[1]!), orNames: [cap(m[2]!), cap(m[3]!)], count: 1, tapped: false });
     } else if ((m = new RegExp(`^(?:you )?create (?:a|an) (${NAMED_TOKEN_RE}) token or (?:a|an) (${NAMED_TOKEN_RE}) token$`, "i").exec(s))) {
       // Tireless Provisioner : « create a Food token or a Treasure token » (choix à la résolution).
       const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();

@@ -36,7 +36,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "banAttackThisWay": {
       // « If a player does » : chaque joueur qui a mis des marqueurs ; jusqu'au prochain tour du contrôleur (levé à son étape de dégagement).
-      const players = [...new Set((state.counteredThisWay ?? []).map((r) => r.by).filter((p): p is string => !!p))];
+      const players = effect.fromDrew
+        ? [...new Set(state.drewThisWay ?? [])].filter((p) => opponentsOf(g, caster.id).some((o) => o.id === p))
+        : [...new Set((state.counteredThisWay ?? []).map((r) => r.by).filter((p): p is string => !!p))];
       for (const pid of players) {
         (g.attackBans ??= []).push({ attacker: pid, protectedId: caster.id, source: sourceName });
         log(g, null, `${sourceName} : les créatures de ${g.players[pid]!.name} ne peuvent pas attaquer ${caster.name} ni ses planeswalkers jusqu'à son prochain tour.`);
@@ -84,7 +86,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "namedToken": {
       // Les quantités sont lues pour tous les joueurs avant de créer le moindre jeton.
       for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
-        const name = effect.orName ? askReplacementChoice(owner.id, `${sourceName} : quel jeton créer ?`, [{ id: effect.name, label: `Jeton ${effect.name}` }, { id: effect.orName, label: `Jeton ${effect.orName}` }], effect.orName) : effect.name;
+        const names = [effect.name, ...(effect.orName ? [effect.orName] : []), ...(effect.orNames ?? [])];
+        const name = names.length > 1 ? askReplacementChoice(owner.id, `${sourceName} : quel jeton créer ?`, names.map((n) => ({ id: n, label: `Jeton ${n}` })), names[names.length - 1]!) : effect.name;
         createNamedTokens(g, owner, name, n, effect.tapped);
       }
       break;
@@ -668,6 +671,21 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       log(g, null, `${name} est contré(e)${effect.instead === "exile" ? " et exilé(e)" : effect.instead === "libraryTop" ? " et remis(e) sur le dessus de sa bibliothèque" : ""}.`);
       break;
     }
+    case "counterAllSpells": {
+      // 701.6a : chaque sort sur la pile, sauf celui qui résout ; un sort « can't be countered » reste.
+      for (const id of [...g.stack]) {
+        const c = g.cards[id];
+        if (!c || c.ability || c.instanceId === source.instanceId || c.zone !== "stack") continue;
+        const name = cardName(g, c);
+        if (cantBeCountered(g, c)) {
+          log(g, null, `${name} ne peut pas être contré(e).`);
+          continue;
+        }
+        moveCardTo(g, c.instanceId, "graveyard", "top");
+        log(g, null, `${name} est contré(e).`);
+      }
+      break;
+    }
     case "changeTargets": {
       const c = card(effect.target);
       if (!c || c.zone !== "stack" || !(c.targets?.length)) break;
@@ -709,6 +727,16 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       moveCardTo(g, c.instanceId, "graveyard", "top");
       log(g, null, `${name.charAt(0).toUpperCase()}${name.slice(1)} est contré(e) par la garde.`);
+      break;
+    }
+    case "counterBatch": {
+      // Vrestin, Menoptra Leader : un marqueur sur chaque créature du lot (attaquants qui correspondent au déclencheur).
+      for (const id of ability?.batch ?? []) {
+        const t = g.cards[id];
+        if (!t || t.zone !== "battlefield") continue;
+        const put = addCounters(g, t, effect.kind, effect.count);
+        if (put > 0) log(g, null, `${cardName(g, t)} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      }
       break;
     }
     case "counterEvent": {

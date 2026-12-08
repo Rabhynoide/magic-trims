@@ -3,7 +3,7 @@ import { cardEffects, type CardEffectInfo } from "./card-effects.js";
 
 export { withLayerScope };
 import { canAttack, creatureStats, isCreature } from "./combat.js";
-import { cardTypeLine, morphInfo, noLoseAtZeroLife } from "./statics.js";
+import { cardTypeLine, handGrantedAbilities, morphInfo, noLoseAtZeroLife } from "./statics.js";
 import { areTeammates, evaluateOutcome, type Outcome } from "./modes.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { canSee, handSizeDiscards } from "./reducer.js";
@@ -147,6 +147,11 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       if (card.controllerId !== viewerId && !card.secretRevealed) delete view.secretPlayer;
       if (view.choices && card.secretVotes) {
         for (const k of Object.keys(view.choices)) if (Number(k) <= -25000 && Number(k) > -26000) delete view.choices[Number(k)];
+      }
+      // Jo Grant : capacités données aux cartes de la main (recyclage).
+      if (card.zone === "hand") {
+        const given = handGrantedAbilities(g, card);
+        if (given.length > 0) view.layered = { noPrinted: false, abilities: given };
       }
       if (card.zone === "battlefield" && !card.faceDown) {
         const st = characteristics(g, card);

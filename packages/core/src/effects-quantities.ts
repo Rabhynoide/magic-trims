@@ -218,13 +218,13 @@ function equalToAsX(s: string): string | null {
   ];
   for (const [re, make] of rules) {
     const m = re.exec(s);
-    if (m && !/\b(?:rather than|instead|plus|minus|half|twice|the difference|the result)\b/i.test(m[m.length - 1]!)) return make(m);
+    if (m && !/\b(?:rather than|instead|plus|minus|half|the difference|the result)\b/i.test(m[m.length - 1]!) && !/\btwice\b(?! its (?:power|toughness)$)/i.test(m[m.length - 1]!)) return make(m);
   }
   return null;
 }
 
 /** « ~ deals damage equal to its power » : « its » est la source qui inflige les blessures (« ~'s power »). */
 function ownStat(subject: string, q: string): string {
-  const m = /^its (power|toughness)$/i.exec(q.trim());
-  return m && /^(?:~|this [a-z]+) deals?$/i.test(subject.trim()) ? `~'s ${m[1]!.toLowerCase()}` : q;
+  const m = /^(twice )?its (power|toughness)$/i.exec(q.trim());
+  return m && /^(?:~|this [a-z]+) deals?$/i.test(subject.trim()) ? `${m[1] ?? ""}~'s ${m[2]!.toLowerCase()}` : q;
 }

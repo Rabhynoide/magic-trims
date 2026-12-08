@@ -25,8 +25,10 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       for (const p of whoOf(effect.who)) {
         const options = Array.from({ length: effect.max + 1 }, (_, n) => ({ id: String(n), label: plural(n, "carte") }));
         const n = Number(askReplacementChoice(p.id, `${sourceName} : combien de cartes piocher (jusqu'à ${effect.max}) ?`, options, String(effect.max)));
-        if (n > 0) drawCards(g, p, n);
-        else log(g, null, `${p.name} ne pioche pas (${sourceName}).`);
+        if (n > 0) {
+          drawCards(g, p, n);
+          (state.drewThisWay ??= []).push(p.id);
+        } else log(g, null, `${p.name} ne pioche pas (${sourceName}).`);
       }
       break;
     case "graveyardToBottom":

@@ -52,9 +52,10 @@ export function damageTarget(text: string): TargetSpec | null {
   if (t === "target player or planeswalker" || t === "target opponent or planeswalker") {
     return { label: "joueur ou planeswalker", player: true, permanent: { types: ["planeswalker"], notTypes: [] } };
   }
-  const m = /^target (.+)$/.exec(t);
-  const filter = m && parsePermanentFilter(m[1]!);
-  return filter ? { label: permanentLabel(filter), permanent: filter } : null;
+  const m = /^(another )?target (.+)$/.exec(t);
+  const filter = m && parsePermanentFilter(m[2]!);
+  // Duggan : « another target creature » (pas la source, 115.10).
+  return filter ? { label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) } : null;
 }
 
 /** Jetons prédéfinis (111.10) que le moteur sait créer : leur définition est dans `NAMED_TOKENS` (reducer.ts). */

@@ -185,6 +185,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "reflexive": {
       if (effect.afterCost && !state.paid) break;
+      if (effect.sacrificedThisWay && !(state.sacrificedCount ?? 0)) break;
       // Narset of the Ancient Way : seulement si une carte défaussée a le bon type ; elle devient « that card ».
       let discarded: string | undefined;
       if (effect.ifDiscarded) {
@@ -207,17 +208,21 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         reflexive: effect.effects,
         ...(discarded ? { eventCardId: discarded } : ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
         ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
-        ...(ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
+        ...(effect.sacrificedThisWay ? { eventAmount: state.sacrificedCount ?? 0 } : ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
         ...(ability?.sacrificedStats ? { sacrificedStats: ability.sacrificedStats } : {}),
       };
+      // Nyssa of Traken : « up to that many target creatures » : le nombre de cibles est fixé maintenant.
+      if (effect.sacrificedThisWay && effect.effects.targets.some((t) => t.maxEvent)) {
+        reflex.ability.reflexive = { ...effect.effects, targets: effect.effects.targets.map((t) => (t.maxEvent ? { ...t, max: state.sacrificedCount ?? 0 } : t)) };
+      }
       // 700.2b / 603.12 : capacité réflexe modale (Voltstorm Angel) : ses modes, puis ses cibles, sont choisis en la mettant sur la pile.
-      if (modalAtStack(g, reflex, effect.effects)) {
+      if (modalAtStack(g, reflex, reflex.ability.reflexive ?? effect.effects)) {
         reflex.modes = { atStack: true };
         g.stack.push(reflex.instanceId);
         log(g, null, `Capacité réflexe de ${sourceName} (${caster.name} choisit les modes).`);
         break;
       }
-      if (!assignAbilityTargets(g, reflex, effect.effects.targets)) {
+      if (!assignAbilityTargets(g, reflex, (reflex.ability.reflexive ?? effect.effects).targets)) {
         log(g, null, `La capacité réflexe de ${origin ? cardName(g, origin) : sourceName} n'a pas de cible valide.`);
         break;
       }

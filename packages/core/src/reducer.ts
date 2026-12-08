@@ -2,7 +2,7 @@ import { cloneState } from "./etat-copie.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction, type ManaSource } from "./actions.js";
 import { counterKey, counterLabel } from "./counters.js";
-import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_BE_REGENERATED } from "./text.js";
+import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_BE_REGENERATED } from "./text.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand, turnDriverId } from "./modes.js";
@@ -10,7 +10,7 @@ import { type CostSymbol, type ManaPool, MANA_LABELS, emptyPool, formatMana, man
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, playsTopRevealed, impendingInfo, graveyardCounterCost, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown , rawStaticsOf } from "./statics.js";
+import { type GraveyardReplace, hasReadAhead, playsTopRevealed, impendingInfo, graveyardCounterCost, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown , rawStaticsOf } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, withLayerScope, parseTypeLine, characteristics, characteristicsBeforePT, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -700,13 +700,13 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Exigences de blocage (509.1c) : la déclaration est illégale si elle en respecte moins que le maximum possible sans enfreindre de restriction.
     const requirements = blockRequirementsOf(g, actor.id);
     if (requirements.length > 0) {
-      const obeyed = requirements.filter((r) => requirementObeyed(combat.blockers, r)).length;
+      const obeyed = requirements.filter((r) => requirementObeyed(g, combat.blockers, r)).length;
       const best = planBlockRequirements(g, actor.id, requirements, g.settings.enforceRules && maxOneCreature(g, false)).best;
       if (obeyed < best) {
-        const missing = requirements.find((r) => !requirementObeyed(combat.blockers, r))!;
+        const missing = requirements.find((r) => !requirementObeyed(g, combat.blockers, r))!;
         const who = missing.blockerId ? cardName(g, g.cards[missing.blockerId]!) : "";
         const what = missing.attackerId ? cardName(g, g.cards[missing.attackerId]!) : "";
-        const why = missing.blockerId && missing.attackerId ? `${who} doit bloquer ${what} si elle le peut` : missing.blockerId ? `${who} doit bloquer à ce combat si elle le peut` : `${what} doit être bloqué(e) si possible`;
+        const why = missing.blockerId && missing.attackerId ? `${who} doit bloquer ${what} si elle le peut` : missing.blockerId ? `${who} doit bloquer à ce combat si elle le peut` : missing.bySubtype ? `${what} doit être bloqué(e) par un ${missing.bySubtype} si possible` : `${what} doit être bloqué(e) si possible`;
         throw new ActionError(`${why} (${best} exigence${best > 1 ? "s" : ""} à respecter, ${obeyed} respectée${obeyed > 1 ? "s" : ""}).`);
       }
     }
@@ -1163,7 +1163,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
     // Plusieurs kickers distincts (702.33b) : chacun se paie au plus une fois (`kickers` : leurs rangs dans l'ordre imprimé).
-    const printedKicker = kickerInfo(data, faceIndex);
+    // Ashad, Rassilon : mots-clés donnés au sort par un permanent (victime, conspiration, convocation, réplique).
+    const earlierSpells = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
+    const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells);
+    // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort (702.56a).
+    const printedKicker = kickerInfo(data, faceIndex) ?? (spellGrants.includes("Replicate") && (faceData?.manaCost || data.manaCost) ? { mana: faceData?.manaCost || data.manaCost, multi: true, replicate: true } : null);
     const kickOptions = printedKicker?.options;
     if (kickers?.length && !kickOptions) throw new ActionError("Cette carte n'a pas plusieurs kickers.");
     if (kickOptions && (kicked || kickCount) && !kickers?.length) throw new ActionError("Choisis le ou les kickers à payer.");
@@ -1191,9 +1195,6 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         replicateTapped.push(c);
       }
     }
-    // Ashad, Rassilon : mots-clés donnés au sort par un permanent (victime, conspiration).
-    const earlierSpells = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
-    const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells);
     // TARDIS : « the next spell you cast this turn has cascade ».
     const tardisCascade = actor.nextSpellCascade === g.turn.number;
     if (tardisCascade) spellGrants.push("Cascade");
@@ -1296,7 +1297,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Fouille (702.66a) : chaque carte exilée de son cimetière paie {1} du coût générique.
     const delved = delveCards(g, actor, card, faceData?.oracleText ?? data.oracleText, delve ?? [], paidCost, xValue, tax - reduction - improvised.length);
     // Convoke : chaque créature engagée paie {1} ou un mana de sa couleur.
-    const convoked = convokeCards(g, actor, card, faceData?.oracleText ?? data.oracleText, convoke ?? [], paidCost, xValue);
+    const convoked = convokeCards(g, actor, card, (faceData?.oracleText ?? data.oracleText) + (spellGrants.includes("Convoke") ? "\nConvoke" : ""), convoke ?? [], paidCost, xValue);
     paidCost = convoked.cost;
     if (convoked.cards.length > 0) card.convokedBy = convoked.cards.map((c) => ({ typeLine: currentTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" }));
     else delete card.convokedBy;
@@ -1592,7 +1593,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     // Lecture anticipée : le chapitre de départ (1 par défaut).
     const chapters = sagaChapters(data, faceIndex);
-    if (chapter !== undefined && chapters > 0 && /\bRead ahead\b/i.test(faceData?.oracleText ?? data.oracleText)) {
+    if (chapter !== undefined && chapters > 0 && hasReadAhead(g, actor.id, faceData?.oracleText ?? data.oracleText)) {
       if (!Number.isInteger(chapter) || chapter < 1 || chapter > chapters) throw new ActionError(`Choisis un chapitre entre 1 et ${chapters}.`);
       cast.chapter = chapter;
     }
@@ -1625,7 +1626,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Victime (702.153a) et réplique (702.56a) : les coûts payés ; leurs capacités déclenchées « When you cast this spell » font les copies.
     if (casualtyVictim) cast.casualtyPaid = true;
     if (conspired.length > 0) cast.conspirePaid = true;
-    if (kicks > 0 && kickerInfo(data, faceIndex)?.replicate) cast.replicatePaid = kicks;
+    if (kicks > 0 && printedKicker?.replicate) cast.replicatePaid = kicks;
   },
 
   adjustMana(g, actor, { mana, delta }) {
@@ -3722,6 +3723,14 @@ function flushTriggers(g: GameState): boolean {
             }
             return;
           }
+          // Vrestin, Menoptra Leader : « Whenever you attack with one or more Insects, … each of them » : les attaquants qui correspondent forment le lot.
+          if (trigger.condition.on === "attack" && trigger.condition.attackersWith && event.type === "attackDeclared") {
+            const f = trigger.condition.attackersWith;
+            const batch = Object.keys(event.attackers).filter((id) => g.cards[id]?.controllerId === card.controllerId && matchesPermanent(g, g.cards[id]!, f, card.controllerId));
+            const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
+            for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [...batch] });
+            return;
+          }
           if (trigger.condition.on === "combatDamage" && trigger.condition.batched && event.type === "combatDamage") {
             const perController = trigger.condition.perController;
             // « to a player » : une capacité par joueur blessé ; « the damage dealt » : le total des blessures de ce lot (Primo, the Unbounded).
@@ -4190,10 +4199,13 @@ export function targetName(g: GameState, t: Target): string {
 interface BlockRequirement {
   blockerId?: CardInstanceId;
   attackerId?: CardInstanceId;
+  /** Ace's Baseball Bat : « must be blocked by a Dalek if able » : au moins un bloqueur de ce type de créature. */
+  bySubtype?: string;
 }
 
 /** La déclaration respecte-t-elle cette exigence ? */
-function requirementObeyed(blockers: Record<CardInstanceId, CardInstanceId>, r: BlockRequirement): boolean {
+function requirementObeyed(g: GameState, blockers: Record<CardInstanceId, CardInstanceId>, r: BlockRequirement): boolean {
+  if (r.bySubtype) return Object.entries(blockers).some(([b, a]) => a === r.attackerId && !!g.cards[b] && hasCreatureType(g, g.cards[b]!, r.bySubtype!));
   if (r.blockerId && r.attackerId) return blockers[r.blockerId] === r.attackerId;
   if (r.blockerId) return blockers[r.blockerId] !== undefined;
   return Object.values(blockers).includes(r.attackerId!);
@@ -4214,7 +4226,7 @@ function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement
   if (!combat) return [];
   const out: BlockRequirement[] = [];
   const add = (r: BlockRequirement) => {
-    if (!out.some((o) => o.blockerId === r.blockerId && o.attackerId === r.attackerId)) out.push(r);
+    if (!out.some((o) => o.blockerId === r.blockerId && o.attackerId === r.attackerId && o.bySubtype === r.bySubtype)) out.push(r);
   };
   const candidates = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && !c.tapped && !cantBlock(g, c));
   const attackers = Object.entries(combat.attackers)
@@ -4233,6 +4245,10 @@ function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement
     const able = candidates.filter((c) => !blockRestriction(g, c, a));
     if (duties.has(ALL_MUST_BLOCK)) for (const c of able) add({ blockerId: c.instanceId, attackerId: a.instanceId });
     if (duties.has(MUST_BE_BLOCKED) && able.length > 0) add({ attackerId: a.instanceId });
+    for (const d of duties) {
+      const sub = mustBeBlockedBySubtype(d);
+      if (sub && able.some((c) => hasCreatureType(g, c, sub))) add({ attackerId: a.instanceId, bySubtype: sub });
+    }
   }
   return out;
 }
@@ -4256,11 +4272,11 @@ function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: B
   const options = bearers.map((id) => attackers.filter((a) => !blockRestriction(g, g.cards[id]!, a)));
   const minOf = (a: CardInstance) => minBlockersOf(g, a);
   /** Affecte un bloqueur libre distinct à chaque emplacement (un attaquant à bloquer). */
-  const assign = (slots: CardInstance[], used: CardInstance[] = []): CardInstance[] | null => {
+  const assign = (slots: { a: CardInstance; sub?: string }[], used: CardInstance[] = []): CardInstance[] | null => {
     if (slots.length === 0) return [];
     const [first, ...rest] = slots;
     for (const c of free) {
-      if (used.includes(c) || blockRestriction(g, c, first!)) continue;
+      if (used.includes(c) || blockRestriction(g, c, first!.a) || (first!.sub && !hasCreatureType(g, c, first!.sub))) continue;
       const tail = assign(rest, [...used, c]);
       if (tail) return [c, ...tail];
     }
@@ -4283,20 +4299,27 @@ function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: B
     const needy = attackers.flatMap((a) => (count(a) > 0 && count(a) < minOf(a) ? Array<CardInstance>(minOf(a) - count(a)).fill(a) : []));
     if (oneOnly && needy.length > 0) return;
     const bearerObeyed = requirements.filter((r) => r.blockerId).filter((r) => (r.attackerId ? choice[bearers.indexOf(r.blockerId!)]?.instanceId === r.attackerId : choice[bearers.indexOf(r.blockerId!)] !== null)).length;
-    const mustBeBlocked = (a: CardInstance) => requirements.filter((r) => !r.blockerId && r.attackerId === a.instanceId).length;
-    const covered = attackers.filter((a) => count(a) > 0).reduce((n, a) => n + mustBeBlocked(a), 0);
+    const mustBeBlocked = (a: CardInstance) => requirements.filter((r) => !r.blockerId && !r.bySubtype && r.attackerId === a.instanceId).length;
+    // Ace's Baseball Bat : « must be blocked by a Dalek if able » : couverte seulement par un bloqueur de ce type.
+    const bySub = (a: CardInstance) => requirements.filter((r) => r.bySubtype && r.attackerId === a.instanceId).map((r) => r.bySubtype!);
+    const pickedSub = (a: CardInstance, sub: string) => picked.some((p) => p.attackerId === a.instanceId && hasCreatureType(g, g.cards[p.cardId]!, sub));
+    const covered = attackers.filter((a) => count(a) > 0).reduce((n, a) => n + mustBeBlocked(a), 0) + attackers.reduce((n, a) => n + bySub(a).filter((sub) => pickedSub(a, sub)).length, 0);
     // Les attaquants à bloquer qui n'ont encore aucun bloqueur : un bloqueur libre (deux avec la menace) les couvre.
-    const optional = attackers.filter((a) => count(a) === 0 && mustBeBlocked(a) > 0);
+    type Need = { a: CardInstance; sub?: string; gain: number };
+    const optional: Need[] = [
+      ...attackers.filter((a) => count(a) === 0 && mustBeBlocked(a) > 0).map((a) => ({ a, gain: mustBeBlocked(a) })),
+      ...attackers.flatMap((a) => bySub(a).filter((sub) => !pickedSub(a, sub)).map((sub) => ({ a, sub, gain: 1 }))),
+    ];
     for (let mask = 0; mask < 1 << optional.length; mask++) {
       const chosen = optional.filter((_, k) => mask & (1 << k));
-      const slots = [...needy, ...chosen.flatMap((a) => Array<CardInstance>(Math.max(1, minOf(a))).fill(a))];
-      if (oneOnly && picked.length + slots.length > 1) continue;
-      const gain = chosen.reduce((n, a) => n + mustBeBlocked(a), 0);
+      const slotNeeds: { a: CardInstance; sub?: string }[] = [...needy.map((a) => ({ a })), ...chosen.flatMap((n) => [{ a: n.a, ...(n.sub ? { sub: n.sub } : {}) }, ...Array.from({ length: Math.max(1, minOf(n.a)) - 1 - (count(n.a) > 0 ? Math.max(1, minOf(n.a)) - 1 : 0) }, () => ({ a: n.a }))])];
+      if (oneOnly && picked.length + slotNeeds.length > 1) continue;
+      const gain = chosen.reduce((n, c) => n + c.gain, 0);
       if (bearerObeyed + covered + gain <= best) continue;
-      const who = assign(slots);
+      const who = assign(slotNeeds);
       if (!who) continue;
       best = bearerObeyed + covered + gain;
-      bestBlocks = [...picked, ...who.map((c, k) => ({ cardId: c.instanceId, attackerId: slots[k]!.instanceId }))];
+      bestBlocks = [...picked, ...who.map((c, k) => ({ cardId: c.instanceId, attackerId: slotNeeds[k]!.a.instanceId }))];
     }
   };
   walk(0);
@@ -11406,7 +11429,7 @@ function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x:
   const mine = () => controller.zones.battlefield.map((id) => g.cards[id]!);
   return resolveAmount(count, x, 0, {
     count: (filter) => mine().filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, controller.id)).length,
-    quantity: (q) => ("playersMoreLands" in q ? playersWithMoreLands(g, controller.id) : "sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest])) : 0),
+    quantity: (q) => ("playersMoreLands" in q ? playersWithMoreLands(g, controller.id) : "sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? (q.greatest === "manaValue" ? Math.max(0, ...mine().filter((c) => matchesPermanent(g, c, q.filter, controller.id)).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]))) : 0),
   });
 }
 

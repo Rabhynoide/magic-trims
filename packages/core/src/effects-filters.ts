@@ -335,6 +335,14 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   const basic = /^(plains|island|swamp|mountain|forest)$/.exec(t);
   if (basic) return { ...filter, types: ["land"], subtype: basic[1]!.charAt(0).toUpperCase() + basic[1]!.slice(1) };
+  // Tegan Jovanka : « attacking historic creature » : l'adjectif après l'état est lu comme « historic attacking creature ».
+  const stateAdj = /^(attacking|blocking|tapped|untapped) (nontoken|multicolored|monocolored|colorless|historic) (.+)$/.exec(t);
+  if (stateAdj) {
+    const inner = parsePermanentFilter(`${stateAdj[2]} ${stateAdj[1]} ${stateAdj[3]}`);
+    if (!inner) return null;
+    const own = Object.fromEntries(Object.entries(filter).filter(([, v]) => !(Array.isArray(v) && v.length === 0) && v !== undefined));
+    return { ...inner, ...own, notTypes: [...(inner.notTypes ?? []), ...(filter.notTypes ?? [])] };
+  }
   const state = /^(attacking or blocking|attacking|blocking|tapped|untapped) /.exec(t);
   if (state) {
     filter.state = (state[1] === "attacking or blocking" ? "attackingOrBlocking" : state[1]) as PermanentFilter["state"];
@@ -414,6 +422,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   if (entered) {
     const inner = parsePermanentFilter(entered[2] ? `${entered[1]!} you control` : entered[1]!);
     return inner && !inner.enteredThisTurn ? { ...inner, enteredThisTurn: true } : null;
+  }
+  // The Fifth Doctor : « creature you control that didn't attack or enter this turn ».
+  const quiet = /^(.+?) that didn't attack or enter this turn$/i.exec(t);
+  if (quiet) {
+    const inner = parsePermanentFilter(quiet[1]!);
+    return inner && !inner.quietThisTurn ? { ...inner, quietThisTurn: true } : null;
   }
   // Fatal Blow : « creature (an opponent controls) that was dealt damage this turn ».
   const dmg = /^(.+?) that was dealt damage this turn$/i.exec(t);

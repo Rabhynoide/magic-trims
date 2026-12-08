@@ -827,6 +827,27 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${name} retourne ${from} dans la main de ${g.players[me.ownerId]!.name}.`);
       break;
     }
+    case "sacrificeAny": {
+      // Nyssa of Traken : le joueur choisit un à un les permanents à sacrifier (zéro ou plus), puis ils sont sacrifiés ensemble.
+      const chosen: CardInstance[] = [];
+      for (;;) {
+        const left = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !chosen.includes(c) && matchesPermanent(g, c, effect.filter, caster.id));
+        if (left.length === 0) break;
+        const pick = askReplacementChoice(
+          caster.id,
+          `${sourceName} : sacrifier ${chosen.length > 0 ? "un autre" : "un"} permanent (${chosen.length} choisi${chosen.length > 1 ? "s" : ""}) ?`,
+          [{ id: "stop", label: chosen.length > 0 ? "Terminer" : "Ne rien sacrifier" }, ...left.map((c) => ({ id: c.instanceId, label: cardName(g, c) }))],
+          "stop",
+        );
+        if (pick === "stop") break;
+        chosen.push(g.cards[pick]!);
+      }
+      for (const c of chosen) sacrificePermanent(g, c);
+      state.sacrificedCount = chosen.length;
+      if (chosen.length > 0) state.paid = true;
+      log(g, null, chosen.length > 0 ? `${caster.name} sacrifie ${chosen.map((c) => cardName(g, c)).join(", ")}.` : `${caster.name} ne sacrifie rien.`);
+      break;
+    }
     case "sacrifice": {
       const picked = source.choices?.[effects.indexOf(effect)]?.[0];
       const chosenId = ability?.choice ?? picked;

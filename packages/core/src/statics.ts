@@ -13,7 +13,7 @@ import { applyDamageOp, damageOpLabel, parseDamageModify, type DamageModify } fr
 import { parseDamageRedirect, type DamageRedirectSpec } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace, type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, keywordReminderLines, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, keywordReminderLines, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
@@ -272,7 +272,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string }; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
+  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string; /** Ace's Baseball Bat : « As long as equipped creature is attacking, … ». */ attacking?: boolean }; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -314,10 +314,14 @@ export type StaticAbility =
    * Demon of Fate's Design (« Once during each of your turns, … an enchantment spell by paying life equal to its mana value »).
    */
   | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string }
+  /** Barbara Wright : « Sagas you control have read ahead. » (702.155 : le chapitre de départ est choisi en lançant la Saga). */
+  | { kind: "sagasReadAhead" }
+  /** Jo Grant : « Each historic card in your hand has cycling {2}{W}. » : capacité donnée aux cartes de la main du contrôleur (`handGrantedAbilities`). */
+  | { kind: "handGrant"; text: string; historic?: boolean; types?: string[] }
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */
-  | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean }
+  | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean; /** Peri Brown : « The first historic spell you cast each turn has convoke » (artefact, légendaire ou Saga, 700.6). */ historic?: boolean; /** Ian Chesterton : « Each Saga spell you cast has replicate » (sous-type du sort). */ subtype?: string }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";
@@ -976,6 +980,12 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     keywords.push(CANT_ATTACK_SOURCE_CONTROLLER);
     rest = rest.slice(0, cantYou.index).trim().replace(/^(gets? [+-][^,]*), (ha(?:s|ve) [^,]+)$/i, "$1 and $2");
   }
+  // Ace's Baseball Bat : « it has first strike and must be blocked by a Dalek if able ».
+  const mustBlockedBy = /,?(?: and)? must be blocked by an? ([A-Z][\w-]*) if able$/.exec(rest);
+  if (mustBlockedBy) {
+    keywords.push(mustBeBlockedBy(mustBlockedBy[1]!));
+    rest = rest.slice(0, mustBlockedBy.index).trim();
+  }
   // Predatory Impetus : « gets +3/+3, must be blocked if able, and is goaded ».
   const mustBlocked = /,?(?: and)? must be blocked if able$/i.exec(rest);
   if (mustBlocked) {
@@ -1035,7 +1045,7 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     const has = /^(?:has|have) (.+)$/i.exec(rest);
     if (!has) return null;
     keywords = [...keywords, ...keywordList(has[1]!)];
-    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
+    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}) };
 }
@@ -1305,6 +1315,14 @@ function colorsOtherThan(word: string): string[] {
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
 /** `noQuoted` : sans la lecture des capacités données entre guillemets (quand l'une d'elles n'est pas lue). */
 export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
+  const read = parseStaticLineRaw(line, opts);
+  if (read) return read;
+  // Barbara Wright : « History Teacher — Sagas you control have read ahead. » : un mot de capacité (207.2c) sans effet de jeu, quel que soit le texte qui suit.
+  const word = /^(?!Revolt\b|Metalcraft\b|Max speed\b)[A-Z][A-Za-z'!?,.]*(?: [A-Za-z'!?,.]+)* — (.+)$/.exec(line);
+  return word ? parseStaticLineRaw(word[1]!, opts) : null;
+}
+
+function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
   const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
@@ -1353,10 +1371,22 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       ...(m[5] ? { firstEachTurn: true } : {}),
     };
   }
+  // Peri Brown : « The first historic spell you cast each turn has convoke » ; Ian Chesterton : « Each Saga spell you cast has replicate. The replicate cost is equal to its mana cost. »
+  if ((m = /^(the first|each) (historic|[A-Z][a-z]+) spell you cast (each turn )?has (convoke|replicate)(\. the replicate cost is equal to its mana cost)?$/i.exec(l)) && (m[1]!.toLowerCase() === "each") === !m[3] && (m[4]!.toLowerCase() === "replicate") === !!m[5]) {
+    const historic = m[2]!.toLowerCase() === "historic";
+    if (!historic && !/^[A-Z]/.test(m[2]!)) return null;
+    return { kind: "grantSpellKeyword", keyword: m[4]!.charAt(0).toUpperCase() + m[4]!.slice(1).toLowerCase(), types: [], notTypes: [], ...(historic ? { historic: true } : { subtype: m[2]! }), ...(m[3] ? { firstEachTurn: true } : {}) };
+  }
   // Silverquill Lecturer : « Creature spells you cast have demonstrate » (702.144a, capacité déclenchée du sort).
   if ((m = /^((?:non)?(?:artifact|creature|enchantment|instant|sorcery|planeswalker) )?spells you cast have (demonstrate)$/i.exec(l))) {
     const type = m[1]?.trim().toLowerCase();
     return { kind: "grantSpellKeyword", keyword: "Demonstrate", types: type && !type.startsWith("non") ? [type] : [], notTypes: type?.startsWith("non") ? [type.slice(3)] : [] };
+  }
+  if (/^sagas you control have read ahead$/i.test(l)) return { kind: "sagasReadAhead" };
+  // Jo Grant : « Each historic card in your hand has cycling {2}{W}. »
+  if ((m = /^each (historic|artifact|creature|enchantment|instant|sorcery|planeswalker|land) card in your hand has ((?:[a-z]+)?cycling (?:\{[^}]+\})+)$/i.exec(l))) {
+    const w = m[1]!.toLowerCase();
+    return { kind: "handGrant", text: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), ...(w === "historic" ? { historic: true } : { types: [w] }) };
   }
   // Aminatou, Veil Piercer : le coût de miracle est lu par `miracleCostFor` à la pioche.
   if ((m = /^each (artifact|creature|enchantment|instant|sorcery|planeswalker|nonland) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) {
@@ -2107,6 +2137,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       }
     }
   }
+  // Ace's Baseball Bat : « As long as equipped creature is attacking, it has first strike and must be blocked by a Dalek if able. »
+  if ((m = /^as long as (?:equipped|enchanted) creature is attacking, it (.+)$/i.exec(l))) {
+    const g = grant(m[1]!);
+    if (g) return { kind: "attached", ...g, ifHost: { attacking: true } };
+  }
   // Combat Research : « As long as enchanted creature is legendary, it gets +1/+1 and has ward {1}. »
   if ((m = /^as long as (?:equipped|enchanted) creature is (legendary|an? ([A-Z][a-z]+)), it (.+)$/.exec(l.replace(/^As long/, "as long")))) {
     const g = grant(m[3]!);
@@ -2644,7 +2679,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^your speed is 4$/i.test(t)) return { kind: "player", whose: "you", stat: "speed", min: 4 };
   if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
   if (/^it(?:'s| is) attacking alone$/i.test(t)) return { kind: "self", state: "attackingAlone" };
-  if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
+  if ((m = /^(?:it|~)(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
@@ -2875,7 +2910,7 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
     out.add(ATTACKS_EACH_COMBAT);
     out.add(BLOCKS_EACH_COMBAT);
   }
-  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === ATTACKS_EACH_COMBAT) out.add(k);
+  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === ATTACKS_EACH_COMBAT || mustBeBlockedBySubtype(k)) out.add(k);
   return out;
 }
 
@@ -3108,7 +3143,7 @@ export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine:
   const out: string[] = [];
   const fits = (st: Extract<StaticAbility, { kind: "grantSpellKeyword" }>, t: string) => {
     const has = (type: string) => new RegExp(`\\b${type}\\b`, "i").test(t);
-    return (st.types.length === 0 || st.types.some(has)) && !st.notTypes.some(has) && !(st.nonlegendary && /\bLegendary\b/.test(t));
+    return (st.types.length === 0 || st.types.some(has)) && !st.notTypes.some(has) && !(st.nonlegendary && /\bLegendary\b/.test(t)) && (!st.historic || /\b(?:Artifact|Legendary|Saga)\b/.test(t)) && (!st.subtype || new RegExp(`—.*\\b${st.subtype}\\b`).test(t));
   };
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     for (const st of staticsOf(g, g.cards[id]!)) {
@@ -3116,6 +3151,29 @@ export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine:
       if (st.fromExile && fromZone !== "exile") continue;
       if (st.firstEachTurn && earlier.some((e) => fits(st, e.typeLine))) continue;
       if (!out.includes(st.keyword)) out.push(st.keyword);
+    }
+  }
+  return out;
+}
+
+/** Lecture anticipée (702.155) : imprimée sur la Saga, ou donnée par Barbara Wright (« Sagas you control have read ahead »). */
+export function hasReadAhead(g: GameState, playerId: PlayerId, oracleText: string): boolean {
+  if (/\bRead ahead\b/i.test(oracleText)) return true;
+  return (g.players[playerId]?.zones.battlefield ?? []).some((id) => staticsOf(g, g.cards[id]!).some((st) => st.kind === "sagasReadAhead"));
+}
+
+/** Jo Grant : capacités données à une carte de la main de son propriétaire par ses permanents (« Each historic card in your hand has cycling {2}{W} »). */
+export function handGrantedAbilities(g: GameState, card: CardInstance): string[] {
+  if (card.zone !== "hand") return [];
+  const data = g.cardData[card.cardId];
+  const typeLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  const out: string[] = [];
+  for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "handGrant") continue;
+      if (st.historic && !/\b(?:Artifact|Legendary|Saga)\b/.test(typeLine)) continue;
+      if (st.types && !st.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
+      if (!out.includes(st.text)) out.push(st.text);
     }
   }
   return out;
