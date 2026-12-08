@@ -11,6 +11,7 @@ import {
   type TableEvent,
   abilitiesOf,
   mayExert,
+  hasEnlist,
   isLegalTarget,
   modesMax,
   parseSpellEffects,
@@ -220,6 +221,8 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
   const combat = view.combat;
   // Épuiser (701.43) : les attaquants prévus que le joueur choisit d'épuiser (« You may exert this creature as it attacks »).
   const [exerted, setExerted] = useState<Record<string, boolean>>({});
+  // Enrôlement (702.154) : pour un attaquant avec « Enlist », la créature dégagée qui n'attaque pas à engager.
+  const [enlisted, setEnlisted] = useState<Record<string, string>>({});
   const name = (id: string) => {
     const card = findCard(view, id);
     return card ? cardName(view, card) : "?";
@@ -278,6 +281,31 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
               Épuiser {name(cardId)}
             </label>
           ))}
+        {planned
+          .filter(([cardId]) => {
+            const card = findCard(view, cardId);
+            return !!card && !card.hidden && !card.faceDown && hasEnlist(view.cardData[card.cardId], card.faceIndex);
+          })
+          .map(([cardId]) => {
+            const candidates = view.players[view.viewerId]!.zones.battlefield.filter((c): c is VisibleCardView => {
+              if (c.hidden || c.faceDown || c.tapped || c.instanceId === cardId || planned.some(([p]) => p === c.instanceId)) return false;
+              const d = view.cardData[c.cardId];
+              return /\bCreature\b/.test(d?.faces?.[c.faceIndex]?.typeLine ?? d?.typeLine ?? "");
+            });
+            return (
+              <label key={`enlist-${cardId}`} className="attack-exert">
+                Enrôler pour {name(cardId)} :{" "}
+                <select value={enlisted[cardId] ?? ""} onChange={(e) => setEnlisted((x) => ({ ...x, [cardId]: e.target.value }))}>
+                  <option value="">personne</option>
+                  {candidates.map((c) => (
+                    <option key={c.instanceId} value={c.instanceId}>
+                      {cardName(view, c)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
         <button
           className="primary"
           disabled={planned.length === 0}
@@ -285,7 +313,7 @@ function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatU
             void act({
               type: "declareAttackers",
               attackers: planned.map(([cardId, key]) => {
-                const exert = exerted[cardId] ? { exert: true } : {};
+                const exert = { ...(exerted[cardId] ? { exert: true } : {}), ...(enlisted[cardId] && planned.every(([p]) => p !== enlisted[cardId]) ? { enlist: enlisted[cardId] } : {}) };
                 if (!key.startsWith("perm:")) return { cardId, defender: key, ...exert };
                 const w = attackableCards(view).find((x) => x.key === key)!;
                 return { cardId, defender: w.defender, permanent: w.permanent, ...exert };

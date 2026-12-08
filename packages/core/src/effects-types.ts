@@ -425,7 +425,7 @@ export interface ThisWay {
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
 /** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
-export type Who = "you" | "opponents" | "all" | "event" | "defending" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
+export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
 /** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
 /** « It's a 2/2 Cyberman artifact creature » : ce qu'est le permanent face cachée (708.2a). */
 export type FaceDownAs = { types: string[]; subtypes: string[]; power: number; toughness: number; /** Yedora : « It's a Forest land » (pas une créature). */ notCreature?: boolean };
@@ -499,6 +499,8 @@ export type Effect = EffectBase & {
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
   /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
   ifCond?: StaticCondition;
+  /** Aradesh, the Founder : « If that creature's power is 4 or greater, … » (la créature de l'événement, à la résolution). */
+  ifEventPower?: number;
 };
 
 type EffectBase =
@@ -601,6 +603,8 @@ type EffectBase =
       filter?: PermanentFilter;
       /** « … from your hand onto the battlefield tapped » (Elvish Pioneer, Terrain Generator). */
       tapped?: boolean;
+      /** Paladin Elizabeth Taggerdy : « with mana value X or less …, where X is ~'s power » (force de la source au moment du choix). */
+      maxMvSelfPower?: boolean;
     }
   /** Explore : « You may play an additional land this turn. » */
   | { type: "extraLand"; count: number }
@@ -734,7 +738,7 @@ type EffectBase =
   | { type: "bounceOwnChoose"; filter: PermanentFilter }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   /** `unpreventable` (615.12) : « The damage can't be prevented » (Combust). */
-  | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount; unpreventable?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean }
+  | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount; unpreventable?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean; /** Craig Boone : « unless that creature's controller has ~ deal that much damage to them » : ce joueur choisit de subir les blessures à la place. */ orController?: boolean }
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain, Unstable Footing). */
   | { type: "damageUnpreventableTurn" }
   /** Chandra's Outrage, Melt Terrain : « ~ deals 2 damage to that creature's controller » (le contrôleur de la cible `target`, même si elle a quitté le champ de bataille). */
