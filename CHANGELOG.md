@@ -6,6 +6,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Escouade (Squad) gérée, deck Hail, Caesar (1/4)** : en lançant une créature à escouade, on peut payer le coût d'escouade autant de fois que voulu (menu « Lancer … avec escouade ») ; elle arrive avec un jeton copie par paiement. Coûts en mana (Powder Ganger, Securitron Squadron, Wasteland Raider, Gary Clone) ou en cartes (Thrill-Kill Disciple : défausser une carte en plus de {1} ; Ruthless Radrat : exiler quatre cartes de son cimetière). +13 cartes Commander gérées (18 491 → 18 504 sur le bulk mesuré). Version du moteur 6. (PR 461)
 - **Campagnes de bots : les éphémères, rituels et capacités activées sont enfin testés (#455)** : nouveau bot « test » (`--ia test`, désormais le défaut de `campagne.mts`) = le bot simple + lancers d'éphémères et de rituels (cibles et modes au hasard parmi les coups acceptés par le moteur) + activations de capacités, 8 coups en plus par tour au plus. Sur 24 parties : cartes jouées 245 → 296 sur 312 vues, parties ≈ 1,7× plus lentes. Aucun changement des règles ni du bot de jeu. Le rapport dit combien de cartes ne sont jamais jouées.
 - **Compétence `analyser-campagne` (outil de développement)** : méthode écrite pour analyser le dossier d'une campagne de bugs (comparaison avec la précédente, fausses alertes, une issue par famille, modèle conseillé). Aucun changement en jeu. (PR 459)
 
