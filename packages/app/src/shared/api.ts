@@ -11,6 +11,8 @@ import type {
   DeckIssue,
   GameHistoryEntry,
   LocalizedCard,
+  OpenRoom,
+  OpenRoomInput,
   ResolvedDeck,
   ShareDeckInput,
   SharedDeck,
@@ -61,6 +63,10 @@ export interface CentralApi {
   unshareDeck(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
   /** Historique des parties du groupe (renvoie d'abord les parties restées en attente). */
   listGames(conn: CentralConnection): Promise<CentralResult<GameHistoryEntry[]>>;
+  /** Déclare (ou renouvelle) la salle d'attente de l'hôte pour la liste « Parties ouvertes » du groupe. */
+  openRoom(conn: CentralConnection, room: OpenRoomInput): Promise<CentralResult<{ announced: boolean }>>;
+  closeRoom(conn: CentralConnection): Promise<CentralResult<void>>;
+  listRooms(conn: CentralConnection): Promise<CentralResult<OpenRoom[]>>;
   /** Demande où enregistrer le journal d'une partie puis l'écrit ; renvoie le chemin (`null` : annulé). */
   downloadGameLog(conn: CentralConnection, id: string, fileName: string): Promise<CentralResult<string | null>>;
 }

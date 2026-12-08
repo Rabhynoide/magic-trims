@@ -1,3 +1,4 @@
+import { ROOM_TTL_MS, type OpenRoom, type OpenRoomInput } from "@magic-trims/core";
 import type { AccountDeck, AccountDeckInfo, CentralDevice, CentralGroup, CentralMember, GameHistoryEntry, GameSummary, ResolvedDeck, SharedDeck } from "@magic-trims/core";
 
 /**
@@ -199,6 +200,7 @@ export class CentralStore {
 
   /** Efface toutes les données (groupes, joueurs, decks, parties) et repart d'un schéma neuf. */
   reset(): void {
+    this.rooms.clear();
     for (const table of TABLES_TO_DROP) this.sql.script(`DROP TABLE IF EXISTS ${table}`);
     this.create();
     (this as { needsReset: boolean }).needsReset = false;
@@ -493,6 +495,44 @@ export class CentralStore {
       );
     }
     return { ...summary, reportedBy: reporter, logSize };
+  }
+
+  /**
+   * Salles d'attente ouvertes, gardées en mémoire seulement : elles ne
+   * survivent pas à un redémarrage du serveur (l'hôte les redéclare au
+   * battement suivant) et expirent sans nouvelles de l'hôte.
+   */
+  private readonly rooms = new Map<string, OpenRoom & { groupId: string; seenAt: number }>();
+
+  /** Déclare ou renouvelle la salle de `host` ; vrai si elle vient de s'ouvrir (pour l'annoncer une seule fois). */
+  openRoom(groupId: string, host: CentralMember, input: OpenRoomInput, now = Date.now()): boolean {
+    this.expireRooms(now);
+    const existing = this.rooms.get(host.id);
+    this.rooms.set(host.id, {
+      hostId: host.id,
+      hostName: host.name,
+      ...input,
+      openedAt: existing?.openedAt ?? now,
+      groupId,
+      seenAt: now,
+    });
+    return !existing;
+  }
+
+  closeRoom(hostId: string): void {
+    this.rooms.delete(hostId);
+  }
+
+  listRooms(groupId: string, now = Date.now()): OpenRoom[] {
+    this.expireRooms(now);
+    return [...this.rooms.values()]
+      .filter((r) => r.groupId === groupId)
+      .sort((a, b) => b.openedAt - a.openedAt)
+      .map(({ groupId: _g, seenAt: _s, ...room }) => room);
+  }
+
+  private expireRooms(now: number): void {
+    for (const [id, room] of this.rooms) if (now - room.seenAt > ROOM_TTL_MS) this.rooms.delete(id);
   }
 
   /** Les parties du groupe, les plus récentes d'abord. */
