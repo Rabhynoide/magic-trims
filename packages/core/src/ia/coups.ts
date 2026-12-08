@@ -283,16 +283,16 @@ function collect(ctx: Ctx): void {
   if (g.pendingMana?.playerId === playerId) return manaChoices(ctx);
   if (g.pendingMana) return;
 
-  const legend = g.legendChoices?.find((c) => c.playerId === playerId);
-  if (legend) return offerAll(ctx, legend.ids.map((id) => ({ type: "keepLegend", cardId: id }) as GameAction));
-  if (g.legendChoices?.length) return;
-
   const order = g.triggerOrder?.find((o) => o.playerId === playerId);
   if (order) {
     for (const ids of permutations(order.ids, ctx.limit, ctx)) offer(ctx, { type: "orderTriggers", ids });
     return;
   }
   if (g.triggerOrder?.length) return;
+
+  const legend = g.legendChoices?.find((c) => c.playerId === playerId);
+  if (legend) return offerAll(ctx, legend.ids.map((id) => ({ type: "keepLegend", cardId: id }) as GameAction));
+  if (g.legendChoices?.length) return;
 
   if (stackChoices(ctx)) return;
 

@@ -222,4 +222,35 @@ describe("Bot et obligations d'attaque (508.1d)", () => {
     expect(done.ok, done.ok ? "" : done.error).toBe(true);
     expect(action).toEqual({ type: "declareAttackers", attackers: [{ cardId: bear, defender: "p2", permanent: pwId }] });
   });
+
+  it("une capacité à ordonner et une légende à choisir en même temps : le bot ordonne d'abord", () => {
+    const g = newTestGame(2);
+    g.legendChoices = [{ playerId: "p1", ids: ["a", "b"] }] as GameState["legendChoices"];
+    g.triggerOrder = [{ playerId: "p1", ids: ["x", "y"] }] as GameState["triggerOrder"];
+    expect(chooseBotAction(g, "p1")).toEqual({ type: "orderTriggers", ids: ["x", "y"] });
+  });
+
+  it("deux créatures provoquées mais une seule peut attaquer : le bot en déclare une et le moteur l'accepte", () => {
+    let g = keepAllHands(newTestGame(3));
+    const put = (owner: string, card: CardData): string => {
+      const id = g.players[owner]!.zones.hand[0]!;
+      g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+      const r = applyAction(g, { actorId: owner, action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+      delete g.cards[id]!.summoningSick;
+      return id;
+    };
+    const a = put("p1", fakeCard("Ours A", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }));
+    const b = put("p1", fakeCard("Ours B", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }));
+    put("p2", fakeCard("Silent Arbiter", { typeLine: "Artifact Creature — Construct", manaCost: "{4}", power: "1", toughness: "5", oracleText: "No more than one creature can attack each combat.\nNo more than one creature can block each combat." }));
+    g.cards[a]!.goadedBy = ["p2"];
+    g.cards[b]!.goadedBy = ["p2"];
+    const r = applyAction(g, { actorId: "p1", action: { type: "nextStep", to: "declareAttackers" } });
+    if (!r.ok) throw new Error(r.error);
+    const action = chooseBotAction(r.state, "p1")!;
+    const done = applyAction(r.state, { actorId: "p1", action });
+    expect(done.ok, done.ok ? "" : done.error).toBe(true);
+    expect(action.type === "declareAttackers" && action.attackers.length).toBe(1);
+  });
 });
