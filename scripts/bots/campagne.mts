@@ -4,7 +4,7 @@
 //   npx tsx scripts/bots/campagne.mts --sortie D:/campagne --rapport-seul     (régénère le rapport sans jouer)
 //   npx tsx scripts/bots/campagne.mts --sortie D:/campagne --refaire "Federation Fleet#3"   (rejoue un cas et affiche la fin du journal)
 // Procédure complète : docs/campagne-bugs.md.
-// Decks : par défaut tous les préconstruits (packages/app/src/renderer/src/data/precons.json) ; --decks a,b : seulement ceux dont le nom ou le
+// Decks : seuls les decks à 100 % auto (deckSupport) sont joués. Par défaut tous les préconstruits (packages/app/src/renderer/src/data/precons.json) ; --decks a,b : seulement ceux dont le nom ou le
 //   commandant contient a ou b ; --exclure x,y : retire ceux qui contiennent x ou y ; --lister : affiche les decks retenus et s'arrête ;
 //   --listes DOSSIER : ajoute chaque fichier .txt (liste Moxfield / Archidekt) du dossier.
 // Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel »)
@@ -15,7 +15,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { foldName, playBotGame, REPLAY_FORMAT, type BotKind, type SimDeck } from "../../packages/core/src/index.ts";
+import { deckSupport, foldName, playBotGame, REPLAY_FORMAT, type BotKind, type SimDeck } from "../../packages/core/src/index.ts";
 import { allPreconSpecs, engineVersion, listSpec, loadDecks, newSlot, runGame, type Header } from "./commun.mts";
 import { construireRapport, type Enregistrement } from "./campagne-rapport.mts";
 import { readdirSync } from "node:fs";
@@ -65,12 +65,23 @@ if (exclus.length) specs = specs.filter((p) => !exclus.some((q) => foldName(p.na
 const dossierListes = opt("listes");
 if (dossierListes) for (const f of readdirSync(dossierListes).filter((f) => /\.txt$/i.test(f)).sort()) specs.push(listSpec(join(dossierListes, f)));
 specs.sort((a, b) => a.name.localeCompare(b.name));
+const charges = await loadDecks(specs, true);
+const ignores = charges.ignores;
+// Règle du user : seuls les decks entièrement gérés par le moteur (100 % auto) sont testés.
+const ecartes: { name: string; raison: string }[] = [...ignores];
+const decks = charges.decks.filter((d) => {
+  const s = deckSupport(d.deck);
+  if (s.full === s.total) return true;
+  const noms = [...s.manualNames, ...s.partialNames];
+  ecartes.push({ name: d.name, raison: `${Math.floor((s.full / s.total) * 100)} % auto : ${noms.slice(0, 6).join(", ")}${noms.length > 6 ? `… (+${noms.length - 6})` : ""}` });
+  return false;
+});
+decks.sort((a, b) => a.name.localeCompare(b.name));
 if (args.includes("--lister")) {
-  console.log(`${specs.length} decks retenus :\n${specs.map((p) => `  ${p.name} (${p.commanders.map((c) => c.name).join(" + ")})`).join("\n")}`);
+  console.log(`${decks.length} decks retenus (100 % auto) :\n${decks.map((d) => `  ${d.name} (${d.deck.commanders.map((c) => c.name).join(" + ")})`).join("\n")}`);
+  console.log(`\n${ecartes.length} deck(s) écarté(s) :\n${ecartes.map((e) => `  ${e.name} — ${e.raison}`).join("\n")}`);
   process.exit(0);
 }
-const { decks, ignores } = await loadDecks(specs, true);
-decks.sort((a, b) => a.name.localeCompare(b.name));
 const joueurs = num("joueurs", 4);
 if (joueurs < 2 || joueurs > 5) throw new Error("--joueurs : de 2 à 5.");
 if (decks.length < joueurs) throw new Error(`Il faut au moins ${joueurs} decks (${decks.length} trouvés).`);
@@ -88,7 +99,7 @@ if (existsSync(configFile)) {
   config.moteur = old.moteur;
   config.parties = Math.max(old.parties, parties);
 } else writeFileSync(configFile, JSON.stringify(config, null, 1));
-if (ignores.length) console.warn(`${ignores.length} deck(s) ignoré(s) (carte introuvable) : ${ignores.map((i) => i.name).join(", ")}`);
+if (ecartes.length) console.warn(`${ecartes.length} deck(s) écarté(s) (pas à 100 % auto ou carte introuvable ; détail : --lister) : ${ecartes.map((i) => i.name).join(", ")}`);
 
 // --- Plan des parties (déterministe : la reprise retrouve les mêmes) ------------------------------------
 const mulberry = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
