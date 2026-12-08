@@ -12,6 +12,7 @@ import { canAttack, canBlock as canBlockAttacker, cantAttackPlayer, cantBlock, c
 import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
+import { freezeState } from "./etat-copie.js";
 import { forcedAttackFor, tryAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
@@ -41,6 +42,9 @@ function chooseBotActionIn(g: GameState, botId: PlayerId): GameAction | null {
 
 /** L'action serait-elle acceptée ? Pour un joueur dont un autre contrôle le tour, c'est le contrôleur qui la soumet (722). */
 function accepted(g: GameState, playerId: PlayerId, action: GameAction): boolean {
+  // L'état est gelé (aucune action ne le modifie en place) : un essai refusé se voit alors sans copier la partie
+  // (`refusalWithoutCopy`). Gelé au premier essai seulement : la plupart des choix du bot n'en font aucun.
+  freezeState(g);
   const control = activeTurnControl(g);
   return tryAction(g, { actorId: control?.controlledId === playerId ? control.controllerId : playerId, action }).ok;
 }
