@@ -4,9 +4,10 @@ import type { CentralDevice, CentralGroup, CentralMember, GameHistoryEntry, Game
  * Données du serveur central, en SQLite : celui des Durable Objects de
  * Cloudflare en production, `node:sqlite` pour l'essai local et les tests.
  *
- * Comptes : chaque groupe d'amis a un code secret. Un joueur rejoint le
- * groupe avec ce code et son pseudo, et reçoit un jeton que l'appli garde.
- * Seule l'empreinte des jetons est stockée.
+ * Comptes : Discord seul. Un groupe est un serveur Discord (avec, en option,
+ * un rôle exigé) ; un joueur est un compte Discord dans un groupe ; chaque PC
+ * où il se connecte est un appareil avec son propre jeton. Seule l'empreinte
+ * des jetons est stockée.
  *
  * N'utilise que des API web standard (Web Crypto), communes à Node et aux Workers.
  */
@@ -19,20 +20,29 @@ export interface Sql {
   run(sql: string, ...params: (string | number | null)[]): void;
 }
 
+/** Version du schéma. Une base sans cette version (ancien système : code de groupe + pseudo) doit être réinitialisée. */
+const SCHEMA_VERSION = "3";
+
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS groups (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  code TEXT NOT NULL UNIQUE,
+  discord_guild_id TEXT NOT NULL,
+  discord_role_id TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,
   group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  discord_id TEXT NOT NULL,
   name TEXT NOT NULL,
-  token_hash TEXT NOT NULL UNIQUE,
   created_at INTEGER NOT NULL,
-  UNIQUE (group_id, name)
+  UNIQUE (group_id, name),
+  UNIQUE (group_id, discord_id)
 );
 CREATE TABLE IF NOT EXISTS decks (
   id TEXT NOT NULL,
@@ -84,6 +94,9 @@ CREATE TABLE IF NOT EXISTS game_logs (
 );
 `;
 
+/** Tables à vider, enfants d'abord. */
+const TABLES_TO_DROP = ["game_logs", "games", "decks", "devices", "auth_states", "members", "groups", "meta"];
+
 /** Taille d'un morceau de journal (caractères base64). */
 const LOG_CHUNK = 1_000_000;
 
@@ -101,18 +114,10 @@ export interface DiscordIdentity {
 export type JoinResult =
   | { kind: "ok"; token: string; deviceId: string; member: CentralMember; group: CentralGroup }
   | { kind: "no-group" }
-  /** Ce pseudo est lié à Discord : il faut se connecter avec Discord. */
-  | { kind: "linked" }
-  /** Ce pseudo est lié à un autre compte Discord. */
+  /** Ce nom est déjà pris, dans ce groupe, par un autre compte Discord. */
   | { kind: "taken" }
-  /** Le groupe est réservé aux membres d'un serveur Discord dont ce compte ne fait pas partie. */
+  /** Le compte Discord n'est pas membre du serveur Discord du groupe (ou n'a pas le rôle demandé). */
   | { kind: "not-member" };
-
-interface GroupRow extends CentralGroup {
-  discord_guild_id: string | null;
-}
-
-const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 function randomString(length: number, alphabet: string): string {
   const bytes = crypto.getRandomValues(new Uint8Array(length));
@@ -121,28 +126,15 @@ function randomString(length: number, alphabet: string): string {
   return out;
 }
 
-/** Code de groupe lisible : 10 caractères sans lettres ambiguës, en deux blocs. */
-export function newGroupCode(): string {
-  const code = randomString(10, ALPHABET);
-  return `${code.slice(0, 5)}-${code.slice(5)}`;
-}
-
-/** Les joueurs tapent le code à la main : on ignore casse, espaces et tirets. */
-export function normalizeGroupCode(code: string): string {
-  return code.toUpperCase().replace(/[^0-9A-Z]/g, "");
-}
-
-const formatCode = (code: string) => `${code.slice(0, 5)}-${code.slice(5)}`;
-
 async function hashToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export interface GroupWithCode extends CentralGroup {
-  code: string;
-  /** Serveur Discord dont les membres ont accès au groupe (sans code). */
-  guildId?: string;
+/** Groupe d'amis : un serveur Discord, avec en option un rôle exigé. */
+export interface GroupInfo extends CentralGroup {
+  /** Serveur Discord dont les membres ont accès au groupe. */
+  guildId: string;
   /** Rôle exigé sur ce serveur (tous les membres sinon). */
   roleId?: string;
 }
@@ -155,8 +147,6 @@ export interface DiscordGroupChoice {
   nick: string | null;
   /** Joueur déjà lié à ce compte Discord dans le groupe. */
   existing: string | null;
-  /** Anciens joueurs pas encore liés à Discord, à reprendre. */
-  claimable: string[];
 }
 
 interface DeckRow {
@@ -170,130 +160,106 @@ interface DeckRow {
 }
 
 export class CentralStore {
+  /**
+   * `true` si la base vient de l'ancien système (code de groupe + pseudo) : elle
+   * est inutilisable tant que `reset()` n'a pas été lancé (commande `reinitialiser`).
+   */
+  readonly needsReset: boolean;
+
   constructor(private readonly sql: Sql) {
-    sql.script(SCHEMA);
-    // Colonne ajoutée après coup : les bases déjà déployées la reçoivent ici.
-    if (!sql.all<{ name: string }>("PRAGMA table_info(members)").some((c) => c.name === "discord_id")) {
-      sql.script("ALTER TABLE members ADD COLUMN discord_id TEXT");
-    }
-    const addColumn = (table: string, column: string, type: string) => {
-      if (!sql.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === column)) {
-        sql.script(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-      }
-    };
-    addColumn("groups", "discord_guild_id", "TEXT");
-    addColumn("groups", "discord_role_id", "TEXT");
-    addColumn("auth_states", "groups_json", "TEXT");
-    sql.script("CREATE UNIQUE INDEX IF NOT EXISTS members_by_discord ON members (group_id, discord_id) WHERE discord_id IS NOT NULL");
+    const tables = sql.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
+    const version = tables.includes("meta")
+      ? sql.all<{ value: string }>("SELECT value FROM meta WHERE key = 'schema'")[0]?.value
+      : undefined;
+    this.needsReset = version !== SCHEMA_VERSION && tables.includes("groups");
+    if (!this.needsReset) this.create();
   }
 
-  createGroup(name: string, discord?: { guildId?: string; roleId?: string }): GroupWithCode {
-    const group = { id: crypto.randomUUID(), name: name.trim() || "Mes amis", code: newGroupCode() };
+  private create(): void {
+    this.sql.script(SCHEMA);
+    this.sql.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)", SCHEMA_VERSION);
+  }
+
+  /** Efface toutes les données (groupes, joueurs, decks, parties) et repart d'un schéma neuf. */
+  reset(): void {
+    for (const table of TABLES_TO_DROP) this.sql.script(`DROP TABLE IF EXISTS ${table}`);
+    this.create();
+    (this as { needsReset: boolean }).needsReset = false;
+  }
+
+  createGroup(name: string, discord: { guildId: string; roleId?: string }): GroupInfo {
+    const group = { id: crypto.randomUUID(), name: name.trim() || "Mes amis" };
     this.sql.run(
-      "INSERT INTO groups (id, name, code, created_at, discord_guild_id, discord_role_id) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO groups (id, name, discord_guild_id, discord_role_id, created_at) VALUES (?, ?, ?, ?, ?)",
       group.id,
       group.name,
-      normalizeGroupCode(group.code),
+      discord.guildId,
+      discord.roleId ?? null,
       Date.now(),
-      discord?.guildId ?? null,
-      discord?.roleId ?? null,
     );
-    return { ...group, ...(discord?.guildId ? { guildId: discord.guildId } : {}), ...(discord?.roleId ? { roleId: discord.roleId } : {}) };
+    return { ...group, guildId: discord.guildId, ...(discord.roleId ? { roleId: discord.roleId } : {}) };
   }
 
-  listGroups(): GroupWithCode[] {
+  listGroups(): GroupInfo[] {
     return this.sql
-      .all<{ id: string; name: string; code: string; discord_guild_id: string | null; discord_role_id: string | null }>(
-        "SELECT id, name, code, discord_guild_id, discord_role_id FROM groups ORDER BY created_at",
+      .all<{ id: string; name: string; discord_guild_id: string; discord_role_id: string | null }>(
+        "SELECT id, name, discord_guild_id, discord_role_id FROM groups ORDER BY created_at",
       )
       .map((r) => ({
         id: r.id,
         name: r.name,
-        code: formatCode(r.code),
-        ...(r.discord_guild_id ? { guildId: r.discord_guild_id } : {}),
+        guildId: r.discord_guild_id,
         ...(r.discord_role_id ? { roleId: r.discord_role_id } : {}),
       }));
   }
 
-  /** Relie un groupe (retrouvé par son nom, son identifiant ou son code) à un serveur Discord ; `null` : le délie. */
-  setGroupDiscord(ref: string, guildId: string | null, roleId: string | null): GroupWithCode | null {
-    const group = this.listGroups().find(
-      (g) => g.id === ref || g.name === ref || normalizeGroupCode(g.code) === normalizeGroupCode(ref),
-    );
+  /** Change le serveur Discord (et le rôle) d'un groupe retrouvé par son nom ou son identifiant. */
+  setGroupDiscord(ref: string, guildId: string, roleId: string | null): GroupInfo | null {
+    const group = this.listGroups().find((g) => g.id === ref || g.name === ref);
     if (!group) return null;
-    this.sql.run("UPDATE groups SET discord_guild_id = ?, discord_role_id = ? WHERE id = ?", guildId, guildId ? roleId : null, group.id);
+    this.sql.run("UPDATE groups SET discord_guild_id = ?, discord_role_id = ? WHERE id = ?", guildId, roleId, group.id);
     return this.listGroups().find((g) => g.id === group.id) ?? null;
   }
 
   /**
-   * Rejoint un groupe : chaque connexion crée un **appareil** avec son propre
-   * jeton, donc se connecter depuis un autre PC ne déconnecte pas le premier.
-   *
-   * - Avec une identité Discord : le compte Discord retrouve son joueur dans le
-   *   groupe ; sinon il reprend le pseudo donné s'il existe et n'est lié à
-   *   personne (migration d'un ancien compte), ou crée un nouveau joueur.
-   * - Sans Discord : on retrouve le joueur par son pseudo, sauf s'il est déjà
-   *   lié à Discord (alors `"linked"`).
+   * Rejoint un groupe avec un compte Discord (déjà vérifié comme membre du
+   * serveur Discord du groupe : `memberOf`). Le compte retrouve son joueur ;
+   * sinon un joueur est créé sous `name`. Chaque connexion crée un **appareil**
+   * avec son propre jeton : se connecter depuis un autre PC ne déconnecte pas
+   * le premier.
    */
   async join(
-    target: { code: string } | { groupId: string },
+    groupId: string,
     name: string,
     device: string,
-    discord?: DiscordIdentity,
+    discord: DiscordIdentity,
     /** Groupes dont l'identité Discord est membre (vérifié à la connexion). */
-    memberOf: string[] = [],
+    memberOf: string[],
   ): Promise<JoinResult> {
-    const group =
-      "code" in target
-        ? this.sql.all<GroupRow>("SELECT id, name, discord_guild_id FROM groups WHERE code = ?", normalizeGroupCode(target.code))[0]
-        : this.sql.all<GroupRow>("SELECT id, name, discord_guild_id FROM groups WHERE id = ?", target.groupId)[0];
+    const group = this.sql.all<CentralGroup>("SELECT id, name FROM groups WHERE id = ?", groupId)[0];
     if (!group) return { kind: "no-group" };
-    // Un groupe relié à un serveur Discord n'est ouvert qu'à ses membres, code ou pas.
-    if (group.discord_guild_id && !(discord && memberOf.includes(group.id))) return { kind: "not-member" };
-    type Row = CentralMember & { discord_id: string | null };
-    const byName = this.sql.all<Row>(
-      "SELECT id, name, discord_id FROM members WHERE group_id = ? AND name = ?",
+    if (!memberOf.includes(group.id)) return { kind: "not-member" };
+    let member = this.sql.all<CentralMember>(
+      "SELECT id, name FROM members WHERE group_id = ? AND discord_id = ?",
       group.id,
-      name,
+      discord.id,
     )[0];
-    let member: CentralMember | undefined;
-    if (discord) {
-      const byDiscord = this.sql.all<Row>(
-        "SELECT id, name, discord_id FROM members WHERE group_id = ? AND discord_id = ?",
-        group.id,
-        discord.id,
-      )[0];
-      if (byDiscord) member = { id: byDiscord.id, name: byDiscord.name };
-      else if (byName) {
-        if (byName.discord_id) return { kind: "taken" };
-        // Migration : l'ancien compte est lié à Discord, son ancien jeton ne marche plus.
-        this.sql.run(
-          "UPDATE members SET discord_id = ?, token_hash = ? WHERE id = ?",
-          discord.id,
-          await hashToken(randomString(32, TOKEN_ALPHABET)),
-          byName.id,
-        );
-        member = { id: byName.id, name: byName.name };
-      }
-    } else if (byName) {
-      if (byName.discord_id) return { kind: "linked" };
-      member = { id: byName.id, name: byName.name };
-    }
     if (!member) {
+      if (this.sql.all<{ id: string }>("SELECT id FROM members WHERE group_id = ? AND name = ?", group.id, name).length > 0) {
+        return { kind: "taken" };
+      }
       member = { id: crypto.randomUUID(), name };
       this.sql.run(
-        "INSERT INTO members (id, group_id, name, token_hash, created_at, discord_id) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO members (id, group_id, discord_id, name, created_at) VALUES (?, ?, ?, ?, ?)",
         member.id,
         group.id,
+        discord.id,
         name,
-        // Les jetons vivent dans `devices` ; celui-ci ne sert plus qu'aux anciens comptes.
-        await hashToken(randomString(32, TOKEN_ALPHABET)),
         Date.now(),
-        discord?.id ?? null,
       );
     }
     const created = await this.createDevice(member.id, device);
-    return { kind: "ok", token: created.token, deviceId: created.id, member, group: { id: group.id, name: group.name } };
+    return { kind: "ok", token: created.token, deviceId: created.id, member, group };
   }
 
   private async createDevice(memberId: string, label: string): Promise<{ id: string; token: string }> {
@@ -312,39 +278,26 @@ export class CentralStore {
     return { id, token };
   }
 
-  /** `deviceId` est `null` pour un ancien jeton (compte créé avant les appareils). */
-  async authenticate(
-    token: string,
-  ): Promise<{ member: CentralMember; group: CentralGroup; deviceId: string | null; discord: boolean } | null> {
-    const hash = await hashToken(token);
-    type Row = {
+  async authenticate(token: string): Promise<{ member: CentralMember; group: CentralGroup; deviceId: string } | null> {
+    const row = this.sql.all<{
       member_id: string;
       member_name: string;
       group_id: string;
       group_name: string;
-      discord_id: string | null;
-      device_id?: string;
-      last_seen?: number;
-    };
-    const select = `SELECT m.id AS member_id, m.name AS member_name, m.discord_id, g.id AS group_id, g.name AS group_name`;
-    const device = this.sql.all<Row>(
-      `${select}, d.id AS device_id, d.last_seen
+      device_id: string;
+      last_seen: number;
+    }>(
+      `SELECT m.id AS member_id, m.name AS member_name, g.id AS group_id, g.name AS group_name, d.id AS device_id, d.last_seen
        FROM devices d JOIN members m ON m.id = d.member_id JOIN groups g ON g.id = m.group_id WHERE d.token_hash = ?`,
-      hash,
+      await hashToken(token),
     )[0];
-    const row =
-      device ??
-      this.sql.all<Row>(`${select} FROM members m JOIN groups g ON g.id = m.group_id WHERE m.token_hash = ?`, hash)[0];
     if (!row) return null;
     const now = Date.now();
-    if (device?.device_id && now - (device.last_seen ?? 0) > 5 * 60_000) {
-      this.sql.run("UPDATE devices SET last_seen = ? WHERE id = ?", now, device.device_id);
-    }
+    if (now - row.last_seen > 5 * 60_000) this.sql.run("UPDATE devices SET last_seen = ? WHERE id = ?", now, row.device_id);
     return {
       member: { id: row.member_id, name: row.member_name },
       group: { id: row.group_id, name: row.group_name },
-      deviceId: device?.device_id ?? null,
-      discord: row.discord_id !== null,
+      deviceId: row.device_id,
     };
   }
 
@@ -419,32 +372,25 @@ export class CentralStore {
     };
   }
 
-  /** Ce que la connexion Discord ouvre : groupes du serveur Discord, joueur déjà lié, anciens joueurs à reprendre. */
+  /** Ce que la connexion Discord ouvre : groupes du serveur Discord et joueur déjà lié. */
   discordChoices(discordId: string, memberships: { id: string; nick: string | null }[]): DiscordGroupChoice[] {
     return memberships.flatMap(({ id, nick }) => {
       const group = this.sql.all<CentralGroup>("SELECT id, name FROM groups WHERE id = ?", id)[0];
       if (!group) return [];
-      const members = this.sql.all<{ name: string; discord_id: string | null }>(
-        "SELECT name, discord_id FROM members WHERE group_id = ? ORDER BY name",
+      const existing = this.sql.all<{ name: string }>(
+        "SELECT name FROM members WHERE group_id = ? AND discord_id = ?",
         id,
-      );
-      return [
-        {
-          id,
-          name: group.name,
-          nick,
-          existing: members.find((m) => m.discord_id === discordId)?.name ?? null,
-          claimable: members.filter((m) => !m.discord_id).map((m) => m.name),
-        },
-      ];
+        discordId,
+      )[0];
+      return [{ id, name: group.name, nick, existing: existing?.name ?? null }];
     });
   }
 
-  /** Groupes reliés à un serveur Discord (pour vérifier l'appartenance à la connexion). */
+  /** Groupes et leur serveur Discord (pour vérifier l'appartenance à la connexion). */
   discordGroups(): { id: string; guildId: string; roleId: string | null }[] {
     return this.sql
       .all<{ id: string; discord_guild_id: string; discord_role_id: string | null }>(
-        "SELECT id, discord_guild_id, discord_role_id FROM groups WHERE discord_guild_id IS NOT NULL",
+        "SELECT id, discord_guild_id, discord_role_id FROM groups",
       )
       .map((r) => ({ id: r.id, guildId: r.discord_guild_id, roleId: r.discord_role_id }));
   }
