@@ -44,6 +44,7 @@ Les procédures détaillées ne sont plus ici (économie de tokens) : invoquer l
 | `relire-pr` | Relire / valider / fusionner la PR du second Claude ou d'un contributeur externe |
 | `copie-capacite-retardee` | Copie retardée « la prochaine fois que tu lances / actives …, copie-le » (`delayedCopyTriggers`, déclencheurs retardés liés) |
 | `choix-resolution` | Faire choisir le joueur pendant la résolution (`askReplacementChoice`, rejeu de l'action, option `secret`) au lieu d'un choix automatique ou anticipé |
+| `analyser-campagne` | Un dossier de campagne de bugs bots (`campagne*.zip`) : comparer, écarter les fausses alertes, une issue par famille, modèle conseillé (sans rien corriger) |
 
 **Proposer une compétence** : en fin de fil, si une procédure de plusieurs étapes a été refaite à la main (déjà vue dans un fil précédent, ou appelée à revenir), ou si une compétence existante a égaré le fil (étape fausse, chemin absent, oubli), le dire au user **en une ligne** : nom proposé et ce qu'elle couvrirait, ou correction proposée. Ne la créer ou la modifier qu'avec son accord (comme une `proposal`), sauf correction d'une erreur factuelle évidente (chemin, nom de commande) faite dans la PR du lot. Une procédure répétée va dans une compétence, jamais dans un paragraphe de plus de `CLAUDE.md`.
 
