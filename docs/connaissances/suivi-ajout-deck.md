@@ -16,4 +16,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-06 | Quandrix Unlimited / Zimone (PR 377) | Opus | 1 | 9 h | 40 / 40 du deck (+172 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-07 | From Cute to Brute / Esika (PR 400) | Opus | 1 | 10 h | 37 / 37 du deck (+83 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-07 | Delina, Wild Mage (PR 407 cartes délicates en Opus, PR 409 cartes simples en Sonnet) | Opus + Sonnet | 2 fils | ≈ 3 h chacun | 31 / 31 du deck (+107 Commander full pour la PR 409) | oui (avec `prompt-moteur`) |
-| 2026-12-08 | Zimone, Mystery Unraveler (PR 422) | Opus | 1 | ≈ 8 h | 31 / 31 du deck (gain Commander full : voir la mesure de la CI dans la PR) | oui (avec `prompt-moteur`) |
+| 2026-12-08 | Zimone, Mystery Unraveler (PR 423) | Opus | 1 | ≈ 8 h | 31 / 31 du deck (gain Commander full : voir la mesure de la CI dans la PR) | oui (avec `prompt-moteur`) |
