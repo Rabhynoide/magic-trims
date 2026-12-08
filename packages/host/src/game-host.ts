@@ -3,7 +3,7 @@ import {
   allDecksFullySupported,
   cardSupport,
   applyAction,
-  chooseBotAction,
+  chooseEvaluatedAction,
   isValidTurnTimer,
   playersOnClock,
   timeoutAction,
@@ -408,7 +408,9 @@ export class GameHost {
     const game = this.game;
     if (!game || evaluateOutcome(game).winners) return false;
     for (const bot of this.players.filter((p) => p.isBot)) {
-      const action = chooseBotAction(game, bot.id);
+      // Bot « évalué » (packages/core/src/ia/) : il essaie ses coups sur une copie où les cartes cachées sont tirées au hasard
+      // et garde le meilleur ; une seconde au plus par décision pour ne pas faire attendre la table.
+      const action = chooseEvaluatedAction(game, bot.id, { timeMs: 1000 });
       if (!action) continue;
       const result = applyAction(game, { actorId: bot.id, action });
       // Un coup refusé ne doit pas arriver ; on n'insiste pas pour ne pas boucler.
