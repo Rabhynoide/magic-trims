@@ -74,6 +74,11 @@ export function allDecksFullySupported(decks: ResolvedDeck[]): boolean {
   );
 }
 
+/** Vrai quand chaque carte du deck est entièrement gérée (seuls ces decks peuvent être joués). */
+export function deckFullySupported(deck: ResolvedDeck): boolean {
+  return allDecksFullySupported([deck]);
+}
+
 /** Catégories d'affichage d'une liste de deck, dans l'ordre d'affichage. */
 export const CARD_TYPE_GROUPS = [
   { id: "creature", label: "Créatures" },
