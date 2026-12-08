@@ -13,17 +13,17 @@ import { applyDamageOp, damageOpLabel, parseDamageModify, type DamageModify } fr
 import { parseDamageRedirect, type DamageRedirectSpec } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace, type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, keywordReminderLines, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, GOADED_BY, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, expandKeywordReminders, keywordList, keywordReminderLines, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 export { CANT_BE_BLOCKED } from "./text.js";
 import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
-import type { CardData, CardInstance, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
+import type { CardData, CardInstance, CardInstanceId, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
 
 /**
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
  * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
  */
-const filterHooks: { parseExcept?: (text: string) => CopyExcept | null; parse?: (text: string) => PermanentFilter | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean } = {};
+const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parse?: (text: string) => PermanentFilter | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean } = {};
 export function installFilterHooks(hooks: typeof filterHooks): void {
   Object.assign(filterHooks, hooks);
 }
@@ -173,6 +173,10 @@ export type StaticAbility =
   | { kind: "othersEnterTapped"; filters: PermFilter[] }
   /** Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it » (614.1c, `others` : « Each other … »). */
   | { kind: "othersEnterWithCounters"; filter: PermFilter; counter: string; count: number }
+  /** Susan Foreman : « If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk. » (901.8 / 614). */
+  | { kind: "planeswalkLook"; count: number }
+  /** Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. » (614.12, effet sans fin). */
+  | { kind: "othersEnterAs"; filter: PermFilter; power: number; toughness: number; subtypes: string[] }
   | {
       kind: "cantBeBlocked";
       by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } | { stat: "power"; cmp: "gtSelf" | "ltSelf" } | { match: BlockerMatch; except?: boolean };
@@ -272,7 +276,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string }; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
+  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string; /** Ace's Baseball Bat : « As long as equipped creature is attacking, … ». */ attacking?: boolean }; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -314,10 +318,14 @@ export type StaticAbility =
    * Demon of Fate's Design (« Once during each of your turns, … an enchantment spell by paying life equal to its mana value »).
    */
   | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string }
+  /** Barbara Wright : « Sagas you control have read ahead. » (702.155 : le chapitre de départ est choisi en lançant la Saga). */
+  | { kind: "sagasReadAhead" }
+  /** Jo Grant : « Each historic card in your hand has cycling {2}{W}. » : capacité donnée aux cartes de la main du contrôleur (`handGrantedAbilities`). */
+  | { kind: "handGrant"; text: string; historic?: boolean; types?: string[] }
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */
-  | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean }
+  | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean; /** Peri Brown : « The first historic spell you cast each turn has convoke » (artefact, légendaire ou Saga, 700.6). */ historic?: boolean; /** Ian Chesterton : « Each Saga spell you cast has replicate » (sous-type du sort). */ subtype?: string }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";
@@ -488,7 +496,7 @@ export type StaticAbility =
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
   /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
   | { kind: "uncounterable"; noncreature: boolean; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string }
-  /** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
+/** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
   | { kind: "abilitiesAsHaste" }
   /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */
   | { kind: "lookTop" }
@@ -502,7 +510,9 @@ export type StaticAbility =
    * from the top of your library. » (`chosenType`, sans terrains).
    */
   /** One with the Multiverse : « You may play lands and cast spells … » ; Verge Rangers : terrains seulement (`noSpells`), sous condition (`when`) ; « cast creature spells » : `spellTypes`. */
-  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition }
+  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition; /** The Fourth Doctor : « a historic land or … a historic spell » (700.6). */ historic?: boolean; /** « Once each turn » (`turn`) / « Once during each of your turns » (`yourTurn`) : une fois par tour et par permanent (`altGrantTurn`). */ once?: "turn" | "yourTurn"; /** « When you do, create a Food token. » : capacité réflexe (603.12) mise sur la pile après le jeu. */ whenYouDo?: string }
+  /** The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead…" » */
+  | { kind: "playFromGraveyard"; historic: boolean; permanentOnly: boolean; once: "turn" | "yourTurn"; exileIfLeaves: boolean }
   /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
   | { kind: "exileInsteadOfGraveyard" }
   /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
@@ -597,6 +607,8 @@ export interface PermFilter {
   modified?: boolean;
   /** Folk Hero : « Commander creatures you own » : appartient au contrôleur de la source (propriétaire, pas contrôleur). */
   owned?: boolean;
+  /** Banish to Another Universe : « historic permanents » (700.6 : artefact, légendaire ou Saga). */
+  historic?: boolean;
   /** À qui sont les permanents (par rapport au contrôleur de la source). */
   whose: "you" | "opponents" | "all";
 }
@@ -751,6 +763,7 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
     else if (lw === "modified") filter.modified = true;
     else if (lw === "multicolored") filter.multicolored = true;
     else if (lw === "colorless") filter.colorless = true;
+    else if (lw === "historic") filter.historic = true;
     else if (lw === "face-down") filter.faceDown = true;
     else if (lw === "face-up") filter.faceDown = false;
     else if (lw === "attacking") filter.attacking = true;
@@ -976,6 +989,12 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     keywords.push(CANT_ATTACK_SOURCE_CONTROLLER);
     rest = rest.slice(0, cantYou.index).trim().replace(/^(gets? [+-][^,]*), (ha(?:s|ve) [^,]+)$/i, "$1 and $2");
   }
+  // Ace's Baseball Bat : « it has first strike and must be blocked by a Dalek if able ».
+  const mustBlockedBy = /,?(?: and)? must be blocked by an? ([A-Z][\w-]*) if able$/.exec(rest);
+  if (mustBlockedBy) {
+    keywords.push(mustBeBlockedBy(mustBlockedBy[1]!));
+    rest = rest.slice(0, mustBlockedBy.index).trim();
+  }
   // Predatory Impetus : « gets +3/+3, must be blocked if able, and is goaded ».
   const mustBlocked = /,?(?: and)? must be blocked if able$/i.exec(rest);
   if (mustBlocked) {
@@ -1035,7 +1054,7 @@ function grant(text: string): { keywords: string[]; power: number; toughness: nu
     const has = /^(?:has|have) (.+)$/i.exec(rest);
     if (!has) return null;
     keywords = [...keywords, ...keywordList(has[1]!)];
-    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
+    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}) };
 }
@@ -1305,6 +1324,14 @@ function colorsOtherThan(word: string): string[] {
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
 /** `noQuoted` : sans la lecture des capacités données entre guillemets (quand l'une d'elles n'est pas lue). */
 export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
+  const read = parseStaticLineRaw(line, opts);
+  if (read) return read;
+  // Barbara Wright : « History Teacher — Sagas you control have read ahead. » : un mot de capacité (207.2c) sans effet de jeu, quel que soit le texte qui suit.
+  const word = /^(?!Revolt\b|Metalcraft\b|Max speed\b)[A-Z][A-Za-z'!?,.]*(?: [A-Za-z'!?,.]+)* — (.+)$/.exec(line);
+  return word ? parseStaticLineRaw(word[1]!, opts) : null;
+}
+
+function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
   const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
@@ -1353,10 +1380,22 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       ...(m[5] ? { firstEachTurn: true } : {}),
     };
   }
+  // Peri Brown : « The first historic spell you cast each turn has convoke » ; Ian Chesterton : « Each Saga spell you cast has replicate. The replicate cost is equal to its mana cost. »
+  if ((m = /^(the first|each) (historic|[A-Z][a-z]+) spell you cast (each turn )?has (convoke|replicate)(\. the replicate cost is equal to its mana cost)?$/i.exec(l)) && (m[1]!.toLowerCase() === "each") === !m[3] && (m[4]!.toLowerCase() === "replicate") === !!m[5]) {
+    const historic = m[2]!.toLowerCase() === "historic";
+    if (!historic && !/^[A-Z]/.test(m[2]!)) return null;
+    return { kind: "grantSpellKeyword", keyword: m[4]!.charAt(0).toUpperCase() + m[4]!.slice(1).toLowerCase(), types: [], notTypes: [], ...(historic ? { historic: true } : { subtype: m[2]! }), ...(m[3] ? { firstEachTurn: true } : {}) };
+  }
   // Silverquill Lecturer : « Creature spells you cast have demonstrate » (702.144a, capacité déclenchée du sort).
   if ((m = /^((?:non)?(?:artifact|creature|enchantment|instant|sorcery|planeswalker) )?spells you cast have (demonstrate)$/i.exec(l))) {
     const type = m[1]?.trim().toLowerCase();
     return { kind: "grantSpellKeyword", keyword: "Demonstrate", types: type && !type.startsWith("non") ? [type] : [], notTypes: type?.startsWith("non") ? [type.slice(3)] : [] };
+  }
+  if (/^sagas you control have read ahead$/i.test(l)) return { kind: "sagasReadAhead" };
+  // Jo Grant : « Each historic card in your hand has cycling {2}{W}. »
+  if ((m = /^each (historic|artifact|creature|enchantment|instant|sorcery|planeswalker|land) card in your hand has ((?:[a-z]+)?cycling (?:\{[^}]+\})+)$/i.exec(l))) {
+    const w = m[1]!.toLowerCase();
+    return { kind: "handGrant", text: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), ...(w === "historic" ? { historic: true } : { types: [w] }) };
   }
   // Aminatou, Veil Piercer : le coût de miracle est lu par `miracleCostFor` à la pioche.
   if ((m = /^each (artifact|creature|enchantment|instant|sorcery|planeswalker|nonland) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) {
@@ -1390,6 +1429,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     const filter = parsePermanentGroup(m[1]!, "you");
     const n = { an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
     if (filter) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[3]!), count: n };
+  }
+  // Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. »
+  if ((m = /^as an? (.+?) you control enters, it becomes an? (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)creature in addition to its other types$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {
+    const filter = parsePermanentGroup(m[1]!, "you");
+    if (filter) return { kind: "othersEnterAs", filter, power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), subtypes: m[4]!.trim().split(" ").filter(Boolean) };
   }
   // Primo, the Unbounded : « ~ enters with twice X +1/+1 counters on it. »
   if ((m = /^~ enters with twice x (\+1\/\+1) counters on it$/i.exec(l))) return { kind: "entersWithCounters", counter: counterKey(m[1]!), count: "X", each: 2 };
@@ -1716,6 +1760,26 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
       if (sub && isCreatureSubtype(sub[2]!)) return { kind: "playFromTop", lands: !!sub[1], spellSubtype: sub[2]!, ...w };
     }
   }
+  // The Fourth Doctor : « Once each turn, you may play a historic land or cast a historic spell from the top of your library. When you do, create a Food token. »
+  // The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead of putting it anywhere else." »
+  if ((m = /^once (each turn|during each of your turns), you may play an? historic land or cast an? historic (permanent )?spell from (the top of your library|your graveyard)(?:\. (when you do, .+?|if you do, it gains "if (?:this permanent|~) would leave the battlefield, exile it instead of putting it anywhere else\.?"))?$/i.exec(l))) {
+    const once = /your turns/i.test(m[1]!) ? ("yourTurn" as const) : ("turn" as const);
+    const rider = m[4];
+    if (/top/i.test(m[3]!)) {
+      if (m[2] || (rider && !/^when you do, /i.test(rider))) return null;
+      const body = rider ? rider.replace(/^when you do, /i, "") : undefined;
+      const text = body ? `${body.charAt(0).toUpperCase()}${body.slice(1)}.` : undefined;
+      if (text) {
+        const parsed = filterHooks.parseSpell?.(text);
+        if (!parsed || parsed.unknown.length > 0 || parsed.effects.length === 0 || parsed.targets.length > 0) return null;
+      }
+      return { kind: "playFromTop", lands: true, historic: true, once, ...(text ? { whenYouDo: text } : {}) };
+    }
+    if (rider && /^when you do/i.test(rider)) return null;
+    return { kind: "playFromGraveyard", historic: true, permanentOnly: !!m[2], once, exileIfLeaves: !!rider };
+  }
+  // Susan Foreman : « If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk. »
+  if ((m = /^if you would planeswalk, instead look at the top (two|three) cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk$/i.exec(l)) && m[1]!.toLowerCase() === "two") return { kind: "planeswalkLook", count: 2 };
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
   if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures|creature tokens) you control$/i.exec(l))) {
     const what = m[1]!.toLowerCase();
@@ -2003,7 +2067,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
     return { kind: "heraldsHorn" };
   }
   // « Affinity for artifacts » : {1} de moins par artefact que l'on contrôle.
-  if ((m = /^affinity for (\w+)$/i.exec(l))) {
+  // Banish to Another Universe : « Affinity for historic permanents » (702.41a).
+  if ((m = /^affinity for ((?:historic )?\w+)$/i.exec(l))) {
     const filter = parsePermanentSubject(`${m[1]!} you control`);
     return filter ? { kind: "selfCost", amount: 1, per: { kind: "permanents", filter } } : null;
   }
@@ -2106,6 +2171,11 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
         return { kind: "attached", keywords: g.keywords, power: g.power, toughness: g.toughness, grantText: q.quotes };
       }
     }
+  }
+  // Ace's Baseball Bat : « As long as equipped creature is attacking, it has first strike and must be blocked by a Dalek if able. »
+  if ((m = /^as long as (?:equipped|enchanted) creature is attacking, it (.+)$/i.exec(l))) {
+    const g = grant(m[1]!);
+    if (g) return { kind: "attached", ...g, ifHost: { attacking: true } };
   }
   // Combat Research : « As long as enchanted creature is legendary, it gets +1/+1 and has ward {1}. »
   if ((m = /^as long as (?:equipped|enchanted) creature is (legendary|an? ([A-Z][a-z]+)), it (.+)$/.exec(l.replace(/^As long/, "as long")))) {
@@ -2403,6 +2473,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.notSubtype && stateHasCreatureType(st, filter.notSubtype)) return false;
   if (filter.legendary && !has("legendary")) return false;
   if (filter.nonlegendary && has("legendary")) return false;
+  if (filter.historic && !has("artifact") && !has("legendary") && !stateHasCreatureType(st, "Saga") && !st.subtypes.includes("Saga")) return false;
   if (filter.token && !card.isToken) return false;
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;
@@ -2644,7 +2715,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^your speed is 4$/i.test(t)) return { kind: "player", whose: "you", stat: "speed", min: 4 };
   if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
   if (/^it(?:'s| is) attacking alone$/i.test(t)) return { kind: "self", state: "attackingAlone" };
-  if ((m = /^it(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
+  if ((m = /^(?:it|~)(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
@@ -2875,7 +2946,7 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
     out.add(ATTACKS_EACH_COMBAT);
     out.add(BLOCKS_EACH_COMBAT);
   }
-  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === ATTACKS_EACH_COMBAT) out.add(k);
+  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === ATTACKS_EACH_COMBAT || mustBeBlockedBySubtype(k)) out.add(k);
   return out;
 }
 
@@ -3108,7 +3179,7 @@ export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine:
   const out: string[] = [];
   const fits = (st: Extract<StaticAbility, { kind: "grantSpellKeyword" }>, t: string) => {
     const has = (type: string) => new RegExp(`\\b${type}\\b`, "i").test(t);
-    return (st.types.length === 0 || st.types.some(has)) && !st.notTypes.some(has) && !(st.nonlegendary && /\bLegendary\b/.test(t));
+    return (st.types.length === 0 || st.types.some(has)) && !st.notTypes.some(has) && !(st.nonlegendary && /\bLegendary\b/.test(t)) && (!st.historic || /\b(?:Artifact|Legendary|Saga)\b/.test(t)) && (!st.subtype || new RegExp(`—.*\\b${st.subtype}\\b`).test(t));
   };
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     for (const st of staticsOf(g, g.cards[id]!)) {
@@ -3116,6 +3187,29 @@ export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine:
       if (st.fromExile && fromZone !== "exile") continue;
       if (st.firstEachTurn && earlier.some((e) => fits(st, e.typeLine))) continue;
       if (!out.includes(st.keyword)) out.push(st.keyword);
+    }
+  }
+  return out;
+}
+
+/** Lecture anticipée (702.155) : imprimée sur la Saga, ou donnée par Barbara Wright (« Sagas you control have read ahead »). */
+export function hasReadAhead(g: GameState, playerId: PlayerId, oracleText: string): boolean {
+  if (/\bRead ahead\b/i.test(oracleText)) return true;
+  return (g.players[playerId]?.zones.battlefield ?? []).some((id) => staticsOf(g, g.cards[id]!).some((st) => st.kind === "sagasReadAhead"));
+}
+
+/** Jo Grant : capacités données à une carte de la main de son propriétaire par ses permanents (« Each historic card in your hand has cycling {2}{W} »). */
+export function handGrantedAbilities(g: GameState, card: CardInstance): string[] {
+  if (card.zone !== "hand") return [];
+  const data = g.cardData[card.cardId];
+  const typeLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  const out: string[] = [];
+  for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "handGrant") continue;
+      if (st.historic && !/\b(?:Artifact|Legendary|Saga)\b/.test(typeLine)) continue;
+      if (st.types && !st.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
+      if (!out.includes(st.text)) out.push(st.text);
     }
   }
   return out;
@@ -3247,6 +3341,16 @@ export function extraEnterCounters(g: GameState, card: CardInstance): { counter:
   for (const other of [...battlefield(g), ...emblems(g)]) {
     if (other.instanceId === card.instanceId) continue;
     for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.count });
+  }
+  return out;
+}
+
+/** Displaced Dinosaurs : ce que devient un permanent qui arrive (« As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature »). */
+export function enterAsByOthers(g: GameState, card: CardInstance): { power: number; toughness: number; subtypes: string[] }[] {
+  const out: { power: number; toughness: number; subtypes: string[] }[] = [];
+  for (const other of battlefield(g)) {
+    if (other.instanceId === card.instanceId) continue;
+    for (const s of staticsOf(g, other)) if (s.kind === "othersEnterAs" && matchesFilter(g, card, s.filter, other)) out.push({ power: s.power, toughness: s.toughness, subtypes: s.subtypes });
   }
   return out;
 }
@@ -3649,7 +3753,7 @@ export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
  * se paie en PV égaux à sa valeur de mana. Quand deux effets conviennent, celui qui se paie en mana est préféré (approximation : le
  * joueur ne peut pas choisir de payer en PV avec Realmwalker en jeu).
  */
-export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean } | null {
+export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean; /** The Fourth Doctor : seule une permission « une fois par tour » s'applique : ce permanent la consomme. */ onceSource?: CardInstanceId; whenYouDo?: string } | null {
   // `lifeForMv` : un effet permet de la lancer en payant des PV (Bolas's Citadel) ; `mana` : un effet permet de la lancer
   // en payant son coût (Realmwalker). Quand les deux s'appliquent, le joueur choisit lequel suivre (601.3).
   if (card.zone !== "library" || card.ownerId !== playerId || g.players[playerId]?.zones.library[0] !== card.instanceId) return null;
@@ -3659,6 +3763,8 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
   const land = /\bLand\b/.test(typeLine);
   let lifeForMv = false;
   let mana = false;
+  let unlimited = false;
+  let once: { id: CardInstanceId; text?: string } | undefined;
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;
     for (const s of staticsOf(g, source)) {
@@ -3669,12 +3775,45 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
       if (s.when && !staticConditionHolds(g, s.when, source)) continue;
       if (s.spellSubtype && !land && !typeLineHasCreatureType(typeLine, oracle, s.spellSubtype)) continue;
       if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
+      if (s.historic && !HISTORIC.test(typeLine)) continue;
+      if (s.once) {
+        if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
+        if (!once) once = { id: source.instanceId, ...(s.whenYouDo ? { text: s.whenYouDo } : {}) };
+        continue;
+      }
+      unlimited = true;
       // Un terrain se joue sans coût : seul compte le fait qu'un effet le permette.
       if (s.lifeForMv && !land) lifeForMv = true;
       else mana = true;
     }
   }
+  // Une permission « une fois par tour » ne sert que si aucune autre ne s'applique (le joueur garde ainsi son usage du tour).
+  if (!unlimited && once) return { lifeForMv: false, mana: true, onceSource: once.id, ...(once.text ? { whenYouDo: once.text } : {}) };
   return lifeForMv || mana ? { lifeForMv, mana } : null;
+}
+
+const HISTORIC = /\b(Artifact|Legendary|Saga)\b/;
+
+/**
+ * The Eighth Doctor : la carte du cimetière peut-elle être jouée (terrain historique) ou lancée (sort de permanent historique) grâce à un
+ * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
+ * « exile it instead » en arrivant.
+ */
+export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean } | null {
+  if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
+  const data = g.cardData[card.cardId];
+  const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    const source = g.cards[id]!;
+    for (const s of staticsOf(g, source)) {
+      if (s.kind !== "playFromGraveyard") continue;
+      if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
+      if (s.historic && !HISTORIC.test(typeLine)) continue;
+      if (s.permanentOnly && /\b(Instant|Sorcery)\b/.test(typeLine)) continue;
+      return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves };
+    }
+  }
+  return null;
 }
 
 /** Thousand-Year Elixir, Tyvar : les capacités activées de ses créatures ignorent le mal d'invocation (pas pour attaquer). */

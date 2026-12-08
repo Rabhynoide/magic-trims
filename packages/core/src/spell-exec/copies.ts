@@ -81,7 +81,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         instance.isToken = true;
         instance.summoningSick = true;
         if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
-        if (effect.attacking) instance.tapped = true;
+        if (effect.attacking || effect.tapped) instance.tapped = true;
         caster.zones.battlefield.push(instance.instanceId);
         // 508.4 : « tapped and attacking » : il attaque le joueur ou planeswalker de la source (sans déclencheur « attacks »).
         const defender = effect.attacking ? attackDefender(g, ability?.sourceId ?? self?.instanceId, caster.id, cardName(g, instance)) : undefined;

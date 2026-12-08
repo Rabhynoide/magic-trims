@@ -88,6 +88,11 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if ((m = /^(\w+) plus the sacrificed creature's mana value$/i.exec(t)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
     return { q: { sacrificed: "manaValue" }, plus: amount(m[1]!) as number };
   }
+  // Traverse Eternity : « the greatest mana value among historic permanents you control ».
+  if ((m = /^the greatest mana value among (.+)$/i.exec(t))) {
+    const filter = parsePermanentFilter(m[1]!);
+    return filter ? { q: { greatest: "manaValue", filter } } : null;
+  }
   if ((m = /^the greatest (power|toughness) among (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[2]!.replace(/ on the battlefield$/i, ""));
     return filter ? { q: { greatest: m[1]!.toLowerCase() as "power" | "toughness", filter } } : null;
@@ -98,6 +103,11 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if ((m = /^twice the number of (.+)$/i.exec(t))) {
     const q = countOf(m[1]!);
     return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
+  }
+  // Duggan, Private Detective : « twice ~'s power ».
+  if ((m = /^twice (~'s (?:power|toughness))$/i.exec(t))) {
+    const q = quantityOf(m[1]!, lastTarget);
+    return q && typeof q === "object" && "q" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
   if ((m = /^the number of (.+)$/i.exec(t))) return countOf(m[1]!);
   if (/^the total mana value of the cards milled this way$/i.test(t)) return { q: { milledMv: true } };

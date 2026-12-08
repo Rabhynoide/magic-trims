@@ -152,6 +152,10 @@ export const CANT_ACTIVATE_NONMANA = "can't activate non-mana abilities";
  */
 export const ALL_MUST_BLOCK = "all creatures able to block this creature do so";
 export const MUST_BE_BLOCKED = "must be blocked if able";
+/** Ace's Baseball Bat : « must be blocked by a Dalek if able » (509.1c) : au moins un bloqueur de ce type de créature. */
+export const mustBeBlockedBy = (subtype: string) => `must be blocked by ${subtype} if able`;
+/** Le type de créature d'une obligation « must be blocked by a … if able », ou `null`. */
+export const mustBeBlockedBySubtype = (k: string): string | null => /^must be blocked by ([A-Z][\w-]*) if able$/.exec(k)?.[1] ?? null;
 export const BLOCKS_EACH_COMBAT = "blocks each combat if able";
 /** Obligation d'attaque (508.1d) : « ~ attacks each combat if able ». */
 export const ATTACKS_EACH_COMBAT = "attacks each combat if able";
@@ -273,6 +277,6 @@ export function expandKeywordReminders(text: string): string {
  * Retire le préfixe quand ce qui suit est une capacité (déclencheur, statique ou effet), jamais « Revolt — » ni « Choose one — ».
  */
 export function stripAbilityWord(line: string): string {
-  const m = /^\s*(?!Revolt\b)(?![IVX]+ — )[A-Z][A-Za-z'.!-]*(?: [A-Za-z'.!-]+)*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Whenever)\b|~ )/.exec(line);
+  const m = /^\s*(?!Revolt\b)(?![IVX]+ — )[A-Z][A-Za-z0-9'.!-]*(?: [A-Za-z'.!-]+)*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Whenever)\b|~ )/.exec(line);
   return m ? line.slice(m[0].length) : line;
 }

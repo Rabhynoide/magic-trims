@@ -323,6 +323,9 @@ export interface CardInstance {
     setTypes?: boolean;
     /** « … and loses all abilities » (couche 6). */
     loseAbilities?: boolean;
+    /** The Curse of Fenric : « becomes a 6/6 legendary Horror creature named Fenric » : nouveau nom (couche 3 ici, comme Psychic Paper) et supertype légendaire (couche 4). */
+    name?: string;
+    legendary?: boolean;
   };
   /** Horodatage (613.7) : pris en arrivant sur le champ de bataille, ou en s'attachant (613.7e). */
   timestamp?: number;

@@ -97,6 +97,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.colors ? { colors: effect.colors } : {}),
           ...(effect.setTypes ? { setTypes: true } : {}),
           ...(effect.loseAbilities ? { loseAbilities: true } : {}),
+          ...(effect.name ? { name: effect.name } : {}),
+          ...(effect.legendary ? { legendary: true } : {}),
         };
         c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
         if (effect.forever) {
@@ -132,7 +134,13 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "switchPT": {
       // Twisted Image, Inside Out : la force et l'endurance sont échangées jusqu'à la fin du tour (couche 7d, 613.4d).
-      const c = card(effect.target);
+      if (effect.filter) {
+        const list = allMatching(effect.filter).filter((c) => c.zone === "battlefield");
+        for (const c of list) c.ptSwitches = (c.ptSwitches ?? 0) + 1;
+        if (list.length > 0) log(g, null, `La force et l'endurance de ${list.map((c) => cardName(g, c)).join(", ")} sont échangées jusqu'à la fin du tour.`);
+        break;
+      }
+      const c = effect.target !== undefined ? card(effect.target) : undefined;
       if (!c || c.zone !== "battlefield") break;
       c.ptSwitches = (c.ptSwitches ?? 0) + 1;
       log(g, null, `La force et l'endurance de ${cardName(g, c)} sont échangées jusqu'à la fin du tour.`);
@@ -183,10 +191,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       break;
     case "tap": {
-      const c = card(effect.target);
-      if (c && !c.tapped) {
-        tapCard(g, c);
-        log(g, null, `${cardName(g, c)} s'engage.`);
+      for (const c of effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]) {
+        if (c && c.zone === "battlefield" && !c.tapped) {
+          tapCard(g, c);
+          log(g, null, `${cardName(g, c)} s'engage.`);
+        }
       }
       break;
     }

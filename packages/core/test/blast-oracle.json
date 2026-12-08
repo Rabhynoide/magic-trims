@@ -1,0 +1,187 @@
+[
+ {
+  "name": "The Fourth Doctor",
+  "typeLine": "Legendary Creature — Time Lord Doctor",
+  "oracleText": "You may look at the top card of your library any time.\nWould You Like A...? — Once each turn, you may play a historic land or cast a historic spell from the top of your library. When you do, create a Food token. (Artifacts, legendaries, and Sagas are historic.)"
+ },
+ {
+  "name": "Sarah Jane Smith",
+  "typeLine": "Legendary Creature — Human Detective",
+  "oracleText": "Whenever you cast a historic spell, investigate. This ability triggers only once each turn. (Artifacts, legendaries, and Sagas are historic. To investigate, create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "Ace, Fearless Rebel",
+  "typeLine": "Legendary Creature — Human Rebel",
+  "oracleText": "Nitro-9 — Whenever Ace attacks, you may sacrifice an artifact. When you do, put a +1/+1 counter on Ace, then it fights up to one target creature defending player controls.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "Barbara Wright",
+  "typeLine": "Legendary Creature — Human Advisor",
+  "oracleText": "History Teacher — Sagas you control have read ahead. (As a Saga enters, choose a chapter and start with that many lore counters. Skipped chapters don't trigger.)\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "Duggan, Private Detective",
+  "typeLine": "Legendary Creature — Human Detective",
+  "oracleText": "Duggan's power and toughness are each equal to the number of cards in your hand.\nWhenever Duggan enters or attacks, investigate.\nThe Most Important Punch in History — {1}{G}, {T}: Duggan deals damage equal to twice its power to another target creature. Activate only once."
+ },
+ {
+  "name": "Ian Chesterton",
+  "typeLine": "Legendary Creature — Human Scientist",
+  "oracleText": "Science Teacher — Each Saga spell you cast has replicate. The replicate cost is equal to its mana cost. (When you cast that Saga, copy it for each time you paid its replicate cost. Copies of Saga spells become tokens.)\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "Jo Grant",
+  "typeLine": "Legendary Creature — Human Soldier",
+  "oracleText": "Each historic card in your hand has cycling {2}{W}. ({2}{W}, Discard that card: Draw a card.)\nWhenever you cycle a card, put a +1/+1 counter on Jo Grant.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "K-9, Mark I",
+  "typeLine": "Legendary Artifact Creature — Robot Dog",
+  "oracleText": "Negative — As long as K-9 is untapped, other legendary creatures you control have ward {1}.\nAffirmative — {1}{U}, {T}: Target legendary creature can't be blocked this turn.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "Nyssa of Traken",
+  "typeLine": "Legendary Creature — Human Scientist",
+  "oracleText": "You have no maximum hand size.\nSonic Booster — Whenever Nyssa of Traken attacks, sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, tap up to that many target creatures and draw that many cards.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "Peri Brown",
+  "typeLine": "Legendary Creature — Human",
+  "oracleText": "The first historic spell you cast each turn has convoke. (Your creatures can help cast it. Each creature you tap while casting it pays for {1} or one mana of that creature's color.)\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "Romana II",
+  "typeLine": "Legendary Creature — Time Lord Scientist",
+  "oracleText": "Vigilance\n{1}, {T}: Create a tapped token that's a copy of target token that entered this turn.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "Sergeant John Benton",
+  "typeLine": "Legendary Creature — Human Soldier",
+  "oracleText": "Trample, haste\nShare Intelligence — Whenever Sergeant John Benton deals combat damage to a player, you and that player each draw that many cards."
+ },
+ {
+  "name": "Susan Foreman",
+  "typeLine": "Legendary Creature — Time Lord",
+  "oracleText": "If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk.\n{T}: Add {G}.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "Tegan Jovanka",
+  "typeLine": "Legendary Creature — Human",
+  "oracleText": "Brave Heart — Whenever you attack, target attacking historic creature gets +1/+1 and gains indestructible until end of turn. (Artifacts, legendaries, and Sagas are historic.)\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ {
+  "name": "The Eighth Doctor",
+  "typeLine": "Legendary Creature — Time Lord Doctor",
+  "oracleText": "When The Eighth Doctor enters, mill three cards.\nOnce during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains \"If this permanent would leave the battlefield, exile it instead of putting it anywhere else.\""
+ },
+ {
+  "name": "The Fifth Doctor",
+  "typeLine": "Legendary Creature — Time Lord Doctor",
+  "oracleText": "Peaceful Coexistence — At the beginning of your end step, put a +1/+1 counter on each creature you control that didn't attack or enter this turn. Untap those creatures."
+ },
+ {
+  "name": "The Second Doctor",
+  "typeLine": "Legendary Creature — Time Lord Doctor",
+  "oracleText": "Players have no maximum hand size.\nHow Civil of You — At the beginning of your end step, each player may draw a card. Each opponent who does can't attack you or permanents you control during their next turn."
+ },
+ {
+  "name": "The Seventh Doctor",
+  "typeLine": "Legendary Creature — Time Lord Doctor",
+  "oracleText": "Whenever The Seventh Doctor attacks, choose a card in your hand. Defending player guesses whether that card's mana value is greater than the number of artifacts you control. If they guessed wrong, you may cast it without paying its mana cost. If you don't cast a spell this way, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")"
+ },
+ {
+  "name": "The Third Doctor",
+  "typeLine": "Legendary Creature — Time Lord Doctor",
+  "oracleText": "Trample\nThe Third Doctor gets +1/+1 for each noncreature token you control.\nWhen The Third Doctor enters, create your choice of a Clue token, a Food token, or a Treasure token."
+ },
+ {
+  "name": "Vrestin, Menoptra Leader",
+  "typeLine": "Legendary Creature — Alien Insect Scout",
+  "oracleText": "Flying\nVrestin enters with X +1/+1 counters on it.\nWhen Vrestin enters, create X 1/1 green and white Alien Insect creature tokens with flying.\nWhenever you attack with one or more Insects, put a +1/+1 counter on each of them."
+ },
+ {
+  "name": "Displaced Dinosaurs",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. (Artifacts, legendaries, and Sagas are historic.)"
+ },
+ {
+  "name": "Return to Dust",
+  "typeLine": "Instant",
+  "oracleText": "Exile target artifact or enchantment. If you cast this spell during your main phase, you may exile up to one other target artifact or enchantment."
+ },
+ {
+  "name": "Reverse the Polarity",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Counter all other spells.\n• Switch each creature's power and toughness until end of turn.\n• Creatures can't be blocked this turn."
+ },
+ {
+  "name": "Time Lord Regeneration",
+  "typeLine": "Instant",
+  "oracleText": "Until end of turn, target Time Lord you control gains \"When this creature dies, reveal cards from the top of your library until you reveal a Time Lord creature card. Put that card onto the battlefield and the rest on the bottom of your library in a random order.\""
+ },
+ {
+  "name": "The Five Doctors",
+  "typeLine": "Sorcery",
+  "oracleText": "Kicker {5} (You may pay an additional {5} as you cast this spell.)\nSearch your library and/or graveyard for up to five Doctor cards, reveal them, and put them into your hand. If you search your library this way, shuffle. If this spell was kicked, put those cards onto the battlefield instead of putting them into your hand."
+ },
+ {
+  "name": "Traverse Eternity",
+  "typeLine": "Sorcery",
+  "oracleText": "Draw cards equal to the greatest mana value among historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)"
+ },
+ {
+  "name": "Ace's Baseball Bat",
+  "typeLine": "Legendary Artifact — Equipment",
+  "oracleText": "Equipped creature gets +3/+0.\nAs long as equipped creature is attacking, it has first strike and must be blocked by a Dalek if able.\nEquip legendary creature {1}\nEquip {3}"
+ },
+ {
+  "name": "Banish to Another Universe",
+  "typeLine": "Enchantment",
+  "oracleText": "Affinity for historic permanents (This spell costs {1} less to cast for each artifact, legendary, and/or Saga permanent you control.)\nWhen this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield."
+ },
+ {
+  "name": "City of Death",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after VI.)\nI — Create a Treasure token.\nII, III, IV, V, VI — Create a token that's a copy of target non-Saga token you control."
+ },
+ {
+  "name": "Gallifrey Stands",
+  "typeLine": "Legendary Enchantment",
+  "oracleText": "When Gallifrey Stands enters, return all Doctor cards from your graveyard to your hand.\nAt the beginning of your upkeep, you may put a Doctor creature card from your hand onto the battlefield. Then if you control thirteen or more Doctors, you win the game."
+ },
+ {
+  "name": "An Unearthly Child",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II, III — Reveal cards from the top of your library until you reveal a Doctor card, a card with doctor's companion, or a Vehicle card. Put that card into your hand and the rest on the bottom of your library in a random order."
+ },
+ {
+  "name": "The Caves of Androzani",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after IV.)\nI — Put two stun counters on each of up to two target tapped creatures.\nII, III — For each non-Saga permanent, choose a counter on it. You may put an additional counter of that kind on that permanent.\nIV — Search your library for a Doctor card, reveal it, put it into your hand, then shuffle."
+ },
+ {
+  "name": "The Curse of Fenric",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — For each player, destroy up to one target creature that player controls. For each creature destroyed this way, its controller creates a 3/3 green Mutant creature token with deathtouch.\nII — Target nontoken creature becomes a 6/6 legendary Horror creature named Fenric and loses all abilities.\nIII — Target Mutant fights another target creature named Fenric."
+ },
+ {
+  "name": "The Night of the Doctor",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after II.)\nI — Destroy all creatures.\nII — Return target legendary creature card from your graveyard to the battlefield. Put your choice of a first strike, vigilance, or lifelink counter on it."
+ },
+ {
+  "name": "The Sea Devils",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II — Create a 2/2 green Alien Salamander creature token with islandwalk. (It can't be blocked as long as defending player controls an Island.)\nIII — Until end of turn, whenever a Salamander deals combat damage to a player, it deals that much damage to target creature that player controls."
+ },
+ {
+  "name": "The War Games",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after IV.)\nI — Each player creates three tapped 1/1 white Warrior creature tokens. The tokens are goaded for as long as this Saga remains on the battlefield.\nII, III — Put a +1/+1 counter on each Warrior creature.\nIV — You may exile a nontoken creature you control. When you do, exile all Warriors."
+ },
+ {
+  "name": "Trial of a Time Lord",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after IV.)\nI, II, III — Exile target nontoken creature an opponent controls until this Saga leaves the battlefield.\nIV — Starting with you, each player votes for innocent or guilty. If guilty gets more votes, the owner of each card exiled with this Saga puts that card on the bottom of their library."
+ }
+]

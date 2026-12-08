@@ -66,6 +66,8 @@ export interface TargetSpec {
   maxX?: boolean;
   /** Avec `maxX` : exactement X cibles (Curse of the Swine : « Exile X target creatures », 601.2c). */
   exactX?: boolean;
+  /** Avec `anyNumber` : au plus autant de cibles que le nombre de l'événement, fixé en mettant la capacité réflexe sur la pile (Nyssa of Traken : « tap up to that many target creatures »). */
+  maxEvent?: boolean;
   /** Decompose : « from a single graveyard » : toutes les cartes visées sont dans le même cimetière. */
   singleGraveyard?: boolean;
   /** Dwell on the Past : « target player shuffles up to four target cards from their graveyard » : les cartes sont dans le cimetière du joueur visé par cette cible (indice). */
@@ -253,6 +255,10 @@ export interface PermanentFilter {
   /** Forge of Heroes : « target commander that entered this turn » (un commandant ; arrivé sur le champ de bataille ce tour). */
   commander?: boolean;
   enteredThisTurn?: boolean;
+  /** The Fifth Doctor : « creature you control that didn't attack or enter this turn » (ni déclarée attaquante, 508.1, ni arrivée ce tour). */
+  quietThisTurn?: boolean;
+  /** The Curse of Fenric : « creature named Fenric » (nom actuel, après les couches). */
+  named?: string;
   /** Nelly Borca, Hot Pursuit : « suspected creatures », « goaded creature », « goaded and/or suspected creatures » (701.15, 701.60). */
   status?: "goaded" | "suspected" | "goadedOrSuspected";
   /** Winds of Rath : « creatures that aren't enchanted » (`false`) : aucune Aura attachée. */
@@ -367,7 +373,7 @@ export type Quantity =
   | { playersMoreLands: true }
   /** Jace, Mirror Mage : la valeur de mana de la carte piochée et révélée par l'effet précédent (`drawReveal`). */
   | { revealedDrawnMv: true }
-  | { greatest: "power" | "toughness"; filter: PermanentFilter }
+  | { greatest: "power" | "toughness" | "manaValue"; filter: PermanentFilter }
   /** Greater Good : « the sacrificed creature's power » (la créature sacrifiée pour le coût) ; Eldritch Evolution : sa valeur de mana. */
   | { sacrificed: "power" | "toughness" | "manaValue" }
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
@@ -774,10 +780,12 @@ type EffectBase =
   | { type: "emblem"; text: string; /** `dealtThisWay` : Chandra, Roaring Flame, « Each player dealt damage this way gets an emblem with "…" ». */ who?: "opponents" | "dealtThisWay"; untilYourNextTurn?: boolean }
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
   /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
-  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; sizeX?: Amount; forOpponents?: boolean; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; /** Soaring Lightbringer : « tapped and attacking that player » (le joueur de l'événement). */ attackingEvent?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean; /** Skyclave Apparition : « the exiled card's owner creates an X/X … token, where X is the mana value of the exiled card » (607.2a : cartes exilées par la source). */ exiledOwner?: boolean }
+  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; /** The War Games : « The tokens are goaded for as long as this Saga remains on the battlefield ». */ goadWhileSource?: boolean; sizeX?: Amount; forOpponents?: boolean; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; /** Soaring Lightbringer : « tapped and attacking that player » (le joueur de l'événement). */ attackingEvent?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean; /** Skyclave Apparition : « the exiled card's owner creates an X/X … token, where X is the mana value of the exiled card » (607.2a : cartes exilées par la source). */ exiledOwner?: boolean }
   /** `unlessPay` : « unless its controller pays {3} » (Malevolent Hermit) : son contrôleur peut payer pour éviter la contre. */
   /** `instead` : « If that spell is countered this way, exile it instead of putting it into its owner's graveyard » (614), ou sur le dessus de la bibliothèque. */
   /** `unlessPayPer` : montant variable (Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … ») : `each` mana génériques par unité de `amount`, en plus de `unlessPay`. */
+  /** Reverse the Polarity : « Counter all other spells. » (sorts seulement, pas les capacités ; le sort qui résout n'est pas compté). */
+  | { type: "counterAllSpells" }
   | { type: "counter"; target: number; unlessPay?: string; unlessPayPer?: { amount: Amount; each: number }; instead?: "exile" | "libraryTop" }
   /** Retirer un sort de la pile sans le contrecarrer : « exile target spell » (Ashiok's Erasure), « return target spell to its owner's hand » (Take It Back). */
   | { type: "spellToZone"; target: number; to: "exile" | "hand" }
@@ -1032,7 +1040,7 @@ type EffectBase =
   | { type: "drawIfGreatestPower" }
   /** « Put a +1/+1 counter on target Elemental you control. » */
   /** `x` : « Put X +1/+1 counters on target creature, where X is … » (Flame On!) : lu à la résolution. */
-  | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount; /** Silkguard : « on each of up to X target creatures » : chaque cible à partir de `target`. */ each?: boolean }
+  | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount; /** The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it » (choix à la résolution, `kind` recommandé). */ choiceKinds?: string[]; /** Silkguard : « on each of up to X target creatures » : chaque cible à partir de `target`. */ each?: boolean }
   /** Nova Flame : « It deals damage equal to its power to each other creature » (la créature ciblée `source` inflige, après les marqueurs). */
   | { type: "biteAll"; source: number }
   /** « Put a +1/+1 counter on each Plant creature you control. » */
@@ -1063,7 +1071,7 @@ type EffectBase =
       on?: "self" | "event";
     }
   /** Capacité réflexe (603.12) : « When you do, … » met une nouvelle capacité sur la pile ; ses cibles sont choisies à ce moment-là. */
-  | { type: "reflexive"; effects: SpellEffects; afterCost?: boolean; /** Narset of the Ancient Way : « When you discard a nonland card this way, … » : seulement si une carte défaussée par l'effet précédent n'a aucun de ces types ; elle devient la carte de l'événement (« that card »). */ ifDiscarded?: { notTypes: string[] } }
+  | { type: "reflexive"; effects: SpellEffects; afterCost?: boolean; /** Nyssa of Traken : « When you sacrifice one or more artifacts this way, … that many … » : seulement si l'effet précédent en a sacrifié ; leur nombre devient celui de l'événement. */ sacrificedThisWay?: boolean; /** Narset of the Ancient Way : « When you discard a nonland card this way, … » : seulement si une carte défaussée par l'effet précédent n'a aucun de ces types ; elle devient la carte de l'événement (« that card »). */ ifDiscarded?: { notTypes: string[] } }
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
   /** `untilNextTurn` : « until your next turn » (Dihada) au lieu de la fin du tour. */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
@@ -1108,7 +1116,7 @@ type EffectBase =
    */
   | { type: "eachPutCounter"; who: Who; kind: string; count: number; optional: boolean; sacrificeRest?: boolean }
   /** Orzhov Advokist : « If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn ». */
-  | { type: "banAttackThisWay" }
+  | { type: "banAttackThisWay"; /** The Second Doctor : « Each opponent who does can't attack you or permanents you control during their next turn » : les adversaires qui ont pioché avec l'effet précédent (`drawUpTo`). */ fromDrew?: boolean }
   /** Promise of Loyalty, Immortal Obligation : « Each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it ». */
   | { type: "cantAttackYouWhileCounter"; kind: string; /** Immortal Obligation : aussi provoquée par vous, et ne peut pas bloquer vos créatures. */ goaded?: boolean; cantBlockYours?: boolean }
   | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[] }
@@ -1118,7 +1126,13 @@ type EffectBase =
   /** « tap ~ ». */
   | { type: "tapSelf" }
   /** « Tap target creature » (Dispatch). */
-  | { type: "tap"; target: number }
+  | { type: "tap"; target: number; /** Avec une cible `anyNumber` : toutes les cibles à partir de `target` (Nyssa of Traken). */ each?: boolean }
+  /** Trial of a Time Lord : « the owner of each card exiled with this Saga puts that card on the bottom of their library » (401.4 : chaque propriétaire range les siennes). */
+  | { type: "exiledWithToBottom" }
+  /** The Caves of Androzani : « For each non-Saga permanent, choose a counter on it. You may put an additional counter of that kind on that permanent. » (un choix par permanent qui a des marqueurs, à la résolution). */
+  | { type: "extraCounterKindEach"; filter: PermanentFilter }
+  /** Nyssa of Traken : « sacrifice any number of artifacts » (choix à la résolution ; le nombre sacrifié est noté pour « this way »). */
+  | { type: "sacrificeAny"; filter: PermanentFilter }
   | { type: "untapSelf" }
   /**
    * « Tap target creature. It doesn't untap during its controller's next untap step. » (Ojutai's Breath) : `on` désigne la cible
@@ -1159,6 +1173,10 @@ type EffectBase =
   | {
       type: "revealUntil";
       types: string[];
+      /** Time Lord Regeneration : « a Time Lord creature card » : ce type de créature en plus de `types`. */
+      subtype?: string;
+      /** An Unearthly Child : « a Doctor card, a card with doctor's companion, or a Vehicle card » : l'un de ces sous-types, ou un texte qui a ce mot-clé (`types` ignoré). */
+      anyOf?: { subtypes: string[]; keyword?: string };
       not?: boolean;
       /** `cast` : Plargg, Dean of Chaos, « You may cast that card without paying its mana cost » (depuis la bibliothèque, 608.2g ; sinon dessous avec le reste). */
       to: "hand" | "battlefield" | "exile" | "cast";
@@ -1207,14 +1225,14 @@ type EffectBase =
   | { type: "becomeCopyExiledWith"; types: string[]; mvX?: boolean }
   | { type: "becomeCopy"; target: number; /** Saheeli, Sublime Artificer : « Target artifact you control becomes a copy of another target … » : la cible qui devient la copie (sinon la source). */ who?: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean; /** Zygon Infiltrator : « for as long as that creature remains tapped ». */ whileTapped?: boolean }
   /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
-  | { type: "switchPT"; target: number }
+  | { type: "switchPT"; target?: number; /** Reverse the Polarity : « Switch each creature's power and toughness until end of turn » (les créatures présentes à la résolution, 611.2c). */ filter?: PermanentFilter }
   /**
    * `self` : la source elle-même (Inkmoth Nexus : « This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect
    * until end of turn. It's still a land. ») ; `types`, `subtypes`, `colors` : ce qu'il devient ; `replaceCreatureTypes` : Scale Up,
    * « becomes a green Wurm with base power and toughness 6/4 » (le nouveau type de créature remplace les autres, 205.1b).
    * `ptX` / `ptFrom` : Obuun, « becomes an X/X … where X is Obuun's power » (X fixé à la résolution, 608.2h).
    */
-  | { type: "animate"; target?: number; filter?: PermanentFilter; self?: boolean; power?: number; toughness?: number; unlessVehicle?: boolean; keywords: string[]; forever?: boolean; types?: string[]; subtypes?: string[]; replaceCreatureTypes?: boolean; colors?: string[]; ptX?: true; ptFrom?: Amount; /** Zur : « has base power and base toughness each equal to its mana value » (valeur fixée à la résolution, 608.2h). */ ptMv?: true; /** Hunted by The Family : « becomes a 1/1 white Human creature and loses all abilities » (types remplacés, 205.1a ; capacités perdues). */ setTypes?: boolean; loseAbilities?: boolean; /** Sparkshaper Visionary : « they become … » : toutes les cibles à partir de `target` (spécification `anyNumber`). */ each?: boolean; /** Vronos : « and gains … "This creature can't be blocked." » : capacités données (couche 6, même durée). */ abilities?: string[] }
+  | { type: "animate"; target?: number; filter?: PermanentFilter; self?: boolean; power?: number; toughness?: number; /** The Curse of Fenric : « … legendary Horror creature named Fenric ». */ name?: string; legendary?: boolean; unlessVehicle?: boolean; keywords: string[]; forever?: boolean; types?: string[]; subtypes?: string[]; replaceCreatureTypes?: boolean; colors?: string[]; ptX?: true; ptFrom?: Amount; /** Zur : « has base power and base toughness each equal to its mana value » (valeur fixée à la résolution, 608.2h). */ ptMv?: true; /** Hunted by The Family : « becomes a 1/1 white Human creature and loses all abilities » (types remplacés, 205.1a ; capacités perdues). */ setTypes?: boolean; loseAbilities?: boolean; /** Sparkshaper Visionary : « they become … » : toutes les cibles à partir de `target` (spécification `anyNumber`). */ each?: boolean; /** Vronos : « and gains … "This creature can't be blocked." » : capacités données (couche 6, même durée). */ abilities?: string[] }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
@@ -1227,6 +1245,8 @@ type EffectBase =
   | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[]; /** Razorfield Ripper : « it gets +X/+X until end of turn, where X is … ». */ x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Frontier Warmonger : « those creatures gain menace until end of turn » : les créatures de l'événement regroupé (`ability.batch`). */
   | { type: "pumpBatch"; power: number; toughness: number; keywords: string[] }
+  /** Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » : chaque créature du lot de l'événement (`ability.batch`). */
+  | { type: "counterBatch"; kind: string; count: number }
   /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
   | { type: "counterEvent"; kind: string; count: number; /** The Master of Keys : « put X +1/+1 counters on it » (multiplie `count`). */ times?: Amount; /** She-Hulk : « for each creature blocking it » (multiplie par le nombre de bloqueurs). */ perBlocker?: boolean }
   /** Odric, Lunarch Marshal : chaque mot-clé qu'a une de vos créatures est donné à toutes jusqu'à la fin du tour. */
@@ -1295,7 +1315,7 @@ type EffectBase =
   /** Modify Memory : « If you control neither creature, draw three cards. » */
   | { type: "drawIfNeither"; a: number; b: number; count: number }
   /** « If you have 40 or more life, you win the game. » */
-  | { type: "winIf"; life?: number; handExactly?: number }
+  | { type: "winIf"; life?: number; handExactly?: number; /** Gallifrey Stands : « Then if you control thirteen or more Doctors, you win the game » (la condition est portée par `ifControls`). */ always?: boolean }
   /** `who` : « that player loses the game » (Summon: Primal Odin : le joueur blessé) ; sinon le contrôleur. */
   | { type: "loseGame"; who?: Who }
   /** « target opponent loses the game » (Mirrodin Besieged). */
@@ -1365,6 +1385,15 @@ type EffectBase =
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */
   | {
+      /**
+       * The Seventh Doctor : « choose a card in your hand. Defending player guesses whether that card's mana value is greater than the number
+       * of artifacts you control. If they guessed wrong, you may cast it without paying its mana cost. If you don't cast a spell this way, … »
+       */
+      type: "guessHandCard";
+      count: PermanentFilter;
+      ifNotCast: Effect[];
+    }
+  | {
       type: "castThatExiledFree";
       /** Amped Raptor : « by paying an amount of {E} equal to its mana value rather than paying its mana cost ». */ energyForMv?: boolean;
       /** Chandra, Torch of Defiance : « You may cast that card » (pendant la résolution, 608.2g, en payant ses coûts). */
@@ -1395,7 +1424,7 @@ type EffectBase =
    * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
    * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
    */
-  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean; /** Archdruid's Charm : « Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. » (un terrain trouvé arrive engagé). */ landToBattlefieldTapped?: boolean }
+  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean; /** Archdruid's Charm : « Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. » (un terrain trouvé arrive engagé). */ landToBattlefieldTapped?: boolean; /** The Five Doctors : « If ~ was kicked, put those cards onto the battlefield instead of putting them into your hand. » */ kickedTo?: "battlefield" }
   /**
    * Jace, Architect of Thought : « For each player, search that player's library for a nonland card and exile it, then that player shuffles. »
    * Le contrôleur cherche dans chaque bibliothèque (une carte au plus, 701.19b), dans l'ordre du tour. `castFree` : « You may cast those cards
@@ -1453,7 +1482,7 @@ type EffectBase =
   /** « Untap up to three lands. » (les terrains engagés du lanceur, choisis d'office) */
   | { type: "untapLands"; count: number }
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
-  | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string }
+  | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string; /** The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token ». */ orNames?: string[] }
   /**
    * Rôles (111.10j-r, 303.7) : « Create a Wicked Role token attached to up to one target creature you control » (Witch's Mark).
    * `host` : l'hôte du jeton Aura : une cible (indice), « it / that creature » (la créature de l'événement, sinon la source : Cursed Courtier),
@@ -1465,7 +1494,7 @@ type EffectBase =
   | { type: "handToBottomDraw"; plus: number }
   /** Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. » */
   | { type: "copyEach"; filter: PermanentFilter }
-  | { type: "copyTarget"; target: number; except?: CopyExcept; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean }
+  | { type: "copyTarget"; target: number; except?: CopyExcept; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
   | { type: "copySelf"; except?: CopyExcept }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */

@@ -13,6 +13,10 @@ export interface EffectState {
   playersDealt?: PlayerId[];
   /** Spectacular Showdown, Agitator Ant : les permanents qui ont reçu des marqueurs pendant cette résolution (« that had counters put on it this way »), par genre. */
   counteredThisWay?: { id: CardInstanceId; kind: string; by?: PlayerId }[];
+  /** The Second Doctor : les joueurs qui ont pioché avec « each player may draw a card ». */
+  drewThisWay?: PlayerId[];
+  /** Nyssa of Traken : le nombre de permanents sacrifiés par « sacrifice any number of … ». */
+  sacrificedCount?: number;
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
   flipWon?: boolean;
   /** Dé (706) : le dernier résultat. */
@@ -124,7 +128,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const devotion = () => devotionTo("B");
   // `who` : le joueur touché, pour les quantités propres à chaque joueur (« for each creature they control »).
   const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster) =>
-    resolveAmount(a, x, eventAmount, {
+    resolveAmount(a, x, state.sacrificedCount ?? eventAmount, {
       perPlayer: (pc) =>
         "permanents" in pc
           ? who.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...pc.permanents, controller: "you" }, who.id)).length
@@ -140,7 +144,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
         if ("kicks" in q) return self?.kickCount ?? (self?.kicked ? 1 : 0);
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
-        if ("greatest" in q) return Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest]));
+        // 202.3 : valeur de mana d'un permanent (valeurs copiables ; un jeton sans coût vaut 0).
+        if ("greatest" in q) return q.greatest === "manaValue" ? Math.max(0, ...allMatching(q.filter).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]));
         if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? source.sacrificedStats ?? (ability ? g.cards[ability.sourceId]?.sacrificedStats : undefined))?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
         if ("party" in q) return partySize(g, caster.id);
@@ -314,7 +319,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     state.lastObjects.push(id);
   };
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number; goadWhileSource?: boolean } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -366,6 +371,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
         if (combat.hasteEOT) grantKeywords(g, instance, ["haste"]);
+        // The War Games : « The tokens are goaded for as long as this Saga remains on the battlefield » (provoqués par le contrôleur de la source).
+        if (combat.goadWhileSource) {
+          const holder = ability?.sourceId ?? source.instanceId;
+          if (g.cards[holder]?.zone === "battlefield") instance.goadedWhileSource = [{ by: caster.id, source: holder }];
+        }
         created.add(instance.instanceId);
         noteObject(instance.instanceId);
         emitEnters(g, instance);

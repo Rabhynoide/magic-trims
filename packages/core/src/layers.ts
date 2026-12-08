@@ -312,6 +312,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           const st = w.get(host);
           if (s.ifHost?.supertype && !st?.supertypes.includes(s.ifHost.supertype)) return false;
           if (s.ifHost?.subtype && !st?.subtypes.includes(s.ifHost.subtype)) return false;
+          if (s.ifHost?.attacking && !g.combat?.attackers[host]) return false;
           return true;
         };
         if (s.addTypes && s.addTypes.length > 0) {
@@ -501,7 +502,8 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       timestamp: at,
       affects: () => target,
       apply: (o) => {
-        const s = addCreature(o);
+        const s0 = addCreature(o);
+        const s = animated.legendary ? { ...s0, supertypes: [...new Set([...s0.supertypes, "Legendary"])] } : s0;
         if (animated.setTypes) return { ...s, types: ["Creature"], subtypes: [...subs], changeling: false };
         const kept = animated.replaceCreatureTypes ? s.subtypes.filter((t) => !isCreatureSubtype(t)) : s.subtypes;
         return {
@@ -512,6 +514,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         };
       },
     });
+    if (animated.name) {
+      const name = animated.name;
+      out.push({ id: "animé:nom", group: "animé", layer: 3, timestamp: at, affects: () => target, apply: (o) => ({ ...o, name }) });
+    }
     if (animated.colors) {
       const colors = animated.colors;
       out.push({ id: "animé:couleurs", group: "animé", layer: 5, timestamp: at, affects: () => target, apply: (o) => ({ ...o, colors: [...colors] }) });

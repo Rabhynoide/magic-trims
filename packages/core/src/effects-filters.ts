@@ -185,8 +185,9 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     }
     return out;
   }
-  // « non-Elf creature », « non-Elf creatures you control », « non-Aura enchantment » (Zur), « non-Equipment artifact » : un sous-type exclu.
-  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?|enchantments?|artifacts?)( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
+  // « non-Elf creature », « non-Elf creatures you control », « non-Aura enchantment » (Zur), « non-Equipment artifact » : un sous-type exclu ;
+  // The Caves of Androzani, City of Death : « non-Saga permanent », « non-Saga token you control ».
+  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?|enchantments?|artifacts?|permanents?|tokens?)( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
     const base = parsePermanentFilter(`${nonSub[2]!.replace(/s$/, "")}${nonSub[3] ?? ""}`);
     return base ? { ...base, notSubtype: nonSub[1]! } : null;
@@ -335,6 +336,14 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   const basic = /^(plains|island|swamp|mountain|forest)$/.exec(t);
   if (basic) return { ...filter, types: ["land"], subtype: basic[1]!.charAt(0).toUpperCase() + basic[1]!.slice(1) };
+  // Tegan Jovanka : « attacking historic creature » : l'adjectif après l'état est lu comme « historic attacking creature ».
+  const stateAdj = /^(attacking|blocking|tapped|untapped) (nontoken|multicolored|monocolored|colorless|historic) (.+)$/.exec(t);
+  if (stateAdj) {
+    const inner = parsePermanentFilter(`${stateAdj[2]} ${stateAdj[1]} ${stateAdj[3]}`);
+    if (!inner) return null;
+    const own = Object.fromEntries(Object.entries(filter).filter(([, v]) => !(Array.isArray(v) && v.length === 0) && v !== undefined));
+    return { ...inner, ...own, notTypes: [...(inner.notTypes ?? []), ...(filter.notTypes ?? [])] };
+  }
   const state = /^(attacking or blocking|attacking|blocking|tapped|untapped) /.exec(t);
   if (state) {
     filter.state = (state[1] === "attacking or blocking" ? "attackingOrBlocking" : state[1]) as PermanentFilter["state"];
@@ -414,6 +423,18 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   if (entered) {
     const inner = parsePermanentFilter(entered[2] ? `${entered[1]!} you control` : entered[1]!);
     return inner && !inner.enteredThisTurn ? { ...inner, enteredThisTurn: true } : null;
+  }
+  // The Curse of Fenric : « creature named Fenric ».
+  const named = /^(.+?) named ([A-Z][\w' ,-]*)$/.exec(t);
+  if (named) {
+    const inner = parsePermanentFilter(named[1]!);
+    return inner && !inner.named ? { ...inner, named: named[2]! } : null;
+  }
+  // The Fifth Doctor : « creature you control that didn't attack or enter this turn ».
+  const quiet = /^(.+?) that didn't attack or enter this turn$/i.exec(t);
+  if (quiet) {
+    const inner = parsePermanentFilter(quiet[1]!);
+    return inner && !inner.quietThisTurn ? { ...inner, quietThisTurn: true } : null;
   }
   // Fatal Blow : « creature (an opponent controls) that was dealt damage this turn ».
   const dmg = /^(.+?) that was dealt damage this turn$/i.exec(t);
@@ -535,6 +556,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.anySubtype?.length) label += ` ${f.anySubtype.join(", ").replace(/, ([^,]+)$/, " ou $1")}`;
   if (f.legendary) label += " légendaire";
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
+  if (f.named) label += ` nommé(e) ${f.named}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];

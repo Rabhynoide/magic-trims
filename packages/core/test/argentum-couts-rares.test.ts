@@ -16,9 +16,8 @@ function hit(g: GameState, attacker: string): GameState {
 
 describe("Coûts et façons de lancer rares (argentum)", () => {
   it("les cartes sont gérées", () => {
-    // Pitiless Carnage : le complot est lu ; « Sacrifice any number of permanents » reste à faire.
-    expect(cardSupport(real("Pitiless Carnage")).unknown).toEqual(["Sacrifice any number of permanents you control"]);
-    for (const name of ["Blitz Automaton", "Glacial Ray", "Huddle Up", "Cut // Ribbons", "Thieves' Fortune"]) {
+    // Pitiless Carnage : le complot et « Sacrifice any number of permanents you control, then draw that many cards » (`sacrificeAny`).
+    for (const name of ["Pitiless Carnage", "Blitz Automaton", "Glacial Ray", "Huddle Up", "Cut // Ribbons", "Thieves' Fortune"]) {
       expect(cardSupport(real(name)), name).toEqual({ level: "full", unknown: [] });
     }
   });

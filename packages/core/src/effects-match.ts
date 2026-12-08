@@ -136,6 +136,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   if (filter.withAllKeywords && !filter.withAllKeywords.every((k) => hasKeyword(g, card, kwOf(k)))) return false;
   if (filter.withoutKeyword && hasKeyword(g, card, (filter.withoutKeyword.charAt(0).toUpperCase() + filter.withoutKeyword.slice(1)) as CombatKeyword)) return false;
   const st = stateOf(g, card);
+  if (filter.named && st.name !== filter.named) return false;
   const total = Object.values(card.counters).reduce((a, n) => a + Math.max(0, n), 0);
   if (filter.counters === "none" && total > 0) return false;
   if (filter.counters === "any" && total === 0) return false;
@@ -146,6 +147,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
   if (filter.commander && !card.isCommander) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
+  if (filter.quietThisTurn && (card.enteredTurn === g.turn.number || card.attackedTurn === g.turn.number)) return false;
   if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;
   if (filter.enchanted !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bAura\b/.test(cardTypeLine(g, a))) !== filter.enchanted) return false;
   if (filter.attackingYou) {
@@ -531,7 +533,7 @@ export function resolveAmount(
   return a;
 }
 
-installFilterHooks({ parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept });
+installFilterHooks({ parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept });
 
 /** 107.1a : la moitié d'un nombre, arrondie comme le texte le dit (sans arrondi demandé : le nombre lui-même). */
 function halve(n: number, half: "down" | "up" | undefined): number {

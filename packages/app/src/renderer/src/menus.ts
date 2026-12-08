@@ -35,6 +35,7 @@ import {
   keywordAltCost,
   mutateTarget,
   casualtyPower,
+  hasReadAhead,
   grantedSpellKeywords,
   faceUpCost,
   morphInfo,
@@ -53,6 +54,7 @@ import {
   graveyardLabel,
   landsFromGraveyard,
   topPlayOption,
+  graveyardPlayOption,
   permanentLabel,
   type ActivationCost,
   type CardData,
@@ -274,6 +276,11 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
     } else if (zone === "graveyard" && instance && instance.ownerId === me && view.settings.enforceRules && /\bLand\b/.test(cardData(view, card)?.typeLine ?? "") && landsFromGraveyard(state, me)) {
       // Conduit of Worlds : jouer un terrain depuis son cimetière.
       const play = playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière)` }));
+      if (play.length > 0) items.push(...play, { separator: true, label: "" });
+    } else if (zone === "graveyard" && instance && instance.ownerId === me && view.settings.enforceRules) {
+      // The Eighth Doctor : un terrain ou un sort de permanent historique, une fois pendant chacun de ses tours.
+      const option = graveyardPlayOption(state, instance, me);
+      const play = option ? playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière, une fois par tour)` })) : [];
       if (play.length > 0) items.push(...play, { separator: true, label: "" });
     }
   }
@@ -859,7 +866,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
             sacrifice = chosen;
           }
           // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
-          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? kickerInfo(data, f.face ?? 0) : null;
+          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? (kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null)) : null;
           // Victime (casualty N) : la créature de force N ou plus à sacrifier (le sort est copié).
           let casualty: string | undefined;
           if (kicked === "casualty") {
@@ -978,7 +985,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
           // Saga avec lecture anticipée : le chapitre de départ.
           let chapter: number | undefined;
           const chapters = view.settings.enforceRules ? sagaChapters(data, f.face ?? 0) : 0;
-          if (chapters > 0 && /\bRead ahead\b/i.test(faceData?.oracleText ?? data.oracleText)) {
+          if (chapters > 0 && (grantState ? hasReadAhead(grantState, view.viewerId, faceData?.oracleText ?? data.oracleText) : /\bRead ahead\b/i.test(faceData?.oracleText ?? data.oracleText))) {
             const value = await ui.ask(`Lecture anticipée : chapitre de départ (1 à ${chapters})`, "1", "number");
             if (value === null) return;
             chapter = Math.max(1, Math.min(chapters, Math.floor(Number(value) || 1)));
@@ -1015,7 +1022,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
           }
           // Convoke : les créatures engagées pour payer {1} ou un mana de leur couleur.
           const convoke: string[] = [];
-          if (view.settings.enforceRules && /^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+          if (view.settings.enforceRules && (/^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText) || spellGrants.includes("Convoke"))) {
             const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bCreature\b/.test(cardData(view, c)?.typeLine ?? "")).length ?? 0;
             if (mine > 0) {
               const value = await ui.ask(`Convoke : combien de créatures engager (0 à ${mine}) ?`, "0", "number");
@@ -1129,7 +1136,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
         }
       }
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
-      const kicker = view.settings.enforceRules ? kickerInfo(data, f.face ?? 0) : null;
+      // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort.
+      const kicker = view.settings.enforceRules ? (kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null)) : null;
       if (casualtyN !== null) items.push({ label: `Lancer ${f.name} avec victime ${casualtyN} (sacrifier une créature pour le copier)`, onClick: cast(false, undefined, undefined, "casualty") });
       // Conspiration (702.78a) : imprimée ou donnée (Rassilon, the War President).
       if (view.settings.enforceRules && (/^Conspire\b/m.test(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText) || spellGrants.includes("Conspire"))) {

@@ -7,7 +7,7 @@ import { type TargetSpec, graveyardLabel } from "../effects-types.js";
 import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
-import { hasCreatureType, hasSuspend, searchHijacker } from "../statics.js";
+import { hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { resolvingStack } from "./lancer-jouer.js";
@@ -25,8 +25,10 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       for (const p of whoOf(effect.who)) {
         const options = Array.from({ length: effect.max + 1 }, (_, n) => ({ id: String(n), label: plural(n, "carte") }));
         const n = Number(askReplacementChoice(p.id, `${sourceName} : combien de cartes piocher (jusqu'à ${effect.max}) ?`, options, String(effect.max)));
-        if (n > 0) drawCards(g, p, n);
-        else log(g, null, `${p.name} ne pioche pas (${sourceName}).`);
+        if (n > 0) {
+          drawCards(g, p, n);
+          (state.drewThisWay ??= []).push(p.id);
+        } else log(g, null, `${p.name} ne pioche pas (${sourceName}).`);
       }
       break;
     case "graveyardToBottom":
@@ -45,6 +47,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         log(g, null, `${p.name} mélange son cimetière (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
       }
       break;
+    case "exiledWithToBottom": {
+      const holder = ability?.sourceId ?? source.instanceId;
+      const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);
+      for (const pid of [...new Set(ids.map((id) => g.cards[id]!.ownerId))]) {
+        const ordered = askOrderByChoice(g, pid, ids.filter((id) => g.cards[id]!.ownerId === pid), `${sourceName} : cartes mises au-dessous de ta bibliothèque`);
+        for (const id of ordered) {
+          const name = cardName(g, g.cards[id]!);
+          moveCardTo(g, id, "library", "bottom");
+          log(g, null, `${name} est mis(e) au-dessous de la bibliothèque de ${g.players[pid]!.name}.`);
+        }
+      }
+      break;
+    }
     case "graveyardCards": {
       // Cartes visées en nombre libre : chacune qui est encore dans un cimetière part au même endroit (608.2b : celles qui ne sont plus légales sont ignorées).
       const shuffled = new Set<string>();
@@ -321,14 +336,17 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         addRevealed(g.cards[libId]!, g.turnOrder);
         const d = g.cardData[g.cards[libId]!.cardId];
         const f = d?.faces?.[0] ?? d;
-        const has = sharedTypes ? !!f && !/\b(Instant|Sorcery)\b/.test(f.typeLine) && sharedTypes.some((t) => new RegExp(`\\b${t}\\b`).test(f.typeLine)) : f ? (effect.notTypes ? !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine))) : false;
+        const subOk = (st: string) => !!f && typeLineHasCreatureType(f.typeLine, f.oracleText ?? "", st);
+        const has = effect.anyOf
+          ? !!f && (effect.anyOf.subtypes.some(subOk) || (!!effect.anyOf.keyword && new RegExp(`^${effect.anyOf.keyword}\\b`, "im").test(f.oracleText ?? "")))
+          : sharedTypes ? !!f && !/\b(Instant|Sorcery)\b/.test(f.typeLine) && sharedTypes.some((t) => new RegExp(`\\b${t}\\b`).test(f.typeLine)) : f ? (effect.notTypes ? !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : (effect.types.length === 0 && !!effect.subtype || effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine))) && (!effect.subtype || subOk(effect.subtype))) : false;
         const mvOk = (effect.minMv === undefined || (d?.manaValue ?? 0) >= effect.minMv) && (effect.maxMv === undefined || (d?.manaValue ?? 0) <= effect.maxMv);
         if ((effect.not ? !has : has) && mvOk) {
           hit = libId;
           break;
         }
       }
-      const kind = effect.types.join(" ou ");
+      const kind = effect.anyOf ? [...effect.anyOf.subtypes, ...(effect.anyOf.keyword ? [effect.anyOf.keyword] : [])].join(" ou ") : [effect.subtype, ...effect.types].filter(Boolean).join(" ");
       const what = effect.notTypes ? `une carte ${effect.notTypes.map((t) => `non-${t}`).join(", ")}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""}` : effect.not ? `une carte non-${kind}` : `une carte ${kind === "legendary" ? "légendaire" : `de type ${kind}`}`;
       if (hit && effect.to === "cast") {
         // 608.2g : lancée pendant la résolution, depuis la bibliothèque ; non lancée, elle va dessous, mêlée au hasard aux autres cartes révélées.
@@ -469,12 +487,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if ((effect.surveil || effect.after) && !source.scry) startLateSurveil(g, source, caster, effect.count, !!effect.surveil);
       break;
     case "search": {
+      // The Five Doctors : sorte kickée → champ de bataille au lieu de la main.
+      const sEff = effect.kickedTo && source.kicked ? { ...effect, to: effect.kickedTo } : effect;
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
-      const finder = effect.who ? (whoOf(effect.who)[0] ?? caster) : caster;
-      if (effect.to === "exile") state.exiledThisWay = [];
+      const finder = sEff.who ? (whoOf(sEff.who)[0] ?? caster) : caster;
+      if (sEff.to === "exile") state.exiledThisWay = [];
       for (const id of chosen) {
         const c = g.cards[id];
-        if (!c || (c.zone !== "library" && !(effect.alsoGraveyard && c.zone === "graveyard" && c.ownerId === finder.id))) continue;
+        if (!c || (c.zone !== "library" && !(sEff.alsoGraveyard && c.zone === "graveyard" && c.ownerId === finder.id))) continue;
         if (c.zone === "graveyard") state.foundInGraveyard = true;
         const name = cardName(g, c);
         const owner = g.players[c.ownerId]!;
@@ -487,7 +507,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           log(g, null, `${g.players[boss]!.name} contrôle ${g.players[source.searchedBy]!.name} pendant sa recherche : ${name} est exilée, ${g.players[boss]!.name} peut la jouer en dépensant du mana comme s'il était de n'importe quelle couleur.`);
           continue;
         }
-        if (effect.to === "libraryTop") {
+        if (sEff.to === "libraryTop") {
           // Vampiric Tutor : on mélange la bibliothèque, puis la carte trouvée est mise dessus (701.19 : mélanger, puis la mettre sur le dessus).
           const rest = owner.zones.library.filter((x) => x !== id);
           g.rngState = shuffleInPlace(rest, g.rngState);
@@ -495,32 +515,32 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           log(g, null, `${owner.name} prend une carte dans sa bibliothèque, la mélange et met la carte trouvée sur le dessus.`);
           continue;
         }
-        if (effect.to === "graveyard") moveCardTo(g, id, "graveyard", "top");
-        else if (effect.to === "exile") {
+        if (sEff.to === "graveyard") moveCardTo(g, id, "graveyard", "top");
+        else if (sEff.to === "exile") {
           // Face cachée : seul le lanceur voit la carte.
           const exiled = moveCardTo(g, id, "exile", "top");
           exiled.revealedTo = [caster.id];
           state.exiledThisWay.push(id);
           exiled.exiledWith = ability?.sourceId ?? source.instanceId;
-        } else if ((effect.to === "hand" && !(effect.landToBattlefieldTapped && /\bLand\b/.test(faceTypeLine(g, c, 0)))) || (effect.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
+        } else if ((sEff.to === "hand" && !(sEff.landToBattlefieldTapped && /\bLand\b/.test(faceTypeLine(g, c, 0)))) || (sEff.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
         else {
-          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: effect.tapped ?? !!effect.landToBattlefieldTapped });
+          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: sEff.tapped ?? !!sEff.landToBattlefieldTapped });
           if (entered.zone === "battlefield") {
             // Nahiri, the Harbinger : « It gains haste. Return it to your hand at the beginning of the next end step. »
             c_noteObject(entered.instanceId);
-            if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
+            if (sEff.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
           }
           // Fabled Passage : quatre terrains ou plus après l'arrivée → la terre est dégagée.
-          if (effect.untapIfLands !== undefined && entered.tapped) {
+          if (sEff.untapIfLands !== undefined && entered.tapped) {
             const lands = Object.values(g.cards).filter((x) => x.zone === "battlefield" && x.controllerId === owner.id && /\bLand\b/.test(faceTypeLine(g, x, x.faceIndex))).length;
-            if (lands >= effect.untapIfLands) {
+            if (lands >= sEff.untapIfLands) {
               untap(g, entered);
               log(g, null, `${owner.name} contrôle ${lands} terrains : ${name} est dégagée.`);
             }
           }
         }
-        const taken = effect.to === "graveyard" ? "met une carte de sa bibliothèque au cimetière" : effect.to === "exile" ? `exile une carte de la bibliothèque de ${owner.name} face cachée` : effect.reveal || effect.to === "battlefield" ? `prend ${name}` : "prend une carte";
-        log(g, null, `${effect.to === "exile" ? caster.name : owner.name} ${taken}${effect.to === "exile" || effect.to === "graveyard" ? "" : state.foundInGraveyard ? " dans son cimetière" : " dans sa bibliothèque"}.`);
+        const taken = sEff.to === "graveyard" ? "met une carte de sa bibliothèque au cimetière" : sEff.to === "exile" ? `exile une carte de la bibliothèque de ${owner.name} face cachée` : sEff.reveal || sEff.to === "battlefield" ? `prend ${name}` : "prend une carte";
+        log(g, null, `${sEff.to === "exile" ? caster.name : owner.name} ${taken}${sEff.to === "exile" || sEff.to === "graveyard" ? "" : state.foundInGraveyard ? " dans son cimetière" : " dans sa bibliothèque"}.`);
       }
       if (chosen.length === 0) log(g, null, `${finder.name} ne prend aucune carte dans sa bibliothèque.`);
       break;
