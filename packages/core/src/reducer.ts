@@ -496,7 +496,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         const goaders = goadersOf(g, c);
         if (!goaders.length || !canAttack(g, c)) continue;
         // Queen Mother Ramonda : seulement les joueurs que la créature a le droit d'attaquer.
-        const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f));
+        // Une taxe d'attaque n'est jamais obligatoire (508.1d) : un adversaire qui en impose une ne compte pas.
+        const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
         if (allowed.length === 0) continue;
         const declared = attackers.find((a) => a.cardId === id);
         const name = cardName(g, c);
@@ -8751,7 +8752,7 @@ function openResponseWindow(g: GameState, request: PendingAdvance): boolean {
  * attaque a déjà lieu.
  */
 /** Gideon Jura : le planeswalker que les créatures de ce joueur doivent attaquer pendant ce tour, s'il est encore là. */
-function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: CardInstanceId): CardInstance | undefined {
+export function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: CardInstanceId): CardInstance | undefined {
   if (!isActivePlayer(g, playerId)) return undefined;
   for (const f of g.forcedAttacks ?? []) {
     if (f.playerId !== playerId || f.turn !== g.turn.number) continue;

@@ -167,3 +167,59 @@ describe("Bot face à une taxe d'attaque", () => {
     expect(bear).toBeTruthy();
   });
 });
+
+describe("Bot et obligations d'attaque (508.1d)", () => {
+  function setup(extra: (put: (owner: string, card: CardData) => string) => void) {
+    let g = newTestGame(3);
+    const put = (owner: string, card: CardData): string => {
+      g = structuredClone(g);
+      const id = g.players[owner]!.zones.hand[0]!;
+      g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+      const r = applyAction(g, { actorId: owner, action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+      delete g.cards[id]!.summoningSick;
+      return id;
+    };
+    const bear = put("p1", fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }));
+    extra(put);
+    g.cards[bear]!.goadedBy = ["p2"];
+    const r = applyAction(g, { actorId: "p1", action: { type: "nextStep", to: "declareAttackers" } });
+    if (!r.ok) throw new Error(r.error);
+    return { g: r.state, bear };
+  }
+  const tax = (): CardData => fakeCard("Propaganda", {
+    typeLine: "Enchantment",
+    manaCost: "{2}{U}",
+    oracleText: "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.",
+  });
+
+  it("provoquée : attaque le joueur sans taxe (p3) plutôt que de proposer une attaque refusée", () => {
+    const { g, bear } = setup((put) => { put("p2", tax()); });
+    const action = chooseBotAction(g, "p1")!;
+    const done = applyAction(g, { actorId: "p1", action });
+    expect(done.ok, done.ok ? "" : done.error).toBe(true);
+    expect(action).toEqual({ type: "declareAttackers", attackers: [{ cardId: bear, defender: "p3" }] });
+  });
+
+  it("provoquée, tous les adversaires taxent et rien à payer : le bot déclare zéro attaquant et le moteur l'accepte", () => {
+    const { g } = setup((put) => { put("p2", tax()); put("p3", tax()); });
+    const action = chooseBotAction(g, "p1")!;
+    const done = applyAction(g, { actorId: "p1", action });
+    expect(done.ok, done.ok ? "" : done.error).toBe(true);
+  });
+
+  it("Gideon Jura : le bot attaque le planeswalker désigné au lieu de proposer une attaque refusée", () => {
+    const { g, bear } = setup((put) => {
+      const pw = put("p2", fakeCard("Gideon", { typeLine: "Legendary Planeswalker — Gideon", manaCost: "{2}{W}{W}", loyalty: "6" } as Partial<CardData>));
+      void pw;
+    });
+    const pwId = Object.values(g.cards).find((c) => c.zone === "battlefield" && c.controllerId === "p2")!.instanceId;
+    g.cards[bear]!.goadedBy = [];
+    g.forcedAttacks = [{ playerId: "p1", permanentId: pwId, created: 0, turn: g.turn.number }];
+    const action = chooseBotAction(g, "p1")!;
+    const done = applyAction(g, { actorId: "p1", action });
+    expect(done.ok, done.ok ? "" : done.error).toBe(true);
+    expect(action).toEqual({ type: "declareAttackers", attackers: [{ cardId: bear, defender: "p2", permanent: pwId }] });
+  });
+});

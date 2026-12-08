@@ -12,7 +12,7 @@ import { canAttack, canBlock as canBlockAttacker, cantAttackPlayer, cantBlock, c
 import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
-import { applyAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
+import { applyAction, forcedAttackFor, handSizeDiscards, requiredBlocks } from "./reducer.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { attackTaxPerCreature, combatDuties, crewCost, crewPower, goadersOf, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
@@ -296,20 +296,29 @@ function isPermanentSpell(type: string): boolean {
  * on n'envoie que les créatures qu'aucun bloqueur adverse ne peut tuer sans
  * mourir… ou toutes si l'adversaire n'a rien pour bloquer.
  */
-function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; defender: PlayerId }[] {
+function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {
   const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
   if (foes.length === 0) return [];
   const chosen = chooseFreeAttacks(g, botId, foes);
+  // Gideon Jura & co (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
+  for (const card of attackersOf(g, botId)) {
+    const pw = forcedAttackFor(g, botId, card.instanceId);
+    if (!pw || cantAttackPlayer(g, card, pw.controllerId) || attackTaxPerCreature(g, pw.controllerId, true) > 0) continue;
+    const entry = { cardId: card.instanceId, defender: pw.controllerId, permanent: pw.instanceId };
+    const i = chosen.findIndex((a) => a.cardId === card.instanceId);
+    if (i >= 0) chosen[i] = entry;
+    else chosen.push(entry);
+  }
   // Les créatures provoquées attaquent forcément, un autre joueur que celui qui les a provoquées si possible.
   for (const card of attackersOf(g, botId)) {
     const goaders = goadersOf(g, card);
     if (!goaders.length) continue;
-    const allowed = foes.filter((f) => !cantAttackPlayer(g, card, f));
+    const allowed = foes.filter((f) => !cantAttackPlayer(g, card, f) && attackTaxPerCreature(g, f) === 0);
     if (allowed.length === 0) continue;
     const defender = allowed.find((f) => !goaders.includes(f)) ?? allowed[0]!;
     const existing = chosen.find((a) => a.cardId === card.instanceId);
     if (existing) {
-      if (goaders.includes(existing.defender) && !goaders.includes(defender)) existing.defender = defender;
+      if (!existing.permanent && ((goaders.includes(existing.defender) && !goaders.includes(defender)) || !allowed.includes(existing.defender))) existing.defender = defender;
     } else chosen.push({ cardId: card.instanceId, defender });
   }
   // « Attacks each combat if able » (Khârn) : vers un adversaire sans taxe d'attaque.
@@ -327,14 +336,16 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
  * retire donc des attaquants, les moins menaçants d'abord, jusqu'à ce que
  * l'attaque soit acceptée, quitte à n'attaquer personne.
  */
-function affordableAttacks(g: GameState, botId: PlayerId, attackers: { cardId: CardInstanceId; defender: PlayerId }[]): { cardId: CardInstanceId; defender: PlayerId }[] {
+function affordableAttacks(g: GameState, botId: PlayerId, attackers: { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[]): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {
   const power = (id: CardInstanceId) => creatureStats(g, g.cards[id]!).power;
-  const kept = [...attackers].sort((a, b) => power(b.cardId) - power(a.cardId));
+  // Les créatures obligées d'attaquer (508.1d) se retirent en dernier : retirer une créature facultative suffit d'abord.
+  const forced = (id: CardInstanceId) => goadersOf(g, g.cards[id]!).length > 0 || combatDuties(g, g.cards[id]!).has(ATTACKS_EACH_COMBAT);
+  const kept = [...attackers].sort((a, b) => Number(forced(b.cardId)) - Number(forced(a.cardId)) || power(b.cardId) - power(a.cardId));
   while (kept.length > 0 && !accepted(g, botId, { type: "declareAttackers", attackers: kept })) kept.pop();
   return kept;
 }
 
-function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { cardId: CardInstanceId; defender: PlayerId }[] {
+function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {
   const defender = [...foes].sort((a, b) => g.players[a]!.life - g.players[b]!.life)[0]!;
   const blockers = untappedCreatures(g, defender);
   const ready = attackersOf(g, botId);
