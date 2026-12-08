@@ -5,6 +5,10 @@
  *   npm run central -- groupes --distant https://magic-trims-central.xxx.workers.dev --cle CLE
  *   npm run central -- nouveau-groupe "Les amis" --distant https://… --cle CLE
  *
+ * Groupe relié à un serveur Discord (accès sans code pour ses membres) :
+ *   npm run central -- nouveau-groupe "Les amis" --serveur-discord ID [--role-discord ID] --distant … --cle CLE
+ *   npm run central -- lier-discord "Les amis" --serveur-discord ID [--role-discord ID] --distant … --cle CLE
+ *
  * Essai local, sans Cloudflare :
  *   npm run central                        démarre un serveur sur ce PC (port 47475)
  *   npm run central -- groupes             groupes de la base locale
@@ -31,11 +35,16 @@ const remote = option("--distant") ?? process.env.MAGIC_TRIMS_CENTRAL_URL;
 const adminKey = option("--cle") ?? process.env.MAGIC_TRIMS_CENTRAL_ADMIN_KEY;
 const port = Number(option("--port") ?? CENTRAL_DEFAULT_PORT);
 const dbPath = option("--base") ?? join(homedir(), ".magic-trims", "central.sqlite");
+const guildId = option("--serveur-discord");
+const roleId = option("--role-discord");
 const [command, ...rest] = args;
 
 function printGroups(groups: GroupWithCode[]): void {
   if (groups.length === 0) console.log("  (aucun groupe)");
-  for (const g of groups) console.log(`  ${g.code}   ${g.name}`);
+  for (const g of groups) {
+    const discord = g.guildId ? `   (serveur Discord ${g.guildId}${g.roleId ? `, rôle ${g.roleId}` : ""})` : "";
+    console.log(`  ${g.code}   ${g.name}${discord}`);
+  }
 }
 
 async function admin<T>(method: string, body?: unknown): Promise<T> {
@@ -53,15 +62,33 @@ async function admin<T>(method: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-if (command === "groupes" || command === "nouveau-groupe") {
+if (command === "groupes" || command === "nouveau-groupe" || command === "lier-discord") {
   try {
-    if (command === "nouveau-groupe") {
-      const name = rest.join(" ");
+    if (command === "lier-discord") {
+      const ref = rest.join(" ");
+      if (!ref) throw new Error("Indique le groupe (nom ou code).");
       const group = remote
-        ? await admin<GroupWithCode>("POST", { name })
+        ? await admin<GroupWithCode>("PUT", { group: ref, guildId: guildId ?? "", roleId: roleId ?? "" })
         : await local().then(({ nodeSql }) => {
             const sql = nodeSql(dbPath);
-            const g = new CentralStore(sql).createGroup(name);
+            const g = new CentralStore(sql).setGroupDiscord(ref, guildId ?? null, roleId ?? null);
+            sql.close();
+            return g;
+          });
+      if (!group) throw new Error("Groupe inconnu.");
+      console.log(
+        group.guildId
+          ? `Groupe « ${group.name} » relié au serveur Discord ${group.guildId}${group.roleId ? ` (rôle ${group.roleId})` : ""}.`
+          : `Groupe « ${group.name} » délié de Discord.`,
+      );
+    } else if (command === "nouveau-groupe") {
+      const name = rest.join(" ");
+      const discord = { ...(guildId ? { guildId } : {}), ...(roleId ? { roleId } : {}) };
+      const group = remote
+        ? await admin<GroupWithCode>("POST", { name, ...discord })
+        : await local().then(({ nodeSql }) => {
+            const sql = nodeSql(dbPath);
+            const g = new CentralStore(sql).createGroup(name, discord);
             sql.close();
             return g;
           });
@@ -84,7 +111,7 @@ if (command === "groupes" || command === "nouveau-groupe") {
     process.exit(1);
   }
 } else if (command) {
-  console.error(`Commande inconnue : ${command}. Commandes : groupes, nouveau-groupe <nom>.`);
+  console.error(`Commande inconnue : ${command}. Commandes : groupes, nouveau-groupe <nom>, lier-discord <groupe>.`);
   process.exit(1);
 }
 

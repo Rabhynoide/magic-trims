@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { CENTRAL_DEFAULT_PORT } from "@magic-trims/core";
-import { createHandler } from "./handler.js";
+import { createHandler, type HandlerOptions } from "./handler.js";
 import { CentralStore, type Sql } from "./store.js";
 
 /**
@@ -19,6 +19,7 @@ export interface CentralServerOptions {
   /** Fichier SQLite (`:memory:` pour les tests). */
   dbPath: string;
   adminKey?: string;
+  discord?: HandlerOptions["discord"];
 }
 
 export interface CentralServer {
@@ -43,7 +44,7 @@ export function nodeSql(path: string): Sql & { close(): void } {
 export async function startCentralServer(options: CentralServerOptions): Promise<CentralServer> {
   const sql = nodeSql(options.dbPath);
   const store = new CentralStore(sql);
-  const handler = createHandler(store, { adminKey: options.adminKey });
+  const handler = createHandler(store, { adminKey: options.adminKey, discord: options.discord });
 
   const http: Server = createServer((req, res) => {
     void (async () => {
@@ -95,7 +96,7 @@ async function toRequest(req: IncomingMessage): Promise<Request> {
     if (typeof value === "string") headers.set(key, value);
   }
   const method = req.method ?? "GET";
-  return new Request(`http://localhost${req.url ?? "/"}`, {
+  return new Request(`http://${req.headers.host ?? "localhost"}${req.url ?? "/"}`, {
     method,
     headers,
     ...(method !== "GET" && method !== "HEAD" ? { body: Buffer.concat(chunks) } : {}),

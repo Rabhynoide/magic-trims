@@ -17,6 +17,11 @@ const api: MagicApi = {
   resolveCards: (lines) => ipcRenderer.invoke("cards:resolve", lines),
   central: {
     join: (url, code, name) => ipcRenderer.invoke("central:join", url, code, name),
+    discordStart: (url) => ipcRenderer.invoke("central:discordStart", url),
+    discordPoll: (url, auth) => ipcRenderer.invoke("central:discordPoll", url, auth),
+    discordJoin: (url, auth, groupId, name) => ipcRenderer.invoke("central:discordJoin", url, auth, groupId, name),
+    listDevices: (conn) => ipcRenderer.invoke("central:listDevices", conn),
+    removeDevice: (conn, id) => ipcRenderer.invoke("central:removeDevice", conn, id),
     listDecks: (conn) => ipcRenderer.invoke("central:listDecks", conn),
     shareDeck: (conn, deck) => ipcRenderer.invoke("central:shareDeck", conn, deck),
     unshareDeck: (conn, id) => ipcRenderer.invoke("central:unshareDeck", conn, id),

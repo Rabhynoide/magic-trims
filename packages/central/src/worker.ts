@@ -12,6 +12,9 @@ export interface Env {
   CENTRAL: DurableObjectNamespace<CentralObject>;
   /** Secret défini avec `wrangler secret put ADMIN_KEY`. */
   ADMIN_KEY?: string;
+  /** Application Discord : identifiant (variable) et secret (`wrangler secret put DISCORD_CLIENT_SECRET`). */
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
 }
 
 export class CentralObject extends DurableObject<Env> {
@@ -26,7 +29,13 @@ export class CentralObject extends DurableObject<Env> {
         sql.exec(query, ...params).toArray() as unknown as T[],
       run: (query, ...params) => void sql.exec(query, ...params),
     });
-    this.handler = createHandler(store, { adminKey: env.ADMIN_KEY });
+    this.handler = createHandler(store, {
+      adminKey: env.ADMIN_KEY,
+      discord:
+        env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET
+          ? { clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET }
+          : undefined,
+    });
   }
 
   override fetch(request: Request): Promise<Response> {
