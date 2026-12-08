@@ -26,8 +26,35 @@ export interface CentralConnection {
   token: string;
 }
 
+/** Un appareil connecté au compte (une session par PC). */
+export interface CentralDevice {
+  id: string;
+  label: string;
+  createdAt: number;
+  lastSeen: number;
+}
+
+/** Groupe ouvert à un compte Discord (il est membre du serveur Discord du groupe). */
+export interface CentralDiscordGroup {
+  id: string;
+  name: string;
+  /** Surnom du joueur sur le serveur Discord. */
+  nick: string | null;
+  /** Joueur déjà lié à ce compte Discord dans le groupe. */
+  existing: string | null;
+  /** Anciens joueurs (créés avant Discord) à reprendre. */
+  claimable: string[];
+}
+
+/** Connexion Discord en cours : `state` voyage par le navigateur, `secret` reste dans l'appli. */
+export interface CentralDiscordAuth {
+  state: string;
+  secret: string;
+}
+
 export interface CentralJoinResult {
   token: string;
+  deviceId?: string;
   member: CentralMember;
   group: CentralGroup;
 }
@@ -136,12 +163,40 @@ export class CentralClient {
   }
 
   /** Rejoint un groupe avec son code ; renvoie le jeton à garder. */
-  join(code: string, name: string): Promise<CentralJoinResult> {
-    return this.request("POST", "/api/join", { code, name });
+  join(target: string | { groupId: string }, name: string, options: { device?: string; auth?: CentralDiscordAuth } = {}): Promise<CentralJoinResult> {
+    return this.request("POST", "/api/join", {
+      ...(typeof target === "string" ? { code: target } : { groupId: target.groupId }),
+      name,
+      ...(options.device ? { device: options.device } : {}),
+      ...(options.auth ? { authState: options.auth.state, authSecret: options.auth.secret } : {}),
+    });
   }
 
-  me(): Promise<{ member: CentralMember; group: CentralGroup }> {
+  /** Version du serveur et connexion Discord disponible ou non. */
+  info(): Promise<{ service: string; version: number; discord?: boolean }> {
+    return this.request("GET", "/api");
+  }
+
+  /** Démarre une connexion Discord : ouvrir `url` dans le navigateur, puis interroger `authPoll`. */
+  authStart(): Promise<CentralDiscordAuth & { url: string }> {
+    return this.request("POST", "/api/auth/start", {});
+  }
+
+  authPoll(auth: CentralDiscordAuth): Promise<{ status: "pending" } | { status: "ready"; name: string; groups: CentralDiscordGroup[] }> {
+    return this.request("POST", "/api/auth/poll", auth);
+  }
+
+  me(): Promise<{ member: CentralMember; group: CentralGroup; deviceId: string | null; discord: boolean }> {
     return this.request("GET", "/api/me");
+  }
+
+  listDevices(): Promise<(CentralDevice & { current: boolean })[]> {
+    return this.request<{ devices: (CentralDevice & { current: boolean })[] }>("GET", "/api/devices").then((r) => r.devices);
+  }
+
+  /** Déconnecte un appareil du compte. */
+  removeDevice(id: string): Promise<void> {
+    return this.request("DELETE", `/api/devices/${encodeURIComponent(id)}`);
   }
 
   listDecks(): Promise<SharedDeck[]> {

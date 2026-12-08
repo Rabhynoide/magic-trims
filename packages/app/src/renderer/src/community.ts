@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { SharedDeck } from "@magic-trims/core";
+import type { CentralDiscordAuth, CentralDiscordGroup, SharedDeck } from "@magic-trims/core";
 import type { CentralResult } from "../../shared/api";
 import { session } from "./session";
 import { storage, type CentralSettings, type SavedDeck } from "./storage";
@@ -20,6 +20,12 @@ export interface Community {
   busy: boolean;
   refresh(): void;
   connect(url: string, code: string, name: string): Promise<boolean>;
+  /** Connexion Discord en cours (navigateur ouvert, puis choix du groupe et du joueur). */
+  discord: DiscordLogin | null;
+  /** Ouvre Discord dans le navigateur. `false` : le serveur n'a pas Discord (utiliser le code du groupe). */
+  startDiscord(url: string): Promise<boolean>;
+  cancelDiscord(): void;
+  finishDiscord(groupId: string, name: string): Promise<boolean>;
   disconnect(): void;
   /** Partage (ou met à jour) un de mes decks. */
   share(deck: SavedDeck): Promise<void>;
@@ -28,6 +34,13 @@ export interface Community {
   isSharedByMe(id: string): boolean;
   isMine(deck: SharedDeck): boolean;
 }
+
+export type DiscordLogin =
+  | { phase: "waiting"; url: string; auth: CentralDiscordAuth }
+  | { phase: "choose"; url: string; auth: CentralDiscordAuth; discordName: string; groups: CentralDiscordGroup[] };
+
+/** La connexion Discord expire au bout de 15 minutes côté serveur. */
+const DISCORD_WAIT_MS = 10 * 60_000;
 
 function failure<T>(result: CentralResult<T>): string | null {
   return result.ok ? null : result.error;
@@ -41,6 +54,30 @@ export function useCommunity(): Community {
   const [expired, setExpired] = useState(false);
   const [decks, setDecks] = useState<SharedDeck[]>([]);
   const [busy, setBusy] = useState(false);
+  const [discord, setDiscord] = useState<DiscordLogin | null>(null);
+
+  // Attend que le navigateur ait terminé la connexion Discord.
+  const waiting = discord?.phase === "waiting" ? discord : null;
+  useEffect(() => {
+    if (!waiting || !api) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - started > DISCORD_WAIT_MS) {
+        setDiscord(null);
+        session.toast("Connexion Discord expirée : recommence.");
+        return;
+      }
+      void api.discordPoll(waiting.url, waiting.auth).then((r) => {
+        if (!r.ok) {
+          setDiscord(null);
+          session.toast(`Connexion Discord impossible : ${r.error}`);
+        } else if (r.value.status === "ready") {
+          setDiscord({ phase: "choose", url: waiting.url, auth: waiting.auth, discordName: r.value.name, groups: r.value.groups });
+        }
+      });
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [api, waiting]);
 
   const refresh = useCallback(() => {
     if (!settings) {
@@ -91,6 +128,46 @@ export function useCommunity(): Community {
     }
   };
 
+  const startDiscord = async (url: string) => {
+    if (!api) {
+      session.toast("Le serveur central n'est accessible que dans l'appli Windows.");
+      return true;
+    }
+    setBusy(true);
+    try {
+      const r = await api.discordStart(url);
+      if (!r.ok) {
+        session.toast(`Connexion impossible : ${r.error}`);
+        return true;
+      }
+      if (!r.value.discord) return false;
+      setDiscord({ phase: "waiting", url, auth: r.value.auth });
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const finishDiscord = async (groupId: string, name: string) => {
+    if (!api || discord?.phase !== "choose") return false;
+    setBusy(true);
+    try {
+      const r = await api.discordJoin(discord.url, discord.auth, groupId, name);
+      if (!r.ok) {
+        session.toast(`Impossible de rejoindre le groupe : ${r.error}`);
+        return false;
+      }
+      const next: CentralSettings = { url: r.value.url, token: r.value.token, member: r.value.member, group: r.value.group };
+      storage.setCentral(next);
+      setSettings(next);
+      setDiscord(null);
+      session.toast(`Tu as rejoint le groupe « ${r.value.group.name} ».`, "info");
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const disconnect = () => {
     storage.setCentral(null);
     setSettings(null);
@@ -129,6 +206,10 @@ export function useCommunity(): Community {
     busy,
     refresh,
     connect,
+    discord,
+    startDiscord,
+    cancelDiscord: () => setDiscord(null),
+    finishDiscord,
     disconnect,
     share,
     unshare,
