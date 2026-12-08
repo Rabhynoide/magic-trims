@@ -1,10 +1,12 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, net, shell } from "electron";
 import {
   archidektDeckId,
   CentralClient,
+  type CentralDiscordAuth,
   CentralError,
   fetchArchidektDeck,
   isIssueUrl,
@@ -202,11 +204,36 @@ const centralFetch = (url: string, init: RequestInit) => net.fetch(url, init);
 const centralClient = (conn: CentralConnection) =>
   new CentralClient({ url: conn.url, token: conn.token, fetch: centralFetch });
 
+/** Nom de ce PC dans la liste « Mes appareils » du compte. */
+const deviceLabel = () => hostname().slice(0, 60) || "Appareil";
+
 ipcMain.handle("central:join", (_e, url: string, code: string, name: string) =>
   central(async () => {
     const client = new CentralClient({ url, fetch: centralFetch });
-    return { ...(await client.join(code, name)), url: client.url };
+    return { ...(await client.join(code, name, { device: deviceLabel() })), url: client.url };
   }),
+);
+ipcMain.handle("central:discordStart", (_e, url: string) =>
+  central(async () => {
+    const client = new CentralClient({ url, fetch: centralFetch });
+    if (!(await client.info()).discord) return { discord: false as const };
+    const { url: authorizeUrl, ...auth } = await client.authStart();
+    await shell.openExternal(authorizeUrl);
+    return { discord: true as const, auth };
+  }),
+);
+ipcMain.handle("central:discordPoll", (_e, url: string, auth: CentralDiscordAuth) =>
+  central(() => new CentralClient({ url, fetch: centralFetch }).authPoll(auth)),
+);
+ipcMain.handle("central:discordJoin", (_e, url: string, auth: CentralDiscordAuth, groupId: string, name: string) =>
+  central(async () => {
+    const client = new CentralClient({ url, fetch: centralFetch });
+    return { ...(await client.join({ groupId }, name, { device: deviceLabel(), auth })), url: client.url };
+  }),
+);
+ipcMain.handle("central:listDevices", (_e, conn: CentralConnection) => central(() => centralClient(conn).listDevices()));
+ipcMain.handle("central:removeDevice", (_e, conn: CentralConnection, id: string) =>
+  central(() => centralClient(conn).removeDevice(id)),
 );
 ipcMain.handle("central:listDecks", (_e, conn: CentralConnection) => central(() => centralClient(conn).listDecks()));
 ipcMain.handle("central:shareDeck", (_e, conn: CentralConnection, deck: ShareDeckInput) =>

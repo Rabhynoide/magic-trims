@@ -8,12 +8,29 @@ Le serveur central sert à **partager des decks entre amis d'un même groupe** e
 |---|---|---|
 | Hébergement | **Cloudflare Workers + Durable Objects**, offre gratuite | Gratuit, sans carte bancaire, toujours disponible, sans machine à entretenir. |
 | Données | SQLite intégré au Durable Object | Pas de base à créer ni à payer ; les données restent chez Cloudflare. |
-| Comptes | Un **code secret par groupe d'amis** + un pseudo | Pas d'e-mail ni de mot de passe à gérer entre amis. |
+| Comptes | **Connexion Discord** (OAuth2) ; le groupe est un **serveur Discord** (membre, ou rôle précis) ; une session par appareil | Rien à retenir, plusieurs PC, accès retiré en quittant le serveur Discord. Ancien mode (code du groupe + pseudo) gardé tant que Discord n'est pas configuré sur le serveur. |
 | Code | `packages/central` : la logique (`handler.ts`, `store.ts`) n'utilise que des API web standard | Le même code tourne sur Cloudflare et dans un petit serveur Node d'essai local (et les tests). |
 
 **Limites de l'offre gratuite** : 100 000 requêtes par jour, très au-delà de l'usage d'un groupe d'amis (chaque ouverture de l'onglet Communauté ou partage = 1 requête). En cas de dépassement, les requêtes échouent jusqu'au lendemain ; rien n'est jamais facturé.
 
-### Comptes et sécurité
+### Connexion Discord (compte, groupe, appareils)
+
+- **Flux** : « Se connecter avec Discord » ouvre le navigateur sur la page d'autorisation Discord. Discord renvoie vers `/api/auth/callback` du serveur central, qui échange le code (le secret de l'application ne quitte jamais Cloudflare), lit l'identité et les serveurs du compte, puis l'appli récupère le résultat en interrogeant `/api/auth/poll` avec un secret qu'elle seule connaît. Aucun port local n'est ouvert.
+- **Groupe = serveur Discord** : un groupe relié à un serveur Discord est ouvert à ses membres (et au rôle demandé, s'il y en a un), sans code. Le surnom du serveur est proposé comme nom de joueur. Un groupe relié refuse aussi le code pour les non-membres.
+- **Appareils** : chaque connexion crée sa propre session ; se connecter depuis un autre PC ne déconnecte pas le premier. « Mes appareils » (Accueil, Groupe d'amis) permet d'en déconnecter un.
+- **Migration** : à la première connexion Discord, un ancien joueur (pseudo créé avant Discord) choisit « Reprendre un ancien joueur » : ses decks et parties restent les siens, l'ancien jeton est invalidé. Un pseudo lié à un compte Discord ne peut plus être pris par un autre compte.
+- **Obligatoire** : dès que `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET` sont définis, rejoindre sans Discord est refusé (403). Les jetons déjà en place continuent de marcher jusqu'à la reconnexion.
+
+#### Mise en place de Discord (une fois)
+
+1. Sur <https://discord.com/developers/applications> → **New Application** (nom : Magic Trims). Dans **OAuth2**, note le **Client ID** et **Reset Secret** pour obtenir le **Client Secret**.
+2. Dans **OAuth2 → Redirects**, ajoute `https://magic-trims-central.xxx.workers.dev/api/auth/callback` (ton adresse du serveur central).
+3. Récupère l'**identifiant de ton serveur Discord** : Discord → Paramètres → Avancés → active le **mode développeur**, puis clic droit sur l'icône du serveur → **Copier l'identifiant du serveur**. (Pour exiger un rôle : Paramètres du serveur → Rôles → clic droit sur le rôle → Copier l'identifiant.)
+4. Dans `packages/central/wrangler.toml`, ajoute sous `compatibility_date` : `[vars]` puis `DISCORD_CLIENT_ID = "<Client ID>"`. Le secret : `cd packages/central && npx wrangler@4 secret put DISCORD_CLIENT_SECRET`.
+5. `npm run central:deploy`.
+6. Relie le groupe existant : `npm run central -- lier-discord "Magic at the beach" --serveur-discord <ID serveur> [--role-discord <ID rôle>] --distant https://… --cle TA_CLE`. Un nouveau groupe : `nouveau-groupe "Nom" --serveur-discord …`.
+
+### Comptes et sécurité (ancien mode, tant que Discord n'est pas configuré)
 
 - Le code du groupe (ex. `K7Q2M-9XRTA`) est à donner aux amis. Casse, espaces et tirets sont ignorés à la saisie.
 - En rejoignant, chaque joueur reçoit un jeton que l'appli garde ; le serveur n'en stocke que l'empreinte (SHA-256).
@@ -89,8 +106,14 @@ Toutes les réponses sont en JSON. Les routes marquées 🔒 demandent l'en-têt
 
 | Méthode | Chemin | Rôle |
 |---|---|---|
-| GET | `/api` | Vérifie qu'il s'agit d'un serveur Magic Trims. |
-| POST | `/api/join` `{ code, name }` | Rejoint un groupe, renvoie `{ token, member, group }`. |
+| GET | `/api` | Vérifie qu'il s'agit d'un serveur Magic Trims ; `discord` : connexion Discord configurée. |
+| POST | `/api/join` `{ code ou groupId, name, device?, authState?, authSecret? }` | Rejoint un groupe (avec Discord : `authState`/`authSecret` ; `groupId` pour un groupe relié à un serveur Discord), renvoie `{ token, member, group, deviceId }`. |
+| POST | `/api/auth/start` | Démarre une connexion Discord : `{ state, secret, url }`. |
+| GET | `/api/auth/callback` | Retour de Discord (page affichée dans le navigateur). |
+| POST | `/api/auth/poll` `{ state, secret }` | `pending`, ou `ready` avec les groupes ouverts à ce compte. |
+| GET 🔒 | `/api/devices` | Appareils du compte. |
+| DELETE 🔒 | `/api/devices/:id` | Déconnecte un appareil. |
+| PUT 🔑 | `/api/admin/groups` `{ group, guildId, roleId? }` | Relie un groupe à un serveur Discord (`guildId` vide : le délie). |
 | GET 🔒 | `/api/me` | Joueur et groupe du jeton. |
 | GET 🔒 | `/api/decks` | Decks partagés du groupe. |
 | PUT 🔒 | `/api/decks/:id` `{ name, text, deck }` | Partage ou met à jour un de ses decks. |
