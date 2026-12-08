@@ -216,6 +216,8 @@ export function piecesMatch(g: GameState, c: TriggerCondition, event: TriggerEve
     case "combat":
       if (event.type !== "attacks" && event.type !== "blocks") return false;
       if (!(event.type === "attacks" ? c.attacks : c.blocks)) return false;
+      // MacCready, Lamplight Mayor : « a creature with power 4 or greater attacks you » : le joueur attaqué est le contrôleur de la source.
+      if (c.defender === "you" && (event.type !== "attacks" || g.combat?.attackers[event.cardId] !== me)) return false;
       return subjectOk(event.cardId) && onBattlefield(g, event.cardId, f, me);
     case "unblocked":
       return event.type === "unblocked" && event.cardIds.some((id) => subjectOk(id) && onBattlefield(g, id, f, me));

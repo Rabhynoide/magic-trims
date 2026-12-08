@@ -188,7 +188,17 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         // Storm : la créature de l'événement, si elle est toujours là.
         const victim = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (victim?.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
-      } else if (legal[effect.target]) state.dealt += dealDamage(g, sourceName, targets[effect.target]!, amountOf(effect.amount), damageFrom);
+      } else if (legal[effect.target]) {
+        let to = targets[effect.target]!;
+        // Craig Boone : le contrôleur de la créature visée choisit qui subit les blessures (608.2d : choix à la résolution).
+        const victim = to.kind === "card" ? g.cards[to.id] : undefined;
+        const n = amountOf(effect.amount);
+        if (effect.orController && victim && n > 0 && !g.players[victim.controllerId]!.hasConceded) {
+          const pick = askReplacementChoice(victim.controllerId, `${sourceName} : ${n} blessure(s) à ${cardName(g, victim)}, ou à toi ?`, [{ id: "creature", label: `Les infliger à ${cardName(g, victim)}` }, { id: "player", label: "Les subir toi-même" }], "creature");
+          if (pick === "player") to = { kind: "player", id: victim.controllerId };
+        }
+        state.dealt += dealDamage(g, sourceName, to, n, damageFrom);
+      }
       break;
     }
     case "damageEventPlayerCreatures": {

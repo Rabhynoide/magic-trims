@@ -780,6 +780,8 @@ export interface PlayerState {
   lifeGainedThisTurn?: { turn: number; amount: number };
   /** Dernier tour où ce joueur a déclaré des attaquants (« if you attacked this turn », Raid). */
   attackedTurn?: number;
+  /** Rose, Cutthroat Raider : les joueurs attaqués ce tour (« for each opponent you attacked »). */
+  attackedPlayersTurn?: { turn: number; ids: PlayerId[]; /** Windbrisk Heights : créatures déclarées attaquantes ce tour. */ creatures?: number };
   /** Nombre de gains et de pertes de vie de ce joueur ce tour (« for the first time each turn » : Vanguard Seraph). */
   lifeEvents?: { turn: number; gains: number; losses: number };
   /** Mana dépensé ce tour pour lancer des sorts (dépenser N, 700.14). */
