@@ -6,7 +6,7 @@
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
 import { counterKey } from "./counters.js";
-import { characteristics, memoInScope, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
+import { characteristics, characteristicsBeforePT, memoInScope, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { applyDamageOp, damageOpLabel, parseDamageModify, type DamageModify } from "./damage-modify.js";
@@ -2295,7 +2295,23 @@ export function isModified(g: GameState, card: CardInstance): boolean {
 
 /** Le permanent correspond-il au filtre ? `source` : le permanent qui porte l'effet. */
 export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
-  return matchesFilterState(g, card, stateOf(g, card), filter, source);
+  // Les tests qui ne regardent pas les caractéristiques d'abord : calculer les couches d'un permanent écarté d'avance
+  // (« you control » face à un permanent adverse) coûte cher quand un effet compte des permanents (Jodah).
+  if (filter.others && card.instanceId === source.instanceId) return false;
+  if (filter.self && card.instanceId !== source.instanceId) return false;
+  if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
+  if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
+  // Sans condition de force ou d'endurance, les couches 1 à 6 suffisent (613.4 : la couche 7 ne change rien d'autre).
+  const st = filter.stat || card.zone !== "battlefield" ? stateOf(g, card) : characteristicsBeforePT(g, card);
+  return matchesFilterState(g, card, st, filter, source);
+}
+
+const wordRes = new Map<string, RegExp>();
+/** `\\bmot\\b`, insensible à la casse, compilé une seule fois (appelé pour chaque permanent compté). */
+function wordRe(t: string): RegExp {
+  let re = wordRes.get(t);
+  if (!re) wordRes.set(t, (re = new RegExp(`\\b${t}\\b`, "i")));
+  return re;
 }
 
 /**
@@ -2308,7 +2324,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   const typeLine = stateTypeLine(st);
-  const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
+  const has = (t: string) => wordRe(t).test(typeLine);
   if (!filter.types.every(has) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;
   if (filter.notTypes?.some(has)) return false;
   if (filter.nonbasic && st.supertypes.includes("Basic")) return false;

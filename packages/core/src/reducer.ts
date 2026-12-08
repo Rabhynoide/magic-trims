@@ -435,85 +435,88 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     if (g.combat.attackersDeclared) throw new ActionError("Les attaquants sont déjà déclarés.");
     assertStackEmpty(g);
-    const seen = new Set<CardInstanceId>();
-    for (const { cardId, defender, permanent, exert } of attackers) {
-      const card = getCard(g, cardId);
-      const name = cardName(g, card);
-      if (seen.has(cardId)) throw new ActionError(`${name} est déclaré deux fois.`);
-      if (exert && !mayExert(g.cardData[card.cardId], card.faceIndex)) throw new ActionError(`${name} ne peut pas être épuisé en attaquant.`);
-      seen.add(cardId);
-      if (card.zone !== "battlefield" || !isActivePlayer(g, card.controllerId)) {
-        throw new ActionError(`${name} n'est pas une de tes créatures sur le champ de bataille.`);
+    // Vérifications en lecture seule : une portée de couches pour toutes (chaque créature est relue par chaque règle).
+    withLayerScope(g, () => {
+      const seen = new Set<CardInstanceId>();
+      for (const { cardId, defender, permanent, exert } of attackers) {
+        const card = getCard(g, cardId);
+        const name = cardName(g, card);
+        if (seen.has(cardId)) throw new ActionError(`${name} est déclaré deux fois.`);
+        if (exert && !mayExert(g.cardData[card.cardId], card.faceIndex)) throw new ActionError(`${name} ne peut pas être épuisé en attaquant.`);
+        seen.add(cardId);
+        if (card.zone !== "battlefield" || !isActivePlayer(g, card.controllerId)) {
+          throw new ActionError(`${name} n'est pas une de tes créatures sur le champ de bataille.`);
+        }
+        if (!isCreature(g, card)) throw new ActionError(`${name} n'est pas une créature.`);
+        if (card.tapped) throw new ActionError(`${name} est engagé.`);
+        if (card.summoningSick && !hasKeyword(g, card, "Haste") && !canAttackAsThoughHaste(g, card)) {
+          throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
+        }
+        if (defenderBlocksAttack(g, card)) throw new ActionError(`${name} a le défenseur et ne peut pas attaquer.`);
+        if (cantAttack(g, card)) throw new ActionError(`${name} ne peut pas attaquer.`);
+        const target = getPlayer(g, defender);
+        if (target.hasConceded) throw new ActionError(`${target.name} a abandonné.`);
+        if (isActivePlayer(g, defender)) throw new ActionError("On n'attaque pas son propre camp.");
+        if (permanent) {
+          const pw = g.cards[permanent];
+          if (!pw || pw.zone !== "battlefield") throw new ActionError("Cette cible d'attaque n'est plus sur le champ de bataille.");
+          const owner = permanentDefender(g, pw);
+          if (owner === null) throw new ActionError(`${cardName(g, pw)} n'est ni un planeswalker ni une bataille : on ne peut pas l'attaquer.`);
+          if (owner !== defender) throw new ActionError(`${cardName(g, pw)} est défendu(e) par ${getPlayer(g, owner).name}.`);
+        }
+        const forbidden = cantAttackPlayer(g, card, defender);
+        if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
       }
-      if (!isCreature(g, card)) throw new ActionError(`${name} n'est pas une créature.`);
-      if (card.tapped) throw new ActionError(`${name} est engagé.`);
-      if (card.summoningSick && !hasKeyword(g, card, "Haste") && !canAttackAsThoughHaste(g, card)) {
-        throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
+      // « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer.
+      if (g.settings.enforceRules && attackers.length === 1) {
+        const solo = g.cards[attackers[0]!.cardId];
+        if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
       }
-      if (defenderBlocksAttack(g, card)) throw new ActionError(`${name} a le défenseur et ne peut pas attaquer.`);
-      if (cantAttack(g, card)) throw new ActionError(`${name} ne peut pas attaquer.`);
-      const target = getPlayer(g, defender);
-      if (target.hasConceded) throw new ActionError(`${target.name} a abandonné.`);
-      if (isActivePlayer(g, defender)) throw new ActionError("On n'attaque pas son propre camp.");
-      if (permanent) {
-        const pw = g.cards[permanent];
-        if (!pw || pw.zone !== "battlefield") throw new ActionError("Cette cible d'attaque n'est plus sur le champ de bataille.");
-        const owner = permanentDefender(g, pw);
-        if (owner === null) throw new ActionError(`${cardName(g, pw)} n'est ni un planeswalker ni une bataille : on ne peut pas l'attaquer.`);
-        if (owner !== defender) throw new ActionError(`${cardName(g, pw)} est défendu(e) par ${getPlayer(g, owner).name}.`);
+      if (g.settings.enforceRules && attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
+      // Judoon Enforcers (508.1c) : au plus une créature attaque ce joueur (ses planeswalkers et batailles ne comptent pas).
+      if (g.settings.enforceRules) {
+        for (const id of new Set(attackers.map((a) => a.defender))) {
+          if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
+        }
       }
-      const forbidden = cantAttackPlayer(g, card, defender);
-      if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
-    }
-    // « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer.
-    if (g.settings.enforceRules && attackers.length === 1) {
-      const solo = g.cards[attackers[0]!.cardId];
-      if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
-    }
-    if (g.settings.enforceRules && attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
-    // Judoon Enforcers (508.1c) : au plus une créature attaque ce joueur (ses planeswalkers et batailles ne comptent pas).
-    if (g.settings.enforceRules) {
-      for (const id of new Set(attackers.map((a) => a.defender))) {
-        if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
+      // Gideon Jura (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
+      if (g.settings.enforceRules) {
+        {
+          for (const id of actor.zones.battlefield) {
+            const c = g.cards[id]!;
+            const forced = forcedAttackFor(g, actor.id, id);
+            if (!forced) continue;
+            if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
+            if (!attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
+          }
+        }
       }
-    }
-    // Gideon Jura (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
-    if (g.settings.enforceRules) {
-      {
+      // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
+      if (g.settings.enforceRules) {
+        const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
         for (const id of actor.zones.battlefield) {
           const c = g.cards[id]!;
-          const forced = forcedAttackFor(g, actor.id, id);
-          if (!forced) continue;
-          if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
-          if (!attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
+          const goaders = goadersOf(g, c);
+          if (!goaders.length || !canAttack(g, c)) continue;
+          // Queen Mother Ramonda : seulement les joueurs que la créature a le droit d'attaquer.
+          // Une taxe d'attaque n'est jamais obligatoire (508.1d) : un adversaire qui en impose une ne compte pas.
+          const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
+          if (allowed.length === 0) continue;
+          const declared = attackers.find((a) => a.cardId === id);
+          const name = cardName(g, c);
+          if (!declared) throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
+          const others = allowed.filter((f) => !goaders.includes(f));
+          if (others.length > 0 && goaders.includes(declared.defender)) {
+            throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
+          }
         }
       }
-    }
-    // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
-    if (g.settings.enforceRules) {
-      const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
-      for (const id of actor.zones.battlefield) {
-        const c = g.cards[id]!;
-        const goaders = goadersOf(g, c);
-        if (!goaders.length || !canAttack(g, c)) continue;
-        // Queen Mother Ramonda : seulement les joueurs que la créature a le droit d'attaquer.
-        // Une taxe d'attaque n'est jamais obligatoire (508.1d) : un adversaire qui en impose une ne compte pas.
-        const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
-        if (allowed.length === 0) continue;
-        const declared = attackers.find((a) => a.cardId === id);
-        const name = cardName(g, c);
-        if (!declared) throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
-        const others = allowed.filter((f) => !goaders.includes(f));
-        if (others.length > 0 && goaders.includes(declared.defender)) {
-          throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
-        }
+      // « Attacks each combat if able » (508.1d) : la créature attaque si elle le peut ; une taxe d'attaque n'est jamais obligatoire.
+      if (g.settings.enforceRules) {
+        const breach = attackDutyBreach(g, actor, attackers.map((a) => a.cardId));
+        if (breach) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut.`);
       }
-    }
-    // « Attacks each combat if able » (508.1d) : la créature attaque si elle le peut ; une taxe d'attaque n'est jamais obligatoire.
-    if (g.settings.enforceRules) {
-      const breach = attackDutyBreach(g, actor, attackers.map((a) => a.cardId));
-      if (breach) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut.`);
-    }
+    });
     // Taxes d'attaque (Ghostly Prison, Propaganda…) : payées d'office, en engageant des terrains au besoin.
     if (g.settings.enforceRules) {
       let tax = 0;
@@ -4122,6 +4125,11 @@ function requirementObeyed(blockers: Record<CardInstanceId, CardInstanceId>, r: 
  * « must be blocked if able »). Une exigence qui ne peut pas être respectée sans enfreindre une restriction n'existe pas (« if able »).
  */
 function blockRequirementsOf(g: GameState, playerId: PlayerId): BlockRequirement[] {
+  // Lecture seule : chaque paire bloqueur / attaquant relit les mêmes caractéristiques, calculées une fois dans la portée.
+  return withLayerScope(g, () => blockRequirementsIn(g, playerId));
+}
+
+function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement[] {
   const combat = g.combat;
   if (!combat) return [];
   const out: BlockRequirement[] = [];
@@ -8440,6 +8448,18 @@ function findManaSource(
   exclude: CardInstanceId,
   spell?: { typeLine: string; oracleText: string; ability?: boolean },
   xCost = false,
+): { card: CardInstance; choice: number } | null {
+  // Lecture seule : une portée de couches pour toutes les sources de mana du joueur.
+  return withLayerScope(g, () => findManaSourceIn(g, actor, need, exclude, spell, xCost));
+}
+
+function findManaSourceIn(
+  g: GameState,
+  actor: PlayerState,
+  need: ManaNeed,
+  exclude: CardInstanceId,
+  spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined,
+  xCost: boolean,
 ): { card: CardInstance; choice: number } | null {
   let best: { card: CardInstance; choice: number; score: number } | null = null;
   for (const id of actor.zones.battlefield) {

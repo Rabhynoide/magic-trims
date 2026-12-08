@@ -1,7 +1,7 @@
 import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
-import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf } from "../layers.js";
+import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
 import { noteAttached, CREATURE_TYPE_OPTION, addCounters, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
@@ -212,8 +212,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     case "shareKeywords": {
       // Odric : les mots-clés sont vérifiés à la résolution, puis donnés à toutes les créatures du contrôleur.
-      const mine = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !c.faceDown && isCreature(g, c));
-      const shared = effect.keywords.filter((k) => mine.some((c) => hasKeyword(g, c, (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword)));
+      // Lecture seule d'abord (une portée de couches : chaque mot-clé relit toutes les créatures), puis le don.
+      const { mine, shared } = withLayerScope(g, () => {
+        const mine = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !c.faceDown && isCreature(g, c));
+        return { mine, shared: effect.keywords.filter((k) => mine.some((c) => hasKeyword(g, c, (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword))) };
+      });
       for (const c of mine) grantKeywords(g, c, shared);
       const label = shared.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(", ");
       log(g, null, shared.length > 0 ? `Les créatures de ${caster.name} gagnent ${label} jusqu'à la fin du tour.` : `Aucun mot-clé à partager.`);

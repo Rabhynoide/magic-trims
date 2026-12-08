@@ -72,16 +72,16 @@ function applyOne<S>(world: World<S>, e: LayerEffect<S>, locked: Map<string, str
  * 613.8a : `a` dépend-il de `b` ? Oui si les deux sont dans la même couche, que `a` et `b` sont tous deux des CDA ou
  * aucun, et qu'appliquer `b` change l'existence de `a`, ce à quoi il s'applique ou ce qu'il y fait.
  */
-export function dependsOn<S>(world: World<S>, a: LayerEffect<S>, b: LayerEffect<S>, locked: Map<string, string[]> = new Map()): boolean {
+export function dependsOn<S>(world: World<S>, a: LayerEffect<S>, b: LayerEffect<S>, locked: Map<string, string[]> = new Map(), memo?: DependencyMemo<S>): boolean {
   if (a === b || a.layer !== b.layer || !!a.cda !== !!b.cda) return false;
   // Une partie d'effet dont l'ensemble est déjà fixé (613.6) ne dépend plus de rien.
   if (a.group && locked.has(a.group)) return false;
-  const after = applyOne(world, b, new Map(locked));
-  const existed = !a.exists || a.exists(world);
+  const after = memo ? cached(memo.after, b, () => applyOne(world, b, new Map(locked))) : applyOne(world, b, new Map(locked));
+  const existed = memo ? cached(memo.existed, a, () => !a.exists || a.exists(world)) : !a.exists || a.exists(world);
   const exists = !a.exists || a.exists(after);
   if (existed !== exists) return true;
   if (!exists) return false;
-  const before = a.affects(world);
+  const before = memo ? cached(memo.before, a, () => a.affects(world)) : a.affects(world);
   const now = a.affects(after);
   if (!sameSet(before, now)) return true;
   if (a.what) {
@@ -95,6 +95,24 @@ export function dependsOn<S>(world: World<S>, a: LayerEffect<S>, b: LayerEffect<
   return false;
 }
 
+/**
+ * Ce qui ne dépend que du monde de départ, pas de la paire d'effets comparée : le monde après chaque effet seul, et
+ * l'existence et les objets visés de chaque effet avant. Calculé une fois par choix du prochain effet au lieu d'une
+ * fois par paire (les effets sont des fonctions pures du monde), sans changer le résultat.
+ */
+interface DependencyMemo<S> {
+  after: Map<LayerEffect<S>, Map<string, S>>;
+  existed: Map<LayerEffect<S>, boolean>;
+  before: Map<LayerEffect<S>, string[]>;
+}
+
+function cached<K, V>(m: Map<K, V>, k: K, make: () => V): V {
+  if (m.has(k)) return m.get(k)!;
+  const v = make();
+  m.set(k, v);
+  return v;
+}
+
 /** Ordre de départ d'une couche : CDA d'abord (613.3), puis horodatage (613.7). */
 function byTimestamp<S>(effects: LayerEffect<S>[]): LayerEffect<S>[] {
   return effects.map((e, i) => [e, i] as const).sort(([a, i], [b, j]) => Number(!!b.cda) - Number(!!a.cda) || a.timestamp - b.timestamp || i - j).map(([e]) => e);
@@ -106,11 +124,12 @@ function byTimestamp<S>(effects: LayerEffect<S>[]): LayerEffect<S>[] {
  */
 function nextEffect<S>(world: World<S>, remaining: LayerEffect<S>[], locked: Map<string, string[]>): LayerEffect<S> {
   const sorted = byTimestamp(remaining);
+  const memo: DependencyMemo<S> = { after: new Map(), existed: new Map(), before: new Map() };
   const chain: LayerEffect<S>[] = [];
   let current = sorted[0]!;
   for (;;) {
     chain.push(current);
-    const waitingFor = sorted.find((b) => b !== current && dependsOn(world, current, b, locked));
+    const waitingFor = sorted.find((b) => b !== current && dependsOn(world, current, b, locked, memo));
     if (!waitingFor) return current;
     const loopAt = chain.indexOf(waitingFor);
     if (loopAt >= 0) return byTimestamp(chain.slice(loopAt))[0]!;
@@ -118,12 +137,43 @@ function nextEffect<S>(world: World<S>, remaining: LayerEffect<S>[], locked: Map
   }
 }
 
+/**
+ * Seul l'objet `id` compte pour l'appelant. `ptOnly()` dit, après coup, si les effets de la couche 7 ne lisent pas la
+ * force ni l'endurance pour savoir ce qu'ils touchent, s'ils existent ou ce qu'ils font (vrai le plus souvent : « legendary
+ * creatures you control get … »).
+ */
+export interface LayerFocus {
+  id: string;
+  ptOnly: () => boolean;
+}
+
+/**
+ * Les effets de la couche 7 qui ne touchent pas l'objet suivi. Ils ne changent que la force et l'endurance (613.4) :
+ * si aucun effet de la couche 7 ne lit la force ou l'endurance, ce qu'ils touchent est fixé au début de la couche, un
+ * effet qui ne touche pas l'objet suivi ne change ni son résultat ni l'ordre des autres (aucune dépendance possible,
+ * 613.8a), et on peut l'ignorer. Sans cela, un effet qui compte des permanents (Jodah) se calcule pour évaluer un
+ * simple Trésor, à chaque fois.
+ */
+function untouched<S>(world: World<S>, effects: LayerEffect<S>[], locked: Map<string, string[]>, focus: LayerFocus): Set<LayerEffect<S>> {
+  const out = new Set<LayerEffect<S>>();
+  for (const e of effects) {
+    if (typeof e.layer === "number") continue;
+    const set = e.group ? locked.get(e.group) : undefined;
+    if (set) {
+      if (!set.includes(focus.id)) out.add(e);
+    } else if ((e.exists && !e.exists(world)) || !e.affects(world).includes(focus.id)) out.add(e);
+  }
+  return focus.ptOnly() ? out : new Set();
+}
+
 /** Calcule le monde après tous les effets, couche par couche. */
-export function evaluateLayers<S>(world: World<S>, effects: LayerEffect<S>[]): Map<string, S> {
+export function evaluateLayers<S>(world: World<S>, effects: LayerEffect<S>[], focus?: LayerFocus): Map<string, S> {
   let current = new Map(world);
   const locked = new Map<string, string[]>();
+  let skipped: Set<LayerEffect<S>> | undefined;
   for (const layer of LAYER_ORDER) {
-    const remaining = effects.filter((e) => e.layer === layer);
+    if (focus && !skipped && typeof layer !== "number") skipped = untouched(current, effects, locked, focus);
+    const remaining = effects.filter((e) => e.layer === layer && !skipped?.has(e));
     while (remaining.length > 0) {
       const e = nextEffect(current, remaining, locked);
       remaining.splice(remaining.indexOf(e), 1);
