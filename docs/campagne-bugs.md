@@ -32,21 +32,22 @@ Pas d'espaces dans les chemins, et les listes séparées par des virgules entre 
    ```powershell
    npx tsx scripts/bots/campagne.mts --sortie E:/campagne-essai --parties 1 --decks "Federation,Klingon,Borg,Landing"
    ```
-3. **La campagne** : 179 préconstruits × 12 parties ≈ 2 150 parties (≈ 30 min sur 4 cœurs ; compter 1 h à 2 h selon le PC) :
+3. **La campagne** : chaque deck à 100 % auto × 40 parties. Au 2026-12-08 il n'y en a que **11 sur 179 préconstruits** (lancer `--lister` d'abord pour la liste à jour et les motifs d'écart) : ≈ 440 parties, soit une dizaine de minutes sur 4 cœurs (≈ 70 parties par minute) :
    ```powershell
-   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 12
+   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 40
    ```
-   Pour la nuit : `--parties 40`. Pour s'arrêter proprement après un temps donné : `--duree-max 120` (minutes).
+   Pour la nuit : `--parties 300`. Pour s'arrêter proprement après un temps donné : `--duree-max 120` (minutes).
    - **Interrompre** : `Ctrl+C` (les parties en cours se terminent, le rapport est écrit).
    - **Reprendre** : relancer **exactement la même commande** (même dossier `--sortie`) : les parties déjà jouées sont sautées. On peut aussi ajouter des parties en relançant avec un `--parties` plus grand.
+   - **Seuls les decks à 100 % auto sont testés** (règle du projet : on ne joue que des decks que le moteur gère entièrement). Les autres, préconstruits ou listes `.txt`, sont écartés ; `--lister` donne pour chacun le pourcentage et les cartes en cause. Le nombre de decks de la campagne est donc inférieur à 179 et grandira avec le moteur.
    - **Choisir les decks** : `--decks "Borg,Rohan,Sheoldred"` ne garde que les préconstruits dont le nom **ou le commandant** contient l'un de ces mots (sans tenir compte des accents ni de la casse) ; `--exclure "Klingon"` retire ceux qui correspondent ; `--lister` affiche les decks retenus sans rien jouer (à lancer d'abord pour vérifier la sélection). Il faut au moins `--joueurs` decks (4 par défaut). Exemple : `npx tsx scripts/bots/campagne.mts --sortie E:/campagne-elfes --parties 20 --decks "Elven,Rohan,Elf,Wakanda" --lister`, puis la même commande sans `--lister`. Un dossier `--sortie` correspond à une sélection : changer de decks demande un autre dossier.
    - Decks en plus : `--listes E:/mes-listes` ajoute chaque fichier `.txt` (liste Moxfield / Archidekt) du dossier ; `--decks "Sheoldred,Zedruu"` ne joue que les decks dont le nom ou le commandant contient ces mots.
-   - Les decks de test du dépôt (`packages/core/test/*-oracle.json`) ne sont pas jouables tels quels (pas de terrains de base ni de quantités) : les passer en listes `.txt` via l'appli, ou s'en passer.
+   - Les listes `.txt` sont filtrées comme les préconstruits (100 % auto seulement). Les decks de test du dépôt (`packages/core/test/*-oracle.json`) ne sont pas jouables tels quels (pas de terrains de base ni de quantités) : les passer en listes `.txt` via l'appli, ou s'en passer.
 4. **Lire le rapport** : `E:\campagne\rapport.md` (résumé par famille, cartes jamais jouées, tableau des decks). Pour trier : ouvrir `problemes.csv` (Excel, séparateur `;`, colonne « gravité »), `decks.csv`, `cartes.csv`.
 5. **Renvoyer les résultats** : zipper le dossier `E:\campagne` entier (rapport.md, les trois CSV, `campagne.jsonl`, `replays\`) et le donner à Claude. Les replays pèsent quelques centaines de Ko chacun ; si le dossier dépasse 50 Mo, zipper sans `replays\` (les cas se rejouent avec `--refaire`).
 6. **Revoir un cas** (mêmes graine et decks : la partie se rejoue à l'identique, avec la même version du moteur) :
    ```powershell
-   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 12 --refaire "Federation Fleet#3" --lignes 40
+   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 40 --refaire "Blame Game#3" --lignes 40
    ```
    Affiche la cause (pile d'appels pour un plantage) et la fin du journal. Les parties fautives ont aussi un replay dans `replays\`, rejouable avec `npx tsx scripts/bots/parties.mts --rejouer E:/campagne/replays/<fichier>.jsonl.gz`.
 7. **Régénérer le rapport sans rejouer** (après avoir fusionné plusieurs dossiers ou changé le rapport) : `npx tsx scripts/bots/campagne.mts --sortie E:/campagne --rapport-seul`.
