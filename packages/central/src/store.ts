@@ -454,6 +454,11 @@ export class CentralStore {
     return { id: deck.id, name: deck.name, text: deck.text, deck: deck.deck, owner, updatedAt };
   }
 
+  /** Le deck est-il déjà partagé dans ce groupe ? */
+  hasDeck(groupId: string, id: string): boolean {
+    return this.ownerOf(groupId, id) !== undefined;
+  }
+
   /** `"missing"` si le deck n'existe pas, `"forbidden"` s'il appartient à un autre joueur. */
   deleteDeck(groupId: string, ownerId: string, id: string): "ok" | "missing" | "forbidden" {
     const existing = this.ownerOf(groupId, id);
