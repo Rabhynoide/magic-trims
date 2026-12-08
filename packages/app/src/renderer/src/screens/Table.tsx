@@ -1149,10 +1149,13 @@ function ScryPanel(props: { view: GameView }) {
   const ids = looked.map((c) => c.instanceId ?? "").join(",");
   const [top, setTop] = useState<string[]>([]);
   const [bottom, setBottom] = useState<string[]>([]);
+  const keepOneInit = !!scrying?.scry?.keepOne;
   useEffect(() => {
-    setTop(ids ? ids.split(",") : []);
-    setBottom([]);
-  }, [ids]);
+    const all = ids ? ids.split(",") : [];
+    // Thassa's Oracle : au départ, la première carte au-dessus et les autres au-dessous.
+    setTop(keepOneInit ? all.slice(0, 1) : all);
+    setBottom(keepOneInit ? all.slice(1) : []);
+  }, [ids, keepOneInit]);
   if (!scrying) return null;
   const name = cardName(view, scrying);
   if (!mine) {
@@ -1169,6 +1172,8 @@ function ScryPanel(props: { view: GameView }) {
   const topOnly = !!scrying.scry!.topOnly;
   // Surveillance : les cartes écartées vont au cimetière au lieu du dessous.
   const surveil = !!scrying.scry!.surveil;
+  // Thassa's Oracle : une carte au plus reste au-dessus, les autres vont dessous dans un ordre aléatoire.
+  const keepOne = !!scrying.scry!.keepOne;
   const move = (id: string, to: "top" | "bottom") => {
     setTop((t) => (to === "top" ? [...t.filter((x) => x !== id), id] : t.filter((x) => x !== id)));
     setBottom((b) => (to === "bottom" ? [...b.filter((x) => x !== id), id] : b.filter((x) => x !== id)));
@@ -1191,7 +1196,7 @@ function ScryPanel(props: { view: GameView }) {
             <button onClick={() => shift(list, set, i, -1)} disabled={i === 0} aria-label="Plus haut">
               ◀
             </button>
-            {!topOnly && <button onClick={() => move(id, where === "top" ? "bottom" : "top")}>{where === "top" ? (surveil ? "Cimetière" : "Dessous") : "Dessus"}</button>}
+            {!topOnly && <button disabled={keepOne && where === "bottom" && top.length >= 1} onClick={() => move(id, where === "top" ? "bottom" : "top")}>{where === "top" ? (surveil ? "Cimetière" : "Dessous") : "Dessus"}</button>}
             <button onClick={() => shift(list, set, i, 1)} disabled={i === list.length - 1} aria-label="Plus bas">
               ▶
             </button>
@@ -1204,7 +1209,9 @@ function ScryPanel(props: { view: GameView }) {
       <p className="hint">
         {topOnly
           ? "Remets les cartes au-dessus de ta bibliothèque dans l'ordre de ton choix. À gauche, la carte la plus haute."
-          : surveil
+          : keepOne
+            ? "Garde au plus une carte au-dessus de ta bibliothèque ; les autres iront au-dessous dans un ordre aléatoire."
+            : surveil
             ? "Garde chaque carte au-dessus de ta bibliothèque ou mets-la dans ton cimetière. À gauche, la carte la plus haute."
             : "Range chaque carte au-dessus ou au-dessous de ta bibliothèque. À gauche, la carte la plus haute."}
       </p>

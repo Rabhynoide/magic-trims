@@ -1053,7 +1053,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Une aura : ce qu'elle va enchanter.
           const aura = view.settings.enforceRules && !effects ? auraTarget(f.typeLine, faceData?.oracleText ?? data.oracleText) : null;
-          if (aura?.permanent || aura?.player) {
+          if (aura?.permanent || aura?.player || aura?.graveyard) {
             const chosen = await ui.chooseTargets(cardName(view, card), id, [aura]);
             if (!chosen) return;
             targets = chosen;

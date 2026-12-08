@@ -483,6 +483,19 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | 611.2c « Creatures you control can't be blocked this turn » | R | `grantAll CANT_BE_BLOCKED` (créatures présentes à la résolution) | | |
 | The Curse of Fenric : « becomes a 6/6 legendary Horror creature named Fenric and loses all abilities » | P | `animate.name/legendary` (couches 1 à 7) | le nouveau nom s'applique avec la couche 3 | #231 |
 
+## Deck Child of Alara (PR 462)
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 303.4a / 704.5m « Enchant creature card in a graveyard » ; « it loses "enchant …" and gains "enchant creature put onto the battlefield with this Aura." Return enchanted creature card … and attach this Aura to it » (Animate Dead) ; « it becomes an Aura with … Put target creature card from a graveyard onto the battlefield … » (Necromancy) ; 603.4 « if it's on the battlefield » ; « When this Aura leaves the battlefield, that creature's controller sacrifices it » | R | `auraTarget` (cible de cimetière), `illegalAttachmentActions` (Aura attachée à une carte de cimetière, puis lien `CardInstance.reanimated`), effets `reanimateAttach` / `sacrificeReanimated`, `ifState.selfOnBattlefield`, deux déclencheurs sur une ligne (`parsePermanentAbilities`) | le changement d'enchantement est un lien vers la créature, pas un vrai changement de texte (un effet qui lirait le texte de l'Aura y verrait encore l'ancien) | #231 |
+| 118.9 « You may pay 1 life and exile a blue card from your hand rather than pay ~'s mana cost » (Force of Will, Force of Rowan, Contagion) | R | `alternativeLife` + `alternativeExileColor` | | |
+| 603.7 « At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value » (Mana Drain) | R | `delayedManaNextMain`, `delayedTriggers.step: "main"` (première ou seconde phase principale), valeur de mana d'un sort ciblé sur la pile (X compris) dans `manaValueAtStart` | | |
+| 106.12a « Whenever you tap ~ for mana » (Forbidden Orchard, Zhur-Taa Druid, The Bird Pool) : capacité déclenchée qui n'est pas une capacité de mana quand elle cible (605.1b) | R | condition `tapped.forMana`, `tapCard(…, forMana)` dans `tapForMana` | | |
+| 701.22 / 104.2a « look at the top X cards …, where X is your devotion to blue. Put up to one of them on top … and the rest on the bottom … in a random order. If X is greater than or equal to the number of cards in your library, you win the game » (Thassa's Oracle) | R | `scry.keepOne` (une carte au plus au-dessus, dessous mélangé), `winIfLibraryAtMost` | | |
+| 701.19 « Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top » (Enlightened Tutor, Mystical Tutor, Treefolk Harbinger) | R | `search.types` (l'un ou l'autre), `to: "libraryTop"` | | |
+| « Choose a card name. Exile the top six cards …, then reveal cards … until you reveal a card with the chosen name » (Demonic Consultation, Divining Witch) ; « Exile the top card … unless it has the same name as another card exiled this way. Repeat this process … » (Tainted Pact) | R | `namedRevealUntil` (nom choisi parmi les noms des cartes de la partie : un autre nom fait le même effet qu'un nom absent de la bibliothèque), `exileUntilKeepOrPair` (`askReplacementChoice` à chaque carte) | | |
+| « target opponent sacrifices …, discards a card, and loses 3 life » (liste de verbes : Archon of Cruelty, Mind Drain, Live Fast) | R | `parsePlayerSentence` (`effects-subject.ts`) | | |
+
 ## Écarts connus hors tableau
 
 | Écart | Règle | Où | Issue |

@@ -510,6 +510,26 @@ type EffectBase =
    * qui se déclenche à l'entretien du tour suivant ; `body` est lu comme une capacité déclenchée, « that player » = le joueur `who`.
    */
   | { type: "delayedNextUpkeep"; who: Who; body: string }
+  /**
+   * Animate Dead : « Return enchanted creature card to the battlefield under your control and attach ~ to it » (`target` absent : la carte
+   * enchantée au cimetière) ; Necromancy : « it becomes an Aura with "enchant creature put onto the battlefield with ~." Put target creature
+   * card from a graveyard onto the battlefield under your control and attach ~ to it » (`becomeAura`). L'Aura n'enchante plus que cette créature.
+   */
+  | { type: "reanimateAttach"; target?: number; becomeAura?: boolean }
+  /** Animate Dead : « When ~ leaves the battlefield, that creature's controller sacrifices it » (la créature mise sur le champ de bataille par ~). */
+  | { type: "sacrificeReanimated" }
+  /**
+   * Demonic Consultation : « Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until
+   * you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way. » (nom choisi à la résolution).
+   */
+  | { type: "namedRevealUntil"; exileFirst: number }
+  /**
+   * Tainted Pact : « Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled
+   * this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first. »
+   */
+  | { type: "exileUntilKeepOrPair" }
+  /** Mana Drain : « At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value » (603.7, première ou seconde phase principale). */
+  | { type: "delayedManaNextMain"; mana: string; amount: Amount }
   | { type: "destroy"; target: number }
   /** `countersOnSelf` : Bane of Progress, un marqueur +1/+1 sur la source par permanent détruit. */
   | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean; /** The Moment : « with mana value less than or equal to the number of time counters on ~ » (compté à la résolution). */ maxMvCounters?: string; /** Steel Hellkite : « with mana value X ». */ manaValueX?: boolean; /** « whose controller was dealt combat damage by this creature this turn ». */ controllerDamagedBySelf?: "combat" | "any" }
@@ -1622,7 +1642,11 @@ type EffectBase =
       surveil?: boolean;
       /** Price of Fame : « Destroy target creature. Surveil 2. » : la surveillance vient après les autres effets (la résolution attend le choix à la fin). */
       after?: boolean;
-    };
+      /** Thassa's Oracle : « Put up to one of them on top of your library and the rest on the bottom of your library in a random order » (une carte au plus au-dessus, le dessous mélangé au hasard). */
+      keepOne?: boolean;
+    }
+  /** Thassa's Oracle : « If X is greater than or equal to the number of cards in your library, you win the game » (X relu à la résolution, 104.2a). */
+  | { type: "winIfLibraryAtMost"; amount: Amount };
 
 export interface TokenSpec {
   power: string;
