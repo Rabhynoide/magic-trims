@@ -24,3 +24,49 @@ export function cloneState(state: GameState): GameState {
   copy.log = log.slice();
   return copy;
 }
+
+/** La valeur ne contient-elle que des objets et des tableaux simples (pas de Map, Set, Date…, que le gel ne protège pas) ? */
+function plainOnly(value: object): boolean {
+  // Un objet déjà gelé l'a été par `freezeDeep` (données des cartes, lignes du journal), tout entier.
+  if (Object.isFrozen(value)) return true;
+  if (Array.isArray(value)) {
+    for (const v of value) if (v !== null && typeof v === "object" && !plainOnly(v)) return false;
+    return true;
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  for (const k in value) {
+    const v = (value as Record<string, unknown>)[k];
+    if (v !== null && typeof v === "object" && !plainOnly(v)) return false;
+  }
+  return true;
+}
+
+/** Gèle un arbre d'objets et de tableaux simples (vérifié par `plainOnly`). */
+function freezeTree(value: object): void {
+  if (Object.isFrozen(value)) return;
+  Object.freeze(value);
+  if (Array.isArray(value)) {
+    for (const v of value) if (v !== null && typeof v === "object") freezeTree(v);
+    return;
+  }
+  for (const k in value) {
+    const v = (value as Record<string, unknown>)[k];
+    if (v !== null && typeof v === "object") freezeTree(v);
+  }
+}
+
+/**
+ * Gèle l'état en profondeur, une fois pour toutes (rien n'a le droit de le modifier en place : chaque action en
+ * produit un nouveau). Sur un état gelé, `refusalWithoutCopy` essaie une action sans copier la partie : la première
+ * écriture du réducteur lève une erreur (`TypeError`, les modules ES sont en mode strict), donc un refus levé avant
+ * est exactement celui de l'essai complet. Les données des cartes et les lignes du journal, partagées entre les
+ * états et jamais modifiées en place, sont gelées avec. Rend `false` (sans rien geler) si l'état contient un objet
+ * que le gel ne protège pas.
+ */
+export function freezeState(state: GameState): boolean {
+  if (Object.isFrozen(state)) return true;
+  if (!plainOnly(state)) return false;
+  freezeTree(state);
+  return true;
+}

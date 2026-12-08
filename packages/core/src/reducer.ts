@@ -6,7 +6,7 @@ import { classLevelText, isClassText, PROTECTION_COLOR_OF_CHOICE, ALL_MUST_BLOCK
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand, turnDriverId } from "./modes.js";
-import { MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
+import { type CostSymbol, type ManaPool, MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
@@ -63,8 +63,40 @@ const PERSONAL_ACTIONS = new Set<GameAction["type"]>(["concede", "setPrioritySto
  */
 const lastTry = new WeakMap<GameState, { key: string; result: ActionResult }>();
 
-/** Comme `applyAction`, mais un succès est gardé pour l'application suivante de la même action au même état. */
+/** L'état gelé sur lequel le réducteur essaie une action sans copie (`refusalWithoutCopy`). */
+let dryState: GameState | null = null;
+/** Le gel ne protège qu'en mode strict (une écriture lève une erreur) : toujours vrai pour un module ES. */
+const STRICT_MODE = (function (this: unknown) {
+  return this === undefined;
+})();
+
+/**
+ * Le refus de l'action s'il se voit sans copier la partie, sinon `null` (l'essai complet décidera). Seulement sur un
+ * état gelé (`freezeState`) : le réducteur y suit exactement le chemin qu'il suivrait sur une copie, et s'arrête à sa
+ * première écriture ; un refus levé avant (timing, priorité, zone, restrictions, mana insuffisant…) est celui de
+ * l'essai complet. Une écriture, une question posée à un joueur ou toute autre erreur : `null`.
+ */
+export function refusalWithoutCopy(state: GameState, envelope: ActionEnvelope): string | null {
+  // Une réponse à une question rejoue l'action d'origine sur une copie : pas d'essai sans copie pour elle.
+  if (!STRICT_MODE || dryState !== null || !Object.isFrozen(state) || envelope.action.type === "chooseReplacement") return null;
+  dryState = state;
+  try {
+    const result = applyAction(state, envelope);
+    return result.ok ? null : result.error;
+  } catch {
+    return null;
+  } finally {
+    dryState = null;
+  }
+}
+
+/**
+ * Comme `applyAction`, mais un succès est gardé pour l'application suivante de la même action au même état. Sur un
+ * état gelé, un refus est d'abord cherché sans copier la partie (`refusalWithoutCopy`).
+ */
 export function tryAction(state: GameState, envelope: ActionEnvelope): ActionResult {
+  const refusal = refusalWithoutCopy(state, envelope);
+  if (refusal !== null) return { ok: false, error: refusal };
   const result = applyAction(state, envelope);
   if (result.ok) lastTry.set(state, { key: JSON.stringify(envelope), result });
   return result;
@@ -75,7 +107,7 @@ export function tryAction(state: GameState, envelope: ActionEnvelope): ActionRes
  * nouvel état, ou une erreur si l'action est refusée.
  */
 export function applyAction(state: GameState, original: ActionEnvelope): ActionResult {
-  const tried = lastTry.get(state);
+  const tried = state === dryState ? undefined : lastTry.get(state);
   if (tried) {
     lastTry.delete(state);
     if (tried.key === JSON.stringify(original)) return tried.result;
@@ -115,7 +147,8 @@ function applyActionWithAnswers(state: GameState, envelope: ActionEnvelope, answ
 }
 
 function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResult {
-  const draft = cloneState(state);
+  // Essai sans copie (`refusalWithoutCopy`) : le réducteur lit l'état gelé lui-même, et s'arrête à sa première écriture.
+  const draft = state === dryState ? state : cloneState(state);
   try {
     const actor = getPlayer(draft, envelope.actorId);
     if (actor.hasConceded && envelope.action.type !== "concede") {
@@ -7517,6 +7550,11 @@ function payMana(
     }
   }
   let payment = payFromPool(poolWith(), cost, x, extraGeneric);
+  // Essai sans copie : si même toutes les sources possibles ne suffisent pas, le paiement automatique échouera
+  // (il n'engage que ces sources-là) ; inutile de les engager une à une.
+  if (!payment.ok && !manual && g === dryState && manaSurelyShort(g, actor, poolWith(), cost, x, extraGeneric, excludeId ?? "", spell, xCost)) {
+    throw new ActionError(`Pas assez de mana pour ${what}.`);
+  }
   while (!payment.ok) {
     const source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell, xCost);
     if (source) paymentRecorder?.sources.push({ cardId: source.card.instanceId, choice: source.choice });
@@ -8499,6 +8537,75 @@ function findManaSourceIn(
     });
   }
   return best;
+}
+
+/**
+ * Le paiement automatique de `payMana` échouera-t-il à coup sûr ? Majorant du mana disponible : la réserve, plus, pour
+ * chaque source que `findManaSource` pourrait engager, le plus de mana qu'elle peut produire (multiplicateurs, mana en
+ * plus, bonus compris). Il manque du mana si ce majorant est sous le minimum à payer (au total, ou pour une couleur
+ * exigée). Ne sert qu'à refuser plus tôt un essai ; dans le doute, le paiement normal décide.
+ */
+function manaSurelyShort(
+  g: GameState,
+  actor: PlayerState,
+  pool: ManaPool,
+  cost: CostSymbol[],
+  x: number,
+  extraGeneric: number,
+  exclude: CardInstanceId,
+  spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined,
+  xCost: boolean,
+): boolean {
+  // Minimum à payer en mana (`payFromPool`) : chaque symbole coloré ou hybride, et le générique s'il reste positif.
+  // Un symbole phyrexian peut se payer en points de vie, un {2/W} vaut au moins un mana (compté dans le générique s'il est positif).
+  const need: Record<ManaType, number> = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  let total = 0;
+  let generic = x * Math.max(1, cost.filter((s) => s.kind === "x").length) + extraGeneric;
+  for (const s of cost) {
+    if (s.kind === "color") {
+      need[s.mana] += 1;
+      total += 1;
+    } else if (s.kind === "hybrid") total += 1;
+    else if (s.kind === "generic") generic += s.amount;
+  }
+  total += Math.max(0, generic);
+  const avail: Record<ManaType, number> = { ...pool };
+  let all = MANA_TYPES.reduce((n, m) => n + pool[m], 0);
+  for (const id of actor.zones.battlefield) {
+    const card = g.cards[id]!;
+    if (card.tapped || id === exclude || card.controllerId !== actor.id || manaTapSick(g, card)) continue;
+    const options = cardManaOptions(g, card);
+    const restrictions = cardManaRestrictions(g, card);
+    let most = 0;
+    const colors = new Set<ManaType>();
+    options.forEach((mana, choice) => {
+      const only = restrictions[choice];
+      if (only && !restrictionFits(only, spell, xCost)) return;
+      most = Math.max(most, mana.length);
+      for (const m of mana) colors.add(m);
+    });
+    if (colors.size === 0) continue;
+    const typeLine = faceTypeLine(g, card, card.faceIndex);
+    // Comme `tapForMana` : le mana produit multiplié (Mana Reflection), puis le mana en plus (Mana Flare, Crypt Ghast).
+    let factor = 1;
+    let extra = 0;
+    for (const e of manaTapEffectsFor(g, actor.id, typeLine)) {
+      if (e.add.kind === "multiply") factor *= e.add.factor;
+      else {
+        extra += 1;
+        if (e.add.kind === "mana") colors.add(e.add.mana);
+      }
+    }
+    let amount = most * factor + extra;
+    for (const b of g.manaBonuses ?? []) {
+      if (b.turn !== g.turn.number || !new RegExp(`\\b${b.subtype}\\b`).test(typeLine)) continue;
+      amount += 1;
+      colors.add(b.mana);
+    }
+    all += amount;
+    for (const m of colors) avail[m] += amount;
+  }
+  return all < total || MANA_TYPES.some((m) => avail[m] < need[m]);
 }
 
 /** Vitesse de rituel : son propre tour, phase principale, pile vide. */
