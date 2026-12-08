@@ -5,7 +5,8 @@
 //   npx tsx scripts/bots/campagne.mts --sortie D:/campagne --refaire "Federation Fleet#3"   (rejoue un cas et affiche la fin du journal)
 // Procédure complète : docs/campagne-bugs.md.
 // Decks : par défaut tous les préconstruits (packages/app/src/renderer/src/data/precons.json) ; --decks a,b : seulement ceux dont le nom ou le
-//   commandant contient a ou b ; --listes DOSSIER : ajoute chaque fichier .txt (liste Moxfield / Archidekt) du dossier.
+//   commandant contient a ou b ; --exclure x,y : retire ceux qui contiennent x ou y ; --lister : affiche les decks retenus et s'arrête ;
+//   --listes DOSSIER : ajoute chaque fichier .txt (liste Moxfield / Archidekt) du dossier.
 // Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel »)
 //   --max-tours N (60) · --max-actions N (20000) · --ia simple|evalue|recherche (simple) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
 // Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (campagne.jsonl) sont sautées.
@@ -59,9 +60,15 @@ if (args.includes("--rapport-seul")) {
 const filtres = (opt("decks") ?? "").split(",").map((s) => foldName(s.trim())).filter(Boolean);
 let specs = allPreconSpecs();
 if (filtres.length) specs = specs.filter((p) => filtres.some((q) => foldName(p.name).includes(q) || foldName(p.commanders.map((c) => c.name).join(" ")).includes(q)));
+const exclus = (opt("exclure") ?? "").split(",").map((s) => foldName(s.trim())).filter(Boolean);
+if (exclus.length) specs = specs.filter((p) => !exclus.some((q) => foldName(p.name).includes(q) || foldName(p.commanders.map((c) => c.name).join(" ")).includes(q)));
 const dossierListes = opt("listes");
 if (dossierListes) for (const f of readdirSync(dossierListes).filter((f) => /\.txt$/i.test(f)).sort()) specs.push(listSpec(join(dossierListes, f)));
 specs.sort((a, b) => a.name.localeCompare(b.name));
+if (args.includes("--lister")) {
+  console.log(`${specs.length} decks retenus :\n${specs.map((p) => `  ${p.name} (${p.commanders.map((c) => c.name).join(" + ")})`).join("\n")}`);
+  process.exit(0);
+}
 const { decks, ignores } = await loadDecks(specs, true);
 decks.sort((a, b) => a.name.localeCompare(b.name));
 const joueurs = num("joueurs", 4);
