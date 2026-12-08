@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Corrections de règles trouvées par la campagne de bots (moteur 2)** : un mode « choose one » dont la cible est impossible ne peut plus être choisi, et la capacité disparaît si aucun mode n'est possible (Retreat to Kazandu, Grenzo, Havoc Raiser), et le bot ne rechoisit plus un mode déjà pris (Kimoyo Beads) ; plus de partie bloquée quand le joueur attaqué perd pendant la répartition des blessures, ni de plantage quand un joueur quitte la partie avec une Aura jeton ou un sort sur la pile. (PR 450)
+
 - **Compétence `prompt-moteur` complétée (aucun changement en jeu)** : méthode complète en 11 étapes (cadrer, coder par motifs, tester, mesurer, campagne bots, version du moteur, PR, fusion, clôture), lue par les deux comptes Claude.
 
 - **Prompt moteur plus utile (aucun changement en jeu)** : le texte généré conseille le modèle (cartes simples → Sonnet, cartes délicates côté règles → Opus, avec proposition de deux fils séparés), rappelle de s'assigner l'issue, de chercher les issues de campagne du deck, de respecter les règles officielles, de lancer la campagne de bugs sur le deck avant de le déclarer à 100 %, d'augmenter `ENGINE_VERSION` et de fusionner quand la CI est verte.

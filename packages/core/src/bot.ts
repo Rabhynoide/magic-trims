@@ -13,7 +13,7 @@ import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
-import { forcedAttackFor, tryAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
+import { abilityEffects, forcedAttackFor, tryAction, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
@@ -171,7 +171,8 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   // Ses capacités déclenchées qui attendent des cibles : un adversaire de préférence.
   const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && c.controllerId === botId);
   if (waiting) {
-    const specs = stackTrigger(g.cardData[waiting.cardId], waiting.ability!)?.effects.targets ?? [];
+    // Les cibles des modes choisis comptent aussi (Retreat to Kazandu : « choose one — Put a +1/+1 counter on target creature »).
+    const specs = abilityEffects(g, waiting)?.targets ?? [];
     const players = [...g.turnOrder].sort((a, b) => Number(areTeammates(g, a, botId) || a === botId) - Number(areTeammates(g, b, botId) || b === botId));
     const candidates = [
       ...players.map((id) => ({ kind: "player", id }) as Target),
@@ -243,7 +244,9 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   if (choosing) {
     const effects = choosing.ability ? stackTrigger(g.cardData[choosing.cardId], choosing.ability)?.effects : spellEffectsOf(g, choosing);
     const n = Math.max(1, effects?.modes?.min ?? 1);
-    return { type: "chooseModes", cardId: choosing.instanceId, modes: Array.from({ length: n }, (_, i) => i) };
+    // 700.2b : seulement des modes possibles (une cible légale pour chacun) ; le moteur refuse les autres.
+    const possible = choosing.ability && choosing.modes?.atStack ? legalModes(g, choosing) : Array.from({ length: effects?.modes?.list.length ?? n }, (_, i) => i);
+    return { type: "chooseModes", cardId: choosing.instanceId, modes: (possible.length >= n ? possible : Array.from({ length: n }, (_, i) => i)).slice(0, n) };
   }
 
   // Son regard : il garde tout au-dessus.
