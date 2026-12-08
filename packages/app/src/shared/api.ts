@@ -6,6 +6,7 @@ import type {
   CentralDiscordAuth,
   CentralDiscordGroup,
   CentralJoinResult,
+  DeckSyncResult,
   DeckEntry,
   DeckIssue,
   GameHistoryEntry,
@@ -13,6 +14,8 @@ import type {
   ResolvedDeck,
   ShareDeckInput,
   SharedDeck,
+  SyncLocalDeck,
+  SyncLocalDeletion,
 } from "@magic-trims/core";
 
 export interface HostInfo {
@@ -48,6 +51,11 @@ export interface CentralApi {
   discordJoin(url: string, auth: CentralDiscordAuth, groupId: string, name: string): Promise<CentralResult<CentralJoinResult & { url: string }>>;
   listDevices(conn: CentralConnection): Promise<CentralResult<(CentralDevice & { current: boolean })[]>>;
   removeDevice(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
+  /** Synchronise les decks importés privés du compte ; renvoie ce qu'il faut écrire ou supprimer ici. */
+  syncMyDecks(
+    conn: CentralConnection,
+    local: { decks: SyncLocalDeck[]; deletions: SyncLocalDeletion[] },
+  ): Promise<CentralResult<DeckSyncResult>>;
   listDecks(conn: CentralConnection): Promise<CentralResult<SharedDeck[]>>;
   shareDeck(conn: CentralConnection, deck: ShareDeckInput): Promise<CentralResult<SharedDeck>>;
   unshareDeck(conn: CentralConnection, id: string): Promise<CentralResult<void>>;

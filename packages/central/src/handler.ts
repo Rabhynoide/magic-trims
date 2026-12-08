@@ -176,6 +176,34 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       }
       return new Response(null, { status: 204 });
     }
+    // Decks importés privés du compte, synchronisés entre ses appareils (distincts des decks partagés du groupe).
+    if (path === "/api/my-decks" && method === "GET") {
+      return json(200, { decks: store.listAccountDecks(accountOf(auth)) });
+    }
+    const myDeckMatch = /^\/api\/my-decks\/([^/]+)$/.exec(path);
+    if (myDeckMatch) {
+      const id = decodeURIComponent(myDeckMatch[1]!);
+      if (id.length > 100) throw new HttpError(400, "Identifiant de deck trop long.");
+      const account = accountOf(auth);
+      if (method === "GET") {
+        const deck = store.getAccountDeck(account, id);
+        if (!deck) throw new HttpError(404, "Deck inconnu.");
+        return json(200, deck);
+      }
+      if (method === "PUT") {
+        const body = await readJson(request);
+        const updatedAt = timeField(body, "updatedAt");
+        const name = cleanName(stringField(body, "name", MAX_NAME));
+        const text = stringField(body, "text", MAX_TEXT, true);
+        return syncResult(store.syncAccountDeck(account, { id, updatedAt, deck: { name, text, deck: deckField(body) } }));
+      }
+      if (method === "DELETE") {
+        const updatedAt = Number(url.searchParams.get("updatedAt"));
+        if (!Number.isFinite(updatedAt) || updatedAt <= 0) throw new HttpError(400, "Date de suppression manquante.");
+        return syncResult(store.syncAccountDeck(account, { id, updatedAt }));
+      }
+    }
+
     if (path === "/api/decks" && method === "GET") return json(200, { decks: store.listDecks(auth.group.id) });
 
     const deckMatch = /^\/api\/decks\/([^/]+)$/.exec(path);
@@ -218,6 +246,17 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
     }
 
     throw new HttpError(404, "Adresse inconnue.");
+  }
+
+  function accountOf(auth: { member: { id: string } }): string {
+    const id = store.discordIdOf(auth.member.id);
+    if (!id) throw new HttpError(401, "Connexion au groupe expirée : reconnecte-toi avec Discord.");
+    return id;
+  }
+
+  function syncResult(result: ReturnType<CentralStore["syncAccountDeck"]>): Response {
+    if (result === "full") throw new HttpError(409, "Trop de decks synchronisés pour ce compte.");
+    return json(200, result);
   }
 
   function requireAdmin(request: Request): void {
@@ -325,6 +364,12 @@ function stringField(body: Record<string, unknown>, key: string, max: number, al
   if (typeof value !== "string" || (!allowEmpty && !value.trim())) throw new HttpError(400, `Champ « ${key} » manquant.`);
   if (value.length > max) throw new HttpError(400, `Champ « ${key} » trop long.`);
   return value;
+}
+
+function timeField(body: Record<string, unknown>, key: string): number {
+  const v = body[key];
+  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) throw new HttpError(400, `Champ « ${key} » manquant.`);
+  return v;
 }
 
 function cleanName(name: string): string {
