@@ -6,6 +6,8 @@
 // Options : --parties N (10) · --graine S (aléatoire ; la partie i prend S+i) · --sortie DOSSIER (défaut : <tmp>/magic-trims-parties, hors dépôt)
 //           --max-actions N (20000) · --max-tours N (60) · --tourner (tourne les decks d'une partie à l'autre : place de départ équilibrée)
 //           --fils N (un par cœur) : parties jouées en même temps, chacune dans un thread
+//           --ia evalue,simple : le bot de chaque deck (simple par défaut ; evalue = recherche à un coup, packages/core/src/ia/)
+//           --ia-alterner : les bots tournent d'une partie à l'autre (mêmes decks, bots échangés) ; le résumé compte alors les victoires par bot
 // Sortie : un résumé court sur la sortie standard ; replays dans <sortie>/parties-<date>.jsonl.gz (ligne 1 : en-tête avec decks et version,
 // puis une ligne par partie : graine, résultat, actions). Code de sortie 1 s'il y a un plantage ou un gel. --delai S (60) = silence maximal d'une partie avant de la déclarer gelée.
 import { execFileSync } from "node:child_process";
@@ -16,7 +18,7 @@ import { Worker } from "node:worker_threads";
 import { gunzipSync, gzipSync } from "node:zlib";
 import {
   foldName, parseDeckList, playBotGame, REPLAY_FORMAT, replayGame, toCardData,
-  type ResolvedDeck, type ScryfallCard, type SimAction, type SimDeck, type SimResult,
+  type BotKind, type ResolvedDeck, type ScryfallCard, type SimAction, type SimDeck, type SimResult,
 } from "../../packages/core/src/index.ts";
 import { oracleCards } from "../photo-moteur/oracle-cache.mts";
 
@@ -118,6 +120,12 @@ const maxActions = num("max-actions", 20_000);
 const maxTurns = num("max-tours", 60);
 const timeoutMs = num("delai", 60) * 1000;
 const rotate = args.includes("--tourner");
+const iaArg = (opt("ia") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+if (iaArg.some((k) => k !== "simple" && k !== "evalue")) throw new Error("--ia attend une liste de « simple » ou « evalue ».");
+const ia: BotKind[] = decks.map((_, k) => (iaArg[k] as BotKind | undefined) ?? "simple");
+const rotateIa = args.includes("--ia-alterner");
+/** Le bot de chaque place pour la partie i (les bots suivent les decks, ou tournent avec --ia-alterner). */
+const botsFor = (i: number, ordre: number[]): BotKind[] => ordre.map((k) => ia[(k + (rotateIa ? i : 0)) % ia.length]!);
 const outDir = opt("sortie") ?? join(tmpdir(), "magic-trims-parties");
 mkdirSync(outDir, { recursive: true });
 
@@ -131,6 +139,7 @@ let waitingRefusals = 0;
 const frozen: { seed: number; detail: string }[] = [];
 const blocked: { seed: number; detail: string }[] = [];
 let totalActions = 0, totalTurns = 0;
+const botWins = new Map<BotKind, number>();
 /**
  * Les parties tournent dans des threads (`--fils N`, par défaut un par cœur, au plus le nombre de parties) : plusieurs
  * à la fois, et un gel du moteur (boucle sans fin) est repéré au bout de `--delai` secondes sans bloquer le script
@@ -138,7 +147,7 @@ let totalActions = 0, totalTurns = 0;
  */
 interface Slot { worker: Worker }
 const newSlot = (): Slot => ({ worker: new Worker(new URL("./partie-worker.mts", import.meta.url), { execArgv: ["--import", "tsx"] }) });
-async function runGame(slot: Slot, gameDecks: SimDeck[], seed: number): Promise<{ result: SimResult; replay: SimAction[]; frozen: boolean }> {
+async function runGame(slot: Slot, gameDecks: SimDeck[], seed: number, bots: BotKind[]): Promise<{ result: SimResult; replay: SimAction[]; frozen: boolean }> {
   let progress = { actions: 0, turn: 1 };
   return await new Promise((res, rej) => {
     const { worker } = slot;
@@ -159,7 +168,7 @@ async function runGame(slot: Slot, gameDecks: SimDeck[], seed: number): Promise<
     const onError = (e: Error) => { cleanup(); rej(e); };
     worker.on("message", onMessage);
     worker.on("error", onError);
-    worker.postMessage({ decks: gameDecks, seed, maxActions, maxTurns });
+    worker.postMessage({ decks: gameDecks, seed, maxActions, maxTurns, bots });
   });
 }
 const threads = Math.max(1, Math.min(num("fils", availableParallelism()), parties));
@@ -175,7 +184,7 @@ await Promise.all(Array.from({ length: threads }, async () => {
   while (next < parties) {
     const i = next++;
     const { seed, ordre } = games[i]!;
-    const { frozen, ...outcome } = await runGame(slot, ordre.map((k) => decks[k]!), seed);
+    const { frozen, ...outcome } = await runGame(slot, ordre.map((k) => decks[k]!), seed, botsFor(i, ordre));
     outcomes[i] = outcome;
     if (frozen) slot = newSlot();
   }
@@ -184,6 +193,7 @@ await Promise.all(Array.from({ length: threads }, async () => {
 for (let i = 0; i < parties; i++) {
   const { seed, ordre } = games[i]!;
   const { result, replay } = outcomes[i]!;
+  for (const w of result.winners) botWins.set(botsFor(i, ordre)[w]!, (botWins.get(botsFor(i, ordre)[w]!) ?? 0) + 1);
   result.winners = result.winners.map((w) => ordre[w]!);
   ends[result.end] = (ends[result.end] ?? 0) + 1;
   for (const w of result.winners) wins[w]!++;
@@ -210,6 +220,7 @@ writeFileSync(file, gzipSync(outLines.join("\n") + "\n"));
 const out: string[] = [];
 out.push(`${parties} parties à ${decks.length} bots en ${secs.toFixed(1)} s sur ${threads} thread${threads > 1 ? "s" : ""} (moteur ${header.moteur}, graine ${baseSeed}${rotate ? ", decks tournants" : ""})`);
 out.push(`Victoires : ${decks.map((d, i) => `${d.name} ${wins[i]}`).join(" · ")}`);
+if (new Set(ia).size > 1) out.push(`Victoires par bot : ${[...new Set(ia)].map((k) => `${k} ${botWins.get(k) ?? 0}`).join(" · ")}${rotateIa ? " (bots alternés)" : ""}`);
 out.push(`Fins : ${Object.entries(ends).map(([k, v]) => `${k} ${v}`).join(" · ")} · durée moyenne ${(totalTurns / parties).toFixed(1)} tours, ${Math.round(totalActions / parties)} actions`);
 out.push(`Vitesse : ${Math.round(totalActions / secs)} actions/s au total${threads > 1 ? `, ${Math.round(totalActions / secs / threads)} par thread` : ""}`);
 for (const b of blocked.slice(0, 3)) out.push(`  blocage, graine ${b.seed} : ${b.detail}`);

@@ -1,0 +1,253 @@
+/**
+ * Étape 2 des bots (docs/etudes/bots.md) : note d'une position.
+ *
+ * Pour chaque joueur, une « force » (points de vie utiles, plateau, cartes en main, accès au mana, menace qu'il
+ * fait peser) ; puis la part de victoire de chacun, en multijoueur : plus un adversaire est fort, plus il pèse sur
+ * la part des autres (c'est la menace de chaque adversaire). Les parts des joueurs encore en lice font 1 ;
+ * un joueur éliminé vaut 0, un gagnant 1. C'est la récompense qu'utilisera la recherche de l'étape 3.
+ *
+ * Information : la note ne lit que ce qu'un joueur voit (champ de bataille, points de vie, poison, blessures de
+ * commandant, nombre de cartes en main et en bibliothèque, zone de commandement, cimetières). Elle ne regarde
+ * jamais le contenu d'une main ou d'une bibliothèque : elle ne triche pas, même calculée sur l'état complet.
+ *
+ * Les poids sont regroupés dans `EvalWeights` pour être réglés plus tard (étape 4 : variantes jouées entre elles).
+ */
+import { creatureStats, hasKeyword, isCreature, type CombatKeyword } from "../combat.js";
+import { evaluateOutcome } from "../modes.js";
+import { cardTypeLine } from "../statics.js";
+import { abilitiesOfCard } from "../triggers.js";
+import type { CardInstance, GameState, PlayerId } from "../types.js";
+
+export interface EvalWeights {
+  /** Points de vie utiles : un terme linéaire (chaque PV compte) et un terme logarithmique (les derniers comptent plus). */
+  lifeLinear: number;
+  life: number;
+  /** Une carte en main. */
+  card: number;
+  /** Une source de mana : terrain, mana rock, créature à mana (les premières comptent plein, au-delà de `landsFull` un peu moins). */
+  land: number;
+  landsFull: number;
+  extraLand: number;
+  /** Une créature : force, endurance. */
+  power: number;
+  toughness: number;
+  /** Un permanent non créature, non terrain : base + valeur de mana. */
+  permanentBase: number;
+  permanentPerMana: number;
+  /** Un planeswalker : base + loyauté. */
+  walkerBase: number;
+  loyalty: number;
+  /** Le commandant sur le champ de bataille (en plus de sa valeur de créature), ou disponible dans la zone de commandement. */
+  commanderOut: number;
+  commanderHome: number;
+  /** Danger : la force adverse qui peut frapper le joueur, rapportée à ses points de vie utiles. */
+  danger: number;
+  /** Bibliothèque presque vide (moins de `deckOutTurns` pioches). */
+  deckOut: number;
+  deckOutTurns: number;
+  /** « Température » des parts de victoire : plus elle est haute, plus les parts sont proches. */
+  temperature: number;
+}
+
+export const DEFAULT_WEIGHTS: EvalWeights = {
+  lifeLinear: 0.3,
+  life: 4,
+  card: 1,
+  land: 2,
+  landsFull: 7,
+  extraLand: 0.4,
+  power: 1,
+  toughness: 0.5,
+  permanentBase: 0.6,
+  permanentPerMana: 0.4,
+  walkerBase: 2,
+  loyalty: 0.5,
+  commanderOut: 1.5,
+  commanderHome: 1,
+  danger: 4,
+  deckOut: 5,
+  deckOutTurns: 3,
+  temperature: 12,
+};
+
+/** Bonus d'un mot-clé, en équivalent de force (proportionnel à la force pour ceux qui multiplient les blessures). */
+const KEYWORD_VALUE: Partial<Record<CombatKeyword, (power: number) => number>> = {
+  Flying: (p) => 0.5 + 0.3 * p,
+  Trample: (p) => 0.15 * p,
+  Menace: (p) => 0.2 * p,
+  "First strike": (p) => 0.3 + 0.2 * p,
+  "Double strike": (p) => 0.9 * p,
+  Deathtouch: () => 1.2,
+  Lifelink: (p) => 0.4 * p,
+  Vigilance: () => 0.3,
+  Indestructible: () => 2,
+  Hexproof: () => 1,
+  Shroud: () => 0.6,
+  Infect: (p) => 0.5 * p,
+  Reach: () => 0.2,
+};
+
+/** Le détail de la force d'un joueur (utile pour régler les poids et pour les tests). */
+export interface PlayerAssessment {
+  playerId: PlayerId;
+  alive: boolean;
+  /** Points de vie utiles : le plus petit des seuils (vie, poison, blessures de commandant), ramenés à des PV. */
+  effectiveLife: number;
+  board: number;
+  hand: number;
+  mana: number;
+  /** Force des créatures qui peuvent l'attaquer, partagée entre les adversaires de chaque attaquant. */
+  incoming: number;
+  /** Force totale de ses propres créatures (sa menace sur la table). */
+  offense: number;
+  value: number;
+}
+
+/**
+ * Points de vie utiles : le seuil le plus proche parmi les PV, le poison (10 marqueurs ≈ 40 PV en Commander) et
+ * les blessures de commandant (21 ≈ 40 PV), pour qu'un joueur à 40 PV mais 18 blessures d'un commandant soit vu en danger.
+ */
+export function effectiveLife(g: GameState, playerId: PlayerId): number {
+  const p = g.players[playerId]!;
+  const scale = Math.max(20, g.settings.startingLife);
+  const poisonLeft = ((g.settings.poisonLimit - p.poison) / g.settings.poisonLimit) * scale;
+  const cmd = Math.max(0, ...Object.values(p.commanderDamage));
+  const cmdLeft = ((g.settings.commanderDamageLimit - cmd) / g.settings.commanderDamageLimit) * scale;
+  return Math.max(0, Math.min(p.life, poisonLeft, cmdLeft));
+}
+
+/** Le permanent produit-il du mana (terrain, mana rock, créature à mana) ? */
+function producesMana(g: GameState, card: CardInstance): boolean {
+  if (card.faceDown) return false;
+  try {
+    return abilitiesOfCard(g, card).activated.some((a) => a.mana);
+  } catch {
+    return false;
+  }
+}
+
+function permanentValue(g: GameState, card: CardInstance, w: EvalWeights): { value: number; power: number; land: boolean } {
+  const type = cardTypeLine(g, card);
+  if (/\bLand\b/.test(type) && !isCreature(g, card)) return { value: 0, power: 0, land: true };
+  // Les autres sources de mana comptent dans l'accès au mana, comme un terrain (en plus de leur valeur propre pour une créature).
+  const source = producesMana(g, card);
+  let value = 0;
+  let power = 0;
+  if (isCreature(g, card)) {
+    const s = creatureStats(g, card);
+    power = Math.max(0, s.power);
+    const toughness = Math.max(0, s.toughness - (card.damage ?? 0));
+    value += w.power * power + w.toughness * toughness;
+    if (!card.faceDown) {
+      for (const [kw, f] of Object.entries(KEYWORD_VALUE) as [CombatKeyword, (p: number) => number][]) {
+        if (hasKeyword(g, card, kw)) value += f(power);
+      }
+      if (hasKeyword(g, card, "Defender")) value -= 0.6 * power;
+    }
+    // Une créature engagée ne bloquera pas au prochain tour adverse.
+    if (card.tapped) value *= 0.9;
+    // Les créatures sans force (0/X) valent au moins leur rôle de bloqueur.
+    value = Math.max(value, 0.3);
+  } else if (/\bPlaneswalker\b/.test(type)) {
+    value += w.walkerBase + w.loyalty * (card.counters.loyalty ?? 0);
+  } else if (/\bBattle\b/.test(type)) {
+    value += w.permanentBase;
+  } else {
+    const mv = g.cardData[card.cardId]?.manaValue ?? 0;
+    value += w.permanentBase + w.permanentPerMana * Math.min(mv, 8);
+  }
+  if (card.isCommander && !card.faceDown) value += w.commanderOut;
+  // Les jetons valent un peu moins (pas de retour possible en main ou au cimetière).
+  if (card.isToken) value *= 0.9;
+  return { value, power, land: /\bLand\b/.test(type) || source };
+}
+
+/** La force de chaque joueur, détaillée. */
+export function assessPlayers(g: GameState, w: EvalWeights = DEFAULT_WEIGHTS): Record<PlayerId, PlayerAssessment> {
+  const outcome = evaluateOutcome(g);
+  const alive = g.turnOrder.filter((id) => !(id in outcome.eliminated));
+  const result: Record<PlayerId, PlayerAssessment> = {};
+  const offense: Record<PlayerId, number> = {};
+  const partial: Record<PlayerId, Omit<PlayerAssessment, "incoming" | "value">> = {};
+  // Les permanents de chaque contrôleur, où qu'ils soient rangés (un permanent volé reste dans la liste de son propriétaire).
+  const boards: Record<PlayerId, { board: number; lands: number; power: number }> = {};
+  for (const id of g.turnOrder) boards[id] = { board: 0, lands: 0, power: 0 };
+  for (const owner of g.turnOrder) {
+    for (const cid of g.players[owner]!.zones.battlefield) {
+      const card = g.cards[cid]!;
+      const b = boards[card.controllerId];
+      if (!b) continue;
+      const v = permanentValue(g, card, w);
+      b.board += v.value;
+      // Une créature engagée ne menace qu'une fois dégagée : elle compte un peu moins.
+      b.power += card.tapped ? 0.75 * v.power : v.power;
+      if (v.land) b.lands++;
+    }
+  }
+  for (const id of g.turnOrder) {
+    const p = g.players[id]!;
+    let { board } = boards[id]!;
+    const { lands, power } = boards[id]!;
+    const mana = w.land * Math.min(lands, w.landsFull) + w.extraLand * Math.max(0, lands - w.landsFull);
+    const hand = w.card * p.zones.hand.length;
+    // Commandant disponible dans la zone de commandement (taxe déduite).
+    const home = p.zones.command.filter((cid) => g.cards[cid]?.isCommander).reduce((n, cid) => n + w.commanderHome / (1 + 0.5 * (p.commanderCasts[cid] ?? 0)), 0);
+    board += home;
+    offense[id] = power;
+    partial[id] = { playerId: id, alive: alive.includes(id), effectiveLife: effectiveLife(g, id), board, hand, mana, offense: power };
+  }
+  for (const id of g.turnOrder) {
+    const me = partial[id]!;
+    // Menace reçue : chaque adversaire en lice répartit sa force entre ses propres adversaires.
+    const foes = alive.filter((o) => o !== id && !sameTeam(g, o, id));
+    const incoming = foes.reduce((n, o) => n + offense[o]! / Math.max(1, alive.filter((x) => x !== o && !sameTeam(g, x, o)).length), 0);
+    let value = 0;
+    if (me.alive) {
+      value += w.lifeLinear * me.effectiveLife + w.life * Math.log1p(me.effectiveLife);
+      value += me.board + me.hand + me.mana;
+      // Danger : proche de la mort si la force adverse dépasse ses PV utiles.
+      value -= w.danger * Math.min(3, incoming / Math.max(1, me.effectiveLife));
+      const library = g.players[id]!.zones.library.length;
+      if (library < w.deckOutTurns) value -= w.deckOut * (w.deckOutTurns - library);
+    }
+    result[id] = { ...me, incoming, value };
+  }
+  return result;
+}
+
+function sameTeam(g: GameState, a: PlayerId, b: PlayerId): boolean {
+  return g.teams.some((t) => t.includes(a) && t.includes(b));
+}
+
+/**
+ * La part de victoire de chaque joueur (somme 1 sur les joueurs en lice ; 0 pour un éliminé ; 1 pour un gagnant).
+ * Une équipe partage la part de ses membres (Troll à deux têtes, Empereur) : chacun reçoit la part de l'équipe.
+ */
+export function winShares(g: GameState, w: EvalWeights = DEFAULT_WEIGHTS): Record<PlayerId, number> {
+  const outcome = evaluateOutcome(g);
+  const shares: Record<PlayerId, number> = {};
+  if (outcome.winners) {
+    for (const id of g.turnOrder) shares[id] = outcome.winners.includes(id) ? 1 : 0;
+    return shares;
+  }
+  const assessed = assessPlayers(g, w);
+  const teams = g.teams.length > 0 ? g.teams : g.turnOrder.map((id) => [id]);
+  const teamValue = teams.map((team) => {
+    const alive = team.filter((id) => assessed[id]?.alive);
+    if (alive.length === 0) return null;
+    return alive.reduce((n, id) => n + assessed[id]!.value, 0) / alive.length;
+  });
+  const max = Math.max(...teamValue.filter((v): v is number => v !== null));
+  const exp = teamValue.map((v) => (v === null ? 0 : Math.exp((v - max) / w.temperature)));
+  const total = exp.reduce((a, b) => a + b, 0) || 1;
+  teams.forEach((team, i) => {
+    for (const id of team) shares[id] = assessed[id]?.alive ? exp[i]! / total : 0;
+  });
+  for (const id of g.turnOrder) shares[id] ??= 0;
+  return shares;
+}
+
+/** La note de la position pour un joueur : sa part de victoire, entre 0 et 1. */
+export function evaluatePosition(g: GameState, playerId: PlayerId, w: EvalWeights = DEFAULT_WEIGHTS): number {
+  return winShares(g, w)[playerId] ?? 0;
+}
