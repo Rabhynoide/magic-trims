@@ -3,7 +3,13 @@ import {
   allDecksFullySupported,
   cardSupport,
   applyAction,
-  chooseEvaluatedAction,
+  BOT_LEVELS,
+  chooseBotAction,
+  chooseLevelAction,
+  DEFAULT_BOT_LEVEL,
+  isBotLevel,
+  type BotLevel,
+  type GameAction,
   isValidTurnTimer,
   playersOnClock,
   timeoutAction,
@@ -78,6 +84,8 @@ interface HostedPlayer {
   connId: string | null;
   /** Joueur tenu par l'ordinateur (pas de connexion). */
   isBot?: boolean;
+  /** Niveau du bot (absent : `DEFAULT_BOT_LEVEL`, sauvegardes d'avant les niveaux). */
+  botLevel?: BotLevel;
   /** Version de l'appli, reçue à chaque connexion. */
   app?: AppVersion;
 }
@@ -120,7 +128,15 @@ export interface GameHostOptions {
    * partie, ou à la fermeture de l'hôte (`log.finished === false`).
    */
   onBotGame?: (report: GameReport) => void;
+  /**
+   * Fait réfléchir un bot hors du fil principal (threads de l'appli) : rend son coup, ou `null`. Absent : le bot
+   * réfléchit sur ce thread (tests, serveur en ligne de commande), une seule décision à la fois.
+   */
+  botThinker?: BotThinker;
 }
+
+/** Réflexion d'un bot ailleurs que sur le fil principal (voir `GameHostOptions.botThinker`). */
+export type BotThinker = (game: GameState, botId: PlayerId, level: BotLevel) => Promise<GameAction | null>;
 
 type Send = (msg: ServerMessage) => void;
 
@@ -142,6 +158,10 @@ export class GameHost {
   /** Cartes dont les données ont déjà été envoyées, par joueur. */
   private readonly sentCards = new Map<PlayerId, Set<string>>();
   private botTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Un bot réfléchit dans un thread (`botThinker`) : pas d'autre réflexion lancée en même temps. */
+  private botThinking = false;
+  /** Incrémenté à l'arrêt des bots : une réflexion en cours à ce moment est oubliée. */
+  private botEpoch = 0;
   /** Chrono de réflexion : échéance (heure de l'hôte) et joueurs attendus. */
   private clockTimer: ReturnType<typeof setTimeout> | null = null;
   private deadline: number | null = null;
@@ -231,7 +251,7 @@ export class GameHost {
         case "kick":
           return this.kick(player, msg.playerId);
         case "addBot":
-          return this.addBot(player, msg.deck);
+          return this.addBot(player, msg.deck, msg.level);
         case "chat":
           return this.chat(player, msg.text);
         case "action":
@@ -381,10 +401,11 @@ export class GameHost {
     this.updateClock(null);
   }
 
-  private addBot(player: HostedPlayer, deck: ResolvedDeck): void {
+  private addBot(player: HostedPlayer, deck: ResolvedDeck, level: unknown): void {
     this.assertHost(player);
     this.assertLobby();
     if (!isDeck(deck)) throw new HostError("Deck invalide.");
+    if (level !== undefined && !isBotLevel(level)) throw new HostError("Niveau de bot inconnu.");
     if (this.players.length >= MAX_PLAYERS) throw new HostError(`La table est pleine (${MAX_PLAYERS} joueurs).`);
     this.players.push({
       id: `b${randomBytes(4).toString("hex")}`,
@@ -395,48 +416,89 @@ export class GameHost {
       schemes: [],
       connId: null,
       isBot: true,
+      botLevel: level ?? DEFAULT_BOT_LEVEL,
     });
     this.broadcastLobby();
     this.changed();
   }
 
   /**
-   * Fait jouer une action à un bot, s'il en a une. Retourne vrai si un bot a
-   * joué. Appelé tout seul (avec un délai) après chaque changement.
+   * Fait jouer une action à un bot, s'il en a une, en réfléchissant sur ce thread. Retourne vrai si un bot a
+   * joué. Appelé tout seul (avec un délai) après chaque changement quand il n'y a pas de `botThinker`.
    */
   stepBots(): boolean {
     const game = this.game;
     if (!game || evaluateOutcome(game).winners) return false;
     for (const bot of this.players.filter((p) => p.isBot)) {
-      // Bot « évalué » (packages/core/src/ia/) : il essaie ses coups sur une copie où les cartes cachées sont tirées au hasard
-      // et garde le meilleur ; une seconde au plus par décision pour ne pas faire attendre la table.
-      const action = chooseEvaluatedAction(game, bot.id, { timeMs: 1000 });
-      if (!action) continue;
-      const result = applyAction(game, { actorId: bot.id, action });
-      // Un coup refusé ne doit pas arriver ; on n'insiste pas pour ne pas boucler.
-      if (!result.ok) continue;
-      this.game = result.state;
-      this.recordAction(game.version, bot.id, action);
-      this.checkGameOver();
-      this.broadcastState();
-      this.changed();
-      this.updateClock(bot.id);
-      return true;
+      const action = chooseLevelAction(game, bot.id, bot.botLevel ?? DEFAULT_BOT_LEVEL);
+      if (action && this.playBot(game, bot.id, action)) return true;
     }
     return false;
   }
 
+  /**
+   * Même chose avec `botThinker` : le bot réfléchit dans un thread et la table reste servie. Si la partie change
+   * pendant sa réflexion (un joueur a agi, le chrono a joué pour quelqu'un), son coup est oublié et il recommence.
+   */
+  private async thinkBots(): Promise<void> {
+    const game = this.game;
+    const epoch = this.botEpoch;
+    if (!game || evaluateOutcome(game).winners) return;
+    for (const bot of this.players.filter((p) => p.isBot)) {
+      // Rien à faire pour ce bot (le bot simple le dit vite) : pas de réflexion.
+      if (!chooseBotAction(game, bot.id)) continue;
+      const level = bot.botLevel ?? DEFAULT_BOT_LEVEL;
+      let action: GameAction | null;
+      if (BOT_LEVELS[level].kind === "simple" || !this.options.botThinker) action = chooseLevelAction(game, bot.id, level);
+      else {
+        this.botThinking = true;
+        try {
+          action = await this.options.botThinker(game, bot.id, level);
+        } catch (err) {
+          console.warn("Réflexion du bot :", err);
+          action = chooseBotAction(game, bot.id);
+        } finally {
+          this.botThinking = false;
+        }
+        if (epoch !== this.botEpoch) return;
+        if (this.game !== game) {
+          this.scheduleBots();
+          return;
+        }
+      }
+      if (action && this.playBot(game, bot.id, action)) {
+        this.scheduleBots();
+        return;
+      }
+    }
+  }
+
+  /** Joue le coup d'un bot ; faux si le moteur le refuse (cela ne doit pas arriver ; on n'insiste pas pour ne pas boucler). */
+  private playBot(game: GameState, botId: PlayerId, action: GameAction): boolean {
+    const result = applyAction(game, { actorId: botId, action });
+    if (!result.ok) return false;
+    this.game = result.state;
+    this.recordAction(game.version, botId, action);
+    this.checkGameOver();
+    this.broadcastState();
+    this.changed();
+    this.updateClock(botId);
+    return true;
+  }
+
   private scheduleBots(): void {
     const delay = this.options.botDelayMs === undefined ? 800 : this.options.botDelayMs;
-    if (delay === null || this.botTimer || !this.players.some((p) => p.isBot)) return;
+    if (delay === null || this.botTimer || this.botThinking || !this.players.some((p) => p.isBot)) return;
     this.botTimer = setTimeout(() => {
       this.botTimer = null;
-      if (this.stepBots()) this.scheduleBots();
+      if (this.options.botThinker) void this.thinkBots();
+      else if (this.stepBots()) this.scheduleBots();
     }, delay);
   }
 
   /** Arrête les bots (fermeture de la partie). */
   stopBots(): void {
+    this.botEpoch++;
     if (this.botTimer) clearTimeout(this.botTimer);
     this.botTimer = null;
     if (this.clockTimer) clearTimeout(this.clockTimer);
@@ -585,7 +647,7 @@ export class GameHost {
           name: p.name,
           isHost: p.isHost,
           connected: p.isBot === true || p.connId !== null,
-          ...(p.isBot ? { isBot: true } : {}),
+          ...(p.isBot ? { isBot: true, botLevel: p.botLevel ?? DEFAULT_BOT_LEVEL } : {}),
           deck: p.deck
             ? {
                 commanders: p.deck.commanders.map((c) => c.name),

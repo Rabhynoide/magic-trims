@@ -162,6 +162,33 @@ export interface CentralClientOptions {
 }
 
 /** Petit client HTTP du serveur central. Chaque appel échoue vite et proprement s'il est injoignable. */
+/** Salle d'attente ouverte par un membre du groupe, visible dans la liste « Parties ouvertes ». */
+export interface OpenRoom {
+  /** Identifiant du membre qui héberge (une salle par hôte). */
+  hostId: string;
+  hostName: string;
+  /** Code de connexion à passer à « Rejoindre » (le même que celui donné aux amis). */
+  code: string;
+  /** « internet », « Radmin VPN », « réseau local »… : où le code est valable. */
+  kind: string;
+  mode: string;
+  players: number;
+  maxPlayers: number;
+  openedAt: number;
+}
+
+/** Ce que l'hôte déclare au serveur (renouvelé toutes les ~20 s). */
+export interface OpenRoomInput {
+  code: string;
+  kind: string;
+  mode: string;
+  players: number;
+  maxPlayers: number;
+}
+
+/** Une salle non renouvelée depuis ce délai disparaît de la liste (hôte déconnecté ou appli fermée). */
+export const ROOM_TTL_MS = 60_000;
+
 export class CentralClient {
   readonly url: string;
   private readonly token: string | undefined;
@@ -263,6 +290,20 @@ export class CentralClient {
     return this.request<{ log: string }>("GET", `/api/games/${encodeURIComponent(id)}/log`, undefined, 60_000).then(
       (r) => r.log,
     );
+  }
+
+  /** Déclare (ou renouvelle) la salle d'attente de l'hôte ; `announced` est vrai à l'ouverture. */
+  openRoom(room: OpenRoomInput): Promise<{ announced: boolean }> {
+    return this.request("PUT", "/api/rooms", room);
+  }
+
+  /** Retire la salle de l'hôte (partie lancée ou salon quitté). */
+  closeRoom(): Promise<void> {
+    return this.request("DELETE", "/api/rooms");
+  }
+
+  listRooms(): Promise<OpenRoom[]> {
+    return this.request<{ rooms: OpenRoom[] }>("GET", "/api/rooms").then((r) => r.rooms);
   }
 
   private async request<T>(method: string, path: string, body?: unknown, timeoutMs = this.timeoutMs): Promise<T> {

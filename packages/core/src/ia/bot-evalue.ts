@@ -31,10 +31,10 @@ export interface EvalBotOptions {
   seed?: number;
 }
 
-const COMBAT_STEPS = new Set(["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"]);
+export const COMBAT_STEPS = new Set(["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"]);
 
 /** Une décision est-elle en attente (pile, choix d'un joueur) ? */
-function busy(g: GameState): boolean {
+export function busy(g: GameState): boolean {
   return (
     g.stack.length > 0 ||
     !!g.pendingCast ||
@@ -68,6 +68,31 @@ export function settle(g: GameState, max: number, inCombat: boolean): GameState 
   return g;
 }
 
+/** Les coups examinés à une décision : le coup du bot simple d'abord, puis les autres coups légaux (sur la partie déterminisée). */
+export function rootCandidates(g: GameState, world: GameState, botId: PlayerId, baseline: GameAction, max: number): GameAction[] {
+  const { actions } = legalActions(world, botId, { limit: max });
+  if (actions.length <= 1) return [baseline];
+  const key = (a: GameAction) => JSON.stringify(a);
+  // Avancer le tour n'est examiné que sous la forme choisie par le bot simple : `passTurn` noté sans suite paraîtrait
+  // aussi bon que `nextStep` (ou meilleur, le combat se terminant) alors qu'il saute la seconde phase principale.
+  // Pile vide pendant son tour hors des phases principales (entretien, pioche, combat) : la note ne voit pas le mana
+  // dépensé trop tôt (il manquera en phase principale), donc seuls les coups du combat lui-même y sont examinés.
+  const offMain = g.stack.length === 0 && g.turn.activePlayerId === botId && g.turn.step !== "main1" && g.turn.step !== "main2";
+  const spendsMana = (a: GameAction) => a.type === "castSpell" || a.type === "activateAbility";
+  return [baseline, ...actions.filter((a) => key(a) !== key(baseline) && !isAdvance(a) && !(offMain && spendsMana(a)))].slice(0, max);
+}
+
+/** Avancer le tour (la décision d'attaquer se prend plus tard). */
+export const isAdvance = (a: GameAction): boolean => a.type === "nextStep" || a.type === "passTurn";
+
+/** La note d'un coup à un coup d'horizon : le coup, sa suite immédiate jouée par le bot simple, puis la note ; `null` si refusé. */
+export function onePlyValue(world: GameState, botId: PlayerId, action: GameAction, settleActions: number, weights: EvalWeights): number | null {
+  const r = applyAction(world, { actorId: botId, action });
+  if (!r.ok) return null;
+  const after = isAdvance(action) ? r.state : settle(r.state, settleActions, COMBAT_STEPS.has(r.state.turn.step));
+  return evaluatePosition(after, botId, weights);
+}
+
 /** Le coup du bot évalué, ou `null` s'il n'a rien à faire. */
 export function chooseEvaluatedAction(g: GameState, botId: PlayerId, options: EvalBotOptions = {}): GameAction | null {
   const baseline = chooseBotAction(g, botId);
@@ -75,27 +100,16 @@ export function chooseEvaluatedAction(g: GameState, botId: PlayerId, options: Ev
   const weights = options.weights ?? DEFAULT_WEIGHTS;
   const world = determinize(g, botId, options.seed ?? g.version * 7919 + 17);
   freezeState(world);
-  const { actions } = legalActions(world, botId, { limit: options.maxCandidates ?? 24 });
-  if (actions.length <= 1) return baseline;
-  const key = (a: GameAction) => JSON.stringify(a);
-  // Avancer le tour n'est examiné que sous la forme choisie par le bot simple : `passTurn` noté sans suite paraîtrait
-  // aussi bon que `nextStep` (ou meilleur, le combat se terminant) alors qu'il saute la seconde phase principale.
-  const advance = (a: GameAction) => a.type === "nextStep" || a.type === "passTurn";
-  // Pile vide pendant son tour hors des phases principales (entretien, pioche, combat) : la note ne voit pas le mana
-  // dépensé trop tôt (il manquera en phase principale), donc seuls les coups du combat lui-même y sont examinés.
-  const offMain = g.stack.length === 0 && g.turn.activePlayerId === botId && g.turn.step !== "main1" && g.turn.step !== "main2";
-  const spendsMana = (a: GameAction) => a.type === "castSpell" || a.type === "activateAbility";
-  const candidates = [baseline, ...actions.filter((a) => key(a) !== key(baseline) && !advance(a) && !(offMain && spendsMana(a)))].slice(0, options.maxCandidates ?? 24);
+  const candidates = rootCandidates(g, world, botId, baseline, options.maxCandidates ?? 24);
+  if (candidates.length <= 1) return baseline;
   const deadline = Date.now() + (options.timeMs ?? 2000);
   const settleActions = options.settleActions ?? 60;
   let best = baseline;
   let bestValue = -Infinity;
   for (const action of candidates) {
     if (Date.now() > deadline && bestValue > -Infinity) break;
-    const r = applyAction(world, { actorId: botId, action });
-    if (!r.ok) continue;
-    const after = advance(action) ? r.state : settle(r.state, settleActions, COMBAT_STEPS.has(r.state.turn.step));
-    const value = evaluatePosition(after, botId, weights);
+    const value = onePlyValue(world, botId, action, settleActions, weights);
+    if (value === null) continue;
     // Le coup du bot simple, examiné en premier, n'est remplacé que par un coup strictement meilleur.
     if (value > bestValue + 1e-9) {
       bestValue = value;

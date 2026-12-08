@@ -40,6 +40,7 @@ const KEYS = {
   central: "magic-trims.central",
   manualMana: "magic-trims.manualMana",
   deletedDecks: "magic-trims.deletedDecks",
+  openRoom: "magic-trims.openRoom",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -119,6 +120,9 @@ export const storage = {
   /** Choisir soi-même les sources de mana en lançant un sort (activé par défaut). */
   getManualMana: () => read<boolean>(KEYS.manualMana, true),
   setManualMana: (on: boolean) => write(KEYS.manualMana, on),
+  /** Ouvrir ses salles d'attente au groupe (liste des parties ouvertes + Discord). Désactivé par défaut : une partie solo contre des bots n'est jamais annoncée. */
+  getOpenRoom: () => read<boolean>(KEYS.openRoom, false),
+  setOpenRoom: (on: boolean) => write(KEYS.openRoom, on),
   getCentral: () => read<CentralSettings | null>(KEYS.central, null),
   setCentral: (central: CentralSettings | null) => write(KEYS.central, central),
 };

@@ -1,3 +1,4 @@
+import type { BotLevel } from "./ia/niveaux.js";
 import type { GameAction } from "./actions.js";
 import type { ClockState } from "./clock.js";
 import type { ResolvedDeck } from "./deck/resolve.js";
@@ -136,8 +137,8 @@ export class GameClient {
     this.send({ type: "start" });
   }
 
-  addBot(deck: ResolvedDeck): void {
-    this.send({ type: "addBot", deck });
+  addBot(deck: ResolvedDeck, level?: BotLevel): void {
+    this.send({ type: "addBot", deck, ...(level ? { level } : {}) });
   }
 
   kick(playerId: PlayerId): void {

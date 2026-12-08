@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  BOT_LEVELS,
+  type BotLevel,
   formatAppVersion,
   GAME_MODES,
   sameAppVersion,
@@ -20,6 +22,34 @@ import { Modal } from "../components/Modal";
 
 const MODE_ORDER: GameModeType[] = ["freeForAll", "duel", "teams", "twoHeadedGiant", "star", "archenemy"];
 
+const ROOM_BEAT_MS = 20_000;
+
+/**
+ * L'hôte connecté au groupe peut ouvrir sa salle aux autres membres : elle est
+ * déclarée au serveur central (liste « Parties ouvertes » et message Discord),
+ * renouvelée toutes les 20 s, et retirée quand la partie commence ou qu'il quitte.
+ * Désactivé par défaut : une partie solo contre des bots n'est jamais annoncée.
+ */
+function useOpenRoom(on: boolean, room: { code: string; kind: string; mode: string; players: number; maxPlayers: number } | null) {
+  const settings = storage.getCentral();
+  const api = window.magic?.central;
+  const key = JSON.stringify(room);
+  useEffect(() => {
+    if (!on || !settings || !api || !room) return;
+    const declare = () => void api.openRoom(settings, room);
+    declare();
+    const timer = window.setInterval(declare, ROOM_BEAT_MS);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, key]);
+  // Retrait quand on referme ou décoche : séparé pour ne pas retirer à chaque changement du nombre de joueurs.
+  useEffect(() => {
+    if (!on || !settings || !api) return;
+    return () => void api.closeRoom(settings);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on]);
+}
+
 export function Lobby() {
   const s = useSession();
   const lobby = s.lobby!;
@@ -28,6 +58,7 @@ export function Lobby() {
   const [selected, setSelected] = useState<string | null>(storage.getSelectedDeck());
   const [importing, setImporting] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [botLevel, setBotLevel] = useState<BotLevel>("moyen");
   const selectedDeck = decks.find((d) => d.id === selected);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const config = lobby.config;
@@ -111,6 +142,22 @@ export function Lobby() {
     !p.isBot && !p.isHost && hostApp !== undefined && (p.app === undefined || !sameAppVersion(p.app, hostApp));
   const outdated = lobby.players.filter(versionDiffers);
 
+  const [openRoom, setOpenRoom] = useState(storage.getOpenRoom());
+  const canOpenRoom = s.isHost && Boolean(storage.getCentral()) && Boolean(window.magic?.central) && s.host !== null;
+  const bestAddress = s.host?.addresses[0];
+  useOpenRoom(
+    openRoom && canOpenRoom && Boolean(bestAddress) && !lobby.started,
+    bestAddress
+      ? {
+          code: bestAddress.code,
+          kind: bestAddress.kind,
+          mode: config.mode,
+          players: lobby.players.filter((p) => !p.isBot).length,
+          maxPlayers: Math.min(5, Math.max(2, lobby.maxPlayers)),
+        }
+      : null,
+  );
+
   const playerCountText = useMemo(
     () => (mode.minPlayers === mode.maxPlayers ? `${mode.minPlayers}` : `${mode.minPlayers} à ${mode.maxPlayers}`),
     [mode],
@@ -148,7 +195,11 @@ export function Lobby() {
                 <div className="player-line">
                   <strong>{p.name}</strong>
                   {p.isHost && <span className="badge">hôte</span>}
-                  {p.isBot && <span className="badge">bot</span>}
+                  {p.isBot && (
+                    <span className="badge" title={p.botLevel ? BOT_LEVELS[p.botLevel].description : undefined}>
+                      {p.botLevel ? `bot ${BOT_LEVELS[p.botLevel].label.toLowerCase()}` : "bot"}
+                    </span>
+                  )}
                   {p.id === s.playerId && <span className="badge badge-me">toi</span>}
                   {!p.connected && <span className="badge badge-warn">déconnecté</span>}
                   {versionDiffers(p) && (
@@ -204,11 +255,23 @@ export function Lobby() {
           {s.isHost && lobby.players.length < lobby.maxPlayers && (
             <div className="row">
               <select
+                value={botLevel}
+                aria-label="Niveau du bot"
+                title={BOT_LEVELS[botLevel].description}
+                onChange={(e) => setBotLevel(e.target.value as BotLevel)}
+              >
+                {(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => (
+                  <option key={l} value={l}>
+                    Bot {BOT_LEVELS[l].label.toLowerCase()}
+                  </option>
+                ))}
+              </select>
+              <select
                 value=""
                 aria-label="Ajouter un bot"
                 onChange={(e) => {
                   const deck = decks.find((d) => d.id === e.target.value);
-                  if (deck) session.client?.addBot(deck.deck);
+                  if (deck) session.client?.addBot(deck.deck, botLevel);
                 }}
               >
                 <option value="" disabled>
@@ -266,6 +329,20 @@ export function Lobby() {
                   </button>
                 </div>
               ))}
+              {canOpenRoom && (
+                <label className="row" title="Les membres du groupe voient ta salle dans « Parties ouvertes » et Discord peut prévenir le salon.">
+                  <input
+                    type="checkbox"
+                    data-testid="ouvrir-salle"
+                    checked={openRoom}
+                    onChange={(e) => {
+                      setOpenRoom(e.target.checked);
+                      storage.setOpenRoom(e.target.checked);
+                    }}
+                  />
+                  Ouvrir cette salle aux membres du groupe
+                </label>
+              )}
               {!s.host.upnp.ok && (
                 <p className="issue issue-warning">
                   La box n'a pas ouvert le port automatiquement. Pour jouer par internet, ouvre le port {s.host.port}{" "}

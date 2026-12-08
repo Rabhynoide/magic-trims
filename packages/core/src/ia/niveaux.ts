@@ -1,0 +1,42 @@
+/**
+ * Niveaux de difficulté des bots : un niveau = un bot et un temps de réflexion par décision (docs/etudes/bots.md).
+ * L'appli fait réfléchir les bots hors du fil principal (threads), le niveau « difficile » et au-delà sur plusieurs threads.
+ */
+import type { GameAction } from "../actions.js";
+import { chooseBotAction } from "../bot.js";
+import type { GameState, PlayerId } from "../types.js";
+import { chooseEvaluatedAction } from "./bot-evalue.js";
+import { chooseSearchAction } from "./recherche.js";
+
+export type BotLevel = "facile" | "moyen" | "difficile" | "expert";
+
+export interface BotLevelInfo {
+  label: string;
+  /** Le bot : règles fixes, recherche à un coup, ou manches jouées quelques tours plus loin. */
+  kind: "simple" | "evalue" | "recherche";
+  /** Temps de réflexion au plus par décision, en millisecondes. */
+  timeMs: number;
+  description: string;
+}
+
+export const BOT_LEVELS: Record<BotLevel, BotLevelInfo> = {
+  facile: { label: "Facile", kind: "simple", timeMs: 0, description: "Règles simples, joue tout de suite." },
+  moyen: { label: "Moyen", kind: "evalue", timeMs: 1000, description: "Essaie chaque coup et garde le meilleur (1 s au plus)." },
+  difficile: { label: "Difficile", kind: "recherche", timeMs: 2500, description: "Anticipe les réponses des adversaires jusqu'à son tour suivant (2,5 s au plus)." },
+  expert: { label: "Expert", kind: "recherche", timeMs: 6000, description: "Comme Difficile, avec plus de temps (6 s au plus)." },
+};
+
+/** Le niveau par défaut d'un bot ajouté sans niveau (et des sauvegardes d'avant les niveaux). */
+export const DEFAULT_BOT_LEVEL: BotLevel = "moyen";
+
+export function isBotLevel(v: unknown): v is BotLevel {
+  return typeof v === "string" && Object.hasOwn(BOT_LEVELS, v);
+}
+
+/** Le coup d'un bot de ce niveau, calculé sur ce thread (un seul thread pour la recherche). */
+export function chooseLevelAction(g: GameState, botId: PlayerId, level: BotLevel): GameAction | null {
+  const info = BOT_LEVELS[level];
+  if (info.kind === "evalue") return chooseEvaluatedAction(g, botId, { timeMs: info.timeMs });
+  if (info.kind === "recherche") return chooseSearchAction(g, botId, { timeMs: info.timeMs });
+  return chooseBotAction(g, botId);
+}

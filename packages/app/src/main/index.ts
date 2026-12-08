@@ -18,6 +18,7 @@ import {
   type CentralConnection,
   type DeckEntry,
   type LocalizedCard,
+  type OpenRoomInput,
   type ParsedDeck,
   type ShareDeckInput,
   type SyncLocalDeck,
@@ -26,6 +27,7 @@ import {
 } from "@magic-trims/core";
 import { loadSnapshot, packGameLog, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
 import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo } from "../shared/api.js";
+import { createBotPool } from "./bot-pool.js";
 import { PendingGames } from "./game-history.js";
 import { FileCache, FileCardCache } from "./scryfall-cache.js";
 import { setupUpdater } from "./updater.js";
@@ -54,6 +56,8 @@ async function saveBotGameLog(report: GameReport): Promise<void> {
 const pendingGames = new PendingGames(join(userData, "historique-en-attente.json"));
 
 let server: HostServer | null = null;
+/** Threads de réflexion des bots, créés à la première partie hébergée (voir bot-pool.ts). */
+let botPool: ReturnType<typeof createBotPool> | null = null;
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -84,6 +88,7 @@ ipcMain.handle("host:start", async (e, options: { resume: boolean; central?: Cen
   const conn = options.central;
   server = await startHostServer({
     savePath,
+    botThinker: (botPool ??= createBotPool()).think,
     onBotGame: (report: GameReport) => void saveBotGameLog(report).catch((err: unknown) => console.warn("Journal de partie contre des bots :", err)),
     app: { version: app.getVersion(), ...(__APP_COMMIT__ ? { commit: __APP_COMMIT__ } : {}) },
     // Historique du groupe : seulement si l'hôte est connecté au serveur central.
@@ -110,6 +115,8 @@ ipcMain.handle("logs:openBotFolder", async () => {
 ipcMain.handle("host:stop", async () => {
   await server?.close();
   server = null;
+  await botPool?.close();
+  botPool = null;
 });
 
 ipcMain.handle("host:hasSavedGame", async () => {
@@ -251,6 +258,11 @@ ipcMain.handle("central:listGames", (_e, conn: CentralConnection) =>
     return centralClient(conn).listGames();
   }),
 );
+ipcMain.handle("central:openRoom", (_e, conn: CentralConnection, room: OpenRoomInput) =>
+  central(() => centralClient(conn).openRoom(room)),
+);
+ipcMain.handle("central:closeRoom", (_e, conn: CentralConnection) => central(() => centralClient(conn).closeRoom()));
+ipcMain.handle("central:listRooms", (_e, conn: CentralConnection) => central(() => centralClient(conn).listRooms()));
 ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>
   central(async () => {
     const log = unpackGameLog(await centralClient(conn).gameLog(id));

@@ -6,6 +6,7 @@ import { useDeckSync } from "../deckSync";
 import { CardLanguageSelect } from "../components/CardLanguage";
 import { DeckImport } from "./DeckImport";
 import { DeckBrowser } from "../components/DeckBrowser";
+import { OpenRooms } from "../components/OpenRooms";
 import { CentralPanel } from "../components/CentralPanel";
 import { useCommunity } from "../community";
 import { HistoryPanel } from "../components/HistoryPanel";
@@ -160,6 +161,8 @@ export function Home() {
               </button>
             </form>
           </div>
+
+          {community.status === "ok" && <OpenRooms community={community} playerName={cleanName} />}
 
           <CentralPanel community={community} />
         </section>

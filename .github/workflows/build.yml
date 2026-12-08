@@ -95,6 +95,25 @@ jobs:
             --jq '[.[] | select(.draft|not) | .tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last')
           echo "Plus haute version : $HAUT"
           gh release edit "$HAUT" --repo "${{ github.repository }}" --latest
+      # Annonce facultative dans Discord (#annonces-mises-à-jour) : sans le
+      # secret DISCORD_RELEASES_WEBHOOK_URL, l'étape ne fait rien ; un échec
+      # d'envoi ne casse jamais la publication.
+      - name: Annonce Discord de la release
+        if: env.PUBLIER == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK_URL }}
+          VERSION: 0.1.${{ github.run_number }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "Pas de webhook Discord : annonce ignorée."; exit 0; fi
+          NOTES=$(gh release view "v$VERSION" --repo "${{ github.repository }}" --json body --jq .body | head -c 1500)
+          URL="https://github.com/${{ github.repository }}/releases/tag/v$VERSION"
+          jq -n --arg v "$VERSION" --arg notes "$NOTES" --arg url "$URL" \
+            '{username: "Magic Trims", allowed_mentions: {parse: []},
+              content: ("🚀 **Magic Trims " + $v + "** est disponible : l'"'"'appli se met à jour toute seule au prochain lancement.\n\n" + $notes + "\n\n" + $url)}' \
+            | curl -sS -f -H "Content-Type: application/json" -d @- "$WEBHOOK" || echo "Annonce Discord non envoyée."
       - uses: actions/upload-artifact@v4
         with:
           name: MagicTrims-installateur-windows
