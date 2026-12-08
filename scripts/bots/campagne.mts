@@ -147,6 +147,8 @@ if (refaire) {
   if (!j) throw new Error(`Cas « ${refaire} » inconnu (forme : « Nom du deck#numéro »).`);
   const { result, state } = playBotGame(demande(j));
   console.log(`${j.cle} : fin ${result.end}${result.detail ? ` — ${result.detail}` : ""}${result.crash ? `\n${result.crash.slice(0, 1500)}` : ""}`);
+  const refusNonAttendus = result.refusals.filter((r) => !r.waiting);
+  if (refusNonAttendus.length) console.log(`Refus du bot (hors attente d'un autre joueur) : ${refusNonAttendus.length}\n${refusNonAttendus.slice(0, 5).map((r) => `  tour ${r.turn}, ${r.playerId} : ${r.action} : ${r.error}`).join("\n")}`);
   console.log(`Fin du journal :\n${state.log.slice(-Number(opt("lignes") ?? 30)).map((e) => `  ${e.message}`).join("\n")}`);
   process.exit(0);
 }
