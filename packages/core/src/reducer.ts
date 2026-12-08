@@ -230,12 +230,18 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
       if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue);
     }
     if (!draft.pendingCast) offerRebound(draft);
+    pruneDamagePending(draft);
     checkStateBasedActions(draft);
+    // Un joueur qui vient de perdre retire ses attaquants du combat (800.4a) : la répartition qui les attendait tombe.
+    while (pruneDamagePending(draft)) checkStateBasedActions(draft);
     settleLeftChoices(draft);
     flushTriggers(draft);
     if (envelope.action.type !== "passPriority") updatePriority(state, draft, actor);
     // Des capacités déclenchées à la résolution : le joueur actif reçoit la priorité.
     else if (draft.stack.length > 0 && !draft.priority) draft.priority = { playerId: turnDriverId(draft), passed: [] };
+    // La pile s'est vidée sans résolution (800.4a : les sorts et capacités d'un joueur qui vient de perdre cessent d'exister) : plus
+    // rien à passer, le tour reprend (sinon la priorité suivante « résolvait » une pile vide).
+    else if (draft.stack.length === 0 && draft.priority && !draft.priority.pending) draft.priority = null;
     draft.version += 1;
     return { ok: true, state: draft };
   } catch (err) {
@@ -2151,6 +2157,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (!spec) throw new ActionError("Ce sort n'a pas de modes.");
     // Akroma's Will : « if you control a commander as you cast this spell » (noté en lançant le sort).
     const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander, card.xValue ?? 0);
+    // 700.2b : un mode dont une cible obligatoire n'a aucun choix légal ne peut pas être choisi.
+    if (card.ability && card.modes.atStack) {
+      const possible = legalModes(g, card);
+      if (chosen.some((i) => !possible.includes(i) && !modesAlreadyChosen(g, g.cards[card.ability!.sourceId], spec).includes(i))) throw new ActionError("Ce mode n'a aucune cible légale : il ne peut pas être choisi.");
+    }
     if (spec.exclusive && card.ability) {
       const source = g.cards[card.ability.sourceId];
       if (source && chosen.some((i) => modesAlreadyChosen(g, source, spec).includes(i))) throw new ActionError("Ce mode a déjà été choisi.");
@@ -3952,6 +3963,13 @@ function flushTriggers(g: GameState): boolean {
     if (modalAtStack(g, instance, trigger.effects)) {
       instance.modes = { atStack: true };
       instance.targets = [];
+      // 603.3c / 700.2b : un mode sans cible légale ne peut pas être choisi ; sans assez de modes possibles, la capacité est retirée.
+      const spec = trigger.effects.modes!;
+      if (!spec.countX && legalModes(g, instance).length < modesMin(spec)) {
+        delete g.cards[instance.instanceId];
+        log(g, null, `La capacité de ${sourceName} n'a aucun mode possible (pas de cible légale) : elle est retirée.`);
+        continue;
+      }
       pushTrigger(instance);
       added++;
       log(g, null, `Capacité de ${sourceName} : « ${trigger.text} » (${g.players[p.controllerId]!.name} choisit les modes).`);
@@ -4010,8 +4028,36 @@ function legalTargets(g: GameState, spec: Parameters<typeof isLegalTarget>[1], c
   return candidates.filter((t) => isLegalTarget(g, spec, t, casterId, sourceId));
 }
 
+/**
+ * 700.2b / 603.3c : les modes d'une capacité déclenchée sur la pile qui peuvent être choisis : ceux dont chaque cible
+ * obligatoire a au moins un choix légal (« Goad target creature that player controls » sans créature : impossible), hors
+ * ceux déjà pris (« choose one that hasn't been chosen »). Sert au moteur (refus d'un mode illégal, retrait de la capacité
+ * quand aucun mode n'est possible) et aux bots.
+ */
+export function legalModes(g: GameState, card: CardInstance): number[] {
+  const ability = card.ability;
+  if (!ability) return [];
+  const base = stackAbilityEffects(g.cardData[card.cardId], ability);
+  const spec = base?.modes;
+  if (!base || !spec) return [];
+  const taken = spec.exclusive ? modesAlreadyChosen(g, g.cards[ability.sourceId], spec) : [];
+  const opponents = opponentsOf(g, card.controllerId).length;
+  return spec.list.flatMap((mode, i) => {
+    if (taken.includes(i)) return [];
+    const specs = expandTargetSpecs(mode.targets ?? [], opponents, anyNumberSlots(g));
+    const required = requiredTargets(specs);
+    const ok = specs.slice(0, required).every((t) => legalTargets(g, t, card.controllerId, card.instanceId).length > 0);
+    return ok ? [i] : [];
+  });
+}
+
+/** Le nombre minimal de modes à choisir pour cette capacité (« Choose two — » : 2). */
+function modesMin(spec: NonNullable<SpellEffects["modes"]>): number {
+  return Math.max(1, spec.min);
+}
+
 /** Effets de la capacité déclenchée sur la pile, relus depuis le texte de sa source. */
-function abilityEffects(g: GameState, card: CardInstance): SpellEffects | undefined {
+export function abilityEffects(g: GameState, card: CardInstance): SpellEffects | undefined {
   const ability = card.ability;
   if (!ability) return undefined;
   const effects = stackAbilityEffects(g.cardData[card.cardId], ability);
@@ -9116,7 +9162,7 @@ function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, 
       logWaitingBlockers(g);
       return;
     }
-    if (g.turn.step === "combatDamage") prunePendingDamage(g);
+    if (g.turn.step === "combatDamage") pruneDamagePending(g);
     if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
       if (first) throw new ActionError("En attente de la répartition des blessures de combat.");
       log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
@@ -9213,7 +9259,7 @@ function advanceTo(g: GameState, target: TurnStep): TurnStep {
       }
       break;
     }
-    if (g.turn.step === "combatDamage") prunePendingDamage(g);
+    if (g.turn.step === "combatDamage") pruneDamagePending(g);
     if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
       if (start === "combatDamage") throw new ActionError("En attente de la répartition des blessures de combat.");
       break;
@@ -9324,23 +9370,6 @@ function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInsta
     .map(([blocker]) => blocker);
 }
 
-/**
- * Retire des répartitions de blessures en attente les attaquants qui ne sont plus au combat (retirés du combat ou partis du
- * champ de bataille depuis) : rien à répartir pour eux, sans quoi la partie attend une répartition impossible.
- */
-function prunePendingDamage(g: GameState): void {
-  const combat = g.combat;
-  if (!combat?.damagePending) return;
-  const live = combat.damagePending.filter((a) => a in combat.attackers && onBattlefield(g, a));
-  if (live.length === combat.damagePending.length) return;
-  if (live.length > 0) {
-    combat.damagePending = live;
-    return;
-  }
-  delete combat.damagePending;
-  continueCombatDamage(g);
-}
-
 /** Répartition proposée : le létal à chaque bloqueur dans l'ordre de déclaration, le reste au dernier (ou au joueur attaqué avec le piétinement). */
 function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number } {
   const attacker = g.cards[attackerId]!;
@@ -9415,6 +9444,28 @@ function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "
   if (creatureStats(g, g.cards[attackerId]!).power <= 0) return false;
   const live = blockersOfAttacker(g, attackerId).length;
   return live > 1 || (live > 0 && hasKeyword(g, g.cards[attackerId]!, "Trample"));
+}
+
+/**
+ * 506.4 / 800.4a : un attaquant qui attend la répartition de ses blessures mais a quitté le combat entre-temps (il a quitté le
+ * champ de bataille, ou le joueur qu'il attaquait a quitté la partie) n'a plus rien à répartir. Si plus personne n'attend,
+ * les blessures reprennent.
+ */
+function pruneDamagePending(g: GameState): boolean {
+  const combat = g.combat;
+  if (!combat?.damagePending || !combat.damagePasses?.length) return false;
+  const pass = combat.damagePasses[0]!;
+  const total = combat.damagePassTotal ?? 1;
+  const still = combat.damagePending.filter((a) => a in combat.attackers && onBattlefield(g, a) && needsDamageAssignment(g, a, pass, total));
+  if (still.length === combat.damagePending.length) return false;
+  for (const a of combat.damagePending) if (!still.includes(a)) delete combat.damageSplit?.[a];
+  if (still.length > 0) {
+    combat.damagePending = still;
+    return true;
+  }
+  delete combat.damagePending;
+  continueCombatDamage(g);
+  return true;
 }
 
 /**
@@ -9670,6 +9721,8 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
   if (g.settings.enforceRules) {
     const ids = new Set(leaving.map((p) => p.id));
     for (const card of Object.values(g.cards)) {
+      // Un objet peut cesser d'exister en route (un jeton, une copie ou une capacité liée à une carte déjà partie) : on ne le revoit pas.
+      if (g.cards[card.instanceId] !== card) continue;
       if (card.zone === "exile" || card.zone === "planarDeck" || card.zone === "plane") continue;
       if (ids.has(card.ownerId)) {
         // Ses capacités et copies sur la pile cessent d'exister plus bas (dites dans le journal).
@@ -9689,6 +9742,7 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     const gone: string[] = [];
     const exiled: string[] = [];
     for (const card of Object.values(g.cards)) {
+      if (g.cards[card.instanceId] !== card) continue;
       if ((card.zone !== "stack" && card.zone !== "battlefield") || !ids.has(card.controllerId)) continue;
       (card.ability || card.spellCopy ? gone : exiled).push(cardName(g, card));
       moveCardTo(g, card.instanceId, "exile", "top");
