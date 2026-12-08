@@ -21,7 +21,7 @@ function plainToken(text: string): boolean {
 }
 
 /** Les sujets joueur reconnus. */
-const SUBJECT = "(you|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|its controller|they)";
+const SUBJECT = "(you|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|attacking player|its controller|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
 export const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
@@ -64,6 +64,9 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
       return lastPlayer() >= 0 ? { target: lastPlayer() } : "event";
     case "defending player":
       return "defending";
+    // MacCready, Lamplight Mayor : « Whenever a creature … attacks you, its controller … » : le contrôleur d'une créature attaquante est le joueur attaquant (506.2).
+    case "attacking player":
+      return "attacking";
     case "its controller":
       return lastTarget() >= 0 ? { controllerOf: lastTarget() } : null;
     default:

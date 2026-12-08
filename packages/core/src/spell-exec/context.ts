@@ -3,7 +3,7 @@ import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
-import { type DamageSource, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
+import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
@@ -268,6 +268,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "opponents") return apnap(opponentsOf(g, caster.id));
     if (who === "all") return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
+    if (who === "attacking") {
+      const p = g.players[g.turn.activePlayerId];
+      return p && !p.hasConceded ? [p] : [];
+    }
     if (who === "defending") {
       const d = defendingPlayerOf(g, ability?.sourceId, caster.id);
       const p = d ? g.players[d] : undefined;
@@ -302,11 +306,17 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     moveCardTo(g, c.instanceId, "graveyard", "top");
     return true;
   };
+  // Gary Clone : « each creature you control named ~ » : le nom de la source (201.5 : celui qu'elle a maintenant, ou en dernier).
+  const selfNamed = (filter: Parameters<typeof matchesPermanent>[2]) => {
+    if (filter.named !== "~") return filter;
+    const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
+    return { ...filter, named: stateOf(g, src).name };
+  };
   const allMatching = (filter: Parameters<typeof matchesPermanent>[2]) =>
     g.turnOrder
       .flatMap((id) => g.players[id]!.zones.battlefield)
       .map((id) => g.cards[id]!)
-      .filter((c) => matchesPermanent(g, c, filter, caster.id))
+      .filter((c) => matchesPermanent(g, c, selfNamed(filter), caster.id))
       // Raise the Palisade : le type choisi en lançant le sort (« that aren't of the chosen type »).
       .filter((c) => {
         if (!filter.chosenType) return true;
