@@ -11,7 +11,7 @@
 //   Importés et connexion au groupe : lus dans miroir-campagne.json (écrit par l'appli dans son dossier de données ; --miroir CHEMIN pour un autre fichier) ; variables
 //   MAGIC_TRIMS_CENTRAL_URL / MAGIC_TRIMS_CENTRAL_TOKEN en remplacement. Aucun secret en argument. Source indisponible : signalée, la campagne continue.
 // Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel »)
-//   --max-tours N (60) · --max-actions N (20000) · --ia simple|evalue|recherche (simple) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
+//   --max-tours N (60) · --max-actions N (20000) · --ia test|simple|evalue|recherche (test) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
 // Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (campagne.jsonl) sont sautées.
 // Sortie (un seul dossier à zipper) : rapport.md, problemes.csv, decks.csv, cartes.csv, campagne.jsonl (une ligne par partie), replays/ (parties fautives, rejouables avec parties.mts --rejouer).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -105,8 +105,8 @@ if (joueurs < 2 || joueurs > 5) throw new Error("--joueurs : de 2 à 5.");
 if (decks.length < joueurs) throw new Error(`Il faut au moins ${joueurs} decks (${decks.length} trouvés).`);
 
 const parties = num("parties", 12);
-const ia = (opt("ia") ?? "simple") as BotKind;
-if (!["simple", "evalue", "recherche"].includes(ia)) throw new Error("--ia attend simple, evalue ou recherche.");
+const ia = (opt("ia") ?? "test") as BotKind;
+if (!["test", "simple", "evalue", "recherche"].includes(ia)) throw new Error("--ia attend test, simple, evalue ou recherche.");
 const config = { graine: num("graine", (Math.random() * 2 ** 31) >>> 0), joueurs, parties, ia, decks: decks.map((d) => d.name), moteur: engineVersion(), commit: engineCommit(), date: new Date().toISOString() };
 if (existsSync(configFile)) {
   const old = JSON.parse(readFileSync(configFile, "utf8")) as typeof config;

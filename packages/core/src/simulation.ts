@@ -9,6 +9,7 @@ import type { GameAction } from "./actions.js";
 import { chooseBotAction } from "./bot.js";
 import { chooseEvaluatedAction } from "./ia/bot-evalue.js";
 import { chooseSearchAction } from "./ia/recherche.js";
+import { chooseTestAction } from "./ia/bot-test.js";
 import { checkInvariants, deckBaseline } from "./invariants.js";
 import { evaluateOutcome } from "./modes.js";
 import { applyAction } from "./reducer.js";
@@ -47,7 +48,7 @@ export interface SimOptions {
   onProgress?: (actions: number, turn: number) => void;
 }
 
-export type BotKind = "simple" | "evalue" | "recherche";
+export type BotKind = "simple" | "evalue" | "recherche" | "test";
 
 export type SimEnd = "victoire" | "nul" | "limite" | "blocage" | "plantage" | "gel" | "incoherence";
 
@@ -148,6 +149,7 @@ export function playBotGame(options: SimOptions): SimGame {
         action =
           kind === "evalue" ? chooseEvaluatedAction(g, id, { timeMs })
           : kind === "recherche" ? chooseSearchAction(g, id, { timeMs })
+          : kind === "test" ? chooseTestAction(g, id)
           : chooseBotAction(g, id);
       } catch (err) {
         result.end = "plantage";

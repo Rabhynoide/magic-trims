@@ -488,6 +488,28 @@ function oracleOf(g: GameState, card: CardInstance): string {
   return [data?.oracleText ?? "", ...(data?.faces ?? []).map((f) => f.oracleText ?? "")].join("\n");
 }
 
+/**
+ * Pour le bot de test des campagnes (`ia/bot-test.ts`) : les lancers d'éphémères et de rituels depuis la main, et les
+ * activations de capacités de ses permanents (ou de son cimetière), que le bot simple ne tente jamais. `limit` borne
+ * les variantes par carte (cibles, modes, X).
+ */
+export function testBotExtras(g: GameState, playerId: PlayerId, limit = 6): { spells: GameAction[]; abilities: GameAction[] } {
+  freezeState(g);
+  const control = activeTurnControl(g);
+  const ctx: Ctx = { g, playerId, actorId: control?.controlledId === playerId ? control.controllerId : playerId, limit, validate: true, complete: true, out: [], seen: new Set() };
+  const me = g.players[playerId]!;
+  for (const id of me.zones.hand) {
+    const card = g.cards[id]!;
+    const type = g.cardData[card.cardId]?.typeLine ?? "";
+    if (/\bLand\b/.test(type) || /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(type)) continue;
+    castVariants(ctx, card);
+  }
+  const spells = ctx.out.splice(0);
+  const sources = [...me.zones.battlefield.filter((id) => g.cards[id]!.controllerId === playerId), ...me.zones.graveyard];
+  for (const id of sources) activationVariants(ctx, g.cards[id]!);
+  return { spells, abilities: ctx.out.splice(0) };
+}
+
 function spellsAndAbilities(ctx: Ctx): void {
   const { g, playerId } = ctx;
   const me = g.players[playerId]!;
