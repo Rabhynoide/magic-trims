@@ -3,7 +3,7 @@ import { session } from "./session";
 
 async function buildPrompt(name: string, commanders: string, entries: { card: SupportCardData; quantity: number }[]): Promise<string> {
   const info = await window.magic?.appInfo().catch(() => undefined);
-  return enginePrompt({ name, commanders, entries, ...(info ? { engine: { version: info.version, ...(info.commit ? { commit: info.commit } : {}) } } : {}) });
+  return enginePrompt({ name, commanders, entries, ...(info ? { engine: { version: info.version, ...(info.commit ? { commit: info.commit } : {}), ...(info.engine !== undefined ? { engineVersion: info.engine } : {}) } } : {}) });
 }
 
 /** Copie dans le presse-papiers le « Prompt moteur » d'un deck (cartes que le moteur ne gère pas, à coller à Claude). */

@@ -41,6 +41,7 @@ export * from "./deck/validate.js";
 export * from "./deck/support.js";
 export * from "./deck/prompt.js";
 export * from "./deck/issue.js";
+export * from "./engine-version.js";
 export * from "./protocol.js";
 export * from "./client.js";
 export * from "./central.js";

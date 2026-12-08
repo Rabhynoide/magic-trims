@@ -43,13 +43,13 @@ describe("salon", () => {
     const b = new Conn(host, "b");
     const c = new Conn(host, "c");
     a.hello("Alice", { hostKey: "secret", app: { version: "0.1.40", commit: "abcdef1234" } });
-    b.hello("Bruno", { app: { version: "0.1.39" } });
+    b.hello("Bruno", { app: { version: "0.1.39", engine: 4 } });
     // Version mal formée (ou appli ancienne) : on ne garde rien.
     c.hello("Chloé", { app: { version: "<script>" } as never });
     const players = c.last("lobby").lobby.players;
     expect(players.map((p) => p.app)).toEqual([
       { version: "0.1.40", commit: "abcdef1234" },
-      { version: "0.1.39" },
+      { version: "0.1.39", engine: 4 },
       undefined,
     ]);
   });
