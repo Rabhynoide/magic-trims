@@ -6,5 +6,6 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["scripts/**/*.ts", "scripts/**/*.mts"]
+  "include": ["scripts/**/*.ts", "scripts/**/*.mts"],
+  "references": [{ "path": "packages/core" }]
 }
