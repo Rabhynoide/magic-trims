@@ -9,6 +9,7 @@ import type { GameAction } from "./actions.js";
 import { chooseBotAction } from "./bot.js";
 import { chooseEvaluatedAction } from "./ia/bot-evalue.js";
 import { chooseSearchAction } from "./ia/recherche.js";
+import { checkInvariants, deckBaseline } from "./invariants.js";
 import { evaluateOutcome } from "./modes.js";
 import { applyAction } from "./reducer.js";
 import { createGame } from "./setup.js";
@@ -38,13 +39,27 @@ export interface SimOptions {
   bots?: BotKind[];
   /** Temps de réflexion par décision des bots `evalue` et `recherche`, en millisecondes (défaut : celui de chaque bot). */
   botTimeMs?: number;
+  /** Vérifie les invariants de l'état (`invariants.ts`) après chaque action ; la partie s'arrête à la première incohérence (campagne de bugs ; ralentit un peu). */
+  checkInvariants?: boolean;
+  /** Relève dans `result.stats` les effets laissés à la main et les cartes vues / jouées (campagne de bugs). */
+  collectStats?: boolean;
   /** Appelé toutes les 25 actions (pour repérer où une partie se fige). */
   onProgress?: (actions: number, turn: number) => void;
 }
 
 export type BotKind = "simple" | "evalue" | "recherche";
 
-export type SimEnd = "victoire" | "nul" | "limite" | "blocage" | "plantage" | "gel";
+export type SimEnd = "victoire" | "nul" | "limite" | "blocage" | "plantage" | "gel" | "incoherence";
+
+/** Relevés d'une partie (option `collectStats`). */
+export interface SimStats {
+  /** Lignes du journal qui disent qu'un effet reste à la main (« À appliquer à la main pour … »), avec leur nombre. */
+  manual: Record<string, number>;
+  /** Noms des cartes de la partie sorties de la bibliothèque (hors jetons). */
+  seen: string[];
+  /** Noms des cartes lancées, jouées comme terrain ou dont une capacité a été activée. */
+  played: string[];
+}
 
 export interface SimRefusal {
   turn: number;
@@ -74,6 +89,9 @@ export interface SimResult {
   detail?: string;
   /** Joueurs éliminés et leur raison, par indice de deck. */
   eliminated: Record<number, string>;
+  /** Incohérences de l'état (fin `incoherence`) : la première est celle qui a arrêté la partie. */
+  violations?: string[];
+  stats?: SimStats;
 }
 
 export interface SimGame {
@@ -103,6 +121,7 @@ export function playBotGame(options: SimOptions): SimGame {
   const refusals: SimRefusal[] = [];
   const result: SimResult = { seed, end: "limite", winners: [], turns: 0, actions: 0, refusals, eliminated: {} };
   const ids = decks.map((_, i) => playerId(i));
+  const baseline = options.checkInvariants ? deckBaseline(g) : undefined;
   // Une action refusée n'est pas redemandée tant que l'état ne change pas.
   let refusedAt = new Map<PlayerId, number>();
 
@@ -133,7 +152,7 @@ export function playBotGame(options: SimOptions): SimGame {
       } catch (err) {
         result.end = "plantage";
         result.crash = `chooseBotAction(${id}) : ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`;
-        return finish(result, g, replay, ids);
+        return finish(result, g, replay, ids, options.collectStats);
       }
       if (!action) continue;
       let r;
@@ -142,7 +161,7 @@ export function playBotGame(options: SimOptions): SimGame {
       } catch (err) {
         result.end = "plantage";
         result.crash = `${action.type} par ${id} : ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`;
-        return finish(result, g, replay, ids);
+        return finish(result, g, replay, ids, options.collectStats);
       }
       if (!r.ok) {
         const waiting = decks.some((d, k) => ids[k] !== id && r.error.startsWith(`${d.name} doit`));
@@ -155,6 +174,15 @@ export function playBotGame(options: SimOptions): SimGame {
       if (replay.length % 25 === 0) options.onProgress?.(replay.length, g.turn.number);
       refusedAt = new Map();
       played = true;
+      if (baseline) {
+        const violations = checkInvariants(g, baseline);
+        if (violations.length) {
+          result.end = "incoherence";
+          result.violations = violations.slice(0, 10);
+          result.detail = `après l'action ${replay.length} (${action.type} par ${id}, tour ${g.turn.number}) : ${violations[0]}`;
+          return finish(result, g, replay, ids, options.collectStats);
+        }
+      }
       break;
     }
     if (!played) {
@@ -163,14 +191,40 @@ export function playBotGame(options: SimOptions): SimGame {
       break;
     }
   }
-  return finish(result, g, replay, ids);
+  return finish(result, g, replay, ids, options.collectStats);
 }
 
 function where(g: GameState): string {
   return `tour ${g.turn.number}, étape ${g.turn.step}, joueur actif ${g.turn.activePlayerId}, priorité ${g.priority?.playerId ?? "personne"}, pile ${g.stack.length}`;
 }
 
-function finish(result: SimResult, g: GameState, replay: SimAction[], ids: PlayerId[]): SimGame {
+function relever(g: GameState, replay: SimAction[]): SimStats {
+  const name = (id: string) => g.cardData[g.cards[id]?.cardId ?? ""]?.name;
+  const manual: Record<string, number> = {};
+  for (const e of g.log) {
+    if (/à la main/i.test(e.message)) {
+      const k = e.message.trim().slice(0, 240);
+      manual[k] = (manual[k] ?? 0) + 1;
+    }
+  }
+  const played = new Set<string>();
+  for (const { action } of replay) {
+    if (action.type === "playLand" || action.type === "castSpell" || action.type === "castMorph" || action.type === "activateAbility") {
+      const n = name(action.cardId);
+      if (n) played.add(n);
+    }
+  }
+  const seen = new Set<string>(played);
+  for (const c of Object.values(g.cards)) {
+    if (c.isToken || c.ability || c.zone === "library" || c.zone === "command") continue;
+    const n = g.cardData[c.cardId]?.name;
+    if (n) seen.add(n);
+  }
+  return { manual, seen: [...seen], played: [...played] };
+}
+
+function finish(result: SimResult, g: GameState, replay: SimAction[], ids: PlayerId[], stats?: boolean): SimGame {
+  if (stats) result.stats = relever(g, replay);
   result.actions = replay.length;
   result.turns = g.turn.number;
   const { eliminated } = evaluateOutcome(g);

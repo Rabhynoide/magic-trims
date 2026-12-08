@@ -1,0 +1,71 @@
+# Campagne de recherche de bugs (bots contre bots)
+
+But : faire jouer **chaque deck des dizaines de fois** contre des adversaires variés, sans interface, pour repérer ce qui plante, gèle, bloque, ne finit jamais ou rend l'état de la partie impossible. À faire **avant** d'entraîner un bot : un bot entraîné sur un moteur qui bugue apprendrait les bugs.
+
+Elle tourne mieux sur le PC du user : une partie par cœur en parallèle (≈ 75 parties par minute sur une machine de 4 cœurs en bots simples ; plus de cœurs, plus vite), et elle peut tourner toute une nuit.
+
+## Ce qui est détecté
+
+| Famille | Ce que ça veut dire | Gravité |
+|---|---|---|
+| Plantage | Exception dans le moteur (pile d'appels conservée) | 1 |
+| Gel | Une partie ne répond plus pendant 60 s (boucle sans fin) | 1 |
+| État impossible | Invariants de `packages/core/src/invariants.ts` : carte dans deux zones, carte fantôme ou hors de toute zone, marqueur ou poison négatif, vie non finie, attachement orphelin, **cartes du deck perdues ou créées** | 2 |
+| Blocage | Personne ne peut agir et la partie n'est pas finie | 2 |
+| Partie sans fin | 60 tours ou 20 000 actions sans vainqueur | 3 |
+| Action refusée | Le bot a tenté un coup que le moteur refuse (souvent un défaut du bot, parfois du moteur) | 4 |
+| Effet laissé à la main | Le journal dit « à appliquer à la main » : effet non géré rencontré en vrai | 5 |
+
+Le rapport sort aussi les **cartes jamais jouées** malgré au moins 10 apparitions (le bot ne sait pas la jouer ou le moteur la refuse).
+
+## Procédure pas à pas (PowerShell, Windows)
+
+Pas d'espaces dans les chemins, et les listes séparées par des virgules entre guillemets (PowerShell transforme sinon `a,b` en deux arguments). `npm run` abîme les arguments : on appelle donc `npx tsx` directement.
+
+1. **Mettre le dépôt à jour** (dans `E:\Github\magic-trims`) :
+   ```powershell
+   cd E:\Github\magic-trims
+   git pull
+   npm install
+   ```
+2. **Essai court** (≈ 1 minute : 4 decks, 1 partie chacun) pour vérifier que tout marche et que le bulk Scryfall se télécharge (une fois, ≈ 160 Mo, mis en cache dans `C:\tmp\oracle-cache`) :
+   ```powershell
+   npx tsx scripts/bots/campagne.mts --sortie E:/campagne-essai --parties 1 --decks "Federation,Klingon,Borg,Landing"
+   ```
+3. **La campagne** : 179 préconstruits × 12 parties ≈ 2 150 parties (≈ 30 min sur 4 cœurs ; compter 1 h à 2 h selon le PC) :
+   ```powershell
+   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 12
+   ```
+   Pour la nuit : `--parties 40`. Pour s'arrêter proprement après un temps donné : `--duree-max 120` (minutes).
+   - **Interrompre** : `Ctrl+C` (les parties en cours se terminent, le rapport est écrit).
+   - **Reprendre** : relancer **exactement la même commande** (même dossier `--sortie`) : les parties déjà jouées sont sautées. On peut aussi ajouter des parties en relançant avec un `--parties` plus grand.
+   - Decks en plus : `--listes E:/mes-listes` ajoute chaque fichier `.txt` (liste Moxfield / Archidekt) du dossier ; `--decks "Sheoldred,Zedruu"` ne joue que les decks dont le nom ou le commandant contient ces mots.
+   - Les decks de test du dépôt (`packages/core/test/*-oracle.json`) ne sont pas jouables tels quels (pas de terrains de base ni de quantités) : les passer en listes `.txt` via l'appli, ou s'en passer.
+4. **Lire le rapport** : `E:\campagne\rapport.md` (résumé par famille, cartes jamais jouées, tableau des decks). Pour trier : ouvrir `problemes.csv` (Excel, séparateur `;`, colonne « gravité »), `decks.csv`, `cartes.csv`.
+5. **Renvoyer les résultats** : zipper le dossier `E:\campagne` entier (rapport.md, les trois CSV, `campagne.jsonl`, `replays\`) et le donner à Claude. Les replays pèsent quelques centaines de Ko chacun ; si le dossier dépasse 50 Mo, zipper sans `replays\` (les cas se rejouent avec `--refaire`).
+6. **Revoir un cas** (mêmes graine et decks : la partie se rejoue à l'identique, avec la même version du moteur) :
+   ```powershell
+   npx tsx scripts/bots/campagne.mts --sortie E:/campagne --parties 12 --refaire "Federation Fleet#3" --lignes 40
+   ```
+   Affiche la cause (pile d'appels pour un plantage) et la fin du journal. Les parties fautives ont aussi un replay dans `replays\`, rejouable avec `npx tsx scripts/bots/parties.mts --rejouer E:/campagne/replays/<fichier>.jsonl.gz`.
+7. **Régénérer le rapport sans rejouer** (après avoir fusionné plusieurs dossiers ou changé le rapport) : `npx tsx scripts/bots/campagne.mts --sortie E:/campagne --rapport-seul`.
+
+Réglages utiles : `--joueurs 2` (duels), `--ia evalue` ou `--ia recherche --temps-ia 300` (bots plus forts : parties plus lentes, à réserver à un second passage), `--max-tours`, `--max-actions`, `--delai` (secondes de silence avant « gel »), `--fils` (nombre de parties en parallèle, un par cœur par défaut), `--graine`.
+
+Chaque deck est joué `--parties` fois, à une place différente (la place tourne), contre `joueurs - 1` decks tirés au hasard (graine fixée : le plan est reproductible). Chaque partie enregistre une ligne dans `campagne.jsonl` ; un dossier = une campagne (changer les decks, les joueurs ou les bots demande un autre dossier).
+
+## Du rapport aux issues GitHub
+
+Méthode (à suivre par Claude à la réception du zip) :
+
+1. Lire `problemes.csv` par gravité croissante. **Une issue par famille de bug**, pas par partie : une même signature touche souvent plusieurs decks (colonnes « parties touchées » et « decks distincts » : plus c'est large, plus la cause est générale).
+2. Pour chaque signature grave (gravité 1 à 3), rejouer le cas d'exemple (`--refaire`), repérer la carte ou la règle en cause dans la fin du journal, puis regrouper les signatures qui ont la même cause. Les actions refusées (4) se classent d'abord : **défaut du bot** (il tente un coup illégal : issue `area: engine`, libellé « bot : … ») ou **défaut du moteur** (il refuse un coup légal ou n'en propose pas).
+3. Chaque issue : titre en français « <famille> : <cause en une phrase> », labels `bug` + `area: engine`, corps = signature exacte, nombre de parties et de decks touchés, clé d'un cas (`deck#n`) avec la graine, ligne du journal utile, version du moteur (`campagne.json`). Le replay reste hors dépôt (trop gros) : la clé suffit à le refaire.
+4. Les « effets laissés à la main » ne donnent pas d'issues : ce sont les familles `effet` déjà suivies (les croiser avec `docs/connaissances/etat-chantiers.md`) ; seuls les plus fréquents en jeu réel (colonne « parties touchées ») servent à ordonner la file.
+5. Les « cartes jamais jouées » : vérifier d'abord si la carte est gérée (`cardSupport`) et si le bot sait la lancer (`legalActions`) avant d'ouvrir une issue.
+6. Ordre des corrections : plantages et gels, puis états impossibles et blocages, puis parties sans fin. **Corrections en fils séparés** (Opus pour les règles délicates : remplacements, copies, couches ; Sonnet pour les défauts du bot et les cas simples), puis nouvelle campagne sur le même dossier de graine pour vérifier qu'il ne reste rien.
+7. Critère pour lancer l'entraînement (étape 4) : plus aucun plantage ni gel, états impossibles et blocages ramenés à (presque) zéro sur une campagne de 40 parties par deck.
+
+## Premier essai (2026-12-08, moteur de la PR de cette procédure)
+
+179 préconstruits × 2 parties (bots simples, 4 joueurs, ≈ 5 min sur 4 cœurs, 358 parties) : 1 plantage (`TypeError … reading 'ability'` dans `resolveTop`, Cavalry Charge#1), 2 états impossibles (cartes du deck perdues : Aura of Courage#1, Riders of Rohan#1), 27 blocages dont la plupart viennent d'actions refusées du bot (`chooseTargets : Nombre de cibles invalide`, `chooseCards`, `nextStep : Carte introuvable`, `chooseModes : Ce mode a déjà été choisi`), 5 parties sans fin. Ces cas ne sont **pas corrigés** ici : à traiter après la vraie campagne.
