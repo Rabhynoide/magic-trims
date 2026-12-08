@@ -1000,6 +1000,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const data = g.cardData[card.cardId]!;
     const faceData = data.faces?.[faceIndex];
     if ((face !== undefined || permission?.castFace !== undefined) && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
+    // Aventure (715.3d), sort préparé (722.3c) : la permission ne vaut que pour une face ; depuis l'exil, une Aventure ne se relance pas comme Aventure.
+    if (permission?.castFace !== undefined && face !== undefined && face !== permission.castFace) {
+      throw new ActionError(`Depuis l'exil (${permission.reason}), seule ${data.faces?.[permission.castFace]?.name ?? cardName(g, card)} peut être lancé(e).`);
+    }
     // Secret Arcade : les sorts de permanent du joueur ont les types que ses permanents leur donnent (couche 4, sur la pile).
     const typeLine = spellTypeLineFor(g, actor.id, faceData?.typeLine ?? data.typeLine);
     if (/\bLand\b/.test(typeLine)) throw new ActionError("Un terrain se joue, il ne se lance pas.");
@@ -7257,8 +7261,29 @@ function registerParadigm(g: GameState, card: CardInstance): void {
   log(g, null, `${owner.name} met ${name} en paradigme : il pourra en lancer une copie gratuitement au début de chacune de ses premières phases principales.`);
 }
 
-/** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond. */
+/**
+ * 715.3d : un sort lancé comme une Aventure qui se résout est exilé par son contrôleur au lieu d'aller au cimetière ;
+ * tant que la carte reste exilée, ce joueur peut la lancer, mais pas comme une Aventure (seulement sa face normale).
+ * Une copie (715.3c) n'est pas une carte : elle cesse d'exister comme toute copie, sans permission.
+ * Un sort contrecarré ou qui quitte la pile sans se résoudre (608.2b) ne passe pas par ici : il va au cimetière.
+ */
+function exileResolvedAdventure(g: GameState, card: CardInstance, before?: string): boolean {
+  if (card.ability || card.spellCopy || card.isToken) return false;
+  if (!/\bAdventure\b/.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? "")) return false;
+  if (before) log(g, null, before);
+  const controller = card.controllerId;
+  const name = cardName(g, card);
+  const exiled = moveCardTo(g, card.instanceId, "exile", "top");
+  // Un remplacement (commandant renvoyé dans la zone de commandement, 903.9a) peut l'avoir mise ailleurs : pas de permission alors.
+  if (exiled.zone !== "exile") return true;
+  exiled.castPermission = { free: false, turn: g.turn.number, lasting: true, castFace: 0, reason: "aventure", caster: controller };
+  log(g, null, `${name} est exilé(e) (aventure) : ${g.players[controller]!.name} pourra lancer ${cardName(g, exiled)} depuis l'exil.`);
+  return true;
+}
+
+/** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond ou l'aventure. */
 function finishSpell(g: GameState, card: CardInstance): void {
+  if (exileResolvedAdventure(g, card)) return;
   const data = g.cardData[card.cardId];
   if (card.castFromHand && g.settings.enforceRules && (card.gainsRebound || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""))) {
     const owner = card.ownerId;
@@ -7567,6 +7592,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
   if (/\b(Instant|Sorcery)\b/.test(typeLine)) {
     const effects = card.targets ? spellEffectsOf(g, card) : null;
     if (!effects || (effects.effects.length === 0 && !effects.modes)) {
+      if (exileResolvedAdventure(g, card, `${name} se résout (appliquez son effet à la main).`)) return;
       moveCardTo(g, id, "graveyard", "top");
       log(g, null, `${name} se résout et va au cimetière (appliquez son effet à la main).`);
       return;
