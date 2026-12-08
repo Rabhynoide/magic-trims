@@ -2,7 +2,8 @@ import type { ResolvedDeck } from "./deck/resolve.js";
 import type { GameHistoryEntry, ReportGameInput } from "./history.js";
 
 /**
- * Serveur central facultatif : partage de decks entre amis d'un même groupe.
+ * Serveur central facultatif : partage de decks entre amis d'un même groupe
+ * (groupe = serveur Discord, connexion avec Discord uniquement).
  * Le jeu n'en dépend jamais : s'il est injoignable, seules les fonctions de
  * communauté sont indisponibles.
  */
@@ -42,8 +43,6 @@ export interface CentralDiscordGroup {
   nick: string | null;
   /** Joueur déjà lié à ce compte Discord dans le groupe. */
   existing: string | null;
-  /** Anciens joueurs (créés avant Discord) à reprendre. */
-  claimable: string[];
 }
 
 /** Connexion Discord en cours : `state` voyage par le navigateur, `secret` reste dans l'appli. */
@@ -162,18 +161,19 @@ export class CentralClient {
     this.fetchFn = options.fetch ?? ((url, init) => fetch(url, init));
   }
 
-  /** Rejoint un groupe avec son code ; renvoie le jeton à garder. */
-  join(target: string | { groupId: string }, name: string, options: { device?: string; auth?: CentralDiscordAuth } = {}): Promise<CentralJoinResult> {
+  /** Rejoint un groupe après la connexion Discord (`auth`) ; renvoie le jeton de cet appareil à garder. */
+  join(groupId: string, name: string, options: { device?: string; auth: CentralDiscordAuth }): Promise<CentralJoinResult> {
     return this.request("POST", "/api/join", {
-      ...(typeof target === "string" ? { code: target } : { groupId: target.groupId }),
+      groupId,
       name,
       ...(options.device ? { device: options.device } : {}),
-      ...(options.auth ? { authState: options.auth.state, authSecret: options.auth.secret } : {}),
+      authState: options.auth.state,
+      authSecret: options.auth.secret,
     });
   }
 
-  /** Version du serveur et connexion Discord disponible ou non. */
-  info(): Promise<{ service: string; version: number; discord?: boolean }> {
+  /** Vérifie qu'il s'agit d'un serveur Magic Trims. */
+  info(): Promise<{ service: string; version: number }> {
     return this.request("GET", "/api");
   }
 
@@ -186,7 +186,7 @@ export class CentralClient {
     return this.request("POST", "/api/auth/poll", auth);
   }
 
-  me(): Promise<{ member: CentralMember; group: CentralGroup; deviceId: string | null; discord: boolean }> {
+  me(): Promise<{ member: CentralMember; group: CentralGroup; deviceId: string }> {
     return this.request("GET", "/api/me");
   }
 

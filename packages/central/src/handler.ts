@@ -10,12 +10,8 @@ import type { CentralStore, DiscordIdentity } from "./store.js";
 export interface HandlerOptions {
   /** Clé d'administration (création de groupes à distance). Sans clé, ces routes sont fermées. */
   adminKey?: string | undefined;
-  /**
-   * Application Discord (portail développeur). Sans elle, la connexion Discord
-   * est fermée et l'ancien mode (pseudo + code du groupe) reste possible ; avec
-   * elle, rejoindre un groupe passe obligatoirement par Discord.
-   */
-  discord?: { clientId: string; clientSecret: string; fetch?: typeof fetch } | undefined;
+  /** Application Discord (portail développeur) : seule façon de rejoindre un groupe. Obligatoire. */
+  discord: { clientId: string; clientSecret: string; fetch?: typeof fetch };
 }
 
 /** Un deck de 100 cartes pèse environ 200 Ko en JSON. */
@@ -25,9 +21,6 @@ const MAX_GAME_BODY = 8 * 1024 * 1024;
 const MAX_GAME_LOG = 6 * 1024 * 1024;
 const MAX_NAME = 60;
 const MAX_TEXT = 50_000;
-/** Essais de code de groupe ratés tolérés par adresse IP et par fenêtre. */
-const MAX_FAILED_JOINS = 10;
-const FAILED_JOIN_WINDOW_MS = 10 * 60_000;
 
 class HttpError extends Error {
   constructor(
@@ -44,23 +37,42 @@ const json = (status: number, body: unknown) =>
     headers: { "Content-Type": "application/json; charset=utf-8" },
   });
 
-export type CentralHandler = (request: Request, clientIp: string) => Promise<Response>;
+/** Phrase à envoyer à `/api/admin/reset` pour effacer toutes les données. */
+export const RESET_CONFIRMATION = "EFFACER TOUTES LES DONNEES";
 
-export function createHandler(store: CentralStore, options: HandlerOptions = {}): CentralHandler {
-  const failedJoins = new Map<string, { count: number; since: number }>();
+export type CentralHandler = (request: Request, clientIp?: string) => Promise<Response>;
 
-  async function route(request: Request, ip: string): Promise<Response> {
+export function createHandler(store: CentralStore, options: HandlerOptions): CentralHandler {
+  const discord = options.discord;
+  if (!discord?.clientId || !discord.clientSecret) {
+    throw new Error("Le serveur central exige une application Discord (DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET).");
+  }
+
+  async function route(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const method = request.method;
 
     if (path === "/" || path === "/api") {
-      return json(200, { service: "magic-trims-central", version: 2, discord: Boolean(options.discord) });
+      return json(200, { service: "magic-trims-central", version: 3 });
+    }
+
+    if (path === "/api/admin/reset" && method === "POST") {
+      requireAdmin(request);
+      const body = await readJson(request);
+      if (body.confirm !== RESET_CONFIRMATION) throw new HttpError(400, `Confirmation absente : envoie « ${RESET_CONFIRMATION} ».`);
+      store.reset();
+      return json(200, { reset: true });
+    }
+
+    if (store.needsReset) {
+      throw new HttpError(
+        503,
+        "Base de l'ancien système (code de groupe + pseudo) : l'administrateur doit la réinitialiser (npm run central -- reinitialiser).",
+      );
     }
 
     if (path === "/api/auth/start" && method === "POST") {
-      const discord = options.discord;
-      if (!discord) throw new HttpError(501, "La connexion Discord n'est pas configurée sur ce serveur.");
       const started = await store.startAuth();
       if (!started) throw new HttpError(429, "Trop de connexions Discord en cours. Réessaie dans quelques minutes.");
       const authorize = new URL("https://discord.com/oauth2/authorize");
@@ -74,8 +86,6 @@ export function createHandler(store: CentralStore, options: HandlerOptions = {})
     }
 
     if (path === "/api/auth/callback" && method === "GET") {
-      const discord = options.discord;
-      if (!discord) throw new HttpError(501, "La connexion Discord n'est pas configurée sur ce serveur.");
       const state = url.searchParams.get("state") ?? "";
       const code = url.searchParams.get("code");
       if (!code) {
@@ -110,67 +120,42 @@ export function createHandler(store: CentralStore, options: HandlerOptions = {})
     }
 
     if (path === "/api/join" && method === "POST") {
-      const now = Date.now();
-      const failures = failedJoins.get(ip);
-      const recent = failures && now - failures.since < FAILED_JOIN_WINDOW_MS ? failures : null;
-      if (recent && recent.count >= MAX_FAILED_JOINS) {
-        throw new HttpError(429, "Trop d'essais de code. Réessaie dans quelques minutes.");
-      }
       const body = await readJson(request);
-      const target = typeof body.groupId === "string" ? { groupId: body.groupId } : { code: stringField(body, "code", 40) };
+      const groupId = stringField(body, "groupId", 100);
       const name = cleanName(stringField(body, "name", MAX_NAME));
       const device = typeof body.device === "string" && body.device.trim() ? cleanName(body.device).slice(0, MAX_NAME) : "Appareil";
-      let discord: DiscordIdentity | undefined;
-      let memberOf: string[] = [];
-      if (typeof body.authState === "string") {
-        const polled = await store.pollAuth(body.authState, stringField(body, "authSecret", 100));
-        if (!polled || polled === "pending") throw new HttpError(401, "Connexion Discord inconnue, expirée ou non terminée.");
-        discord = { id: polled.id, name: polled.name };
-        memberOf = polled.memberships.map((m) => m.id);
-      } else if (options.discord) {
-        throw new HttpError(403, "Connecte-toi avec Discord pour rejoindre le groupe.");
-      }
-      const joined = await store.join(target, name, device, discord, memberOf);
-      if (joined.kind === "linked") {
-        throw new HttpError(403, "Ce pseudo est lié à un compte Discord : connecte-toi avec Discord.");
-      }
+      const polled = await store.pollAuth(stringField(body, "authState", 100), stringField(body, "authSecret", 100));
+      if (!polled || polled === "pending") throw new HttpError(401, "Connexion Discord inconnue, expirée ou non terminée.");
+      const joined = await store.join(groupId, name, device, { id: polled.id, name: polled.name }, polled.memberships.map((m) => m.id));
       if (joined.kind === "taken") {
-        throw new HttpError(409, "Ce pseudo est déjà lié à un autre compte Discord. Choisis un autre pseudo.");
+        throw new HttpError(409, "Ce nom est déjà pris dans le groupe par un autre joueur. Choisis un autre nom.");
       }
       if (joined.kind === "not-member") {
         throw new HttpError(403, "Tu n'es pas membre du serveur Discord de ce groupe (ou il te manque le rôle demandé).");
       }
-      if (joined.kind === "no-group") {
-        failedJoins.set(ip, { count: (recent?.count ?? 0) + 1, since: recent?.since ?? now });
-        throw new HttpError(404, "Code de groupe inconnu.");
-      }
-      if (typeof body.authState === "string") store.consumeAuth(body.authState);
-      failedJoins.delete(ip);
+      if (joined.kind === "no-group") throw new HttpError(404, "Groupe inconnu.");
+      store.consumeAuth(stringField(body, "authState", 100));
       return json(200, { token: joined.token, member: joined.member, group: joined.group, deviceId: joined.deviceId });
     }
 
     if (path === "/api/admin/groups") {
-      const header = request.headers.get("Authorization") ?? "";
-      if (!options.adminKey || header !== `Bearer ${options.adminKey}`) {
-        throw new HttpError(403, "Clé d'administration absente ou fausse.");
-      }
+      requireAdmin(request);
       if (method === "GET") return json(200, { groups: store.listGroups() });
       if (method === "POST") {
         const body = await readJson(request);
         return json(
           200,
           store.createGroup(cleanName(stringField(body, "name", MAX_NAME)), {
-            ...(typeof body.guildId === "string" && body.guildId ? { guildId: body.guildId.slice(0, 40) } : {}),
+            guildId: stringField(body, "guildId", 40),
             ...(typeof body.roleId === "string" && body.roleId ? { roleId: body.roleId.slice(0, 40) } : {}),
           }),
         );
       }
       if (method === "PUT") {
-        // Relie (ou délie, avec guildId vide) un groupe existant à un serveur Discord.
+        // Change le serveur Discord (et le rôle) d'un groupe existant.
         const body = await readJson(request);
-        const guildId = typeof body.guildId === "string" && body.guildId ? body.guildId.slice(0, 40) : null;
         const roleId = typeof body.roleId === "string" && body.roleId ? body.roleId.slice(0, 40) : null;
-        const group = store.setGroupDiscord(stringField(body, "group", MAX_NAME), guildId, roleId);
+        const group = store.setGroupDiscord(stringField(body, "group", MAX_NAME), stringField(body, "guildId", 40), roleId);
         if (!group) throw new HttpError(404, "Groupe inconnu.");
         return json(200, group);
       }
@@ -235,16 +220,23 @@ export function createHandler(store: CentralStore, options: HandlerOptions = {})
     throw new HttpError(404, "Adresse inconnue.");
   }
 
+  function requireAdmin(request: Request): void {
+    const header = request.headers.get("Authorization") ?? "";
+    if (!options.adminKey || header !== `Bearer ${options.adminKey}`) {
+      throw new HttpError(403, "Clé d'administration absente ou fausse.");
+    }
+  }
+
   async function authenticate(request: Request) {
     const token = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
     const auth = token ? await store.authenticate(token) : null;
-    if (!auth) throw new HttpError(401, "Connexion au groupe expirée : rejoins-le à nouveau avec son code.");
+    if (!auth) throw new HttpError(401, "Connexion au groupe expirée : reconnecte-toi avec Discord.");
     return auth;
   }
 
-  return async (request, clientIp) => {
+  return async (request) => {
     try {
-      return await route(request, clientIp);
+      return await route(request);
     } catch (err) {
       if (err instanceof HttpError) return json(err.status, { error: err.message });
       console.error(err);
