@@ -267,7 +267,8 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
     if (instance && (instance.castPermission?.caster ?? instance.ownerId) === me && exilePermissionHolds(state, instance)) {
       const permission = instance.castPermission!;
       const how = permission.free ? "gratuit" : permission.energyForMv ? "en payant sa valeur de mana en {E}" : permission.foretell ? `pour ${permission.foretell}` : "";
-      const play = playItems(view, card).map((item) =>
+      // Aventure (715.3d), sort préparé : la permission ne vaut que pour une face (depuis l'exil, la créature seulement).
+      const play = playItems(view, card, undefined, permission.castFace).map((item) =>
         item.separator ? item : { ...item, label: permission.foretell ? `Lancer ${cardName(view, card)} présagé ${permission.foretell}` : `${item.label} (${permission.reason}${how ? `, ${how}` : ""})` },
       );
       // Les variantes (kicker, victime, conspiration donnée par Rassilon…) restent proposées, sauf pour un sort présagé (un seul coût).
@@ -749,14 +750,15 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
  * Jouer la carte avec les règles : « Jouer » pour un terrain, « Lancer » pour
  * un sort (une entrée par face jouable d'une carte scindée ou modale).
  */
-export function playItems(view: GameView, card: CardView, topPayLife?: boolean): MenuItem[] {
+export function playItems(view: GameView, card: CardView, topPayLife?: boolean, onlyFace?: number): MenuItem[] {
   const id = card.instanceId;
   const data = cardData(view, card);
   if (!id || !data) return [];
   const faces = data.faces && data.faces.length > 1 ? data.faces : null;
+  // Nom affiché dans la langue du client si la traduction est connue (anglais en repli).
   const entries: { face: number | undefined; name: string; typeLine: string; manaCost: string; fuse?: true }[] = (faces ?? [{ name: data.name, typeLine: data.typeLine, manaCost: data.manaCost }]).map((f, i) => ({
     face: faces ? i : undefined,
-    name: f.name,
+    name: (faces ? data.localized?.faces?.[i]?.name : data.localized?.name) ?? f.name,
     typeLine: f.typeLine ?? data.typeLine,
     manaCost: f.manaCost || (faces ? "" : data.manaCost),
   }));
@@ -768,6 +770,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
   // Les dos des cartes à transformer ne se lancent pas : seulement les faces avec un coût, ou des terrains.
   return entries
     .filter((f, i) => i === 0 || f.manaCost || /\bLand\b/.test(f.typeLine))
+    .filter((f) => onlyFace === undefined || (f.face ?? 0) === onlyFace)
     .flatMap((f): MenuItem[] => {
       const face = f.fuse ? { fuse: true as const } : f.face !== undefined ? { face: f.face } : {};
       // « As ~ enters, choose a creature type » : demandé en jouant la carte.

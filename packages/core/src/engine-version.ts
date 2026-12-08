@@ -9,4 +9,4 @@
  * plus à l'identique). **Ne pas l'augmenter** pour une retouche d'interface, de texte, de documentation,
  * de test ou d'outillage. Voir `CLAUDE.md` (« Version du moteur »).
  */
-export const ENGINE_VERSION = 4;
+export const ENGINE_VERSION = 5;
