@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Campagne de bugs : faux positif corrigé** : une copie (Clone, Spark Double, Aurora Shifter) n'est plus comptée comme une carte perdue par la vérification de cohérence de l'état (61 fausses alertes sur la première campagne). Outil de développement uniquement. (PR 444)
+
 - **Version du moteur séparée de la version de l'appli** : le moteur de règles a son propre numéro (`ENGINE_VERSION`, 1 pour l'instant), augmenté seulement quand le comportement des règles change, pas pour une retouche d'interface. Le salon compare désormais ce numéro : deux amis avec une appli différente mais le même moteur peuvent jouer ensemble (sans le numéro, ancienne comparaison de l'appli). Il s'affiche à côté de la version de l'appli, dans les notes de release et l'annonce Discord, dans le rapport et les replays de la campagne de bugs, et dans le Prompt moteur. Règle d'augmentation dans `CLAUDE.md`. Rien ne change en jeu.
 
 - **Seuls les decks gérés à 100 % se jouent, sans aucune option manuelle** : l'hôte refuse (partie entre joueurs comme solo contre bots) un deck dont une carte n'est pas entièrement gérée ; dans le choix de deck et pour les bots, ces decks sont grisés ou absents, et « Jouer ce deck » est inactif sur les préconstruits incomplets. Le jeu manuel (zones, compteurs, jetons…) est toujours désactivé en partie, et les cases « Faire respecter les règles » et « Dégagement et pioche automatiques » disparaissent du salon (toujours actives). Les boutons 📋 Prompt moteur et 🐙 issue ne s'affichent plus que pour les decks incomplets. Hauteur des lignes inchangée ; rendu non vérifié à l'écran Windows. (PR 432)
