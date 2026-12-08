@@ -66,17 +66,47 @@ export function stateTypeLine(st: Pick<CardState, "supertypes" | "types" | "subt
   return st.subtypes.length > 0 ? `${left} — ${st.subtypes.join(" ")}` : left;
 }
 
-function faceOfCard(g: GameState, card: CardInstance) {
+interface FaceInfo {
+  name: string;
+  typeLine: string;
+  oracleText: string;
+  power: string | undefined;
+  toughness: string | undefined;
+  colors: string[];
+  /** Ce qui ne dépend que du texte imprimé, calculé une fois par face (les données de carte ne changent pas en place). */
+  station: boolean;
+  changeling: boolean;
+  devoid: boolean;
+  parsedType: { supertypes: string[]; types: string[]; subtypes: string[] };
+}
+/** Faces déjà lues, par donnée de carte (objet partagé, jamais modifié en place : un changement crée une nouvelle donnée). */
+const faceInfos = new WeakMap<object, FaceInfo[]>();
+const NO_DATA_FACE: FaceInfo = Object.freeze({ name: "", typeLine: "", oracleText: "", power: undefined, toughness: undefined, colors: [], station: false, changeling: false, devoid: false, parsedType: { supertypes: [], types: [], subtypes: [] } });
+
+function faceOfCard(g: GameState, card: CardInstance): FaceInfo {
   const data = g.cardData[card.cardId];
-  const face = data?.faces?.[card.faceIndex];
-  return {
-    name: face?.name ?? data?.name ?? "",
-    typeLine: face?.typeLine ?? data?.typeLine ?? "",
-    oracleText: face?.oracleText ?? data?.oracleText ?? "",
-    power: face?.power ?? data?.power,
-    toughness: face?.toughness ?? data?.toughness,
-    colors: data?.colors ?? [],
+  if (!data) return NO_DATA_FACE;
+  let perFace = faceInfos.get(data);
+  if (!perFace) faceInfos.set(data, (perFace = []));
+  const cached = perFace[card.faceIndex];
+  if (cached) return cached;
+  const face = data.faces?.[card.faceIndex];
+  const typeLine = face?.typeLine ?? data.typeLine ?? "";
+  const oracleText = face?.oracleText ?? data.oracleText ?? "";
+  const info: FaceInfo = {
+    name: face?.name ?? data.name ?? "",
+    typeLine,
+    oracleText,
+    power: face?.power ?? data.power,
+    toughness: face?.toughness ?? data.toughness,
+    colors: data.colors ?? [],
+    station: /^Station\b/m.test(oracleText),
+    changeling: /\b(Creature|Kindred|Tribal)\b/.test(typeLine) && /^Changeling\b/m.test(oracleText),
+    devoid: /^Devoid\b/m.test(oracleText),
+    parsedType: parseTypeLine(typeLine),
   };
+  perFace[card.faceIndex] = info;
+  return info;
 }
 
 function toNumber(value: string | undefined): number {
@@ -88,7 +118,7 @@ function toNumber(value: string | undefined): number {
 function stationOf(g: GameState, card: CardInstance): { lines: string[]; creatureAt?: number } | null {
   if (card.zone !== "battlefield" || card.faceDown) return null;
   const face = faceOfCard(g, card);
-  if (!/^Station\b/m.test(face.oracleText)) return null;
+  if (!face.station) return null;
   const st = stationText(face.oracleText, card.counters["charge"] ?? 0, face.power !== undefined && face.power !== null);
   return st && { ...st, lines: oracleLines(selfToTilde(st.lines.join("\n"), face.name)) };
 }
@@ -149,7 +179,8 @@ function textEffects(g: GameState, card: CardInstance, subtypes: string[]): Text
 /** La zone de texte actuelle d'un permanent si un effet de texte l'a changée (les couches 6 ne la touchent pas, 612.3). */
 export function textBoxOf(g: GameState, card: CardInstance): string[] | undefined {
   if (card.zone !== "battlefield" || card.faceDown) return undefined;
-  if (!g.continuousEffects && !stationOf(g, card)) return undefined;
+  const changed = g.continuousEffects?.some((e) => (e.mod.kind === "exchangeText" || e.mod.kind === "replaceCreatureType") && e.affected.includes(card.instanceId));
+  if (!changed && !faceOfCard(g, card).station) return undefined;
   return textEffects(g, card, []).textBox;
 }
 
@@ -160,10 +191,10 @@ export function printedState(g: GameState, card: CardInstance): CardState {
     return { supertypes: [], types: as ? [...as.types, "Creature"] : ["Creature"], subtypes: as ? [...as.subtypes] : [], colors: [], keywords: [], abilities: [], noPrinted: true, changeling: false, power: as?.power ?? 2, toughness: as?.toughness ?? 2 };
   }
   const face = faceOfCard(g, card);
-  const parsed = parseTypeLine(face.typeLine);
-  const changeling = /\b(Creature|Kindred|Tribal)\b/.test(face.typeLine) && /^Changeling\b/m.test(face.oracleText);
-  const text = card.zone === "battlefield" ? textEffects(g, card, parsed.subtypes) : { subtypes: parsed.subtypes };
-  return { ...parsed, subtypes: text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: /^Devoid\b/m.test(face.oracleText) ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
+  const parsed = face.parsedType;
+  const subtypes = [...parsed.subtypes];
+  const text = card.zone === "battlefield" ? textEffects(g, card, subtypes) : { subtypes };
+  return { supertypes: [...parsed.supertypes], types: [...parsed.types], subtypes: text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: face.devoid ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
 }
 
 const lower = (keywords: string[]) => keywords.map((k) => k.toLowerCase());
@@ -531,18 +562,44 @@ interface LayerWorld {
   sourceIds: Set<string>;
   /** Au moins une source : tout permanent passe alors par les couches. */
   anySource: boolean;
-  printed: Map<string, CardState>;
-  /** Résultats des évaluations les plus externes, seulement dans une portée (l'état ne change pas le temps de la portée). */
-  results?: Map<string, CardState>;
+  /** États imprimés, par objet (pas par identifiant : une copie « regard en arrière » d'une carte partie n'est pas la carte). */
+  printed: Map<CardInstance, CardState>;
+  /**
+   * Résultats des évaluations les plus externes, seulement dans une portée (l'état ne change pas le temps de la portée),
+   * par objet puis par force/endurance imprimées imposées.
+   */
+  results?: Map<CardInstance, Map<string, CardState>>;
+  /** Autres calculs qui ne dépendent que de la partie (`memoInScope`). */
+  memo?: Map<string, unknown>;
 }
 
 let scope: LayerWorld | null = null;
+/**
+ * Le monde de l'évaluation la plus externe en cours : une évaluation imbriquée (un effet qui compte des permanents,
+ * un filtre qui lit les types d'un autre permanent) le réutilise, car la partie ne change pas pendant une évaluation.
+ */
+let active: LayerWorld | null = null;
+const worldFor = (g: GameState): LayerWorld => {
+  if (scope !== null && scope.g === g) return scope;
+  if (evaluating.size > 0 && active !== null && active.g === g) return active;
+  const w = buildWorld(g, false);
+  if (evaluating.size === 0) active = w;
+  return w;
+};
+
+/** Les listes de statiques lues sont partagées (cache de `parseStatics`) : le test se fait une fois par liste. */
+const layerStaticLists = new WeakMap<StaticAbility[], boolean>();
+function hasLayerStatic(statics: StaticAbility[]): boolean {
+  let v = layerStaticLists.get(statics);
+  if (v === undefined) layerStaticLists.set(statics, (v = statics.some(isLayerStatic)));
+  return v;
+}
 
 function buildWorld(g: GameState, keepResults: boolean): LayerWorld {
   const sources: CardInstance[] = [];
   for (const other of Object.values(g.cards)) {
     if (other.zone !== "battlefield" || other.faceDown) continue;
-    if (rawStaticsOf(g, other).some(isLayerStatic)) sources.push(other);
+    if (hasLayerStatic(rawStaticsOf(g, other))) sources.push(other);
   }
   return { g, sources, sourceIds: new Set(sources.map((c) => c.instanceId)), anySource: sources.length > 0, printed: new Map(), ...(keepResults ? { results: new Map() } : {}) };
 }
@@ -562,9 +619,23 @@ export function withLayerScope<T>(g: GameState, fn: () => T): T {
   }
 }
 
+/**
+ * Un calcul qui ne dépend que de la partie `g`, mémorisé le temps d'une portée (`withLayerScope`) ou de l'évaluation
+ * des couches en cours (la partie ne change pas pendant ce temps) ; recalculé à chaque appel ailleurs.
+ */
+export function memoInScope<T>(g: GameState, key: string, compute: () => T): T {
+  const w = scope !== null && scope.g === g ? scope : evaluating.size > 0 && active !== null && active.g === g ? active : null;
+  if (!w) return compute();
+  const memo = (w.memo ??= new Map());
+  if (memo.has(key)) return memo.get(key) as T;
+  const value = compute();
+  memo.set(key, value);
+  return value;
+}
+
 const printedIn = (w: LayerWorld, c: CardInstance): CardState => {
-  let st = w.printed.get(c.instanceId);
-  if (!st) w.printed.set(c.instanceId, (st = printedState(w.g, c)));
+  let st = w.printed.get(c);
+  if (!st) w.printed.set(c, (st = printedState(w.g, c)));
   return st;
 };
 
@@ -594,7 +665,7 @@ export function evaluateCard(g: GameState, card: CardInstance, printed?: CardSta
   const inScope = scope !== null && scope.g === g;
   const base = printed ?? (inScope ? printedIn(scope!, card) : printedState(g, card));
   if (card.zone !== "battlefield" || evaluating.has(card.instanceId)) return base;
-  const w = inScope ? scope! : buildWorld(g, false);
+  const w = worldFor(g);
   if (!layerActive(w, card)) return base;
   // Évaluation imbriquée avec les caractéristiques imprimées par défaut : on réutilise un résultat déjà calculé.
   const outermost = evaluating.size === 0;
@@ -604,9 +675,12 @@ export function evaluateCard(g: GameState, card: CardInstance, printed?: CardSta
     if (hit) return hit;
   }
   // Dans une portée, une évaluation externe est mémorisée (clé : le permanent et la force/endurance imprimées imposées).
-  const resultKey = outermost && w.results ? `${card.instanceId}|${printed ? `${printed.power},${printed.toughness}` : ""}` : undefined;
+  const resultKey = outermost && w.results ? (printed ? `${printed.power},${printed.toughness}` : "") : undefined;
+  let results: Map<string, CardState> | undefined;
   if (resultKey !== undefined) {
-    const hit = w.results!.get(resultKey);
+    results = w.results!.get(card);
+    if (!results) w.results!.set(card, (results = new Map()));
+    const hit = results.get(resultKey);
     if (hit) return hit;
   }
   evaluating.add(card.instanceId);
@@ -617,11 +691,11 @@ export function evaluateCard(g: GameState, card: CardInstance, printed?: CardSta
     world.set(card.instanceId, base);
     const result = evaluateLayers(world, layerEffects(g, card, sources)).get(card.instanceId) ?? base;
     if (cacheable) nestedCache.set(card.instanceId, result);
-    if (resultKey !== undefined) w.results!.set(resultKey, result);
+    if (resultKey !== undefined) results!.set(resultKey, result);
     return result;
   } finally {
     evaluating.delete(card.instanceId);
-    if (evaluating.size === 0) nestedCache.clear();
+    if (evaluating.size === 0) { nestedCache.clear(); active = null; }
   }
 }
 
@@ -629,7 +703,7 @@ export function evaluateCard(g: GameState, card: CardInstance, printed?: CardSta
 export function basePT(g: GameState, card: CardInstance): { power: number; toughness: number } {
   const base = printedState(g, card);
   if (card.zone !== "battlefield" || evaluating.has(card.instanceId)) return { power: base.power, toughness: base.toughness };
-  const w = buildWorld(g, false);
+  const w = worldFor(g);
   evaluating.add(card.instanceId);
   try {
     const sources = w.sourceIds.has(card.instanceId) ? w.sources : [card, ...w.sources];
@@ -640,7 +714,7 @@ export function basePT(g: GameState, card: CardInstance): { power: number; tough
     return { power: st.power, toughness: st.toughness };
   } finally {
     evaluating.delete(card.instanceId);
-    if (evaluating.size === 0) nestedCache.clear();
+    if (evaluating.size === 0) { nestedCache.clear(); active = null; }
   }
 }
 
