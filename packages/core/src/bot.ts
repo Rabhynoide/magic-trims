@@ -12,10 +12,10 @@ import { canAttack, canBlock as canBlockAttacker, cantAttackPlayer, cantBlock, c
 import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
-import { applyAction, forcedAttackFor, handSizeDiscards, requiredBlocks } from "./reducer.js";
+import { forcedAttackFor, tryAction, handSizeDiscards, requiredBlocks } from "./reducer.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { attackTaxPerCreature, combatDuties, crewCost, crewPower, goadersOf, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
+import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -42,7 +42,7 @@ function chooseBotActionIn(g: GameState, botId: PlayerId): GameAction | null {
 /** L'action serait-elle acceptée ? Pour un joueur dont un autre contrôle le tour, c'est le contrôleur qui la soumet (722). */
 function accepted(g: GameState, playerId: PlayerId, action: GameAction): boolean {
   const control = activeTurnControl(g);
-  return applyAction(g, { actorId: control?.controlledId === playerId ? control.controllerId : playerId, action }).ok;
+  return tryAction(g, { actorId: control?.controlledId === playerId ? control.controllerId : playerId, action }).ok;
 }
 
 function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
@@ -285,8 +285,10 @@ function mainPhaseCandidates(g: GameState, botId: PlayerId): GameAction[] {
   const me = g.players[botId]!;
   const candidates: GameAction[] = [];
   const hand = me.zones.hand.map((id) => g.cards[id]!);
-  // Un terrain d'abord, de préférence un qui donne du mana.
-  for (const card of hand) {
+  // Un terrain d'abord, de préférence un qui donne du mana. Pas d'essai quand le moteur le refuserait de toute façon
+  // (même test que `playLand` : terrains déjà joués ce tour) : chaque essai copie toute la partie.
+  const landsLeft = me.landsPlayed < (g.settings.enforceRules ? landPlaysAllowed(g, botId) : 1);
+  if (landsLeft) for (const card of hand) {
     if (/\bLand\b/.test(typeLine(g, card))) candidates.push({ type: "playLand", cardId: card.instanceId });
   }
   // Puis les permanents, du plus cher au moins cher (le commandant compris).

@@ -85,4 +85,55 @@ describe("Jodah, the Unifier + Odric, Lunarch Marshal : pas de gel des couches (
     // Avant la correction : plus de 40 s (les évaluations imbriquées des couches étaient recalculées sans fin).
     expect(ms).toBeLessThan(15_000);
   });
+
+  it("des centaines de Trésors créés d'un coup (Old Gnawbone) restent rapides", { timeout: 120_000 }, () => {
+    let g = board();
+    // Les soldats adverses partent : le bot attaque avec tout. Old Gnawbone et un attaquant à 150 de force.
+    for (const id of [...g.players.p2!.zones.battlefield]) {
+      g.players.p2!.zones.battlefield = g.players.p2!.zones.battlefield.filter((x) => x !== id);
+      g.cards[id]!.zone = "graveyard";
+      g.players.p2!.zones.graveyard.push(id);
+    }
+    const gnawbone = (deck as OracleCard[]).find((c) => c.name === "Old Gnawbone")!;
+    let stamp = 5000;
+    let frappeur = "";
+    for (const data of [
+      { name: gnawbone.name, typeLine: gnawbone.typeLine, oracleText: gnawbone.oracleText ?? "", manaCost: gnawbone.manaCost ?? "", power: gnawbone.power, toughness: gnawbone.toughness },
+      { name: "Frappeur", typeLine: "Creature — Beast", oracleText: "", power: "150", toughness: "1" },
+    ]) {
+      const p = g.players.p1!;
+      const id = p.zones.library[0]!;
+      const cardId = g.cards[id]!.cardId;
+      g.cardData[cardId] = fakeCard(data.name, { ...data, id: cardId });
+      p.zones.library = p.zones.library.filter((x) => x !== id);
+      Object.assign(g.cards[id]!, { zone: "battlefield", controllerId: "p1", timestamp: ++stamp, summoningSick: false });
+      p.zones.battlefield.push(id);
+      frappeur = id;
+    }
+    const treasures = (s: GameState) => s.players.p1!.zones.battlefield.filter((id) => s.cardData[s.cards[id]!.cardId]?.name === "Treasure").length;
+    const before = treasures(g);
+    const start = performance.now();
+    for (let actions = 0; actions < 200 && g.turn.step !== "main2" && g.turn.step !== "end"; actions++) {
+      let moved = false;
+      for (const pid of g.turnOrder) {
+        let action = chooseBotAction(g, pid);
+        // Seul le Frappeur attaque : un nombre de Trésors connu.
+        if (action?.type === "declareAttackers") action = { type: "declareAttackers", attackers: [{ cardId: frappeur, defender: "p2" }] };
+        if (!action) continue;
+        const r = applyAction(g, { actorId: pid, action });
+        if (!r.ok) continue;
+        g = r.state;
+        moved = true;
+        break;
+      }
+      if (!moved) break;
+    }
+    const ms = performance.now() - start;
+    const made = treasures(g) - before;
+    console.log(`${made} Trésors créés, combat compris : ${ms.toFixed(0)} ms`);
+    // Old Gnawbone : autant de Trésors que de blessures infligées ; Odric donne la double initiative au Frappeur (deux fois 150).
+    expect(made).toBe(300);
+    // 1,7 s ici ; 7,8 s avant les raccourcis des couches (tests de dépendance, couche 7 inutile), et plus d'une minute pour 800 Trésors.
+    expect(ms).toBeLessThan(8_000);
+  });
 });

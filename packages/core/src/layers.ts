@@ -12,7 +12,7 @@
  */
 import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
 import { CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
-import { countValue, type CountSpec, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
+import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
 
 /** Attribue un nouvel horodatage (613.7). */
@@ -62,9 +62,15 @@ export function parseTypeLine(typeLine: string): { supertypes: string[]; types: 
 
 /** La ligne de type d'un état (205.1). */
 export function stateTypeLine(st: Pick<CardState, "supertypes" | "types" | "subtypes">): string {
+  // Un état des couches n'est jamais modifié en place (chaque effet en crée un nouveau) : sa ligne de type se calcule une fois.
+  const known = typeLines.get(st);
+  if (known !== undefined && known.of === st.types && known.sub === st.subtypes && known.sup === st.supertypes) return known.line;
   const left = [...st.supertypes, ...st.types].join(" ");
-  return st.subtypes.length > 0 ? `${left} — ${st.subtypes.join(" ")}` : left;
+  const line = st.subtypes.length > 0 ? `${left} — ${st.subtypes.join(" ")}` : left;
+  typeLines.set(st, { of: st.types, sub: st.subtypes, sup: st.supertypes, line });
+  return line;
 }
+const typeLines = new WeakMap<object, { of: string[]; sub: string[]; sup: string[]; line: string }>();
 
 interface FaceInfo {
   name: string;
@@ -147,7 +153,7 @@ function replaceTypeWord(text: string, from: string, to: string): string {
  * stockés. Les capacités gagnées par un effet n'en font pas partie et ne sont pas touchées (612.3).
  */
 function textEffects(g: GameState, card: CardInstance, subtypes: string[]): TextState {
-  const mine = (g.continuousEffects ?? []).filter((e) => (e.mod.kind === "exchangeText" || e.mod.kind === "replaceCreatureType") && e.affected.includes(card.instanceId));
+  const mine = textChanged(g).has(card.instanceId) ? (g.continuousEffects ?? []).filter((e) => (e.mod.kind === "exchangeText" || e.mod.kind === "replaceCreatureType") && e.affected.includes(card.instanceId)) : [];
   // Station : seules les lignes « N+ » atteintes sont dans la zone de texte.
   const station = stationOf(g, card);
   if (mine.length === 0) return station ? { subtypes, textBox: station.lines } : { subtypes };
@@ -176,10 +182,28 @@ function textEffects(g: GameState, card: CardInstance, subtypes: string[]): Text
   return evaluateLayers(new Map([[self, start]]), effects).get(self) ?? start;
 }
 
+/**
+ * Les objets touchés par un effet de texte (612). La liste des effets continus ne change que par ajout à la fin ou par
+ * remplacement de toute la liste (`addContinuousEffect`, `pruneContinuousEffects`…) : la réponse se garde par liste et
+ * longueur, au lieu de parcourir la liste pour chaque permanent.
+ */
+const textAffected = new WeakMap<object, { length: number; ids: Set<string> }>();
+const NO_IDS: ReadonlySet<string> = new Set();
+function textChanged(g: GameState): ReadonlySet<string> {
+  const list = g.continuousEffects;
+  if (!list || list.length === 0) return NO_IDS;
+  const known = textAffected.get(list);
+  if (known && known.length === list.length) return known.ids;
+  const ids = new Set<string>();
+  for (const e of list) if (e.mod.kind === "exchangeText" || e.mod.kind === "replaceCreatureType") for (const id of e.affected) ids.add(id);
+  textAffected.set(list, { length: list.length, ids });
+  return ids;
+}
+
 /** La zone de texte actuelle d'un permanent si un effet de texte l'a changée (les couches 6 ne la touchent pas, 612.3). */
 export function textBoxOf(g: GameState, card: CardInstance): string[] | undefined {
   if (card.zone !== "battlefield" || card.faceDown) return undefined;
-  const changed = g.continuousEffects?.some((e) => (e.mod.kind === "exchangeText" || e.mod.kind === "replaceCreatureType") && e.affected.includes(card.instanceId));
+  const changed = textChanged(g).has(card.instanceId);
   if (!changed && !faceOfCard(g, card).station) return undefined;
   return textEffects(g, card, []).textBox;
 }
@@ -245,6 +269,17 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     let n = bySrc.get(src.instanceId);
     if (n === undefined) bySrc.set(src.instanceId, (n = countValue(g, spec, src)));
     return n;
+  };
+  /** « as long as you control N or more … » : le décompte s'arrête dès N atteint (même réponse, moins de permanents évalués). */
+  const atLeast = (spec: CountSpec, src: CardInstance, min: number): boolean => {
+    let bySrc = w.counts.get(spec);
+    if (!bySrc) w.counts.set(spec, (bySrc = new Map()));
+    const full = bySrc.get(src.instanceId);
+    if (full !== undefined) return full >= min;
+    const key = `${src.instanceId}\u0000${min}`;
+    let ok = bySrc.get(key);
+    if (ok === undefined) bySrc.set(key, (ok = countAtLeast(g, spec, src, min) ? 1 : 0));
+    return ok === 1;
   };
   const self = card.instanceId;
   const target = [self];
@@ -331,7 +366,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         }
       } else if (s.kind === "anthem") {
         const applies = (w: ReadonlyMap<string, CardState>) => {
-          if (s.condition && count(s.condition.count, src) < s.condition.min) return [];
+          if (s.condition && !atLeast(s.condition.count, src, s.condition.min)) return [];
           if (s.when && !staticConditionHolds(g, s.when, src)) return [];
           return matching(w, s.filters, src);
         };
@@ -698,7 +733,8 @@ export function evaluateCard(g: GameState, card: CardInstance, printed?: CardSta
   if (resultKey !== undefined) {
     results = w.results!.get(card);
     if (!results) w.results!.set(card, (results = new Map()));
-    const hit = results.get(resultKey);
+    // Couches 1 à 6 demandées : un résultat complet déjà calculé sans force/endurance imposées convient (613.4).
+    const hit = results.get(resultKey) ?? (resultKey === "|6" ? results.get("") : undefined);
     if (hit) return hit;
   }
   evaluating.add(card.instanceId);

@@ -51,7 +51,17 @@ export interface LayerEffect<S> {
 const key = (v: unknown): string => JSON.stringify(v) ?? "";
 
 function sameSet(a: string[], b: string[]): boolean {
-  return key([...a].sort()) === key([...b].sort());
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  for (let i = 0; i < sa.length; i++) if (sa[i] !== sb[i]) return false;
+  return true;
+}
+
+/** Appliquer l'effet a-t-il changé un objet du monde ? Sinon, rien de ce qui en dépend ne peut changer (613.8a). */
+function changedSome<S>(world: World<S>, after: Map<string, S>): boolean {
+  for (const [id, st] of after) if (world.get(id) !== st) return true;
+  return false;
 }
 
 /** Applique un seul effet au monde. `locked` : ensembles déjà fixés par groupe (613.6). */
@@ -77,6 +87,9 @@ export function dependsOn<S>(world: World<S>, a: LayerEffect<S>, b: LayerEffect<
   // Une partie d'effet dont l'ensemble est déjà fixé (613.6) ne dépend plus de rien.
   if (a.group && locked.has(a.group)) return false;
   const after = memo ? cached(memo.after, b, () => applyOne(world, b, new Map(locked))) : applyOne(world, b, new Map(locked));
+  // Les effets sont des fonctions pures du monde : si `b` ne change aucun objet, l'existence de `a`, ce qu'il touche et
+  // ce qu'il fait restent les mêmes.
+  if (!(memo ? cached(memo.changed, b, () => changedSome(world, after)) : changedSome(world, after))) return false;
   const existed = memo ? cached(memo.existed, a, () => !a.exists || a.exists(world)) : !a.exists || a.exists(world);
   const exists = !a.exists || a.exists(after);
   if (existed !== exists) return true;
@@ -104,6 +117,7 @@ interface DependencyMemo<S> {
   after: Map<LayerEffect<S>, Map<string, S>>;
   existed: Map<LayerEffect<S>, boolean>;
   before: Map<LayerEffect<S>, string[]>;
+  changed: Map<LayerEffect<S>, boolean>;
 }
 
 function cached<K, V>(m: Map<K, V>, k: K, make: () => V): V {
@@ -124,7 +138,7 @@ function byTimestamp<S>(effects: LayerEffect<S>[]): LayerEffect<S>[] {
  */
 function nextEffect<S>(world: World<S>, remaining: LayerEffect<S>[], locked: Map<string, string[]>): LayerEffect<S> {
   const sorted = byTimestamp(remaining);
-  const memo: DependencyMemo<S> = { after: new Map(), existed: new Map(), before: new Map() };
+  const memo: DependencyMemo<S> = { after: new Map(), existed: new Map(), before: new Map(), changed: new Map() };
   const chain: LayerEffect<S>[] = [];
   let current = sorted[0]!;
   for (;;) {

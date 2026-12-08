@@ -17,7 +17,7 @@ import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, selfToTilde,
 import { joinModes, keywordList, keywordReminderLines, NUMBER_WORDS, stripAbilityWord } from "./text.js";
 import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isCreatureSubtype, isModified, parseStaticLine, parseStaticPair, parseStaticCondition, staticConditionHolds, typeLineHasCreatureType, type StaticAbility, type StaticCondition } from "./statics.js";
 import { creatureStats, hasKeyword } from "./combat.js";
-import { basePT, characteristics, layeredAbilityLines } from "./layers.js";
+import { basePT, characteristics, characteristicsBeforePT, layeredAbilityLines } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { TurnStep } from "./turn.js";
 import { matchesPermanent } from "./effects-match.js";
@@ -2334,10 +2334,20 @@ export function sagaChapters(data: CardData | undefined, faceIndex = 0): number 
 }
 
 /** Capacités déclenchées de la face visible d'une carte. */
+/** Capacités lues, par donnée de carte puis par face : une donnée de carte n'est jamais modifiée en place (`cloneState`). */
+const dataAbilities = new WeakMap<CardData, PermanentAbilities[]>();
+
 export function abilitiesOf(data: CardData | undefined, faceIndex = 0): PermanentAbilities {
   if (!data) return { triggers: [], activated: [], statics: [], unknown: [] };
-  const face = data.faces?.[faceIndex];
-  return parsePermanentAbilities(face?.oracleText ?? data.oracleText, face?.name ?? data.name, face?.typeLine ?? data.typeLine);
+  const read = () => {
+    const face = data.faces?.[faceIndex];
+    return parsePermanentAbilities(face?.oracleText ?? data.oracleText, face?.name ?? data.name, face?.typeLine ?? data.typeLine);
+  };
+  // La clé texte de `parsePermanentAbilities` coûte cher à construire à chaque appel : une table par donnée de carte l'évite.
+  if (noLineRewrite) return read();
+  let perFace = dataAbilities.get(data);
+  if (!perFace) dataAbilities.set(data, (perFace = []));
+  return (perFace[faceIndex] ??= read());
 }
 
 const NO_ABILITIES: PermanentAbilities = { triggers: [], activated: [], statics: [], unknown: [] };
@@ -2367,7 +2377,7 @@ export function abilitiesWithLayers(data: CardData | undefined, faceIndex = 0, l
 
 /** Les capacités d'un permanent après les couches (voir `abilitiesWithLayers`). */
 export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbilities {
-  const st = card.zone === "battlefield" && !card.faceDown ? characteristics(g, card) : undefined;
+  const st = card.zone === "battlefield" && !card.faceDown ? characteristicsBeforePT(g, card) : undefined;
   return abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, st && { noPrinted: st.noPrinted, abilities: st.abilities, ...(st.textBox ? { textBox: st.textBox } : {}) });
 }
 
