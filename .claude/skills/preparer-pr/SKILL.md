@@ -21,7 +21,7 @@ description: Préparer, pousser et ouvrir une PR Magic Trims (en français) - v�
 | `CHANGELOG.md` | Toujours | 1-2 lignes sous « Non publié », orientées joueur, avec « (PR N) » et le nombre de cartes gérées si le moteur change. Numéro prévu **avant** le push, pour éviter un second commit et une seconde CI : voir ci-dessous. |
 | `docs/connaissances/etat-chantiers.md` | PR du moteur | Section de la famille : fait, restes chiffrés, nouveau total « Commander full », où reprendre. |
 | `docs/connaissances/preferences-et-workflow.md` | Nouvelle préférence / décision du user | Une ligne, sans information personnelle. |
-| `docs/regles.md` | Section du moteur touchée | Mettre la ligne à jour (statut R/P/A, où, écart). |
+| `docs/regles/<section>.md` | Section du moteur touchée (l'index `docs/regles.md` seulement si une section est ajoutée) | Mettre la ligne à jour (statut R/P/A, où, écart). |
 | Issue #231 | Nouvelle approximation des règles | Une ligne : carte ou mécanique, règle, actuel vs attendu, PR d'origine. Cocher si un écart est comblé. |
 
 ## 3. Commit et PR
