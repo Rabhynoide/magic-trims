@@ -27,7 +27,7 @@ import { matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
 import { isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
-import { controlsCommander, handSizeDiscards, refusalWithoutCopy, tryAction } from "../reducer.js";
+import { abilityEffects, controlsCommander, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction } from "../reducer.js";
 import { auraTarget } from "../effects-support.js";
 import { crewCost, crewPower, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackTrigger } from "../triggers.js";
@@ -358,7 +358,8 @@ function stackChoices(ctx: Ctx): boolean {
   // Cibles d'une capacité déclenchée qu'il contrôle (603.3d).
   const waiting = stack.find((c) => c.ability?.needsTargets && c.controllerId === playerId);
   if (waiting) {
-    const specs = stackTrigger(g.cardData[waiting.cardId], waiting.ability!)?.effects.targets ?? [];
+    // Avec les cibles des modes choisis (Retreat to Kazandu, Grenzo).
+    const specs = abilityEffects(g, waiting)?.targets ?? [];
     for (const targets of targetSequences(ctx, expand(g, specs, playerId), playerId, waiting.instanceId)) {
       offer(ctx, { type: "chooseTargets", cardId: waiting.instanceId, targets });
     }
@@ -418,7 +419,8 @@ function stackChoices(ctx: Ctx): boolean {
     const spec = effects?.modes;
     if (spec) {
       const max = modesMax(spec, controlsCommander(g, playerId));
-      const indices = spec.list.map((_, i) => i);
+      // 700.2b : un mode sans cible légale ne peut pas être choisi.
+      const indices = choosing.ability && choosing.modes?.atStack ? legalModes(g, choosing) : spec.list.map((_, i) => i);
       const lists = spec.repeat ? repeatedModes(indices, Math.max(1, spec.min), ctx) : subsets(indices, Math.max(1, spec.min), max, ctx.limit, ctx);
       for (const modes of lists) offer(ctx, { type: "chooseModes", cardId: choosing.instanceId, modes });
     }
