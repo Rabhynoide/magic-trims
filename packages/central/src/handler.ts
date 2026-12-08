@@ -12,6 +12,11 @@ export interface HandlerOptions {
   adminKey?: string | undefined;
   /** Application Discord (portail développeur) : seule façon de rejoindre un groupe. Obligatoire. */
   discord: { clientId: string; clientSecret: string; fetch?: typeof fetch };
+  /**
+   * Webhook Discord (Paramètres du salon → Intégrations → Webhooks) : à
+   * l'ouverture d'une salle d'attente, un message part dans ce salon. Facultatif.
+   */
+  webhookUrl?: string | undefined;
 }
 
 /** Un deck de 100 cartes pèse environ 200 Ko en JSON. */
@@ -226,6 +231,29 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       }
     }
 
+    // Salles d'attente ouvertes du groupe (liste « Parties ouvertes » + message Discord à l'ouverture).
+    if (path === "/api/rooms" && method === "GET") return json(200, { rooms: store.listRooms(auth.group.id) });
+    if (path === "/api/rooms" && method === "PUT") {
+      const body = await readJson(request);
+      const mode = stringField(body, "mode", 40);
+      if (!(mode in GAME_MODES)) throw new HttpError(400, "Mode de jeu inconnu.");
+      const maxPlayers = intField(body, "maxPlayers", 2, 5);
+      const room = {
+        code: stringField(body, "code", 100),
+        kind: stringField(body, "kind", 40),
+        mode,
+        players: intField(body, "players", 1, maxPlayers),
+        maxPlayers,
+      };
+      const announced = store.openRoom(auth.group.id, auth.member, room);
+      if (announced) await announceRoom(options, auth.member.name, auth.group.name, room);
+      return json(200, { announced });
+    }
+    if (path === "/api/rooms" && method === "DELETE") {
+      store.closeRoom(auth.member.id);
+      return new Response(null, { status: 204 });
+    }
+
     if (path === "/api/games" && method === "GET") return json(200, { games: store.listGames(auth.group.id) });
 
     const gameMatch = /^\/api\/games\/([^/]+)(\/log)?$/.exec(path);
@@ -364,6 +392,43 @@ function stringField(body: Record<string, unknown>, key: string, max: number, al
   if (typeof value !== "string" || (!allowEmpty && !value.trim())) throw new HttpError(400, `Champ « ${key} » manquant.`);
   if (value.length > max) throw new HttpError(400, `Champ « ${key} » trop long.`);
   return value;
+}
+
+function intField(body: Record<string, unknown>, key: string, min: number, max: number): number {
+  const v = body[key];
+  if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) throw new HttpError(400, `Champ « ${key} » invalide.`);
+  return v;
+}
+
+/**
+ * Prévient le salon Discord de l'ouverture d'une salle (webhook facultatif).
+ * Un échec est seulement journalisé : il ne doit jamais empêcher d'ouvrir la salle.
+ * Aucune mention (`allowed_mentions` vide) : le nom du joueur ne peut pas pinger quelqu'un.
+ */
+async function announceRoom(
+  options: HandlerOptions,
+  hostName: string,
+  groupName: string,
+  room: { mode: string; players: number; maxPlayers: number },
+): Promise<void> {
+  if (!options.webhookUrl) return;
+  const call = options.discord.fetch ?? fetch;
+  const label = GAME_MODES[room.mode as keyof typeof GAME_MODES].label;
+  try {
+    const res = await call(options.webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "Magic Trims",
+        content: `🎴 **${hostName}** ouvre une partie (${label}, ${room.players}/${room.maxPlayers} joueurs). Ouvre Magic Trims, onglet Jouer → « Parties ouvertes » (groupe ${groupName}).`,
+        allowed_mentions: { parse: [] },
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) console.error(`Webhook Discord refusé (${res.status}).`);
+  } catch (err) {
+    console.error("Webhook Discord injoignable :", err);
+  }
 }
 
 function timeField(body: Record<string, unknown>, key: string): number {

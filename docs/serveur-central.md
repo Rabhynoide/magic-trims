@@ -84,6 +84,16 @@ Onglet **Historique** de l'accueil : les parties terminées du groupe, avec date
 - **Parties contre des bots** : jamais envoyées au serveur central ni comptées dans l'historique. L'hôte écrit quand même le même journal, en local, dans `logs-parties-bots/` du dossier de données de l'appli (lien « Ouvrir le dossier des journaux » dans l'onglet Jouer), à la fin de la partie ou à la fermeture de l'hôte (`finished: false`). En plus du journal ci-dessus : `vsBots`, `isBot` par joueur, `timeline` (vie, main, bibliothèque, cimetière, champ de bataille de chaque joueur à chaque tour) et `unsupportedCards` (cartes des decks dont des phrases Oracle ne sont pas reconnues).
 - **Stockage** : tables `games` et `game_logs` du SQLite du Durable Object, créées toutes seules au premier démarrage après la mise à jour (aucun binding à ajouter). Le journal est découpé en morceaux de 1 Mo (une ligne SQLite de Cloudflare est limitée à 2 Mo). Une partie pèse en général quelques centaines de Ko.
 
+## Parties ouvertes et notification Discord
+
+Dans le salon d'attente, l'hôte connecté au groupe peut cocher **« Ouvrir cette salle aux membres du groupe »** (décoché par défaut : une partie solo contre des bots n'est jamais annoncée, ni le jeu par code ou en réseau local). Tant que la case est cochée et que la partie n'a pas commencé, l'appli déclare la salle au serveur central (code de connexion, mode, joueurs humains / places) et la renouvelle toutes les 20 s. Les membres la voient dans **Jouer → Parties ouvertes du groupe** avec un bouton **Rejoindre** (le code est utilisé à leur place). La salle disparaît au lancement de la partie, quand l'hôte quitte ou décoche, ou 60 s après sa dernière nouvelle (appli fermée). Les salles ne sont gardées qu'en mémoire du serveur : un redémarrage les efface, le battement suivant les remet. Si le serveur est injoignable, rien ne change pour jouer : le code marche toujours.
+
+**Notification Discord (facultative)** : à l'ouverture d'une salle, le serveur central poste un message dans un salon via un *webhook* (« Rémi ouvre une partie (Mêlée générale, 1/4 joueurs)… »), une seule fois par ouverture, sans pouvoir mentionner personne. Pour l'activer, une seule fois :
+
+1. Dans Discord : **Paramètres du salon → Intégrations → Webhooks → Nouveau webhook**, choisis le salon, puis **Copier l'URL du webhook**.
+2. `cd packages/central` puis `npx wrangler@4 secret put DISCORD_WEBHOOK_URL` (colle l'URL ; elle est secrète : quiconque la connaît peut écrire dans le salon).
+3. `npm run central:deploy`. Sans ce secret, la liste des parties marche quand même et aucun message n'est envoyé (en essai local : variable d'environnement `DISCORD_WEBHOOK_URL`).
+
 ## Essai local, sans Cloudflare
 
 L'essai local exige aussi une application Discord (variables d'environnement, avec `http://localhost:47475/api/auth/callback` déclaré dans ses **Redirects**) :
@@ -119,6 +129,9 @@ Toutes les réponses sont en JSON. Les routes marquées 🔒 demandent l'en-têt
 | GET 🔒 | `/api/decks` | Decks partagés du groupe. |
 | PUT 🔒 | `/api/decks/:id` `{ name, text, deck }` | Partage ou met à jour un de ses decks. |
 | DELETE 🔒 | `/api/decks/:id` | Retire un de ses decks. |
+| GET 🔒 | `/api/rooms` | Salles d'attente ouvertes du groupe : `{ rooms: [{ hostId, hostName, code, kind, mode, players, maxPlayers, openedAt }] }`. |
+| PUT 🔒 | `/api/rooms` `{ code, kind, mode, players, maxPlayers }` | Déclare ou renouvelle la salle de l'hôte (toutes les ~20 s) ; `{ announced: true }` à l'ouverture (message Discord envoyé si le webhook est configuré). |
+| DELETE 🔒 | `/api/rooms` | Retire la salle de l'hôte. |
 | GET 🔒 | `/api/games` | Historique du groupe (résumés, plus récentes d'abord). |
 | PUT 🔒 | `/api/games/:id` `{ summary, log }` | Enregistre une partie terminée (`log` : JSON gzip en base64) ; sans effet si elle existe déjà. |
 | GET 🔒 | `/api/games/:id/log` | Journal d'une partie : `{ log }`. |

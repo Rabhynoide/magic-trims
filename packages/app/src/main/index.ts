@@ -18,6 +18,7 @@ import {
   type CentralConnection,
   type DeckEntry,
   type LocalizedCard,
+  type OpenRoomInput,
   type ParsedDeck,
   type ShareDeckInput,
   type SyncLocalDeck,
@@ -251,6 +252,11 @@ ipcMain.handle("central:listGames", (_e, conn: CentralConnection) =>
     return centralClient(conn).listGames();
   }),
 );
+ipcMain.handle("central:openRoom", (_e, conn: CentralConnection, room: OpenRoomInput) =>
+  central(() => centralClient(conn).openRoom(room)),
+);
+ipcMain.handle("central:closeRoom", (_e, conn: CentralConnection) => central(() => centralClient(conn).closeRoom()));
+ipcMain.handle("central:listRooms", (_e, conn: CentralConnection) => central(() => centralClient(conn).listRooms()));
 ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>
   central(async () => {
     const log = unpackGameLog(await centralClient(conn).gameLog(id));
