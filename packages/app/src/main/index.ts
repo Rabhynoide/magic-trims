@@ -20,6 +20,9 @@ import {
   type LocalizedCard,
   type ParsedDeck,
   type ShareDeckInput,
+  type SyncLocalDeck,
+  type SyncLocalDeletion,
+  syncAccountDecks,
 } from "@magic-trims/core";
 import { loadSnapshot, packGameLog, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
 import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo } from "../shared/api.js";
@@ -227,6 +230,11 @@ ipcMain.handle("central:discordJoin", (_e, url: string, auth: CentralDiscordAuth
 ipcMain.handle("central:listDevices", (_e, conn: CentralConnection) => central(() => centralClient(conn).listDevices()));
 ipcMain.handle("central:removeDevice", (_e, conn: CentralConnection, id: string) =>
   central(() => centralClient(conn).removeDevice(id)),
+);
+ipcMain.handle(
+  "central:syncMyDecks",
+  (_e, conn: CentralConnection, local: { decks: SyncLocalDeck[]; deletions: SyncLocalDeletion[] }) =>
+    central(() => syncAccountDecks(centralClient(conn), local)),
 );
 ipcMain.handle("central:listDecks", (_e, conn: CentralConnection) => central(() => centralClient(conn).listDecks()));
 ipcMain.handle("central:shareDeck", (_e, conn: CentralConnection, deck: ShareDeckInput) =>

@@ -21,6 +21,7 @@ const api: MagicApi = {
     discordJoin: (url, auth, groupId, name) => ipcRenderer.invoke("central:discordJoin", url, auth, groupId, name),
     listDevices: (conn) => ipcRenderer.invoke("central:listDevices", conn),
     removeDevice: (conn, id) => ipcRenderer.invoke("central:removeDevice", conn, id),
+    syncMyDecks: (conn, local) => ipcRenderer.invoke("central:syncMyDecks", conn, local),
     listDecks: (conn) => ipcRenderer.invoke("central:listDecks", conn),
     shareDeck: (conn, deck) => ipcRenderer.invoke("central:shareDeck", conn, deck),
     unshareDeck: (conn, id) => ipcRenderer.invoke("central:unshareDeck", conn, id),

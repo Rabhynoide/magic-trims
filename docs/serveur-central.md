@@ -60,13 +60,15 @@ Il faut Node 22 et le dépôt à jour (`git pull`, `npm install`). Les commandes
    `groupes` à la place de `nouveau-groupe "…"` liste les groupes ; `lier-discord "Nom" --serveur-discord … [--role-discord …]` change le serveur ou le rôle d'un groupe existant.
 10. **Donner aux amis** l'adresse (`magic-trims-central.xxx.workers.dev`). Il leur suffit d'être membres du serveur Discord : ils cliquent sur « Se connecter avec Discord ».
 
-Pour mettre à jour le serveur après une nouvelle version du jeu : `git pull` puis `npm run central:deploy`. Les données sont conservées (seule `reinitialiser` efface).
+Pour mettre à jour le serveur après une nouvelle version du jeu : `git pull` puis `npm run central:deploy`. Les données sont conservées (seule `reinitialiser` efface). La table `account_decks` (decks privés synchronisés) se crée toute seule au premier démarrage, sans réinitialiser.
 
 ## Dans l'appli
 
 Accueil → **Groupe d'amis (facultatif)** : adresse du serveur, puis **Se connecter avec Discord**. Le navigateur s'ouvre, tu autorises, et l'appli continue toute seule : choix du groupe s'il y en a plusieurs, puis ton nom de joueur la première fois (le surnom Discord est proposé). L'adresse peut s'écrire sans `https://`. Sans serveur central ou s'il est injoignable, l'appli fonctionne hors ligne comme avant.
 
 - **Mes decks importés** → **Partager** envoie le deck au groupe ; **Ne plus partager** le retire. Modifier un deck partagé met aussi à jour la version du groupe.
+- **Nom de joueur** : connecté au groupe, le champ « Ton nom » est figé sur le nom de ton compte (celui proposé par Discord à la première connexion) ; si le serveur ne répond pas, il redevient libre pour pouvoir jouer quand même.
+- **Synchronisation des decks importés** : tes decks de « Mes decks » (importés et préconstruits ajoutés) se retrouvent sur tous les PC connectés au même compte Discord, en privé (le groupe ne les voit pas ; c'est distinct de **Partager**). La copie locale reste la référence : hors ligne ou serveur injoignable, rien ne change. La synchro se lance à l'ouverture, au retour sur la fenêtre, toutes les 5 minutes et quelques secondes après une modification. Si un deck est modifié sur deux PC, **la version la plus récente gagne** ; une suppression se propage aux autres PC, sauf si le deck a été modifié ailleurs après elle (il revient alors). Limite : 300 decks par compte. Les appels passent par le processus principal (`central:syncMyDecks`), la logique est dans `core/src/central-sync.ts`.
 - **Communauté** liste les decks partagés par le groupe, avec qui les a partagés ; **Copier** l'ajoute à tes decks pour le choisir au salon.
 - Si le serveur ne répond pas (5 secondes au plus), l'onglet Communauté l'indique ; rien d'autre ne change.
 
@@ -110,6 +112,10 @@ Toutes les réponses sont en JSON. Les routes marquées 🔒 demandent l'en-têt
 | GET 🔒 | `/api/devices` | Appareils du compte. |
 | DELETE 🔒 | `/api/devices/:id` | Déconnecte un appareil. |
 | GET 🔒 | `/api/me` | Joueur et groupe du jeton. |
+| GET 🔒 | `/api/my-decks` | Decks importés privés du compte (id, nom, date, supprimé ?), sans contenu. |
+| GET 🔒 | `/api/my-decks/:id` | Un deck privé complet. |
+| PUT 🔒 | `/api/my-decks/:id` `{ name, text, deck, updatedAt }` | Envoie une version ; `{ applied: false }` si le serveur a plus récent. |
+| DELETE 🔒 | `/api/my-decks/:id?updatedAt=…` | Propage une suppression (la plus récente date gagne). |
 | GET 🔒 | `/api/decks` | Decks partagés du groupe. |
 | PUT 🔒 | `/api/decks/:id` `{ name, text, deck }` | Partage ou met à jour un de ses decks. |
 | DELETE 🔒 | `/api/decks/:id` | Retire un de ses decks. |

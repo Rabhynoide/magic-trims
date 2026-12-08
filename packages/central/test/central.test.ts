@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
+import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, syncAccountDecks, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
 import { CentralStore } from "../src/store.js";
 import { RESET_CONFIRMATION } from "../src/handler.js";
@@ -129,6 +129,46 @@ describe("serveur central", () => {
 
     await remi.unshareDeck("d1");
     expect(await alex.listDecks()).toEqual([]);
+  });
+
+  it("synchronise les decks importés privés entre les appareils d'un compte", async () => {
+    const { group, url } = await start();
+    const pc = (await join(url, group.id, "1", "Rémi", "PC fixe")).client;
+    const portable = (await join(url, group.id, "1", "Rémi", "Portable")).client;
+    const alex = (await join(url, group.id, "4", "Alex")).client;
+    const local = (id: string, name: string, updatedAt: number): SyncLocalDeck => ({ id, name, text: `1 ${name}`, deck: deck(name), updatedAt });
+
+    // Le PC fixe envoie deux decks ; le portable (vide) les reçoit.
+    const first = await syncAccountDecks(pc, { decks: [local("a", "Sheoldred", 1000), local("b", "Zedruu", 1000)], deletions: [] });
+    expect(first.uploaded).toBe(2);
+    const second = await syncAccountDecks(portable, { decks: [], deletions: [] });
+    expect(second.download.map((d) => d.name).sort()).toEqual(["Sheoldred", "Zedruu"]);
+    expect(second.download[0]!.deck.commanders).toHaveLength(1);
+
+    // Le plus récent gagne : le portable modifie « a », le PC fixe le reçoit.
+    await syncAccountDecks(portable, { decks: [local("a", "Sheoldred v2", 2000), local("b", "Zedruu", 1000)], deletions: [] });
+    const third = await syncAccountDecks(pc, { decks: [local("a", "Sheoldred", 1000), local("b", "Zedruu", 1000)], deletions: [] });
+    expect(third.download.map((d) => d.name)).toEqual(["Sheoldred v2"]);
+    expect(third.uploaded).toBe(0);
+
+    // Une version locale plus ancienne ne remplace pas celle du serveur.
+    expect((await pc.putMyDeck({ id: "a", name: "Vieux", text: "", deck: deck("v"), updatedAt: 500 })).applied).toBe(false);
+
+    // La suppression se propage, et un deck modifié ailleurs après une suppression revient.
+    const del = await syncAccountDecks(pc, { decks: [local("a", "Sheoldred v2", 2000)], deletions: [{ id: "b", deletedAt: 3000 }] });
+    expect(del.settledDeletions).toEqual(["b"]);
+    const gone = await syncAccountDecks(portable, { decks: [local("a", "Sheoldred v2", 2000), local("b", "Zedruu", 1000)], deletions: [] });
+    expect(gone.remove).toEqual(["b"]);
+    const back = await syncAccountDecks(pc, { decks: [local("a", "Sheoldred v2", 2000)], deletions: [{ id: "b", deletedAt: 500 }] });
+    expect(back.download).toEqual([]); // la suppression (3000) est plus récente que 500 : rien ne revient
+    await syncAccountDecks(portable, { decks: [local("b", "Zedruu", 4000)], deletions: [] });
+    const revived = await syncAccountDecks(pc, { decks: [], deletions: [{ id: "b", deletedAt: 3500 }] });
+    expect(revived.download.map((d) => d.id).sort()).toEqual(["a", "b"]);
+
+    // Privé : un autre compte ne voit rien, et les decks partagés du groupe restent séparés.
+    expect(await alex.listMyDecks()).toEqual([]);
+    expect(await alex.listDecks()).toEqual([]);
+    await expect(alex.getMyDeck("a")).rejects.toMatchObject({ status: 404 });
   });
 
   it("ne mélange pas les decks de deux groupes", async () => {

@@ -69,6 +69,20 @@ export interface SharedDeck {
   updatedAt: number;
 }
 
+/** Deck importé privé, synchronisé entre les appareils d'un même compte. */
+export interface AccountDeckInfo {
+  id: string;
+  name: string;
+  updatedAt: number;
+  /** Supprimé sur un appareil : la suppression doit se propager. */
+  deleted: boolean;
+}
+
+export interface AccountDeck extends AccountDeckInfo {
+  text: string;
+  deck: ResolvedDeck;
+}
+
 export interface ShareDeckInput {
   id: string;
   name: string;
@@ -201,6 +215,25 @@ export class CentralClient {
 
   listDecks(): Promise<SharedDeck[]> {
     return this.request<{ decks: SharedDeck[] }>("GET", "/api/decks").then((r) => r.decks);
+  }
+
+  /** Decks importés privés du compte (sans leur contenu), suppressions comprises. */
+  listMyDecks(): Promise<AccountDeckInfo[]> {
+    return this.request<{ decks: AccountDeckInfo[] }>("GET", "/api/my-decks").then((r) => r.decks);
+  }
+
+  getMyDeck(id: string): Promise<AccountDeck> {
+    return this.request("GET", `/api/my-decks/${encodeURIComponent(id)}`, undefined, 30_000);
+  }
+
+  /** Envoie un deck privé ; `applied` est faux si le serveur en avait une version plus récente. */
+  putMyDeck(deck: ShareDeckInput & { updatedAt: number }): Promise<{ applied: boolean; updatedAt: number }> {
+    return this.request("PUT", `/api/my-decks/${encodeURIComponent(deck.id)}`, deck, 30_000);
+  }
+
+  /** Propage la suppression d'un deck privé (la plus récente des deux dates gagne). */
+  deleteMyDeck(id: string, updatedAt: number): Promise<{ applied: boolean; updatedAt: number }> {
+    return this.request("DELETE", `/api/my-decks/${encodeURIComponent(id)}?updatedAt=${Math.round(updatedAt)}`);
   }
 
   /** Partage un deck (ou met à jour un deck déjà partagé par ce joueur). */
