@@ -119,6 +119,8 @@ export interface MagicApi {
    * (`null` : introuvable). Sert aux commandants des préconstruits.
    */
   resolveCards(lines: string[]): Promise<(CardData | null)[]>;
+  /** Écrit `miroir-campagne.json` dans le dossier de données de l'appli (lu par la campagne de bugs en ligne de commande). */
+  writeCampaignMirror(contenu: string): Promise<void>;
   /** Ouvre le dossier des journaux de parties contre des bots (analyse des bugs). */
   openBotLogsFolder(): Promise<void>;
   central: CentralApi;

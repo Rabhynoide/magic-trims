@@ -7,6 +7,9 @@
 // Decks : seuls les decks à 100 % auto (deckSupport) sont joués. Par défaut tous les préconstruits (packages/app/src/renderer/src/data/precons.json) ; --decks a,b : seulement ceux dont le nom ou le
 //   commandant contient a ou b ; --exclure x,y : retire ceux qui contiennent x ou y ; --lister : affiche les decks retenus et s'arrête ;
 //   --listes DOSSIER : ajoute chaque fichier .txt (liste Moxfield / Archidekt) du dossier.
+// Sources : sans option, préconstruits + decks importés dans l'appli + decks partagés du groupe (tous à 100 % auto). --sources precons,importes,communaute en restreint la liste.
+//   Importés et connexion au groupe : lus dans miroir-campagne.json (écrit par l'appli dans son dossier de données ; --miroir CHEMIN pour un autre fichier) ; variables
+//   MAGIC_TRIMS_CENTRAL_URL / MAGIC_TRIMS_CENTRAL_TOKEN en remplacement. Aucun secret en argument. Source indisponible : signalée, la campagne continue.
 // Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel »)
 //   --max-tours N (60) · --max-actions N (20000) · --ia simple|evalue|recherche (simple) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
 // Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (campagne.jsonl) sont sautées.
@@ -19,6 +22,7 @@ import { deckSupport, foldName, playBotGame, REPLAY_FORMAT, type BotKind, type S
 import { allPreconSpecs, engineCommit, engineVersion, listSpec, loadDecks, newSlot, runGame, type Header } from "./commun.mts";
 import { construireRapport, type Enregistrement } from "./campagne-rapport.mts";
 import { readdirSync } from "node:fs";
+import { chargerSources, LIBELLE_SOURCE, lireSources, type Source } from "./sources.mts";
 
 const args = process.argv.slice(2);
 const opt = (name: string): string | undefined => {
@@ -58,19 +62,32 @@ if (args.includes("--rapport-seul")) {
 }
 
 // --- Decks -------------------------------------------------------------------------------------------
+// Sources : preconstruits (tous), importes (decks de l'appli, via miroir-campagne.json), communaute (decks partagés du groupe, serveur central).
+// Sans --sources : les trois. --listes DOSSIER ajoute des listes .txt (comptées dans « importes »).
+const sources = lireSources(opt("sources"));
 const filtres = (opt("decks") ?? "").split(",").map((s) => foldName(s.trim())).filter(Boolean);
-let specs = allPreconSpecs();
-if (filtres.length) specs = specs.filter((p) => filtres.some((q) => foldName(p.name).includes(q) || foldName(p.commanders.map((c) => c.name).join(" ")).includes(q)));
 const exclus = (opt("exclure") ?? "").split(",").map((s) => foldName(s.trim())).filter(Boolean);
-if (exclus.length) specs = specs.filter((p) => !exclus.some((q) => foldName(p.name).includes(q) || foldName(p.commanders.map((c) => c.name).join(" ")).includes(q)));
+const contient = (nom: string, commandants: string, qs: string[]) => qs.some((q) => foldName(nom).includes(q) || foldName(commandants).includes(q));
+const retenu = (nom: string, commandants: string) => (!filtres.length || contient(nom, commandants, filtres)) && !(exclus.length && contient(nom, commandants, exclus));
+let specs = sources.includes("precons") ? allPreconSpecs() : [];
 const dossierListes = opt("listes");
-if (dossierListes) for (const f of readdirSync(dossierListes).filter((f) => /\.txt$/i.test(f)).sort()) specs.push(listSpec(join(dossierListes, f)));
+const listes: string[] = dossierListes ? readdirSync(dossierListes).filter((f) => /\.txt$/i.test(f)).sort().map((f) => join(dossierListes, f)) : [];
+specs = specs.filter((p) => retenu(p.name, p.commanders.map((c) => c.name).join(" ")));
+const nomsPrecons = new Set(specs.map((p) => p.name));
+const specsListes = listes.map((f) => listSpec(f)).filter((p) => retenu(p.name, p.commanders.map((c) => c.name).join(" ")));
+specs.push(...specsListes);
 specs.sort((a, b) => a.name.localeCompare(b.name));
 const charges = await loadDecks(specs, true);
 const ignores = charges.ignores;
+const externes = await chargerSources(sources, { precons: new Set([...nomsPrecons, ...specsListes.map((p) => p.name)]), dejaRetenus: charges.decks.map((d) => d.deck), ...(opt("miroir") ? { miroir: opt("miroir")! } : {}) });
+for (const n of externes.notes) console.log(n);
+const sourceDe = new Map<string, Source>();
+for (const d of charges.decks) sourceDe.set(d.name, nomsPrecons.has(d.name) ? "precons" : "importes");
+const supplementaires = externes.decks.filter((d) => retenu(d.name, d.deck.commanders.map((c) => c.name).join(" ")));
+for (const d of supplementaires) sourceDe.set(d.name, d.source);
 // Règle du user : seuls les decks entièrement gérés par le moteur (100 % auto) sont testés.
-const ecartes: { name: string; raison: string }[] = [...ignores];
-const decks = charges.decks.filter((d) => {
+const ecartes: { name: string; raison: string }[] = [...ignores, ...externes.ecartes];
+const decks = [...charges.decks, ...supplementaires.map(({ name, deck }) => ({ name, deck }))].filter((d) => {
   const s = deckSupport(d.deck);
   if (s.full === s.total) return true;
   const noms = [...s.manualNames, ...s.partialNames];
@@ -79,7 +96,7 @@ const decks = charges.decks.filter((d) => {
 });
 decks.sort((a, b) => a.name.localeCompare(b.name));
 if (args.includes("--lister")) {
-  console.log(`${decks.length} decks retenus (100 % auto) :\n${decks.map((d) => `  ${d.name} (${d.deck.commanders.map((c) => c.name).join(" + ")})`).join("\n")}`);
+  console.log(`${decks.length} decks retenus (100 % auto ; ${sources.map((k) => `${decks.filter((d) => sourceDe.get(d.name) === k).length} ${LIBELLE_SOURCE[k]}`).join(", ")}) :\n${decks.map((d) => `  [${LIBELLE_SOURCE[sourceDe.get(d.name) ?? "precons"]}] ${d.name} (${d.deck.commanders.map((c) => c.name).join(" + ")})`).join("\n")}`);
   console.log(`\n${ecartes.length} deck(s) écarté(s) :\n${ecartes.map((e) => `  ${e.name} — ${e.raison}`).join("\n")}`);
   process.exit(0);
 }
