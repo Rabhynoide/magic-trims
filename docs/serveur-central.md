@@ -94,6 +94,17 @@ Dans le salon d'attente, l'hôte connecté au groupe peut cocher **« Ouvrir cet
 2. `cd packages/central` puis `npx wrangler@4 secret put DISCORD_WEBHOOK_URL` (colle l'URL ; elle est secrète : quiconque la connaît peut écrire dans le salon).
 3. `npm run central:deploy`. Sans ce secret, la liste des parties marche quand même et aucun message n'est envoyé (en essai local : variable d'environnement `DISCORD_WEBHOOK_URL`).
 
+**Autres annonces Discord (facultatives, un salon par type)** : chacune a son propre webhook ; sans lui, rien n'est envoyé et rien ne casse (un webhook refusé ou injoignable est seulement journalisé). Aucun message ne peut mentionner quelqu'un.
+
+| Salon conseillé | Contenu | Où mettre l'URL du webhook |
+|---|---|---|
+| `#parties-ouvertes` | « Rémi ouvre une partie… » | secret Cloudflare `DISCORD_WEBHOOK_URL` |
+| `#résultats` | vainqueur, joueurs et commandants, tours, durée, à chaque partie enregistrée dans l'historique (une seule fois par partie) | secret Cloudflare `DISCORD_RESULTS_WEBHOOK_URL` |
+| `#decks-partagés` | chaque nouveau deck partagé dans l'onglet Communauté (pas les mises à jour), avec l'image du commandant (Scryfall) | secret Cloudflare `DISCORD_DECKS_WEBHOOK_URL` |
+| `#annonces-mises-à-jour` | chaque nouvelle version (`0.1.<n>`) avec ses notes de release, envoyée par la CI | secret **GitHub** `DISCORD_RELEASES_WEBHOOK_URL` |
+
+Pas-à-pas pour chacun : (1) créer le webhook dans le salon (**Paramètres du salon → Intégrations → Webhooks → Nouveau webhook → Copier l'URL**) ; (2) pour les trois premiers : `cd packages/central`, `npx wrangler@4 secret put DISCORD_RESULTS_WEBHOOK_URL` (ou `DISCORD_DECKS_WEBHOOK_URL`), coller l'URL, puis `npm run central:deploy` ; pour les mises à jour : sur GitHub, **Settings → Secrets and variables → Actions → New repository secret**, nom `DISCORD_RELEASES_WEBHOOK_URL`, valeur = l'URL (pas de redéploiement : la prochaine fusion sur `main` annonce la version). En essai local, les mêmes noms en variables d'environnement.
+
 ## Essai local, sans Cloudflare
 
 L'essai local exige aussi une application Discord (variables d'environnement, avec `http://localhost:47475/api/auth/callback` déclaré dans ses **Redirects**) :

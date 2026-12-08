@@ -23,6 +23,9 @@ export interface CentralServerOptions {
   discord: HandlerOptions["discord"];
   /** Webhook Discord prévenu à l'ouverture d'une salle (facultatif). */
   webhookUrl?: string;
+  /** Webhooks facultatifs des salons « résultats » et « decks partagés ». */
+  resultsWebhookUrl?: string;
+  decksWebhookUrl?: string;
 }
 
 export interface CentralServer {
@@ -47,7 +50,7 @@ export function nodeSql(path: string): Sql & { close(): void } {
 export async function startCentralServer(options: CentralServerOptions): Promise<CentralServer> {
   const sql = nodeSql(options.dbPath);
   const store = new CentralStore(sql);
-  const handler = createHandler(store, { adminKey: options.adminKey, discord: options.discord, webhookUrl: options.webhookUrl });
+  const handler = createHandler(store, { adminKey: options.adminKey, discord: options.discord, webhookUrl: options.webhookUrl, resultsWebhookUrl: options.resultsWebhookUrl, decksWebhookUrl: options.decksWebhookUrl });
 
   const http: Server = createServer((req, res) => {
     void (async () => {

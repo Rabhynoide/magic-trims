@@ -17,6 +17,10 @@ export interface HandlerOptions {
    * l'ouverture d'une salle d'attente, un message part dans ce salon. Facultatif.
    */
   webhookUrl?: string | undefined;
+  /** Webhook du salon des résultats : un message à chaque partie enregistrée dans l'historique. Facultatif. */
+  resultsWebhookUrl?: string | undefined;
+  /** Webhook du salon des decks partagés : un message à chaque nouveau deck de l'onglet Communauté. Facultatif. */
+  decksWebhookUrl?: string | undefined;
 }
 
 /** Un deck de 100 cartes pèse environ 200 Ko en JSON. */
@@ -219,8 +223,10 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         const body = await readJson(request);
         const name = cleanName(stringField(body, "name", MAX_NAME));
         const text = stringField(body, "text", MAX_TEXT, true);
+        const isNew = !store.hasDeck(auth.group.id, id);
         const saved = store.saveDeck(auth.group.id, auth.member, { id, name, text, deck: deckField(body) });
         if (saved === "forbidden") throw new HttpError(403, "Ce deck a été partagé par un autre joueur.");
+        if (isNew) await announceDeck(options, auth.member.name, auth.group.name, saved.name, saved.deck);
         return json(200, saved);
       }
       if (method === "DELETE") {
@@ -269,7 +275,11 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         const body = await readJson(request, MAX_GAME_BODY);
         const log = stringField(body, "log", MAX_GAME_LOG, true);
         if (!/^[A-Za-z0-9+/]*={0,2}$/.test(log)) throw new HttpError(400, "Journal illisible.");
-        return json(200, store.saveGame(auth.group.id, auth.member, cleanSummary(body.summary, id), log));
+        const summary = cleanSummary(body.summary, id);
+        const isNew = store.gameLog(auth.group.id, id) === null;
+        const saved = store.saveGame(auth.group.id, auth.member, summary, log);
+        if (isNew) await announceGame(options, auth.group.name, summary);
+        return json(200, saved);
       }
     }
 
@@ -401,34 +411,77 @@ function intField(body: Record<string, unknown>, key: string, min: number, max: 
 }
 
 /**
- * Prévient le salon Discord de l'ouverture d'une salle (webhook facultatif).
- * Un échec est seulement journalisé : il ne doit jamais empêcher d'ouvrir la salle.
- * Aucune mention (`allowed_mentions` vide) : le nom du joueur ne peut pas pinger quelqu'un.
+ * Envoie un message à un webhook Discord (facultatif). Un échec est seulement
+ * journalisé : il ne doit jamais empêcher l'action du joueur. Aucune mention
+ * (`allowed_mentions` vide) : un nom de joueur ou de deck ne peut pinger personne.
  */
-async function announceRoom(
+async function postWebhook(
   options: HandlerOptions,
-  hostName: string,
-  groupName: string,
-  room: { mode: string; players: number; maxPlayers: number },
+  url: string | undefined,
+  payload: { content: string; embeds?: unknown[] },
 ): Promise<void> {
-  if (!options.webhookUrl) return;
+  if (!url) return;
   const call = options.discord.fetch ?? fetch;
-  const label = GAME_MODES[room.mode as keyof typeof GAME_MODES].label;
   try {
-    const res = await call(options.webhookUrl, {
+    const res = await call(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        username: "Magic Trims",
-        content: `🎴 **${hostName}** ouvre une partie (${label}, ${room.players}/${room.maxPlayers} joueurs). Ouvre Magic Trims, onglet Jouer → « Parties ouvertes » (groupe ${groupName}).`,
-        allowed_mentions: { parse: [] },
-      }),
+      body: JSON.stringify({ username: "Magic Trims", ...payload, allowed_mentions: { parse: [] } }),
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) console.error(`Webhook Discord refusé (${res.status}).`);
   } catch (err) {
     console.error("Webhook Discord injoignable :", err);
   }
+}
+
+/** Prévient le salon Discord de l'ouverture d'une salle. */
+async function announceRoom(
+  options: HandlerOptions,
+  hostName: string,
+  groupName: string,
+  room: { mode: string; players: number; maxPlayers: number },
+): Promise<void> {
+  const label = GAME_MODES[room.mode as keyof typeof GAME_MODES].label;
+  await postWebhook(options, options.webhookUrl, {
+    content: `🎴 **${hostName}** ouvre une partie (${label}, ${room.players}/${room.maxPlayers} joueurs). Ouvre Magic Trims, onglet Jouer → « Parties ouvertes » (groupe ${groupName}).`,
+  });
+}
+
+/** Durée lisible : « 1 h 05 » ou « 42 min ». */
+export function formatDuration(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}` : `${minutes} min`;
+}
+
+/** Annonce le résultat d'une partie enregistrée dans l'historique. */
+async function announceGame(options: HandlerOptions, groupName: string, game: GameSummary): Promise<void> {
+  const label = GAME_MODES[game.mode].label;
+  const winner = game.winners.length ? `🏆 **${game.winners.join(" et ")}** gagne` : "🤝 Égalité, personne ne gagne";
+  const lines = game.players.map(
+    (p) => `${p.winner ? "🏆" : "▫️"} ${p.name}${p.commanders.length ? ` (${p.commanders.join(" / ")})` : ""}${p.eliminated ? ` : ${p.eliminated}` : ""}`,
+  );
+  await postWebhook(options, options.resultsWebhookUrl, {
+    content: `${winner} la partie (${label}, ${game.turns} tours, ${formatDuration(game.durationMs)}, groupe ${groupName}).\n${lines.join("\n")}`.slice(0, 1900),
+  });
+}
+
+/** Annonce un deck nouvellement partagé, avec l'image de son commandant (Scryfall seulement). */
+async function announceDeck(
+  options: HandlerOptions,
+  ownerName: string,
+  groupName: string,
+  deckName: string,
+  deck: ResolvedDeck,
+): Promise<void> {
+  const commander = deck.commanders[0];
+  const names = deck.commanders.map((c) => c.name).join(" / ");
+  const image = commander?.image?.normal ?? commander?.faces?.[0]?.image?.normal;
+  const safeImage = typeof image === "string" && image.startsWith("https://cards.scryfall.io/") ? image : undefined;
+  await postWebhook(options, options.decksWebhookUrl, {
+    content: `📚 **${ownerName}** partage un deck : **${deckName}**${names ? ` (commandant : ${names})` : ""}. À retrouver dans Magic Trims, onglet Decks → Communauté (groupe ${groupName}).`.slice(0, 1900),
+    ...(safeImage ? { embeds: [{ title: names || deckName, image: { url: safeImage } }] } : {}),
+  });
 }
 
 function timeField(body: Record<string, unknown>, key: string): number {
