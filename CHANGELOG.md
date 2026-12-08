@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Compétence `prompt-moteur` complétée (aucun changement en jeu)** : méthode complète en 11 étapes (cadrer, coder par motifs, tester, mesurer, campagne bots, version du moteur, PR, fusion, clôture), lue par les deux comptes Claude.
+
 - **Prompt moteur plus utile (aucun changement en jeu)** : le texte généré conseille le modèle (cartes simples → Sonnet, cartes délicates côté règles → Opus, avec proposition de deux fils séparés), rappelle de s'assigner l'issue, de chercher les issues de campagne du deck, de respecter les règles officielles, de lancer la campagne de bugs sur le deck avant de le déclarer à 100 %, d'augmenter `ENGINE_VERSION` et de fusionner quand la CI est verte.
 
 - **Campagne de bugs : faux positif corrigé** : une copie (Clone, Spark Double, Aurora Shifter) n'est plus comptée comme une carte perdue par la vérification de cohérence de l'état (61 fausses alertes sur la première campagne). Outil de développement uniquement. (PR 444)

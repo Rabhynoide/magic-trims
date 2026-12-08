@@ -9,14 +9,19 @@ Entrée d'un nouveau deck et génération du fichier Oracle de test : compétenc
 
 Un prompt moteur collé par le user = **feu vert pour travailler ce deck**. Préférence du user : **traiter toutes les cartes du deck en une seule PR**, pas en lots successifs, et **jusqu'à 100 %**, cartes « à laisser de côté » comprises (2026-12-04).
 
-## Déroulé
+## Déroulé (11 étapes)
 
-1. **File commune** : chercher l'issue `effet` de chaque famille (`gh api -X GET search/issues -f q='repo:Rabhynoide/magic-trims is:issue is:open label:effet <mot>'`). Ne jamais prendre une issue déjà prise ; sinon commenter « je prends » (footer Claude Code obligatoire). Une issue `proposal` ne s'implémente pas sans accord du user.
-2. **État** : lire `docs/connaissances/etat-chantiers.md` (familles déjà traitées, restes) et la ligne utile de `docs/regles.md`.
-3. **Chaque phrase non lue** : compétence **moteur-motif**. Grouper par famille ; viser une brique réutilisable par plusieurs cartes plutôt qu'un motif par carte.
-4. **Test du deck** : si le deck a un fichier Oracle (`packages/core/test/*-oracle.json`, copies dans `/mnt/project-files/decks/` si le dossier est monté ; sinon le prompt collé contient l'Oracle des cartes non gérées), ajouter ou compléter son test de support (`cardSupport(...).level`), sur le modèle de `deck-lathril.test.ts` / `zedruu.test.ts`. Préconstruits : `packages/app/src/renderer/src/data/precon-oracle.json` (régénéré par `npm run precons:oracle`, jamais à la main ; l'interroger avec `jq`).
-5. **Mesure** : compétence **moteur-mesure** (0 baisse).
-6. **PR** : compétence **preparer-pr**. « Refs #N » pour une issue partiellement traitée ; « Closes #N » seulement si plus aucune carte des préconstruits n'est concernée.
+1. **Cadrer** : lire le prompt seul (pas besoin d'ouvrir le deck). Si les cartes mélangent simples (Sonnet) et délicates (Opus : remplacements, copies, déclenchements multiples, changement de cibles, couches), proposer au user **deux fils** (un par modèle, une PR par famille). S'assigner l'issue `effet` ou commenter « je prends » (footer Claude Code obligatoire), sans prendre une issue déjà prise ; une issue `proposal` ne s'implémente pas sans accord. Chercher les issues ouvertes qui citent le deck ou ses cartes : `gh api -X GET search/issues -f q='repo:Rabhynoide/magic-trims is:issue is:open label:effet <mot>'`.
+2. **Se repérer** : `CLAUDE.md`, `docs/connaissances/README.md` (+ `etat-chantiers.md`), la ligne utile de `docs/regles.md`, la section `docs/cr/<n°>.md`, `.claude/skills/moteur-motif/reference.md`.
+3. **Vérifier que `main` n'a pas déjà réglé le manque** : `git log --oneline -20 -- packages/core/src`, puis `cardSupport(carte)` / `abilityReport` sur l'Oracle exact.
+4. **Coder par motifs, jamais par nom de carte** : étendre d'abord la normalisation (`effects-subject.ts`, `effects-clauses.ts`, `effects-synonyms.ts`) avant d'ajouter une regex ; réutiliser `parsePermanentFilter`, `quantityOf` / `countOf`, les conditions de `triggers.ts` ; motif spécifique avant général. Ordre : briques transverses, puis familles, puis cartes isolées. Chaque phrase : type + lecture + exécution (`spell-exec/`) + support, voir **moteur-motif** (aussi **choix-resolution**, **copie-capacite-retardee**). Un effet qui remplace un choix du joueur doit le lui poser.
+5. **Tester** : vitest sur l'Oracle exact (`packages/core/test/`), le deck en `cardSupport(...).level === "full"` (modèle `deck-lathril.test.ts`). Fichier ciblé, puis `npm run typecheck`, puis `npm test` une seule fois avant de pousser. Scryfall inaccessible : **oracle-reconstitue**. Fichier Oracle d'un nouveau deck : **ajout-deck**. Préconstruits : `precon-oracle.json` via `npm run precons:oracle`, interrogé avec `jq`.
+6. **Mesurer** : `node scripts/photo-moteur/mesure.mjs` (**moteur-mesure**), 0 baisse, gain « Commander full » avant → après dans la PR.
+7. **Campagne bots** : `npx tsx scripts/bots/campagne.mts --lister --decks "<deck>"` pour vérifier le deck retenu (seuls les decks 100 % auto jouent), puis `npx tsx scripts/bots/campagne.mts --sortie <dossier hors dépôt> --parties 40 --decks "<deck>"` (détails : `docs/campagne-bugs.md`). Attendu : aucun plantage, gel ni état impossible attribuable au deck ; sinon corriger ou ouvrir une issue.
+8. **Version et docs** : `ENGINE_VERSION` +1 (`packages/core/src/engine-version.ts`) si le comportement des règles change (en cas de doute, oui ; deux PR concurrentes : garder la plus haute) ; `CHANGELOG.md` sous « Non publié » ; `docs/connaissances/`, `docs/regles.md`, écarts (`ecarts.md` + case de #231) ; voir **preparer-pr**.
+9. **PR en français** : « Refs #N », « Closes #N » seulement si plus aucun préconstruit n'est concerné. Vérifier d'abord que la branche n'est pas déjà fusionnée.
+10. **Fusion** : le Claude principal fusionne sa propre PR dès que la CI est verte et résout les conflits (**steward**). Le second compte ne fusionne jamais : la PR passe par le Claude principal (**relire-pr**).
+11. **Clore** : état chiffré et restes à jour dans `docs/connaissances/`, prochaine étape proposée ; dire en une ligne toute compétence manquante ou à corriger.
 
 ## Nouvelle famille d'effet manquant
 
