@@ -410,12 +410,14 @@ export interface CardInstance {
   extraLoyalty?: { turn: number; count: number };
   /** Jace, Architect of Thought : objet de la zone de commandement qui porte une capacité « until your next turn » : retiré au début du tour de ce joueur. */
   expiresTurnOf?: PlayerId;
+  /** Arena of Glory : le mana dépensé pour ce sort de créature donne la célérité jusqu'à la fin du tour à son arrivée. */
+  enterHaste?: boolean;
   enterExtraCounters?: { kind: string; n: number; ifType?: string }[];
   /** Jace, Mirror Mage : « its starting loyalty is 1 » (copie à l'arrivée, 707.9b) : loyauté de départ remplacée. */
   startingLoyalty?: number;
   /** Renommée (702.112b) : la créature est renommée (jusqu'à ce qu'elle quitte le champ de bataille). */
   renowned?: boolean;
-  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow";
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp";
   /**
    * Mutation (702.140) : les cartes d'un permanent fusionné, de celle du dessus à celle du dessous. `self` : la carte (ou le jeton)
    * qui était déjà ce permanent ; les autres n'ont plus d'objet à elles tant qu'elles sont fusionnées.
@@ -427,6 +429,8 @@ export interface CardInstance {
    * Peut être lancée depuis l'exil (rebond, cascade) : sans payer son coût si `free`,
    * pendant ce tour (et cette étape si `step`).
    */
+  /** Distorsion (702.185) : le tour où ce permanent est arrivé pour son coût de warp (il sera exilé à la prochaine étape de fin). */
+  warped?: number;
   castPermission?: {
     free: boolean;
     turn: number;
@@ -447,6 +451,8 @@ export interface CardInstance {
     altCost?: string;
     /** Présage : à lancer pour ce coût à un tour ultérieur à `turn` (sans limite de durée). */
     foretell?: string;
+    /** Distorsion (702.185a) : carte exilée par sa capacité retardée, à lancer pour son coût de mana après la fin de ce tour, tant qu'elle reste exilée. */
+    warped?: boolean;
     /** Complot (702.170d) : gratuit, à un tour ultérieur à `turn`, en rythme de rituel pendant son propre tour. */
     plotted?: boolean;
     /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */
@@ -506,6 +512,8 @@ export interface CardInstance {
   untapHold?: { source: CardInstanceId; controllerId: PlayerId; mode: "control" | "tapped" }[];
   /** Kimoyo Beads : les modes déjà choisis par cette capacité (« choose one that hasn't been chosen »). */
   modesChosen?: number[];
+  /** Tour (numéro) des `modesChosen` pour « that hasn't been chosen this turn ». */
+  modesChosenTurn?: number;
   /** Fight for the Throne : si cette créature meurt ce tour (numéro `turn`), ce joueur devient le monarque. */
   monarchOnDeath?: { playerId: PlayerId; turn: number; ifCommander: boolean };
   /** Suspecté (701.60) : a la menace et ne peut pas bloquer, jusqu'à ce qu'il quitte le champ de bataille ou cesse d'être suspecté. */
@@ -578,6 +586,8 @@ export interface CardInstance {
   xValue?: number;
   /** Berserk : numéro du tour où ce permanent a été déclaré attaquant (« if it attacked this turn », 508.1). */
   attackedTurn?: number;
+  /** Port Razer : les joueurs que cette créature a attaqués ce tour (508.1b). */
+  attackedPlayers?: { turn: number; ids: PlayerId[] };
   /** Dernier tour où des marqueurs ont été mis sur ce permanent (Danny Pink : « for the first time each turn »). */
   countersPutTurn?: number;
   /** Sort lancé en sacrifiant une créature pour son coût supplémentaire : ses caractéristiques juste avant (Eldritch Evolution). */
@@ -741,10 +751,14 @@ export interface PlayerState {
   miracleOffer?: { cardId: CardInstanceId; turn: number };
   /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
   damagedTurn?: number;
+  /** Total des blessures reçues pendant ce tour (Spinerock Knoll : « an opponent was dealt 7 or more damage this turn »). */
+  damageTakenThisTurn?: { turn: number; total: number };
   /** Cartes piochées ce tour (Gixian Puppeteer). */
   drawsThisTurn?: { turn: number; count: number };
   /** Terrains arrivés sous son contrôle ce tour (Smuggler's Share). */
   landsEnteredThisTurn?: { turn: number; count: number };
+  /** Créatures arrivées sous son contrôle ce tour (Diamond City). */
+  creaturesEnteredThisTurn?: { turn: number; count: number };
   /** Cartes piochées pendant l'étape de pioche de ce tour (Orcish Bowmasters). */
   drawStepDraws?: { turn: number; count: number };
   /** Reed Richards : remplacements « the first time you would draw a card each turn » déjà appliqués ce tour (identifiants). */
@@ -809,7 +823,7 @@ export interface PlayerState {
   /** Opal Palace, Study Hall : mana de la réserve qui porte un effet s'il sert à lancer le commandant (une entrée par mana). */
   /** Channel : jusqu'à la fin de ce tour, le joueur peut payer 1 PV pour ajouter {C} (le numéro du tour). */
   lifeForMana?: number;
-  manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry"; sourceId: CardInstanceId; sourceName: string }[];
+  manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry" | "creatureHaste"; sourceId: CardInstanceId; sourceName: string }[];
   /** Arrêts pour répondre pendant le tour des autres (toutes les étapes clés par défaut). */
   priorityStops?: PriorityStops;
   hasConceded: boolean;
@@ -1021,7 +1035,7 @@ export interface GameState {
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
    */
-  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "event"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId; /** « the next turn's upkeep » : l'entretien du premier tour après ce numéro, quel qu'en soit le joueur actif (tour supplémentaire compris). */ afterTurn?: number }[];
+  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "event"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId; /** « the next turn's upkeep » : l'entretien du premier tour après ce numéro, quel qu'en soit le joueur actif (tour supplémentaire compris). */ afterTurn?: number; /** Great Train Heist : seuls les événements concernant ce joueur comptent. */ onlyPlayer?: PlayerId }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
   /** L'Anneau (niveau 3) : les créatures sacrifiées par leur contrôleur à la fin du combat. */

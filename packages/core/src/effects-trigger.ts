@@ -356,7 +356,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^if that card is an? ([a-z]+) card, ~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [], ifExiledSubtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() }];
   }
-  if (/^you may play (?:them|the exiled cards?|that card|those cards) (?:this turn|until end of turn)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
+  if (/^you may (?:look at and )?play (?:them|the exiled cards?|that card|those cards) (?:this turn|until end of turn)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   // Ragavan, Nimble Pilferer : « Until end of turn, you may cast that card » (sorts seulement : pas de terrain).
   // Grenzo, Havoc Raiser : « … and you may spend mana as though it were mana of any color to cast that spell ».
   if ((m = /^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card)(?: this turn)?( and you may spend mana as though it were mana of any color to cast (?:that spell|it|them|those spells))?$/i.exec(s))) return [{ type: "playExiledThisTurn", castOnly: true, ...(m[1] ? { anyColor: true } : {}) }];
@@ -738,6 +738,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const during = m[1]!.startsWith("main") ? "main" : m[1]!.startsWith("combat") ? "combat" : "any";
     return [{ type: "extraPhases", phases: [m[2]!.toLowerCase() as "combat" | "main", ...(m[3] ? [m[3].toLowerCase() as "combat" | "main"] : [])], during }];
   }
+  // Great Train Heist : « If it's your combat phase, there is an additional combat phase after this phase. » (seulement pendant sa propre phase de combat).
+  if (/^if it's your combat phase, there is an additional combat phase after this phase$/i.test(s)) return [{ type: "extraPhases", phases: ["combat"], during: "combat", yourTurn: true }];
   // Sphinx of the Second Sun : « there is an additional beginning phase after this phase » (500.8 ; dégagement, entretien, pioche).
   if (/^there is an additional beginning phase after this phase$/i.test(s)) return [{ type: "extraPhases", phases: ["beginning"], during: "main" }];
   // Bronze Bombshell : « that player sacrifices it. »

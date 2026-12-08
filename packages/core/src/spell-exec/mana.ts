@@ -6,7 +6,7 @@ import type { EffectContext } from "./context.js";
 
 /** Production de mana. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, caster, ability, sourceName, amountOf } = c;
+  const { g, caster, ability, sourceName, amountOf, effects } = c;
   switch (effect.type) {
     case "manaBonus":
       (g.manaBonuses ??= []).push({ turn: g.turn.number, subtype: effect.subtype, mana: effect.mana as ManaType });
@@ -67,6 +67,12 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       break;
     case "manaRider": {
       // Le mana que vient d'ajouter l'effet précédent (une couleur choisie à l'activation) porte l'effet s'il sert à lancer le commandant.
+      if (effect.rider === "creatureHaste") {
+        // Le mana ajouté par l'effet précédent (couleurs fixes) porte l'effet s'il sert à lancer un sort de créature.
+        const prev = effects[effects.indexOf(effect) - 1];
+        if (prev?.type === "mana") for (const m of prev.mana) (caster.manaRiders ??= []).push({ mana: m as ManaType, rider: "creatureHaste", sourceId: ability?.sourceId ?? "", sourceName });
+        break;
+      }
       const color = ability?.color;
       if (!color) break;
       (caster.manaRiders ??= []).push({ mana: color, rider: effect.rider, sourceId: ability?.sourceId ?? "", sourceName });

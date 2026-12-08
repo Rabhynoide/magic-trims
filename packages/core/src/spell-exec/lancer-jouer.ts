@@ -1,7 +1,7 @@
 import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
 import { addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
-import { isSuspended, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
+import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -39,9 +39,33 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} peut lancer un sort exilé avec ${sourceName} sans payer son coût de mana.`);
       break;
     }
+    case "playHideaway": {
+      // 702.75b : on joue la carte cachée pendant la résolution, sans payer son coût (un terrain compte comme jeu de terrain).
+      const holder = ability?.sourceId ?? source.instanceId;
+      const c = Object.values(g.cards).find((x) => x.zone === "exile" && x.exiledWith === holder && x.revealedTo?.includes(caster.id));
+      if (!c) {
+        log(g, null, `${caster.name} n'a aucune carte cachée par ${sourceName}.`);
+        break;
+      }
+      if (/\bLand\b/.test(faceTypeLine(g, c, 0))) {
+        if (g.turn.activePlayerId !== caster.id || caster.landsPlayed >= landPlaysAllowed(g, caster.id)) {
+          log(g, null, `${caster.name} ne peut pas jouer ${cardName(g, c)} maintenant : la carte reste exilée.`);
+          break;
+        }
+        const played = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
+        caster.landsPlayed += 1;
+        log(g, caster.id, `${caster.name} joue ${cardName(g, played)} sans payer son coût (${sourceName}).`);
+        emit(g, { type: "landPlayed", playerId: caster.id, cardId: played.instanceId });
+        break;
+      }
+      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
     case "castFromHandFree": {
       const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
-      if (!c || c.zone !== "hand" || c.ownerId !== caster.id) {
+      if (!c || c.zone !== "hand" || (c.ownerId !== caster.id && !effect.revealedOf)) {
         log(g, null, `${caster.name} ne lance aucun sort de sa main (${sourceName}).`);
         break;
       }
@@ -258,7 +282,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       // 603.7c : la capacité retardée ne vaut que ce tour ; « that creature » : la créature ciblée (si elle est encore une cible légale).
       const t = effect.target !== undefined ? targets[effect.target] : undefined;
       if (effect.target !== undefined && (t?.kind !== "card" || !legal[effect.target])) break;
+      const tp = effect.targetPlayer !== undefined ? targets[effect.targetPlayer] : undefined;
+      if (effect.targetPlayer !== undefined && (tp?.kind !== "player" || !legal[effect.targetPlayer])) break;
       (g.delayedTriggers ??= []).push({
+        ...(tp ? { onlyPlayer: tp.id } : {}),
         text: effect.text,
         sourceId: ability?.sourceId ?? source.instanceId,
         controllerId: caster.id,
