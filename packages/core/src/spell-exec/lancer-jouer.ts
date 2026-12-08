@@ -1,5 +1,6 @@
-import { type Effect, graveyardLabel, isLegalTarget, typeLineMatches } from "../effects.js";
-import { addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
+import { type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
+import { askReplacementChoice } from "../replacement.js";
+import { attackDefender, addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
@@ -351,6 +352,39 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis le cimetière sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
+    case "guessHandCard": {
+      // The Seventh Doctor : la carte est mise à part face cachée ; le joueur défenseur parie ; elle n'est révélée que si elle est lancée.
+      const hand = caster.zones.hand.filter((id) => g.cards[id]);
+      const fallback = () => applySpellEffects(g, source, effect.ifNotCast, targets, legal);
+      if (hand.length === 0) {
+        log(g, null, `${caster.name} n'a aucune carte en main (${sourceName}).`);
+        fallback();
+        break;
+      }
+      const chosenId = askReplacementChoice(caster.id, `${sourceName} : choisis une carte de ta main (mise à part face cachée)`, hand.map((id) => ({ id, label: cardName(g, g.cards[id]!) })), hand[0]!, true);
+      const n = Object.values(g.cards).filter((x) => x.zone === "battlefield" && matchesPermanent(g, x, effect.count, caster.id)).length;
+      const defender = g.players[attackDefender(g, ability?.sourceId ?? source.instanceId, caster.id, sourceName) ?? ""] ?? opponentsOf(g, caster.id)[0];
+      if (!defender) {
+        fallback();
+        break;
+      }
+      const bet = askReplacementChoice(defender.id, `${sourceName} : la valeur de mana de la carte choisie par ${caster.name} est-elle supérieure à ${n} (ses artefacts) ?`, [{ id: "plus", label: `Supérieure à ${n}` }, { id: "moins", label: `Pas supérieure à ${n}` }], "plus");
+      const c = g.cards[chosenId]!;
+      const data = g.cardData[c.cardId];
+      // X vaut 0 dans la valeur de mana d'une carte hors de la pile (202.3e).
+      const greater = (data?.manaValue ?? 0) > n;
+      log(g, null, `${defender.name} parie que la valeur de mana de la carte choisie ${bet === "plus" ? "est" : "n'est pas"} supérieure à ${n}.`);
+      const wrong = (bet === "plus") !== greater;
+      const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+      if (!wrong || /\bLand\b/.test(typeLine)) {
+        fallback();
+        break;
+      }
+      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay", onDecline: { sourceId: ability?.sourceId ?? source.instanceId, effects: effect.ifNotCast } };
+      log(g, null, `${caster.name} peut lancer la carte choisie sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "castEventCardFree": {

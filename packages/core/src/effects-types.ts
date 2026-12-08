@@ -1173,6 +1173,10 @@ type EffectBase =
   | {
       type: "revealUntil";
       types: string[];
+      /** Time Lord Regeneration : « a Time Lord creature card » : ce type de créature en plus de `types`. */
+      subtype?: string;
+      /** An Unearthly Child : « a Doctor card, a card with doctor's companion, or a Vehicle card » : l'un de ces sous-types, ou un texte qui a ce mot-clé (`types` ignoré). */
+      anyOf?: { subtypes: string[]; keyword?: string };
       not?: boolean;
       /** `cast` : Plargg, Dean of Chaos, « You may cast that card without paying its mana cost » (depuis la bibliothèque, 608.2g ; sinon dessous avec le reste). */
       to: "hand" | "battlefield" | "exile" | "cast";
@@ -1381,6 +1385,15 @@ type EffectBase =
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */
   | {
+      /**
+       * The Seventh Doctor : « choose a card in your hand. Defending player guesses whether that card's mana value is greater than the number
+       * of artifacts you control. If they guessed wrong, you may cast it without paying its mana cost. If you don't cast a spell this way, … »
+       */
+      type: "guessHandCard";
+      count: PermanentFilter;
+      ifNotCast: Effect[];
+    }
+  | {
       type: "castThatExiledFree";
       /** Amped Raptor : « by paying an amount of {E} equal to its mana value rather than paying its mana cost ». */ energyForMv?: boolean;
       /** Chandra, Torch of Defiance : « You may cast that card » (pendant la résolution, 608.2g, en payant ses coûts). */
@@ -1411,7 +1424,7 @@ type EffectBase =
    * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
    * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
    */
-  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean; /** Archdruid's Charm : « Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. » (un terrain trouvé arrive engagé). */ landToBattlefieldTapped?: boolean }
+  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean; /** Archdruid's Charm : « Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. » (un terrain trouvé arrive engagé). */ landToBattlefieldTapped?: boolean; /** The Five Doctors : « If ~ was kicked, put those cards onto the battlefield instead of putting them into your hand. » */ kickedTo?: "battlefield" }
   /**
    * Jace, Architect of Thought : « For each player, search that player's library for a nonland card and exile it, then that player shuffles. »
    * Le contrôleur cherche dans chaque bibliothèque (une carte au plus, 701.19b), dans l'ordre du tour. `castFree` : « You may cast those cards

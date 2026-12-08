@@ -1614,6 +1614,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     .replace(/\byou may transform (?:~|it)\.?$/i, "")
     // Delina : « … You may roll again » (706.3c) : choix fait à la résolution par l'effet `rollAgain`.
     .replace(/\byou may roll again\.?$/i, "")
+    // The Seventh Doctor : « If they guessed wrong, you may cast it without paying its mana cost » (choix à la résolution, `guessHandCard`).
+    .replace(/\. If they guessed wrong, you may cast it without paying its mana cost\./i, ".")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
     .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };

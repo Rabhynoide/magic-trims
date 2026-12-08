@@ -1909,6 +1909,19 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "search", types: [], names, to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: true, ...(m[1] ? { alsoGraveyard: true } : {}) });
       continue;
     }
+    // The Five Doctors : « Search your library and/or graveyard for up to five Doctor cards, reveal them, and put them into your hand. »
+    if ((m = new RegExp(`^search your library( and\\/or graveyard)? for up to ${NUM} ((?:creature|artifact|enchantment|land|[A-Z][a-z]+(?: [A-Z][a-z]+)?)) cards, reveal them, (?:and )?put them (into your hand|onto the battlefield)$`).exec(s.charAt(0).toLowerCase() + s.slice(1))) && typeof amount(m[2]!) === "number" && !/^(Artifact|Creature|Land|Enchantment|Legendary|Basic)$/.test(m[3]!)) {
+      result.effects.push({ type: "search", types: [m[3]!.toLowerCase()], to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: true, count: amount(m[2]!) as number, ...(m[1] ? { alsoGraveyard: true } : {}) });
+      continue;
+    }
+    // The Five Doctors : « If ~ was kicked, put those cards onto the battlefield instead of putting them into your hand. » (après le préfixe kicker).
+    if (pendingKicked !== null && /^put (?:those cards|them|that card|it) onto the battlefield instead of putting (?:them|it) into your hand$/i.test(s)) {
+      const search = [...result.effects].reverse().find((e) => e.type === "search");
+      if (search?.type === "search" && search.to === "hand") {
+        search.kickedTo = "battlefield";
+        continue;
+      }
+    }
     if (/^if you search your library this way, shuffle$/i.test(s) && result.effects.at(-1)?.type === "search") {
       result.effects.push({ type: "shuffle", ifLibrarySearched: true });
       continue;
@@ -2675,10 +2688,28 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
-    if ((m = /^until end of turn, (that creature|target creature) gains "(When(?:ever)? .+?)\.?"\.?$/i.exec(sentence.trim()))) {
-      const t = /^target/i.test(m[1]!) ? target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }) : result.targets.length - 1;
+    // Time Lord Regeneration : « Until end of turn, target Time Lord you control gains "When ~ dies, …" » (filtre quelconque, durée avant ou après).
+    if ((m = /^until end of turn, (that creature|target [^"]+?) gains "(When(?:ever)? .+?)\.?"\.?$/i.exec(sentence.trim()) ?? /^(target [^"]+?) gains "(When(?:ever)? .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
+      const tf = /^target (.+)$/i.exec(m[1]!);
+      const filter = tf ? (/^creature$/i.test(tf[1]!) ? { types: ["creature"], notTypes: [] } : parsePermanentFilter(tf[1]!)) : undefined;
+      const t = tf ? (filter ? target({ label: permanentLabel(filter), permanent: filter }) : -1) : result.targets.length - 1;
       if (t >= 0) {
         result.effects.push({ type: "grantTrigger", target: t, text: `${m[2]!}.` });
+        continue;
+      }
+    }
+    // The Seventh Doctor : « choose a card in your hand. Defending player guesses whether that card's mana value is greater than the number of
+    // artifacts you control. If they guessed wrong, you may cast it without paying its mana cost. If you don't cast a spell this way, investigate. »
+    if (/^choose a card in your hand$/i.test(s)) {
+      const i = sentences.indexOf(sentence);
+      const guess = /^defending player guesses whether that card's mana value is greater than the number of (.+?)\.?$/i.exec(sentences[i + 1]?.trim() ?? "");
+      const wrong = /^if they guessed wrong, you may cast it without paying its mana cost\.?$/i.test(sentences[i + 2]?.trim() ?? "");
+      const els = /^if you don't cast a spell this way, (.+?)\.?$/i.exec(sentences[i + 3]?.trim() ?? "");
+      const filter = guess ? parsePermanentFilter(guess[1]!) : null;
+      const rest = els ? parseSpellEffects(`${els[1]!.charAt(0).toUpperCase()}${els[1]!.slice(1)}.`, cardName) : null;
+      if (filter && wrong && rest && rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+        result.effects.push({ type: "guessHandCard", count: filter, ifNotCast: rest.effects });
+        followUps.push(/^defending player guesses whether that card's mana value is greater than the number of .+$/i, /^if they guessed wrong, you may cast it without paying its mana cost$/i, /^if you don't cast a spell this way, .+$/i);
         continue;
       }
     }
@@ -2954,6 +2985,28 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Esika, God of the Tree : « until you reveal a creature or planeswalker card » (l'un ou l'autre type).
       result.effects.push({ type: "revealUntil", types: m[5]!.toLowerCase().split(" or "), ...(m[4] ? { not: true } : {}), to: exile ? "exile" : "hand", ...(exile ? { restExile: true } : {}), ...(m[6] ? { minMv: parseInt(m[6], 10) } : {}), ...(m[1] ? { libraryOf: "event" as const } : {}) });
       continue;
+    }
+    // Time Lord Regeneration : « … until you reveal a Time Lord creature card » ; Gallifrey Council… : « a Doctor card » ;
+    // An Unearthly Child : « … until you reveal a Doctor card, a card with doctor's companion, or a Vehicle card ».
+    if ((m = /^reveal cards from the top of your library until you reveal (an? (?:Time Lord|[A-Z][a-z]+)(?: (?:creature|artifact|enchantment))? card(?:(?:,| or|, or) an? (?:card with [a-z' ]+?|(?:Time Lord|[A-Z][a-z]+) card))*)$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+      const parts = m[1]!.split(/, or |, | or /).map((p) => p.replace(/^an? /, "").trim());
+      const subtypes: string[] = [];
+      let keyword: string | undefined;
+      let types: string[] = [];
+      let ok = true;
+      for (const p of parts) {
+        let pm: RegExpExecArray | null;
+        if ((pm = /^card with ([a-z' ]+)$/.exec(p))) keyword = pm[1]!;
+        else if ((pm = /^(Time Lord|[A-Z][a-z]+)(?: (creature|artifact|enchantment))? card$/.exec(p)) && !/^(Artifact|Creature|Land|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Battle)$/.test(pm[1]!)) {
+          subtypes.push(pm[1]!);
+          if (pm[2]) types = [pm[2]];
+        } else ok = false;
+      }
+      if (ok && subtypes.length > 0) {
+        const union = parts.length > 1;
+        result.effects.push(union ? { type: "revealUntil", types: [], anyOf: { subtypes, ...(keyword ? { keyword } : {}) }, to: "hand" } : { type: "revealUntil", types, subtype: subtypes[0]!, to: "hand" });
+        continue;
+      }
     }
     // Plargg, Dean of Chaos : « Reveal cards from the top of your library until you reveal a nonlegendary, nonland card with mana value 3 or less.
     // You may cast that card without paying its mana cost. Put all revealed cards not cast this way on the bottom of your library in a random order. »

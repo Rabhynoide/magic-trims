@@ -533,7 +533,7 @@ export function resolveAmount(
   return a;
 }
 
-installFilterHooks({ parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept });
+installFilterHooks({ parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept });
 
 /** 107.1a : la moitié d'un nombre, arrondie comme le texte le dit (sans arrondi demandé : le nombre lui-même). */
 function halve(n: number, half: "down" | "up" | undefined): number {

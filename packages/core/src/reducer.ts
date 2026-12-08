@@ -7,10 +7,10 @@ import { nextRandom, shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { eliminationReason, isActivePlayer, lifeSharers, areTeammates, teamOf, playersChoosingOpeningHand, turnDriverId } from "./modes.js";
 import { type CostSymbol, type ManaPool, MANA_LABELS, emptyPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, parseManaCost, payFromPool, type ManaNeed, type ManaType } from "./mana.js";
-import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
+import { parseSpellEffects, cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, hasReadAhead, playsTopRevealed, impendingInfo, graveyardCounterCost, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown , rawStaticsOf } from "./statics.js";
+import { type GraveyardReplace, hasReadAhead, playsTopRevealed, impendingInfo, graveyardCounterCost, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown , rawStaticsOf } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, withLayerScope, parseTypeLine, characteristics, characteristicsBeforePT, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -750,8 +750,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Gix : un terrain exilé de la bibliothèque d'un adversaire, que l'on peut jouer.
     const fromExile = card.zone === "exile" && (card.castPermission?.caster ?? card.ownerId) === actor.id && card.castPermission?.lands === true && exilePermissionHolds(g, card);
     // Bolas's Citadel : un terrain du dessus de sa bibliothèque.
-    const fromTop = g.settings.enforceRules && !!topPlayOption(g, card, actor.id);
-    if (!fromExile && (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard && !fromTop))) throw new ActionError("Joue un terrain de ta main.");
+    const topPlay = g.settings.enforceRules ? topPlayOption(g, card, actor.id) : null;
+    const fromTop = !!topPlay;
+    // The Eighth Doctor : un terrain historique de son cimetière, une fois pendant chacun de ses tours.
+    const gyPlay = g.settings.enforceRules && card.zone === "graveyard" && !fromGraveyard ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
+    if (!fromExile && (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard && !fromTop && !gyPlay))) throw new ActionError("Joue un terrain de ta main.");
     const faceIndex = face ?? 0;
     if (!/\bLand\b/.test(faceTypeLine(g, card, faceIndex))) throw new ActionError(`${cardName(g, card)} n'est pas un terrain.`);
     assertSorceryTiming(g, actor, "jouer un terrain");
@@ -771,6 +774,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile ? { controllerId: actor.id } : {}) });
     actor.landsPlayed += 1;
     log(g, actor.id, `${actor.name} joue ${cardName(g, played)}.`);
+    usePlayPermission(g, actor, played, topPlay, gyPlay);
     emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId });
   },
 
@@ -923,7 +927,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission);
     // Bolas's Citadel, Realmwalker : un sort du dessus de sa bibliothèque.
     const topCast = g.settings.enforceRules && card.zone === "library" ? topPlayOption(g, card, actor.id) : null;
-    if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast)) {
+    // The Eighth Doctor : un sort de permanent historique de son cimetière, une fois pendant chacun de ses tours.
+    const gyPlay = g.settings.enforceRules && card.zone === "graveyard" && !permission && !gyCast ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
+    if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast && !gyPlay)) {
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
       if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.plotted && !expired.lasting && !expired.whileOnBattlefield) {
@@ -1521,6 +1527,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
     cast.stormCount = stormCount;
     if (payment.riders.length > 0) applyCommanderManaRiders(g, actor, cast, payment.riders);
+    usePlayPermission(g, actor, cast, topCast, gyPlay);
     if (fromHand) cast.castFromHand = true;
     if (fromZone === "exile") cast.castFromExile = true;
     else delete cast.castFromExile;
@@ -2472,6 +2479,8 @@ export function moveCardTo(
     delete card.unlocked;
   }
   // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
+  // The Eighth Doctor : « If this permanent would leave the battlefield… » ne vaut que pour le permanent que devient le sort.
+  if (from === "stack" && to !== "battlefield") delete card.exileIfLeavesBattlefield;
   if (from === "stack" && card.exileIfLeaves && to === "graveyard") {
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
@@ -2690,6 +2699,12 @@ export function moveCardTo(
       }
     }
     delete card.enterExtraCounters;
+    // Displaced Dinosaurs (614.12) : le permanent arrive déjà créature 7/7 Dinosaure, en plus de ses autres types, sans fin d'effet.
+    if (g.settings.enforceRules && !card.faceDown)
+      for (const b of enterAsByOthers(g, card)) {
+        card.animated = { ...card.animated, power: b.power, toughness: b.toughness, types: ["Creature"], subtypes: b.subtypes, timestamp: nextTimestamp(g), forever: true };
+        log(g, null, `${cardName(g, card)} arrive en tant que créature ${b.power}/${b.toughness}${b.subtypes.length ? ` ${b.subtypes.join(" ")}` : ""} en plus de ses autres types.`);
+      }
     // Arena of Glory : le mana dépensé pour ce sort de créature lui donne la célérité jusqu'à la fin du tour.
     if (card.enterHaste) {
       addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
@@ -11303,6 +11318,15 @@ function activeNames(g: GameState): string {
 /** Le plan actif retourne au-dessous de la pioche de plans, et on révèle le suivant. */
 function planeswalk(g: GameState, actor: PlayerState): void {
   if (g.planarDeck.length + g.plane.length === 0) throw new ActionError("La pioche de plans est vide.");
+  // Susan Foreman (614.1a) : au lieu de changer de plan, le joueur regarde les deux plans du dessus, en met un dessous et l'autre dessus, puis change de plan.
+  const susan = g.settings.enforceRules ? actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => staticsOf(g, c).some((s) => s.kind === "planeswalkLook")) : undefined;
+  if (susan && g.planarDeck.length >= 2) {
+    const [a, b] = [g.planarDeck[0]!, g.planarDeck[1]!];
+    const keep = askReplacementChoice(actor.id, `${cardName(g, susan)} : quel plan mets-tu sur le dessus de la pioche de plans (l'autre va dessous) ?`, [a, b].map((id) => ({ id, label: cardName(g, g.cards[id]!) })), a, true);
+    const bottom = keep === a ? b : a;
+    g.planarDeck = [keep, ...g.planarDeck.filter((id) => id !== a && id !== b), bottom];
+    log(g, actor.id, `${cardName(g, susan)} : ${actor.name} regarde les deux plans du dessus de la pioche de plans, en met un dessous et l'autre dessus.`);
+  }
   for (const id of [...g.plane]) moveCardTo(g, id, "planarDeck", "bottom");
   // Le dessus a pu changer si la pioche ne contenait qu'un plan.
   const plane = moveCardTo(g, g.planarDeck[0]!, "plane", "top");
@@ -11478,6 +11502,31 @@ export function unprepare(g: GameState, card: CardInstance): void {
  * « it enters with additional +1/+1 counters » : remplacement à son arrivée (614.1c) ; « When you spend this mana … scry X » :
  * capacité déclenchée, mise sur la pile au-dessus du sort (603.3). X : les lancements depuis la zone de commandement, celui-ci compris.
  */
+/**
+ * The Fourth Doctor, The Eighth Doctor : une permission « une fois par tour » de jouer depuis le dessus de la bibliothèque ou le cimetière
+ * est consommée ; « When you do, create a Food token » (603.12, capacité réflexe mise sur la pile) ; « it gains "If this permanent would
+ * leave the battlefield, exile it instead…" » (sur le sort, puis sur le permanent qu'il devient).
+ */
+function usePlayPermission(g: GameState, actor: PlayerState, played: CardInstance, top: ReturnType<typeof topPlayOption>, gy: ReturnType<typeof graveyardPlayOption>): void {
+  const sourceId = top?.onceSource ?? gy?.sourceId;
+  const source = sourceId ? g.cards[sourceId] : undefined;
+  if (!source) return;
+  source.altGrantTurn = g.turn.number;
+  const where = top ? "du dessus de sa bibliothèque" : "de son cimetière";
+  log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where} (une fois par tour).`);
+  if (gy?.exileIfLeaves) played.exileIfLeavesBattlefield = true;
+  if (top?.whenYouDo) {
+    const parsed = parseSpellEffects(top.whenYouDo, cardName(g, source));
+    const trigger = newInstance(g, source.cardId, actor.id, "stack");
+    trigger.faceIndex = source.faceIndex;
+    trigger.ownerId = actor.id;
+    trigger.revealedTo = [...g.turnOrder];
+    trigger.ability = { sourceId: source.instanceId, sourceName: cardName(g, source), text: `When you do, ${top.whenYouDo.charAt(0).toLowerCase()}${top.whenYouDo.slice(1)}`, index: -1, faceIndex: source.faceIndex, reflexive: parsed };
+    g.stack.push(trigger.instanceId);
+    log(g, actor.id, `${cardName(g, source)} se déclenche.`);
+  }
+}
+
 function applyCommanderManaRiders(g: GameState, actor: PlayerState, cast: CardInstance, riders: NonNullable<PlayerState["manaRiders"]>): void {
   const casts = actor.commanderCasts[cast.instanceId] ?? 0;
   for (const r of riders) {

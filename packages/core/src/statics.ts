@@ -17,13 +17,13 @@ import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, C
 export { CANT_BE_BLOCKED } from "./text.js";
 import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CopyExcept, PermanentFilter } from "./effects-types.js";
-import type { CardData, CardInstance, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
+import type { CardData, CardInstance, CardInstanceId, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
 
 /**
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
  * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
  */
-const filterHooks: { parseExcept?: (text: string) => CopyExcept | null; parse?: (text: string) => PermanentFilter | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean } = {};
+const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parse?: (text: string) => PermanentFilter | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean } = {};
 export function installFilterHooks(hooks: typeof filterHooks): void {
   Object.assign(filterHooks, hooks);
 }
@@ -173,6 +173,10 @@ export type StaticAbility =
   | { kind: "othersEnterTapped"; filters: PermFilter[] }
   /** Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it » (614.1c, `others` : « Each other … »). */
   | { kind: "othersEnterWithCounters"; filter: PermFilter; counter: string; count: number }
+  /** Susan Foreman : « If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk. » (901.8 / 614). */
+  | { kind: "planeswalkLook"; count: number }
+  /** Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. » (614.12, effet sans fin). */
+  | { kind: "othersEnterAs"; filter: PermFilter; power: number; toughness: number; subtypes: string[] }
   | {
       kind: "cantBeBlocked";
       by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } | { stat: "power"; cmp: "gtSelf" | "ltSelf" } | { match: BlockerMatch; except?: boolean };
@@ -492,7 +496,7 @@ export type StaticAbility =
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
   /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
   | { kind: "uncounterable"; noncreature: boolean; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string }
-  /** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
+/** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
   | { kind: "abilitiesAsHaste" }
   /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */
   | { kind: "lookTop" }
@@ -506,7 +510,9 @@ export type StaticAbility =
    * from the top of your library. » (`chosenType`, sans terrains).
    */
   /** One with the Multiverse : « You may play lands and cast spells … » ; Verge Rangers : terrains seulement (`noSpells`), sous condition (`when`) ; « cast creature spells » : `spellTypes`. */
-  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition }
+  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition; /** The Fourth Doctor : « a historic land or … a historic spell » (700.6). */ historic?: boolean; /** « Once each turn » (`turn`) / « Once during each of your turns » (`yourTurn`) : une fois par tour et par permanent (`altGrantTurn`). */ once?: "turn" | "yourTurn"; /** « When you do, create a Food token. » : capacité réflexe (603.12) mise sur la pile après le jeu. */ whenYouDo?: string }
+  /** The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead…" » */
+  | { kind: "playFromGraveyard"; historic: boolean; permanentOnly: boolean; once: "turn" | "yourTurn"; exileIfLeaves: boolean }
   /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
   | { kind: "exileInsteadOfGraveyard" }
   /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
@@ -1424,6 +1430,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const n = { an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
     if (filter) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[3]!), count: n };
   }
+  // Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. »
+  if ((m = /^as an? (.+?) you control enters, it becomes an? (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)creature in addition to its other types$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {
+    const filter = parsePermanentGroup(m[1]!, "you");
+    if (filter) return { kind: "othersEnterAs", filter, power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), subtypes: m[4]!.trim().split(" ").filter(Boolean) };
+  }
   // Primo, the Unbounded : « ~ enters with twice X +1/+1 counters on it. »
   if ((m = /^~ enters with twice x (\+1\/\+1) counters on it$/i.exec(l))) return { kind: "entersWithCounters", counter: counterKey(m[1]!), count: "X", each: 2 };
   if ((m = /^~ enters( tapped)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (\+\d+\/\+\d+|-\d+\/-\d+|first strike|double strike|[a-z]+) counters? on it$/i.exec(l))) {
@@ -1749,6 +1760,26 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       if (sub && isCreatureSubtype(sub[2]!)) return { kind: "playFromTop", lands: !!sub[1], spellSubtype: sub[2]!, ...w };
     }
   }
+  // The Fourth Doctor : « Once each turn, you may play a historic land or cast a historic spell from the top of your library. When you do, create a Food token. »
+  // The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead of putting it anywhere else." »
+  if ((m = /^once (each turn|during each of your turns), you may play an? historic land or cast an? historic (permanent )?spell from (the top of your library|your graveyard)(?:\. (when you do, .+?|if you do, it gains "if (?:this permanent|~) would leave the battlefield, exile it instead of putting it anywhere else\.?"))?$/i.exec(l))) {
+    const once = /your turns/i.test(m[1]!) ? ("yourTurn" as const) : ("turn" as const);
+    const rider = m[4];
+    if (/top/i.test(m[3]!)) {
+      if (m[2] || (rider && !/^when you do, /i.test(rider))) return null;
+      const body = rider ? rider.replace(/^when you do, /i, "") : undefined;
+      const text = body ? `${body.charAt(0).toUpperCase()}${body.slice(1)}.` : undefined;
+      if (text) {
+        const parsed = filterHooks.parseSpell?.(text);
+        if (!parsed || parsed.unknown.length > 0 || parsed.effects.length === 0 || parsed.targets.length > 0) return null;
+      }
+      return { kind: "playFromTop", lands: true, historic: true, once, ...(text ? { whenYouDo: text } : {}) };
+    }
+    if (rider && /^when you do/i.test(rider)) return null;
+    return { kind: "playFromGraveyard", historic: true, permanentOnly: !!m[2], once, exileIfLeaves: !!rider };
+  }
+  // Susan Foreman : « If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk. »
+  if ((m = /^if you would planeswalk, instead look at the top (two|three) cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk$/i.exec(l)) && m[1]!.toLowerCase() === "two") return { kind: "planeswalkLook", count: 2 };
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
   if ((m = /^the "legend rule" doesn't apply to (permanents|tokens|creatures|creature tokens) you control$/i.exec(l))) {
     const what = m[1]!.toLowerCase();
@@ -3314,6 +3345,16 @@ export function extraEnterCounters(g: GameState, card: CardInstance): { counter:
   return out;
 }
 
+/** Displaced Dinosaurs : ce que devient un permanent qui arrive (« As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature »). */
+export function enterAsByOthers(g: GameState, card: CardInstance): { power: number; toughness: number; subtypes: string[] }[] {
+  const out: { power: number; toughness: number; subtypes: string[] }[] = [];
+  for (const other of battlefield(g)) {
+    if (other.instanceId === card.instanceId) continue;
+    for (const s of staticsOf(g, other)) if (s.kind === "othersEnterAs" && matchesFilter(g, card, s.filter, other)) out.push({ power: s.power, toughness: s.toughness, subtypes: s.subtypes });
+  }
+  return out;
+}
+
 export function entersTappedByOthers(g: GameState, card: CardInstance): boolean {
   return battlefield(g).some((other) => other.instanceId !== card.instanceId && staticsOf(g, other).some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
 }
@@ -3712,7 +3753,7 @@ export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
  * se paie en PV égaux à sa valeur de mana. Quand deux effets conviennent, celui qui se paie en mana est préféré (approximation : le
  * joueur ne peut pas choisir de payer en PV avec Realmwalker en jeu).
  */
-export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean } | null {
+export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean; /** The Fourth Doctor : seule une permission « une fois par tour » s'applique : ce permanent la consomme. */ onceSource?: CardInstanceId; whenYouDo?: string } | null {
   // `lifeForMv` : un effet permet de la lancer en payant des PV (Bolas's Citadel) ; `mana` : un effet permet de la lancer
   // en payant son coût (Realmwalker). Quand les deux s'appliquent, le joueur choisit lequel suivre (601.3).
   if (card.zone !== "library" || card.ownerId !== playerId || g.players[playerId]?.zones.library[0] !== card.instanceId) return null;
@@ -3722,6 +3763,8 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
   const land = /\bLand\b/.test(typeLine);
   let lifeForMv = false;
   let mana = false;
+  let unlimited = false;
+  let once: { id: CardInstanceId; text?: string } | undefined;
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;
     for (const s of staticsOf(g, source)) {
@@ -3732,12 +3775,45 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
       if (s.when && !staticConditionHolds(g, s.when, source)) continue;
       if (s.spellSubtype && !land && !typeLineHasCreatureType(typeLine, oracle, s.spellSubtype)) continue;
       if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
+      if (s.historic && !HISTORIC.test(typeLine)) continue;
+      if (s.once) {
+        if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
+        if (!once) once = { id: source.instanceId, ...(s.whenYouDo ? { text: s.whenYouDo } : {}) };
+        continue;
+      }
+      unlimited = true;
       // Un terrain se joue sans coût : seul compte le fait qu'un effet le permette.
       if (s.lifeForMv && !land) lifeForMv = true;
       else mana = true;
     }
   }
+  // Une permission « une fois par tour » ne sert que si aucune autre ne s'applique (le joueur garde ainsi son usage du tour).
+  if (!unlimited && once) return { lifeForMv: false, mana: true, onceSource: once.id, ...(once.text ? { whenYouDo: once.text } : {}) };
   return lifeForMv || mana ? { lifeForMv, mana } : null;
+}
+
+const HISTORIC = /\b(Artifact|Legendary|Saga)\b/;
+
+/**
+ * The Eighth Doctor : la carte du cimetière peut-elle être jouée (terrain historique) ou lancée (sort de permanent historique) grâce à un
+ * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
+ * « exile it instead » en arrivant.
+ */
+export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean } | null {
+  if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
+  const data = g.cardData[card.cardId];
+  const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    const source = g.cards[id]!;
+    for (const s of staticsOf(g, source)) {
+      if (s.kind !== "playFromGraveyard") continue;
+      if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
+      if (s.historic && !HISTORIC.test(typeLine)) continue;
+      if (s.permanentOnly && /\b(Instant|Sorcery)\b/.test(typeLine)) continue;
+      return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves };
+    }
+  }
+  return null;
 }
 
 /** Thousand-Year Elixir, Tyvar : les capacités activées de ses créatures ignorent le mal d'invocation (pas pour attaquer). */
