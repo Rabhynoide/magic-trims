@@ -6,6 +6,8 @@ import { assessPlayers, evaluatePosition, winShares } from "../src/ia/evaluation
 import { legalActions } from "../src/ia/coups.js";
 import { determinize } from "../src/ia/determinisation.js";
 import { chooseEvaluatedAction } from "../src/ia/bot-evalue.js";
+import { chooseSearchAction, pickFromStats, searchRoot, type RootStats } from "../src/ia/recherche.js";
+import { BOT_LEVELS, chooseLevelAction } from "../src/ia/niveaux.js";
 import type { GameAction } from "../src/actions.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, openingTestGame } from "./helpers.js";
@@ -178,5 +180,62 @@ describe("Bot évalué", () => {
       g = act(g, id, action);
     }
     expect(g.turn.number).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe("Bot « recherche » (étape 3)", () => {
+  it("bloque l'attaquant qu'il peut tuer sans perdre sa créature", () => {
+    let { g, id: attacker } = put(newTestGame(2), "p1", bear("Petit", "2"));
+    let big: string;
+    ({ g, id: big } = put(g, "p2", bear("Gros", "4")));
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: attacker, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep" });
+    const stats = searchRoot(g, "p2", { timeMs: 1500 })!;
+    expect(stats.rounds).toBeGreaterThan(0);
+    expect(chooseSearchAction(g, "p2", { timeMs: 1500 })).toEqual({ type: "declareBlockers", blocks: [{ cardId: big, attackerId: attacker }] });
+  });
+
+  it("examine la même liste de coups quelle que soit la graine (résultats de plusieurs threads additionnables)", () => {
+    let { g, id: attacker } = put(newTestGame(2), "p1", bear("Petit", "2"));
+    ({ g } = put(g, "p2", bear("Gros", "4")));
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: attacker, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep" });
+    const a = searchRoot(g, "p2", { timeMs: 300, seed: 1 })!;
+    const b = searchRoot(g, "p2", { timeMs: 300, seed: 2 })!;
+    expect(b.candidates).toEqual(a.candidates);
+  });
+
+  it("additionne les résultats des threads, la meilleure moyenne parmi les coups assez joués", () => {
+    const pass = { type: "passPriority" } as const;
+    const next = { type: "nextStep" } as const;
+    const stats = (sum: number[], visits: number[]): RootStats => ({ candidates: [pass, next], prior: [0.5, 0.6], sum, visits, rounds: Math.max(...visits) });
+    expect(pickFromStats([stats([3, 2], [4, 4]), stats([3, 2], [4, 4])])).toEqual(pass);
+    expect(pickFromStats([stats([1, 2], [4, 4]), stats([1, 2], [4, 4])])).toEqual(next);
+    // Sans manche jouée : la meilleure note à un coup.
+    expect(pickFromStats([stats([0, 0], [0, 0])])).toEqual(next);
+    // Un coup écarté tôt (peu de manches) ne gagne pas sur une moyenne d'une seule manche chanceuse.
+    expect(pickFromStats([stats([3, 1], [6, 1])])).toEqual(pass);
+  });
+
+  it("joue ses coups jusqu'au tour 5 d'une partie à deux sans être refusé", { timeout: 120_000 }, () => {
+    let g = newTestGame(2);
+    for (let i = 0; i < 300 && g.turn.number < 5; i++) {
+      const id = g.turnOrder.find((p) => chooseBotAction(g, p));
+      if (!id) break;
+      const action = id === "p1" ? chooseSearchAction(g, id, { timeMs: 150 })! : chooseBotAction(g, id)!;
+      g = act(g, id, action);
+    }
+    expect(g.turn.number).toBeGreaterThanOrEqual(5);
+  });
+
+  it("les niveaux vont du bot simple à la recherche, avec de plus en plus de temps", () => {
+    expect(Object.values(BOT_LEVELS).map((l) => l.kind)).toEqual(["simple", "evalue", "recherche", "recherche"]);
+    const times = Object.values(BOT_LEVELS).map((l) => l.timeMs);
+    expect([...times].sort((a, b) => a - b)).toEqual(times);
+    const g = newTestGame(2);
+    const id = g.turnOrder.find((p) => chooseBotAction(g, p))!;
+    expect(chooseLevelAction(g, id, "facile")).toEqual(chooseBotAction(g, id));
   });
 });
