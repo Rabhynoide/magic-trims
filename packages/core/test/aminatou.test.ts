@@ -5,6 +5,7 @@ import { addContinuousEffect, characteristics } from "../src/layers.js";
 import { cardSupport } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "../src/reducer.js";
+import { viewFor } from "../src/view.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { abilityIndex } from "./mister-fantastic-helpers.js";
@@ -407,6 +408,18 @@ describe("Lancer sans payer, depuis le dessus de la bibliothèque", () => {
     [g] = put(g, "p2", fakeCard("Forêt", { typeLine: "Basic Land — Forest" }));
     g = act(g, "p1", { type: "playLand", cardId: top });
     expect(g.cards[top]!.zone).toBe("battlefield");
+  });
+
+  it("Verge Rangers : la carte du dessus est envoyée à son seul propriétaire, à tout moment", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Verge Rangers"));
+    const top = g.players.p1!.zones.library[0]!;
+    const mine = viewFor(g, "p1").players.p1!.zones.library[0]!;
+    const theirs = viewFor(g, "p2").players.p1!.zones.library[0]!;
+    expect(mine.hidden).toBeFalsy();
+    expect(mine.instanceId).toBe(top);
+    expect(theirs.hidden).toBe(true);
+    expect(JSON.stringify(viewFor(g, "p2"))).not.toContain(top);
   });
 
   it("Demon of Fate's Design : un enchantement payé en PV une fois par tour ; sacrifier un enchantement donne +X/+0", () => {

@@ -337,6 +337,19 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
 }
 
 /** Menu de la bibliothèque d'un joueur (le sien seulement). */
+/**
+ * Menu de la pile « Bibliothèque » : quand la carte du dessus est visible de son propriétaire (Realmwalker, Bolas's Citadel,
+ * Verge Rangers…) et jouable depuis le dessus, on propose de la jouer ou de la lancer, puis les actions de la bibliothèque.
+ */
+export function libraryTopItems(view: GameView, ownerId: PlayerId): MenuItem[] {
+  const library = libraryMenu(view, ownerId);
+  if (ownerId !== view.viewerId) return library;
+  const top = view.players[ownerId]?.zones.library[0];
+  if (!top || top.hidden) return library;
+  const play = cardMenu(view, top).filter((item) => item.label.includes("dessus de la bibliothèque"));
+  return play.length > 0 ? [...play, { separator: true, label: "" }, ...library] : library;
+}
+
 export function libraryMenu(view: GameView, ownerId: PlayerId): MenuItem[] {
   if (ownerId !== view.viewerId) return [];
   const manual = !view.settings.autoOnly;

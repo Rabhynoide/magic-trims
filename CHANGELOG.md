@@ -6,6 +6,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Carte du dessus de la bibliothèque visible en permanence (Rangers de l'orée, Realmwalker, Bolas's Citadel, Courser…)** : quand un effet te permet de regarder la carte du dessus, elle s'affiche sur ta pile « Bibliothèque » (pastille « Dessus »), toi seul la vois ; un clic propose de la jouer ou de la lancer depuis le dessus si c'est permis (ex. terrain quand un adversaire en contrôle plus), puis les actions de la bibliothèque. Interface seulement (moteur inchangé).
 - **Campagnes de bots : tests ciblés seulement pour les Claude (aucun changement en jeu)** : la campagne complète se relance sur le PC du user après la fusion (≈ 4x plus rapide) ; règle inscrite dans `CLAUDE.md`, `docs/campagne-bugs.md`, la compétence `prompt-moteur` et le Prompt moteur généré.
 - **Bots : moins de blocages en campagne (#438, #440, #441, #442)** : un choix « jusqu'à 0 carte » (Oreskos Explorer sans retard de terrains) ne bloque plus la partie ; le bot ordonne ses capacités déclenchées avant de choisir quelle légende garder ; deux créatures provoquées alors qu'une seule peut attaquer (Silent Arbiter) n'exigent plus l'impossible (508.1d) ; une répartition de blessures de combat périmée (un attaquant ou un bloqueur est parti du combat) ne fige plus la partie ; le bot attaque davantage en fin de partie (coup létal assuré malgré les blocages, ou après le tour 30 quand ses créatures ne le mettent pas en danger). Version du moteur 2.
 

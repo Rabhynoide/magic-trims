@@ -951,6 +951,17 @@ textarea:focus {
   border-radius: 5px;
   object-fit: cover;
 }
+.pile-top-badge {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  padding: 0 4px;
+  font-size: 9px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  pointer-events: none;
+}
 .pile-empty {
   border: 1px dashed var(--border);
 }

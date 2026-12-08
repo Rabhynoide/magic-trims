@@ -56,7 +56,7 @@ import { SoundSettings } from "../components/SoundSettings";
 import { storage } from "../storage";
 import { prioritySound } from "../sound";
 import { CardZoom } from "../components/CardZoom";
-import { cardMenu, libraryMenu, manaItems, playItems, targetSlots } from "../menus";
+import { cardMenu, libraryTopItems, manaItems, playItems, targetSlots } from "../menus";
 import { session, useSession } from "../session";
 import { ui, useUi, type Targeting } from "../ui-store";
 
@@ -1926,6 +1926,10 @@ function PlayerArea(props: {
   const graveDrop = useDrop({ zone: "graveyard", playerId }, view);
   const exileDrop = useDrop({ zone: "exile", playerId }, view);
   const libraryDrop = useDrop({ zone: "library", playerId }, view);
+  // Carte du dessus connue (Bolas's Citadel, Realmwalker, Verge Rangers, Oracle of Mul Daya…) : le serveur ne l'envoie qu'aux joueurs qui peuvent la voir.
+  const topCandidate = p.zones.library[0];
+  const topKnown = topCandidate && !topCandidate.hidden ? topCandidate : null;
+  const topImg = topKnown ? cardImage(view, topKnown, "small") : null;
   const active = sameSide(view, view.turn.activePlayerId, playerId);
   const priority = hasPriority(view, playerId);
   const eliminated = view.outcome.eliminated[playerId];
@@ -2098,17 +2102,18 @@ function PlayerArea(props: {
             className={`pile ${libraryDrop.className}`}
             {...libraryDrop.handlers}
             onClick={(e) => {
-              const items = libraryMenu(view, playerId);
+              const items = libraryTopItems(view, playerId);
               if (items.length) ui.openMenu(e.clientX, e.clientY, items);
             }}
             onContextMenu={(e) => {
               e.preventDefault();
-              const items = libraryMenu(view, playerId);
+              const items = libraryTopItems(view, playerId);
               if (items.length) ui.openMenu(e.clientX, e.clientY, items);
             }}
-            title={isMe ? "Bibliothèque : clic pour piocher, mélanger…" : "Bibliothèque"}
+            title={topKnown ? `Dessus de la bibliothèque : ${cardName(view, topKnown)}` : isMe ? "Bibliothèque : clic pour piocher, mélanger…" : "Bibliothèque"}
           >
-            <div className="card-back pile-back" />
+            {topImg ? <img className="pile-top-known" src={topImg} alt="" /> : <div className="card-back pile-back" />}
+            {topKnown && <span className="pile-top-badge">Dessus</span>}
             <span className="pile-label">Bibliothèque {p.zones.library.length}</span>
           </div>
           {isMe && p.zones.library.some((c) => !c.hidden) && (
