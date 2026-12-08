@@ -54,6 +54,10 @@ Repères qui restent ici : **étendre la normalisation** (`effects-subject.ts`, 
 - Backlog = issues GitHub. Labels : `enhancement` / `bug`, `effet` (identifiant `effet:<slug>`, table dans `/mnt/project-files/inventaire/effets-ids.csv` si le dossier est monté), `proposal` (idée à étudier : **ne pas implémenter sans demande du user**), `area: engine|client|server`.
 - **Refs / Closes** : une PR partielle dit « Refs #N ». « Closes #N » seulement quand plus aucune carte des préconstruits n'est concernée par l'issue `effet`.
 
+## Version du moteur (à tenir à la main, pour toute IA)
+
+`ENGINE_VERSION` (`packages/core/src/engine-version.ts`) est un entier, **distinct du numéro de l'appli** `0.1.<n>` (qui monte à chaque fusion et sert aux mises à jour). Il compare deux joueurs au salon (compatibilité), deux replays ou campagnes de bots, et figure dans les notes de release et le rapport de campagne. **L'augmenter de 1 dans la PR** quand le comportement des règles change : carte ou phrase Oracle jouée autrement, correctif de règle, nouvelle famille d'effets, changement du jeu du bot ou de l'ordre des tirages aléatoires. **Ne pas l'augmenter** pour de l'interface, des textes, de la doc, des tests ou de l'outillage. En cas de doute sur un changement du moteur : l'augmenter. Deux PR qui l'augmentent en même temps : garder le plus haut après résolution du conflit.
+
 ## Conventions et pièges
 
 - **Respect des règles officielles (exigence ferme du user)** : tout ce qui est implémenté suit les règles complètes actuelles de Magic (Comprehensive Rules, Foundations 2024 comprises : pas d'ordre des bloqueurs, le joueur attaquant répartit ses blessures, etc.). En cas de doute, appliquer la règle officielle, pas une simplification ; une approximation connue doit être dite dans la PR.

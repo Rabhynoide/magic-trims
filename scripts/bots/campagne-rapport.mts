@@ -43,7 +43,7 @@ function signaturePlantage(crash: string): string {
   return `${norm(msg)}${lieu ? ` @ ${lieu}` : ""}`;
 }
 
-export function construireRapport(recs: Enregistrement[]): { markdown: string; problemesCsv: string; decksCsv: string; cartesCsv: string; resume: string } {
+export function construireRapport(recs: Enregistrement[], moteur?: { version: string; commit?: string }): { markdown: string; problemesCsv: string; decksCsv: string; cartesCsv: string; resume: string } {
   const groupes = new Map<string, Groupe>();
   const ajouter = (famille: Famille, signature: string, r: Enregistrement, occurrences = 1) => {
     const cle = `${famille}|${signature}`;
@@ -109,6 +109,7 @@ export function construireRapport(recs: Enregistrement[]): { markdown: string; p
   const L: string[] = [];
   const total = recs.length;
   L.push("# Rapport de campagne de bugs", "");
+  if (moteur) L.push(`Version du moteur : **${moteur.version}**${moteur.commit ? ` (code ${moteur.commit})` : ""}. À citer dans chaque issue : un bug n'existe que pour cette version du moteur.`, "");
   L.push(`${total} parties, ${parDeck.size} decks. Fins : ${Object.entries(fins).map(([k, v]) => `${k} ${v}`).join(" · ")}.`, "");
   L.push("Pour revoir un cas : `npx tsx scripts/bots/campagne.mts --sortie <dossier> --refaire \"<clé>\"` (mêmes graine et decks : mêmes actions). Les parties fautives ont aussi un fichier dans `replays/` (`parties.mts --rejouer`).", "");
   for (const f of Object.keys(FAMILLES) as Famille[]) {

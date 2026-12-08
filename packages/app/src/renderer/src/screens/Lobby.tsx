@@ -184,8 +184,8 @@ export function Lobby() {
           </h2>
           {outdated.length > 0 && (
             <p className="version-warning">
-              {outdated.map((p) => p.name).join(", ")} {outdated.length > 1 ? "n'ont" : "n'a"} pas la même version de
-              l'appli que l'hôte ({formatAppVersion(hostApp!)}). La partie peut se comporter bizarrement : mettez-vous
+              {outdated.map((p) => p.name).join(", ")} {outdated.length > 1 ? "n'ont" : "n'a"} pas la même version du
+              moteur de règles que l'hôte ({formatAppVersion(hostApp!)}). La partie peut se comporter bizarrement : mettez-vous
               tous à jour (bouton « Mettre à jour » en haut de l'écran, ou git pull).
             </p>
           )}

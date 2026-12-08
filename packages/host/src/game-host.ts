@@ -942,10 +942,12 @@ function cleanName(name: unknown): string {
 /** Garde une version reçue d'un client seulement si elle est bien formée. */
 function cleanAppVersion(app: unknown): AppVersion | undefined {
   if (!app || typeof app !== "object") return undefined;
-  const { version, commit } = app as Record<string, unknown>;
+  const { version, commit, engine } = app as Record<string, unknown>;
   const ok = (v: unknown): v is string => typeof v === "string" && /^[\w.+-]{1,40}$/.test(v);
   if (!ok(version)) return undefined;
-  return ok(commit) ? { version, commit } : { version };
+  const out: AppVersion = ok(commit) ? { version, commit } : { version };
+  if (typeof engine === "number" && Number.isInteger(engine) && engine >= 0 && engine < 1e6) out.engine = engine;
+  return out;
 }
 
 function parseMessage(raw: unknown): ClientMessage {

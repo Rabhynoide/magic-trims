@@ -79,6 +79,7 @@ jobs:
             --target "${{ github.sha }}" \
             --title "Magic Trims $VERSION" \
             --generate-notes \
+            --notes "Version du moteur de règles : $(grep -oE 'ENGINE_VERSION = [0-9]+' ../../core/src/engine-version.ts | grep -oE '[0-9]+')" \
             "MagicTrims-Setup-$VERSION.exe" \
             "MagicTrims-Setup-$VERSION.exe.blockmap" \
             latest.yml

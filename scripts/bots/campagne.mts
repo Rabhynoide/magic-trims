@@ -16,7 +16,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { deckSupport, foldName, playBotGame, REPLAY_FORMAT, type BotKind, type SimDeck } from "../../packages/core/src/index.ts";
-import { allPreconSpecs, engineVersion, listSpec, loadDecks, newSlot, runGame, type Header } from "./commun.mts";
+import { allPreconSpecs, engineCommit, engineVersion, listSpec, loadDecks, newSlot, runGame, type Header } from "./commun.mts";
 import { construireRapport, type Enregistrement } from "./campagne-rapport.mts";
 import { readdirSync } from "node:fs";
 
@@ -43,7 +43,8 @@ const lireEnregistrements = (): Enregistrement[] =>
     : [];
 
 function ecrireRapport(): void {
-  const r = construireRapport(lireEnregistrements());
+  const cfg = existsSync(configFile) ? (JSON.parse(readFileSync(configFile, "utf8")) as { moteur?: string; commit?: string }) : undefined;
+  const r = construireRapport(lireEnregistrements(), cfg?.moteur ? { version: cfg.moteur, ...(cfg.commit ? { commit: cfg.commit } : {}) } : undefined);
   writeFileSync(join(outDir, "rapport.md"), r.markdown);
   writeFileSync(join(outDir, "problemes.csv"), r.problemesCsv);
   writeFileSync(join(outDir, "decks.csv"), r.decksCsv);
@@ -89,14 +90,16 @@ if (decks.length < joueurs) throw new Error(`Il faut au moins ${joueurs} decks (
 const parties = num("parties", 12);
 const ia = (opt("ia") ?? "simple") as BotKind;
 if (!["simple", "evalue", "recherche"].includes(ia)) throw new Error("--ia attend simple, evalue ou recherche.");
-const config = { graine: num("graine", (Math.random() * 2 ** 31) >>> 0), joueurs, parties, ia, decks: decks.map((d) => d.name), moteur: engineVersion(), date: new Date().toISOString() };
+const config = { graine: num("graine", (Math.random() * 2 ** 31) >>> 0), joueurs, parties, ia, decks: decks.map((d) => d.name), moteur: engineVersion(), commit: engineCommit(), date: new Date().toISOString() };
 if (existsSync(configFile)) {
   const old = JSON.parse(readFileSync(configFile, "utf8")) as typeof config;
   if (opt("graine") !== undefined && Number(opt("graine")) !== old.graine) throw new Error(`Ce dossier contient déjà une campagne (graine ${old.graine}). Utilise un autre dossier, ou retire --graine pour la reprendre.`);
   if (old.joueurs !== joueurs || old.ia !== ia || old.decks.join("|") !== config.decks.join("|")) throw new Error("Ce dossier contient une campagne avec d'autres réglages (decks, joueurs ou bots) : utilise un autre dossier pour une nouvelle campagne.");
   config.graine = old.graine;
-  if (old.moteur !== config.moteur) console.warn(`Attention : campagne commencée avec le moteur ${old.moteur}, moteur actuel ${config.moteur} : les résultats se mélangent.`);
+  if (old.moteur !== config.moteur) console.warn(`Attention : campagne commencée avec la version du moteur ${old.moteur}, version actuelle ${config.moteur} : les résultats se mélangent.`);
+  else if (old.commit !== config.commit) console.warn(`Note : même version du moteur (${old.moteur}) mais code différent (campagne ${old.commit ?? "?"}, actuel ${config.commit}).`);
   config.moteur = old.moteur;
+  config.commit = old.commit ?? config.commit; // le commit du début ; chaque replay garde le sien
   config.parties = Math.max(old.parties, parties);
 } else writeFileSync(configFile, JSON.stringify(config, null, 1));
 if (ecartes.length) console.warn(`${ecartes.length} deck(s) écarté(s) (pas à 100 % auto ou carte introuvable ; détail : --lister) : ${ecartes.map((i) => i.name).join(", ")}`);
@@ -134,7 +137,7 @@ if (refaire) {
 // --- Jeu ----------------------------------------------------------------------------------------------------
 const faits = new Set(lireEnregistrements().map((e) => e.cle));
 const restants = plan.filter((j) => !faits.has(j.cle));
-console.log(`Campagne : ${decks.length} decks × ${config.parties} parties à ${joueurs} bots (${ia}), graine ${config.graine}, moteur ${config.moteur}. Déjà jouées : ${faits.size} ; à jouer : ${restants.length}. Dossier : ${outDir}`);
+console.log(`Campagne : ${decks.length} decks × ${config.parties} parties à ${joueurs} bots (${ia}), graine ${config.graine}, version du moteur ${config.moteur} (${config.commit}). Déjà jouées : ${faits.size} ; à jouer : ${restants.length}. Dossier : ${outDir}`);
 const fils = Math.max(1, Math.min(num("fils", availableParallelism()), restants.length || 1));
 const finMs = opt("duree-max") === undefined ? Infinity : Date.now() + num("duree-max", 0) * 60_000;
 const slug = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80);
@@ -167,7 +170,7 @@ await Promise.all(Array.from({ length: fils }, async () => {
     if (fautive && replay.length) {
       if (result.end === "limite") replaysLimite++;
       fichier = `replays/${slug(j.cle)}-${result.end}.jsonl.gz`;
-      const header: Header = { type: "entete", format: REPLAY_FORMAT, moteur: config.moteur, date: new Date().toISOString(), decks: j.ordre.map((i) => decks[i]!) as SimDeck[] };
+      const header: Header = { type: "entete", format: REPLAY_FORMAT, moteur: config.moteur, commit: engineCommit(), date: new Date().toISOString(), decks: j.ordre.map((i) => decks[i]!) as SimDeck[] };
       const ligne = { type: "partie", seed: j.graine, ordre: j.ordre.map((_, i) => i), resultat: result, actions: replay.map((a) => [a.actorId, a.action]) };
       writeFileSync(join(outDir, fichier), gzipSync(`${JSON.stringify(header)}\n${JSON.stringify(ligne)}\n`));
     }

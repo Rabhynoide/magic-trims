@@ -231,7 +231,7 @@ export interface EnginePromptInput {
   commanders: string;
   entries: { card: SupportCardData; quantity: number }[];
   /** Moteur utilisé pour l'analyse : permet de revérifier les manques quand `main` a avancé. */
-  engine?: { version?: string; commit?: string };
+  engine?: { version?: string; commit?: string; engineVersion?: number };
 }
 
 /** Texte Oracle d'une carte sans les phrases déjà listées comme manquantes (elles sont dans la famille). */
@@ -258,8 +258,8 @@ export function enginePrompt(input: EnginePromptInput): string {
   out.push(``);
   out.push(`Deck : ${input.name}${input.commanders ? ` (commandant : ${input.commanders})` : ""}`);
   const eng = input.engine;
-  if (eng?.commit || eng?.version) {
-    out.push(`Analyse faite avec le moteur ${[eng.version ? `v${eng.version}` : "", eng.commit ? `commit ${eng.commit.slice(0, 7)}` : ""].filter(Boolean).join(", ")} : si \`main\` a avancé (\`git log ${eng.commit ? eng.commit.slice(0, 7) + ".." : ""}origin/main\`), revérifie avec \`cardSupport(carte)\` les manques qui pourraient être déjà réglés.`);
+  if (eng?.commit || eng?.version || eng?.engineVersion !== undefined) {
+    out.push(`Analyse faite avec le moteur ${[eng.engineVersion !== undefined ? `version du moteur ${eng.engineVersion}` : "", eng.version ? `appli v${eng.version}` : "", eng.commit ? `commit ${eng.commit.slice(0, 7)}` : ""].filter(Boolean).join(", ")} : si \`main\` a avancé (\`git log ${eng.commit ? eng.commit.slice(0, 7) + ".." : ""}origin/main\`), revérifie avec \`cardSupport(carte)\` les manques qui pourraient être déjà réglés.`);
   }
   out.push(`Gérées automatiquement : ${full} cartes sur ${total}${percent === null ? "" : ` (${percent} %)`}. Non entièrement gérées : ${gaps.length} cartes uniques.`);
   if (gaps.length === 0) {

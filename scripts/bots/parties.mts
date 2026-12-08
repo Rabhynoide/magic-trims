@@ -16,7 +16,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { REPLAY_FORMAT, replayGame, type BotKind, type SimAction, type SimDeck, type SimResult } from "../../packages/core/src/index.ts";
-import { engineVersion, loadDecks, newSlot, runGame as runGameIn, specFromArg, type GameLine, type Header, type Slot } from "./commun.mts";
+import { engineCommit, engineVersion, loadDecks, newSlot, runGame as runGameIn, specFromArg, type GameLine, type Header, type Slot } from "./commun.mts";
 
 const args = process.argv.slice(2);
 const opt = (name: string): string | undefined => {
@@ -37,7 +37,8 @@ if (replayFile) {
   const header = JSON.parse(lines[0]!) as Header;
   const n = num("partie", 1);
   const game = JSON.parse(lines[n]!) as GameLine;
-  if (header.moteur !== engineVersion()) console.warn(`Attention : replay enregistré avec le moteur ${header.moteur}, moteur actuel ${engineVersion()}.`);
+  if (header.moteur !== engineVersion()) console.warn(`Attention : replay enregistré avec la version du moteur ${header.moteur}, version actuelle ${engineVersion()} : il peut ne pas se rejouer à l'identique.`);
+  else if (header.commit && header.commit !== engineCommit()) console.warn(`Note : même version du moteur (${header.moteur}) mais code différent (replay ${header.commit}, actuel ${engineCommit()}) : si la partie diverge, la version du moteur aurait dû être augmentée.`);
   const decks = game.ordre.map((i) => header.decks[i]!);
   const g = replayGame(decks, game.seed, game.actions.map(([actorId, action]) => ({ actorId, action })));
   console.log(`Partie ${n} rejouée (graine ${game.seed}, ${game.actions.length} actions, tour ${g.turn.number}). Fin du journal :`);
@@ -71,7 +72,7 @@ const botsFor = (i: number, ordre: number[]): BotKind[] => ordre.map((k) => ia[(
 const outDir = opt("sortie") ?? join(tmpdir(), "magic-trims-parties");
 mkdirSync(outDir, { recursive: true });
 
-const header: Header = { type: "entete", format: REPLAY_FORMAT, moteur: engineVersion(), date: new Date().toISOString(), decks };
+const header: Header = { type: "entete", format: REPLAY_FORMAT, moteur: engineVersion(), commit: engineCommit(), date: new Date().toISOString(), decks };
 const outLines: string[] = [JSON.stringify(header)];
 const wins = decks.map(() => 0);
 const ends: Record<string, number> = {};

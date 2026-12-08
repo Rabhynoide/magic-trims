@@ -4,14 +4,18 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import {
-  foldName, parseDeckList, toCardData,
+  ENGINE_VERSION, foldName, parseDeckList, toCardData,
   type BotKind, type ResolvedDeck, type ScryfallCard, type SimAction, type SimDeck, type SimResult,
 } from "../../packages/core/src/index.ts";
 import { oracleCards } from "../photo-moteur/oracle-cache.mts";
 
 export const root = resolve(import.meta.dirname, "../..");
 
-export const engineVersion = (): string => {
+/** Version du moteur de règles (`ENGINE_VERSION`, manuelle) : c'est elle qui compare deux replays ou deux campagnes. */
+export const engineVersion = (): string => String(ENGINE_VERSION);
+
+/** Commit exact du code, en plus : identifie le code précis d'un replay (un replay ne se rejoue à l'identique qu'avec lui). */
+export const engineCommit = (): string => {
   try {
     return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   } catch {
@@ -19,7 +23,7 @@ export const engineVersion = (): string => {
   }
 };
 
-export interface Header { type: "entete"; format: number; moteur: string; date: string; decks: { name: string; deck: ResolvedDeck }[] }
+export interface Header { type: "entete"; format: number; moteur: string; commit?: string; date: string; decks: { name: string; deck: ResolvedDeck }[] }
 export interface GameLine { type: "partie"; seed: number; ordre: number[]; resultat: SimResult; actions: [string, SimAction["action"]][] }
 
 // --- Decks ---------------------------------------------------------------------------------------
