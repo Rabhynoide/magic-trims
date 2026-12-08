@@ -15,6 +15,12 @@ export interface Env {
   /** Application Discord : identifiant (variable) et secret (`wrangler secret put DISCORD_CLIENT_SECRET`). */
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
+  /** Facultatif : webhook d'un salon Discord, prévenu à l'ouverture d'une salle (`wrangler secret put DISCORD_WEBHOOK_URL`). */
+  DISCORD_WEBHOOK_URL?: string;
+  /** Facultatif : webhook du salon des résultats de partie (`wrangler secret put DISCORD_RESULTS_WEBHOOK_URL`). */
+  DISCORD_RESULTS_WEBHOOK_URL?: string;
+  /** Facultatif : webhook du salon des decks partagés (`wrangler secret put DISCORD_DECKS_WEBHOOK_URL`). */
+  DISCORD_DECKS_WEBHOOK_URL?: string;
 }
 
 export class CentralObject extends DurableObject<Env> {
@@ -34,6 +40,9 @@ export class CentralObject extends DurableObject<Env> {
       env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET
         ? createHandler(store, {
             adminKey: env.ADMIN_KEY,
+            webhookUrl: env.DISCORD_WEBHOOK_URL,
+            resultsWebhookUrl: env.DISCORD_RESULTS_WEBHOOK_URL,
+            decksWebhookUrl: env.DISCORD_DECKS_WEBHOOK_URL,
             discord: { clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET },
           })
         : async () =>

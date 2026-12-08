@@ -18,8 +18,12 @@ import {
   type CentralConnection,
   type DeckEntry,
   type LocalizedCard,
+  type OpenRoomInput,
   type ParsedDeck,
   type ShareDeckInput,
+  type SyncLocalDeck,
+  type SyncLocalDeletion,
+  syncAccountDecks,
 } from "@magic-trims/core";
 import { loadSnapshot, packGameLog, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
 import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo } from "../shared/api.js";
@@ -234,6 +238,11 @@ ipcMain.handle("central:listDevices", (_e, conn: CentralConnection) => central((
 ipcMain.handle("central:removeDevice", (_e, conn: CentralConnection, id: string) =>
   central(() => centralClient(conn).removeDevice(id)),
 );
+ipcMain.handle(
+  "central:syncMyDecks",
+  (_e, conn: CentralConnection, local: { decks: SyncLocalDeck[]; deletions: SyncLocalDeletion[] }) =>
+    central(() => syncAccountDecks(centralClient(conn), local)),
+);
 ipcMain.handle("central:listDecks", (_e, conn: CentralConnection) => central(() => centralClient(conn).listDecks()));
 ipcMain.handle("central:shareDeck", (_e, conn: CentralConnection, deck: ShareDeckInput) =>
   central(() => centralClient(conn).shareDeck(deck)),
@@ -249,6 +258,11 @@ ipcMain.handle("central:listGames", (_e, conn: CentralConnection) =>
     return centralClient(conn).listGames();
   }),
 );
+ipcMain.handle("central:openRoom", (_e, conn: CentralConnection, room: OpenRoomInput) =>
+  central(() => centralClient(conn).openRoom(room)),
+);
+ipcMain.handle("central:closeRoom", (_e, conn: CentralConnection) => central(() => centralClient(conn).closeRoom()));
+ipcMain.handle("central:listRooms", (_e, conn: CentralConnection) => central(() => centralClient(conn).listRooms()));
 ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>
   central(async () => {
     const log = unpackGameLog(await centralClient(conn).gameLog(id));

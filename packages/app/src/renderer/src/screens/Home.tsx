@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { formatAppVersion, type SharedDeck } from "@magic-trims/core";
 import { session, useSession } from "../session";
-import { storage, type SavedDeck } from "../storage";
+import { DECKS_SYNCED, storage, type SavedDeck } from "../storage";
+import { useDeckSync } from "../deckSync";
 import { CardLanguageSelect } from "../components/CardLanguage";
 import { DeckImport } from "./DeckImport";
 import { DeckBrowser } from "../components/DeckBrowser";
+import { OpenRooms } from "../components/OpenRooms";
 import { CentralPanel } from "../components/CentralPanel";
 import { useCommunity } from "../community";
 import { HistoryPanel } from "../components/HistoryPanel";
@@ -21,13 +23,24 @@ export function Home() {
   const [tab, setTab] = useState<"play" | "history">("play");
   const inApp = Boolean(window.magic);
   const community = useCommunity();
+  const deckSync = useDeckSync(community.settings);
+
+  // Decks reçus des autres PC par la synchronisation.
+  useEffect(() => {
+    const refresh = () => setDecks(storage.getDecks());
+    window.addEventListener(DECKS_SYNCED, refresh);
+    return () => window.removeEventListener(DECKS_SYNCED, refresh);
+  }, []);
 
   useEffect(() => {
     void window.magic?.hasSavedGame().then(setHasSave);
     void window.magic?.appInfo().then((info) => setVersion(formatAppVersion(info)));
   }, []);
 
-  const cleanName = name.trim();
+  // Connecté au serveur central : le nom de joueur est celui du compte Discord, non modifiable.
+  // Si le serveur ne répond pas, le champ redevient libre pour pouvoir jouer quand même.
+  const discordName = community.settings && community.status !== "error" ? community.settings.member.name.slice(0, 24) : null;
+  const cleanName = (discordName ?? name).trim();
   const updateName = (value: string) => {
     setName(value);
     storage.setName(value.trim());
@@ -86,8 +99,17 @@ export function Home() {
           <h2>Jouer</h2>
           <label className="field">
             Ton nom
-            <input data-testid="nom-joueur" value={name} onChange={(e) => updateName(e.target.value)} maxLength={24} placeholder="Pseudo" />
+            <input
+              data-testid="nom-joueur"
+              value={discordName ?? name}
+              onChange={(e) => updateName(e.target.value)}
+              maxLength={24}
+              placeholder="Pseudo"
+              readOnly={discordName !== null}
+              {...(discordName !== null ? { title: "Nom de ton compte Discord (connecté au groupe)" } : {})}
+            />
           </label>
+          {discordName !== null && <p className="hint">Nom de ton compte Discord, repris automatiquement.</p>}
           <CardLanguageSelect label="Langue des cartes" />
 
           <div className="play-block">
@@ -140,12 +162,19 @@ export function Home() {
             </form>
           </div>
 
+          {community.status === "ok" && <OpenRooms community={community} playerName={cleanName} />}
+
           <CentralPanel community={community} />
         </section>
 
         <section className="panel">
           <div className="panel-title">
             <h2>Mes decks</h2>
+            {deckSync.status !== "off" && (
+              <span className="hint" title={deckSync.error}>
+                {deckSync.status === "syncing" ? "Synchronisation…" : deckSync.status === "ok" ? "Synchronisés entre tes PC" : "Synchro impossible (copie locale conservée)"}
+              </span>
+            )}
             <button onClick={() => setImporting("new")}>Importer un deck</button>
           </div>
           <DeckBrowser

@@ -12,6 +12,15 @@ export interface HandlerOptions {
   adminKey?: string | undefined;
   /** Application Discord (portail développeur) : seule façon de rejoindre un groupe. Obligatoire. */
   discord: { clientId: string; clientSecret: string; fetch?: typeof fetch };
+  /**
+   * Webhook Discord (Paramètres du salon → Intégrations → Webhooks) : à
+   * l'ouverture d'une salle d'attente, un message part dans ce salon. Facultatif.
+   */
+  webhookUrl?: string | undefined;
+  /** Webhook du salon des résultats : un message à chaque partie enregistrée dans l'historique. Facultatif. */
+  resultsWebhookUrl?: string | undefined;
+  /** Webhook du salon des decks partagés : un message à chaque nouveau deck de l'onglet Communauté. Facultatif. */
+  decksWebhookUrl?: string | undefined;
 }
 
 /** Un deck de 100 cartes pèse environ 200 Ko en JSON. */
@@ -176,6 +185,34 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       }
       return new Response(null, { status: 204 });
     }
+    // Decks importés privés du compte, synchronisés entre ses appareils (distincts des decks partagés du groupe).
+    if (path === "/api/my-decks" && method === "GET") {
+      return json(200, { decks: store.listAccountDecks(accountOf(auth)) });
+    }
+    const myDeckMatch = /^\/api\/my-decks\/([^/]+)$/.exec(path);
+    if (myDeckMatch) {
+      const id = decodeURIComponent(myDeckMatch[1]!);
+      if (id.length > 100) throw new HttpError(400, "Identifiant de deck trop long.");
+      const account = accountOf(auth);
+      if (method === "GET") {
+        const deck = store.getAccountDeck(account, id);
+        if (!deck) throw new HttpError(404, "Deck inconnu.");
+        return json(200, deck);
+      }
+      if (method === "PUT") {
+        const body = await readJson(request);
+        const updatedAt = timeField(body, "updatedAt");
+        const name = cleanName(stringField(body, "name", MAX_NAME));
+        const text = stringField(body, "text", MAX_TEXT, true);
+        return syncResult(store.syncAccountDeck(account, { id, updatedAt, deck: { name, text, deck: deckField(body) } }));
+      }
+      if (method === "DELETE") {
+        const updatedAt = Number(url.searchParams.get("updatedAt"));
+        if (!Number.isFinite(updatedAt) || updatedAt <= 0) throw new HttpError(400, "Date de suppression manquante.");
+        return syncResult(store.syncAccountDeck(account, { id, updatedAt }));
+      }
+    }
+
     if (path === "/api/decks" && method === "GET") return json(200, { decks: store.listDecks(auth.group.id) });
 
     const deckMatch = /^\/api\/decks\/([^/]+)$/.exec(path);
@@ -186,8 +223,10 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         const body = await readJson(request);
         const name = cleanName(stringField(body, "name", MAX_NAME));
         const text = stringField(body, "text", MAX_TEXT, true);
+        const isNew = !store.hasDeck(auth.group.id, id);
         const saved = store.saveDeck(auth.group.id, auth.member, { id, name, text, deck: deckField(body) });
         if (saved === "forbidden") throw new HttpError(403, "Ce deck a été partagé par un autre joueur.");
+        if (isNew) await announceDeck(options, auth.member.name, auth.group.name, saved.name, saved.deck);
         return json(200, saved);
       }
       if (method === "DELETE") {
@@ -196,6 +235,29 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         if (result === "forbidden") throw new HttpError(403, "Seul le joueur qui a partagé ce deck peut le retirer.");
         return new Response(null, { status: 204 });
       }
+    }
+
+    // Salles d'attente ouvertes du groupe (liste « Parties ouvertes » + message Discord à l'ouverture).
+    if (path === "/api/rooms" && method === "GET") return json(200, { rooms: store.listRooms(auth.group.id) });
+    if (path === "/api/rooms" && method === "PUT") {
+      const body = await readJson(request);
+      const mode = stringField(body, "mode", 40);
+      if (!(mode in GAME_MODES)) throw new HttpError(400, "Mode de jeu inconnu.");
+      const maxPlayers = intField(body, "maxPlayers", 2, 5);
+      const room = {
+        code: stringField(body, "code", 100),
+        kind: stringField(body, "kind", 40),
+        mode,
+        players: intField(body, "players", 1, maxPlayers),
+        maxPlayers,
+      };
+      const announced = store.openRoom(auth.group.id, auth.member, room);
+      if (announced) await announceRoom(options, auth.member.name, auth.group.name, room);
+      return json(200, { announced });
+    }
+    if (path === "/api/rooms" && method === "DELETE") {
+      store.closeRoom(auth.member.id);
+      return new Response(null, { status: 204 });
     }
 
     if (path === "/api/games" && method === "GET") return json(200, { games: store.listGames(auth.group.id) });
@@ -213,11 +275,26 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         const body = await readJson(request, MAX_GAME_BODY);
         const log = stringField(body, "log", MAX_GAME_LOG, true);
         if (!/^[A-Za-z0-9+/]*={0,2}$/.test(log)) throw new HttpError(400, "Journal illisible.");
-        return json(200, store.saveGame(auth.group.id, auth.member, cleanSummary(body.summary, id), log));
+        const summary = cleanSummary(body.summary, id);
+        const isNew = store.gameLog(auth.group.id, id) === null;
+        const saved = store.saveGame(auth.group.id, auth.member, summary, log);
+        if (isNew) await announceGame(options, auth.group.name, summary);
+        return json(200, saved);
       }
     }
 
     throw new HttpError(404, "Adresse inconnue.");
+  }
+
+  function accountOf(auth: { member: { id: string } }): string {
+    const id = store.discordIdOf(auth.member.id);
+    if (!id) throw new HttpError(401, "Connexion au groupe expirée : reconnecte-toi avec Discord.");
+    return id;
+  }
+
+  function syncResult(result: ReturnType<CentralStore["syncAccountDeck"]>): Response {
+    if (result === "full") throw new HttpError(409, "Trop de decks synchronisés pour ce compte.");
+    return json(200, result);
   }
 
   function requireAdmin(request: Request): void {
@@ -325,6 +402,92 @@ function stringField(body: Record<string, unknown>, key: string, max: number, al
   if (typeof value !== "string" || (!allowEmpty && !value.trim())) throw new HttpError(400, `Champ « ${key} » manquant.`);
   if (value.length > max) throw new HttpError(400, `Champ « ${key} » trop long.`);
   return value;
+}
+
+function intField(body: Record<string, unknown>, key: string, min: number, max: number): number {
+  const v = body[key];
+  if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) throw new HttpError(400, `Champ « ${key} » invalide.`);
+  return v;
+}
+
+/**
+ * Envoie un message à un webhook Discord (facultatif). Un échec est seulement
+ * journalisé : il ne doit jamais empêcher l'action du joueur. Aucune mention
+ * (`allowed_mentions` vide) : un nom de joueur ou de deck ne peut pinger personne.
+ */
+async function postWebhook(
+  options: HandlerOptions,
+  url: string | undefined,
+  payload: { content: string; embeds?: unknown[] },
+): Promise<void> {
+  if (!url) return;
+  const call = options.discord.fetch ?? fetch;
+  try {
+    const res = await call(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "Magic Trims", ...payload, allowed_mentions: { parse: [] } }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) console.error(`Webhook Discord refusé (${res.status}).`);
+  } catch (err) {
+    console.error("Webhook Discord injoignable :", err);
+  }
+}
+
+/** Prévient le salon Discord de l'ouverture d'une salle. */
+async function announceRoom(
+  options: HandlerOptions,
+  hostName: string,
+  groupName: string,
+  room: { mode: string; players: number; maxPlayers: number },
+): Promise<void> {
+  const label = GAME_MODES[room.mode as keyof typeof GAME_MODES].label;
+  await postWebhook(options, options.webhookUrl, {
+    content: `🎴 **${hostName}** ouvre une partie (${label}, ${room.players}/${room.maxPlayers} joueurs). Ouvre Magic Trims, onglet Jouer → « Parties ouvertes » (groupe ${groupName}).`,
+  });
+}
+
+/** Durée lisible : « 1 h 05 » ou « 42 min ». */
+export function formatDuration(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}` : `${minutes} min`;
+}
+
+/** Annonce le résultat d'une partie enregistrée dans l'historique. */
+async function announceGame(options: HandlerOptions, groupName: string, game: GameSummary): Promise<void> {
+  const label = GAME_MODES[game.mode].label;
+  const winner = game.winners.length ? `🏆 **${game.winners.join(" et ")}** gagne` : "🤝 Égalité, personne ne gagne";
+  const lines = game.players.map(
+    (p) => `${p.winner ? "🏆" : "▫️"} ${p.name}${p.commanders.length ? ` (${p.commanders.join(" / ")})` : ""}${p.eliminated ? ` : ${p.eliminated}` : ""}`,
+  );
+  await postWebhook(options, options.resultsWebhookUrl, {
+    content: `${winner} la partie (${label}, ${game.turns} tours, ${formatDuration(game.durationMs)}, groupe ${groupName}).\n${lines.join("\n")}`.slice(0, 1900),
+  });
+}
+
+/** Annonce un deck nouvellement partagé, avec l'image de son commandant (Scryfall seulement). */
+async function announceDeck(
+  options: HandlerOptions,
+  ownerName: string,
+  groupName: string,
+  deckName: string,
+  deck: ResolvedDeck,
+): Promise<void> {
+  const commander = deck.commanders[0];
+  const names = deck.commanders.map((c) => c.name).join(" / ");
+  const image = commander?.image?.normal ?? commander?.faces?.[0]?.image?.normal;
+  const safeImage = typeof image === "string" && image.startsWith("https://cards.scryfall.io/") ? image : undefined;
+  await postWebhook(options, options.decksWebhookUrl, {
+    content: `📚 **${ownerName}** partage un deck : **${deckName}**${names ? ` (commandant : ${names})` : ""}. À retrouver dans Magic Trims, onglet Decks → Communauté (groupe ${groupName}).`.slice(0, 1900),
+    ...(safeImage ? { embeds: [{ title: names || deckName, image: { url: safeImage } }] } : {}),
+  });
+}
+
+function timeField(body: Record<string, unknown>, key: string): number {
+  const v = body[key];
+  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) throw new HttpError(400, `Champ « ${key} » manquant.`);
+  return v;
 }
 
 function cleanName(name: string): string {

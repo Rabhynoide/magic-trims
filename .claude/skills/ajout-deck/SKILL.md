@@ -23,6 +23,7 @@ Le prompt ne contient que les cartes **non gérées** (texte Oracle et phrases m
 2. **Fichier Oracle du test** (`packages/core/test/<deck>-oracle.json`, copie dans `/mnt/project-files/decks/`) : par script, jamais à la main ni de mémoire.
    - Liste du deck : celle du user (Moxfield, deckstats…), ou à défaut les cartes du prompt.
    - `npx tsx scripts/deck-oracle.mts <liste.txt> packages/core/test/<deck>-oracle.json` (bulk Scryfall en cache, voir **moteur-mesure** ; `--gaps` pour ne garder que les cartes non « full »).
+   - Bulk Scryfall inaccessible (403, fil sans réseau) : compétence **oracle-reconstitue** (préconstruits plus Oracle recopié du prompt, `scripts/deck-oracle-hors-ligne.mts`).
    - Sans liste complète, le prompt suffit pour les cartes non gérées : créer le JSON à partir de leur Oracle collé, même format `{ name, typeLine, oracleText, manaCost, power, toughness, loyalty }`.
 3. **Test de support** : `packages/core/test/<deck>.test.ts`, sur le modèle de `zedruu.test.ts` / `deck-lathril.test.ts` : `cardSupport(carte).level === "full"` pour chaque carte, plus un test de comportement pour les motifs nouveaux (voir **moteur-motif**, étape test).
 4. **Implémentation** : **prompt-moteur** (une seule PR pour tout le deck), phrase par phrase avec **moteur-motif**, notions transverses d'abord.

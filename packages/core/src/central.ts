@@ -69,6 +69,20 @@ export interface SharedDeck {
   updatedAt: number;
 }
 
+/** Deck importé privé, synchronisé entre les appareils d'un même compte. */
+export interface AccountDeckInfo {
+  id: string;
+  name: string;
+  updatedAt: number;
+  /** Supprimé sur un appareil : la suppression doit se propager. */
+  deleted: boolean;
+}
+
+export interface AccountDeck extends AccountDeckInfo {
+  text: string;
+  deck: ResolvedDeck;
+}
+
 export interface ShareDeckInput {
   id: string;
   name: string;
@@ -148,6 +162,33 @@ export interface CentralClientOptions {
 }
 
 /** Petit client HTTP du serveur central. Chaque appel échoue vite et proprement s'il est injoignable. */
+/** Salle d'attente ouverte par un membre du groupe, visible dans la liste « Parties ouvertes ». */
+export interface OpenRoom {
+  /** Identifiant du membre qui héberge (une salle par hôte). */
+  hostId: string;
+  hostName: string;
+  /** Code de connexion à passer à « Rejoindre » (le même que celui donné aux amis). */
+  code: string;
+  /** « internet », « Radmin VPN », « réseau local »… : où le code est valable. */
+  kind: string;
+  mode: string;
+  players: number;
+  maxPlayers: number;
+  openedAt: number;
+}
+
+/** Ce que l'hôte déclare au serveur (renouvelé toutes les ~20 s). */
+export interface OpenRoomInput {
+  code: string;
+  kind: string;
+  mode: string;
+  players: number;
+  maxPlayers: number;
+}
+
+/** Une salle non renouvelée depuis ce délai disparaît de la liste (hôte déconnecté ou appli fermée). */
+export const ROOM_TTL_MS = 60_000;
+
 export class CentralClient {
   readonly url: string;
   private readonly token: string | undefined;
@@ -203,6 +244,25 @@ export class CentralClient {
     return this.request<{ decks: SharedDeck[] }>("GET", "/api/decks").then((r) => r.decks);
   }
 
+  /** Decks importés privés du compte (sans leur contenu), suppressions comprises. */
+  listMyDecks(): Promise<AccountDeckInfo[]> {
+    return this.request<{ decks: AccountDeckInfo[] }>("GET", "/api/my-decks").then((r) => r.decks);
+  }
+
+  getMyDeck(id: string): Promise<AccountDeck> {
+    return this.request("GET", `/api/my-decks/${encodeURIComponent(id)}`, undefined, 30_000);
+  }
+
+  /** Envoie un deck privé ; `applied` est faux si le serveur en avait une version plus récente. */
+  putMyDeck(deck: ShareDeckInput & { updatedAt: number }): Promise<{ applied: boolean; updatedAt: number }> {
+    return this.request("PUT", `/api/my-decks/${encodeURIComponent(deck.id)}`, deck, 30_000);
+  }
+
+  /** Propage la suppression d'un deck privé (la plus récente des deux dates gagne). */
+  deleteMyDeck(id: string, updatedAt: number): Promise<{ applied: boolean; updatedAt: number }> {
+    return this.request("DELETE", `/api/my-decks/${encodeURIComponent(id)}?updatedAt=${Math.round(updatedAt)}`);
+  }
+
   /** Partage un deck (ou met à jour un deck déjà partagé par ce joueur). */
   shareDeck(deck: ShareDeckInput): Promise<SharedDeck> {
     return this.request("PUT", `/api/decks/${encodeURIComponent(deck.id)}`, {
@@ -230,6 +290,20 @@ export class CentralClient {
     return this.request<{ log: string }>("GET", `/api/games/${encodeURIComponent(id)}/log`, undefined, 60_000).then(
       (r) => r.log,
     );
+  }
+
+  /** Déclare (ou renouvelle) la salle d'attente de l'hôte ; `announced` est vrai à l'ouverture. */
+  openRoom(room: OpenRoomInput): Promise<{ announced: boolean }> {
+    return this.request("PUT", "/api/rooms", room);
+  }
+
+  /** Retire la salle de l'hôte (partie lancée ou salon quitté). */
+  closeRoom(): Promise<void> {
+    return this.request("DELETE", "/api/rooms");
+  }
+
+  listRooms(): Promise<OpenRoom[]> {
+    return this.request<{ rooms: OpenRoom[] }>("GET", "/api/rooms").then((r) => r.rooms);
   }
 
   private async request<T>(method: string, path: string, body?: unknown, timeoutMs = this.timeoutMs): Promise<T> {

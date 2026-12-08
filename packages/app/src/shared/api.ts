@@ -6,13 +6,18 @@ import type {
   CentralDiscordAuth,
   CentralDiscordGroup,
   CentralJoinResult,
+  DeckSyncResult,
   DeckEntry,
   DeckIssue,
   GameHistoryEntry,
   LocalizedCard,
+  OpenRoom,
+  OpenRoomInput,
   ResolvedDeck,
   ShareDeckInput,
   SharedDeck,
+  SyncLocalDeck,
+  SyncLocalDeletion,
 } from "@magic-trims/core";
 
 export interface HostInfo {
@@ -48,11 +53,20 @@ export interface CentralApi {
   discordJoin(url: string, auth: CentralDiscordAuth, groupId: string, name: string): Promise<CentralResult<CentralJoinResult & { url: string }>>;
   listDevices(conn: CentralConnection): Promise<CentralResult<(CentralDevice & { current: boolean })[]>>;
   removeDevice(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
+  /** Synchronise les decks importés privés du compte ; renvoie ce qu'il faut écrire ou supprimer ici. */
+  syncMyDecks(
+    conn: CentralConnection,
+    local: { decks: SyncLocalDeck[]; deletions: SyncLocalDeletion[] },
+  ): Promise<CentralResult<DeckSyncResult>>;
   listDecks(conn: CentralConnection): Promise<CentralResult<SharedDeck[]>>;
   shareDeck(conn: CentralConnection, deck: ShareDeckInput): Promise<CentralResult<SharedDeck>>;
   unshareDeck(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
   /** Historique des parties du groupe (renvoie d'abord les parties restées en attente). */
   listGames(conn: CentralConnection): Promise<CentralResult<GameHistoryEntry[]>>;
+  /** Déclare (ou renouvelle) la salle d'attente de l'hôte pour la liste « Parties ouvertes » du groupe. */
+  openRoom(conn: CentralConnection, room: OpenRoomInput): Promise<CentralResult<{ announced: boolean }>>;
+  closeRoom(conn: CentralConnection): Promise<CentralResult<void>>;
+  listRooms(conn: CentralConnection): Promise<CentralResult<OpenRoom[]>>;
   /** Demande où enregistrer le journal d'une partie puis l'écrit ; renvoie le chemin (`null` : annulé). */
   downloadGameLog(conn: CentralConnection, id: string, fileName: string): Promise<CentralResult<string | null>>;
 }

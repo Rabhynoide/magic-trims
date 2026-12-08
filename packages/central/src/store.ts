@@ -1,4 +1,5 @@
-import type { CentralDevice, CentralGroup, CentralMember, GameHistoryEntry, GameSummary, ResolvedDeck, SharedDeck } from "@magic-trims/core";
+import { ROOM_TTL_MS, type OpenRoom, type OpenRoomInput } from "@magic-trims/core";
+import type { AccountDeck, AccountDeckInfo, CentralDevice, CentralGroup, CentralMember, GameHistoryEntry, GameSummary, ResolvedDeck, SharedDeck } from "@magic-trims/core";
 
 /**
  * Données du serveur central, en SQLite : celui des Durable Objects de
@@ -54,6 +55,18 @@ CREATE TABLE IF NOT EXISTS decks (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (group_id, id)
 );
+-- Decks importés privés d'un compte Discord, synchronisés entre ses appareils (jamais visibles du groupe).
+-- Une suppression reste en base (deleted = 1) pour se propager aux autres appareils.
+CREATE TABLE IF NOT EXISTS account_decks (
+  discord_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  text TEXT NOT NULL,
+  deck_json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (discord_id, id)
+);
 CREATE TABLE IF NOT EXISTS games (
   id TEXT NOT NULL,
   group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -95,7 +108,7 @@ CREATE TABLE IF NOT EXISTS game_logs (
 `;
 
 /** Tables à vider, enfants d'abord. */
-const TABLES_TO_DROP = ["game_logs", "games", "decks", "devices", "auth_states", "members", "groups", "meta"];
+const TABLES_TO_DROP = ["game_logs", "games", "account_decks", "decks", "devices", "auth_states", "members", "groups", "meta"];
 
 /** Taille d'un morceau de journal (caractères base64). */
 const LOG_CHUNK = 1_000_000;
@@ -104,6 +117,11 @@ const TOKEN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123
 /** Durée de validité d'une connexion Discord en attente. */
 const AUTH_TTL_MS = 15 * 60_000;
 const MAX_PENDING_AUTH = 200;
+
+/** Nombre maximal de decks (suppressions comprises) gardés par compte. */
+export const MAX_ACCOUNT_DECKS = 300;
+/** Un appareil dont l'horloge avance de plus que cela ne peut pas bloquer les autres. */
+const MAX_CLOCK_SKEW_MS = 10 * 60_000;
 
 /** Compte Discord (identifiant stable et nom d'affichage). */
 export interface DiscordIdentity {
@@ -182,6 +200,7 @@ export class CentralStore {
 
   /** Efface toutes les données (groupes, joueurs, decks, parties) et repart d'un schéma neuf. */
   reset(): void {
+    this.rooms.clear();
     for (const table of TABLES_TO_DROP) this.sql.script(`DROP TABLE IF EXISTS ${table}`);
     this.create();
     (this as { needsReset: boolean }).needsReset = false;
@@ -435,6 +454,11 @@ export class CentralStore {
     return { id: deck.id, name: deck.name, text: deck.text, deck: deck.deck, owner, updatedAt };
   }
 
+  /** Le deck est-il déjà partagé dans ce groupe ? */
+  hasDeck(groupId: string, id: string): boolean {
+    return this.ownerOf(groupId, id) !== undefined;
+  }
+
   /** `"missing"` si le deck n'existe pas, `"forbidden"` s'il appartient à un autre joueur. */
   deleteDeck(groupId: string, ownerId: string, id: string): "ok" | "missing" | "forbidden" {
     const existing = this.ownerOf(groupId, id);
@@ -478,6 +502,44 @@ export class CentralStore {
     return { ...summary, reportedBy: reporter, logSize };
   }
 
+  /**
+   * Salles d'attente ouvertes, gardées en mémoire seulement : elles ne
+   * survivent pas à un redémarrage du serveur (l'hôte les redéclare au
+   * battement suivant) et expirent sans nouvelles de l'hôte.
+   */
+  private readonly rooms = new Map<string, OpenRoom & { groupId: string; seenAt: number }>();
+
+  /** Déclare ou renouvelle la salle de `host` ; vrai si elle vient de s'ouvrir (pour l'annoncer une seule fois). */
+  openRoom(groupId: string, host: CentralMember, input: OpenRoomInput, now = Date.now()): boolean {
+    this.expireRooms(now);
+    const existing = this.rooms.get(host.id);
+    this.rooms.set(host.id, {
+      hostId: host.id,
+      hostName: host.name,
+      ...input,
+      openedAt: existing?.openedAt ?? now,
+      groupId,
+      seenAt: now,
+    });
+    return !existing;
+  }
+
+  closeRoom(hostId: string): void {
+    this.rooms.delete(hostId);
+  }
+
+  listRooms(groupId: string, now = Date.now()): OpenRoom[] {
+    this.expireRooms(now);
+    return [...this.rooms.values()]
+      .filter((r) => r.groupId === groupId)
+      .sort((a, b) => b.openedAt - a.openedAt)
+      .map(({ groupId: _g, seenAt: _s, ...room }) => room);
+  }
+
+  private expireRooms(now: number): void {
+    for (const [id, room] of this.rooms) if (now - room.seenAt > ROOM_TTL_MS) this.rooms.delete(id);
+  }
+
   /** Les parties du groupe, les plus récentes d'abord. */
   listGames(groupId: string, limit = 500): GameHistoryEntry[] {
     return this.sql
@@ -500,6 +562,66 @@ export class CentralStore {
     return this.sql.all<{ id: string }>("SELECT id FROM games WHERE group_id = ? AND id = ?", groupId, id).length > 0
       ? ""
       : null;
+  }
+
+  /** Compte Discord d'un joueur (les decks privés suivent le compte, pas le groupe). */
+  discordIdOf(memberId: string): string | undefined {
+    return this.sql.all<{ discord_id: string }>("SELECT discord_id FROM members WHERE id = ?", memberId)[0]?.discord_id;
+  }
+
+  listAccountDecks(discordId: string): AccountDeckInfo[] {
+    return this.sql
+      .all<{ id: string; name: string; updated_at: number; deleted: number }>(
+        "SELECT id, name, updated_at, deleted FROM account_decks WHERE discord_id = ? ORDER BY updated_at DESC",
+        discordId,
+      )
+      .map((r) => ({ id: r.id, name: r.name, updatedAt: r.updated_at, deleted: r.deleted === 1 }));
+  }
+
+  getAccountDeck(discordId: string, id: string): AccountDeck | undefined {
+    const r = this.sql.all<{ name: string; text: string; deck_json: string; updated_at: number; deleted: number }>(
+      "SELECT name, text, deck_json, updated_at, deleted FROM account_decks WHERE discord_id = ? AND id = ?",
+      discordId,
+      id,
+    )[0];
+    if (!r || r.deleted === 1) return undefined;
+    return { id, name: r.name, text: r.text, deck: JSON.parse(r.deck_json) as ResolvedDeck, updatedAt: r.updated_at, deleted: false };
+  }
+
+  /**
+   * Enregistre un deck privé ou sa suppression (`deck` absent) : la version la
+   * plus récente gagne, à égalité on garde celle du serveur. Renvoie `applied`
+   * faux si le serveur avait déjà mieux, et `"full"` si le compte a trop de decks.
+   */
+  syncAccountDeck(
+    discordId: string,
+    input: { id: string; updatedAt: number; deck?: { name: string; text: string; deck: ResolvedDeck } },
+  ): { applied: boolean; updatedAt: number } | "full" {
+    const updatedAt = Math.min(Math.round(input.updatedAt), Date.now() + MAX_CLOCK_SKEW_MS);
+    const existing = this.sql.all<{ updated_at: number }>(
+      "SELECT updated_at FROM account_decks WHERE discord_id = ? AND id = ?",
+      discordId,
+      input.id,
+    )[0];
+    if (existing && existing.updated_at >= updatedAt) return { applied: false, updatedAt: existing.updated_at };
+    if (!existing) {
+      const count = this.sql.all<{ n: number }>("SELECT COUNT(*) AS n FROM account_decks WHERE discord_id = ?", discordId)[0]!.n;
+      if (count >= MAX_ACCOUNT_DECKS) return "full";
+    }
+    const d = input.deck;
+    this.sql.run(
+      `INSERT INTO account_decks (discord_id, id, name, text, deck_json, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (discord_id, id) DO UPDATE SET name = excluded.name, text = excluded.text,
+         deck_json = excluded.deck_json, updated_at = excluded.updated_at, deleted = excluded.deleted`,
+      discordId,
+      input.id,
+      d ? d.name : "",
+      d ? d.text : "",
+      d ? JSON.stringify(d.deck) : "{}",
+      updatedAt,
+      d ? 0 : 1,
+    );
+    return { applied: true, updatedAt };
   }
 
   private ownerOf(groupId: string, id: string): string | undefined {

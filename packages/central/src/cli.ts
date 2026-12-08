@@ -135,7 +135,7 @@ if (!clientId || !clientSecret) {
   process.exit(1);
 }
 const { startCentralServer } = await local();
-const server = await startCentralServer({ port, dbPath, discord: { clientId, clientSecret } });
+const server = await startCentralServer({ port, dbPath, discord: { clientId, clientSecret }, ...(process.env.DISCORD_WEBHOOK_URL ? { webhookUrl: process.env.DISCORD_WEBHOOK_URL } : {}), ...(process.env.DISCORD_RESULTS_WEBHOOK_URL ? { resultsWebhookUrl: process.env.DISCORD_RESULTS_WEBHOOK_URL } : {}), ...(process.env.DISCORD_DECKS_WEBHOOK_URL ? { decksWebhookUrl: process.env.DISCORD_DECKS_WEBHOOK_URL } : {}) });
 console.log(`Serveur central d'essai lancé : http://localhost:${server.port}`);
 console.log(`Données : ${dbPath}`);
 if (server.store.needsReset) console.log("\nCette base vient de l'ancien système : lance d'abord « npm run central -- reinitialiser --oui ».");

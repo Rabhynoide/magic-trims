@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
+import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, syncAccountDecks, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
 import { CentralStore } from "../src/store.js";
 import { RESET_CONFIRMATION } from "../src/handler.js";
@@ -129,6 +129,46 @@ describe("serveur central", () => {
 
     await remi.unshareDeck("d1");
     expect(await alex.listDecks()).toEqual([]);
+  });
+
+  it("synchronise les decks importés privés entre les appareils d'un compte", async () => {
+    const { group, url } = await start();
+    const pc = (await join(url, group.id, "1", "Rémi", "PC fixe")).client;
+    const portable = (await join(url, group.id, "1", "Rémi", "Portable")).client;
+    const alex = (await join(url, group.id, "4", "Alex")).client;
+    const local = (id: string, name: string, updatedAt: number): SyncLocalDeck => ({ id, name, text: `1 ${name}`, deck: deck(name), updatedAt });
+
+    // Le PC fixe envoie deux decks ; le portable (vide) les reçoit.
+    const first = await syncAccountDecks(pc, { decks: [local("a", "Sheoldred", 1000), local("b", "Zedruu", 1000)], deletions: [] });
+    expect(first.uploaded).toBe(2);
+    const second = await syncAccountDecks(portable, { decks: [], deletions: [] });
+    expect(second.download.map((d) => d.name).sort()).toEqual(["Sheoldred", "Zedruu"]);
+    expect(second.download[0]!.deck.commanders).toHaveLength(1);
+
+    // Le plus récent gagne : le portable modifie « a », le PC fixe le reçoit.
+    await syncAccountDecks(portable, { decks: [local("a", "Sheoldred v2", 2000), local("b", "Zedruu", 1000)], deletions: [] });
+    const third = await syncAccountDecks(pc, { decks: [local("a", "Sheoldred", 1000), local("b", "Zedruu", 1000)], deletions: [] });
+    expect(third.download.map((d) => d.name)).toEqual(["Sheoldred v2"]);
+    expect(third.uploaded).toBe(0);
+
+    // Une version locale plus ancienne ne remplace pas celle du serveur.
+    expect((await pc.putMyDeck({ id: "a", name: "Vieux", text: "", deck: deck("v"), updatedAt: 500 })).applied).toBe(false);
+
+    // La suppression se propage, et un deck modifié ailleurs après une suppression revient.
+    const del = await syncAccountDecks(pc, { decks: [local("a", "Sheoldred v2", 2000)], deletions: [{ id: "b", deletedAt: 3000 }] });
+    expect(del.settledDeletions).toEqual(["b"]);
+    const gone = await syncAccountDecks(portable, { decks: [local("a", "Sheoldred v2", 2000), local("b", "Zedruu", 1000)], deletions: [] });
+    expect(gone.remove).toEqual(["b"]);
+    const back = await syncAccountDecks(pc, { decks: [local("a", "Sheoldred v2", 2000)], deletions: [{ id: "b", deletedAt: 500 }] });
+    expect(back.download).toEqual([]); // la suppression (3000) est plus récente que 500 : rien ne revient
+    await syncAccountDecks(portable, { decks: [local("b", "Zedruu", 4000)], deletions: [] });
+    const revived = await syncAccountDecks(pc, { decks: [], deletions: [{ id: "b", deletedAt: 3500 }] });
+    expect(revived.download.map((d) => d.id).sort()).toEqual(["a", "b"]);
+
+    // Privé : un autre compte ne voit rien, et les decks partagés du groupe restent séparés.
+    expect(await alex.listMyDecks()).toEqual([]);
+    expect(await alex.listDecks()).toEqual([]);
+    await expect(alex.getMyDeck("a")).rejects.toMatchObject({ status: 404 });
   });
 
   it("ne mélange pas les decks de deux groupes", async () => {
@@ -404,5 +444,158 @@ describe("historique des parties", () => {
     expect(await bad({ ...summary("g1", 10_000_000), mode: "inconnu" })).toBe(400);
     expect(await bad(summary("g1", 10_000_000), "pas du base64 !")).toBe(400);
     expect(await new CentralClient({ url, token: "faux" }).listGames().catch((e: CentralError) => e.status)).toBe(401);
+  });
+});
+
+describe("parties ouvertes du groupe", () => {
+  const room = { code: "2J8CS-E5EBJ", kind: "internet", mode: "freeForAll", players: 1, maxPlayers: 4 };
+
+  /** Serveur dont le faux Discord enregistre aussi les appels au webhook. */
+  async function startWithWebhook(webhookUrl?: string, extra: { resultsWebhookUrl?: string; decksWebhookUrl?: string } = {}) {
+    const hooks: { url: string; body: Record<string, unknown> }[] = [];
+    const call = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith("https://discord.com/api/webhooks/")) {
+        hooks.push({ url: String(url), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
+        return new Response(null, { status: 204 });
+      }
+      return fakeDiscord(url, init);
+    }) as typeof fetch;
+    const server = await startCentralServer({
+      port: 0,
+      hostname: "127.0.0.1",
+      dbPath: ":memory:",
+      adminKey: "cle-admin",
+      discord: { clientId: "cid", clientSecret: "secret", fetch: call },
+      ...(webhookUrl ? { webhookUrl } : {}),
+      ...extra,
+    });
+    servers.push(server);
+    const group = server.store.createGroup("Les amis", { guildId: "G1" });
+    return { server, group, url: `http://127.0.0.1:${server.port}`, hooks };
+  }
+
+  it("montre la salle ouverte aux membres du groupe, avec le nombre de places, puis la retire", async () => {
+    const { group, url } = await startWithWebhook();
+    const remi = (await join(url, group.id, "1", "Rémi")).client;
+    const lea = (await join(url, group.id, "4", "Léa")).client;
+    expect(await lea.listRooms()).toEqual([]);
+    expect(await remi.openRoom(room)).toEqual({ announced: true });
+    expect(await remi.openRoom({ ...room, players: 2 })).toEqual({ announced: false }); // battement
+    const rooms = await lea.listRooms();
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0]).toMatchObject({ hostName: "Rémi", code: room.code, players: 2, maxPlayers: 4, mode: "freeForAll" });
+    await remi.closeRoom();
+    expect(await lea.listRooms()).toEqual([]);
+  });
+
+  it("ne montre pas les salles d'un autre groupe et refuse les valeurs invalides", async () => {
+    const { server, group, url } = await startWithWebhook();
+    const other = server.store.createGroup("Autres", { guildId: "G2" });
+    const remi = (await join(url, group.id, "1", "Rémi")).client;
+    const eve = (await join(url, other.id, "5", "Eve")).client;
+    await remi.openRoom(room);
+    expect(await eve.listRooms()).toEqual([]);
+    for (const bad of [{ ...room, mode: "inconnu" }, { ...room, players: 9 }, { ...room, maxPlayers: 1 }, { ...room, code: "" }]) {
+      await expect(remi.openRoom(bad)).rejects.toMatchObject({ status: 400 });
+    }
+    expect(await new CentralClient({ url, token: "faux" }).listRooms().catch((e: CentralError) => e.status)).toBe(401);
+  });
+
+  it("fait disparaître une salle dont l'hôte ne donne plus de nouvelles", async () => {
+    const { server, group, url } = await startWithWebhook();
+    const remi = await join(url, group.id, "1", "Rémi");
+    const host = { id: remi.joined.member.id, name: "Rémi" } as never;
+    const now = Date.now();
+    server.store.openRoom(group.id, host, room, now - 61_000);
+    expect(server.store.listRooms(group.id, now)).toEqual([]);
+    server.store.openRoom(group.id, host, room, now - 30_000);
+    expect(server.store.listRooms(group.id, now)).toHaveLength(1);
+  });
+
+  it("prévient le salon Discord une seule fois à l'ouverture, sans mention possible", async () => {
+    const { group, url, hooks } = await startWithWebhook("https://discord.com/api/webhooks/1/abc");
+    const remi = (await join(url, group.id, "1", "@everyone Rémi")).client;
+    await remi.openRoom(room);
+    await remi.openRoom({ ...room, players: 2 });
+    expect(hooks).toHaveLength(1);
+    expect(hooks[0]!.body.content).toContain("ouvre une partie");
+    expect(hooks[0]!.body.content).toContain("1/4");
+    expect(hooks[0]!.body.allowed_mentions).toEqual({ parse: [] });
+    await remi.closeRoom();
+    await remi.openRoom(room); // nouvelle ouverture : nouveau message
+    expect(hooks).toHaveLength(2);
+  });
+
+  it("ouvre la salle même sans webhook ou si Discord refuse le message", async () => {
+    const none = await startWithWebhook();
+    const a = (await join(none.url, none.group.id, "1", "Rémi")).client;
+    expect(await a.openRoom(room)).toEqual({ announced: true });
+    const failing = await startWithWebhook("https://example.invalid/hook");
+    const b = (await join(failing.url, failing.group.id, "1", "Rémi")).client;
+    expect(await b.openRoom(room)).toEqual({ announced: true });
+    expect(await b.listRooms()).toHaveLength(1);
+  });
+});
+
+describe("annonces Discord des résultats et des decks", () => {
+  const hook = (n: string) => `https://discord.com/api/webhooks/${n}/abc`;
+  async function start(extra: { resultsWebhookUrl?: string; decksWebhookUrl?: string }, status = 204) {
+    const hooks: { url: string; body: Record<string, any> }[] = [];
+    const call = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith("https://discord.com/api/webhooks/")) {
+        hooks.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+        return new Response(null, { status });
+      }
+      return fakeDiscord(url, init);
+    }) as typeof fetch;
+    const server = await startCentralServer({ port: 0, hostname: "127.0.0.1", dbPath: ":memory:", adminKey: "k", discord: { clientId: "cid", clientSecret: "secret", fetch: call }, ...extra });
+    servers.push(server);
+    const group = server.store.createGroup("Les amis", { guildId: "G1" });
+    const url = `http://127.0.0.1:${server.port}`;
+    return { hooks, client: (await join(url, group.id, "1", "@everyone Rémi")).client };
+  }
+  const game = (id: string): GameSummary => ({
+    id, mode: "freeForAll", startedAt: 1, endedAt: 4_000_000, durationMs: 3_900_000, turns: 12,
+    players: [{ name: "Rémi", commanders: ["Atraxa"], winner: true }, { name: "Léa", commanders: ["Korvold"], winner: false, eliminated: "points de vie" }],
+    winners: ["Rémi"],
+  });
+
+  it("annonce une partie enregistrée une seule fois, sans mention", async () => {
+    const { hooks, client } = await start({ resultsWebhookUrl: hook("r") });
+    await client.reportGame({ summary: game("g1"), log: "QQ==" });
+    await client.reportGame({ summary: game("g1"), log: "QQ==" });
+    expect(hooks).toHaveLength(1);
+    expect(hooks[0]!.url).toBe(hook("r"));
+    expect(hooks[0]!.body.content).toContain("Rémi");
+    expect(hooks[0]!.body.content).toContain("1 h 05");
+    expect(hooks[0]!.body.content).toContain("Atraxa");
+    expect(hooks[0]!.body.allowed_mentions).toEqual({ parse: [] });
+  });
+
+  it("annonce un deck nouvellement partagé avec l'image Scryfall, pas à chaque mise à jour", async () => {
+    const { hooks, client } = await start({ decksWebhookUrl: hook("d") });
+    const withImage = (src: string) => {
+      const d = deck("Sheoldred");
+      (d.commanders[0] as { image?: unknown }).image = { small: src, normal: src, large: src };
+      return d;
+    };
+    await client.shareDeck({ id: "d1", name: "Sheoldred", text: "", deck: withImage("https://cards.scryfall.io/normal/x.jpg") });
+    await client.shareDeck({ id: "d1", name: "Sheoldred v2", text: "", deck: deck("Sheoldred") });
+    await client.shareDeck({ id: "d2", name: "Autre", text: "", deck: withImage("https://evil.example/x.jpg") });
+    expect(hooks).toHaveLength(2);
+    expect(hooks[0]!.body.content).toContain("Sheoldred");
+    expect(hooks[0]!.body.embeds[0].image.url).toBe("https://cards.scryfall.io/normal/x.jpg");
+    expect(hooks[1]!.body.embeds).toBeUndefined();
+  });
+
+  it("n'envoie rien sans webhook et n'échoue pas si Discord refuse", async () => {
+    const none = await start({});
+    await none.client.reportGame({ summary: game("g1"), log: "QQ==" });
+    await none.client.shareDeck({ id: "d1", name: "A", text: "", deck: deck("A") });
+    expect(none.hooks).toHaveLength(0);
+    const refused = await start({ resultsWebhookUrl: hook("r"), decksWebhookUrl: hook("d") }, 500);
+    await refused.client.reportGame({ summary: game("g1"), log: "QQ==" });
+    await refused.client.shareDeck({ id: "d1", name: "A", text: "", deck: deck("A") });
+    expect(refused.hooks).toHaveLength(2);
   });
 });
