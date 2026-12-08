@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Compétence `analyser-campagne` (outil de développement)** : méthode écrite pour analyser le dossier d'une campagne de bugs (comparaison avec la précédente, fausses alertes, une issue par famille, modèle conseillé). Aucun changement en jeu. (PR 459)
+
 - **Campagne de bugs : second faux positif corrigé** : un équipement ou une aura mis hors phase avec son hôte n'est plus signalé comme « attaché hors du champ de bataille » (702.26). Outil de développement uniquement. (PR 458)
 
 - **Cartes à aventure : la carte part en exil et la créature se lance ensuite (715.3d)** : après la résolution d'une Aventure (ex. Pas fertiles de Géant de tige de haricot), la carte allait au cimetière ; elle est maintenant exilée et son lanceur peut lancer la créature depuis l'exil, sans limite de durée (menu « Lancer … (aventure) » dans la pile Exil, nom de la carte dans la langue choisie). L'Aventure ne se relance pas depuis l'exil ; une Aventure contrecarrée ou sans cible légale va au cimetière, une copie ne donne rien. Concerne les 22 cartes à aventure des préconstruits. Version du moteur 5 ; menu non vérifié à l'écran Windows. (PR 453)
