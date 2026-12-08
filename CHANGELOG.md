@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Prompt moteur plus utile (aucun changement en jeu)** : le texte généré conseille le modèle (cartes simples → Sonnet, cartes délicates côté règles → Opus, avec proposition de deux fils séparés), rappelle de s'assigner l'issue, de chercher les issues de campagne du deck, de respecter les règles officielles, de lancer la campagne de bugs sur le deck avant de le déclarer à 100 %, d'augmenter `ENGINE_VERSION` et de fusionner quand la CI est verte.
+
 - **Annonce Discord des releases simplifiée** : seulement la liste des changements, la version du moteur et un seul lien vers la page de la release (plus de liens de PR, « by @… » ni « Full Changelog »). Rien ne change en jeu.
 
 - **Campagne de bugs : decks importés et de la communauté (outil de développement, aucun changement en jeu)** : sans option, la campagne joue tous les decks à 100 % auto des préconstruits, de tes decks importés dans l'appli et des decks partagés du groupe ; `--sources precons,importes,communaute` restreint, `--lister` montre la source de chaque deck. L'appli écrit pour cela `miroir-campagne.json` dans son dossier de données (decks importés + connexion au groupe, aucun secret en argument) ; serveur injoignable ou fichier absent : signalé, la campagne continue. Procédure dans `docs/campagne-bugs.md`.
