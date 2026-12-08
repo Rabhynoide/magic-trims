@@ -892,7 +892,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           let kickCount: number | undefined;
           if (kicked === "multi") {
-            const value = await ui.ask("Combien de fois payer le multikicker ?", "1", "number");
+            const value = await ui.ask(kickInfo?.squad ? "Combien de fois payer l'escouade ?" : "Combien de fois payer le multikicker ?", "1", "number");
             if (value === null) return;
             kickCount = Math.max(1, Math.floor(Number(value) || 1));
           }
@@ -915,6 +915,15 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               if (!chosen) return;
               if (!replicateTap.includes(chosen[0]!.id)) replicateTap.push(chosen[0]!.id);
             }
+          }
+          // Escouade à coût en cartes (702.157a) : les cartes de la main à défausser ou du cimetière à exiler, pour chaque paiement.
+          const squadCards: string[] = [];
+          const squadPer = kickInfo?.squad ? (kickInfo.discard ?? kickInfo.exileGraveyard ?? 0) : 0;
+          while (squadCards.length < squadPer * (kickCount ?? 1)) {
+            const total = squadPer * (kickCount ?? 1);
+            const chosen = await ui.chooseTargets(cardName(view, card), id, [kickInfo?.discard ? { label: `carte de ta main à défausser (escouade, ${squadCards.length + 1}/${total})`, hand: true, choice: true } : { label: `carte de ton cimetière à exiler (escouade, ${squadCards.length + 1}/${total})`, graveyard: { types: [], whose: "you" }, choice: true }]);
+            if (!chosen) return;
+            if (chosen[0]!.id !== id && !squadCards.includes(chosen[0]!.id)) squadCards.push(chosen[0]!.id);
           }
           // Conspiration (702.78a) : deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
           const conspire: string[] = [];
@@ -1103,6 +1112,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(evoke ? { evoke } : {}),
             ...(kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? { kicked: true } : {}),
             ...(replicateTap.length > 0 ? { replicateTap } : {}),
+            ...(squadCards.length > 0 ? { squadCards } : {}),
             ...(conspire.length > 0 ? { conspire } : {}),
             ...(Array.isArray(kicked) ? { kickers: kicked } : {}),
             ...(casualty ? { casualty } : {}),
@@ -1160,6 +1170,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         items.push({ label: `Lancer ${f.name} avec conspiration (engager deux créatures de sa couleur pour le copier)`, onClick: cast(false, undefined, undefined, "conspire") });
       }
       if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana ?? `(engager un ${kicker.tap ?? "permanent"} par paiement)`} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.squad) items.push({ label: `Lancer ${f.name} avec escouade ${[kicker.mana, kicker.discard ? `défausser ${kicker.discard} carte(s)` : "", kicker.exileGraveyard ? `exiler ${kicker.exileGraveyard} cartes de ton cimetière` : ""].filter(Boolean).join(", ")} (un jeton copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       // Plusieurs kickers (702.33b) : l'un, l'autre ou les deux.

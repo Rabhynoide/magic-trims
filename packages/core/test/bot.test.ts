@@ -286,17 +286,17 @@ describe("Bot et obligations d'attaque (508.1d)", () => {
 
   it("passPriority refusé pendant le choix d'un autre joueur : le message nomme celui qui doit choisir", () => {
     let g = keepAllHands(newTestGame(3));
-    const spell = g.players.p1.zones.hand[0]!;
+    const spell = g.players.p1!.zones.hand[0]!;
     g.cardData[g.cards[spell]!.cardId] = { ...fakeCard("Sort", { typeLine: "Sorcery", manaCost: "{1}" }), id: g.cards[spell]!.cardId };
     g = structuredClone(g);
     g.cards[spell]!.zone = "stack";
-    g.players.p1.zones.hand = g.players.p1.zones.hand.filter((id) => id !== spell);
+    g.players.p1!.zones.hand = g.players.p1!.zones.hand.filter((id) => id !== spell);
     g.stack.push(spell);
     g.cards[spell]!.cardChoice = { index: 0, options: ["choix:A", "choix:B"], min: 1, max: 1, label: "choix", playerId: "p2" } as never;
     g.priority = { playerId: "p1", passed: [] };
     const r = applyAction(g, { actorId: "p1", action: { type: "passPriority" } });
     expect(r.ok).toBe(false);
-    expect(!r.ok && r.error).toContain(`${g.players.p2.name} doit d'abord choisir une carte`);
+    expect(!r.ok && r.error).toContain(`${g.players.p2!.name} doit d'abord choisir une carte`);
     expect(chooseBotAction(g, "p2")).toMatchObject({ type: "chooseCards" });
   });
 });

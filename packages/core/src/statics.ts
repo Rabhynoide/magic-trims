@@ -3168,6 +3168,12 @@ export interface KickerInfo {
   replicate?: boolean;
   /** Plusieurs kickers distincts (702.33b, « Kicker {1}{U} and/or {B} ») : chaque coût se paie au plus une fois, l'un, l'autre ou les deux. */
   options?: string[];
+  /** Escouade (702.157a) : coût supplémentaire payé autant de fois que voulu ; en arrivant, un jeton copie par paiement. */
+  squad?: boolean;
+  /** Thrill-Kill Disciple (« Squad—{1}, Discard a card. ») : cartes de la main défaussées par paiement. */
+  discard?: number;
+  /** Ruthless Radrat (« Squad—Exile four cards from your graveyard. ») : cartes de son cimetière exilées par paiement. */
+  exileGraveyard?: number;
 }
 
 /**
@@ -3258,9 +3264,35 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
   if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
   if ((m = /^Replicate ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true, replicate: true };
+  const squad = squadCost(text);
+  if (squad) return squad;
   // Exterminate! : « Replicate—Tap an untapped Dalek you control » (un permanent différent par paiement).
   if ((m = /^Replicate\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]!, multi: true, replicate: true };
   return null;
+}
+
+/**
+ * Escouade (702.157a) : « Squad {2} », « Squad—{1}, Discard a card. », « Squad—Exile four cards from your graveyard. » :
+ * le coût d'un paiement (mana, cartes à défausser, cartes du cimetière à exiler), ou `null` si la ligne n'est pas lue.
+ */
+export function squadCost(text: string): KickerInfo | null {
+  const m = /^Squad(?: ((?:\{[^}]+\})+)|\s*[—–-]\s*([^\n(]+?))\.?(?:\s*\(|$)/m.exec(text);
+  if (!m) return null;
+  if (m[1]) return { mana: m[1], multi: true, squad: true };
+  const info: KickerInfo = { multi: true, squad: true };
+  for (const part of m[2]!.split(/,\s*/)) {
+    let p: RegExpExecArray | null;
+    if (/^(?:\{[^}]+\})+$/.test(part)) info.mana = (info.mana ?? "") + part;
+    else if ((p = /^discard (a|an|one|two|three|\d+) cards?$/i.exec(part))) info.discard = wordCount(p[1]!);
+    else if ((p = /^exile (a|an|one|two|three|four|five|six|\d+) cards? from your graveyard$/i.exec(part))) info.exileGraveyard = wordCount(p[1]!);
+    else return null;
+  }
+  return info;
+}
+
+function wordCount(w: string): number {
+  const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+  return words[w.toLowerCase()] ?? parseInt(w, 10);
 }
 
 /** « Flashback {2}{R} » (702.34) : le coût pour lancer la carte depuis le cimetière, ou `null`. */

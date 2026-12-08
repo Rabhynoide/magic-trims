@@ -55,3 +55,4 @@ export * from "./ia/determinisation.js";
 export * from "./ia/bot-evalue.js";
 export * from "./ia/recherche.js";
 export * from "./ia/niveaux.js";
+export * from "./ia/bot-test.js";

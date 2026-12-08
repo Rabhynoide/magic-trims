@@ -102,6 +102,8 @@ export type GameAction =
       conspire?: CardInstanceId[];
       /** Réplique « Tap an untapped Dalek you control » (Exterminate!) : un permanent engagé par paiement (`kickCount`). */
       replicateTap?: CardInstanceId[];
+      /** Escouade à coût en cartes (702.157a, Thrill-Kill Disciple, Ruthless Radrat) : les cartes défaussées ou exilées du cimetière, pour tous les paiements (`kickCount`). */
+      squadCards?: CardInstanceId[];
       /** Saga avec lecture anticipée (« Read ahead ») : le chapitre de départ. */
       chapter?: number;
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
