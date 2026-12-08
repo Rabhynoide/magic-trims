@@ -5,11 +5,12 @@
 // (liste Moxfield / Archidekt…). Les cartes viennent du bulk Oracle de Scryfall en cache (scripts/photo-moteur/oracle-cache.mts).
 // Options : --parties N (10) · --graine S (aléatoire ; la partie i prend S+i) · --sortie DOSSIER (défaut : <tmp>/magic-trims-parties, hors dépôt)
 //           --max-actions N (20000) · --max-tours N (60) · --tourner (tourne les decks d'une partie à l'autre : place de départ équilibrée)
+//           --fils N (un par cœur) : parties jouées en même temps, chacune dans un thread
 // Sortie : un résumé court sur la sortie standard ; replays dans <sortie>/parties-<date>.jsonl.gz (ligne 1 : en-tête avec decks et version,
-// puis une ligne par partie : graine, résultat, actions). Code de sortie 1 s'il y a un plantage ou un gel. Chaque partie tourne dans un thread : --delai S (60) = silence maximal avant de la déclarer gelée.
+// puis une ligne par partie : graine, résultat, actions). Code de sortie 1 s'il y a un plantage ou un gel. --delai S (60) = silence maximal d'une partie avant de la déclarer gelée.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -130,33 +131,59 @@ let waitingRefusals = 0;
 const frozen: { seed: number; detail: string }[] = [];
 const blocked: { seed: number; detail: string }[] = [];
 let totalActions = 0, totalTurns = 0;
-/** Une partie dans un thread à part : un gel du moteur (boucle sans fin) est repéré au bout de `--delai` secondes au lieu de bloquer le script. */
-async function runGame(gameDecks: SimDeck[], seed: number): Promise<{ result: SimResult; replay: SimAction[] }> {
-  const worker = new Worker(new URL("./partie-worker.mts", import.meta.url), {
-    execArgv: ["--import", "tsx"],
-    workerData: { decks: gameDecks, seed, maxActions, maxTurns },
-  });
+/**
+ * Les parties tournent dans des threads (`--fils N`, par défaut un par cœur, au plus le nombre de parties) : plusieurs
+ * à la fois, et un gel du moteur (boucle sans fin) est repéré au bout de `--delai` secondes sans bloquer le script
+ * (le thread gelé est arrêté et remplacé). Les résultats sont repris dans l'ordre des parties : même sortie qu'en série.
+ */
+interface Slot { worker: Worker }
+const newSlot = (): Slot => ({ worker: new Worker(new URL("./partie-worker.mts", import.meta.url), { execArgv: ["--import", "tsx"] }) });
+async function runGame(slot: Slot, gameDecks: SimDeck[], seed: number): Promise<{ result: SimResult; replay: SimAction[]; frozen: boolean }> {
   let progress = { actions: 0, turn: 1 };
   return await new Promise((res, rej) => {
+    const { worker } = slot;
+    const cleanup = () => { clearTimeout(timer); worker.off("message", onMessage); worker.off("error", onError); };
     const timer = setTimeout(() => {
+      cleanup();
       void worker.terminate();
       res({
         result: { seed, end: "gel", winners: [], turns: progress.turn, actions: progress.actions, refusals: [], eliminated: {}, detail: `aucune réponse depuis ${timeoutMs / 1000} s, après ~${progress.actions} actions (tour ${progress.turn}) ; rejouer avec la même graine` },
         replay: [],
+        frozen: true,
       });
     }, timeoutMs);
-    worker.on("message", (m: { progress?: typeof progress; done?: { result: SimResult; replay: SimAction[] } }) => {
+    const onMessage = (m: { progress?: typeof progress; done?: { result: SimResult; replay: SimAction[] } }) => {
       if (m.progress) { progress = m.progress; timer.refresh(); }
-      if (m.done) { clearTimeout(timer); res(m.done); void worker.terminate(); }
-    });
-    worker.on("error", (e) => { clearTimeout(timer); rej(e); });
+      if (m.done) { cleanup(); res({ ...m.done, frozen: false }); }
+    };
+    const onError = (e: Error) => { cleanup(); rej(e); };
+    worker.on("message", onMessage);
+    worker.on("error", onError);
+    worker.postMessage({ decks: gameDecks, seed, maxActions, maxTurns });
   });
 }
+const threads = Math.max(1, Math.min(num("fils", availableParallelism()), parties));
+const games = Array.from({ length: parties }, (_, i) => ({
+  seed: (baseSeed + i) >>> 0,
+  ordre: decks.map((_, k) => (k + (rotate ? i : 0)) % decks.length),
+}));
+const outcomes: { result: SimResult; replay: SimAction[] }[] = new Array(parties);
 const t0 = performance.now();
+let next = 0;
+await Promise.all(Array.from({ length: threads }, async () => {
+  let slot = newSlot();
+  while (next < parties) {
+    const i = next++;
+    const { seed, ordre } = games[i]!;
+    const { frozen, ...outcome } = await runGame(slot, ordre.map((k) => decks[k]!), seed);
+    outcomes[i] = outcome;
+    if (frozen) slot = newSlot();
+  }
+  await slot.worker.terminate();
+}));
 for (let i = 0; i < parties; i++) {
-  const seed = (baseSeed + i) >>> 0;
-  const ordre = decks.map((_, k) => (k + (rotate ? i : 0)) % decks.length);
-  const { result, replay } = await runGame(ordre.map((k) => decks[k]!), seed);
+  const { seed, ordre } = games[i]!;
+  const { result, replay } = outcomes[i]!;
   result.winners = result.winners.map((w) => ordre[w]!);
   ends[result.end] = (ends[result.end] ?? 0) + 1;
   for (const w of result.winners) wins[w]!++;
@@ -181,10 +208,10 @@ writeFileSync(file, gzipSync(outLines.join("\n") + "\n"));
 
 // --- Résumé court ----------------------------------------------------------------------------------
 const out: string[] = [];
-out.push(`${parties} parties à ${decks.length} bots en ${secs.toFixed(1)} s (moteur ${header.moteur}, graine ${baseSeed}${rotate ? ", decks tournants" : ""})`);
+out.push(`${parties} parties à ${decks.length} bots en ${secs.toFixed(1)} s sur ${threads} thread${threads > 1 ? "s" : ""} (moteur ${header.moteur}, graine ${baseSeed}${rotate ? ", decks tournants" : ""})`);
 out.push(`Victoires : ${decks.map((d, i) => `${d.name} ${wins[i]}`).join(" · ")}`);
 out.push(`Fins : ${Object.entries(ends).map(([k, v]) => `${k} ${v}`).join(" · ")} · durée moyenne ${(totalTurns / parties).toFixed(1)} tours, ${Math.round(totalActions / parties)} actions`);
-out.push(`Vitesse : ${Math.round(totalActions / secs)} actions/s`);
+out.push(`Vitesse : ${Math.round(totalActions / secs)} actions/s au total${threads > 1 ? `, ${Math.round(totalActions / secs / threads)} par thread` : ""}`);
 for (const b of blocked.slice(0, 3)) out.push(`  blocage, graine ${b.seed} : ${b.detail}`);
 out.push(`Plantages : ${crashes.length}${frozen.length ? ` · gels : ${frozen.length}` : ""}`);
 for (const f of frozen.slice(0, 3)) out.push(`  gel, graine ${f.seed} : ${f.detail}`);

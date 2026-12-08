@@ -17,10 +17,16 @@ import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { attackTaxPerCreature, combatDuties, crewCost, crewPower, goadersOf, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
+import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
 /** La prochaine action du bot, ou `null` s'il n'a rien à faire pour l'instant. */
 export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | null {
+  // Le bot ne modifie pas la partie (il essaie ses coups sur des copies) : les caractéristiques de chaque permanent ne sont calculées qu'une fois.
+  return withLayerScope(g, () => chooseBotActionIn(g, botId));
+}
+
+function chooseBotActionIn(g: GameState, botId: PlayerId): GameAction | null {
   // Tour contrôlé (722) : un bot contrôlé ne décide plus ; un bot qui contrôle joue le tour de l'autre (le moteur transmet l'action au joueur contrôlé).
   const control = activeTurnControl(g);
   if (control?.controlledId === botId) return null;

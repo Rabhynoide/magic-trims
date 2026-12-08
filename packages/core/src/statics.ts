@@ -6,7 +6,7 @@
  * Ce module ne dépend que des types : le combat et les effets le consultent.
  */
 import { counterKey } from "./counters.js";
-import { characteristics, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
+import { characteristics, memoInScope, parseTypeLine, printedState, stateTypeLine, textBoxOf, type CardState } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { applyDamageOp, damageOpLabel, parseDamageModify, type DamageModify } from "./damage-modify.js";
@@ -2200,14 +2200,35 @@ export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] 
 function maybeStripped(g: GameState, card: CardInstance): boolean {
   // Hunted by The Family : « … and loses all abilities » par un effet ponctuel (champ `animated`).
   if (card.animated?.loseAbilities) return true;
-  for (const other of Object.values(g.cards)) {
-    if (other.zone !== "battlefield") continue;
+  const s = memoInScope(g, "strippers", () => strippers(g));
+  return s.any || s.becomesOn.has(card.instanceId);
+}
+
+/** Les permanents qui pourraient retirer des capacités : un effet « layered » qui les retire (ou fixe les sous-types) touche n'importe qui ; une Aura « becomes » touche son hôte. */
+function strippers(g: GameState): { any: boolean; becomesOn: Set<string> } {
+  const becomesOn = new Set<string>();
+  let any = false;
+  for (const player of Object.values(g.players)) for (const id of player.zones.battlefield) {
+    const other = g.cards[id];
+    if (!other || other.zone !== "battlefield") continue;
     const statics = rawStaticsOf(g, other);
     if (statics.length === 0) continue;
-    if (other.attachedTo === card.instanceId && statics.some((s) => s.kind === "becomes")) return true;
-    if (statics.some((s) => s.kind === "layered" && (s.loseAbilities || s.setSubtypes))) return true;
+    const flags = stripFlags(statics);
+    if (other.attachedTo !== undefined && flags.becomes) becomesOn.add(other.attachedTo);
+    if (flags.strip) any = true;
   }
-  return false;
+  return { any, becomesOn };
+}
+
+/** Les listes de statiques lues sont partagées (cache de `parseStatics`) : leurs drapeaux se calculent une fois. */
+const stripFlagsCache = new WeakMap<StaticAbility[], { becomes: boolean; strip: boolean }>();
+function stripFlags(statics: StaticAbility[]): { becomes: boolean; strip: boolean } {
+  let f = stripFlagsCache.get(statics);
+  if (!f) {
+    f = { becomes: statics.some((s) => s.kind === "becomes"), strip: statics.some((s) => s.kind === "layered" && !!(s.loseAbilities || s.setSubtypes)) };
+    stripFlagsCache.set(statics, f);
+  }
+  return f;
 }
 
 /** Les capacités imprimées du permanent sont-elles perdues (613.1f, « loses all abilities ») ? */

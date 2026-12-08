@@ -5,7 +5,7 @@ Synthèse d'un fil de discussion avec le user. Aucun code n'est encore écrit ; 
 ## Point de départ
 
 - `packages/core/src/bot.ts` (~470 lignes) : règles fixes (poser un terrain, lancer le permanent le plus cher possible, attaquer sans risque, blocages simples). Aucune connaissance d'une carte au-delà de son type et de son coût, aucune anticipation.
-- Atout : le moteur est pur (`structuredClone` de l'état puis action dans `reducer.ts`), donc on peut simuler des coups sans toucher à la partie réelle.
+- Atout : le moteur est pur (copie de l'état par `cloneState` puis action dans `reducer.ts`), donc on peut simuler des coups sans toucher à la partie réelle.
 - L'historique du serveur central ne garde que des résumés de parties entre vrais joueurs : inutilisable pour apprendre.
 
 ## Objectifs du user
