@@ -2,7 +2,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
-import { type Effect, matchesPermanent } from "../effects.js";
+import { type Effect, KEYWORD_HELP, matchesPermanent } from "../effects.js";
 import { addCounters, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasSuspend, sharesCreatureType } from "../statics.js";
@@ -621,9 +621,13 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
             : allMatching(effect.filter).filter((c) => !(effect.other && c.instanceId === (ability?.sourceId ?? source.instanceId)));
       // Flame On! : « where X is … », lu maintenant.
       const nCounters = effect.type === "counterTarget" && effect.x ? amountOf(effect.x) : amountOf(effect.count);
-      const got = list.filter((c) => addCounters(g, c, effect.kind, nCounters) > 0);
-      (state.counteredThisWay ??= []).push(...got.map((c) => ({ id: c.instanceId, kind: effect.kind })));
-      if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      // The Night of the Doctor : le marqueur est choisi à la résolution.
+      const kind = effect.type === "counterTarget" && effect.choiceKinds && list.length > 0
+        ? askReplacementChoice(caster.id, `${sourceName} : quel marqueur mettre sur ${cardName(g, list[0]!)} ?`, effect.choiceKinds.map((k) => ({ id: k, label: `Marqueur ${KEYWORD_HELP[k]?.name.toLowerCase() ?? k}` })), effect.kind)
+        : effect.kind;
+      const got = list.filter((c) => addCounters(g, c, kind, nCounters) > 0);
+      (state.counteredThisWay ??= []).push(...got.map((c) => ({ id: c.instanceId, kind })));
+      if (got.length > 0 && nCounters > 0) log(g, null, `${got.map((c) => cardName(g, c)).join(", ")} ${got.length > 1 ? "reçoivent" : "reçoit"} ${plural(nCounters, `marqueur ${counterLabel(kind)}`, `marqueurs ${counterLabel(kind)}`)}.`);
       break;
     }
     case "exileEventSpell": {
@@ -690,6 +694,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       for (let i = effect.first; i < targets.length; i++) {
         const c = legal[i] ? card(i) : undefined;
         if (!c || c.zone !== "battlefield") continue;
+        // The Curse of Fenric : « destroy up to one target creature that player controls. For each creature destroyed this way, its controller creates … ».
+        if (effect.destroy && effect.tokenForController) {
+          const controllerId = c.controllerId;
+          if (destroy(c)) tokenOwners.push(controllerId);
+          continue;
+        }
         if (effect.tokenForController) {
           const controllerId = c.controllerId;
           const name = cardName(g, c);

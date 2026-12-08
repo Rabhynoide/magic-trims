@@ -97,6 +97,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.colors ? { colors: effect.colors } : {}),
           ...(effect.setTypes ? { setTypes: true } : {}),
           ...(effect.loseAbilities ? { loseAbilities: true } : {}),
+          ...(effect.name ? { name: effect.name } : {}),
+          ...(effect.legendary ? { legendary: true } : {}),
         };
         c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
         if (effect.forever) {

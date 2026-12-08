@@ -1544,6 +1544,12 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "othersBecomeCopy" && !!e.chosen)) return { effects: parsed, optional: false };
   }
+  // Gallifrey Stands : « you may put a Doctor creature card from your hand onto the battlefield. Then if you control thirteen or more Doctors, you win the game. » :
+  // le choix porte sur la carte (`putFromHand`, facultatif) ; la suite a lieu dans tous les cas.
+  if (/^you may put an? [^.]+? card from your hand onto the battlefield\. Then\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text.replace(/^you may /i, "")), "~");
+    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "putFromHand") return { effects: parsed, optional: false };
+  }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
   if (may) return { effects: parseSpellEffects(/^(?:gain|lose) /i.test(may[1]!) ? `You ${may[1]!}` : cap(may[1]!), "~"), optional: true };
@@ -1592,6 +1598,8 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
   }
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
   if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may (?:look at and )?play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\byou may play that card for as long as (?:~|this saga) remains on the battlefield\.?/i, "").replace(/\bIts controller may sacrifice it\./i, "").replace(/\bhas cascade and you may planeswalk\.?$/i, "").replace(/\. You may exile all other creatures\. If you do, (?:~|this saga) deals \d+ damage to you\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card with mana value [^.,]+? from your hand onto the battlefield( tapped)?\.?$/i, "")
+    // The Caves of Androzani : « You may put an additional counter of that kind on that permanent » (choix par permanent, `extraCounterKindEach`).
+    .replace(/\. You may put an additional counter of that kind on that permanent\.?$/i, "")
     // The Mending of Dominaria : « Mill two cards, then you may return a creature card from your graveyard to your hand » (`returnChoose.optional`).
     .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to your hand\.?$/i, "")
     // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.

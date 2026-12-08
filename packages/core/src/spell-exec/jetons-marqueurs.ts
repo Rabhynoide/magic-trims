@@ -473,6 +473,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
           ...(effect.hasteEOT ? { hasteEOT: true } : {}),
           ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
+          ...(effect.goadWhileSource ? { goadWhileSource: true } : {}),
         });
       }
       break;
@@ -727,6 +728,17 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       moveCardTo(g, c.instanceId, "graveyard", "top");
       log(g, null, `${name.charAt(0).toUpperCase()}${name.slice(1)} est contré(e) par la garde.`);
+      break;
+    }
+    case "extraCounterKindEach": {
+      // Un permanent à la fois, dans l'ordre du champ de bataille : le contrôleur de l'effet choisit une sorte de marqueur déjà présente, ou rien.
+      for (const t of allMatching(effect.filter)) {
+        const kinds = Object.entries(t.counters).filter(([, n]) => n > 0).map(([k]) => k);
+        if (kinds.length === 0) continue;
+        const pick = askReplacementChoice(caster.id, `${sourceName} : ajouter un marqueur sur ${cardName(g, t)} ?`, [{ id: "none", label: "Aucun" }, ...kinds.map((k) => ({ id: k, label: `Un marqueur ${counterLabel(k)} de plus` }))], kinds[0]!);
+        if (pick === "none") continue;
+        if (addCounters(g, t, pick, 1) > 0) log(g, null, `${cardName(g, t)} reçoit un marqueur ${counterLabel(pick)} de plus.`);
+      }
       break;
     }
     case "counterBatch": {

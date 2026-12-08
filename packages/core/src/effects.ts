@@ -1080,6 +1080,34 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.unknown.push(...body.unknown);
       continue;
     }
+    // The Curse of Fenric : « For each player, destroy up to one target creature that player controls. For each creature destroyed this way, its controller creates a 3/3 green Mutant creature token with deathtouch. »
+    if ((m = /^for each player, destroy up to one target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const next = /^for each (?:creature|permanent) destroyed this way, its controller creates (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+      const token = next ? parseToken(next[1]!.replace(/^an? /i, "")) : null;
+      result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perPlayer: true }), draw: false, destroy: true, ...(token ? { tokenForController: token } : {}) });
+      if (token) followUps.push(/^for each (?:creature|permanent) destroyed this way, its controller creates /i);
+      continue;
+    }
+    // The War Games : « Each player creates three tapped 1/1 white Warrior creature tokens. The tokens are goaded for as long as this Saga remains on the battlefield. »
+    if (/^the tokens are goaded for as long as (?:~|this saga|this enchantment|this artifact|this creature) remains on the battlefield$/i.test(s) && result.effects.at(-1)?.type === "token") {
+      (result.effects.at(-1) as Extract<Effect, { type: "token" }>).goadWhileSource = true;
+      continue;
+    }
+    // The Caves of Androzani : « For each non-Saga permanent, choose a counter on it. You may put an additional counter of that kind on that permanent. »
+    if ((m = /^for each (.+?), choose a counter on it$/i.exec(s)) && parsePermanentFilter(m[1]!) && /^you may put an additional counter of that kind on that permanent\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "extraCounterKindEach", filter: parsePermanentFilter(m[1]!)! });
+      followUps.push(/^you may put an additional counter of that kind on that permanent$/i);
+      continue;
+    }
+    // The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it. » (la cible de l'effet précédent).
+    if ((m = /^put your choice of an? (.+?) counter on it$/i.exec(s)) && result.targets.length > 0) {
+      const kinds = m[1]!.split(/,? or |, /).map((k) => k.trim().toLowerCase()).filter(Boolean);
+      if (kinds.length >= 2 && kinds.every((k) => KEYWORD_HELP[k] || /^[+-]\d+\/[+-]\d+$/.test(k))) {
+        result.effects.push({ type: "counterTarget", target: result.targets.length - 1, kind: kinds[0]!, count: 1, choiceKinds: kinds });
+        continue;
+      }
+    }
     // Nyssa of Traken : « sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, tap up to that many target creatures and draw that many cards. »
     if ((m = /^sacrifice any number of (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
       result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
@@ -2298,6 +2326,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // The Curse of Fenric : « Target nontoken creature becomes a 6/6 legendary Horror creature named Fenric and loses all abilities. » (pour toujours, 611.2).
+    if ((m = /^target (.+?) becomes an? (\d+)\/(\d+) (legendary )?([A-Z][a-z]+) creature named ([A-Z][\w' -]*) and loses all abilities$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const t = target({ label: permanentLabel(filter), permanent: filter });
+      result.effects.push({ type: "animate", target: t, power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), subtypes: [m[5]!], keywords: [], forever: true, setTypes: true, loseAbilities: true, name: m[6]!, ...(m[4] ? { legendary: true } : {}) });
+      continue;
+    }
     // Hunted by The Family : « Target creature becomes a 1/1 white Human creature and loses all abilities » (sans durée : pour toujours, 611.2).
     if ((m = /^target creature becomes an? (\d+)\/(\d+) (white|blue|black|red|green) ([A-Z][a-z]+) creature and loses all abilities$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
       const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
@@ -2438,6 +2473,26 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const t = target({ label: `carte ${types.map((x) => (x === "instant" ? "d'éphémère" : "de rituel")).join(" ou ")} de ton cimetière (au hasard)`, graveyard: { types, whose: "you" }, random: true });
       result.effects.push({ type: "exileGraveyardCard", target: t });
       continue;
+    }
+    // Gallifrey Stands : « Then if you control thirteen or more Doctors, you win the game. » (la condition « if you control … » est lue plus haut, `ifControls`).
+    if (/^you win the game$/i.test(s) && pendingIf && pendingIf.from === result.effects.length) {
+      result.effects.push({ type: "winIf", always: true });
+      continue;
+    }
+    // Trial of a Time Lord : « If guilty gets more votes, the owner of each card exiled with this Saga puts that card on the bottom of their library. » (après le vote, `ifVote`).
+    if (/^the owner of each card exiled with (?:~|this saga|this enchantment|this artifact|this creature) puts that card on the bottom of their library$/i.test(s)) {
+      result.effects.push({ type: "exiledWithToBottom" });
+      continue;
+    }
+    // The Sea Devils : « Until end of turn, whenever a Salamander deals combat damage to a player, it deals that much damage to target creature that player controls. »
+    // (capacité déclenchée retardée valable ce tour, 603.7c ; ses cibles sont choisies quand elle se déclenche).
+    if ((m = /^until end of turn, (whenever .+?), (.+)$/i.exec(s)) && !/\b(?:~|he|she|you activate|a player taps)\b/i.test(m[1]!)) {
+      const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}, ${m[2]!}.`;
+      const ability = parsePermanentAbilities(text, cardName);
+      if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
+        result.effects.push({ type: "delayedTrigger", text, once: false });
+        continue;
+      }
     }
     // Capacités retardées jusqu'à la fin du tour (603.7c) : « When that creature dies this turn, … » (la créature ciblée), « Whenever a creature dies this turn, … ».
     if ((m = /^(When|Whenever) (that creature|an? (?:[\w-]+ )*creature(?: you control| an opponent controls)?) dies this turn, (.+)$/i.exec(s))) {
@@ -4275,6 +4330,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const fb = parsePermanentFilter(m[3]!)!;
       const a = target({ label: permanentLabel(fa), permanent: fa, ...(m[4] ? { another: true } : {}) });
       result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, ...(m[2] ? { upTo: true } : {}) }) });
+    } else if ((m = /^target (.+?) fights another target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)?.types.includes("creature")) {
+      // The Curse of Fenric : « Target Mutant fights another target creature named Fenric. » (deux objets différents, 115.3).
+      const fa = parsePermanentFilter(m[1]!)!;
+      const fb = parsePermanentFilter(m[2]!)!;
+      const a = target({ label: permanentLabel(fa), permanent: fa, distinct: true });
+      result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, distinct: true }) });
     } else if (
       (m = /^(?:target (.+?) (must be blocked) this turn if able|all creatures able to block target (.+?) this turn do so|target (.+?) (blocks) this turn if able)$/i.exec(s)) &&
       parsePermanentFilter(m[1] ?? m[3] ?? m[4]!)?.types.includes("creature")
@@ -4588,12 +4649,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const last = [...result.effects].reverse().find((e) => e.type === "copyTarget")!;
       const { ifRoll: _row, ...copy } = last;
       result.effects.push(structuredClone(copy) as Effect);
-    } else if ((m = /^create (a tapped and attacking )?(?:a )?token that's a copy of (up to one )?(another |other )?target (.+?)(?:, except (.+))?$/i.exec(s.replace(/^create a tapped and attacking token/i, "create a tapped and attacking a token"))) && parsePermanentFilter(m[4]!) && (!m[5] || parseCopyExcept(m[5]) !== null)) {
+    } else if ((m = /^create (a tapped and attacking |a tapped )?(?:a )?token that's a copy of (up to one )?(another |other )?target (.+?)(?:, except (.+))?$/i.exec(s.replace(/^create a tapped and attacking token/i, "create a tapped and attacking a token").replace(/^create a tapped token/i, "create a tapped a token"))) && parsePermanentFilter(m[4]!) && (!m[5] || parseCopyExcept(m[5]) !== null)) {
       // Quantum Misalignment : « …, except it isn't legendary » ; Extravagant Replication : « another target nonland permanent you control ».
       // Satya : « create a tapped and attacking token that's a copy of up to one other target nontoken creature you control ».
       const filter = parsePermanentFilter(m[4]!)!;
       const except = m[5] ? parseCopyExcept(m[5]) : undefined;
-      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { another: true } : {}), ...(m[2] ? { upTo: true } : {}) }), ...(except ? { except } : {}), ...(m[1] ? { attacking: true } : {}) });
+      // Romana II : « Create a tapped token that's a copy of target token that entered this turn. »
+      result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { another: true } : {}), ...(m[2] ? { upTo: true } : {}) }), ...(except ? { except } : {}), ...(m[1] && /attacking/i.test(m[1]) ? { attacking: true } : m[1] ? { tapped: true } : {}) });
     } else if (/^put a shield counter on a creature you control$/i.test(s)) {
       result.effects.push({ type: "shieldCounter" });
     } else if ((m = new RegExp(`^(?:you )?create (?:a|an|one) (tapped )?(${NAMED_TOKEN_RE}) tokens? and (?:a|an) (.+? tokens?(?: with .+)?)$`, "i").exec(s)) && parseToken(m[3]!)) {
@@ -4627,8 +4689,9 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       // Silkguard, Run the Play : « put a +1/+1 counter on each of up to X target creatures (you control) » : au plus X cibles (choisies au lancement).
       const filter = parsePermanentFilter(m[3]!)!;
       result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true }), kind: m[2]!, count: amount(m[1]!) as number, each: true });
-    } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on each of up to ${NUM} target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!) && typeof amount(m[3]!) === "number") {
+    } else if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|${COUNTER_KIND_WORDS}) counters? on each of up to ${NUM} target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!) && typeof amount(m[3]!) === "number") {
       // Katsumasa : « put a +1/+1 counter on each of up to three target noncreature artifacts » : autant de cibles facultatives.
+      // The Caves of Androzani : « Put two stun counters on each of up to two target tapped creatures. »
       const filter = parsePermanentFilter(m[4]!)!;
       for (let i = 0; i < (amount(m[3]!) as number); i++) {
         result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true }), kind: m[2]!, count: amount(m[1]!) as number });

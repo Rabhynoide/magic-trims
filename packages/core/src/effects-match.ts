@@ -136,6 +136,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   if (filter.withAllKeywords && !filter.withAllKeywords.every((k) => hasKeyword(g, card, kwOf(k)))) return false;
   if (filter.withoutKeyword && hasKeyword(g, card, (filter.withoutKeyword.charAt(0).toUpperCase() + filter.withoutKeyword.slice(1)) as CombatKeyword)) return false;
   const st = stateOf(g, card);
+  if (filter.named && st.name !== filter.named) return false;
   const total = Object.values(card.counters).reduce((a, n) => a + Math.max(0, n), 0);
   if (filter.counters === "none" && total > 0) return false;
   if (filter.counters === "any" && total === 0) return false;

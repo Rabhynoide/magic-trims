@@ -185,8 +185,9 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     }
     return out;
   }
-  // « non-Elf creature », « non-Elf creatures you control », « non-Aura enchantment » (Zur), « non-Equipment artifact » : un sous-type exclu.
-  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?|enchantments?|artifacts?)( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
+  // « non-Elf creature », « non-Elf creatures you control », « non-Aura enchantment » (Zur), « non-Equipment artifact » : un sous-type exclu ;
+  // The Caves of Androzani, City of Death : « non-Saga permanent », « non-Saga token you control ».
+  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?|enchantments?|artifacts?|permanents?|tokens?)( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
     const base = parsePermanentFilter(`${nonSub[2]!.replace(/s$/, "")}${nonSub[3] ?? ""}`);
     return base ? { ...base, notSubtype: nonSub[1]! } : null;
@@ -423,6 +424,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(entered[2] ? `${entered[1]!} you control` : entered[1]!);
     return inner && !inner.enteredThisTurn ? { ...inner, enteredThisTurn: true } : null;
   }
+  // The Curse of Fenric : « creature named Fenric ».
+  const named = /^(.+?) named ([A-Z][\w' ,-]*)$/.exec(t);
+  if (named) {
+    const inner = parsePermanentFilter(named[1]!);
+    return inner && !inner.named ? { ...inner, named: named[2]! } : null;
+  }
   // The Fifth Doctor : « creature you control that didn't attack or enter this turn ».
   const quiet = /^(.+?) that didn't attack or enter this turn$/i.exec(t);
   if (quiet) {
@@ -549,6 +556,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.anySubtype?.length) label += ` ${f.anySubtype.join(", ").replace(/, ([^,]+)$/, " ou $1")}`;
   if (f.legendary) label += " légendaire";
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
+  if (f.named) label += ` nommé(e) ${f.named}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];

@@ -649,6 +649,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "winIf": {
       const ok =
+        effect.always ||
         (effect.life !== undefined && caster.life >= effect.life) ||
         (effect.handExactly !== undefined && caster.zones.hand.length === effect.handExactly);
       if (!ok) break;

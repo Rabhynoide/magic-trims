@@ -601,6 +601,8 @@ export interface PermFilter {
   modified?: boolean;
   /** Folk Hero : « Commander creatures you own » : appartient au contrôleur de la source (propriétaire, pas contrôleur). */
   owned?: boolean;
+  /** Banish to Another Universe : « historic permanents » (700.6 : artefact, légendaire ou Saga). */
+  historic?: boolean;
   /** À qui sont les permanents (par rapport au contrôleur de la source). */
   whose: "you" | "opponents" | "all";
 }
@@ -755,6 +757,7 @@ function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilt
     else if (lw === "modified") filter.modified = true;
     else if (lw === "multicolored") filter.multicolored = true;
     else if (lw === "colorless") filter.colorless = true;
+    else if (lw === "historic") filter.historic = true;
     else if (lw === "face-down") filter.faceDown = true;
     else if (lw === "face-up") filter.faceDown = false;
     else if (lw === "attacking") filter.attacking = true;
@@ -2033,7 +2036,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "heraldsHorn" };
   }
   // « Affinity for artifacts » : {1} de moins par artefact que l'on contrôle.
-  if ((m = /^affinity for (\w+)$/i.exec(l))) {
+  // Banish to Another Universe : « Affinity for historic permanents » (702.41a).
+  if ((m = /^affinity for ((?:historic )?\w+)$/i.exec(l))) {
     const filter = parsePermanentSubject(`${m[1]!} you control`);
     return filter ? { kind: "selfCost", amount: 1, per: { kind: "permanents", filter } } : null;
   }
@@ -2438,6 +2442,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.notSubtype && stateHasCreatureType(st, filter.notSubtype)) return false;
   if (filter.legendary && !has("legendary")) return false;
   if (filter.nonlegendary && has("legendary")) return false;
+  if (filter.historic && !has("artifact") && !has("legendary") && !stateHasCreatureType(st, "Saga") && !st.subtypes.includes("Saga")) return false;
   if (filter.token && !card.isToken) return false;
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;

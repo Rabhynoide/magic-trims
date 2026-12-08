@@ -319,7 +319,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     state.lastObjects.push(id);
   };
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; exileEndOfCombat?: boolean; hasteEOT?: boolean; sizeX?: number; goadWhileSource?: boolean } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -371,6 +371,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
         if (combat.hasteEOT) grantKeywords(g, instance, ["haste"]);
+        // The War Games : « The tokens are goaded for as long as this Saga remains on the battlefield » (provoqués par le contrôleur de la source).
+        if (combat.goadWhileSource) {
+          const holder = ability?.sourceId ?? source.instanceId;
+          if (g.cards[holder]?.zone === "battlefield") instance.goadedWhileSource = [{ by: caster.id, source: holder }];
+        }
         created.add(instance.instanceId);
         noteObject(instance.instanceId);
         emitEnters(g, instance);

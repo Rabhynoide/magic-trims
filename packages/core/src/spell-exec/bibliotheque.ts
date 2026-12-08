@@ -47,6 +47,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         log(g, null, `${p.name} mélange son cimetière (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
       }
       break;
+    case "exiledWithToBottom": {
+      const holder = ability?.sourceId ?? source.instanceId;
+      const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);
+      for (const pid of [...new Set(ids.map((id) => g.cards[id]!.ownerId))]) {
+        const ordered = askOrderByChoice(g, pid, ids.filter((id) => g.cards[id]!.ownerId === pid), `${sourceName} : cartes mises au-dessous de ta bibliothèque`);
+        for (const id of ordered) {
+          const name = cardName(g, g.cards[id]!);
+          moveCardTo(g, id, "library", "bottom");
+          log(g, null, `${name} est mis(e) au-dessous de la bibliothèque de ${g.players[pid]!.name}.`);
+        }
+      }
+      break;
+    }
     case "graveyardCards": {
       // Cartes visées en nombre libre : chacune qui est encore dans un cimetière part au même endroit (608.2b : celles qui ne sont plus légales sont ignorées).
       const shuffled = new Set<string>();
