@@ -128,7 +128,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const devotion = () => devotionTo("B");
   // `who` : le joueur touché, pour les quantités propres à chaque joueur (« for each creature they control »).
   const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster) =>
-    resolveAmount(a, x, eventAmount, {
+    resolveAmount(a, x, state.sacrificedCount ?? eventAmount, {
       perPlayer: (pc) =>
         "permanents" in pc
           ? who.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...pc.permanents, controller: "you" }, who.id)).length
